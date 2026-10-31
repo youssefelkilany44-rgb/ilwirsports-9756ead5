@@ -52,16 +52,19 @@ describe("buildParcelExport — TikTok v1", () => {
   });
 
   it("uses the lowest-position image", () => {
-    const result = buildParcelExport([item()], "tiktok");
+    const result = buildParcelExport([item({}, [{ sku: "HK-1", stock: 1 }])], "tiktok");
     expect(result.rows[0]!["Main Image URL"]).toBe("https://cdn.example/a.jpg");
   });
 
-  it("refuses an incomplete physical SKU and names the missing fields", () => {
+  it("refuses an incomplete physical SKU and names every missing field", () => {
     const result = buildParcelExport([item({ width_cm: null })], "tiktok");
     expect(result.rows).toHaveLength(0);
-    expect(result.rejected).toEqual([
-      { product: "Home Kit", sku: "HOME-KIT", reason: "Missing Width" },
-    ]);
+    expect(result.rejected[0]).toMatchObject({
+      product: "Home Kit",
+      sku: "",
+      reasons: ["sku", "stock", "parcel"],
+    });
+    expect(result.rejected[0]!.reason).toContain("Width");
   });
 
   it("never exports a zero weight for a missing value", () => {
@@ -77,23 +80,29 @@ describe("buildParcelExport — TikTok v1", () => {
     );
     expect(result.rows).toHaveLength(0);
     expect(result.rejected).toHaveLength(0);
+    expect(result.scope.digitalExcluded).toBe(1);
   });
 
-  it("generates a stable SKU from slug + variant when none is set", () => {
-    const result = buildParcelExport([item({}, [{ size: "XL", color: "Emerald" }])], "tiktok");
-    expect(result.rows[0]!["SKU"]).toBe("HOME-KIT-XL-EMERALD");
+  it("refuses a variant with no SKU instead of generating one from the slug", () => {
+    const result = buildParcelExport([item({}, [{ size: "XL", color: "Emerald", stock: 1 }])], "tiktok");
+    expect(result.rows).toHaveLength(0);
+    expect(result.rejected[0]).toMatchObject({ sku: "", reasons: ["sku"] });
+    expect(JSON.stringify(result)).not.toContain("HOME-KIT-XL-EMERALD");
   });
 
-  it("emits the product as a single row when it has no variants", () => {
+  it("refuses a variantless product: no SKU or stock truth exists to export", () => {
     const result = buildParcelExport([item()], "tiktok");
-    expect(result.rows).toHaveLength(1);
-    expect(result.rows[0]!["SKU"]).toBe("HOME-KIT");
+    expect(result.rows).toHaveLength(0);
+    expect(result.rejected[0]!.reasons).toEqual(expect.arrayContaining(["sku", "stock"]));
   });
 });
 
 describe("buildParcelExport — Shopee v1", () => {
   it("uses Shopee column names and the parent SKU", () => {
-    const result = buildParcelExport([item({}, [{ sku: "HK-S", size: "S" }])], "shopee");
+    const result = buildParcelExport(
+      [item({}, [{ sku: "HK-S", size: "S", stock: 3 }])],
+      "shopee",
+    );
     expect(result.version).toBe("shopee.v1");
     expect(result.columns).toContain("Weight (kg)");
     expect(result.columns).toContain("Parent SKU");

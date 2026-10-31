@@ -192,6 +192,29 @@ const DEFAULT_FORM = {
 };
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * How long the completion scene holds the "creating" state before offering
+ * recovery. The original request is never retried automatically: a late or
+ * lost response means the outcome is unknown, not that creation failed.
+ */
+export const SESSION_CREATE_RECOVERY_MS = 8000;
+
+/**
+ * Only errors the server raises before it writes are safe to treat as a
+ * definite refusal. Anything else — transport failure, timeout, gateway error,
+ * an unexpected server message — may have committed the row, so it stays
+ * "unknown" and the host is never invited to submit again.
+ */
+const DEFINITE_CREATE_REFUSAL_RE =
+  /^(MEMBERSHIP_REQUIRED:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+
+function isDefiniteCreateRefusal(message: string) {
+  return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
+}
+
+type CreateOutcome = "idle" | "submitting" | "delayed" | "unknown" | "succeeded";
+
 const wizardSlotsCountRequests = new Map<string, Promise<{ count: number }>>();
 
 function NewSessionPage() {
@@ -209,6 +232,14 @@ function NewSessionPage() {
   } | null>(null);
   // Live session id, set immediately after server returns — drives realtime slots indicator.
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
+  // Where the original create request stands. `delayed` and `unknown` both keep
+  // the completion scene open without claiming success, and neither ever
+  // triggers a second create.
+  const [createOutcome, setCreateOutcome] = useState<CreateOutcome>("idle");
+  const recoveryTimerRef = useRef<number | null>(null);
+  // Once the row exists, a still-pending draft debounce must not rewrite the
+  // draft we just cleared on the way to the session page.
+  const createSucceededRef = useRef(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
@@ -271,7 +302,13 @@ function NewSessionPage() {
   // Persist draft (debounced via timeout)
   useEffect(() => {
     if (typeof window === "undefined" || !hydratedRef.current) return;
+    // The session exists: a debounce left over from the last edit must not
+    // resurrect the draft after clearDraft().
+    if (createSucceededRef.current) return;
     const t = window.setTimeout(() => {
+      // Re-check at fire time: the session may have been created while this
+      // debounce was waiting.
+      if (createSucceededRef.current) return;
       try {
         // skip empty drafts
         const meaningful =
@@ -401,6 +438,27 @@ function NewSessionPage() {
     return true;
   }
 
+  const clearRecoveryTimer = () => {
+    if (recoveryTimerRef.current !== null) {
+      window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+  };
+
+  /**
+   * Arm the delayed-recovery prompt for the in-flight create. It only flips a
+   * presentation state — the request keeps running and is never re-issued.
+   */
+  const armRecoveryTimer = () => {
+    clearRecoveryTimer();
+    recoveryTimerRef.current = window.setTimeout(() => {
+      recoveryTimerRef.current = null;
+      setCreateOutcome((prev) => (prev === "submitting" ? "delayed" : prev));
+    }, SESSION_CREATE_RECOVERY_MS);
+  };
+
+  useEffect(() => () => clearRecoveryTimer(), []);
+
   async function submit() {
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
@@ -421,6 +479,9 @@ function NewSessionPage() {
     setSubmitting(true);
     // A previous attempt must never leak its real id into this attempt's scene.
     setLiveSessionId(null);
+    createSucceededRef.current = false;
+    setCreateOutcome("submitting");
+    armRecoveryTimer();
     const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, form.lineup);
     const lineupTeams = lineupPayload
       ? lineupTeamsPayload(form.lineup ?? DEFAULT_TEAMS_LINEUP, lineupPayload.team_count)
@@ -522,6 +583,15 @@ function NewSessionPage() {
         },
       });
 
+      // A response without a persisted UUID is not a created session. Never
+      // route on it and never call it a failure — the outcome is unknown.
+      if (!SESSION_ID_RE.test(String(row?.id ?? ""))) {
+        clearRecoveryTimer();
+        touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
+        setCreateOutcome("unknown");
+        return;
+      }
+
       // Replace optimistic id with real row in caches & seed the detail cache.
       qc.getQueryCache()
         .findAll({ queryKey: ["nearby-sessions"] })
@@ -566,6 +636,9 @@ function NewSessionPage() {
         title: form.title,
         seriesCreated: Number(row.series_created) || 0,
       });
+      clearRecoveryTimer();
+      setCreateOutcome("succeeded");
+      createSucceededRef.current = true;
       clearDraft();
 
       // FR-011: the lineup is saved after the session exists. A failure here is a soft
@@ -627,10 +700,18 @@ function NewSessionPage() {
         }
       }
     } catch (e: any) {
+      clearRecoveryTimer();
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
-      setCompletion(null);
       const msg = String(e?.message ?? "Failed to create");
+      if (!isDefiniteCreateRefusal(msg)) {
+        // The row may already exist. Keep the scene (and the draft) as-is and
+        // never retry: the host decides when to look, not us.
+        setCreateOutcome("unknown");
+        return;
+      }
+      setCreateOutcome("idle");
+      setCompletion(null);
       if (msg.startsWith("MEMBERSHIP_REQUIRED:")) {
         const human = msg.split(":").slice(2).join(":") || "Upgrade required to host more.";
         toast.error(human, {
@@ -652,6 +733,22 @@ function NewSessionPage() {
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
+
+  /** Return to the pending presentation; the original request stays in flight. */
+  const keepWaiting = () => {
+    if (createOutcome !== "delayed") return;
+    setCreateOutcome("submitting");
+    armRecoveryTimer();
+  };
+
+  /**
+   * Leave the wizard to look at the session list. This is a look, not a
+   * verdict: the draft stays, no success/failure is claimed, and nothing is
+   * re-submitted.
+   */
+  const checkMySessions = () => {
+    navigate({ to: "/sessions" });
+  };
 
   // Tap-lock the wizard's high-traffic buttons so a rapid double-tap never
   // advances two steps or fires `submit` twice before `submitting` flips.
@@ -696,28 +793,76 @@ function NewSessionPage() {
       <CompletionScene
         open={!!completion}
         tone="emerald"
-        eyebrow={liveSessionId ? "Session live" : "Creating session"}
-        title={completion ? `${completion.title} is on.` : ""}
+        eyebrow={
+          createOutcome === "succeeded"
+            ? "Session live"
+            : createOutcome === "unknown"
+              ? "Not confirmed"
+              : "Creating session"
+        }
+        title={
+          completion
+            ? createOutcome === "succeeded"
+              ? `${completion.title} is on.`
+              : `Locking in ${completion.title}`
+            : ""
+        }
         subtitle={
-          !liveSessionId
-            ? "Locking in your matchday."
-            : completion?.seriesCreated
-              ? `${completion.seriesCreated + 1} sessions created in this series.`
-              : tagline || "Your matchday is locked in. Rally your squad and step on."
+          createOutcome === "unknown"
+            ? "We lost the connection before the server answered."
+            : createOutcome !== "succeeded"
+              ? "Holding your spot until the server confirms."
+              : completion?.seriesCreated
+                ? `${completion.seriesCreated + 1} sessions created in this series.`
+                : tagline || "Your matchday is locked in. Rally your squad and step on."
         }
         icon={Flame}
         autoCloseMs={1700}
         // The scene opens on the optimistic row so the CTA feels instant, but it
         // must not dismiss — and therefore must not navigate — until the server
         // has returned the real session id.
-        pending={!!completion && !liveSessionId}
-        pendingLabel="Securing your pitch…"
+        pending={createOutcome !== "succeeded" && createOutcome !== "idle"}
+        pendingLabel={
+          createOutcome === "delayed"
+            ? "Still creating your session…"
+            : createOutcome === "submitting"
+              ? "Securing your pitch…"
+              : undefined
+        }
         onDone={() => {
           // Never route on the optimistic id: /sessions/optimistic-* 404s.
           if (!completion || !liveSessionId || !SESSION_ID_RE.test(liveSessionId)) return;
           navigate({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } });
         }}
-      />
+      >
+        {completion && (createOutcome === "delayed" || createOutcome === "unknown") && (
+          <div
+            data-testid="session-create-recovery"
+            className="rounded-2xl border border-white/10 bg-white/5 p-4 text-left"
+          >
+            <p className="text-sm font-semibold text-pearl">
+              {createOutcome === "delayed"
+                ? "Still creating your session…"
+                : "We couldn't confirm your session"}
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-mist">
+              {createOutcome === "delayed"
+                ? "This is taking longer than usual. Your session may already be created — don't submit it again. Your draft is saved."
+                : "The connection dropped before we got an answer. Your session may already exist, so we won't create it again automatically. Your draft is saved."}
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              {createOutcome === "delayed" && (
+                <PremiumButton variant="primary" size="lg" onClick={keepWaiting}>
+                  Keep waiting
+                </PremiumButton>
+              )}
+              <PremiumButton variant="ghost" size="lg" onClick={checkMySessions}>
+                Check my sessions
+              </PremiumButton>
+            </div>
+          </div>
+        )}
+      </CompletionScene>
 
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
         <BackButton fallbackTo="/sessions" />

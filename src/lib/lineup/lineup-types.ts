@@ -28,6 +28,8 @@ export type LineupView = {
   format: string | null;
   teamCount: number;
   formation: string;
+  /** The session's join capacity, the input to the default bench size. Null when it cannot be read. */
+  capacity: number | null;
   teams: LineupTeam[];
   positionLimits: Record<string, number>;
   spots: LineupSpot[];

@@ -6,7 +6,11 @@ import { APP_ORIGIN } from "@/lib/routes";
  * `articles.session_id` column or any query error reads as "none", never as a raw error.
  */
 export type SessionArticleStatus =
-  "pending" | "live_noindex" | "live_indexed" | "private_draft" | "none";
+  | "pending"
+  | "live_noindex"
+  | "live_indexed"
+  | "private_draft"
+  | "none";
 
 export type SessionArticleSummary = {
   article_url: string | null;
@@ -68,16 +72,34 @@ export async function loadSessionArticleRow(
   client: SessionArticleClient,
   sessionId: string,
 ): Promise<SessionArticleRow | null> {
+  const outcome = await loadSessionArticleRowOutcome(client, sessionId);
+  return outcome.state === "found" ? outcome.row : null;
+}
+
+/**
+ * 027 T041 — the same read, but a failed lookup is distinguishable from an absent article.
+ * The recap must not tell a player "no story" because the database was briefly unreachable.
+ */
+export type SessionArticleLookup =
+  | { state: "found"; row: SessionArticleRow }
+  | { state: "absent" }
+  | { state: "failed" };
+
+export async function loadSessionArticleRowOutcome(
+  client: SessionArticleClient,
+  sessionId: string,
+): Promise<SessionArticleLookup> {
   try {
     const { data, error } = await client
       .from("articles")
       .select(ARTICLE_COLUMNS)
       .eq("session_id", sessionId)
       .maybeSingle();
-    if (error || !isRecord(data)) return null;
-    return data as SessionArticleRow;
+    if (error) return { state: "failed" };
+    if (!isRecord(data)) return { state: "absent" };
+    return { state: "found", row: data as SessionArticleRow };
   } catch {
-    return null;
+    return { state: "failed" };
   }
 }
 

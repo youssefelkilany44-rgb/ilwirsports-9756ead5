@@ -65,6 +65,9 @@ export const sessionsLineupCopy = {
       "Optional. Up to {max} characters. Leave blank for the default name.",
     "sessions.lineup.setup.teamNameAria": "Team {n} name",
     "sessions.lineup.setup.formation": "Formation",
+    "sessions.lineup.setup.bench": "Bench players per team",
+    "sessions.lineup.setup.benchHint":
+      "Substitutes per team. This does not change how many players can join the session.",
     "sessions.lineup.setup.pickFormat": "Pick a play format above to see formations.",
     "sessions.lineup.setup.players": "{count} players",
     "sessions.lineup.setup.players.one": "{count} player",
@@ -157,6 +160,9 @@ export const sessionsLineupCopy = {
       "Pilihan. Sehingga {max} aksara. Biarkan kosong untuk nama lalai.",
     "sessions.lineup.setup.teamNameAria": "Nama pasukan {n}",
     "sessions.lineup.setup.formation": "Formasi",
+    "sessions.lineup.setup.bench": "Pemain simpanan setiap pasukan",
+    "sessions.lineup.setup.benchHint":
+      "Pemain simpanan setiap pasukan. Ini tidak mengubah bilangan pemain yang boleh menyertai sesi.",
     "sessions.lineup.setup.pickFormat": "Pilih format permainan di atas untuk melihat formasi.",
     "sessions.lineup.setup.players": "{count} pemain",
     "sessions.lineup.setup.players.one": "{count} pemain",
@@ -247,6 +253,9 @@ export const sessionsLineupCopy = {
       "اختياري. حتى {max} حرفًا. اتركه فارغًا للاسم الافتراضي.",
     "sessions.lineup.setup.teamNameAria": "اسم الفريق {n}",
     "sessions.lineup.setup.formation": "التشكيل",
+    "sessions.lineup.setup.bench": "لاعبو البدل لكل فريق",
+    "sessions.lineup.setup.benchHint":
+      "لاعبو البدل لكل فريق. هذا لا يغيّر عدد اللاعبين الذين يمكنهم الانضمام إلى الجلسة.",
     "sessions.lineup.setup.pickFormat": "اختر نظام اللعب أعلاه لعرض التشكيلات.",
     "sessions.lineup.setup.players": "{count} لاعبًا",
     "sessions.lineup.setup.players.one": "لاعب واحد",
@@ -339,6 +348,9 @@ export const sessionsLineupCopy = {
       "Opsional. Maks. {max} karakter. Kosongkan untuk nama default.",
     "sessions.lineup.setup.teamNameAria": "Nama tim {n}",
     "sessions.lineup.setup.formation": "Formasi",
+    "sessions.lineup.setup.bench": "Pemain cadangan per tim",
+    "sessions.lineup.setup.benchHint":
+      "Pemain cadangan per tim. Ini tidak mengubah berapa banyak pemain yang bisa bergabung dengan sesi.",
     "sessions.lineup.setup.pickFormat": "Pilih format permainan di atas untuk melihat formasi.",
     "sessions.lineup.setup.players": "{count} pemain",
     "sessions.lineup.setup.players.one": "{count} pemain",
@@ -430,6 +442,9 @@ export const sessionsLineupCopy = {
       "İsteğe bağlı. En fazla {max} karakter. Varsayılan ad için boş bırakın.",
     "sessions.lineup.setup.teamNameAria": "{n}. takım adı",
     "sessions.lineup.setup.formation": "Diziliş",
+    "sessions.lineup.setup.bench": "Takım başına yedek oyuncu",
+    "sessions.lineup.setup.benchHint":
+      "Takım başına yedek oyuncu. Bu, oturuma kaç oyuncunun katılabileceğini değiştirmez.",
     "sessions.lineup.setup.pickFormat": "Dizilişleri görmek için yukarıdan bir oyun formatı seçin.",
     "sessions.lineup.setup.players": "{count} oyuncu",
     "sessions.lineup.setup.players.one": "{count} oyuncu",
@@ -522,6 +537,9 @@ export const sessionsLineupCopy = {
       "اختیاری۔ زیادہ سے زیادہ {max} حروف۔ ڈیفالٹ نام کے لیے خالی چھوڑ دیں۔",
     "sessions.lineup.setup.teamNameAria": "ٹیم {n} کا نام",
     "sessions.lineup.setup.formation": "فارمیشن",
+    "sessions.lineup.setup.bench": "فی ٹیم بینچ کھلاڑی",
+    "sessions.lineup.setup.benchHint":
+      "فی ٹیم بینچ کھلاڑی۔ اس سے سیشن میں شامل ہونے والے کھلاڑیوں کی تعداد نہیں بدلتی۔",
     "sessions.lineup.setup.pickFormat": "فارمیشن دیکھنے کے لیے اوپر پلے فارمیٹ چنیں۔",
     "sessions.lineup.setup.players": "{count} کھلاڑی",
     "sessions.lineup.setup.players.one": "{count} کھلاڑی",
@@ -616,6 +634,9 @@ export const sessionsLineupCopy = {
       "Facultatif. {max} caractères maximum. Laissez vide pour le nom par défaut.",
     "sessions.lineup.setup.teamNameAria": "Nom de l'équipe {n}",
     "sessions.lineup.setup.formation": "Formation",
+    "sessions.lineup.setup.bench": "Remplaçants par équipe",
+    "sessions.lineup.setup.benchHint":
+      "Remplaçants par équipe. Cela ne change pas le nombre de joueurs pouvant rejoindre la session.",
     "sessions.lineup.setup.pickFormat":
       "Choisissez un format de jeu ci-dessus pour voir les formations.",
     "sessions.lineup.setup.players": "{count} joueurs",

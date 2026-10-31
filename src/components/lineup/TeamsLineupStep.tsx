@@ -33,6 +33,11 @@ export type TeamsLineupDraft = {
   teamNames?: string[];
   /** Optional WhatsApp group invite link. Blank means no link. */
   whatsappUrl?: string;
+  /**
+   * Optional host-chosen bench size per team, 0..99. Omitted keeps the
+   * capacity-derived SUB cap. Never changes how many players can join.
+   */
+  benchPerTeam?: number;
 };
 
 export const DEFAULT_TEAMS_LINEUP: TeamsLineupDraft = {
@@ -79,12 +84,21 @@ export function lineupSaveFields(
   sport: string | null | undefined,
   format: string | null | undefined,
   draft: TeamsLineupDraft | null | undefined,
-): { team_count: number; formation: string } | null {
+): { team_count: number; formation: string; bench_per_team?: number } | null {
   if (!lineupSportSupported(sport)) return null;
   const d = draft ?? DEFAULT_TEAMS_LINEUP;
   const formation = resolveTeamsLineup(sport, format, d);
   if (!formation) return null;
-  return { team_count: d.teamCount, formation: formation.name };
+  const fields: { team_count: number; formation: string; bench_per_team?: number } = {
+    team_count: d.teamCount,
+    formation: formation.name,
+  };
+  // Only an explicit host choice is sent. Omitted keeps the server's derived
+  // SUB cap, so the session capacity stays the single source for that default.
+  if (typeof d.benchPerTeam === "number" && Number.isInteger(d.benchPerTeam)) {
+    fields.bench_per_team = d.benchPerTeam;
+  }
+  return fields;
 }
 
 /**
@@ -95,7 +109,7 @@ export function lineupSavePayload(
   sport: string | null | undefined,
   format: string | null | undefined,
   draft: TeamsLineupDraft | null | undefined,
-): { team_count: number; formation: string } | null {
+): { team_count: number; formation: string; bench_per_team?: number } | null {
   const d = draft ?? DEFAULT_TEAMS_LINEUP;
   if (!d.enabled) return null;
   return lineupSaveFields(sport, format, d);
@@ -160,6 +174,13 @@ function namesForSave(draft: TeamsLineupDraft): Array<{ name: string }> {
   }));
 }
 
+/** Clamp a typed bench value into the contract's 0..99 integer range. */
+function clampBench(raw: string): number {
+  const n = Math.trunc(Number(raw));
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(99, Math.max(0, n));
+}
+
 type Props = {
   sportName: string | null | undefined;
   playFormat: string | null | undefined;
@@ -193,6 +214,7 @@ export function TeamsLineupStep({
   const linkFn = useServerFn(setSessionWhatsappLink);
   const [inner, setInner] = useState<TeamsLineupDraft>(savedDraft ?? DEFAULT_TEAMS_LINEUP);
   const savedNamesRef = useRef<string>(namesKey(savedDraft ?? DEFAULT_TEAMS_LINEUP));
+  const savedBenchRef = useRef<number | undefined>(savedDraft?.benchPerTeam);
   const [linkTouched, setLinkTouched] = useState(false);
   const uid = useId();
   const { t } = useI18n();
@@ -207,6 +229,9 @@ export function TeamsLineupStep({
     linkTouched && whatsappLinkProblem(draft.whatsappUrl)
       ? t("sessions.lineup.setup.linkInvalid")
       : null;
+  // The host sees the value that will be saved: their own choice, or the
+  // capacity-derived default the server uses when none is sent.
+  const benchValue = draft.benchPerTeam ?? limits?.subCap ?? 0;
 
   function patch(next: TeamsLineupDraft) {
     if (value === undefined) setInner(next);
@@ -257,6 +282,14 @@ export function TeamsLineupStep({
     if (ok) savedNamesRef.current = key;
   }
 
+  /** Bench size saves on blur, and only when the host changed it. */
+  async function saveBench() {
+    if (!saveSessionId) return;
+    if (draft.benchPerTeam === undefined || draft.benchPerTeam === savedBenchRef.current) return;
+    const ok = await saveNow(draft);
+    if (ok) savedBenchRef.current = draft.benchPerTeam;
+  }
+
   async function saveLink() {
     if (!saveSessionId) return;
     setLinkTouched(true);
@@ -283,6 +316,7 @@ export function TeamsLineupStep({
   const formationLegendId = `${uid}-formation`;
   const linkId = `${uid}-link`;
   const linkErrorId = `${uid}-link-error`;
+  const benchId = `${uid}-bench`;
 
   return (
     <section
@@ -403,13 +437,34 @@ export function TeamsLineupStep({
           </fieldset>
 
           {formation && limits && (
+            <div className="space-y-1.5">
+              <label htmlFor={benchId} className="text-xs font-semibold text-mist">
+                {t("sessions.lineup.setup.bench")}
+              </label>
+              <input
+                id={benchId}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={99}
+                step={1}
+                value={benchValue}
+                onChange={(e) => patch({ ...draft, benchPerTeam: clampBench(e.target.value) })}
+                onBlur={() => void saveBench()}
+                className={cn(fieldBase, "max-w-[8rem]")}
+              />
+              <p className="text-[11px] text-mist">{t("sessions.lineup.setup.benchHint")}</p>
+            </div>
+          )}
+
+          {formation && limits && (
             <div className="space-y-1.5 text-sm text-pearl">
               <p>
                 {t("sessions.lineup.setup.summary", {
                   teams: limits.teamCount,
                   players: limits.startersPerTeam,
                   starters: limits.startersNeeded,
-                  subs: limits.subCap,
+                  subs: benchValue,
                 })}
               </p>
               {limits.emptyStartingSpots > 0 && (

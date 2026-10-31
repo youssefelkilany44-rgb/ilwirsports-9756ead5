@@ -2,22 +2,27 @@ import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-rout
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Shield, Flame, HandHeart, TrendingUp, Users, Calendar, ArrowRight } from "lucide-react";
+import {
+  ArrowLeft,
+  Crown,
+  Shield,
+  Flame,
+  HandHeart,
+  TrendingUp,
+  Users,
+  Calendar,
+  ArrowRight,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { useIsAdmin } from "@/lib/use-is-admin";
 import { APP_ORIGIN } from "@/lib/routes";
 import { jsonLdScript } from "@/lib/seo-jsonld";
-import {
-  getRecapPublicData,
-  createRecapArticle,
-} from "@/lib/session-reviews.functions";
+import { getRecapPublicData } from "@/lib/session-reviews.functions";
 import {
   recapIndexDecision,
   recapAggregateRating,
@@ -26,7 +31,7 @@ import {
   recapRobots,
 } from "@/lib/recap-seo";
 import { RecapReviewsBlock } from "@/components/reviews/RecapReviewsBlock";
-import { toast } from "sonner";
+import { RecapStoryLink } from "@/components/reviews/RecapStoryLink";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -101,7 +106,10 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
       photos: data.photoCount,
     });
     const decision = data.indexEligible ? threshold : { ...threshold, indexable: false };
-    const verifiedForRecap = data.reviews.map((r) => ({ stars: r.stars, reviewerKind: "verified" as const }));
+    const verifiedForRecap = data.reviews.map((r) => ({
+      stars: r.stars,
+      reviewerKind: "verified" as const,
+    }));
     // The page shows the verified rating next to the reviews it is computed from.
     const pageRating = recapAggregateRating(verifiedForRecap);
     // Structured data carries the rating only when the recap is indexable.
@@ -112,10 +120,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
     const url = `${APP_ORIGIN}/sessions/${params.sessionId}/recap`;
     if (!loaderData) {
       return {
-        meta: [
-          { title: "Session Recap — ILWIR" },
-          { name: "robots", content: "noindex,nofollow" },
-        ],
+        meta: [{ title: "Session Recap — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
       };
     }
     const title = `${loaderData.session.title} — recap | ILWIR`;
@@ -177,24 +182,6 @@ function RecapPage() {
   // The recap body renders from the loader, so the server HTML carries the write-up,
   // the verified reviews and the rating, not a spinner.
   const loaderData = Route.useLoaderData();
-
-  // T144 — "Turn into article" creates a DRAFT through the article engine.
-  // Admin-only, because the engine is admin-only; the button is hidden for
-  // everyone else rather than shown and then refused.
-  const isAdmin = useIsAdmin();
-  const turnIntoArticle = useServerFn(createRecapArticle);
-  const [articleBusy, setArticleBusy] = useState(false);
-  const handleTurnIntoArticle = async () => {
-    setArticleBusy(true);
-    try {
-      const res = await turnIntoArticle({ data: { session_id: sessionId } });
-      toast.success(`Draft created at /blog/${res.slug}`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not create the article draft.");
-    } finally {
-      setArticleBusy(false);
-    }
-  };
 
   // T144 — awards and XP stay behind sign-in. The recap itself is public;
   // who won MVP is not.
@@ -463,11 +450,17 @@ function RecapPage() {
               <h2 id="recap-writeup-heading" className="font-display text-lg font-bold text-pearl">
                 The recap
               </h2>
-              <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-pearl/95">
+              <p
+                dir="auto"
+                className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-pearl/95"
+              >
                 {loaderData.writeUp}
               </p>
             </section>
           ) : null}
+
+          {/* The automatic story, or the honest reason there is no link. Nothing here creates one. */}
+          <RecapStoryLink story={loaderData.story} onRetry={() => void router.invalidate()} />
 
           <RecapReviewsBlock
             reviews={loaderData.reviews}
@@ -491,16 +484,6 @@ function RecapPage() {
               Find next session
               <ArrowRight className="h-4 w-4" />
             </Link>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={handleTurnIntoArticle}
-                disabled={articleBusy}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-gold disabled:opacity-50"
-              >
-                {articleBusy ? "Creating draft…" : "Turn into article"}
-              </button>
-            )}
           </div>
         </main>
       </div>

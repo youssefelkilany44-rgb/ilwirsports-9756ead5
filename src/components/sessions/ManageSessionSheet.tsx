@@ -1988,6 +1988,9 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
         formationName: lineup.formation || null,
         teamNames: lineup.teams.map((team) => team.name),
         whatsappUrl: linkQ.data?.ok === true ? (linkQ.data.whatsappUrl ?? "") : "",
+        // The saved bench is position_limits.SUB; undefined keeps the derived default.
+        benchPerTeam:
+          typeof lineup.positionLimits?.SUB === "number" ? lineup.positionLimits.SUB : undefined,
       }
     : undefined;
 

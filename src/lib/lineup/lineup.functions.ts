@@ -93,6 +93,8 @@ export const saveSessionLineupSettings = createServerFn({ method: "POST" })
         formation: z.string().trim().min(1).max(40),
         teams: z.array(teamName).max(4).optional(),
         enabled: z.boolean().optional(),
+        /** Host-chosen bench size per team. Omitted keeps the derived SUB cap. */
+        bench_per_team: z.number().int().min(0).max(99).optional(),
       })
       .strict()
       .parse(d),
@@ -105,6 +107,7 @@ export const saveSessionLineupSettings = createServerFn({ method: "POST" })
       formation: data.formation,
       teams: data.teams,
       enabled: data.enabled,
+      benchPerTeam: data.bench_per_team,
     });
   });
 

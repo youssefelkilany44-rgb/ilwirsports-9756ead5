@@ -426,6 +426,57 @@ describe("host_set_lineup_settings: team and formation changes never drop a play
     expect(after).toHaveLength(4);
   });
 
+  it("refuses lowering the bench below occupied SUBs and drops nobody", async () => {
+    const s = await seedSession({ limits: FUTSAL_5V5_LIMITS });
+    await claim(P1, s, 0, "SUB");
+    await claim(P2, s, 0, "SUB");
+
+    await expect(
+      asUser("authenticated", HOST, () =>
+        db.query(
+          `SELECT public.host_set_lineup_settings($1::uuid, true, 2, '1-2-1', $2::jsonb, '[]'::jsonb)`,
+          [s, JSON.stringify({ ...FUTSAL_5V5_LIMITS, SUB: 1 })],
+        ),
+      ),
+    ).rejects.toThrow(/SUB_CAP_FULL/);
+
+    const limits = await db.query<{ position_limits: { SUB: number } }>(
+      `SELECT position_limits FROM public.session_lineup_settings WHERE session_id = $1`,
+      [s],
+    );
+    expect(limits.rows[0].position_limits.SUB).toBe(2);
+    expect(await spotsOf(s)).toEqual([
+      expect.objectContaining({ user_id: P1, team_index: 0, slot_key: "SUB" }),
+      expect.objectContaining({ user_id: P2, team_index: 0, slot_key: "SUB" }),
+    ]);
+  });
+
+  it("accepts a larger bench without changing the session's join capacity", async () => {
+    const s = await seedSession({ limits: FUTSAL_5V5_LIMITS });
+    const before = await db.query<{ capacity: number }>(
+      `SELECT capacity FROM public.sessions WHERE id = $1`,
+      [s],
+    );
+
+    await asUser("authenticated", HOST, () =>
+      db.query(
+        `SELECT public.host_set_lineup_settings($1::uuid, true, 2, '1-2-1', $2::jsonb, '[]'::jsonb)`,
+        [s, JSON.stringify({ ...FUTSAL_5V5_LIMITS, SUB: 5 })],
+      ),
+    );
+
+    const limits = await db.query<{ position_limits: { SUB: number } }>(
+      `SELECT position_limits FROM public.session_lineup_settings WHERE session_id = $1`,
+      [s],
+    );
+    const after = await db.query<{ capacity: number }>(
+      `SELECT capacity FROM public.sessions WHERE id = $1`,
+      [s],
+    );
+    expect(limits.rows[0].position_limits.SUB).toBe(5);
+    expect(after.rows[0].capacity).toBe(before.rows[0].capacity);
+  });
+
   it("refuses a non-host player with NOT_HOST", async () => {
     const s = await seedSession();
     await expect(

@@ -1,0 +1,452 @@
+/**
+ * 027 US1 (T006): duplicate-safe session creation.
+ *
+ * Contract: specs/027-safe-release-convergence/contracts/session-creation.md
+ *
+ * Seams: /sessions/new is rendered with its data layer mocked. `createSession`
+ * returns a promise the test controls, so we can hold the request open, resolve
+ * it late, reject it with a definite refusal, or reject it with a lost response.
+ *
+ * The completion scene is the only place that can navigate, so every assertion
+ * about "one destination" is an assertion on the router's navigate spy.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
+
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/i18n")>();
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, values?: Record<string, string | number>) =>
+        actual.translate("en", key, values),
+      locale: "en",
+      dir: "ltr",
+    }),
+  };
+});
+import React from "react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getDefaultSportSettings } from "@/lib/sport-settings";
+
+const navigateSpy = vi.fn();
+const createSpy = vi.fn();
+const saveLineupSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
+const claimSpotSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
+const linkSpy = vi.fn(async (_args: unknown) => ({ ok: true, saved: true }));
+const toastMock = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  message: vi.fn(),
+  info: vi.fn(),
+}));
+
+vi.mock("@/lib/lineup/lineup.functions", () => ({
+  saveSessionLineupSettings: (...args: unknown[]) => saveLineupSpy(...(args as [unknown])),
+  claimLineupSpot: (...args: unknown[]) => claimSpotSpy(...(args as [unknown])),
+  getSessionPrivateLinks: vi.fn(async () => ({ ok: true, whatsappUrl: null })),
+  setSessionWhatsappLink: (...args: unknown[]) => linkSpy(...(args as [unknown])),
+}));
+
+vi.mock("@/lib/sessions.functions", () => ({
+  createSession: (...args: unknown[]) => createSpy(...(args as [unknown])),
+  getSessionJoinedCount: vi.fn(async () => ({ count: 1 })),
+}));
+
+vi.mock("sonner", () => ({ toast: toastMock }));
+
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    client: () => chain,
+    server: () => chain,
+    handler: () => async () => undefined,
+  };
+  return {
+    useServerFn: (fn: unknown) => fn,
+    createMiddleware: () => chain,
+    createServerFn: () => chain,
+  };
+});
+
+vi.mock("@tanstack/react-router", () => {
+  const exports: Record<string, unknown> = {
+    createFileRoute: () => (options: unknown) => ({ options }),
+    redirect: vi.fn(),
+    useNavigate: () => navigateSpy,
+    useRouter: () => ({
+      navigate: navigateSpy,
+      invalidate: vi.fn(),
+      preloadRoute: vi.fn(async () => undefined),
+    }),
+    useLocation: () => ({ pathname: "/sessions/new", search: {}, hash: "" }),
+    useSearch: () => ({}),
+    useParams: () => ({}),
+    Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
+    Outlet: () => null,
+  };
+  return new Proxy(exports, {
+    get(target, key: string) {
+      if (key in target) return target[key];
+      if (key === "then") return undefined;
+      return () => null;
+    },
+  });
+});
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+    removeChannel: () => {},
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
+  },
+}));
+
+vi.mock("@/hooks/use-sports-catalog", () => ({
+  useSportsCatalog: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/require-auth-client", () => ({
+  requireAuthClient: async () => ({}),
+  getClientUserId: async () => "user-1",
+}));
+
+vi.mock("@/lib/venues.functions", () => ({
+  searchVenuesFn: vi.fn(async () => ({ items: [] })),
+}));
+
+vi.mock("@/components/membership/HostLimitNudge", () => ({
+  HostLimitNudge: () => null,
+}));
+
+vi.mock("framer-motion", () => {
+  const passthrough = (tag: string) =>
+    React.forwardRef<HTMLElement, any>(
+      (
+        {
+          children,
+          whileHover,
+          whileTap,
+          animate,
+          initial,
+          exit,
+          transition,
+          variants,
+          layout,
+          ...rest
+        },
+        ref,
+      ) => React.createElement(tag, { ref, ...rest }, children),
+    );
+  const motion = new Proxy({}, { get: (_t, k: string) => passthrough(k) });
+  return {
+    motion,
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    useReducedMotion: () => true,
+  };
+});
+
+const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
+const SESSION_ID = "11111111-1111-4111-8111-111111111111";
+
+function futsalForm(over: Record<string, unknown> = {}) {
+  return {
+    title: "Futsal Night",
+    title_locked: true,
+    sport_id: "sp-futsal",
+    sport_name: "Futsal",
+    start_at: "2030-11-01T20:30",
+    end_at: "2030-11-01T22:00",
+    venue_name: "Court 2",
+    venue_address: "Bangsar",
+    lat: 3.13,
+    lng: 101.67,
+    capacity: 16,
+    fee_mode: "free",
+    play_format: "5v5",
+    sport_settings: getDefaultSportSettings("Futsal"),
+    ...over,
+  };
+}
+
+function seedDraft(form: Record<string, unknown>) {
+  window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ step: 4, form }));
+}
+
+async function renderWizard() {
+  const { Route } = await import("@/routes/sessions.new");
+  const Page = (Route as any).options.component as React.ComponentType;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  await screen.findByText(/Step 5 of 5/);
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+type SessionRow = { id: string; title?: string; series_created?: number };
+type NavigateArg = { to?: string; params?: Record<string, string> };
+
+function sessionRow(over: Record<string, unknown> = {}): SessionRow {
+  return { id: SESSION_ID, title: "Futsal Night", series_created: 0, ...over };
+}
+
+function createButton() {
+  return screen.getByRole("button", { name: /create session/i });
+}
+
+function sessionDestinations() {
+  return navigateSpy.mock.calls
+    .map((call) => call[0] as NavigateArg)
+    .filter((arg) => arg?.to === "/sessions/$sessionId");
+}
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
+  navigateSpy.mockClear();
+  createSpy.mockReset();
+  saveLineupSpy.mockReset();
+  saveLineupSpy.mockImplementation(async () => ({ ok: true }));
+  claimSpotSpy.mockReset();
+  claimSpotSpy.mockImplementation(async () => ({ ok: true }));
+  linkSpy.mockReset();
+  linkSpy.mockImplementation(async () => ({ ok: true, saved: true }));
+  toastMock.message.mockClear();
+  toastMock.error.mockClear();
+  toastMock.success.mockClear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.localStorage.clear();
+});
+
+describe("027 US1 immediate creation", () => {
+  it("creates once and navigates only to the persisted UUID", async () => {
+    createSpy.mockResolvedValue(sessionRow());
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(screen.queryByTestId("completion-pending")).toBeNull());
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4000 });
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+    expect(navigateSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ sessionId: expect.stringMatching(/^optimistic-/) }),
+      }),
+    );
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+});
+
+describe("027 US1 delayed outcome", () => {
+  it("shows recovery after the threshold without issuing a second create", async () => {
+    const d = deferred<SessionRow>();
+    createSpy.mockReturnValue(d.promise);
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    vi.useFakeTimers();
+    fireEvent.click(createButton());
+    expect(screen.getByTestId("completion-pending")).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("session-create-recovery")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /keep waiting/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /check my sessions/i })).toBeTruthy();
+    // The recovery prompt must not claim either outcome.
+    expect(screen.queryByText(/is on\./)).toBeNull();
+  });
+
+  it("keeps the same request alive and navigates once when it later succeeds", async () => {
+    const d = deferred<SessionRow>();
+    createSpy.mockReturnValue(d.promise);
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    vi.useFakeTimers();
+    fireEvent.click(createButton());
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.getByTestId("session-create-recovery")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /keep waiting/i }));
+    expect(screen.queryByTestId("session-create-recovery")).toBeNull();
+    expect(screen.getByTestId("completion-pending")).toBeTruthy();
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      d.resolve(sessionRow());
+    });
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("completion-pending")).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(sessionDestinations()).toHaveLength(1);
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+  });
+
+  it("lets the host check existing sessions with the draft retained", async () => {
+    const d = deferred<SessionRow>();
+    createSpy.mockReturnValue(d.promise);
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    vi.useFakeTimers();
+    fireEvent.click(createButton());
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /check my sessions/i }));
+
+    expect(navigateSpy).toHaveBeenCalledWith({ to: "/sessions" });
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+  });
+});
+
+describe("027 US1 unknown and refused outcomes", () => {
+  it("treats a lost response as unknown: no automatic retry, draft kept", async () => {
+    const d = deferred<SessionRow>();
+    createSpy.mockReturnValue(d.promise);
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    vi.useFakeTimers();
+    fireEvent.click(createButton());
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.getByTestId("session-create-recovery")).toBeTruthy();
+
+    await act(async () => {
+      d.reject(new TypeError("Failed to fetch"));
+    });
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("session-create-recovery")).toBeTruthy();
+    expect(screen.queryByTestId("completion-pending")).toBeNull();
+    expect(screen.getByText(/couldn.t confirm/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /keep waiting/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /check my sessions/i })).toBeTruthy();
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(60000);
+    });
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(sessionDestinations()).toHaveLength(0);
+  });
+
+  it("returns a definite refusal to editable failure instead of recovery", async () => {
+    createSpy.mockRejectedValue(
+      new Error("MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have 2 active sessions."),
+    );
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("session-create-recovery")).toBeNull();
+    expect(screen.queryByTestId("completion-pending")).toBeNull();
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    // Editable again: the create control is not left in a loading state.
+    expect(createButton()).toBeTruthy();
+  });
+
+  it("never navigates on an optimistic or malformed id", async () => {
+    createSpy.mockResolvedValue(sessionRow({ id: "optimistic-1700000000000" }));
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(screen.getByTestId("session-create-recovery")).toBeTruthy());
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+  });
+});
+
+describe("027 US1 duplicate protection", () => {
+  it("admits one create for a rapid double click", async () => {
+    const d = deferred<SessionRow>();
+    createSpy.mockReturnValue(d.promise);
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+    fireEvent.click(createButton());
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the session when secondary lineup setup fails", async () => {
+    createSpy.mockResolvedValue(sessionRow());
+    saveLineupSpy.mockRejectedValue(new Error("network down"));
+    seedDraft(futsalForm({ lineup: { enabled: true, teamCount: 2, formationName: null } }));
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(saveLineupSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(toastMock.message).toHaveBeenCalledWith(expect.stringMatching(/lineup didn't save/i)),
+    );
+    expect(toastMock.error).not.toHaveBeenCalledWith(expect.stringMatching(/failed to create/i));
+
+    await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4000 });
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+  });
+});

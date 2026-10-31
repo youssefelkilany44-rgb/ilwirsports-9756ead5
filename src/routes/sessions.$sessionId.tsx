@@ -156,6 +156,7 @@ import {
   useSessionLineupQuery,
 } from "@/components/lineup/SessionLineupBlock";
 import { PickSpotSheet, type PickSpot, type PickSpotDone } from "@/components/lineup/PickSpotSheet";
+import { lineupSportSupported } from "@/components/lineup/TeamsLineupStep";
 import { YoureInSheet } from "@/components/lineup/YoureInSheet";
 import { tickFor, type TickPayment } from "@/lib/lineup/payment-tick";
 
@@ -581,6 +582,12 @@ function SessionDetailPageInner() {
   // missing, the Participants block renders exactly as before (see the participants section).
   const lineupQuery = useSessionLineupQuery(sessionId, authUser?.id ?? null);
   const lineupEnabled = lineupQuery.data?.view?.enabled === true;
+  // A failed read is not "the lineup is off". For a sport that has lineups,
+  // keep the block mounted so its own error + retry state shows instead of
+  // silently falling back to the plain participant list.
+  const lineupUnavailable =
+    lineupQuery.isError && lineupSportSupported(s?.sports?.name ?? null);
+  const showLineupBlock = lineupEnabled || lineupUnavailable;
   const memberLineup = lineupQuery.data?.kind === "member" ? lineupQuery.data.view : null;
   const privateLinksQuery = useQuery({
     queryKey: ["session-private-links", sessionId, authUser?.id ?? null],
@@ -1730,7 +1737,7 @@ function SessionDetailPageInner() {
       <section className="mt-6 px-5" data-session-section="participants">
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
-        {lineupEnabled ? (
+        {showLineupBlock ? (
           <SessionLineupBlock
             sessionId={sessionId}
             viewerId={authUser?.id ?? null}

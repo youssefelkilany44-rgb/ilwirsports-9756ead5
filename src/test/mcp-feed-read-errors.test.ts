@@ -25,6 +25,9 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   guardError: mocks.guardError,
   errorResult: mocks.errorResult,
   jsonResult: mocks.jsonResult,
+  // `_staff.ts` imports this, and admin-get-channel-feed-status goes through requireStaff.
+  // A `has_role` fake that grants the first role keeps the real guard logic under test.
+  supabaseForUser: () => ({ rpc: async () => ({ data: true, error: null }) }),
 }));
 
 vi.mock("@/lib/store-feed.server", () => ({

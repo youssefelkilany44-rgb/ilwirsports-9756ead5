@@ -4,6 +4,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { computeVerifiedAggregateRating, type VerifiedAggregateRating } from "@/lib/recap-seo";
+import {
+  loadSessionArticleRowOutcome,
+  summarizeSessionArticleRow,
+} from "@/lib/session-article/lookup.server";
 
 // One aggregate-rating rule for the session page, the recap page and the admin list.
 export { computeVerifiedAggregateRating };
@@ -139,7 +143,10 @@ export function reviewRefusalMessage(code: string): string {
 
 const sessionIdInput = z.object({ session_id: z.string().uuid() }).strict();
 
-type ViewerReviewState = ReviewEligibility & { isHost: boolean; viewerMembership: "joined" | "attended" | "waitlist" | null };
+type ViewerReviewState = ReviewEligibility & {
+  isHost: boolean;
+  viewerMembership: "joined" | "attended" | "waitlist" | null;
+};
 
 /**
  * The viewer's review state for one session, from server reads. Null when the session does not exist.
@@ -159,25 +166,27 @@ async function loadViewerReviewState(
   if (sessionError) throw new Error(sessionError.message);
   if (!session) return null;
 
-  const [{ data: mine, error: mineError }, { data: review, error: reviewError }] = await Promise.all([
-    supabaseAdmin
-      .from("session_participants")
-      .select("status, attended_at")
-      .eq("session_id", sessionId)
-      .eq("user_id", userId)
-      .maybeSingle(),
-    (supabaseAdmin as any)
-      .from("session_reviews")
-      .select("id")
-      .eq("session_id", sessionId)
-      .eq("reviewer_id", userId)
-      .maybeSingle(),
-  ]);
+  const [{ data: mine, error: mineError }, { data: review, error: reviewError }] =
+    await Promise.all([
+      supabaseAdmin
+        .from("session_participants")
+        .select("status, attended_at")
+        .eq("session_id", sessionId)
+        .eq("user_id", userId)
+        .maybeSingle(),
+      (supabaseAdmin as any)
+        .from("session_reviews")
+        .select("id")
+        .eq("session_id", sessionId)
+        .eq("reviewer_id", userId)
+        .maybeSingle(),
+    ]);
 
   if (mineError) throw new Error(mineError.message);
   if (reviewError && (session as any).host_id !== userId) throw new Error(reviewError.message);
   const status = (mine as any)?.status;
-  const viewerMembership = status === "joined" || status === "attended" || status === "waitlist" ? status : null;
+  const viewerMembership =
+    status === "joined" || status === "attended" || status === "waitlist" ? status : null;
   const eligibility = reviewEligibility({
     isHost: (session as any).host_id === userId,
     endAt: (session as any).end_at ?? null,
@@ -217,8 +226,12 @@ async function loadHostReviewProgress(
 ): Promise<{ joinedCount: number; reviewedCount: number } | null> {
   const reviewDb = supabaseAdmin as any;
   const [participants, reviews] = await Promise.all([
-    readAllHostProgressRows<{ user_id: string | null; status: string; moderation_status?: string | null }>(
-      (from, to) => reviewDb
+    readAllHostProgressRows<{
+      user_id: string | null;
+      status: string;
+      moderation_status?: string | null;
+    }>((from, to) =>
+      reviewDb
         .from("session_participants")
         .select("user_id, status, moderation_status")
         .eq("session_id", sessionId)
@@ -226,8 +239,8 @@ async function loadHostReviewProgress(
         .order("user_id", { ascending: true })
         .range(from, to),
     ),
-    readAllHostProgressRows<{ reviewer_id: string | null }>(
-      (from, to) => reviewDb
+    readAllHostProgressRows<{ reviewer_id: string | null }>((from, to) =>
+      reviewDb
         .from("session_reviews")
         .select("reviewer_id")
         .eq("session_id", sessionId)
@@ -343,9 +356,8 @@ export async function notifyIndexNowIfRecapQualifies(
 ): Promise<{ pinged: boolean }> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { buildAutoRecapOnSessionEnd, pingIndexNowForRecap } = await import(
-      "@/lib/recap-auto.server"
-    );
+    const { buildAutoRecapOnSessionEnd, pingIndexNowForRecap } =
+      await import("@/lib/recap-auto.server");
     const admin = supabaseAdmin as any;
 
     const [sessionRes, reviewRes, photoRes] = await Promise.all([
@@ -646,16 +658,16 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id);
 
     const writeUp = String((session as any).recap_text ?? "");
-    const verifiedReviews = ((reviews ?? []) as Array<{
-      id: string;
-      stars: number;
-      review_text: string;
-      created_at: string;
-      reviewer_kind?: string;
-      verified_attendance?: boolean;
-    }>).filter(
-      (r) => r.verified_attendance === true && r.reviewer_kind === "verified",
-    );
+    const verifiedReviews = (
+      (reviews ?? []) as Array<{
+        id: string;
+        stars: number;
+        review_text: string;
+        created_at: string;
+        reviewer_kind?: string;
+        verified_attendance?: boolean;
+      }>
+    ).filter((r) => r.verified_attendance === true && r.reviewer_kind === "verified");
 
     // Eligibility is the shared recap rule (public, ended, not cancelled, not [QA]) —
     // the same predicate the sitemap and the IndexNow ping use, not a copy of it.
@@ -677,6 +689,13 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       })),
     });
     const indexEligible = recap.eligible;
+    // 027 T041: the automatic story, read with the failure-aware lookup. A private draft or a
+    // missing article yields no URL; a failed read is reported as failed, never as "none".
+    const storyLookup = await loadSessionArticleRowOutcome(supabaseAdmin, data.session_id);
+    const story =
+      storyLookup.state === "found"
+        ? { lookup: "found" as const, ...summarizeSessionArticleRow(storyLookup.row) }
+        : { lookup: storyLookup.state, ...summarizeSessionArticleRow(null) };
 
     return {
       session: {
@@ -693,6 +712,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       writeUpWords: recap.summary.writeUpWords,
       photoCount: photoCount ?? 0,
       indexEligible,
+      story,
     };
   });
 
@@ -855,8 +875,9 @@ export const listModeratedReviews = createServerFn({ method: "POST" })
 
     const reviewItems: AdminReviewQueueItem[] = ((reviewsRes.data ?? []) as any[]).map((r) => {
       const deletedMs = r.deleted_at ? Date.parse(r.deleted_at) : NaN;
-      const recoverableUntil =
-        !Number.isNaN(deletedMs) ? new Date(deletedMs + thirtyDaysMs).toISOString() : null;
+      const recoverableUntil = !Number.isNaN(deletedMs)
+        ? new Date(deletedMs + thirtyDaysMs).toISOString()
+        : null;
       const isRecoverable =
         r.status !== "deleted" || (!Number.isNaN(deletedMs) && nowMs - deletedMs <= thirtyDaysMs);
       return {
@@ -868,7 +889,9 @@ export const listModeratedReviews = createServerFn({ method: "POST" })
             ? `Guest: ${r.guest_name ?? "Guest"}`
             : `Player ${String(r.reviewer_id ?? "").slice(0, 8)}`,
         reviewerKind:
-          r.reviewer_kind === "guest" || r.reviewer_kind === "member" ? r.reviewer_kind : "verified",
+          r.reviewer_kind === "guest" || r.reviewer_kind === "member"
+            ? r.reviewer_kind
+            : "verified",
         verifiedAttendance: Boolean(r.verified_attendance),
         stars: typeof r.stars === "number" ? r.stars : null,
         body: String(r.review_text ?? ""),
@@ -884,8 +907,9 @@ export const listModeratedReviews = createServerFn({ method: "POST" })
 
     const commentItems: AdminReviewQueueItem[] = ((commentsRes.data ?? []) as any[]).map((c) => {
       const deletedMs = c.deleted_at ? Date.parse(c.deleted_at) : NaN;
-      const recoverableUntil =
-        !Number.isNaN(deletedMs) ? new Date(deletedMs + thirtyDaysMs).toISOString() : null;
+      const recoverableUntil = !Number.isNaN(deletedMs)
+        ? new Date(deletedMs + thirtyDaysMs).toISOString()
+        : null;
       const isRecoverable =
         c.status !== "deleted" || (!Number.isNaN(deletedMs) && nowMs - deletedMs <= thirtyDaysMs);
       return {

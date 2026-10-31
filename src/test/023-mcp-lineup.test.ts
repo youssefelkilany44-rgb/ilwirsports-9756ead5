@@ -7,7 +7,7 @@
  * (host or admin, active participant, slot taken, whatsapp host check). Local evidence only; the target
  * database and the deployed browser are separate proof.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { formationsFor } from "@/lib/lineup/formations";
 import hostGetLineup from "@/lib/mcp/tools/host-get-lineup";
@@ -141,6 +141,30 @@ function makeClient(actor: string | null, service: boolean) {
       case "host_set_lineup_settings": {
         if (!isAdminOrHost(actor, args.p_session_id))
           return { data: null, error: { message: "NOT_HOST" } };
+        // Mirrors the migration: a player on a removed team blocks the change, and every
+        // remaining team must still fit its active SUBs plus the players whose slot vanishes.
+        const active = (userId: string) =>
+          db().session_participants.some(
+            (p) =>
+              p.session_id === args.p_session_id &&
+              p.user_id === userId &&
+              ["joined", "attended"].includes(p.status),
+          );
+        const spots = db().session_lineup_spots.filter((s) => s.session_id === args.p_session_id);
+        if (spots.some((s) => s.team_index >= args.p_team_count && active(s.user_id))) {
+          return { data: null, error: { message: "TEAM_IN_USE" } };
+        }
+        const nextLimits = args.p_position_limits as Record<string, number>;
+        const subCap = Number(nextLimits.SUB ?? 0);
+        for (let t = 0; t < args.p_team_count; t += 1) {
+          const needed = spots.filter(
+            (s) =>
+              s.team_index === t &&
+              active(s.user_id) &&
+              (s.slot_key === "SUB" || !(s.slot_key in nextLimits)),
+          ).length;
+          if (needed > subCap) return { data: null, error: { message: "SUB_CAP_FULL" } };
+        }
         const row = {
           session_id: args.p_session_id,
           enabled: args.p_enabled ?? true,
@@ -424,7 +448,10 @@ describe("host_set_lineup: preview, confirm, audit", () => {
   it("a reused confirm_token is refused and changes nothing more", async () => {
     const args = { session_id: SESSION, team_count: 3, formation: "1-2-1" };
     const { token } = await previewThenConfirm(hostSetLineup, args, HOST);
-    const again = await (hostSetLineup as any).handler({ ...args, confirm_token: token }, ctxFor(HOST));
+    const again = await (hostSetLineup as any).handler(
+      { ...args, confirm_token: token },
+      ctxFor(HOST),
+    );
     expect(errorCode(again)).toBe("confirm_token_used");
   });
 
@@ -470,6 +497,191 @@ describe("host_set_lineup: preview, confirm, audit", () => {
       ctxFor(HOST),
     );
     expect(errorCode(result)).toBe("INVALID_FORMATION");
+  });
+});
+
+describe("host_set_lineup: bench size per team", () => {
+  const base = { session_id: SESSION, team_count: 2, formation: "1-2-1" };
+
+  it("previews the bench and writes nothing, then confirm stores it as position_limits.SUB", async () => {
+    const before = JSON.stringify(H.state.db.session_lineup_settings);
+    const preview = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 4 },
+      ctxFor(HOST),
+    );
+    expect(body(preview).mode).toBe("preview");
+    expect(body(preview).summary).toMatchObject({
+      bench_per_team: 4,
+      bench_source: "chosen",
+      players_on_bench: 0,
+    });
+    expect(JSON.stringify(H.state.db.session_lineup_settings)).toBe(before);
+
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 4, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(body(confirm)).toMatchObject({ mode: "applied", bench_per_team: 4 });
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(4);
+    expect(H.state.db.admin_audit_log.at(-1).after.bench_per_team).toBe(4);
+  });
+
+  it("an omitted bench previews and saves the capacity-derived default", async () => {
+    H.state.db.sessions[0].capacity = 16; // floor(16 / 2) - 5 starters = 3
+    const preview = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    expect(body(preview).summary).toMatchObject({
+      bench_per_team: 3,
+      bench_source: "capacity default",
+    });
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(confirm.isError).toBeFalsy();
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(3);
+  });
+
+  it("refuses a bench outside 0..99 before any preview token is issued", async () => {
+    for (const bench of [-1, 100, 1.5]) {
+      const result = await (hostSetLineup as any).handler(
+        { ...base, bench_per_team: bench },
+        ctxFor(HOST),
+      );
+      expect(errorCode(result)).toBe("INVALID_BENCH");
+    }
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(0);
+    expect(H.state.db.admin_audit_log).toHaveLength(0);
+  });
+
+  it("refuses a bench smaller than the occupied SUBs and drops nobody", async () => {
+    H.state.db.session_lineup_spots.push(
+      { session_id: SESSION, team_index: 0, slot_key: "SUB", user_id: SITI_1 },
+      { session_id: SESSION, team_index: 0, slot_key: "SUB", user_id: SITI_2 },
+    );
+    const before = JSON.stringify(H.state.db.session_lineup_spots);
+    const preview = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 1 },
+      ctxFor(HOST),
+    );
+    expect(errorCode(preview)).toBe("SUB_CAP_FULL");
+    expect(JSON.stringify(H.state.db.session_lineup_spots)).toBe(before);
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(0);
+    expect(H.state.db.admin_audit_log).toHaveLength(0);
+  });
+
+  it("a larger bench never changes the session's join capacity", async () => {
+    const { confirm } = await previewThenConfirm(
+      hostSetLineup,
+      { ...base, bench_per_team: 8 },
+      HOST,
+    );
+    expect(confirm.isError).toBeFalsy();
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(8);
+    expect(H.state.db.sessions[0].capacity).toBe(10);
+  });
+
+  it("the bench is part of the confirmation fingerprint", async () => {
+    const first = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 4 },
+      ctxFor(HOST),
+    );
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 5, confirm_token: body(first).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(errorCode(confirm)).toBe("confirm_token_stale");
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(0);
+  });
+
+  it("a player who is not the host cannot change the bench", async () => {
+    const result = await (hostSetLineup as any).handler(
+      { ...base, bench_per_team: 4 },
+      ctxFor(PLAYER_A),
+    );
+    expect(errorCode(result)).toBe("forbidden");
+    expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(0);
+  });
+});
+
+describe("host_set_lineup: the confirmation matrix at the tool boundary", () => {
+  const base = { session_id: SESSION, team_count: 3, formation: "1-2-1" };
+  const protectedState = () => ({
+    settings: JSON.stringify(H.state.db.session_lineup_settings),
+    spots: JSON.stringify(H.state.db.session_lineup_spots),
+    audit: JSON.stringify(H.state.db.admin_audit_log),
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("a call without a token is only a preview: nothing is applied and no audit row is written", async () => {
+    const before = protectedState();
+    const result = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    expect(body(result).mode).toBe("preview");
+    expect(protectedState()).toEqual(before);
+  });
+
+  it("a token minted for another actor is invalid and changes nothing", async () => {
+    const preview = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    const before = protectedState();
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, confirm_token: body(preview).confirm_token },
+      ctxFor(ADMIN),
+    );
+    expect(errorCode(confirm)).toBe("confirm_token_invalid");
+    expect(protectedState()).toEqual(before);
+  });
+
+  it("an expired token is refused and changes nothing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const preview = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    const before = protectedState();
+    vi.setSystemTime(Date.now() + 16 * 60 * 1000);
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(errorCode(confirm)).toBe("confirm_token_expired");
+    expect(protectedState()).toEqual(before);
+  });
+
+  it("changed arguments against a previewed token are stale and change nothing", async () => {
+    const preview = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    const before = protectedState();
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, team_count: 4, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(errorCode(confirm)).toBe("confirm_token_stale");
+    expect(protectedState()).toEqual(before);
+  });
+
+  it("a token replayed after the lineup moved is stale and leaves the new spot alone", async () => {
+    const preview = await (hostSetLineup as any).handler(base, ctxFor(HOST));
+    H.state.db.session_lineup_spots.push({
+      session_id: SESSION,
+      team_index: 2,
+      slot_key: "GK",
+      user_id: SITI_1,
+    });
+    const confirm = await (hostSetLineup as any).handler(
+      { ...base, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(errorCode(confirm)).toBe("confirm_token_stale");
+    expect(H.state.db.session_lineup_spots.find((s) => s.user_id === SITI_1)).toMatchObject({
+      team_index: 2,
+      slot_key: "GK",
+    });
+    expect(H.state.db.session_lineup_settings[0].team_count).toBe(2);
+  });
+
+  it("a signed-out caller is refused before any preview or write", async () => {
+    const before = protectedState();
+    const result = await (hostSetLineup as any).handler(base, ctxFor(null));
+    expect(errorCode(result)).toBe("unauthenticated");
+    expect(protectedState()).toEqual(before);
   });
 });
 
@@ -687,13 +899,16 @@ describe("reads: host_get_lineup and get_session_lineup", () => {
   });
 
   it("a non-host cannot read the host lineup", async () => {
-    expect(errorCode(await (hostGetLineup as any).handler({ session_id: SESSION }, ctxFor(PLAYER_A)))).toBe(
-      "forbidden",
-    );
+    expect(
+      errorCode(await (hostGetLineup as any).handler({ session_id: SESSION }, ctxFor(PLAYER_A))),
+    ).toBe("forbidden");
   });
 
   it("a signed-in player sees names and their own spot but never user ids or personal data", async () => {
-    const result = await (getSessionLineup as any).handler({ session_id: SESSION }, ctxFor(PLAYER_A));
+    const result = await (getSessionLineup as any).handler(
+      { session_id: SESSION },
+      ctxFor(PLAYER_A),
+    );
     const data = body(result);
     expect(data.my_spot).toEqual({ teamIndex: 0, slot: "FIXO" });
     expect(data.spots.map((s: any) => s.player)).toEqual(
@@ -709,9 +924,9 @@ describe("reads: host_get_lineup and get_session_lineup", () => {
   });
 
   it("an anonymous caller is refused", async () => {
-    expect(errorCode(await (getSessionLineup as any).handler({ session_id: SESSION }, ctxFor(null)))).toBe(
-      "unauthenticated",
-    );
+    expect(
+      errorCode(await (getSessionLineup as any).handler({ session_id: SESSION }, ctxFor(null))),
+    ).toBe("unauthenticated");
   });
 });
 

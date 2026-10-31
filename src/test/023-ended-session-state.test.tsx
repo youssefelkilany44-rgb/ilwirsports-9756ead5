@@ -20,7 +20,10 @@ vi.mock("@tanstack/react-start", () => {
   chain.middleware = () => chain;
   chain.inputValidator = () => chain;
   chain.handler = (fn: unknown) => fn;
-  return { createServerFn: () => chain, useServerFn: (fn: unknown) => fn };
+  chain.client = () => chain;
+  chain.server = () => chain;
+  const createMiddleware = () => chain;
+  return { createServerFn: () => chain, useServerFn: (fn: unknown) => fn, createMiddleware };
 });
 
 vi.mock("@tanstack/react-query", () => ({

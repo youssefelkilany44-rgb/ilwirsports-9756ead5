@@ -134,7 +134,11 @@ describe("FR-017-20 guided session creation", () => {
     expect(src).toContain("redeemConfirmTokens");
   });
   it("binds the token to the caller and the exact fields", () => {
-    expect(src).toContain('fingerprintConfirmState({ actor: userId, action: "host_create_session", payload })');
+    // Whitespace-normalised: the call is multi-line and also binds the lineup and the
+    // WhatsApp link digest, so the assertion is stronger than a single-line match.
+    expect(src.replace(/\s+/g, " ")).toContain(
+      'fingerprintConfirmState({ actor: userId, action: "host_create_session", payload, lineup, whatsapp: digestUrl(whatsappUrl), })',
+    );
   });
   it("creates through the SAME core as the app wizard, with the user's own client", () => {
     expect(src).toContain("createSessionCore(sb, userId, payload");
@@ -149,7 +153,9 @@ describe("FR-017-20 guided session creation", () => {
 describe("FR-017-23 payment console stays host-or-admin and audited", () => {
   const ops = read("src/lib/session-payment-ops.server.ts");
   it("every op goes through requireSessionHost", () => {
-    expect((ops.match(/requireSessionHost\(ctx,/g) ?? []).length).toBe(3);
+    const exportedOps = (ops.match(/export async function /g) ?? []).length;
+    expect(exportedOps).toBe(5);
+    expect((ops.match(/requireSessionHost\(ctx,/g) ?? []).length).toBe(exportedOps);
   });
   it("only accepts QRs from the private manual-payments bucket and keeps fee⇔QR rule", () => {
     expect(ops).toContain("manual-payments");

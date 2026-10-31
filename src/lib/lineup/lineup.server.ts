@@ -78,6 +78,7 @@ const MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: "Sign in to continue",
   INVALID_TEAM_COUNT: "Choose 2 to 4 teams",
   INVALID_FORMATION: "That formation does not fit this sport and format",
+  INVALID_BENCH: "Choose 0 to 99 bench players per team",
   INVALID_LIMITS: "Those position limits are not valid",
   INVALID_TEAMS: "Check the team names and try again",
   TEAM_IN_USE: "Players are on a team you are removing. Move them first",
@@ -126,6 +127,21 @@ async function readSession(client: any, sessionId: string): Promise<SessionRow |
   return (data as SessionRow | null) ?? null;
 }
 
+/**
+ * Read paths must not turn a failed read into "this session has no lineup".
+ * A missing row still returns null; a read error throws so the query surfaces
+ * its error state instead of a false empty lineup.
+ */
+async function readSessionStrict(client: any, sessionId: string): Promise<SessionRow | null> {
+  const { data, error } = await client
+    .from("sessions")
+    .select("id,host_id,visibility,access,fee_cents,capacity,play_format,sport_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error("LINEUP_SESSION_READ_FAILED");
+  return (data as SessionRow | null) ?? null;
+}
+
 function isPublicSession(session: SessionRow): boolean {
   return (
     session.visibility === "public" &&
@@ -148,6 +164,17 @@ async function readSettings(client: any, sessionId: string): Promise<SettingsRow
     .eq("session_id", sessionId)
     .maybeSingle();
   if (error) return null;
+  return (data as SettingsRow | null) ?? null;
+}
+
+/** Read-path variant: a missing row is still null, a read error is not. */
+async function readSettingsStrict(client: any, sessionId: string): Promise<SettingsRow | null> {
+  const { data, error } = await client
+    .from("session_lineup_settings")
+    .select("enabled,team_count,formation,position_limits,teams")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error("LINEUP_SETTINGS_READ_FAILED");
   return (data as SettingsRow | null) ?? null;
 }
 
@@ -285,6 +312,16 @@ async function readSpotRows(client: any, sessionId: string): Promise<SpotRow[]> 
   return (data ?? []) as SpotRow[];
 }
 
+/** Read-path variant: an empty result is real, a read error is not. */
+async function readSpotRowsStrict(client: any, sessionId: string): Promise<SpotRow[]> {
+  const { data, error } = await client
+    .from("session_lineup_spots")
+    .select("team_index,slot_key,user_id")
+    .eq("session_id", sessionId);
+  if (error) throw new Error("LINEUP_SPOTS_READ_FAILED");
+  return (data ?? []) as SpotRow[];
+}
+
 /**
  * The lineup for one session, as this viewer may see it. Returns null when the session cannot be read.
  * A missing or disabled settings row returns enabled:false, which keeps today's join flow unchanged.
@@ -295,11 +332,11 @@ export async function loadSessionLineup(
   sessionId: string,
   viewerId: string | null,
 ): Promise<LineupView | null> {
-  const session = await readSession(client, sessionId);
+  const session = await readSessionStrict(client, sessionId);
   if (!session) return null;
 
   const { allowed: canEdit } = await actorCanEdit(client, session, viewerId);
-  const settings = await readSettings(client, sessionId);
+  const settings = await readSettingsStrict(client, sessionId);
   const teamCount = settings ? Number(settings.team_count) : 2;
   const sport = await readSportName(client, session);
   const base = {
@@ -308,6 +345,7 @@ export async function loadSessionLineup(
     format: session.play_format ?? null,
     teamCount,
     formation: settings?.formation ?? "",
+    capacity: session.capacity === null ? null : Number(session.capacity),
     teams: normalizeTeams(settings?.teams, teamCount),
     positionLimits: asLimits(settings?.position_limits),
     canEdit,
@@ -316,7 +354,7 @@ export async function loadSessionLineup(
     return { ...base, enabled: false, spots: [], mySpot: null };
   }
 
-  const spotRows = await readSpotRows(client, sessionId);
+  const spotRows = await readSpotRowsStrict(client, sessionId);
   const userIds = [...new Set(spotRows.map((row) => row.user_id))];
   const [profiles, state] = await Promise.all([
     profilePublic(client, userIds),
@@ -359,15 +397,15 @@ export async function loadPublicSessionLineup(
   admin: any,
   sessionId: string,
 ): Promise<PublicLineupView | null> {
-  const session = await readSession(admin, sessionId);
+  const session = await readSessionStrict(admin, sessionId);
   if (!session) return null;
 
   const isPublic = isPublicSession(session);
-  const settings = await readSettings(admin, sessionId);
+  const settings = await readSettingsStrict(admin, sessionId);
   const teamCount = settings ? Number(settings.team_count) : 2;
   const enabled = settings?.enabled === true;
 
-  const spotRows = enabled ? await readSpotRows(admin, sessionId) : [];
+  const spotRows = enabled ? await readSpotRowsStrict(admin, sessionId) : [];
   const userIds = [...new Set(spotRows.map((row) => row.user_id))];
   const state = await participantState(admin, sessionId, userIds);
   const active = spotRows.filter((row) =>
@@ -539,6 +577,11 @@ export async function saveLineupSettings(
     teams?: Array<{ name: string }>;
     /** Optional. Omitted keeps the lineup's current on/off state. */
     enabled?: boolean;
+    /**
+     * Optional host-chosen bench size per team, 0..99. Omitted keeps the
+     * capacity-derived SUB cap. Never changes sessions.capacity.
+     */
+    benchPerTeam?: number;
   },
 ): Promise<
   LineupOutcome<{
@@ -560,9 +603,20 @@ export async function saveLineupSettings(
   const limits = defaultLimits(formation, Number(session.capacity ?? 0), input.teamCount);
   if (!limits) return fail("INVALID_FORMATION");
 
+  if (input.benchPerTeam !== undefined) {
+    if (
+      !Number.isInteger(input.benchPerTeam) ||
+      input.benchPerTeam < 0 ||
+      input.benchPerTeam > 99
+    ) {
+      return fail("INVALID_BENCH");
+    }
+  }
+  const benchPerTeam = input.benchPerTeam ?? limits.subCap;
+
   const positionLimits: Record<string, number> = {
     ...Object.fromEntries(formation.slots.map((slot) => [slot.key, 1])),
-    SUB: limits.subCap,
+    SUB: benchPerTeam,
   };
   const current = await readSettings(client, input.sessionId);
   const saved = current ? normalizeTeams(current.teams, 4) : null;
@@ -594,6 +648,7 @@ export async function saveLineupSettings(
       team_count: input.teamCount,
       formation: formation.name,
       position_limits: positionLimits,
+      bench_per_team: benchPerTeam,
     },
     metadata: { moved_count: moved.length },
   });

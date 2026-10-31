@@ -61,6 +61,7 @@ function guestAsView(v: PublicLineupView): LineupView {
     format: null,
     teamCount: v.teamCount,
     formation: v.formation,
+    capacity: null,
     teams: v.teams,
     positionLimits: v.positionLimits,
     spots: (v.spots ?? []).map((spot) => ({

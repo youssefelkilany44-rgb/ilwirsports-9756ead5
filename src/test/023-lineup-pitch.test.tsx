@@ -61,6 +61,7 @@ function lineup(over: Partial<LineupView> = {}): LineupView {
     format: "5v5",
     teamCount: 2,
     formation: "1-2-1",
+    capacity: 10,
     teams: TEAMS2,
     positionLimits: { SUB: 2 },
     spots: [
