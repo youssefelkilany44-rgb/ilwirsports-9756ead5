@@ -256,3 +256,66 @@ export const sendMarketingTestEmail = createServerFn({ method: "POST" })
     });
     return { ...result, campaignId };
   });
+
+const CompliantCampaignInput = z.object({
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(1000),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (u) => /^https:\/\//i.test(u) || (u.startsWith("/") && !u.startsWith("//") && !u.includes("\\")),
+      { message: "URL must be https:// or a relative path starting with /" },
+    )
+    .nullable()
+    .optional(),
+  audience: z.record(z.string(), z.unknown()).optional(),
+  scheduled_at: z.string().datetime({ offset: true }).nullable().optional(),
+  confirm_token: z.string().max(512).nullable().optional(),
+  locale: z.enum(["en", "ms", "ar", "id", "tr", "ur", "fr"]).optional(),
+});
+
+/**
+ * Spec 028 T092 — Admin-only compliant marketing email campaign (preview -> confirm_token -> send).
+ * Enforces `marketing_email_consent`, RFC 8058 `List-Unsubscribe` headers + footer link,
+ * 22:00–08:00 MYT quiet-hours deferral, 1/day per-user frequency cap, and `notification_campaigns` logging.
+ */
+export const sendCompliantMarketingCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => CompliantCampaignInput.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as unknown as {
+      userId: string;
+      supabase: {
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      };
+    };
+    const rpc = supabase.rpc.bind(supabase);
+    const { data: isAdmin, error: roleErr } = await rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (roleErr) throw new Error("[role_check_failed] Could not verify admin authority.");
+    if (!isAdmin) throw new Error("[forbidden] Admin role required.");
+
+    const locale = (data.locale ?? "en") as Locale;
+    const { runCompliantEmailCampaign } = await import("@/lib/email/campaign-compliance.server");
+    return runCompliantEmailCampaign({
+      actorId: userId,
+      title: data.title,
+      body: data.body,
+      url: data.url ?? null,
+      audience: data.audience as never,
+      scheduledAt: data.scheduled_at ?? null,
+      confirmToken: data.confirm_token ?? null,
+      origin: marketingOrigin(),
+      whyLabel: footerLabel(locale, "marketing.footer.why"),
+      unsubscribeLabel: footerLabel(locale, "marketing.footer.unsubscribe"),
+      ledger,
+      transport,
+    });
+  });

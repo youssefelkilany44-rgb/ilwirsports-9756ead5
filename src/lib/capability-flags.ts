@@ -83,3 +83,15 @@ export function merchantFeedsEnabled(): boolean {
 export function whatsappReviewLinksEnabled(): boolean {
   return envOn("WHATSAPP_REVIEW_LINKS", "VITE_WHATSAPP_REVIEW_LINKS");
 }
+
+/**
+ * WhatsApp transactional messages (028 T090). Default OFF (`false`).
+ * Honours `WHATSAPP_TRANSACTIONAL_ENABLED` / `VITE_WHATSAPP_TRANSACTIONAL_ENABLED`
+ * and remains backwards-compatible with `WHATSAPP_REVIEW_LINKS` when enabled.
+ */
+export function whatsappTransactionalEnabled(): boolean {
+  return (
+    envOn("WHATSAPP_TRANSACTIONAL_ENABLED", "VITE_WHATSAPP_TRANSACTIONAL_ENABLED") ||
+    whatsappReviewLinksEnabled()
+  );
+}

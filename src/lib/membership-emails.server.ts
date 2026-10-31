@@ -153,6 +153,19 @@ export async function sendMembershipRenewalReminder(opts: {
       return { ok: false, reason: "already_sent" };
     }
 
+    const {
+      isRecipientInReminderQuietHours,
+      membershipReminderIdempotencyKey,
+    } = await import("@/lib/reminders.server");
+    if (await isRecipientInReminderQuietHours(opts.userId)) {
+      return { ok: false, reason: "quiet_hours_deferred" };
+    }
+    const idempotencyKey = membershipReminderIdempotencyKey(
+      opts.userId,
+      opts.tier,
+      opts.periodEnd,
+    );
+
     // In-app notification (always)
     const tierLabel = TIER_LABEL[opts.tier] ?? opts.tier.toUpperCase();
     const dateStr = (() => {
@@ -186,13 +199,26 @@ export async function sendMembershipRenewalReminder(opts: {
       : `Renews ${dateStr} — ${amountFormatted}.`;
 
     try {
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: opts.userId,
-        _type: "membership_reminder",
-        _title: title,
-        _body: body,
-        _link: "/membership/billing",
-      } as any);
+      const { enqueueNotification } = await import("@/lib/notify.server");
+      const enq = await enqueueNotification({
+        userId: opts.userId,
+        category: "system",
+        type: "membership_reminder",
+        title,
+        body,
+        link: "/membership/billing",
+        dedupKey: idempotencyKey,
+        priority: 6,
+      });
+      if (!enq.sent && enq.reason.startsWith("rpc_")) {
+        await supabaseAdmin.rpc("create_notification", {
+          _user_id: opts.userId,
+          _type: "membership_reminder",
+          _title: title,
+          _body: body,
+          _link: "/membership/billing",
+        } as any);
+      }
     } catch (e) {
       console.warn("[mem-reminder] notification failed", (e as Error)?.message);
     }
@@ -205,7 +231,7 @@ export async function sendMembershipRenewalReminder(opts: {
         await sendTemplatedEmailServer({
           templateName: "membership-receipt",
           recipientEmail: email,
-          idempotencyKey: `mem-reminder:${opts.userId}:${opts.tier}:${opts.periodEnd}`,
+          idempotencyKey,
           templateData: {
             mode: opts.cancelAtPeriodEnd ? "reminder-end" : "reminder-renew",
             tierLabel,

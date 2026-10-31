@@ -19,6 +19,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   evaluateWhatsAppPolicy,
+  whatsappDailyCap,
   whatsappFlagEnabled,
   whatsappMonthlyCap,
   type WhatsAppBlockReason,
@@ -47,12 +48,14 @@ export type ReviewWhatsAppRequest = {
   optedIn: boolean;
   /** Messages already counted this month, before this one. */
   sentThisMonth: number;
+  /** Optional messages already counted today (MYT), before this one (028 T090). */
+  sentToday?: number;
 };
 
 export type ReviewWhatsAppOutcome =
   | { outcome: "sent"; providerMessageId: string | null }
   | { outcome: "already" }
-  | { outcome: "skipped"; reason: WhatsAppBlockReason | "no_phone" }
+  | { outcome: "skipped"; reason: WhatsAppBlockReason | "no_phone" | "feature_pending_migration" }
   | { outcome: "failed"; reason: "log_failed" | WhatsAppAdapterFailure };
 
 type DeliverFn = (to: string, template: WhatsAppTemplate) => Promise<WhatsAppGatewayResult>;
@@ -76,6 +79,14 @@ function isUniqueViolation(error: { code?: string } | null): boolean {
   return error?.code === "23505";
 }
 
+function isMissingMigrationError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42P01" || error.code === "PGRST205" || error.code === "42703") return true;
+  return /relation .*whatsapp_(preferences|message_log).* does not exist/i.test(
+    String(error.message ?? ""),
+  );
+}
+
 /**
  * Whether the optional channel could send at all right now. The pipeline asks
  * this once per run so that, while the feature is off (today's default), it does
@@ -92,7 +103,10 @@ export async function dispatchReviewWhatsApp(
   const decision = evaluateWhatsAppPolicy({
     flagEnabled: whatsappFlagEnabled(),
     connectorConfigured: whatsappConnectorConfigured(),
+    templateName: REVIEW_WHATSAPP_TEMPLATE,
     optedIn: request.optedIn,
+    sentToday: request.sentToday,
+    dailyCap: request.sentToday !== undefined ? whatsappDailyCap() : undefined,
     sentThisMonth: request.sentThisMonth,
     monthlyCap: whatsappMonthlyCap(),
   });
@@ -107,6 +121,9 @@ export async function dispatchReviewWhatsApp(
   });
   if (claim.error) {
     if (isUniqueViolation(claim.error)) return { outcome: "already" };
+    if (isMissingMigrationError(claim.error)) {
+      return { outcome: "skipped", reason: "feature_pending_migration" };
+    }
     return { outcome: "failed", reason: "log_failed" };
   }
 
