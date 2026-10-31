@@ -647,7 +647,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
 
     const { data: session, error: sessionError } = await db
       .from("sessions")
-      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status")
+      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug")
       .eq("id", data.session_id)
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
@@ -726,6 +726,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         end_at: (session as any).end_at ?? null,
         venue_name: (session as any).venue_name ?? null,
         city: (session as any).city ?? null,
+        slug: (session as any).slug ?? null,
       },
       reviews: verifiedReviews,
       aggregateRating: computeVerifiedAggregateRating(verifiedReviews),

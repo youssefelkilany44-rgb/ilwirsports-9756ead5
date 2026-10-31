@@ -12,7 +12,10 @@ import {
   Users,
   Calendar,
   ArrowRight,
+  Star,
+  Share2,
 } from "lucide-react";
+import { openWhatsAppShare } from "@/lib/external-open";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -461,6 +464,45 @@ function RecapPage() {
 
           {/* The automatic story, or the honest reason there is no link. Nothing here creates one. */}
           <RecapStoryLink story={loaderData.story} onRetry={() => void router.invalidate()} />
+
+          {/* T065: Rate this session card + WhatsApp share */}
+          <section
+            aria-labelledby="rate-session-heading"
+            className="rounded-3xl border border-emerald-core/30 bg-card/70 p-5 shadow-emerald-soft"
+          >
+            <div className="flex items-center gap-2">
+              <Star className="h-5 w-5 fill-gold text-gold" aria-hidden="true" />
+              <h2 id="rate-session-heading" className="font-display text-base font-bold text-pearl">
+                Rate this session
+              </h2>
+            </div>
+            <p className="mt-1 text-xs text-mist">
+              Played in this match? Share your verified feedback or send the review link to your squad.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link
+                to={(s as any)?.slug ? "/session_/$slug/review" : "/sessions_/$sessionId/review"}
+                params={(s as any)?.slug ? { slug: (s as any).slug } : { sessionId }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft transition hover:scale-[1.01] active:scale-[0.98]"
+              >
+                <Star className="h-3.5 w-3.5 fill-onyx" />
+                Rate this session
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetSlug = (s as any)?.slug || sessionId;
+                  const reviewUrl = `https://ilwirsports.app/session/${targetSlug}/review`;
+                  const shareText = `⭐ Rate our session "${s?.title ?? "Session"}":\n${reviewUrl}\n\n_No ego. Just ILWIR._`;
+                  openWhatsAppShare(shareText, { context: "session_review_share" });
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-emerald-glow/40 bg-card px-4 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-emerald-glow transition hover:bg-emerald-glow/10 active:scale-[0.98]"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Share review link
+              </button>
+            </div>
+          </section>
 
           <RecapReviewsBlock
             reviews={loaderData.reviews}
