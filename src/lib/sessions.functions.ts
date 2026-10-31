@@ -1318,8 +1318,9 @@ export const listNearbySessions = createServerFn({ method: "POST" })
     try {
       const { createClient } = await import("@supabase/supabase-js");
       const { getRequest } = await import("@tanstack/react-start/server");
-      const SUPABASE_URL = process.env.SUPABASE_URL;
-      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
       if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
         log("error", "Missing Supabase env", {
           hasUrl: !!SUPABASE_URL,
@@ -1530,8 +1531,9 @@ export const getSessionDetail = createServerFn({ method: "POST" })
     try {
       const { createClient } = await import("@supabase/supabase-js");
       const { getRequest } = await import("@tanstack/react-start/server");
-      const SUPABASE_URL = process.env.SUPABASE_URL;
-      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
       if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
         log("error", "Missing Supabase env", {
           hasUrl: !!SUPABASE_URL,
@@ -1678,7 +1680,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       // Lazy slug backfill — guarantees every shareable URL can render as
       // the premium `/session/<slug>` form instead of leaking the raw UUID.
       // Uses the admin client so it works for any viewer, not just the host.
-      if (!(session as any).slug) {
+      if (!(session as any).slug && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
         try {
           const { uniqueSlugFrom } = await import("@/lib/slug");
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1749,7 +1751,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
                 p?.user_id === viewerId && (p?.status === "joined" || p?.status === "waitlist"),
             ));
         (session as any).payment_qr_url = null;
-        if (canSeePaymentQr) {
+        if (canSeePaymentQr && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { data: qrRow, error: qrError } = await supabaseAdmin

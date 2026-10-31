@@ -12,23 +12,53 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SLUG_REGEX, RESERVED_SLUGS, uniqueSlugFrom } from "@/lib/slug";
 
-const SlugInput = z.object({
-  slug: z.string().trim().toLowerCase().min(3).max(48).regex(SLUG_REGEX),
-});
+const SlugInput = z
+  .object({
+    slug: z.string().trim().toLowerCase().min(3).max(48).regex(SLUG_REGEX),
+  })
+  .strict();
 
-const HandleInput = z.object({
-  handle: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(2)
-    .max(32)
-    .regex(/^[a-z0-9_]+$/, "Letters, numbers, underscores only"),
-});
+const HandleInput = z
+  .object({
+    handle: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(2)
+      .max(32)
+      .regex(/^[a-z0-9_]+$/, "Letters, numbers, underscores only"),
+  })
+  .strict();
+
+function hasServiceRoleEnv(): boolean {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+/**
+ * Spec 028 FR-028-040 (T060): public vanity lookups must never crash when
+ * `SUPABASE_SERVICE_ROLE_KEY` is unset. Prefer `supabaseAdmin` when configured
+ * (so `session_slug_aliases` also resolves cleanly), and fall back to a
+ * publishable-key read client otherwise.
+ */
+async function getPublicReadClient() {
+  if (hasServiceRoleEnv()) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return supabaseAdmin;
+  }
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error("[config_missing] Public Supabase URL or publishable key is unavailable — check environment configuration");
+  }
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
 
 /**
  * Spec 017 FR-017-70 — find a public session by its CURRENT slug, or by any
@@ -36,21 +66,22 @@ const HandleInput = z.object({
  * callers get `canonicalSlug` so pages can point canonical/OG at the new URL.
  */
 async function findPublicSessionBySlug<T extends string>(slug: string, columns: T) {
+  const db = await getPublicReadClient();
   const cols = `${columns}, slug` as const;
-  const { data: direct } = await supabaseAdmin
+  const { data: direct } = await db
     .from("sessions")
     .select(cols)
     .ilike("slug", slug)
     .eq("visibility", "public")
     .maybeSingle();
   if (direct) return { row: direct as any, viaAlias: false };
-  const { data: alias } = await (supabaseAdmin as any)
+  const { data: alias } = await (db as any)
     .from("session_slug_aliases")
     .select("session_id")
     .eq("slug", slug.toLowerCase())
     .maybeSingle();
   if (!alias?.session_id) return { row: null, viaAlias: false };
-  const { data: viaAlias } = await supabaseAdmin
+  const { data: viaAlias } = await db
     .from("sessions")
     .select(cols)
     .eq("id", alias.session_id)
@@ -82,14 +113,15 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
     );
     if (!row) return { found: false as const };
 
+    const db = await getPublicReadClient();
     const [hostRes, sportRes] = await Promise.all([
-      supabaseAdmin
+      db
         .from("profiles")
         .select("display_name, username")
         .eq("id", row.host_id as string)
         .maybeSingle(),
       row.sport_id
-        ? supabaseAdmin
+        ? db
             .from("sports")
             .select("name")
             .eq("id", row.sport_id as string)
@@ -125,7 +157,8 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
 export const resolveUserHandle = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => HandleInput.parse(d))
   .handler(async ({ data }) => {
-    const { data: row } = await supabaseAdmin
+    const db = await getPublicReadClient();
+    const { data: row } = await db
       .from("profiles")
       .select("id, username, display_name")
       .ilike("username", data.handle)
@@ -162,6 +195,7 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
     }
 
     // Either accept the desired slug (after reserved check) or auto-generate.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const exists = async (candidate: string): Promise<boolean> => {
       if (candidate === session.slug) return false;
       const { data: hit } = await supabaseAdmin

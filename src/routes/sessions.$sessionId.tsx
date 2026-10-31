@@ -34,7 +34,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { friendlyError } from "@/lib/friendly-error";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -170,17 +170,72 @@ installManageSessionHydrationProbe("route:sessions.$sessionId");
  * `null` means the read failed and the caller must not 404.
  */
 const sessionIdExists = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
   .handler(async ({ data }): Promise<boolean | null> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row, error } = await supabaseAdmin
+        .from("sessions")
+        .select("id")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (error) return null;
+      return row !== null;
+    }
+    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const key =
+      process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return null;
+    const { createClient } = await import("@supabase/supabase-js");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const auth = getRequest()?.headers.get("authorization") ?? "";
+    const client = createClient(url, key, {
+      global: { headers: auth ? { Authorization: auth } : {} },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: row, error } = await client
       .from("sessions")
       .select("id")
       .eq("id", data.id)
       .maybeSingle();
     if (error) return null;
-    return row !== null;
+    if (row !== null) return true;
+    return auth ? false : null;
   });
+
+function SessionSectionBoundary({
+  section,
+  label,
+  children,
+}: {
+  section: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <ReportingErrorBoundary
+      source={`session-detail:${section}`}
+      fallback={({ reset }) => (
+        <div
+          role="alert"
+          data-session-section-error={section}
+          className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3 text-xs text-mist"
+        >
+          <span>{label} couldn&apos;t load right now.</span>
+          <button
+            type="button"
+            onClick={reset}
+            className="min-h-[44px] shrink-0 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    >
+      {children}
+    </ReportingErrorBoundary>
+  );
+}
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
@@ -1389,7 +1444,9 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      <ArenaLiveStrip sessionId={sessionId} />
+      <SessionSectionBoundary section="arena-strip" label="Live arena scoreboard">
+        <ArenaLiveStrip sessionId={sessionId} />
+      </SessionSectionBoundary>
 
       {(s as any).is_golden && (
         <GoldenHeroStrip
@@ -1661,6 +1718,7 @@ function SessionDetailPageInner() {
         </div>
       </section>
 
+      <SessionSectionBoundary section="rsvp-pass" label="Attendance & payment pass">
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
           <RsvpCard
@@ -1729,11 +1787,13 @@ function SessionDetailPageInner() {
           )}
         </section>
       )}
+      </SessionSectionBoundary>
 
       {!isHost && <MySessionAccessRequestsSection currentSessionId={sessionId} />}
 
       {!isPastSession && <HowThisSessionWorks viewerId={me?.id ?? null} />}
 
+      <SessionSectionBoundary section="lineup-participants" label="Squad & lineup">
       <section className="mt-6 px-5" data-session-section="participants">
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
@@ -1768,6 +1828,7 @@ function SessionDetailPageInner() {
           </Link>
         )}
       </section>
+      </SessionSectionBoundary>
 
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
@@ -1798,6 +1859,7 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      <SessionSectionBoundary section="matchday-info" label="Matchday details">
       <MatchdayInfo>
             {!isPastSession && (
               <WeatherCompanion
@@ -1808,6 +1870,7 @@ function SessionDetailPageInner() {
               />
             )}
 
+      <SessionSectionBoundary section="prayer-context" label="Prayer times">
       {s.start_at && !isPastSession && (
         <section className="mt-4 px-5">
           <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
@@ -1819,6 +1882,7 @@ function SessionDetailPageInner() {
           <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
         </section>
       )}
+      </SessionSectionBoundary>
 
       {s.lat != null && s.lng != null && (
         <section id="session-map" className="mt-4 px-5 scroll-mt-24">
@@ -1858,7 +1922,9 @@ function SessionDetailPageInner() {
         </div>
       </section>
       </MatchdayInfo>
+      </SessionSectionBoundary>
 
+      <SessionSectionBoundary section="reviews" label="Session reviews">
       <section className="mt-6 px-5" data-session-section="reviews">
         <div className="mb-4 space-y-3" data-review-nudge-stack>
           {reviewCardKinds.includes("heads-up-host") && (
@@ -1920,7 +1986,9 @@ function SessionDetailPageInner() {
         </p>
       )}
       </section>
+      </SessionSectionBoundary>
 
+      <SessionSectionBoundary section="host-tools" label="Host controls">
       <HostToolsSection isHost={isHost} shareLineupText={lineupText}>
       {/* Sessions created before the paid-needs-a-QR rule existed can still be
           charging players with nothing to pay to, and no validator will ever
@@ -2054,7 +2122,9 @@ function SessionDetailPageInner() {
         <SessionAccessRequestsSection sessionId={sessionId} />
       )}
       </HostToolsSection>
+      </SessionSectionBoundary>
 
+      <SessionSectionBoundary section="share" label="Share controls">
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
           {isHost ? "Host tools" : isJoinedPlayer ? "Share your vibe" : "Share"}
@@ -2108,6 +2178,7 @@ function SessionDetailPageInner() {
           <ShareSheet session={s} isHost={isHost} joinedCount={joinedCount} />
         )}
       </section>
+      </SessionSectionBoundary>
 
       <DuaBeforeLeavingModal
         open={showDua}

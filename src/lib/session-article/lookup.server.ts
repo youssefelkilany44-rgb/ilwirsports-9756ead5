@@ -1,16 +1,12 @@
 import { APP_ORIGIN } from "@/lib/routes";
+import type { SessionArticleStatus } from "@/lib/recap-story";
 
 /**
  * Spec 023 FR-024 — the public state of a session's automatic story article.
  * Shared by the MCP tools and (later) the session page. Fails soft: a missing
  * `articles.session_id` column or any query error reads as "none", never as a raw error.
  */
-export type SessionArticleStatus =
-  | "pending"
-  | "live_noindex"
-  | "live_indexed"
-  | "private_draft"
-  | "none";
+export type { SessionArticleStatus } from "@/lib/recap-story";
 
 export type SessionArticleSummary = {
   article_url: string | null;
