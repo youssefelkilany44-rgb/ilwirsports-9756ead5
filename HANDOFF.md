@@ -1,3 +1,35 @@
+## 2026-11-01 — Spec 028 Phase B converged (work/028-lz @ 983f212db)
+
+**Nothing pushed. No migration applied. No build, dev server, vitest or browser run. HitPay stays
+in sandbox. No Lovable message sent.** Everything below is local to `_codex_work/workspace-move-recovery/w-028-lz`.
+
+`work/028-lz` carries all 8 lane branches merged in the required order
+(l1-pay → l4-ops → l6-sessions → l7-market → l2-adminpay → l3-store → l5-mcp → l8-comms),
+71 commits, 128 files (+18 215 / −2 115, 33 new), on top of `work/028-l0-verify @ 18cd8a377`.
+
+- One conflict: `src/components/ui/async-button.tsx` (ADD/ADD between L2 and L3). Resolved to
+  L3's superset, which satisfies both prop contracts.
+- LZ also mounted `MarketplacePreflightPanel` in `admin.store.products.tsx` (`4816e39f1`) — the
+  L7 → LZ bus request.
+- Gates at the converged head: locked tsc `[LZ] TSC_EXIT:0 ELAPSED_SEC:124`;
+  `git diff --check` CLEAN; `review-diff.cjs --base work/028-l0-verify` 128 files,
+  **0 blocking / 0 non-blocking**. Added-line bans all zero: `console.log`, `@ts-ignore`, `any`,
+  hardcoded MY phone numbers, `wa.me`, "within 24 h", secret-shaped literals, `.test.`/`.spec.`
+  files. MCP registry = 157 tools.
+- Full per-task ledger, FR coverage (base spec + A1 + A2) and the honest list of unproven paths:
+  `specs/028-unified-commerce-sessions-release/evidence/lz-self-audit.md`.
+
+**Not proven, and not claimed:** M1–M5 are files, not applied database state — every
+`duitnow_ready` / `payment_rails` / realtime-publication / license-code / lineup-spot behaviour is
+untested until Phase C C3. CP9–CP14 click paths need a deployed build with two devices. The FCM
+web / Android / iOS matrix is still open. A green tsc is not a working screen.
+
+**Next:** `PHASE_C_PROMPT` — C0 fetch main, C1 branch triage, C2 dispositions from T004, C3
+migrations (owner-gated), C4 types, C5 lane review, C6 marketplace parity, C7 build identity,
+C8 gates, C9 push + Lovable + Publish (owner-gated), C10 bus snapshot.
+
+---
+
 ## 2026-10-30 — spec 027 safe-release convergence: US1–US6 source/local checkpoint (work/ms-1028 @ a19798752)
 
 **Nothing pushed, no migration applied, no deploy claimed, no live MCP call made, no Lovable
