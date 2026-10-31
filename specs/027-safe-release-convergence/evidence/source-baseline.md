@@ -1,8 +1,8 @@
 # Source Baseline
 
-**Date**: 2026-10-30  
-**Worktree**: `w-ms-1028`  
-**Branch**: `work/ms-1028`  
+**Date**: 2026-10-30
+**Worktree**: `w-ms-1028`
+**Branch**: `work/ms-1028`
 **HEAD**: `a197987527fe8a770326b4190ed849e67c3a81ae`
 
 ## Scope at baseline

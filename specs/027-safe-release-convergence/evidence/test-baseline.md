@@ -1,10 +1,10 @@
 # Focused Test Baseline
 
-**Date**: 2026-10-30  
-**Worktree**: `w-ms-1028`  
-**HEAD**: `a197987527fe8a770326b4190ed849e67c3a81ae`  
-**Runner**: Vitest 3.2.7, unit-only workspace, pinned-runner loader  
-**Result**: **12 files passed, 213/213 tests passed, 0 failed**  
+**Date**: 2026-10-30
+**Worktree**: `w-ms-1028`
+**HEAD**: `a197987527fe8a770326b4190ed849e67c3a81ae`
+**Runner**: Vitest 3.2.7, unit-only workspace, pinned-runner loader
+**Result**: **12 files passed, 213/213 tests passed, 0 failed**
 **Class**: locally tested source only. No live or deployed claim.
 
 ## Exact command
