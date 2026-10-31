@@ -627,20 +627,27 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
         const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
+        const saltSlot: "active" | "standby" | null =
+          signatureVerified && verifiedWith
+            ? verifiedWith.includes("STANDBY")
+              ? "standby"
+              : "active"
+            : null;
+
         // A delivery signed with a salt that is not the current mode's first
         // choice is authentic but notable: during a cutover it means a webhook
         // for an order created in the other mode has just landed. Record the
-        // variable NAME so the owner can see it in webhook_events; the value
-        // never leaves this process.
-        if (signatureVerified && verifiedWith && verifiedWith !== salts[0].name) {
+        // variable NAME + salt_slot (active|standby) so the owner can see it in
+        // webhook_events; the salt value never leaves this process.
+        if (signatureVerified && verifiedWith && (verifiedWith !== salts[0]?.name || saltSlot === "standby")) {
           await logEvent({
             event_type: eventType,
             order_id: orderId,
             payment_id: providerRef,
             signature_valid: true,
             http_status: 200,
-            payload: null,
-            error: `signature_verified_with_secondary_salt:${verifiedWith}`,
+            payload: { salt_slot: saltSlot },
+            error: `signature_verified_with_secondary_salt:${verifiedWith}:salt_slot=${saltSlot}`,
           });
         }
 
@@ -2202,6 +2209,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
 
           await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType);
+          try {
+            const { checkAwaitingLicenseCodesAlert } = await import("@/lib/order-paid-fulfilment.server");
+            await checkAwaitingLicenseCodesAlert(orderId);
+          } catch (licErr) {
+            await reportNonFatal("license_codes_alert", orderId, licErr, eventType);
+          }
 
           // P1-1 + RISK-A: fulfilment authority lives HERE (a function
           // declaration at the paid-block scope), before BOTH the CAS-winner

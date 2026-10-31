@@ -33,7 +33,9 @@ import {
 const DOMAIN_LABEL: Record<PaymentDomain, string> = {
   store: "Store checkout",
   memberships: "Tier memberships",
+  boosts: "Boost XP",
   flex_league: "Flex-League entries",
+  team_league: "Team-League entries",
 };
 
 const RAIL_LABEL: Record<PaymentRail, string> = {
@@ -164,7 +166,7 @@ export function PaymentCommandCenter() {
       if (ctx?.previous) qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, ctx.previous);
       toast.error(error instanceof Error ? error.message : "The rail could not be changed.");
     },
-    onSuccess: (result) => toast.success(`${RAIL_LABEL[result.rail]} ${result.enabled ? "enabled" : "disabled"}`),
+    onSuccess: (_result, input) => toast.success(`${RAIL_LABEL[input.rail]} ${input.enabled ? "enabled" : "disabled"}`),
     onSettled: () => qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY }),
   });
 

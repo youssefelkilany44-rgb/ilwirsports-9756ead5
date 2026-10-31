@@ -78,6 +78,12 @@ export async function startEntryCheckout(
   const email = input.customerEmail.trim().toLowerCase();
   if (!email) throw new Error("Email required to start payment");
 
+  const parsedTag = parseEntryTag(input.notesTag);
+  if (!parsedTag) throw new Error("entry_tag_invalid");
+  const entryDomain = parsedTag.kind === "flex_entry" ? "flex_league" : "team_league";
+  const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
+  await assertCheckoutRailAllowed({ domain: entryDomain, rail: "hitpay", items: [] });
+
   // The URL below is derived from `mode`, so the key must be too. One resolver
   // returns both as a pair, and it fails closed before a customer is sent anywhere.
   const { mode, apiKey } = await resolveHitpayRuntime();
@@ -105,11 +111,6 @@ export async function startEntryCheckout(
   // P1-1: server-owned fulfilment binding. The webhook consumes ONLY this
   // row — never orders.notes. The tag stays in `notes` as display text for
   // operators and receipts, but it is not authority anymore.
-  // The tag shape is server-vouched: `<kind>:<entity_id>`, colon-delimited,
-  // free of user input (see notesTag doc above). A malformed tag here means
-  // the caller passed garbage — fail before the payment page, not after.
-  const parsedTag = parseEntryTag(input.notesTag);
-  if (!parsedTag) throw new Error("entry_tag_invalid");
   const { error: bindErr } = await supabaseAdmin
     .from("order_entitlements")
     .insert({
@@ -202,6 +203,146 @@ export const ENTRY_TAG_TOURNAMENT = "tournament_entry";
 
 export function entryTag(kind: string, entityId: string): string {
   return `${kind}:${entityId}`;
+}
+
+export type ManualEntryCheckoutInput = {
+  userId: string;
+  domain: "flex_league" | "team_league";
+  rail: "duitnow" | "whatsapp";
+  amountCents: number;
+  currency: string;
+  kind: "flex_entry" | "league_entry";
+  targetId: string;
+  divisionCode?: string | null;
+  discountPct?: number;
+  discountSourceTier?: "pro" | "elite" | null;
+  notesTag: string;
+  name: string;
+  auditAction: string;
+};
+
+export type ManualEntryCheckoutResult = {
+  order_id: string;
+  payment_id: string | null;
+  rail: "duitnow" | "whatsapp";
+  status: "pending" | "pending_review";
+  amount_cents: number;
+  currency: string;
+  hold_expires_at: string;
+};
+
+/**
+ * Spec 028 T113 (Amendment A2 · FR-028-110, D14):
+ * Creates an order + `order_entitlements` binding for Flex League or Team League
+ * manual rails (`duitnow` QR+OCR or `whatsapp`), holding the spot for 24 h (D14).
+ * Never activates the entry until an admin approves through paid CAS (`approveManualPayment`).
+ */
+export async function startManualEntryCheckout(
+  supabaseAdmin: any,
+  input: ManualEntryCheckoutInput,
+): Promise<ManualEntryCheckoutResult> {
+  const amount = Math.max(0, Math.round(input.amountCents));
+  if (amount <= 0) throw new Error("[entry_is_free] Entry is free — use the free registration path");
+
+  const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
+  await assertCheckoutRailAllowed({
+    domain: input.domain,
+    rail: input.rail,
+    items: [],
+  });
+
+  const currency = (input.currency || "MYR").toUpperCase();
+  const holdExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const initialOrderStatus = input.rail === "whatsapp" ? "pending_review" : "pending";
+
+  const { data: order, error: oErr } = await supabaseAdmin
+    .from("orders")
+    .insert({
+      user_id: input.userId,
+      status: initialOrderStatus,
+      subtotal_cents: amount,
+      shipping_cents: 0,
+      total_cents: amount,
+      currency,
+      notes: input.notesTag,
+      shipping_name: input.name,
+      payment_mode: "live",
+      reservation_expires_at: holdExpiresAt,
+    })
+    .select("id")
+    .single();
+  if (oErr || !order) {
+    throw new Error(`[order_create_failed] ${oErr?.message ?? "Could not create manual entry order"} — retry checkout`);
+  }
+
+  const { error: bindErr } = await supabaseAdmin.from("order_entitlements").insert({
+    order_id: order.id as string,
+    kind: input.kind,
+    target_id: input.targetId,
+    ...(input.divisionCode ? { division_code: input.divisionCode } : {}),
+    ...(typeof input.discountPct === "number" ? { discount_pct: input.discountPct } : {}),
+    ...(input.discountSourceTier !== undefined ? { discount_source_tier: input.discountSourceTier } : {}),
+    user_id: input.userId,
+    amount_cents: amount,
+    currency,
+    state: "pending",
+  });
+  if (bindErr) {
+    throw new Error(`[entitlement_binding_failed] ${bindErr.message} — retry checkout`);
+  }
+
+  let paymentId: string | null = null;
+  if (input.rail === "whatsapp") {
+    const { data: pRow, error: pErr } = await supabaseAdmin
+      .from("payments")
+      .insert({
+        user_id: input.userId,
+        order_id: order.id,
+        provider: "whatsapp",
+        amount_cents: amount,
+        currency,
+        status: "pending_review",
+        provider_ref: `whatsapp:${input.kind}:${input.targetId}`,
+      })
+      .select("id")
+      .single();
+    if (pErr) {
+      throw new Error(`[payment_create_failed] ${pErr.message} — retry checkout`);
+    }
+    paymentId = (pRow?.id as string) ?? null;
+
+    try {
+      const { notifyAdmins } = await import("@/lib/notify-admins.server");
+      await notifyAdmins({
+        title: "New WhatsApp league payment to review",
+        body: `${input.name} (${currency} ${(amount / 100).toFixed(2)}) is awaiting verification.`,
+        url: "/admin/payments",
+        dedupeKey: `manual_league_whatsapp:${order.id}`,
+        event: "payment_to_review",
+        source: "entry-checkout.whatsapp",
+      });
+    } catch (notifyErr) {
+      console.warn("[entry-checkout] whatsapp admin notify failed", (notifyErr as Error).message);
+    }
+  }
+
+  await supabaseAdmin.from("payment_audit_logs").insert({
+    payment_id: paymentId,
+    actor_id: input.userId,
+    action: input.auditAction,
+    new_status: input.rail === "whatsapp" ? "pending_review" : "pending_duitnow",
+    reason: `order:${order.id} ${input.notesTag} rail=${input.rail} hold_until=${holdExpiresAt}`,
+  } as any);
+
+  return {
+    order_id: order.id as string,
+    payment_id: paymentId,
+    rail: input.rail,
+    status: initialOrderStatus,
+    amount_cents: amount,
+    currency,
+    hold_expires_at: holdExpiresAt,
+  };
 }
 
 /**

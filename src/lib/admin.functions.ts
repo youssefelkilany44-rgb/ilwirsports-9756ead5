@@ -1145,16 +1145,32 @@ export const attachProductDigitalAsset = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const { validateDigitalAssetFile, isDigitalAssetPathFor } = await import(
-      "@/lib/store/digital-asset-upload"
-    );
+    const {
+      DIGITAL_BUCKET,
+      digitalAssetExt,
+      inferDigitalTypeFromExt,
+      isDigitalAssetPathFor,
+      validateDigitalAssetFile,
+      verifyDigitalAssetMagicBytes,
+    } = await import("@/lib/store/digital-asset-upload");
     if (!isDigitalAssetPathFor(data.storage_path, data.productId)) {
       throw new Error("DIGITAL_ASSET_TYPE_REJECTED");
     }
     const check = validateDigitalAssetFile({ filename: data.filename, bytes: data.bytes ?? null });
     if (!check.ok) throw new Error(check.code);
+    const ext = digitalAssetExt(data.filename);
+    const bucket = supabaseAdmin.storage.from(DIGITAL_BUCKET);
+    if (typeof bucket.download === "function") {
+      const { data: blob, error: dlErr } = await bucket.download(data.storage_path);
+      if (dlErr) throw new Error(`[file_read_failed] ${dlErr.message} — re-upload the digital file`);
+      if (blob && typeof blob.slice === "function") {
+        const headerBytes = new Uint8Array(await blob.slice(0, 512).arrayBuffer());
+        const magicCheck = verifyDigitalAssetMagicBytes(ext, headerBytes);
+        if (!magicCheck.ok) throw new Error(magicCheck.message);
+      }
+    }
     const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
-    return attachDigitalAsset(
+    const attached = await attachDigitalAsset(
       {
         productId: data.productId,
         storage_path: data.storage_path,
@@ -1164,6 +1180,72 @@ export const attachProductDigitalAsset = createServerFn({ method: "POST" })
       },
       { supabase, userId },
     );
+    try {
+      const inferredType = inferDigitalTypeFromExt(ext);
+      const { data: prodRow } = await supabaseAdmin
+        .from("products")
+        .select("metadata")
+        .eq("id", data.productId)
+        .maybeSingle();
+      const prevMeta =
+        prodRow?.metadata && typeof prodRow.metadata === "object" && !Array.isArray(prodRow.metadata)
+          ? (prodRow.metadata as Record<string, unknown>)
+          : {};
+      const nextDigitalType =
+        typeof prevMeta.digital_type === "string" && prevMeta.digital_type.trim() !== ""
+          ? prevMeta.digital_type
+          : inferredType;
+      await supabaseAdmin
+        .from("products")
+        .update({ metadata: { ...prevMeta, digital_type: nextDigitalType } as any })
+        .eq("id", data.productId);
+    } catch (metaErr) {
+      console.warn("[attachProductDigitalAsset] metadata.digital_type stamp skipped", (metaErr as Error).message);
+    }
+    return attached;
+  });
+
+const AddLicenseCodesSchema = z
+  .object({
+    product_id: z.string().uuid(),
+    codes: z.array(z.string().trim().min(1).max(512)).min(1).max(5000),
+  })
+  .strict();
+
+export const addLicenseCodes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.input<typeof AddLicenseCodesSchema>) => {
+    const parsed = AddLicenseCodesSchema.safeParse(d);
+    if (!parsed.success) {
+      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid license codes payload"} — provide 1 to 5000 codes`);
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: res, error } = await (supabaseAdmin as any).rpc("admin_add_product_license_codes", {
+      p_actor: userId,
+      p_product_id: data.product_id,
+      p_codes: data.codes,
+    });
+    if (error) {
+      const msg = String(error.message ?? "");
+      if (["PGRST202", "42883"].includes(String(error.code ?? "")) || /could not find the function/i.test(msg)) {
+        throw new Error("[feature_pending_migration] License code pool RPC is pending migration M5 — apply M5 first");
+      }
+      throw new Error(`[license_codes_upload_failed] ${msg} — check product_id and retry`);
+    }
+    const added = Number((res as any)?.added ?? 0);
+    const duplicates = Number((res as any)?.duplicates ?? 0);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.license_codes_added",
+      targetTable: "product_license_codes",
+      targetId: data.product_id,
+      metadata: { added, duplicates, submitted: data.codes.length },
+    });
+    return { added, duplicates };
   });
 
 export const listProductDigitalAssets = createServerFn({ method: "GET" })
@@ -3559,7 +3641,8 @@ export function assertManualPaymentApproval(
   payment: { provider?: string | null; status?: string | null; provider_ref?: string | null; order_id?: string | null; amount_cents?: number | null; currency?: string | null },
   order: { status?: string | null; total_cents?: number | null; currency?: string | null } | null,
 ): void {
-  if (payment.provider !== "duitnow" || payment.status !== "pending_review" ||
+  const isManualProvider = payment.provider === "duitnow" || payment.provider === "whatsapp";
+  if (!isManualProvider || payment.status !== "pending_review" ||
       !payment.provider_ref?.trim() || !payment.order_id ||
       order?.status !== "pending_review" ||
       typeof payment.amount_cents !== "number" || !Number.isInteger(payment.amount_cents) || payment.amount_cents <= 0 ||
@@ -3587,6 +3670,22 @@ async function finishManualPaymentApproval(payment: { order_id: string | null; u
   }
   if (paidError) throw new Error(`ORDER_PAYMENT_RECONCILIATION_REQUIRED: ${paidError.message}`);
   if (!changed) throw new Error("ORDER_STATUS_CONFLICT: Payment succeeded but order changed; reconcile before fulfilment");
+
+  // Activate bound competition entries (flex_entry / league_entry / tournament_entry)
+  // and alert admins if any M5 license-code entitlement entered `awaiting_code` (T015, T104, T113).
+  try {
+    const {
+      fulfilOrderCompetitionEntitlement,
+      checkAwaitingLicenseCodesAlert,
+    } = await import("@/lib/order-paid-fulfilment.server");
+    await fulfilOrderCompetitionEntitlement(orderId, null, null);
+    await checkAwaitingLicenseCodesAlert(orderId);
+  } catch (fulfilErr) {
+    console.warn("[finishManualPaymentApproval] post-paid fulfilment check warning", (fulfilErr as Error).message);
+    if (String((fulfilErr as Error).message ?? "").includes("[competition_entitlement_failed]")) {
+      throw fulfilErr;
+    }
+  }
   try {
     const { recordStoreEvent } = await import("@/lib/store-events.server");
     await recordStoreEvent({
@@ -3674,7 +3773,11 @@ export async function updatePaymentStatusCore(
       // The payment CAS may have won while the subsequent order update failed.
       // Reconcile ONLY a receipt-bound manual payment; do not touch a closed
       // order or invent a new provider success on retry.
-      if (data.status === "succeeded" && priorPayment.provider === "duitnow" && priorPayment.order_id) {
+      if (
+        data.status === "succeeded" &&
+        (String(priorPayment.provider) === "duitnow" || String(priorPayment.provider) === "whatsapp") &&
+        priorPayment.order_id
+      ) {
         const { data: pendingOrder, error: pendingErr } = await supabaseAdmin
           .from("orders")
           .select("status, total_cents, currency")

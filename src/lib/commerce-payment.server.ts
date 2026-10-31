@@ -37,6 +37,8 @@ export function hitpayExpiryDate(reservationExpiresAt: string): string {
 export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string) {
   const quote = await requirePayableQuote(order);
   if (!email.trim()) throw new Error("Email required to start payment");
+  const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
+  await assertOrderRailAllowed(String(order.id), "hitpay");
   const { mode, apiKey } = await resolveHitpayRuntime();
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (client.rpc as any)("begin_store_payment_attempt", {
