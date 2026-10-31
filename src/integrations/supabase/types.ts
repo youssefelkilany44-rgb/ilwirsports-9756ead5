@@ -14656,7 +14656,7 @@ export type Database = {
       }
       admin_set_order_production_lock: {
         Args: { p_actor: string; p_locked: boolean; p_order_id: string }
-        Returns: Database["public"]["Tables"]["orders"]["Row"]
+        Returns: Json
       }
       admin_update_domain_rule: {
         Args: {
