@@ -33,6 +33,7 @@ import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 import { useAuth } from "@/lib/auth";
 import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
+import { AsyncButton } from "@/components/ui/async-button";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -735,13 +736,13 @@ function GuestCheckoutPage() {
                 onClick={() => nav({ to: "/product/$slug", params: { slug } })}
                 className="ml-3 min-h-11 font-semibold underline">Review kit</button>}
             </div>)}
-          <button
+          <AsyncButton
             type="submit"
             disabled={missingKit || submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
-            className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+            className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] hover:bg-amber-300"
           >
             {submit.isPending ? "Preparing checkout…" : orderAttempt ? "Retry secure payment" : "Continue to secure payment"}
-          </button>
+          </AsyncButton>
           <p className="pt-2 text-center text-[11px] text-pearl/50">
             By continuing you agree to receive your receipt by email.
           </p>
