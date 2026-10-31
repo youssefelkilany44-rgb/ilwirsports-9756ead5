@@ -249,7 +249,7 @@ export function ChatBubble({
                       <button
                         type="button"
                         onClick={onRetry}
-                        className="text-[10px] font-semibold underline underline-offset-2 hover:text-rose-300 cursor-pointer"
+                        className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-rose-300 cursor-pointer"
                       >
                         Tap to retry
                       </button>
@@ -257,7 +257,7 @@ export function ChatBubble({
                   </span>
                 ) : msg.pending ? (
                   <span className="flex items-center gap-1 text-mist">
-                    <Clock className="h-3 w-3 animate-pulse" />
+                    <Clock className="h-3 w-3 animate-pulse motion-reduce:animate-none" />
                     <span>Sending</span>
                   </span>
                 ) : (

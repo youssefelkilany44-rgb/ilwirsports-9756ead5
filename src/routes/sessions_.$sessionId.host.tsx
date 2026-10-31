@@ -58,8 +58,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
 import { QuickKickoffCard } from "@/components/sessions/QuickKickoffCard";
-// HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
-// Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ParticipantActionSheet } from "@/components/sessions/ParticipantActionSheet";
@@ -246,6 +245,11 @@ function HostDashboard() {
         </header>
 
         <HostVenueStrip sessionId={sessionId} />
+        <HostSurfaceGuideSlot
+          routePattern="/sessions/$sessionId/host"
+          isHost={!hostAccessError && Boolean(data)}
+          className="px-5"
+        />
 
         <div className="flex gap-1 overflow-x-auto px-5 pt-3">
           {(
@@ -1725,7 +1729,7 @@ function PollCard({
                 question: poll.question,
               })
             }
-            className="flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
             aria-label="Share poll to WhatsApp"
           >
             <Share2 className="h-3 w-3" />

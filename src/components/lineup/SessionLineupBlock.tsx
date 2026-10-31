@@ -193,11 +193,34 @@ export function SessionLineupBlock({
   // LINEUP-PREMIUM: tapping my own spot opens release / move. Only the viewer's own row is touched.
   const [mineOpen, setMineOpen] = useState(false);
   const [releasing, setReleasing] = useState(false);
+  const [movingBench, setMovingBench] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
   // SB-23: the host (or admin, per the server's canEdit) moves a player from a token on the pitch.
   const [hostPlayer, setHostPlayer] = useState<HostMovePlayer | null>(null);
   const data = query.data ?? null;
   const { t } = useI18n();
+
+  async function moveMineToBench(teamIndex: number) {
+    if (movingBench || releasing) return;
+    setMovingBench(true);
+    setReleaseError(null);
+    try {
+      const { claimLineupSpot } = await import("@/lib/lineup/lineup.functions");
+      const r = await claimLineupSpot({
+        data: { session_id: sessionId, team_index: teamIndex, slot: "SUB" },
+      });
+      if (r.ok) {
+        setMineOpen(false);
+        await query.refetch();
+        return;
+      }
+      setReleaseError(r.message ?? t("sessions.lineup.mine.releaseFailed"));
+    } catch {
+      setReleaseError(t("sessions.lineup.mine.releaseFailed"));
+    } finally {
+      setMovingBench(false);
+    }
+  }
 
   async function releaseMine() {
     if (releasing) return;
@@ -279,14 +302,21 @@ export function SessionLineupBlock({
   const pickable = (canPick || canJoinAndPick) && !!member && !member.mySpot;
   const active = chosenTeam ?? view.teams[0]?.index ?? 0;
   const mine = member?.mySpot ?? null;
+  const mineBenchCount = mine
+    ? view.spots.filter((s) => s.teamIndex === mine.teamIndex && s.slot === "SUB").length
+    : 0;
+  const mineBenchCap = view.positionLimits.SUB ?? null;
+  const mineBenchFull = mineBenchCap !== null && mineBenchCount >= mineBenchCap;
   const mineTeamName = mine
     ? (view.teams.find((team) => team.index === mine.teamIndex)?.name ??
       t("sessions.lineup.teamFallback", { n: mine.teamIndex + 1 }))
     : "";
   const mineSlotLabel = mine
-    ? (formationsFor(view.sport, view.format)
-        .find((f) => f.name === view.formation)
-        ?.slots.find((slot) => slot.key === mine.slot)?.label ?? mine.slot)
+    ? mine.slot === "SUB"
+      ? t("sessions.lineup.bench")
+      : (formationsFor(view.sport, view.format)
+          .find((f) => f.name === view.formation)
+          ?.slots.find((slot) => slot.key === mine.slot)?.label ?? mine.slot)
     : "";
 
   return (
@@ -356,11 +386,27 @@ export function SessionLineupBlock({
               </p>
             )}
             <div className="grid gap-2">
+              {mine.slot !== "SUB" && (
+                <PremiumButton
+                  variant="outline"
+                  size="lg"
+                  loading={movingBench}
+                  disabled={releasing || movingBench || mineBenchFull}
+                  onClick={() => void moveMineToBench(mine.teamIndex)}
+                  className="w-full"
+                >
+                  {mineBenchFull
+                    ? `Bench full (${mineBenchCount}/${mineBenchCap})`
+                    : movingBench
+                      ? "Moving to bench…"
+                      : "Move to bench"}
+                </PremiumButton>
+              )}
               <PremiumButton
                 variant="outline"
                 size="lg"
                 loading={releasing}
-                disabled={releasing}
+                disabled={releasing || movingBench}
                 onClick={() => void releaseMine()}
                 className="w-full"
               >
@@ -371,14 +417,14 @@ export function SessionLineupBlock({
               <PremiumButton
                 variant="primary"
                 size="lg"
-                disabled={releasing}
+                disabled={releasing || movingBench}
                 onClick={() => {
                   setMineOpen(false);
                   onPickYourSpot?.();
                 }}
                 className="w-full"
               >
-                {t("sessions.lineup.mine.move")}
+                {mine.slot === "SUB" ? "Bring on" : t("sessions.lineup.mine.move")}
               </PremiumButton>
               <button
                 type="button"

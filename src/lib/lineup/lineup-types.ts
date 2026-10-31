@@ -62,3 +62,22 @@ export type PublicLineupView = {
 
 export type LineupFailure = { ok: false; code: string; message: string };
 export type LineupOutcome<T extends object = object> = ({ ok: true } & T) | LineupFailure;
+
+export type ServerTeamSheetPlayer = {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  tier?: string | null;
+  isCaptain: boolean;
+  isBench: boolean;
+  slotKey?: string | null;
+};
+
+export type ServerTeamSheetTeam = {
+  id: string;
+  teamIndex: number;
+  name: string;
+  color: string;
+  captainUserId: string | null;
+  players: ServerTeamSheetPlayer[];
+};

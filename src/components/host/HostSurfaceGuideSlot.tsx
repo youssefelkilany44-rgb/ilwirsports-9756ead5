@@ -18,19 +18,17 @@ interface Props {
 export function HostSurfaceGuideSlot({ routePattern, className, isHost }: Props) {
   const { user } = useAuth();
 
-  // If user is not authenticated, never render host guide
-  if (!user) return null;
+  // Rendered ONLY for authenticated host role on host surfaces (T064)
+  if (!user || isHost !== true) return null;
 
-  // Never render on public recap or payment surfaces (T064)
+  // Never render on public recap, payment, or non-host surfaces (T064)
+  const isHostSurface = /\/host(\/|$)/.test(routePattern);
   const isPublicOrPayment =
     /recap|payment|review|public/i.test(routePattern) ||
     (typeof window !== "undefined" &&
-      /recap|payments|review/i.test(window.location.pathname));
+      /recap|payment|review/i.test(window.location.pathname));
 
-  if (isPublicOrPayment) return null;
-
-  // If explicit isHost is provided and false, do not render
-  if (isHost === false) return null;
+  if (!isHostSurface || isPublicOrPayment) return null;
 
   return (
     <div className={"px-3 pt-3 sm:px-4 " + (className ?? "")}>

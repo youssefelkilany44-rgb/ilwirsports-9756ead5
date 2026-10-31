@@ -1847,7 +1847,7 @@ function SessionDetailPageInner() {
             trigger={
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
               >
                 <Users className="h-3.5 w-3.5 text-emerald-glow" />
                 View team sheets

@@ -144,7 +144,7 @@ export const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: num
   return (
     <span
       className="tabular-nums"
-      style={{ fontSize: "clamp(36px, min(18vw, 30vh), 420px)" }}
+      style={{ fontSize: "clamp(64px, min(20vw, 34vh), 440px)" }}
     >
       {m}:{r.toString().padStart(2, "0")}
     </span>

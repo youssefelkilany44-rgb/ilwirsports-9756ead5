@@ -3,7 +3,7 @@
  * players by display_name, captains, and read-only mirror for spectators.
  * Spec 028 T066 (FR-028-042).
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Users, Shield, Crown } from "lucide-react";
 import {
@@ -16,32 +16,17 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import type { ServerTeamSheetPlayer, ServerTeamSheetTeam } from "@/lib/lineup/lineup-types";
 
-export type TeamSheetPlayer = {
-  userId: string;
-  displayName: string;
-  username?: string | null;
-  avatarUrl?: string | null;
-  isCaptain?: boolean;
-  isBench?: boolean;
-  slotKey?: string | null;
-};
-
-export type TeamSheetTeam = {
-  id: string;
-  teamIndex: number;
-  name: string;
-  color: string;
-  captainUserId?: string | null;
-  players: TeamSheetPlayer[];
-};
+export type TeamSheetPlayer = ServerTeamSheetPlayer;
+export type TeamSheetTeam = ServerTeamSheetTeam;
 
 export type TeamSheetDrawerProps = {
   sessionId: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  trigger?: React.ReactNode;
+  trigger?: ReactNode;
   /** Optional read-only spectator flag */
   isSpectator?: boolean;
 };
@@ -56,112 +41,28 @@ export function TeamSheetDrawer({
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
+  const { user } = useAuth();
+  const viewerId = user?.id ?? null;
 
   const { data: teamsData, isLoading } = useQuery({
-    queryKey: ["session-team-sheets", sessionId],
+    queryKey: ["session-team-sheets", sessionId, viewerId],
     queryFn: async (): Promise<TeamSheetTeam[]> => {
-      // 1. Fetch teams
-      const { data: teams, error: teamsError } = await supabase
-        .from("session_teams")
-        .select("id, session_id, team_index, team_name, team_color, captain_user_id")
-        .eq("session_id", sessionId)
-        .order("team_index", { ascending: true });
-
-      if (teamsError) {
-        console.warn("Failed to load session_teams", teamsError);
+      const mod = await import("@/lib/lineup/lineup.functions");
+      if (viewerId) {
+        const res = await mod.getSessionTeamSheets({ data: { session_id: sessionId } });
+        return res?.teams ?? [];
       }
-
-      // 2. Fetch team members with profiles
-      const { data: members } = await supabase
-        .from("session_team_members")
-        .select("user_id, team_id, is_bench, profiles(id, display_name, username, avatar_url)")
-        .eq("session_id", sessionId);
-
-      // 3. Fallback: lineup spots with profiles
-      const { data: lineupSpots } = await supabase
-        .from("session_lineup_spots")
-        .select("user_id, team_index, slot_key, profiles(id, display_name, username, avatar_url)")
-        .eq("session_id", sessionId);
-
-      // If no session_teams exist yet, check if lineup spots have teams
-      if (!teams || teams.length === 0) {
-        if (!lineupSpots || lineupSpots.length === 0) return [];
-        // Derive teams from lineup spots
-        const indices = Array.from(new Set(lineupSpots.map((s) => s.team_index))).sort();
-        return indices.map((idx) => {
-          const spots = lineupSpots.filter((s) => s.team_index === idx);
-          return {
-            id: `derived-team-${idx}`,
-            teamIndex: idx,
-            name: `Team ${String.fromCharCode(65 + idx)}`,
-            color: idx === 0 ? "#10b981" : "#f59e0b",
-            captainUserId: null,
-            players: spots.map((s: any) => ({
-              userId: s.user_id,
-              displayName: s.profiles?.display_name || s.profiles?.username || "Player",
-              username: s.profiles?.username ?? null,
-              avatarUrl: s.profiles?.avatar_url ?? null,
-              isCaptain: false,
-              isBench: s.slot_key === "SUB",
-              slotKey: s.slot_key,
-            })),
-          };
-        });
-      }
-
-      // Map members to teams
-      return teams.map((t: any) => {
-        const teamMembers = (members || []).filter((m: any) => m.team_id === t.id);
-        const teamLineup = (lineupSpots || []).filter((s: any) => s.team_index === t.team_index);
-
-        const playerMap = new Map<string, TeamSheetPlayer>();
-
-        for (const m of teamMembers as any[]) {
-          const profile = m.profiles;
-          playerMap.set(m.user_id, {
-            userId: m.user_id,
-            displayName: profile?.display_name || profile?.username || "Player",
-            username: profile?.username ?? null,
-            avatarUrl: profile?.avatar_url ?? null,
-            isCaptain: t.captain_user_id === m.user_id,
-            isBench: Boolean(m.is_bench),
-          });
-        }
-
-        // Overlay lineup spots if members table is sparse
-        for (const s of teamLineup as any[]) {
-          if (!playerMap.has(s.user_id)) {
-            const profile = s.profiles;
-            playerMap.set(s.user_id, {
-              userId: s.user_id,
-              displayName: profile?.display_name || profile?.username || "Player",
-              username: profile?.username ?? null,
-              avatarUrl: profile?.avatar_url ?? null,
-              isCaptain: t.captain_user_id === s.user_id,
-              isBench: s.slot_key === "SUB",
-              slotKey: s.slot_key,
-            });
-          }
-        }
-
-        return {
-          id: t.id,
-          teamIndex: t.team_index,
-          name: t.team_name || `Team ${t.team_index + 1}`,
-          color: t.team_color || "#10b981",
-          captainUserId: t.captain_user_id,
-          players: Array.from(playerMap.values()),
-        };
-      });
+      const res = await mod.getPublicSessionTeamSheets({ data: { session_id: sessionId } });
+      return res?.teams ?? [];
     },
-    enabled: open,
+    enabled: open && Boolean(sessionId),
     staleTime: 30_000,
   });
 
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
-      <DrawerContent className="max-h-[85vh] bg-onyx text-pearl border-white/10">
+      <DrawerContent className="max-h-[85vh] border-white/10 bg-onyx text-pearl">
         <div className="mx-auto w-full max-w-lg p-5">
           <DrawerHeader className="px-0 pb-4 text-left">
             <div className="flex items-center gap-2">
@@ -178,32 +79,30 @@ export function TeamSheetDrawer({
           </DrawerHeader>
 
           {isLoading ? (
-            <div className="space-y-3 py-6 text-center text-sm text-mist">
+            <div className="space-y-3 py-6 text-center text-sm text-mist" role="status">
               <p>Loading team sheets…</p>
             </div>
           ) : !teamsData || teamsData.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-xs text-mist">
-              <Shield className="mx-auto mb-2 h-6 w-6 opacity-40 text-mist" />
+              <Shield className="mx-auto mb-2 h-6 w-6 text-mist opacity-40" />
               <p>No team rosters published for this session yet.</p>
             </div>
           ) : (
-            <div className="space-y-6 overflow-y-auto max-h-[50vh] pr-1">
+            <div className="max-h-[50vh] space-y-6 overflow-y-auto pr-1">
               {teamsData.map((team) => (
                 <div
                   key={team.id}
                   className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 shadow-sm"
                   data-team-sheet={team.teamIndex}
                 >
-                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div className="flex items-center gap-2.5">
                       <span
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: team.color }}
                         aria-hidden="true"
                       />
-                      <h3 className="font-display text-sm font-bold text-pearl">
-                        {team.name}
-                      </h3>
+                      <h3 className="font-display text-sm font-bold text-pearl">{team.name}</h3>
                     </div>
                     <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
                       {team.players.length} {team.players.length === 1 ? "Player" : "Players"}
@@ -216,10 +115,8 @@ export function TeamSheetDrawer({
                         key={p.userId}
                         className="flex items-center justify-between py-1 text-xs"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate font-semibold text-pearl">
-                            {p.displayName}
-                          </span>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-semibold text-pearl">{p.displayName}</span>
                           {p.isCaptain && (
                             <span
                               className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-gold"
@@ -235,9 +132,9 @@ export function TeamSheetDrawer({
                             </span>
                           )}
                         </div>
-                        {p.username && (
-                          <span className="text-[11px] text-mist truncate max-w-[30%]">
-                            @{p.username}
+                        {p.slotKey && p.slotKey !== "SUB" && (
+                          <span className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
+                            {p.slotKey}
                           </span>
                         )}
                       </li>
@@ -252,7 +149,7 @@ export function TeamSheetDrawer({
             <DrawerClose asChild>
               <button
                 type="button"
-                className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold uppercase tracking-[0.18em] text-mist transition hover:bg-white/[0.08] hover:text-pearl active:scale-[0.98]"
+                className="min-h-11 w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold uppercase tracking-[0.18em] text-mist transition hover:bg-white/[0.08] hover:text-pearl active:scale-[0.98]"
               >
                 Close
               </button>

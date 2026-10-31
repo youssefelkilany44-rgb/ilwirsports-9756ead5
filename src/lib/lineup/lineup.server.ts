@@ -24,6 +24,8 @@ export type {
   PublicLineupView,
   LineupFailure,
   LineupOutcome,
+  ServerTeamSheetPlayer,
+  ServerTeamSheetTeam,
 } from "./lineup-types";
 import type {
   LineupTick,
@@ -33,6 +35,8 @@ import type {
   PublicLineupSpot,
   PublicLineupView,
   LineupFailure,
+  ServerTeamSheetPlayer,
+  ServerTeamSheetTeam,
   LineupOutcome,
 } from "./lineup-types";
 
@@ -756,4 +760,181 @@ export async function setWhatsappLink(
     metadata: { saved },
   });
   return { ok: true, saved };
+}
+
+/**
+ * Spec 028 T066: Load official session team sheets (`session_teams` + `session_team_members`
+ * with `session_lineup_spots` fallback) resolved against public `profiles` fields only
+ * (`display_name`, `avatar_url`, `display_tier`). For anonymous callers (`allowPrivate = false`),
+ * private sessions return `[]` so private rosters never leak.
+ */
+export async function loadSessionTeamSheets(
+  admin: any,
+  sessionId: string,
+  options: { viewerId?: string | null; allowPrivate?: boolean } = {},
+): Promise<ServerTeamSheetTeam[]> {
+  const session = await readSessionStrict(admin, sessionId);
+  if (!session) return [];
+
+  const isPublic = isPublicSession(session);
+  if (!isPublic) {
+    const viewerId = options.viewerId ?? null;
+    if (!options.allowPrivate || !viewerId) return [];
+    if (session.host_id !== viewerId) {
+      const [{ data: part }, { data: isAdmin }] = await Promise.all([
+        admin
+          .from("session_participants")
+          .select("status")
+          .eq("session_id", sessionId)
+          .eq("user_id", viewerId)
+          .maybeSingle(),
+        admin.rpc("has_role", { _user_id: viewerId, _role: "admin" }),
+      ]);
+      const activeMember = part && ACTIVE_STATUSES.has(String((part as Row).status ?? ""));
+      if (!activeMember && isAdmin !== true) return [];
+    }
+  }
+
+  const [teamsRes, membersRes, spotsRes, settings] = await Promise.all([
+    admin
+      .from("session_teams")
+      .select("id, session_id, team_index, team_name, team_color, captain_user_id")
+      .eq("session_id", sessionId)
+      .order("team_index", { ascending: true }),
+    admin
+      .from("session_team_members")
+      .select("user_id, team_id, is_bench")
+      .eq("session_id", sessionId),
+    admin
+      .from("session_lineup_spots")
+      .select("user_id, team_index, slot_key")
+      .eq("session_id", sessionId),
+    readSettingsStrict(admin, sessionId),
+  ]);
+
+  const teams = (teamsRes.data ?? []) as Row[];
+  const members = (membersRes.data ?? []) as Row[];
+  const spotRows = (spotsRes.data ?? []) as Row[];
+
+  const candidateIds = new Set<string>();
+  for (const t of teams) {
+    if (typeof t.captain_user_id === "string" && t.captain_user_id) {
+      candidateIds.add(t.captain_user_id);
+    }
+  }
+  for (const m of members) {
+    if (typeof m.user_id === "string" && m.user_id) candidateIds.add(m.user_id);
+  }
+  for (const s of spotRows) {
+    if (typeof s.user_id === "string" && s.user_id) candidateIds.add(s.user_id);
+  }
+
+  const allUserIds = [...candidateIds];
+  const [profiles, state] = await Promise.all([
+    profilePublic(admin, allUserIds),
+    participantState(admin, sessionId, allUserIds),
+  ]);
+
+  const activeSpots = spotRows.filter((s) =>
+    ACTIVE_STATUSES.has(state.statusByUser.get(String(s.user_id)) ?? ""),
+  );
+
+  if (teams.length === 0) {
+    if (activeSpots.length === 0) return [];
+    const teamCount = settings ? Number(settings.team_count) : 2;
+    const savedTeams = normalizeTeams(settings?.teams, Math.max(2, teamCount));
+    const indices = [...new Set(activeSpots.map((s) => Number(s.team_index)))].sort((a, b) => a - b);
+    return indices.map((idx) => {
+      const meta = savedTeams.find((t) => t.index === idx);
+      const colorHex =
+        meta?.color === "gold"
+          ? "#f59e0b"
+          : meta?.color === "white"
+            ? "#f8fafc"
+            : meta?.color === "graphite"
+              ? "#94a3b8"
+              : "#10b981";
+      const spotsForTeam = activeSpots.filter((s) => Number(s.team_index) === idx);
+      return {
+        id: `lineup-team-${idx}`,
+        teamIndex: idx,
+        name: meta?.name ?? `Team ${idx + 1}`,
+        color: colorHex,
+        captainUserId: null,
+        players: spotsForTeam.map((s) => {
+          const uid = String(s.user_id);
+          const p = profiles.get(uid);
+          const slotKey = String(s.slot_key ?? "");
+          return {
+            userId: isPublic && !options.viewerId ? `slot-${idx}-${slotKey}` : uid,
+            displayName: p?.displayName ?? "Player",
+            avatarUrl: p?.avatarUrl ?? null,
+            tier: p?.tier ?? null,
+            isCaptain: false,
+            isBench: slotKey === "SUB",
+            slotKey,
+          };
+        }),
+      };
+    });
+  }
+
+  // Deduplicate session_teams by team_index (latest fixture or unique team_index)
+  const uniqueTeams = new Map<number, Row>();
+  for (const t of teams) {
+    const idx = Number(t.team_index);
+    if (!uniqueTeams.has(idx)) uniqueTeams.set(idx, t);
+  }
+
+  return [...uniqueTeams.values()]
+    .sort((a, b) => Number(a.team_index) - Number(b.team_index))
+    .map((t) => {
+      const tid = String(t.id);
+      const idx = Number(t.team_index);
+      const captainId = typeof t.captain_user_id === "string" ? t.captain_user_id : null;
+      const teamMembers = members.filter((m) => String(m.team_id) === tid);
+      const teamLineup = activeSpots.filter((s) => Number(s.team_index) === idx);
+
+      const playerMap = new Map<string, ServerTeamSheetPlayer>();
+      let seq = 0;
+
+      for (const m of teamMembers) {
+        const uid = String(m.user_id);
+        const p = profiles.get(uid);
+        playerMap.set(uid, {
+          userId: isPublic && !options.viewerId ? `member-${idx}-${seq++}` : uid,
+          displayName: p?.displayName ?? "Player",
+          avatarUrl: p?.avatarUrl ?? null,
+          tier: p?.tier ?? null,
+          isCaptain: captainId === uid,
+          isBench: Boolean(m.is_bench),
+        });
+      }
+
+      for (const s of teamLineup) {
+        const uid = String(s.user_id);
+        if (!playerMap.has(uid)) {
+          const p = profiles.get(uid);
+          const slotKey = String(s.slot_key ?? "");
+          playerMap.set(uid, {
+            userId: isPublic && !options.viewerId ? `slot-${idx}-${slotKey}-${seq++}` : uid,
+            displayName: p?.displayName ?? "Player",
+            avatarUrl: p?.avatarUrl ?? null,
+            tier: p?.tier ?? null,
+            isCaptain: captainId === uid,
+            isBench: slotKey === "SUB",
+            slotKey,
+          });
+        }
+      }
+
+      return {
+        id: tid,
+        teamIndex: idx,
+        name: String(t.team_name ?? "").trim() || `Team ${idx + 1}`,
+        color: String(t.team_color ?? "").trim() || "#10b981",
+        captainUserId: isPublic && !options.viewerId ? null : captainId,
+        players: [...playerMap.values()],
+      };
+    });
 }

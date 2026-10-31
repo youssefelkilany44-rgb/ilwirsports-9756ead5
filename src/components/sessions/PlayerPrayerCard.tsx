@@ -366,7 +366,7 @@ export function PlayerPrayerCard({
               . Pray before you play.
             </p>
           ) : (
-            <p className="text-mist">No fard prayer falls near kickoff · Have a blessed session.</p>
+            <p className="text-mist">No fard prayer falls near kickoff.</p>
           )}
         </div>
       </section>
@@ -438,7 +438,7 @@ export function PlayerPrayerCard({
                 ) : null}
               </a>
             ) : (
-              <p className="mt-1 text-mist">No nearby mosque found within range · A quiet prayer area may be available at the venue.</p>
+              <p className="mt-1 text-mist">No nearby mosque found yet.</p>
             )}
           </div>
         </section>

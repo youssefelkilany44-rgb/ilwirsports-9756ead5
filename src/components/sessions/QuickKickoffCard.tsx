@@ -66,7 +66,7 @@ export function QuickKickoffCard({
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-emerald-glow animate-pulse" />
+            <span className="flex h-2 w-2 rounded-full bg-emerald-glow animate-pulse motion-reduce:animate-none" />
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
               Quick Kickoff
             </p>

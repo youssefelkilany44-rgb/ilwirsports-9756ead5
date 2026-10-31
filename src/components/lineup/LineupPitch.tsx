@@ -268,23 +268,6 @@ export function LineupPitch({
                     {t("sessions.lineup.host.move")}
                   </button>
                 )}
-                {((mineHere && interactiveMine) || (onHostTap && !anonymous)) && !benchFull && (
-                  <button
-                    type="button"
-                    aria-label={
-                      mineHere
-                        ? "Move to bench"
-                        : `Move ${spot.displayName} to bench`
-                    }
-                    onClick={() => {
-                      if (mineHere && onMineTap) onMineTap(teamIndex, slot.key);
-                      else if (onHostTap) onHostTap(teamIndex, slot.key, spot.userId);
-                    }}
-                    className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-                  >
-                    Move to bench
-                  </button>
-                )}
               </div>
             );
           }
@@ -333,17 +316,40 @@ export function LineupPitch({
       )}
 
       <div className="mt-4" data-lineup-bench>
-        <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
-          {t("sessions.lineup.bench")}
-          {benchCap !== null ? ` (${bench.length}/${benchCap})` : ""}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
+            {t("sessions.lineup.bench")}
+            {benchCap !== null ? ` (${bench.length}/${benchCap})` : ""}
+          </p>
+          {interactiveMine && mine?.teamIndex === teamIndex && mine.slot !== "SUB" && (
+            benchFull ? (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="min-h-11 min-w-11 rounded-full border border-white/10 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {`Bench full (${bench.length}/${benchCap})`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Move to bench"
+                onClick={() => onMineTap?.(teamIndex, mine.slot)}
+                className="min-h-11 min-w-11 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-pearl motion-safe:transition-colors hover:border-emerald-core/50 hover:text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                Move to bench
+              </button>
+            )
+          )}
+        </div>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           {bench.map((s, i) => {
             const isMyBenchSpot =
               mine?.teamIndex === teamIndex &&
               mine.slot === "SUB" &&
               (!mine.userId || mine.userId === s.userId);
-            const canBringOn = (isMyBenchSpot && interactiveMine) || Boolean(onHostTap);
+            const canBringOn = (isMyBenchSpot && interactiveMine) || (Boolean(onHostTap) && !anonymous);
             return (
               <div
                 key={`${s.userId}-${i}`}
@@ -363,12 +369,12 @@ export function LineupPitch({
                 {canBringOn && (
                   <button
                     type="button"
-                    aria-label={`Bring ${nameOf(s)} on`}
+                    aria-label={isMyBenchSpot ? "Bring on" : `Bring ${nameOf(s)} on`}
                     onClick={() => {
                       if (isMyBenchSpot && onMineTap) onMineTap(teamIndex, "SUB");
                       else if (onHostTap) onHostTap(teamIndex, "SUB", s.userId);
                     }}
-                    className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-glow transition hover:bg-emerald-core/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                    className="min-h-11 min-w-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow motion-safe:transition-colors hover:bg-emerald-core/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
                   >
                     Bring on
                   </button>

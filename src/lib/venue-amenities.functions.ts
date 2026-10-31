@@ -9,7 +9,6 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
@@ -48,8 +47,7 @@ function haversine(aLat: number, aLng: number, bLat: number, bLng: number) {
 }
 
 export const getVenueAmenitiesFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => InputSchema.parse(d))
+  .inputValidator((d: unknown) => InputSchema.strict().parse(d))
   .handler(async ({ data }): Promise<VenueAmenities> => {
     const key = `${data.lat.toFixed(4)},${data.lng.toFixed(4)}`;
     const hit = cache.get(key);
