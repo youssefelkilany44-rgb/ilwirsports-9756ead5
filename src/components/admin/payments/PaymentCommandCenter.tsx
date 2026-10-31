@@ -1,160 +1,80 @@
-/**
- * The one admin payment command center.
- *
- * Mounted from /admin/store/settings. The existing HitpaySettingsPanel remains
- * the credential/mode authority; this component adds the global rail switches,
- * the domain matrix, WhatsApp/DuitNow contact fields and the live audit stream.
- * No second settings form and no second secret store.
- */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { HitpaySettingsPanel, HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import {
-  getHitpayAdminSettings,
-  updateDomainRuleFn,
-  updatePaymentRailFn,
-  updateWhatsAppDuitNowFn,
+  CreditCard,
+  QrCode,
+  MessageSquare,
+  ShieldAlert,
+} from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import {
+  getPaymentOrchestrationSettings,
+  updatePaymentRailMode,
 } from "@/lib/hitpay-settings.functions";
 import {
-  PAYMENT_DOMAINS,
   PAYMENT_RAILS,
   type HitpayAdminSettingsView,
-  type PaymentDomain,
   type PaymentRail,
 } from "@/lib/hitpay-settings.types";
+import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
+import { TelemetryHeader } from "@/components/admin/payments/TelemetryHeader";
+import { DomainMatrix } from "@/components/admin/payments/DomainMatrix";
+import { SecretCards } from "@/components/admin/payments/SecretCards";
+import { ManualRailsCard } from "@/components/admin/payments/ManualRailsCard";
+import { TransactionStream } from "@/components/admin/payments/TransactionStream";
 
-const DOMAIN_LABEL: Record<PaymentDomain, string> = {
-  store: "Store checkout",
-  memberships: "Tier memberships",
-  boosts: "Boost XP",
-  flex_league: "Flex-League entries",
-  team_league: "Team-League entries",
+const RAIL_TITLES: Record<
+  PaymentRail,
+  { label: string; desc: string; icon: typeof CreditCard }
+> = {
+  hitpay: {
+    label: "HitPay Payment Gateway",
+    desc: "Card payments, FPX online banking, GrabPay, ShopeePay",
+    icon: CreditCard,
+  },
+  duitnow: {
+    label: "DuitNow QR + OCR",
+    desc: "Instant PayNet QR transfers with automated OCR analysis",
+    icon: QrCode,
+  },
+  whatsapp: {
+    label: "WhatsApp Direct",
+    desc: "Direct-to-host order messaging and payment coordination",
+    icon: MessageSquare,
+  },
 };
-
-const RAIL_LABEL: Record<PaymentRail, string> = {
-  hitpay: "HitPay",
-  whatsapp: "WhatsApp",
-  duitnow: "DuitNow",
-};
-
-const AUDIT_QUERY_KEY = ["payment-audit-stream"] as const;
-
-type AuditRow = {
-  id: string;
-  created_at: string;
-  action: string;
-  previous_status: string | null;
-  new_status: string | null;
-  reason: string | null;
-  provider?: string | null;
-};
-
-function usePaymentAuditStream() {
-  const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: AUDIT_QUERY_KEY,
-    queryFn: async () => {
-      const [audit, hooks, adminAudit] = await Promise.all([
-        supabase
-          .from("payment_audit_logs")
-          .select("id, created_at, action, previous_status, new_status, reason")
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("webhook_events")
-          .select("id, created_at, event_type, signature_valid, http_status, provider")
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("admin_audit_log")
-          .select("id, created_at, action, resource_id, metadata")
-          .like("action", "payment.%")
-          .order("created_at", { ascending: false })
-          .limit(20),
-      ]);
-      if (audit.error) throw audit.error;
-      return {
-        audit: (audit.data ?? []) as AuditRow[],
-        adminAudit: (adminAudit.data ?? []) as Array<{
-          id: string;
-          created_at: string;
-          action: string;
-          resource_id: string | null;
-          metadata: Record<string, unknown> | null;
-        }>,
-        hooks: (hooks.data ?? []) as Array<{
-          id: string;
-          created_at: string;
-          event_type: string | null;
-          signature_valid: boolean | null;
-          http_status: number | null;
-          provider: string | null;
-        }>,
-      };
-    },
-    refetchInterval: 30_000,
-  });
-
-  useEffect(() => {
-    const cleanup = createSafeChannel(
-      "admin-payment-audit",
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "payment_audit_logs" },
-          () => void qc.invalidateQueries({ queryKey: AUDIT_QUERY_KEY }),
-        ),
-      (status) => {
-        if (status === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
-      },
-    );
-    return cleanup;
-  }, [qc]);
-
-  return query;
-}
 
 export function PaymentCommandCenter() {
   const qc = useQueryClient();
-  const load = useServerFn(getHitpayAdminSettings);
-  const setRail = useServerFn(updatePaymentRailFn);
-  const setDomain = useServerFn(updateDomainRuleFn);
-  const setContact = useServerFn(updateWhatsAppDuitNowFn);
-  const audit = usePaymentAuditStream();
+  const loadSettings = useServerFn(getPaymentOrchestrationSettings);
+  const setRail = useServerFn(updatePaymentRailMode);
 
-  const { data, isLoading, isError, refetch } = useQuery<HitpayAdminSettingsView>({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery<HitpayAdminSettingsView>({
     queryKey: HITPAY_SETTINGS_QUERY_KEY,
-    queryFn: () => load(),
+    queryFn: () => loadSettings(),
+    staleTime: 15_000,
   });
 
-  const [whatsapp, setWhatsapp] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [qrUrl, setQrUrl] = useState("");
-
-  useEffect(() => {
-    if (!data) return;
-    setWhatsapp(data.whatsappNumber ?? "");
-    setAccountName(data.duitnowAccountName ?? "");
-    setAccountNumber(data.duitnowAccountNumber ?? "");
-    setQrUrl(data.duitnowQrImageUrl ?? "");
-  }, [data]);
-
-  const railMut = useMutation({
-    mutationFn: (input: { rail: PaymentRail; enabled: boolean }) => setRail({ data: input }),
+  const railMutation = useMutation({
+    mutationFn: (input: { rail: PaymentRail; enabled: boolean }) =>
+      setRail({ data: input }),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
       const previous = qc.getQueryData<HitpayAdminSettingsView>(HITPAY_SETTINGS_QUERY_KEY);
       if (previous) {
+        const nextRails = {
+          ...previous.rails,
+          [input.rail]: {
+            ...previous.rails[input.rail],
+            enabled: input.enabled,
+          },
+        };
         qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, {
           ...previous,
+          rails: nextRails,
           hitpayEnabled: input.rail === "hitpay" ? input.enabled : previous.hitpayEnabled,
           whatsappEnabled: input.rail === "whatsapp" ? input.enabled : previous.whatsappEnabled,
           duitnowEnabled: input.rail === "duitnow" ? input.enabled : previous.duitnowEnabled,
@@ -162,248 +82,168 @@ export function PaymentCommandCenter() {
       }
       return { previous };
     },
-    onError: (error, _input, ctx) => {
-      if (ctx?.previous) qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, ctx.previous);
-      toast.error(error instanceof Error ? error.message : "The rail could not be changed.");
-    },
-    onSuccess: (_result, input) => toast.success(`${RAIL_LABEL[input.rail]} ${input.enabled ? "enabled" : "disabled"}`),
-    onSettled: () => qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY }),
-  });
-
-  const domainMut = useMutation({
-    mutationFn: (input: { domain: PaymentDomain; rail: PaymentRail; enabled: boolean }) =>
-      setDomain({ data: input }),
-    onMutate: async (input) => {
-      await qc.cancelQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
-      const previous = qc.getQueryData<HitpayAdminSettingsView>(HITPAY_SETTINGS_QUERY_KEY);
-      if (previous) {
-        qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, {
-          ...previous,
-          domainRules: {
-            ...previous.domainRules,
-            [input.domain]: {
-              ...previous.domainRules[input.domain],
-              [input.rail]: input.enabled,
-            },
-          },
-        });
+    onError: (err, input, context) => {
+      if (context?.previous) {
+        qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, context.previous);
       }
-      return { previous };
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : `Failed to update ${input.rail} global status`,
+      );
     },
-    onError: (error, _input, ctx) => {
-      if (ctx?.previous) qc.setQueryData(HITPAY_SETTINGS_QUERY_KEY, ctx.previous);
-      toast.error(error instanceof Error ? error.message : "The domain rule could not be changed.");
+    onSuccess: (_, input) => {
+      toast.success(
+        `${RAIL_TITLES[input.rail].label} is now ${input.enabled ? "enabled globally" : "disabled globally"}`,
+      );
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY }),
-  });
-
-  const contactMut = useMutation({
-    mutationFn: () =>
-      setContact({
-        data: {
-          whatsappNumber: whatsapp.trim() || null,
-          duitnowAccountName: accountName.trim() || null,
-          duitnowAccountNumber: accountNumber.trim() || null,
-          duitnowQrImageUrl: qrUrl.trim() || null,
-        },
-      }),
-    onSuccess: () => {
-      toast.success("WhatsApp and DuitNow settings saved.");
-      qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save contact settings."),
   });
 
   if (isLoading) {
-    return <section className="rounded-2xl border border-border bg-card p-5 text-sm text-mist">Loading payment rails…</section>;
+    return (
+      <section className="rounded-2xl border border-border/70 bg-card p-10 text-center text-xs text-muted-foreground shadow-sm">
+        <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent motion-reduce:animate-none" />
+        <p className="mt-3">Loading payment orchestration command center…</p>
+      </section>
+    );
   }
+
   if (isError || !data) {
     return (
-      <section className="rounded-2xl border border-rose-500/40 bg-card p-5">
-        <p className="text-sm text-rose-300">Payment settings could not be loaded. Nothing was changed.</p>
-        <Button variant="outline" className="mt-3 min-h-11" onClick={() => refetch()}>
-          Try again
+      <section className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 shadow-sm">
+        <div className="flex items-center gap-2 text-rose-300">
+          <ShieldAlert className="h-5 w-5" />
+          <h3 className="font-display text-base font-bold">Failed to Load Payment Architecture</h3>
+        </div>
+        <p className="mt-1 text-xs text-rose-200/80">
+          Payment settings could not be loaded from database. No configuration was changed.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-4 border-rose-500/30 text-rose-300 hover:bg-rose-500/10"
+          onClick={() => refetch()}
+        >
+          Retry Loading
         </Button>
       </section>
     );
   }
 
+  const activeMode = data.active_mode ?? data.mode ?? "sandbox";
+  const updatedAt = data.modeUpdatedAt;
+
   return (
-    <section className="space-y-5">
-      <header className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-[#0B0E14] via-card to-[#0B0E14] p-5">
-        <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300">Payment architecture</p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-foreground">Multi-rail command center</h2>
-        <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
-          One authority for Store, Memberships and Flex-League. Sandbox first; live money only after the
-          owner types GO LIVE.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+    <section className="space-y-6">
+      {/* 1. Telemetry Header */}
+      <TelemetryHeader
+        activeMode={activeMode}
+        updatedAt={updatedAt}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching}
+      />
+
+      {/* 2. Global Payment Rails Overview */}
+      <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+        <div>
+          <h3 className="font-display text-base font-bold text-foreground">
+            Global Rail Master Switches
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Master kill-switches across the entire platform. Turning a rail off here immediately
+            deactivates it across all store and league entry points.
+          </p>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PAYMENT_RAILS.map((rail) => {
-            const enabled =
-              rail === "hitpay" ? data.hitpayEnabled : rail === "whatsapp" ? data.whatsappEnabled : data.duitnowEnabled;
+            const meta = RAIL_TITLES[rail];
+            const Icon = meta.icon;
+            const railStatus = data.rails?.[rail] ?? {
+              enabled:
+                rail === "hitpay"
+                  ? data.hitpayEnabled
+                  : rail === "duitnow"
+                    ? data.duitnowEnabled
+                    : data.whatsappEnabled,
+              ready:
+                rail === "hitpay"
+                  ? activeMode === "live"
+                    ? data.liveReady
+                    : data.sandboxReady
+                  : rail === "duitnow"
+                    ? Boolean(data.duitnow?.qr_image_url || data.duitnowQrImageUrl)
+                    : Boolean(data.whatsapp_number || data.whatsappNumber),
+            };
+
+            const isEnabled = railStatus.enabled;
+            const isReady = railStatus.ready;
+
             return (
-              <div key={rail} className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-black/20 p-3">
+              <div
+                key={rail}
+                className="flex flex-col justify-between rounded-xl border border-white/[0.06] bg-[#161B25]/70 p-4 transition-all hover:border-border"
+              >
                 <div>
-                  <p className="text-sm font-semibold text-foreground">{RAIL_LABEL[rail]}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {enabled ? "Enabled" : "Disabled"}
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="rounded-lg border border-border/60 bg-surface-2 p-1.5 text-foreground">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span className="font-display text-xs font-bold text-foreground">
+                        {meta.label}
+                      </span>
+                    </div>
+                    <Switch
+                      checked={isEnabled}
+                      disabled={railMutation.isPending && railMutation.variables?.rail === rail}
+                      aria-label={`Toggle ${meta.label}`}
+                      onCheckedChange={(next) =>
+                        railMutation.mutate({ rail, enabled: Boolean(next) })
+                      }
+                    />
+                  </div>
+                  <p className="mt-2 text-[11px] text-muted-foreground">{meta.desc}</p>
                 </div>
-                <Switch
-                  checked={enabled}
-                  disabled={railMut.isPending}
-                  aria-label={`Toggle ${RAIL_LABEL[rail]}`}
-                  onCheckedChange={(next) => railMut.mutate({ rail, enabled: !!next })}
-                />
+
+                <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-2 text-[10px]">
+                  <span className="font-mono uppercase text-muted-foreground">Status</span>
+                  <span
+                    className={`font-semibold uppercase tracking-wider ${
+                      isEnabled && isReady
+                        ? "text-emerald-400"
+                        : isEnabled && !isReady
+                          ? "text-amber-400"
+                          : "text-muted-foreground"
+                    }`}
+                  >
+                    {isEnabled && isReady
+                      ? "Ready ✓"
+                      : isEnabled && !isReady
+                        ? "Enabled · Missing Config"
+                        : "Disabled"}
+                  </span>
+                </div>
               </div>
             );
           })}
         </div>
-        <div className="mt-3 flex items-center gap-2 text-[11px] text-muted-foreground">
-          <span className={`h-2 w-2 rounded-full ${data.mode === "live" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-          Active mode: <strong className={data.mode === "live" ? "text-emerald-300" : "text-amber-300"}>
-            {data.mode === "live" ? "LIVE · real money" : "SANDBOX · test money"}
-          </strong>
-        </div>
-      </header>
-
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <h3 className="font-display text-lg font-semibold text-foreground">Domain flexibility</h3>
-        <p className="mt-1 text-xs text-muted-foreground">A rail must be enabled globally and for this channel.</p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[520px] border-separate border-spacing-0 text-left text-xs">
-            <thead>
-              <tr className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                <th className="pb-2 pr-3">Channel</th>
-                {PAYMENT_RAILS.map((rail) => (
-                  <th key={rail} className="pb-2 px-2 text-center">{RAIL_LABEL[rail]}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {PAYMENT_DOMAINS.map((domain) => (
-                <tr key={domain} className="border-t border-border/60">
-                  <td className="py-3 pr-3 font-medium text-foreground">{DOMAIN_LABEL[domain]}</td>
-                  {PAYMENT_RAILS.map((rail) => {
-                    const enabled = data.domainRules[domain]?.[rail] === true;
-                    return (
-                      <td key={rail} className="px-2 py-3 text-center">
-                        <Switch
-                          checked={enabled}
-                          disabled={domainMut.isPending}
-                          aria-label={`${DOMAIN_LABEL[domain]} ${RAIL_LABEL[rail]}`}
-                          onCheckedChange={(next) => domainMut.mutate({ domain, rail, enabled: !!next })}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
 
-      <HitpaySettingsPanel />
+      {/* 3. Domain Flexibility Matrix (T021, T106, T114) */}
+      <DomainMatrix settings={data} />
 
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <h3 className="font-display text-lg font-semibold text-foreground">WhatsApp & DuitNow</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          The WhatsApp rail opens a prefilled order message; it never marks an order paid. DuitNow receipts
-          still require admin approval.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-muted-foreground">
-            WhatsApp number (E.164)
-            <Input className="mt-1 min-h-11" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+60179242617" />
-          </label>
-          <label className="text-xs text-muted-foreground">
-            DuitNow account name
-            <Input className="mt-1 min-h-11" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="ILWIR SPORTS SDN BHD" />
-          </label>
-          <label className="text-xs text-muted-foreground">
-            DuitNow account / ID
-            <Input className="mt-1 min-h-11" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Account or DuitNow ID" />
-          </label>
-          <label className="text-xs text-muted-foreground">
-            QR image URL
-            <Input className="mt-1 min-h-11" value={qrUrl} onChange={(e) => setQrUrl(e.target.value)} placeholder="https://…/duitnow-qr.png" />
-          </label>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button className="min-h-11" disabled={contactMut.isPending} onClick={() => contactMut.mutate()}>
-            {contactMut.isPending ? "Saving…" : "Save contact settings"}
-          </Button>
-          {whatsapp.trim() && (
-            <a
-              className="text-xs text-emerald-300 underline-offset-4 hover:underline"
-              href={`https://wa.me/${whatsapp.replace(/[^\d]/g, "")}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Test WhatsApp link
-            </a>
-          )}
-          {qrUrl.trim() && (
-            <img src={qrUrl} alt="DuitNow QR preview" className="h-20 w-20 rounded-lg border border-border bg-white object-contain p-1" />
-          )}
-        </div>
-      </div>
+      {/* 4. Dual Secret Vault Cards (T022) */}
+      <SecretCards settings={data} />
 
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-lg font-semibold text-foreground">Live payment stream</h3>
-          <Button variant="outline" className="min-h-9 px-3 text-xs" onClick={() => audit.refetch()}>
-            Refresh
-          </Button>
-        </div>
-        {audit.isError ? (
-          <p className="mt-3 text-sm text-rose-300">The audit stream could not be loaded.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-xs">
-              <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="pb-2">Time</th>
-                  <th className="pb-2">Action</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2">Reason</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {(audit.data?.audit ?? []).map((row) => (
-                  <tr key={row.id}>
-                    <td className="py-2 text-muted-foreground">{new Date(row.created_at).toLocaleString("en-MY")}</td>
-                    <td className="py-2 text-foreground">{row.action}</td>
-                    <td className="py-2 text-muted-foreground">{row.new_status ?? "—"}</td>
-                    <td className="py-2 text-muted-foreground">{row.reason ?? "—"}</td>
-                  </tr>
-                ))}
-                {(audit.data?.adminAudit ?? []).map((row) => (
-                  <tr key={`admin-${row.id}`}>
-                    <td className="py-2 text-muted-foreground">{new Date(row.created_at).toLocaleString("en-MY")}</td>
-                    <td className="py-2 text-foreground">{row.action}</td>
-                    <td className="py-2 text-muted-foreground">
-                      {String((row.metadata as any)?.enabled === true ? "enabled" : (row.metadata as any)?.enabled === false ? "disabled" : "updated")}
-                    </td>
-                    <td className="py-2 text-muted-foreground">{row.resource_id ?? "—"}</td>
-                  </tr>
-                ))}
-                {(audit.data?.hooks ?? []).map((row) => (
-                  <tr key={`hook-${row.id}`}>
-                    <td className="py-2 text-muted-foreground">{new Date(row.created_at).toLocaleString("en-MY")}</td>
-                    <td className="py-2 text-foreground">{row.event_type ?? "webhook"}</td>
-                    <td className={`py-2 ${row.signature_valid ? "text-emerald-300" : "text-rose-300"}`}>
-                      {row.signature_valid ? "signature ok" : "signature refused"} · HTTP {row.http_status ?? "n/a"}
-                    </td>
-                    <td className="py-2 text-muted-foreground">{row.provider ?? "hitpay"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* 5. WhatsApp & Store DuitNow QR Studio (T023, T106) */}
+      <ManualRailsCard settings={data} />
+
+      {/* 6. Live Transaction Stream (T024) */}
+      <TransactionStream activeMode={activeMode} />
     </section>
   );
 }
