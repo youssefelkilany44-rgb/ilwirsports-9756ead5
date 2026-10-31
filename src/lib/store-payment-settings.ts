@@ -1,5 +1,5 @@
 /**
- * Backwards-compatible store payment hook.
+ * Backwards-compatible store payment hook (Spec 028 T030).
  *
  * The authority moved from the `payment.duitnow_enabled` feature flag to
  * `hitpay_settings` + `public_payment_methods` in 20261031000000. This module
@@ -19,8 +19,14 @@ export type PaymentSettings = {
 };
 
 export function usePaymentSettings(): PaymentSettings {
-  const methods = useRealtimePaymentMethods();
+  const methods = useRealtimePaymentMethods("store");
   return {
     duitnowEnabled: railAllowed(methods, "store", "duitnow"),
   };
 }
+
+export {
+  useRealtimePaymentMethods,
+  railAllowed,
+  PAYMENT_METHODS_QUERY_KEY,
+} from "@/lib/use-realtime-payment-methods";
