@@ -129,6 +129,22 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       });
       continue;
     }
+
+    // T085: strictly exclude inactive or archived products
+    if (
+      p.is_active === false ||
+      p.archived_at != null ||
+      (p.status && (p.status === "archived" || p.status === "draft"))
+    ) {
+      skipped.push({
+        id: p.id,
+        slug: p.slug ?? null,
+        title: p.title ?? null,
+        reason: "inactive or unpublished product",
+      });
+      continue;
+    }
+
     // Merchant shopping feeds (Google/Meta/TikTok) list shippable physical goods
     // only. `power_up` products are account-bound digital XP boosts and must
     // never be exported as physical catalog items.
@@ -141,6 +157,23 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       });
       continue;
     }
+
+    // T085: strictly exclude zero-price products when neither product nor any variant has a positive price
+    const hasPositivePrice =
+      (typeof p.price_cents === "number" && p.price_cents > 0) ||
+      ((p.product_variants ?? []) as any[]).some(
+        (v) => typeof v.price_cents === "number" && v.price_cents > 0,
+      );
+    if (!hasPositivePrice) {
+      skipped.push({
+        id: p.id,
+        slug: p.slug ?? null,
+        title: p.title ?? null,
+        reason: "zero or missing price",
+      });
+      continue;
+    }
+
     const catalog = jsonRecord(p.metadata);
     let preorderAvailabilityDate: string | undefined = undefined;
     if (p.preorder === true) {
@@ -151,7 +184,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           : null;
       // "Ships within 14 days of order": when no explicit availability_date is set,
       // derive a rolling date from the default lead time so the preorder still
-      // exports to Google/Meta/TikTok. Recomputed every generation \u2192 never stale.
+      // exports to Google/Meta/TikTok. Recomputed every generation → never stale.
       const PREORDER_DEFAULT_LEAD_DAYS = 14;
       preorderAvailabilityDate =
         validDate ??
@@ -167,6 +200,56 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no image" });
       continue;
     }
+
+    // T085: require valid HTTPS main image URL
+    if (!/^https:\/\//i.test(primaryImage.trim())) {
+      skipped.push({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        reason: "main image must be valid HTTPS URL",
+      });
+      continue;
+    }
+
+    // T085: check image dimensions in metadata if recorded (require >= 1200px and 4:5 aspect ratio)
+    const imgDim =
+      (catalog.image_dimensions && typeof catalog.image_dimensions === "object"
+        ? (catalog.image_dimensions as Record<string, unknown>)
+        : null) ??
+      (catalog.main_image_dimensions && typeof catalog.main_image_dimensions === "object"
+        ? (catalog.main_image_dimensions as Record<string, unknown>)
+        : null) ??
+      (p.primary_media_metadata && typeof p.primary_media_metadata === "object"
+        ? (p.primary_media_metadata as Record<string, unknown>)
+        : null);
+
+    if (imgDim) {
+      const w = Number(imgDim.width);
+      const h = Number(imgDim.height);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        if (w < 1200 || h < 1200) {
+          skipped.push({
+            id: p.id,
+            slug: p.slug,
+            title: p.title,
+            reason: `main image resolution below 1200px (${w}x${h})`,
+          });
+          continue;
+        }
+        const ratio = w / h;
+        if (ratio < 0.65 || ratio > 1.35) {
+          skipped.push({
+            id: p.id,
+            slug: p.slug,
+            title: p.title,
+            reason: `main image aspect ratio (${ratio.toFixed(2)}) not 4:5 compatible`,
+          });
+          continue;
+        }
+      }
+    }
+
     const link = productUrl(p.slug);
     const description = stripHtml(p.description) || p.title;
     const productType = stringField(catalog, "product_type") ?? stringField(catalog, "category");
@@ -198,12 +281,26 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       color: string | null;
       stock: number | null;
       price_cents: number | null;
+      is_active?: boolean | null;
+      deleted_at?: string | null;
+      status?: string | null;
       product_packages: { code: string; title: string } | null;
     }>;
 
     if (variants.length > 0) {
       let any = false;
       for (const v of variants) {
+        // T085: strictly exclude deleted or inactive variants
+        if (v.is_active === false || v.deleted_at != null || v.status === "archived") {
+          skipped.push({
+            id: `${p.id}:${v.id}`,
+            slug: p.slug,
+            title: p.title,
+            reason: "inactive or deleted variant",
+          });
+          continue;
+        }
+
         const rawPrice = v.price_cents ?? p.price_cents;
         if (rawPrice == null || Number(rawPrice) <= 0) {
           skipped.push({
