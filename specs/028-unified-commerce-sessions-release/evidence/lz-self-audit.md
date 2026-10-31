@@ -9,13 +9,18 @@ counted as LZ-verified.
 |---|---|
 | Worktree | `_codex_work/workspace-move-recovery/w-028-lz` |
 | Branch | `work/028-lz` |
-| Converged head | `4816e39f1` (before this file's commit) |
+| Converged head | `4c753a06a` (the commit before this paragraph was edited; later edits to this file add doc-only commits) |
 | Base | `work/028-l0-verify` @ `18cd8a377` |
-| Commits since base | 71 |
-| Files changed | 128 (33 added, 95 modified, 0 deleted) |
-| Lines | +18 215 / −2 115 |
+| Commits since base | 73 |
+| Files changed | 130 (33 added, 97 modified, 0 deleted) |
+| Lines | +18 649 / −2 115 |
 | Lanes merged | 8 / 8 |
 | Gates | tsc 0 · diff-check clean · review-diff 0 blocking · 0 non-blocking |
+
+Counts are `git diff --shortstat work/028-l0-verify..4c753a06a` and
+`git rev-list --count work/028-l0-verify..4c753a06a`; the two added files beyond the code are
+this audit and the HANDOFF note. `tsc` was run at `4816e39f1` — every commit after it touches
+Markdown only.
 
 ---
 
@@ -32,6 +37,7 @@ counted as LZ-verified.
 | 7 | l5-mcp | `a9be296b0` | `70c1e0af1` |
 | 8 | l8-comms | `c548e251b` | `90e792751` |
 | — | LZ fix | — | `4816e39f1` T084 mount |
+| — | LZ docs | — | `983f212db` self-audit · `4c753a06a` HANDOFF |
 
 Conflicts: **one**, `src/components/ui/async-button.tsx` (ADD/ADD between L2 and L3 — both
 lanes wrote a file that did not exist at base). Resolved by taking L3's unified version,
@@ -196,7 +202,7 @@ $ git diff --check work/028-l0-verify..HEAD
 CLEAN
 
 $ node scripts/review-diff.cjs --base work/028-l0-verify
-ILWIR diff review — 128 file(s) vs work/028-l0-verify
+ILWIR diff review — 130 file(s) vs work/028-l0-verify
   no findings  0 blocking, 0 non-blocking
 ```
 
