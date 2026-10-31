@@ -189,6 +189,8 @@ export interface RsvpFace {
   tier: string | null;
   rsvp_eta_min: number | null;
   reconfirmed_at?: string | null;
+  attended_at?: string | null;
+  provenance?: "verified" | "host_attested" | "not_attended";
 }
 export interface RsvpSummary {
   counts: {
@@ -200,6 +202,10 @@ export interface RsvpSummary {
     en_route: number;
     /** Said yes but hasn't reconfirmed — at risk of flaking. */
     confirmed_not_reconfirmed: number;
+    /** QR-verified attendance (attended_at IS NOT NULL). */
+    verified_attended: number;
+    /** Host manually marked attendance (attended_at IS NULL). */
+    host_attested: number;
     total: number;
   };
   capacity: number | null;
@@ -233,7 +239,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
 
     const { data: parts } = await admin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at")
+      .select("user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at, attended_at")
       .eq("session_id", data.session_id);
 
     const joined = (parts ?? []).filter(
@@ -262,6 +268,12 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
     };
     for (const p of joined) {
       const prof = profiles.get(p.user_id) ?? {};
+      const provenance =
+        p.status === "attended"
+          ? p.attended_at
+            ? "verified"
+            : "host_attested"
+          : "not_attended";
       const face: RsvpFace = {
         user_id: p.user_id,
         display_name: prof.display_name ?? null,
@@ -269,6 +281,8 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
         tier: prof.display_tier ?? null,
         rsvp_eta_min: p.rsvp_eta_min ?? null,
         reconfirmed_at: p.reconfirmed_at ?? null,
+        attended_at: p.attended_at ?? null,
+        provenance,
       };
       const key = (p.rsvp_status ?? "pending") as "in" | "late" | "out" | "pending";
       if (key === "in" || key === "late" || key === "out" || key === "pending") {
@@ -284,6 +298,12 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
     const confirmedCount = buckets.in.length + buckets.late.length;
     const minC = sess?.min_confirmed ?? null;
     const ready = minC != null ? confirmedCount >= minC : false;
+    const verifiedAttendedCount = joined.filter(
+      (p: any) => p.status === "attended" && !!p.attended_at,
+    ).length;
+    const hostAttestedCount = joined.filter(
+      (p: any) => p.status === "attended" && !p.attended_at,
+    ).length;
 
     return {
       counts: {
@@ -293,6 +313,8 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
         pending: buckets.pending.length,
         en_route: buckets.en_route.length,
         confirmed_not_reconfirmed: buckets.confirmed_not_reconfirmed.length,
+        verified_attended: verifiedAttendedCount,
+        host_attested: hostAttestedCount,
         total: joined.length,
       },
       capacity: sess?.capacity ?? null,

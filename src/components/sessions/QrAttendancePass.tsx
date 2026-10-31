@@ -24,6 +24,7 @@ import {
 } from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { cn } from "@/lib/utils";
 import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
@@ -158,21 +159,31 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     if (!data) return;
     const prevAttended = prevAttendedRef.current;
     if (prevAttended === false && data.attended && !firedXpRef.current) {
-      firedXpRef.current = true;
-      setCelebrate(true);
-      // Visible confirmation the SCAN→attended flip succeeded — the player
-      // gets the cinematic XP burst, plus a toast so the host (looking at
-      // the same screen during scan) sees the check-in confirmation too.
-      try {
-        toast.success("✓ Checked in — marked attended");
-      } catch {
-        /* */
+      // XP awarded only where attended_at is not null (QR-verified)
+      if ((data as any).attended_at) {
+        firedXpRef.current = true;
+        setCelebrate(true);
+        // Visible confirmation the SCAN→attended flip succeeded — the player
+        // gets the cinematic XP burst, plus a toast so the host (looking at
+        // the same screen during scan) sees the check-in confirmation too.
+        try {
+          toast.success("✓ Checked in — marked attended");
+        } catch {
+          /* */
+        }
+        trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
+          session_id: sessionId,
+          source: "attendance",
+          amount: 20,
+        });
+      } else {
+        // Host manual attendance (host_attested): no XP awarded without canonical QR stamp
+        try {
+          toast("Host marked your attendance");
+        } catch {
+          /* */
+        }
       }
-      trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
-        session_id: sessionId,
-        source: "attendance",
-        amount: 20,
-      });
     }
     prevAttendedRef.current = data.attended;
 
@@ -209,14 +220,48 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   if (data.reason === "not_joined") return null;
 
   if (data.attended) {
+    const isHostAttested =
+      (data as any).provenance === "host_attested" || !(data as any).attended_at;
     return (
       <>
-        <PassFrame tone="emerald">
-          <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-core/20">
-            <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
+        <PassFrame tone={isHostAttested ? "gold" : "emerald"}>
+          <div
+            className={cn(
+              "grid h-20 w-20 place-items-center rounded-full",
+              isHostAttested ? "bg-amber-500/20" : "bg-emerald-core/20",
+            )}
+          >
+            {isHostAttested ? (
+              <ShieldCheck className="h-10 w-10 text-amber-300" />
+            ) : (
+              <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
+            )}
           </div>
-          <h3 className="mt-5 font-display text-xl font-bold text-pearl">Attendance confirmed</h3>
-          <p className="mt-2 text-sm text-mist">Barakah maintained. XP secured.</p>
+          <div className="mt-3 flex items-center justify-center">
+            {isHostAttested ? (
+              <span
+                className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-200 ring-1 ring-amber-500/40"
+                data-badge="host_attested"
+              >
+                Host-marked
+              </span>
+            ) : (
+              <span
+                className="rounded-full bg-emerald-core/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-glow ring-1 ring-emerald-core/40"
+                data-badge="verified"
+              >
+                QR Verified
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 font-display text-xl font-bold text-pearl">
+            {isHostAttested ? "Host-attested attendance" : "Attendance confirmed"}
+          </h3>
+          <p className="mt-2 text-sm text-mist">
+            {isHostAttested
+              ? "Attendance confirmed by host · Verified XP requires QR check-in"
+              : "Barakah maintained. XP secured."}
+          </p>
         </PassFrame>
         <XpCelebration open={celebrate} onDone={() => setCelebrate(false)} />
       </>

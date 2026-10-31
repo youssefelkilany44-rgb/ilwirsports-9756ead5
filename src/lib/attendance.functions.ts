@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { fetchProfilesByIds } from "@/lib/profile-cache.server";
+import { attendanceProvenance } from "@/lib/sessions/attendance-verification";
 import {
   checkinWithRotatingCodeCore,
   consumeAttendanceChallengeCore,
@@ -498,7 +499,7 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
 
     const { data: part } = await supabase
       .from("session_participants")
-      .select("id, status")
+      .select("id, status, attended_at")
       .eq("session_id", data.session_id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -618,6 +619,8 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
           ? `ilwir://attend/${data.session_id}/${part.id}?c=${challengeId}&n=${nonce}`
           : null,
       attended: part.status === "attended",
+      attended_at: (part as any).attended_at ?? null,
+      provenance: attendanceProvenance(part as any),
       issued_at: issuedAt,
       expires_at: expiresAt,
       ttl_sec: ttlSec,
