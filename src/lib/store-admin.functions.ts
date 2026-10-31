@@ -1360,3 +1360,316 @@ export const getAutomationJobs = createServerFn({ method: "GET" })
     const jobs = ((data ?? []) as any[]).map((r) => webhookRowToJob(r, new Date()));
     return { jobs, summary: summariseAutomationJobs(jobs) };
   });
+
+// ============ ORDER TRANSITIONS & PRODUCTION LOCK (T041, T045) ============
+
+export const setOrderProductionLock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        locked: z.boolean(),
+        note: z.string().optional().nullable(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    try {
+      const { data: rpcResult, error } = await (supabaseAdmin.rpc as any)(
+        "admin_set_order_production_lock",
+        {
+          p_actor: userId,
+          p_order_id: data.order_id,
+          p_locked: data.locked,
+          p_note: data.note ?? null,
+        },
+      );
+
+      if (error) {
+        const code = (error as any)?.code;
+        const msg = (error as any)?.message || "";
+        if (
+          code === "PGRST202" ||
+          code === "42883" ||
+          msg.includes("admin_set_order_production_lock") ||
+          msg.includes("does not exist")
+        ) {
+          return {
+            ok: false,
+            error: "[feature_pending_migration] Production lock RPC not applied to live DB yet (pending M2 migration).",
+            pending_migration: true,
+          };
+        }
+        if (code === "P0001" || msg.includes("order_lock_conflict")) {
+          throw new Error(
+            "[order_lock_conflict] Order must be in paid status and currently in the opposite lock state.",
+          );
+        }
+        throw new Error(`[order_lock_failed] ${msg}`);
+      }
+
+      return {
+        ok: true,
+        order: rpcResult,
+        locked: data.locked,
+      };
+    } catch (e: any) {
+      const msg = e?.message ?? "";
+      if (
+        msg.includes("[feature_pending_migration]") ||
+        msg.includes("[order_lock_conflict]")
+      ) {
+        throw e;
+      }
+      if (msg.includes("function") && msg.includes("does not exist")) {
+        return {
+          ok: false,
+          error: "[feature_pending_migration] Production lock RPC not applied to live DB yet (pending M2 migration).",
+          pending_migration: true,
+        };
+      }
+      throw e;
+    }
+  });
+
+export const transitionOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        from_status: z.string().min(1),
+        to_status: z.string().min(1),
+        carrier: z.string().optional().nullable(),
+        tracking_number: z.string().optional().nullable(),
+        tracking_url: z.string().optional().nullable(),
+        notes: z.string().optional().nullable(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    // Allowed transitions per FR-031
+    const from = data.from_status.trim();
+    const to = data.to_status.trim();
+
+    if (from !== to) {
+      if (to === "paid" && from === "pending") {
+        throw new Error(
+          "[transition_not_allowed] Pending to paid transition is handled exclusively via verified payment settlement (HitPay webhook or manual receipt approval).",
+        );
+      }
+
+      const allowedTransitions: Record<string, string[]> = {
+        pending: ["cancelled", "failed", "abandoned", "pending_review"],
+        pending_review: ["cancelled", "failed"],
+        paid: ["packed", "cancelled", "refund_requested"],
+        packed: ["shipped", "cancelled", "refund_requested"],
+        shipped: ["delivered", "refund_requested"],
+        delivered: ["refund_requested"],
+        refund_requested: ["refunded", "paid", "packed", "shipped", "delivered", "cancelled"],
+        cancelled: ["refunded"],
+        failed: ["cancelled", "pending"],
+        abandoned: ["cancelled", "pending"],
+        refunded: [],
+      };
+
+      const allowed = allowedTransitions[from] ?? [];
+      if (!allowed.includes(to)) {
+        throw new Error(
+          `[illegal_transition] Cannot transition order from "${from}" to "${to}". Allowed targets: ${allowed.join(", ") || "none (terminal state)"}.`,
+        );
+      }
+    }
+
+    const cleanCarrier = data.carrier?.trim() || null;
+    const cleanTracking = data.tracking_number?.trim() || null;
+    let finalTrackingUrl = data.tracking_url?.trim() || null;
+
+    if (to === "shipped") {
+      if (!cleanCarrier || !cleanTracking) {
+        throw new Error(
+          "[carrier_and_tracking_required] Carrier and tracking number are required to transition an order to shipped.",
+        );
+      }
+      // Official J&T Malaysia tracking URL: https://www.jtexpress.my/tracking/<tracking_number>
+      if (
+        !finalTrackingUrl ||
+        cleanCarrier.toLowerCase().includes("j&t") ||
+        cleanCarrier.toLowerCase().includes("jnt")
+      ) {
+        finalTrackingUrl = `https://www.jtexpress.my/tracking/${encodeURIComponent(cleanTracking)}`;
+      }
+    }
+
+    const updatePayload: Record<string, any> = {
+      status: to,
+      updated_at: new Date().toISOString(),
+    };
+    if (cleanCarrier) updatePayload.carrier = cleanCarrier;
+    if (cleanTracking) updatePayload.tracking_number = cleanTracking;
+    if (finalTrackingUrl) updatePayload.tracking_url = finalTrackingUrl;
+    if (to === "shipped") updatePayload.shipped_at = new Date().toISOString();
+    if (to === "delivered") updatePayload.delivered_at = new Date().toISOString();
+
+    // SQL CAS: WHERE id = data.order_id AND status = data.from_status
+    const { data: updatedOrder, error } = await supabaseAdmin
+      .from("orders")
+      .update(updatePayload)
+      .eq("id", data.order_id)
+      .eq("status", from)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`[order_update_failed] ${error.message}`);
+    }
+
+    if (!updatedOrder) {
+      const { data: current } = await supabaseAdmin
+        .from("orders")
+        .select("status")
+        .eq("id", data.order_id)
+        .maybeSingle();
+
+      if (!current) {
+        throw new Error(`[order_not_found] Order ${data.order_id} does not exist.`);
+      }
+      throw new Error(
+        `[order_transition_conflict] Order status conflict. Current status is "${current.status}", but expected "${from}". Please refresh and retry.`,
+      );
+    }
+
+    // T045: Idempotent buyer notifications (order:<id>:<status>) on paid, shipped, delivered
+    const idempotencyKey = `order:${data.order_id}:${to}`;
+
+    // 1. Audit trail in store_audit_log and admin_audit_log
+    await auditSafe({
+      actorUserId: userId,
+      action: "order_status_change",
+      targetTable: "orders",
+      targetId: data.order_id,
+      before: { status: from },
+      after: {
+        status: to,
+        carrier: cleanCarrier,
+        tracking_number: cleanTracking,
+        tracking_url: finalTrackingUrl,
+      },
+      metadata: { idempotencyKey },
+    });
+
+    try {
+      await supabaseAdmin.from("store_audit_log").insert({
+        actor: userId,
+        action: "order_status_change",
+        entity: "order",
+        entity_id: data.order_id,
+        before: { status: from },
+        after: {
+          status: to,
+          carrier: cleanCarrier,
+          tracking_number: cleanTracking,
+          tracking_url: finalTrackingUrl,
+          at: new Date().toISOString(),
+        },
+      });
+    } catch (e) {
+      console.warn("[store-admin.transitionOrder] store_audit_log insert warning", e);
+    }
+
+    // 2. Buyer notifications on paid, shipped, delivered
+    if (to === "paid" || to === "shipped" || to === "delivered") {
+      const targetUserId = updatedOrder.user_id as string | null;
+      const guestEmail = (updatedOrder.guest_email as string | null) || null;
+
+      const titles: Record<string, string> = {
+        paid: "Payment received ✅",
+        shipped: "🚚 Your order has shipped",
+        delivered: "🎉 Your order was delivered",
+      };
+      const title = titles[to] ?? `Order ${to}`;
+      const body =
+        to === "shipped" && cleanTracking
+          ? `Your order has shipped via ${cleanCarrier || "J&T Express"}. Tracking: ${cleanTracking}`
+          : to === "delivered"
+            ? `Your order #${data.order_id.slice(0, 8).toUpperCase()} was delivered.`
+            : `Your order #${data.order_id.slice(0, 8).toUpperCase()} payment is confirmed.`;
+
+      // In-app Bell Notification (if authed user)
+      if (targetUserId) {
+        try {
+          const { createBellNotification } = await import("@/lib/bell-notification.server");
+          await createBellNotification({
+            userId: targetUserId,
+            type: "order_update",
+            title,
+            body,
+            link: "/orders",
+            logTag: `transitionOrder-${to}`,
+          });
+        } catch (e) {
+          console.warn("[transitionOrder.createBellNotification] warning", e);
+        }
+
+        // Push / Web notification via notifyUsers
+        try {
+          const { notifyUsers } = await import("@/lib/notify.server");
+          await notifyUsers({
+            userIds: [targetUserId],
+            category: "general",
+            title,
+            body,
+            url: "/orders",
+            source: "admin.transitionOrder",
+            event: to === "paid" ? "order_paid" : to === "shipped" ? "order_shipped" : undefined,
+            dedupeKey: idempotencyKey,
+          });
+        } catch (e) {
+          console.warn("[transitionOrder.notifyUsers] warning", e);
+        }
+      }
+
+      // Email notification (authed profile email or guest email)
+      try {
+        let recipientEmail = guestEmail;
+        if (!recipientEmail && targetUserId) {
+          const { data: prof } = await supabaseAdmin
+            .from("profiles")
+            .select("email")
+            .eq("id", targetUserId)
+            .maybeSingle();
+          recipientEmail = prof?.email || null;
+        }
+
+        if (recipientEmail) {
+          const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+          await sendTransactionalEmailServer({
+            templateName: to === "paid" ? "order-receipt" : "event-notification",
+            recipientEmail,
+            idempotencyKey,
+            templateData: {
+              title,
+              body: `${body} Order reference: #${data.order_id.slice(0, 8).toUpperCase()}.`,
+              linkText: "View order",
+              linkUrl: finalTrackingUrl || "https://ilwirsports.app/orders",
+              orderId: data.order_id,
+            },
+          });
+        }
+      } catch (e) {
+        console.warn("[transitionOrder.sendTransactionalEmailServer] warning", e);
+      }
+    }
+
+    return {
+      ok: true,
+      order: updatedOrder,
+    };
+  });
