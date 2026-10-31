@@ -353,3 +353,4 @@ These repair checkboxes describe source/local acceptance only; SQL application a
 - [ ] R028-16 [P1] Repair and review required p2 carry-over before integration, with compatibility, authorization and concurrency proof. Owner: pending.
 - [ ] R028-17 [P1] Complete and record seven-day candidate review, cross-spec task dispositions, migration reconciliation and remaining Phase C/D evidence. Owner: coordinator and independent reviewers.
 - [ ] R028-18 [P1] Reconcile attended-player eligibility in guest review claiming and its existing attendance/XP helper before applying the pending guest-review migration; preserve QR-backed validation and idempotent XP truth. Owner: pending.
+- [ ] R028-19 [P2] Serialize free-claim limits by holder and product across distinct idempotency keys; preserve authorized replay and prove concurrency with separate PostgreSQL connections. Owner: tier repair worker.

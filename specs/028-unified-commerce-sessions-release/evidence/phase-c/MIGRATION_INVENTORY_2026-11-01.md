@@ -1,0 +1,34 @@
+# Migration inventory — 2026-11-01 MYT
+
+Read-only inventory by GPT-6.1 Sol high for October 26–November 1 MYT, against Lovable project `30f83fcd-12f5-4c50-9ee3-df47d5332543` and integration commit `a47a21388`. Check live state and source again before any action. This counts **38 SQL artifacts**: 32 date-named Supabase migrations in the integration tree, 3 bot Drizzle files added in the window, and 3 additional worker migrations. Artifact counts include corresponding Drizzle/mirror representations and are not counts of distinct effects.
+
+Eighteen production tracking versions/names match 18 of the 32 integration migrations. A tracking match is not, by itself, complete semantic equivalence. Recorded: `20261026090000`, `20261026090100`, `20261026110000`, `20261026130000`, `20261026130100`, `20261026130200`, `20261026130300`, `20261026140000`, `20261026140100`, `20261026140150`, `20261026140200`, `20261026140300`, `20261026150000`, `20261026160000`, `20261028090000`, `20261028090100`, `20261028100000`, `20261031000000`. The WhatsApp consent/log migration `20261028100000` was applied during this continuation and independently read back; **do not reapply**.
+
+The other 14 integration versions lacked tracking at the observation. Except for the waitlist row, the descriptions are missing-object sentinels rather than complete definition reviews:
+
+| Version | Migration | Observed live disposition |
+|---|---|---|
+| 20261026170000 | guest_review_claim | Claim function/hash absent; known attended-eligibility defect blocks verbatim apply. |
+| 20261028110000 | session_include_host_seat | RPC absent. |
+| 20261028120000 | session_series | RPC, series column and index absent. |
+| 20261028130000 | waitlist_promotion_prompt | Full function bodies, privileges, column and trigger already equivalent; do not rerun DDL. Tracking reconciliation needs fresh verification. |
+| 20261029120000 | marketing_email_delivery_idempotency | Index absent; reviewed and rollback-rehearsed, actual apply did not start as of 23:26:31Z. |
+| 20261030100000 | product_parcels | Parcel columns absent. |
+| 20261101090000 | payment_rail_effective_availability | Readiness columns absent. |
+| 20261101091000 | order_production_lock | Lock columns/RPC absent. |
+| 20261101092000 | realtime_session_lineup_spots | Publication membership absent; replica identity default. |
+| 20261101093000 | rail_scoping_and_product_rails | Product rail column and QR-history table absent. |
+| 20261101094000 | product_license_codes | License-code table/RPCs absent. |
+| 20261101095500 | payment_provider_whatsapp | Enum lacks `whatsapp`; commit this enum addition separately before using the new value. |
+| 20261101100000 | atomic_competition_fulfilment | Fulfilment RPC absent. |
+| 20261101101000 | whatsapp_order_claim | Claim RPC absent. |
+
+Drizzle `0001_session_lineup_service_role_grants` maps to tracked mirror `20261028090000`; `0002_waitlist_promotion_prompt` maps to untracked but equivalent live version `20261028130000`; `0003_league_standings_snapshot_admin_read` has a matching live admin-only SELECT policy but no corresponding dated Supabase mirror found. Create any required mirror and reconcile tracking only after a fresh source/live comparison, following repository rules.
+
+The worker migration `20261101102000_store_duitnow_qr_atomic.sql` needs the still-absent QR-history table. The partial league fixture migration `20261101103000` remains blocked by review of possible global privilege expansion. The tier claim migration `20261101104000` replaces an existing RPC; its complete live-body comparison and separate-session concurrency proof remain unverified. Worker files may have changed after this inventory; hash the exact current source before any application.
+
+For email migration `20261029120000`, Sol verified SHA256 `a4e80b6a159db3c092b83d5277ae57b1ab2b1b4af319d773b8d6c06191b6ee8e`, caller `23505` handling, table/column/constraint/grant compatibility, empty ledger, absence of duplicates, and tracking schema. An 8-second-timeout transaction created and validated the unique index then rolled back. Independent readback at 2026-10-31T23:26:31.773121Z found index and tracking absent, ledger still empty, and Q16=2. **No email application had started at that checkpoint.** Recheck for a later recorded outcome before attempting any apply.
+
+One subsequent bounded recheck at 2026-10-31T23:27:58Z still found Q16=2; project, source hash, absent index/tracking and empty ledger matched. No email application started. Recheck Q16 and source/identity immediately before a later apply.
+
+Owner authorized SQL without typed phrases; retain fresh Q16=0, dependency and exact-source preflight, safe rollback rehearsal, eight-second lock timeout, atomic tracking, and independent readback. Never wrap a file containing its own `COMMIT` verbatim inside an outer rollback. Avoid terminating existing sessions, reapplying equivalent DDL, or treating local PGlite as separate-session/production proof.
