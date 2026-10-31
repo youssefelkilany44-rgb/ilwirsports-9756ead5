@@ -133,25 +133,29 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
       const isPhysical = needsParcel(p);
       const meta = (p.metadata ?? {}) as Record<string, any>;
 
-      // 1. Image check: valid URL + dimensions check if recorded
+      // 1. Image check: valid HTTPS URL + 4:5 >= 1200x1500px dimensions check when recorded
       const mainImageUrl =
         p.primary_image ||
         (p.product_images && p.product_images.length > 0 ? p.product_images[0]?.url : null) ||
         p.primary_media;
-      const isHttps = typeof mainImageUrl === "string" && /^https?:\/\//i.test(mainImageUrl.trim());
+      const isHttps = typeof mainImageUrl === "string" && /^https:\/\//i.test(mainImageUrl.trim());
       const dim = meta.image_dimensions ?? meta.main_image_dimensions;
-      const dimOk =
-        !dim ||
-        (typeof dim.width === "number" &&
-          typeof dim.height === "number" &&
-          dim.width >= 1200 &&
-          dim.height >= 1200);
-      const imageOk = Boolean(isHttps && dimOk);
+      const hasDim =
+        dim &&
+        typeof dim.width === "number" &&
+        typeof dim.height === "number" &&
+        dim.width > 0 &&
+        dim.height > 0;
+      const resOk = !hasDim || (dim.width >= 1200 && dim.height >= 1500);
+      const ratioOk = !hasDim || Math.abs(dim.width / dim.height - 0.8) <= 0.05;
+      const imageOk = Boolean(isHttps && resOk && ratioOk);
       const imageHint = !isHttps
-        ? "Missing HTTPS main image"
-        : !dimOk
-        ? "Resolution < 1200px"
-        : "Valid 1200px main image";
+        ? "Image: missing HTTPS"
+        : !resOk
+        ? `Image: ${dim.width}×${dim.height} (<1200×1500)`
+        : !ratioOk
+        ? `Image: not 4:5 (${dim.width}×${dim.height})`
+        : "4:5 ≥1200px";
 
       // 2. Price check: price_cents > 0
       const priceCents = p.price_cents;
@@ -263,12 +267,12 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => handleExport("tiktok")}
             disabled={exportingFormat !== null || summary.total === 0}
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-50 transition-colors"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-50 transition-colors"
           >
             {exportingFormat === "tiktok" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
@@ -282,7 +286,7 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
             type="button"
             onClick={() => handleExport("shopee")}
             disabled={exportingFormat !== null || summary.total === 0}
-            className="flex items-center gap-1.5 rounded-lg border border-amber-900/40 bg-amber-950/20 px-3 py-1.5 text-xs font-medium text-amber-200 hover:border-amber-700 hover:bg-amber-950/40 disabled:opacity-50 transition-colors"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-900/40 bg-amber-950/20 px-3.5 py-2 text-xs font-medium text-amber-200 hover:border-amber-700 hover:bg-amber-950/40 disabled:opacity-50 transition-colors"
           >
             {exportingFormat === "shopee" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
@@ -295,7 +299,9 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? "Collapse audit details" : "Expand audit details"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
             title={isExpanded ? "Collapse audit details" : "Expand audit details"}
           >
             {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -397,12 +403,12 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
                       title={a.imageHint}
                     >
                       <ImageIcon className="h-3 w-3" />
-                      {a.imageOk ? "4:5 ≥1200px" : "Image: missing"}
+                      {a.imageHint}
                     </span>
 
                     {/* Price Chip */}
                     <span
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] border ${
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] tabular-nums border ${
                         a.priceOk
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                           : "border-rose-500/30 bg-rose-500/10 text-rose-300"
@@ -415,7 +421,7 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
 
                     {/* SKU Chip */}
                     <span
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] border ${
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] tabular-nums border ${
                         a.skuOk
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                           : "border-rose-500/30 bg-rose-500/10 text-rose-300"
@@ -428,7 +434,7 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
 
                     {/* Parcel Chip */}
                     <span
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] border ${
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] tabular-nums border ${
                         a.parcelOk
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                           : "border-rose-500/30 bg-rose-500/10 text-rose-300"
@@ -444,12 +450,12 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
                       className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] border ${
                         a.categoryOk
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                          : "border-rose-500/30 bg-rose-500/10 text-rose-300"
                       }`}
                       title={a.categoryHint}
                     >
                       <Layers className="h-3 w-3" />
-                      {a.categoryOk ? "Category: mapped" : "Category: default"}
+                      {a.categoryOk ? `Category: ${a.categoryHint}` : "Category: missing"}
                     </span>
                   </div>
                 </div>

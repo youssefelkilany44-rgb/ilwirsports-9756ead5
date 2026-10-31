@@ -6,7 +6,7 @@
  *  - TikTok: 44 columns, Row 6 data start, weight in grams.
  *  - Shopee: 42 columns, Row 7 data start, weight in kg.
  *  - Public 1200px images (main + up to 8).
- *  - Category/HS/tax codes from products.metadata.
+ *  - Category/HS/tax codes from products.metadata (never invented).
  *  - templateStatus "tiktok.v2" / "shopee.v2".
  *  - Always include "Rejected" worksheet.
  *
@@ -18,16 +18,17 @@ import {
   getParcel,
   gramsToKg,
   needsParcel,
-  resolveParcel,
   type ParcelFieldKey,
   type ParcelFields,
   type ParcelProduct,
 } from "./parcel";
 import {
+  buildMarketplaceKeyedRecord,
   mapShopeeRow,
   mapTikTokRow,
   SHOPEE_V2_COLUMNS,
   TIKTOK_V2_COLUMNS,
+  toPublic1200ImageUrl,
   type MarketplaceRowContext,
 } from "./marketplace-template";
 
@@ -36,6 +37,7 @@ export type ParcelExportFormat = "tiktok" | "shopee";
 export type ParcelExportVariant = Partial<ParcelFields> & {
   id?: string | null;
   sku?: string | null;
+  gtin?: string | null;
   size?: string | null;
   color?: string | null;
   stock?: number | null;
@@ -95,21 +97,10 @@ export type ParcelExportResult = {
   columns: string[];
   rows: ParcelExportRow[];
   rawRows: Array<Array<string | number | null | undefined>>;
+  keyedRows: Array<Record<string, string | number | null | undefined>>;
   rejected: ParcelRejection[];
   scope: ParcelExportScope;
 };
-
-type RowContext = {
-  product: ParcelExportProduct;
-  variant: ParcelExportVariant | null;
-  sku: string;
-  price: string;
-  stock: number;
-  parcel: { weight_g: number; length_cm: number; width_cm: number; height_cm: number };
-  image: string;
-};
-
-type ColumnSpec = { header: string; value: (ctx: RowContext) => string | number };
 
 function variantLabel(variant: ParcelExportVariant | null): string {
   if (!variant) return "";
@@ -118,12 +109,13 @@ function variantLabel(variant: ParcelExportVariant | null): string {
 
 function extractImages(product: ParcelExportProduct): string[] {
   const images: string[] = [];
-  if (product.primary_image?.trim()) {
-    images.push(product.primary_image.trim());
+  const primary = toPublic1200ImageUrl(product.primary_image);
+  if (primary) {
+    images.push(primary);
   }
   const additional = [...(product.product_images ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((img) => img.url?.trim() ?? "")
+    .map((img) => toPublic1200ImageUrl(img.url))
     .filter((url) => Boolean(url) && !images.includes(url));
   images.push(...additional);
   return images;
@@ -191,45 +183,13 @@ export function formatRejectionReasons(
     .join(" · ");
 }
 
-/**
- * Legacy V1 specs preserved for fallback / comparison.
- */
-const TIKTOK_V1: ColumnSpec[] = [
-  { header: "Product Name", value: (c) => c.product.title },
-  { header: "SKU", value: (c) => c.sku },
-  { header: "Variant", value: (c) => variantLabel(c.variant) },
-  { header: "Price (MYR)", value: (c) => c.price },
-  { header: "Stock", value: (c) => c.stock },
-  { header: "Package Weight (kg)", value: (c) => gramsToKg(c.parcel.weight_g) },
-  { header: "Package Length (cm)", value: (c) => c.parcel.length_cm },
-  { header: "Package Width (cm)", value: (c) => c.parcel.width_cm },
-  { header: "Package Height (cm)", value: (c) => c.parcel.height_cm },
-  { header: "Description", value: (c) => c.product.description ?? "" },
-  { header: "Main Image URL", value: (c) => c.image },
-];
-
-const SHOPEE_V1: ColumnSpec[] = [
-  { header: "Product Name", value: (c) => c.product.title },
-  { header: "Parent SKU", value: (c) => (c.product.slug ?? c.product.id).toUpperCase() },
-  { header: "SKU", value: (c) => c.sku },
-  { header: "Variation", value: (c) => variantLabel(c.variant) },
-  { header: "Price", value: (c) => c.price },
-  { header: "Stock", value: (c) => c.stock },
-  { header: "Weight (kg)", value: (c) => gramsToKg(c.parcel.weight_g) },
-  { header: "Package Length (cm)", value: (c) => c.parcel.length_cm },
-  { header: "Package Width (cm)", value: (c) => c.parcel.width_cm },
-  { header: "Package Height (cm)", value: (c) => c.parcel.height_cm },
-  { header: "Description", value: (c) => c.product.description ?? "" },
-  { header: "Image URL", value: (c) => c.image },
-];
-
-const TEMPLATES: Record<ParcelExportFormat, { version: string; columns: ColumnSpec[] }> = {
-  tiktok: { version: "tiktok.v2", columns: TIKTOK_V1 },
-  shopee: { version: "shopee.v2", columns: SHOPEE_V1 },
-};
-
-export function parcelTemplate(format: ParcelExportFormat): { version: string; columns: ColumnSpec[] } {
-  return TEMPLATES[format];
+export function parcelTemplate(format: ParcelExportFormat): {
+  version: "tiktok.v2" | "shopee.v2";
+  columns: ReadonlyArray<{ col: string; key: string; header: string }>;
+} {
+  return format === "tiktok"
+    ? { version: "tiktok.v2", columns: TIKTOK_V2_COLUMNS }
+    : { version: "shopee.v2", columns: SHOPEE_V2_COLUMNS };
 }
 
 /**
@@ -248,6 +208,7 @@ export function buildParcelExport(
 
   const rows: ParcelExportRow[] = [];
   const rawRows: Array<Array<string | number | null | undefined>> = [];
+  const keyedRows: Array<Record<string, string | number | null | undefined>> = [];
   const rejected: ParcelRejection[] = [];
   const scope: ParcelExportScope = {
     products: items.length,
@@ -298,13 +259,40 @@ export function buildParcelExport(
         images,
       };
 
+      const keyed = buildMarketplaceKeyedRecord(format, mktCtx);
+      keyedRows.push(keyed);
+
       const rawRow = format === "tiktok" ? mapTikTokRow(mktCtx) : mapShopeeRow(mktCtx);
       rawRows.push(rawRow);
 
+      // Populate v2 Seller Centre headers plus canonical v1 field aliases so
+      // structured consumers/inspectors can read either without fragility.
       const rowObj: ParcelExportRow = {};
       colDefs.forEach((cd, idx) => {
         rowObj[cd.header] = rawRow[idx] ?? "";
       });
+      if (format === "tiktok") {
+        rowObj["Product Name"] = product.title;
+        rowObj["SKU"] = sku;
+        rowObj["Variant"] = variantLabel(variant);
+        rowObj["Price (MYR)"] = price;
+        rowObj["Stock"] = stock;
+        rowObj["Package Weight (kg)"] = gramsToKg(parcel.weight_g);
+        rowObj["Package Length (cm)"] = parcel.length_cm;
+        rowObj["Package Width (cm)"] = parcel.width_cm;
+        rowObj["Package Height (cm)"] = parcel.height_cm;
+        rowObj["Description"] = product.description ?? "";
+        rowObj["Main Image URL"] = images[0] ?? "";
+      } else {
+        rowObj["Parent SKU"] = (product.slug ?? product.id).toUpperCase();
+        rowObj["Variation"] = variantLabel(variant);
+        rowObj["Weight (kg)"] = gramsToKg(parcel.weight_g);
+        rowObj["Package Length (cm)"] = parcel.length_cm;
+        rowObj["Package Width (cm)"] = parcel.width_cm;
+        rowObj["Package Height (cm)"] = parcel.height_cm;
+        rowObj["Description"] = product.description ?? "";
+        rowObj["Image URL"] = images[0] ?? "";
+      }
       rows.push(rowObj);
     }
   }
@@ -316,6 +304,7 @@ export function buildParcelExport(
     columns,
     rows,
     rawRows,
+    keyedRows,
     rejected,
     scope,
   };

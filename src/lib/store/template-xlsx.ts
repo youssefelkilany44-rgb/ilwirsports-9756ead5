@@ -2,10 +2,10 @@
  * OpenXML template processor for marketplace exports (TikTok Shop / Shopee).
  *
  * Uses `fflate` (0.8.3, Cloudflare Worker-safe, pure JS, zero native deps).
- * Reads the official seller-centre template .xlsx bytes, preserves all
- * non-data sheets, themes, styles, drawings, and headers, fills data rows
- * starting at the designated row using inline strings, and appends a
- * "Rejected" sheet.
+ * Reads the official seller-centre template .xlsx bytes, inspects workbook
+ * sheets + Row 1/Row 3 headers dynamically at export time, fills data rows by
+ * header/key name while preserving non-data sheets, styles, and validations,
+ * and appends a "Rejected" worksheet.
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
@@ -13,12 +13,13 @@ export type SheetHeaderInfo = {
   name: string;
   sheetId: number;
   relId: string;
+  targetPath: string;
 };
 
 export type ParsedHeaders = {
-  row1Keys: Record<string, string>; // e.g. { "A": "category", "S": "parcel_weight" }
-  row3Headers: Record<string, string>; // e.g. { "A": "Category", "S": "Package weight(g)" }
-  columns: Array<{ col: string; key: string; header: string }>;
+  row1Keys: Record<string, string>;
+  row3Headers: Record<string, string>;
+  columns: Array<{ col: string; colIndex: number; key: string; header: string }>;
 };
 
 export type RejectedEntry = {
@@ -28,9 +29,13 @@ export type RejectedEntry = {
 };
 
 export type FillTemplateOptions = {
-  targetSheetPath: string; // e.g. "xl/worksheets/sheet1.xml" or "xl/worksheets/sheet2.xml"
-  startRow: number; // e.g. 6 for TikTok, 7 for Shopee
+  /** Preferred sheet name (e.g. "Template") or fallback path */
+  preferredSheetNames?: string[];
+  targetSheetPath: string;
+  startRow: number;
   rows: Array<Array<string | number | null | undefined>>;
+  /** Optional header/key -> value records so rows align dynamically to parsed template headers */
+  keyedRows?: Array<Record<string, string | number | null | undefined>>;
   rejected?: RejectedEntry[];
 };
 
@@ -44,6 +49,14 @@ export function columnLetter(index: number): string {
   return out;
 }
 
+export function columnIndexFromLetter(col: string): number {
+  let idx = 0;
+  for (let i = 0; i < col.length; i++) {
+    idx = idx * 26 + (col.charCodeAt(i) - 64);
+  }
+  return idx - 1;
+}
+
 export function escapeXml(value: unknown): string {
   if (value == null) return "";
   return String(value)
@@ -55,17 +68,36 @@ export function escapeXml(value: unknown): string {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 }
 
-/** Parse sheet definitions from xl/workbook.xml */
-export function readWorkbookSheets(workbookXml: string): SheetHeaderInfo[] {
+/** Parse sheet definitions and relationship targets from xl/workbook.xml + workbook.xml.rels */
+export function readWorkbookSheets(
+  workbookXml: string,
+  workbookRelsXml?: string,
+): SheetHeaderInfo[] {
+  const relTargetById: Record<string, string> = {};
+  if (workbookRelsXml) {
+    const relRegex = /<Relationship\b([^>]*)\/?>/g;
+    let rm;
+    while ((rm = relRegex.exec(workbookRelsXml)) !== null) {
+      const attrs = rm[1] ?? "";
+      const id = attrs.match(/\bId="([^"]+)"/)?.[1];
+      const target = attrs.match(/\bTarget="([^"]+)"/)?.[1];
+      if (id && target) {
+        const clean = target.replace(/^\/+/, "");
+        relTargetById[id] = clean.startsWith("xl/") ? clean : `xl/${clean}`;
+      }
+    }
+  }
+
   const sheets: SheetHeaderInfo[] = [];
   const sheetRegex = /<sheet\b([^>]*)\/?>/g;
   let match;
   while ((match = sheetRegex.exec(workbookXml)) !== null) {
-    const attrs = match[1];
+    const attrs = match[1] ?? "";
     const name = attrs.match(/name="([^"]+)"/)?.[1] ?? "";
     const sheetId = parseInt(attrs.match(/sheetId="(\d+)"/)?.[1] ?? "0", 10);
     const relId = attrs.match(/r:id="([^"]+)"/)?.[1] ?? "";
-    sheets.push({ name, sheetId, relId });
+    const targetPath = relTargetById[relId] ?? `xl/worksheets/sheet${sheetId || sheets.length + 1}.xml`;
+    sheets.push({ name, sheetId, relId, targetPath });
   }
   return sheets;
 }
@@ -73,10 +105,16 @@ export function readWorkbookSheets(workbookXml: string): SheetHeaderInfo[] {
 /** Parse shared strings table from xl/sharedStrings.xml */
 export function readSharedStrings(sharedStringsXml: string): string[] {
   if (!sharedStringsXml) return [];
-  const siMatches = sharedStringsXml.match(/<si>(.*?)<\/si>/gs) || [];
+  const siMatches = sharedStringsXml.match(/<si\b[^>]*>(.*?)<\/si>/gs) || [];
   return siMatches.map((si) => {
-    const tMatches = [...si.matchAll(/<t[^>]*>(.*?)<\/t>/gs)].map((m) => m[1]);
-    return tMatches.join("");
+    const tMatches = [...si.matchAll(/<t(?:\s[^>]*)?>(.*?)<\/t>/gs)].map((m) => m[1] ?? "");
+    return tMatches
+      .join("")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, "&");
   });
 }
 
@@ -89,19 +127,26 @@ export function parseSheetHeaders(sheetXml: string, sharedStrings: string[]): Pa
     const rowRegex = new RegExp(`<row\\b[^>]*r="${targetRow}"[^>]*>(.*?)</row>`, "s");
     const m = sheetXml.match(rowRegex);
     if (!m) return {};
-    const rContent = m[1];
-    const cellRegex = /<c\b([^>]*)>(?:<v>(.*?)<\/v>|<is><t>(.*?)<\/t><\/is>)?<\/c>/gs;
+    const rContent = m[1] ?? "";
+    const cellRegex = /<c\b([^>]*?)(?:\/>|>(.*?)<\/c>)/gs;
     const res: Record<string, string> = {};
     let cm;
     while ((cm = cellRegex.exec(rContent)) !== null) {
-      const attrs = cm[1];
-      const rRef = attrs.match(/r="([A-Z0-9]+)"/)?.[1] || "";
+      const attrs = cm[1] ?? "";
+      const inner = cm[2] ?? "";
+      const rRef = attrs.match(/\br="([A-Z]+\d+)"/)?.[1] || "";
       const col = rRef.replace(/\d+$/, "");
-      const t = attrs.match(/t="([^"]+)"/)?.[1];
-      let val = cm[2] ?? cm[3] ?? "";
-      if (t === "s") {
-        const idx = parseInt(val, 10);
-        val = sharedStrings[idx] ?? val;
+      if (!col) continue;
+      const t = attrs.match(/\bt="([^"]+)"/)?.[1];
+      let val = "";
+      if (t === "inlineStr") {
+        val = [...inner.matchAll(/<t(?:\s[^>]*)?>(.*?)<\/t>/gs)].map((x) => x[1] ?? "").join("");
+      } else {
+        val = inner.match(/<v>(.*?)<\/v>/s)?.[1] ?? "";
+        if (t === "s") {
+          const idx = parseInt(val, 10);
+          val = sharedStrings[idx] ?? val;
+        }
       }
       res[col] = val;
     }
@@ -111,14 +156,13 @@ export function parseSheetHeaders(sheetXml: string, sharedStrings: string[]): Pa
   const r1 = getRowCells(1);
   const r3 = getRowCells(3);
 
-  // Collect all unique columns in order
-  const cols = Array.from(new Set([...Object.keys(r1), ...Object.keys(r3)])).sort((a, b) => {
-    if (a.length !== b.length) return a.length - b.length;
-    return a.localeCompare(b);
-  });
+  const cols = Array.from(new Set([...Object.keys(r1), ...Object.keys(r3)])).sort(
+    (a, b) => columnIndexFromLetter(a) - columnIndexFromLetter(b),
+  );
 
   const columns = cols.map((col) => ({
     col,
+    colIndex: columnIndexFromLetter(col),
     key: r1[col] ?? "",
     header: r3[col] ?? "",
   }));
@@ -131,23 +175,28 @@ export function parseSheetHeaders(sheetXml: string, sharedStrings: string[]): Pa
 }
 
 /**
- * Append or replace the "Rejected" worksheet in the zip files.
+ * Append or replace the "Rejected" worksheet in the zip files using canonical
+ * OpenXML worksheet numbering (`sheet{N}.xml`).
  */
 export function appendRejectedSheet(
   files: Record<string, Uint8Array>,
   rejected: RejectedEntry[],
 ): void {
-  const rejSheetPath = "xl/worksheets/sheetRejected.xml";
-  const rejRowXmls: string[] = [];
+  const existingWorksheetNums = Object.keys(files)
+    .map((p) => p.match(/^xl\/worksheets\/sheet(\d+)\.xml$/)?.[1])
+    .filter((n): n is string => Boolean(n))
+    .map((n) => parseInt(n, 10));
+  const nextWorksheetNum = Math.max(1, ...existingWorksheetNums) + 1;
+  const rejFileName = `sheet${nextWorksheetNum}.xml`;
+  const rejSheetPath = `xl/worksheets/${rejFileName}`;
 
-  // Header row
-  rejRowXmls.push(
+  const rejRowXmls: string[] = [
     `<row r="1">` +
       `<c r="A1" t="inlineStr"><is><t>Product</t></is></c>` +
       `<c r="B1" t="inlineStr"><is><t>SKU</t></is></c>` +
       `<c r="C1" t="inlineStr"><is><t>Reason</t></is></c>` +
     `</row>`,
-  );
+  ];
 
   rejected.forEach((r, idx) => {
     const rNum = idx + 2;
@@ -173,11 +222,10 @@ export function appendRejectedSheet(
 
   files[rejSheetPath] = strToU8(rejSheetXml);
 
-  // Update xl/workbook.xml
-  let wbXml = strFromU8(files["xl/workbook.xml"]);
-  const sheetIds = [...wbXml.matchAll(/sheetId="(\d+)"/g)].map((x) => parseInt(x[1], 10));
+  let wbXml = strFromU8(files["xl/workbook.xml"]!);
+  const sheetIds = [...wbXml.matchAll(/sheetId="(\d+)"/g)].map((x) => parseInt(x[1]!, 10));
   const nextSheetId = Math.max(0, ...sheetIds) + 1;
-  const rejRelId = "rIdRejected";
+  const rejRelId = `rIdRejected${nextSheetId}`;
 
   if (!wbXml.includes('name="Rejected"')) {
     wbXml = wbXml.replace(
@@ -187,79 +235,126 @@ export function appendRejectedSheet(
     files["xl/workbook.xml"] = strToU8(wbXml);
   }
 
-  // Update xl/_rels/workbook.xml.rels
-  let wbRelsXml = strFromU8(files["xl/_rels/workbook.xml.rels"]);
+  let wbRelsXml = strFromU8(files["xl/_rels/workbook.xml.rels"]!);
   if (!wbRelsXml.includes(rejRelId)) {
     wbRelsXml = wbRelsXml.replace(
       /<\/Relationships>/,
-      `<Relationship Id="${rejRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheetRejected.xml"/></Relationships>`,
+      `<Relationship Id="${rejRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/${rejFileName}"/></Relationships>`,
     );
     files["xl/_rels/workbook.xml.rels"] = strToU8(wbRelsXml);
   }
 
-  // Update [Content_Types].xml
-  let ctXml = strFromU8(files["[Content_Types].xml"]);
-  if (!ctXml.includes("sheetRejected.xml")) {
+  let ctXml = strFromU8(files["[Content_Types].xml"]!);
+  if (!ctXml.includes(`/xl/worksheets/${rejFileName}`)) {
     ctXml = ctXml.replace(
       /<\/Types>/,
-      `<Override PartName="/xl/worksheets/sheetRejected.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+      `<Override PartName="/xl/worksheets/${rejFileName}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
     );
     files["[Content_Types].xml"] = strToU8(ctXml);
   }
 }
 
 /**
- * Fill a marketplace template with product rows while preserving all
- * non-data sheets, formulas, instructions, and styles.
+ * Fill a marketplace template with product rows by reading workbook sheet names
+ * and Row 1 / Row 3 headers at export time.
  */
 export function fillMarketplaceTemplate(
   templateBytes: Uint8Array,
   options: FillTemplateOptions,
 ): Uint8Array {
   const files = unzipSync(templateBytes);
-  const { targetSheetPath, startRow, rows, rejected = [] } = options;
+  const {
+    preferredSheetNames = ["Template"],
+    targetSheetPath,
+    startRow,
+    rows,
+    keyedRows,
+    rejected = [],
+  } = options;
 
-  if (!files[targetSheetPath]) {
-    throw new Error(`Target worksheet not found in template: ${targetSheetPath}`);
+  const wbXml = files["xl/workbook.xml"] ? strFromU8(files["xl/workbook.xml"]) : "";
+  const wbRelsXml = files["xl/_rels/workbook.xml.rels"]
+    ? strFromU8(files["xl/_rels/workbook.xml.rels"])
+    : "";
+  const sheets = wbXml ? readWorkbookSheets(wbXml, wbRelsXml) : [];
+  const matchedSheet = sheets.find((s) =>
+    preferredSheetNames.some((pref) => s.name.trim().toLowerCase() === pref.trim().toLowerCase()),
+  );
+  const resolvedSheetPath =
+    matchedSheet && files[matchedSheet.targetPath] ? matchedSheet.targetPath : targetSheetPath;
+
+  if (!files[resolvedSheetPath]) {
+    throw new Error(`[template_sheet_missing] Target worksheet not found in template — expected ${resolvedSheetPath}`);
   }
 
-  const sheetXml = strFromU8(files[targetSheetPath]);
+  const sheetXml = strFromU8(files[resolvedSheetPath]);
+  const sharedStringsXml = files["xl/sharedStrings.xml"]
+    ? strFromU8(files["xl/sharedStrings.xml"])
+    : "";
+  const sharedStrings = readSharedStrings(sharedStringsXml);
+  const parsedHeaders = parseSheetHeaders(sheetXml, sharedStrings);
 
-  // Keep all header rows that come before startRow
+  // Keep all header/instruction rows before startRow
   const rowRegex = /<row\b[^>]*r="(\d+)"[^>]*>.*?<\/row>/gs;
   const headerRows: string[] = [];
   let m;
   while ((m = rowRegex.exec(sheetXml)) !== null) {
-    const rNum = parseInt(m[1], 10);
+    const rNum = parseInt(m[1]!, 10);
     if (rNum < startRow) {
       headerRows.push(m[0]);
     }
   }
 
-  // Build new data rows
+  // Build new data rows: align by parsed template headers/keys when keyedRows provided
   const newRowXmls: string[] = [];
-  rows.forEach((row, idx) => {
+  const rowCount = keyedRows ? keyedRows.length : rows.length;
+
+  for (let idx = 0; idx < rowCount; idx++) {
     const rNum = startRow + idx;
     const cellXmls: string[] = [];
-    row.forEach((cellVal, colIdx) => {
-      if (cellVal === null || cellVal === undefined || cellVal === "") return;
-      const ref = `${columnLetter(colIdx)}${rNum}`;
-      if (typeof cellVal === "number" && Number.isFinite(cellVal)) {
-        cellXmls.push(`<c r="${ref}"><v>${cellVal}</v></c>`);
-      } else {
-        cellXmls.push(
-          `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cellVal)}</t></is></c>`,
-        );
+    const keyed = keyedRows?.[idx];
+    const positional = rows[idx] ?? [];
+
+    if (keyed && parsedHeaders.columns.length > 0) {
+      for (const colDef of parsedHeaders.columns) {
+        const val =
+          (colDef.key && colDef.key in keyed ? keyed[colDef.key] : undefined) ??
+          (colDef.header && colDef.header in keyed ? keyed[colDef.header] : undefined) ??
+          (colDef.header.trim() && colDef.header.trim() in keyed
+            ? keyed[colDef.header.trim()]
+            : undefined) ??
+          positional[colDef.colIndex];
+        if (val === null || val === undefined || val === "") continue;
+        const ref = `${colDef.col}${rNum}`;
+        if (typeof val === "number" && Number.isFinite(val)) {
+          cellXmls.push(`<c r="${ref}"><v>${val}</v></c>`);
+        } else {
+          cellXmls.push(
+            `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(val)}</t></is></c>`,
+          );
+        }
       }
-    });
+    } else {
+      positional.forEach((cellVal, colIdx) => {
+        if (cellVal === null || cellVal === undefined || cellVal === "") return;
+        const ref = `${columnLetter(colIdx)}${rNum}`;
+        if (typeof cellVal === "number" && Number.isFinite(cellVal)) {
+          cellXmls.push(`<c r="${ref}"><v>${cellVal}</v></c>`);
+        } else {
+          cellXmls.push(
+            `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cellVal)}</t></is></c>`,
+          );
+        }
+      });
+    }
+
     newRowXmls.push(`<row r="${rNum}">${cellXmls.join("")}</row>`);
-  });
+  }
 
   const newSheetData = `<sheetData>${headerRows.join("")}${newRowXmls.join("")}</sheetData>`;
-  const updatedSheetXml = sheetXml.replace(/<sheetData>.*?<\/sheetData>/s, newSheetData);
-  files[targetSheetPath] = strToU8(updatedSheetXml);
+  const updatedSheetXml = sheetXml.replace(/<sheetData(?:\s[^>]*)?>.*?<\/sheetData>|<sheetData\s*\/>/s, newSheetData);
+  files[resolvedSheetPath] = strToU8(updatedSheetXml);
 
-  // Add Rejected worksheet
   appendRejectedSheet(files, rejected);
 
   return zipSync(files, { level: 6 });

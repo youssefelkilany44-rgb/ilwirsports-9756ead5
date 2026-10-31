@@ -119,31 +119,43 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       throw new Error(full.error.message);
     }
 
-    // T083: check product_parcels table when present live
+    // T083: check product_parcels table when present live, scoped strictly to fetched products
     const productParcelsMap = new Map<string, { weight_g: number; length_cm: number; width_cm: number; height_cm: number }>();
-    try {
-      const ppRes = await supabase
-        .from("product_parcels")
-        .select("product_id, variant_id, weight_g, length_cm, width_cm, height_cm");
-      if (!ppRes.error && Array.isArray(ppRes.data)) {
-        for (const pp of ppRes.data) {
-          const key = pp.variant_id ? `v:${pp.variant_id}` : `p:${pp.product_id}`;
-          if (pp.weight_g && pp.length_cm && pp.width_cm && pp.height_cm) {
-            productParcelsMap.set(key, {
-              weight_g: Number(pp.weight_g),
-              length_cm: Number(pp.length_cm),
-              width_cm: Number(pp.width_cm),
-              height_cm: Number(pp.height_cm),
-            });
+    const fetchedProductIds = (rows ?? [])
+      .map((p: any) => (typeof p?.id === "string" ? p.id : null))
+      .filter((id: string | null): id is string => Boolean(id));
+    if (fetchedProductIds.length > 0) {
+      try {
+        const ppRes = await supabase
+          .from("product_parcels")
+          .select("product_id, variant_id, weight_g, length_cm, width_cm, height_cm")
+          .in("product_id", fetchedProductIds);
+        if (!ppRes?.error && Array.isArray(ppRes?.data)) {
+          for (const pp of ppRes.data) {
+            const key = pp.variant_id ? `v:${pp.variant_id}` : `p:${pp.product_id}`;
+            if (pp.weight_g && pp.length_cm && pp.width_cm && pp.height_cm) {
+              productParcelsMap.set(key, {
+                weight_g: Number(pp.weight_g),
+                length_cm: Number(pp.length_cm),
+                width_cm: Number(pp.width_cm),
+                height_cm: Number(pp.height_cm),
+              });
+            }
           }
         }
+      } catch {
+        // 42P01 / PGRST205: table not created yet, degrade gracefully to columns/metadata
       }
-    } catch {
-      // 42P01 / PGRST205: table not created yet, degrade gracefully to columns/metadata
     }
 
     const items: ParcelExportItem[] = (rows ?? []).map((p: any) => {
       const prodParcelOverride = productParcelsMap.get(`p:${p.id}`);
+      const primaryMediaUrl =
+        typeof p.primary_media === "string"
+          ? p.primary_media
+          : typeof p.primary_media?.url === "string"
+            ? p.primary_media.url
+            : null;
       return {
         product: {
           id: p.id,
@@ -155,6 +167,7 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
           fulfillment_type: p.fulfillment_type,
           requires_package: p.requires_package,
           metadata: p.metadata ?? null,
+          primary_image: primaryMediaUrl,
           product_images: p.product_images ?? [],
           weight_g: prodParcelOverride?.weight_g ?? p.weight_g ?? null,
           length_cm: prodParcelOverride?.length_cm ?? p.length_cm ?? null,
@@ -195,7 +208,13 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
 
     // Generate workbook with full seller-centre template parity + Rejected sheet
     const templateBytes = loadMarketplaceTemplateBytes(format);
-    const bytes = buildMarketplaceWorkbook(format, result.rawRows, rejected, templateBytes);
+    const bytes = buildMarketplaceWorkbook(
+      format,
+      result.rawRows,
+      rejected,
+      templateBytes,
+      result.keyedRows,
+    );
     const filename = `ilwir-${format}-parcels-${stamp()}.xlsx`;
 
     return {

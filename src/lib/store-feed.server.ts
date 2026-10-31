@@ -158,22 +158,6 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       continue;
     }
 
-    // T085: strictly exclude zero-price products when neither product nor any variant has a positive price
-    const hasPositivePrice =
-      (typeof p.price_cents === "number" && p.price_cents > 0) ||
-      ((p.product_variants ?? []) as any[]).some(
-        (v) => typeof v.price_cents === "number" && v.price_cents > 0,
-      );
-    if (!hasPositivePrice) {
-      skipped.push({
-        id: p.id,
-        slug: p.slug ?? null,
-        title: p.title ?? null,
-        reason: "zero or missing price",
-      });
-      continue;
-    }
-
     const catalog = jsonRecord(p.metadata);
     let preorderAvailabilityDate: string | undefined = undefined;
     if (p.preorder === true) {
@@ -228,22 +212,22 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       const w = Number(imgDim.width);
       const h = Number(imgDim.height);
       if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
-        if (w < 1200 || h < 1200) {
+        if (w < 1200 || h < 1500) {
           skipped.push({
             id: p.id,
             slug: p.slug,
             title: p.title,
-            reason: `main image resolution below 1200px (${w}x${h})`,
+            reason: `main image resolution below 4:5 1200x1500px (${w}x${h})`,
           });
           continue;
         }
         const ratio = w / h;
-        if (ratio < 0.65 || ratio > 1.35) {
+        if (Math.abs(ratio - 0.8) > 0.05) {
           skipped.push({
             id: p.id,
             slug: p.slug,
             title: p.title,
-            reason: `main image aspect ratio (${ratio.toFixed(2)}) not 4:5 compatible`,
+            reason: `main image aspect ratio (${ratio.toFixed(2)}) must be 4:5 (0.80)`,
           });
           continue;
         }
