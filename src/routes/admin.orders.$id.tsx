@@ -41,7 +41,11 @@ import {
   BadgeCheck,
   Loader2,
   Download,
+  Lock,
+  Unlock,
+  Check,
 } from "lucide-react";
+import { setOrderProductionLock, transitionOrder } from "@/lib/store-admin.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
@@ -83,12 +87,33 @@ function mailtoLink(email?: string | null, orderId?: string) {
   return `mailto:${email}?subject=${subject}`;
 }
 
+const STEPPER_STAGES = [
+  { key: "pending", label: "Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "production_locked", label: "Production Locked" },
+  { key: "packed", label: "Packed" },
+  { key: "shipped", label: "Shipped" },
+  { key: "delivered", label: "Delivered" },
+] as const;
+
+function computeStageIndex(status: string, lockedAt: string | null | undefined): number {
+  if (status === "pending" || status === "pending_review") return 0;
+  if (status === "paid") {
+    return lockedAt ? 2 : 1;
+  }
+  if (status === "packed") return 3;
+  if (status === "shipped") return 4;
+  if (status === "delivered") return 5;
+  return -1;
+}
+
 function OrderDetailPage() {
   const { id } = Route.useParams() as { id: string };
   // Owner decision 2026-09-30: admin and store_manager can refund (matches assertRefundAdmin).
   const canRefund = useHasAnyStaffRole(["admin", "store_manager"]) === true;
   const fetchDetail = useServerFn(getOrderDetailAdmin);
-  const updOrder = useServerFn(updateOrderStatus);
+  const transitionFn = useServerFn(transitionOrder);
+  const lockFn = useServerFn(setOrderProductionLock);
   const addNote = useServerFn(addOrderNote);
   const cancelMut = useServerFn(cancelOrder);
   const listRates = useServerFn(listShippingRates);
@@ -126,16 +151,47 @@ function OrderDetailPage() {
     mutationFn: (v: {
       id: string;
       status: string;
+      from_status?: string;
       tracking_number?: string;
       carrier?: string;
       tracking_url?: string;
-    }) => updOrder({ data: v }),
+    }) =>
+      transitionFn({
+        data: {
+          order_id: v.id,
+          from_status: v.from_status ?? (data as any)?.order?.status ?? "pending",
+          to_status: v.status,
+          carrier: v.carrier,
+          tracking_number: v.tracking_number,
+          tracking_url: v.tracking_url,
+        },
+      }),
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
       toast.success(`Order marked ${String(v.status).replace("_", " ")}`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update order status"),
+  });
+
+  const lockMutation = useMutation({
+    mutationFn: (locked: boolean) =>
+      lockFn({
+        data: {
+          order_id: id,
+          locked,
+        },
+      }),
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      if (res?.pending_migration) {
+        toast.info(res.error || "Production lock pending migration M2.");
+      } else {
+        toast.success(res.locked ? "Production locked" : "Production unlocked");
+      }
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update production lock"),
   });
 
   const recordManufacturing = useServerFn(recordOrderItemManufacturing);
@@ -424,6 +480,199 @@ function OrderDetailPage() {
             );
           })()}
         </div>
+
+        {/* Horizontal Stepper (T041) */}
+        {(() => {
+          const currentStepIdx = computeStageIndex(status, o.production_locked_at);
+          const isTerminal = ["cancelled", "refunded", "failed", "abandoned"].includes(status);
+
+          return (
+            <div className="mt-5 rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-display text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Order Stepper (FR-031)
+                </span>
+                {o.production_locked_at && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
+                    <Lock className="h-3 w-3" /> Production Locked
+                  </span>
+                )}
+              </div>
+
+              {/* Horizontal Stepper track */}
+              <div className="relative overflow-x-auto pb-2 scrollbar-none">
+                <div className="flex min-w-[540px] items-center justify-between">
+                  {STEPPER_STAGES.map((step, idx) => {
+                    const isCurrent = idx === currentStepIdx;
+                    const isPast = currentStepIdx >= 0 && idx < currentStepIdx;
+                    return (
+                      <div
+                        key={step.key}
+                        className="relative flex flex-1 flex-col items-center text-center"
+                      >
+                        {/* Connecting track line */}
+                        {idx > 0 && (
+                          <div
+                            className={`absolute left-0 right-1/2 top-3.5 -z-0 h-0.5 -translate-y-1/2 ${
+                              isPast || isCurrent ? "bg-emerald-500/70" : "bg-border"
+                            }`}
+                          />
+                        )}
+                        {idx < STEPPER_STAGES.length - 1 && (
+                          <div
+                            className={`absolute left-1/2 right-0 top-3.5 -z-0 h-0.5 -translate-y-1/2 ${
+                              isPast ? "bg-emerald-500/70" : "bg-border"
+                            }`}
+                          />
+                        )}
+
+                        {/* Step circle node */}
+                        <div
+                          className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${
+                            isCurrent
+                              ? "bg-emerald-500 text-black ring-4 ring-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.5)]"
+                              : isPast
+                                ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                                : "bg-zinc-900 text-zinc-500 ring-1 ring-border"
+                          }`}
+                        >
+                          {isPast ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                        </div>
+
+                        {/* Step Label */}
+                        <span
+                          className={`mt-2 text-[10px] font-semibold uppercase tracking-wider ${
+                            isCurrent
+                              ? "text-emerald-300 font-bold"
+                              : isPast
+                                ? "text-foreground/80"
+                                : "text-muted-foreground/60"
+                          }`}
+                        >
+                          {step.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Single Primary Next-Action Bar */}
+              <div className="mt-5 border-t border-border/70 pt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-muted-foreground">
+                  {isTerminal ? (
+                    <span className="text-rose-300 font-medium">This order is {status}. No forward transitions available.</span>
+                  ) : currentStepIdx === 0 ? (
+                    status === "pending_review" ? "DuitNow receipt awaiting verification." : "Awaiting verified payment settlement."
+                  ) : currentStepIdx === 1 ? (
+                    "Order is paid. Lock for manufacturing/printing or advance to packed."
+                  ) : currentStepIdx === 2 ? (
+                    "Production is locked. Mark packed when physical items are ready."
+                  ) : currentStepIdx === 3 ? (
+                    "Order is packed. Add carrier and tracking number to ship."
+                  ) : currentStepIdx === 4 ? (
+                    "Order is in transit with carrier. Confirm delivery when received."
+                  ) : (
+                    "Order successfully delivered to customer."
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {currentStepIdx === 0 && status === "pending_review" && payments?.[0]?.id && (
+                    <button
+                      type="button"
+                      disabled={approveReceiptMut.isPending}
+                      onClick={() => approveReceiptMut.mutate(payments[0].id)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-black hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> Approve & Clear Review
+                    </button>
+                  )}
+
+                  {currentStepIdx === 1 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={lockMutation.isPending}
+                        onClick={() => lockMutation.mutate(true)}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-black hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        <Lock className="h-3.5 w-3.5" /> Lock Production
+                      </button>
+                      <button
+                        type="button"
+                        disabled={statusMut.isPending}
+                        onClick={() =>
+                          statusMut.mutate({ id: o.id, status: "packed", from_status: "paid" })
+                        }
+                        className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
+                      >
+                        Skip to Packed →
+                      </button>
+                    </>
+                  )}
+
+                  {currentStepIdx === 2 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={statusMut.isPending}
+                        onClick={() =>
+                          statusMut.mutate({ id: o.id, status: "packed", from_status: "paid" })
+                        }
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-black hover:bg-emerald-400 disabled:opacity-50"
+                      >
+                        <Package className="h-4 w-4" /> Mark Packed
+                      </button>
+                      <button
+                        type="button"
+                        disabled={lockMutation.isPending}
+                        onClick={() => lockMutation.mutate(false)}
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-amber-300"
+                      >
+                        <Unlock className="h-3 w-3" /> Unlock Production
+                      </button>
+                    </>
+                  )}
+
+                  {currentStepIdx === 3 && (
+                    <button
+                      type="button"
+                      disabled={statusMut.isPending}
+                      onClick={() => {
+                        const target = document.getElementById("order-fulfilment-card");
+                        target?.scrollIntoView({ behavior: "smooth" });
+                        toast.info("Enter courier & tracking number in Fulfilment below to ship");
+                      }}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-black hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      <Truck className="h-4 w-4" /> Ready to Ship
+                    </button>
+                  )}
+
+                  {currentStepIdx === 4 && (
+                    <button
+                      type="button"
+                      disabled={statusMut.isPending}
+                      onClick={() =>
+                        statusMut.mutate({ id: o.id, status: "delivered", from_status: "shipped" })
+                      }
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-black hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> Mark Delivered
+                    </button>
+                  )}
+
+                  {currentStepIdx === 5 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
+                      <Check className="h-4 w-4" /> Completed
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Status Timeline */}
         <Section icon={<Clock className="h-4 w-4" />} title="Timeline">

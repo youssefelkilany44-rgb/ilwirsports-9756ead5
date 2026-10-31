@@ -1,29 +1,29 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import {
   LineChart,
-  TrendingUp,
   ShoppingCart,
   CreditCard,
   Eye,
-  X,
-  CheckCircle2,
   Download,
   Loader2,
-  AlertTriangle,
+  RefreshCw,
+  Clock,
+  UserCheck,
 } from "lucide-react";
 
+type AnalyticsRange = "24h" | "7d" | "30d" | "all";
+type Mode = "live" | "preview";
+
 const searchSchema = z.object({
-  days: z
-    .union([z.literal(7), z.literal(30), z.literal(90)])
-    .catch(30)
-    .default(30),
+  range: z.enum(["24h", "7d", "30d", "all"]).catch("30d").default("30d"),
+  days: z.number().optional().catch(undefined),
   mode: z.enum(["live", "preview"]).catch("live").default("live"),
   version_id: z.string().optional().catch(undefined),
 });
@@ -35,34 +35,118 @@ export const Route = createFileRoute("/admin/store/analytics")({
 
 const fmtMoney = (cents: number) => `RM ${(cents / 100).toFixed(2)}`;
 
-type Mode = "live" | "preview";
+function SvgSparkline({
+  data,
+  stroke = "#10b981",
+  height = 36,
+}: {
+  data: number[];
+  stroke?: string;
+  height?: number;
+}) {
+  if (!data || data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const width = 120;
+  const points = data
+    .map((val, idx) => {
+      const x = (idx / (data.length - 1)) * width;
+      const y = height - ((val - min) / range) * (height - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  const firstX = 0;
+  const lastX = width;
+  const areaPoints = `${points} ${lastX},${height} ${firstX},${height}`;
+  const gradId = `sparkGrad-${stroke.replace(/[^a-zA-Z0-9]/g, "")}`;
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-8 w-full max-w-[130px] shrink-0 overflow-visible"
+      preserveAspectRatio="none"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPoints} fill={`url(#${gradId})`} />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  );
+}
+
+function DeltaBadge({ delta }: { delta: number | null | undefined }) {
+  if (delta === null || delta === undefined) {
+    return <span className="text-[10px] text-muted-foreground/60">— vs prev</span>;
+  }
+  const isPositive = delta > 0;
+  const isNeutral = delta === 0;
+  const cls = isNeutral
+    ? "bg-muted/30 text-muted-foreground border-border/40"
+    : isPositive
+      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+      : "bg-rose-500/15 text-rose-300 border-rose-500/30";
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.2 text-[10px] font-semibold tabular-nums font-mono ${cls}`}
+    >
+      {isPositive ? `+${delta}%` : `${delta}%`} vs prev
+    </span>
+  );
+}
 
 function AnalyticsPage() {
   const fetchAnalytics = useServerFn(getStoreAnalytics);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/admin/store/analytics" });
-  const days = search.days;
+  const range = (search.range ?? "30d") as AnalyticsRange;
   const mode = search.mode as Mode;
   const versionId = search.version_id ?? "";
   const [exporting, setExporting] = useState(false);
+  const [secondsAgo, setSecondsAgo] = useState(0);
 
-  const setDays = (d: 7 | 30 | 90) => navigate({ search: (prev: any) => ({ ...prev, days: d }) });
+  const setRange = (r: AnalyticsRange) =>
+    navigate({ search: (prev: any) => ({ ...prev, range: r, days: undefined }) });
   const setMode = (m: Mode) => navigate({ search: (prev: any) => ({ ...prev, mode: m }) });
   const setVersionId = (id: string) =>
     navigate({ search: (prev: any) => ({ ...prev, version_id: id || undefined }) });
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["store-analytics", days],
-    queryFn: () => fetchAnalytics({ data: { days } }),
-    refetchInterval: 30_000,
+  const { data, isLoading, error, refetch, dataUpdatedAt, isFetching } = useQuery({
+    queryKey: ["store-analytics", range, mode, versionId],
+    queryFn: () => fetchAnalytics({ data: { range, mode, version_id: versionId || undefined } }),
+    refetchInterval: 60_000,
     retry: false,
   });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (dataUpdatedAt) {
+        setSecondsAgo(Math.max(0, Math.floor((Date.now() - dataUpdatedAt) / 1000)));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [dataUpdatedAt]);
 
   const errMsg = (error as any)?.message ?? "";
   const unauthorized = /not authorized|unauth/i.test(errMsg);
 
   const funnel = data?.funnel?.[mode];
   const orders = data?.orders?.[mode];
+  const metrics = data?.metrics;
+  const deltas = metrics?.deltas;
+
   const versionRows: any[] = (data?.version_funnel ?? []).map((v: any) => {
     const m = v[mode] ?? {
       cart_add: 0,
@@ -83,7 +167,7 @@ function AnalyticsPage() {
         "version_id",
         "version_label",
         "mode",
-        "days",
+        "range",
         "cart_add",
         "checkout_start",
         "payment_success",
@@ -95,7 +179,7 @@ function AnalyticsPage() {
         r.id,
         r.label ?? "",
         mode,
-        String(days),
+        range,
         r.cart_add,
         r.checkout_start,
         r.payment_success,
@@ -107,7 +191,7 @@ function AnalyticsPage() {
         "TOTAL",
         "",
         mode,
-        String(days),
+        range,
         funnel?.cart_add ?? 0,
         funnel?.checkout_start ?? 0,
         funnel?.payment_success ?? 0,
@@ -124,7 +208,7 @@ function AnalyticsPage() {
       const stamp = new Date().toISOString().slice(0, 10);
       const vTag = versionId ? `-v${versionId.slice(0, 8)}` : "";
       a.href = url;
-      a.download = `ilwir-store-funnel-${mode}-${days}d${vTag}-${stamp}.csv`;
+      a.download = `ilwir-store-analytics-${mode}-${range}${vTag}-${stamp}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -141,25 +225,32 @@ function AnalyticsPage() {
     <div className="p-6 md:p-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <LineChart className="h-6 w-6 text-emerald-300" />
+          <LineChart className="h-6 w-6 text-emerald-400" />
           <div>
             <h1 className="font-display text-2xl font-bold text-foreground">Store analytics</h1>
-            <p className="text-xs text-muted-foreground">
-              Live vs preview funnel · cart, checkout, payment outcomes per version
-            </p>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Live SQL analytics &amp; funnel</span>
+              <span className="text-muted-foreground/40">·</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                <Clock className="h-3 w-3 text-muted-foreground/70" />
+                updated {secondsAgo}s ago
+              </span>
+            </div>
           </div>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
+          {/* Live vs Preview mode toggle */}
           <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
             {(["live", "preview"] as Mode[]).map((m) => (
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`rounded-full px-3 py-1 text-xs capitalize ${
+                className={`rounded-full px-3 py-1 text-xs capitalize transition ${
                   mode === m
                     ? m === "live"
-                      ? "bg-emerald-500 text-emerald-950"
-                      : "bg-amber-500 text-amber-950"
+                      ? "bg-emerald-500 text-emerald-950 font-medium"
+                      : "bg-amber-500 text-amber-950 font-medium"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -167,6 +258,8 @@ function AnalyticsPage() {
               </button>
             ))}
           </div>
+
+          {/* Version filter */}
           <select
             value={versionId}
             onChange={(e) => setVersionId(e.target.value)}
@@ -179,21 +272,36 @@ function AnalyticsPage() {
               </option>
             ))}
           </select>
+
+          {/* Range picker chips: 24h, 7d, 30d, all */}
           <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
-            {([7, 30, 90] as const).map((d) => (
+            {(["24h", "7d", "30d", "all"] as const).map((r) => (
               <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`rounded-full px-3 py-1 text-xs ${
-                  days === d
-                    ? "bg-emerald-500 text-emerald-950"
+                key={r}
+                onClick={() => setRange(r)}
+                className={`rounded-full px-3 py-1 text-xs transition ${
+                  range === r
+                    ? "bg-emerald-500 text-emerald-950 font-medium"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {d}d
+                {r}
               </button>
             ))}
           </div>
+
+          {/* Manual Refresh */}
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground hover:text-foreground hover:border-emerald-500/40 disabled:opacity-40"
+            title="Refresh analytics (auto refreshes every 60s)"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-emerald-400" : ""}`} />
+            Refresh
+          </button>
+
+          {/* Export CSV */}
           <button
             onClick={exportCsv}
             disabled={!data || exporting}
@@ -209,70 +317,173 @@ function AnalyticsPage() {
         </div>
       </div>
 
-      {data?.metrics && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">AOV</p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground">
-              {fmtMoney(data.metrics.aov_cents)}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Units / order</p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground">
-              {data.metrics.units_per_transaction}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Paid revenue orders</p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground">
-              {data.metrics.paid_revenue_orders}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Units sold</p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground">
-              {data.metrics.units_sold}
-            </p>
-          </div>
-        </div>
-      )}
+      {metrics && (
+        <>
+          {/* Main KPI cards with number tick, sparkline, and previous-period deltas */}
+          <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            {/* GMV */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">GMV (Gross)</p>
+                <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums font-mono">
+                  {fmtMoney(metrics.gmv_cents)}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <DeltaBadge delta={deltas?.gmv_pct} />
+                <SvgSparkline data={metrics.sparkline} stroke="#10b981" />
+              </div>
+            </div>
 
-      {data?.metrics && (
-        <div className="mb-5 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <h2 className="font-display text-sm font-semibold text-foreground">Top products</h2>
-            <ul className="mt-2 space-y-2 text-xs">
-              {data.metrics.top_products.length === 0 ? (
-                <li className="text-muted-foreground">No paid items in this range.</li>
-              ) : (
-                data.metrics.top_products.map((p: any) => (
-                  <li key={p.title} className="flex items-center justify-between gap-3">
-                    <span className="truncate text-foreground">{p.title}</span>
-                    <span className="shrink-0 text-muted-foreground">{p.units} · {fmtMoney(p.revenue_cents)}</span>
-                  </li>
-                ))
-              )}
-            </ul>
+            {/* Net GMV */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Net GMV</p>
+                <p className="mt-1 font-display text-2xl font-bold text-emerald-400 tabular-nums font-mono">
+                  {fmtMoney(metrics.net_gmv_cents)}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-1">
+                <DeltaBadge delta={deltas?.net_gmv_pct} />
+                <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                  -{fmtMoney(metrics.refund_cents)} ref
+                </span>
+              </div>
+            </div>
+
+            {/* Paid Orders */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Paid orders</p>
+                <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums font-mono">
+                  {metrics.paid_revenue_orders}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center justify-between">
+                <DeltaBadge delta={deltas?.orders_pct} />
+                <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                  {metrics.units_sold} units
+                </span>
+              </div>
+            </div>
+
+            {/* AOV */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">AOV</p>
+                <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums font-mono">
+                  {fmtMoney(metrics.aov_cents)}
+                </p>
+              </div>
+              <div className="mt-3">
+                <DeltaBadge delta={deltas?.aov_pct} />
+              </div>
+            </div>
+
+            {/* UPT */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">UPT (Units / order)</p>
+                <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums font-mono">
+                  {metrics.units_per_transaction}
+                </p>
+              </div>
+              <div className="mt-3">
+                <DeltaBadge delta={deltas?.upt_pct} />
+              </div>
+            </div>
+
+            {/* Guest -> Registered Conversion */}
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <UserCheck className="h-3.5 w-3.5 text-amber-300" />
+                  <span>Guest &rarr; Account</span>
+                </div>
+                <p className="mt-1 font-display text-2xl font-bold text-amber-300 tabular-nums font-mono">
+                  {metrics.guest_registered?.conversion_pct ?? 0}%
+                </p>
+              </div>
+              <div className="mt-3 text-[10px] text-muted-foreground tabular-nums font-mono">
+                {metrics.guest_registered?.registered_count ?? 0} of {metrics.guest_registered?.total_guest_emails ?? 0} converted
+              </div>
+            </div>
           </div>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <h2 className="font-display text-sm font-semibold text-foreground">Low stock</h2>
-            <ul className="mt-2 space-y-2 text-xs">
-              {data.metrics.low_stock.length === 0 ? (
-                <li className="text-muted-foreground">No variant at or below 5 units.</li>
-              ) : (
-                data.metrics.low_stock.map((v: any, i: number) => (
-                  <li key={`${v.sku ?? "variant"}-${i}`} className="flex items-center justify-between gap-3">
-                    <span className="truncate text-foreground">
-                      {(v.products as any)?.title ?? v.sku ?? "Variant"}
-                    </span>
-                    <span className="shrink-0 text-amber-300">{v.stock ?? 0} left</span>
+
+          {/* Top 10 Products and Low Stock (stock <= 3) */}
+          <div className="mb-5 grid gap-3 lg:grid-cols-2">
+            {/* Top 10 Products */}
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <div className="flex items-center justify-between border-b border-border/40 pb-2 mb-2">
+                <h2 className="font-display text-sm font-semibold text-foreground">
+                  Top 10 products
+                </h2>
+                <span className="text-[11px] text-muted-foreground">by revenue &amp; units sold</span>
+              </div>
+              <ul className="divide-y divide-border/20 text-xs">
+                {metrics.top_products.length === 0 ? (
+                  <li className="py-3 text-muted-foreground text-center">No paid items in this range.</li>
+                ) : (
+                  metrics.top_products.map((p: any, idx: number) => (
+                    <li key={p.title} className="flex items-center justify-between gap-3 py-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[10px] text-muted-foreground w-4 text-center">
+                          #{idx + 1}
+                        </span>
+                        <span className="truncate text-foreground font-medium">{p.title}</span>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-3 tabular-nums font-mono">
+                        <span className="text-muted-foreground">{p.units} sold</span>
+                        <span className="text-emerald-400 font-semibold">{fmtMoney(p.revenue_cents)}</span>
+                      </div>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+
+            {/* Low Stock (stock <= 3) */}
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <div className="flex items-center justify-between border-b border-border/40 pb-2 mb-2">
+                <h2 className="font-display text-sm font-semibold text-foreground">
+                  Low stock alert
+                </h2>
+                <span className="text-[11px] text-rose-300 font-mono">stock &le; 3 units</span>
+              </div>
+              <ul className="divide-y divide-border/20 text-xs">
+                {metrics.low_stock.length === 0 ? (
+                  <li className="py-3 text-muted-foreground text-center">
+                    All variants healthy. No items at or below 3 units.
                   </li>
-                ))
-              )}
-            </ul>
+                ) : (
+                  metrics.low_stock.map((v: any, i: number) => {
+                    const stock = v.stock ?? 0;
+                    const isCritical = stock <= 1;
+                    return (
+                      <li key={`${v.sku ?? "variant"}-${i}`} className="flex items-center justify-between gap-3 py-2">
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span className="font-mono text-[10px] text-muted-foreground">{v.sku ?? `SKU-${i+1}`}</span>
+                          <span className="truncate text-foreground">
+                            {(v.products as any)?.title ?? v.sku ?? "Variant"}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold tabular-nums border ${
+                            isCritical
+                              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                              : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                          }`}
+                        >
+                          {stock} left
+                        </span>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       <StoreAdminSurfaceState
@@ -294,7 +505,7 @@ function AnalyticsPage() {
           <>
             <div className="grid gap-4 md:grid-cols-1">
               <FunnelCard
-                title={mode === "live" ? "Live" : "Preview · sandbox"}
+                title={mode === "live" ? "Live Conversion Funnel" : "Preview · Sandbox Funnel"}
                 tone={mode === "live" ? "emerald" : "amber"}
                 funnel={funnel}
                 orders={orders}
@@ -351,13 +562,13 @@ function AnalyticsPage() {
                     {filteredRows.map((v: any) => (
                       <tr key={v.id} className="border-t border-border">
                         <td className="px-4 py-2 text-foreground">{v.label ?? v.id.slice(0, 8)}</td>
-                        <td className="px-4 py-2 text-right text-muted-foreground/80">{v.cart_add}</td>
-                        <td className="px-4 py-2 text-right text-muted-foreground/80">
+                        <td className="px-4 py-2 text-right text-muted-foreground/80 tabular-nums font-mono">{v.cart_add}</td>
+                        <td className="px-4 py-2 text-right text-muted-foreground/80 tabular-nums font-mono">
                           {v.checkout_start}
                         </td>
-                        <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
-                        <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
-                        <td className="px-4 py-2 text-right font-mono text-foreground">
+                        <td className="px-4 py-2 text-right text-emerald-300 tabular-nums font-mono">{v.payment_success}</td>
+                        <td className="px-4 py-2 text-right text-rose-300 tabular-nums font-mono">{v.payment_failure}</td>
+                        <td className="px-4 py-2 text-right font-mono text-foreground tabular-nums">
                           {v.conversion_pct}%
                         </td>
                       </tr>
@@ -398,7 +609,7 @@ function FunnelCard({
         <h3 className={`font-display text-sm font-bold uppercase tracking-widest ${accent}`}>
           {title}
         </h3>
-        <span className="text-[11px] text-muted-foreground">last {funnel.views} views</span>
+        <span className="text-[11px] text-muted-foreground font-mono">last {funnel.views} views</span>
       </div>
 
       <div className="mt-4 space-y-2.5">
@@ -418,43 +629,43 @@ function FunnelCard({
           accent={accent}
         />
         <Stage
-          icon={CheckCircle2}
-          label="Paid"
+          icon={CreditCard}
+          label="Paid orders"
           value={funnel.payment_success}
           max={funnel.views}
           accent={accent}
         />
-        <Stage
-          icon={X}
-          label="Failed"
-          value={funnel.payment_failure}
-          max={funnel.views}
-          accent="text-rose-300"
-        />
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4 text-center">
-        <Metric label="Conversion" value={`${funnel.conversion_pct}%`} icon={TrendingUp} />
-        <Metric
-          label="Checkout→Paid"
-          value={`${funnel.checkout_completion_pct}%`}
-          icon={CheckCircle2}
-        />
-        <Metric
-          label={tone === "emerald" ? "Revenue" : "Sandbox vol"}
-          value={fmtMoney(orders.revenue_cents ?? 0)}
-          icon={CreditCard}
-        />
+      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-3">
+        <div>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            View &rarr; Pay
+          </span>
+          <p className={`font-display text-lg font-bold tabular-nums font-mono ${accent}`}>
+            {funnel.conversion_pct}%
+          </p>
+        </div>
+        <div>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Cart &rarr; Pay
+          </span>
+          <p className="font-display text-lg font-bold text-foreground tabular-nums font-mono">
+            {funnel.cart_add > 0
+              ? Math.round((funnel.payment_success / funnel.cart_add) * 1000) / 10
+              : 0}
+            %
+          </p>
+        </div>
+        <div>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Checkout &rarr; Pay
+          </span>
+          <p className="font-display text-lg font-bold text-foreground tabular-nums font-mono">
+            {funnel.checkout_completion_pct}%
+          </p>
+        </div>
       </div>
-
-      {(funnel.payment_success ?? 0) === 0 && (orders.revenue_cents ?? 0) === 0 && (
-        <p
-          data-testid="funnel-no-orders"
-          className="mt-3 rounded-lg border border-border/50 bg-background/50 py-1.5 text-center text-xs text-muted-foreground"
-        >
-          There are no orders yet.
-        </p>
-      )}
     </div>
   );
 }
@@ -472,28 +683,24 @@ function Stage({
   max: number;
   accent: string;
 }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
     <div>
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-1.5 text-foreground">
           <Icon className={`h-3.5 w-3.5 ${accent}`} /> {label}
         </span>
-        <span className="font-mono text-foreground">{value}</span>
+        <span className="font-mono text-muted-foreground tabular-nums">
+          {value}{" "}
+          <span className="text-[10px] text-muted-foreground/60 font-mono">({pct}%)</span>
+        </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-emerald-950/60">
-        <div className={`h-full ${accent.replace("text-", "bg-")}`} style={{ width: `${pct}%` }} />
+      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
+        <div
+          className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+          style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
+        />
       </div>
-    </div>
-  );
-}
-
-function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: any }) {
-  return (
-    <div>
-      <Icon className="mx-auto h-3.5 w-3.5 text-emerald-300/70" />
-      <div className="mt-1 font-display text-sm text-foreground">{value}</div>
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -506,35 +713,40 @@ function GvaCard({
 }: {
   label: string;
   tone: "emerald" | "amber";
-  row: any;
+  row: {
+    checkout_start: number;
+    payment_success: number;
+    payment_failure: number;
+    revenue_cents: number;
+  };
   conv: number;
 }) {
   const accent = tone === "emerald" ? "text-emerald-300" : "text-amber-300";
-  const ring = tone === "emerald" ? "border-emerald-400/30" : "border-amber-400/30";
   return (
-    <div className={`rounded-2xl border bg-card p-4 ${ring}`}>
-      <h3 className={`font-display text-xs uppercase tracking-widest ${accent}`}>{label}</h3>
-      <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-        <div>
-          <div className="font-mono text-sm text-foreground">{row.checkout_start}</div>
-          <div className="text-[10px] text-muted-foreground">Start</div>
-        </div>
-        <div>
-          <div className="font-mono text-sm text-emerald-300">{row.payment_success}</div>
-          <div className="text-[10px] text-muted-foreground">Paid</div>
-        </div>
-        <div>
-          <div className="font-mono text-sm text-rose-300">{row.payment_failure}</div>
-          <div className="text-[10px] text-muted-foreground">Failed</div>
-        </div>
-        <div>
-          <div className="font-mono text-sm text-foreground">{conv}%</div>
-          <div className="text-[10px] text-muted-foreground">Conv</div>
-        </div>
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between">
+        <h4 className={`font-display text-xs font-bold uppercase tracking-wider ${accent}`}>
+          {label}
+        </h4>
+        <span className="font-mono text-xs text-foreground tabular-nums">{fmtMoney(row.revenue_cents)}</span>
       </div>
-      <div className="mt-3 border-t border-border pt-2 text-center text-xs text-muted-foreground">
-        Revenue{" "}
-        <span className="font-mono text-foreground">{fmtMoney(row.revenue_cents ?? 0)}</span>
+      <div className="mt-3 grid grid-cols-4 gap-2 text-center text-xs">
+        <div className="rounded-xl bg-card/60 p-2">
+          <p className="text-[10px] uppercase text-muted-foreground">Checkout</p>
+          <p className="mt-0.5 font-bold text-foreground tabular-nums font-mono">{row.checkout_start}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 p-2">
+          <p className="text-[10px] uppercase text-emerald-400">Paid</p>
+          <p className="mt-0.5 font-bold text-emerald-300 tabular-nums font-mono">{row.payment_success}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 p-2">
+          <p className="text-[10px] uppercase text-rose-400">Failed</p>
+          <p className="mt-0.5 font-bold text-rose-300 tabular-nums font-mono">{row.payment_failure}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 p-2">
+          <p className="text-[10px] uppercase text-muted-foreground">Conv %</p>
+          <p className="mt-0.5 font-bold text-foreground tabular-nums font-mono">{conv}%</p>
+        </div>
       </div>
     </div>
   );
