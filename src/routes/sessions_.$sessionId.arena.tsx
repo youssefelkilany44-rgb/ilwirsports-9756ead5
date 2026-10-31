@@ -13,7 +13,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft, Flag, AlertTriangle, Pencil, Bell, Zap } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft, Flag, AlertTriangle, Pencil, Bell, Zap, Users } from "lucide-react";
+import { TeamSheetDrawer } from "@/components/sessions/TeamSheetDrawer";
 import {
   useArenaAnnouncer,
   announcerScoreWord,
@@ -1710,6 +1711,20 @@ function ArenaInner({
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden />
           </button>
+          <TeamSheetDrawer
+            sessionId={sessionId}
+            isSpectator={!isHost}
+            trigger={
+              <button
+                type="button"
+                className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="View team sheets"
+                title="Team sheets"
+              >
+                <Users className="h-5 w-5" aria-hidden />
+              </button>
+            }
+          />
           <button
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"

@@ -26,6 +26,7 @@ import {
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
+import { TeamSheetDrawer } from "@/components/sessions/TeamSheetDrawer";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
@@ -1840,6 +1841,20 @@ function SessionDetailPageInner() {
             Message host privately
           </Link>
         )}
+        <div className="mt-3">
+          <TeamSheetDrawer
+            sessionId={sessionId}
+            trigger={
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
+              >
+                <Users className="h-3.5 w-3.5 text-emerald-glow" />
+                View team sheets
+              </button>
+            }
+          />
+        </div>
       </section>
       </SessionSectionBoundary>
 
