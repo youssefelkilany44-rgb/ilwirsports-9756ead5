@@ -90,14 +90,31 @@ export const listMatchEvents = createServerFn({ method: "POST" })
 
     const { data: rows, error } = await (supabase as any)
       .from("league_match_events")
-      .select("id, team_id, user_id, kind, minute, note, profiles:profiles(display_name)")
+      .select("id, team_id, user_id, kind, minute, note")
       .eq("fixture_id", data.fixture_id)
       .order("minute", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
 
+    // No FK to profiles: read the names in a second query and keep the same
+    // shape the captain sheet already consumes (profiles.display_name).
+    const userIds = [
+      ...new Set((rows ?? []).map((r: { user_id: string }) => r.user_id).filter(Boolean)),
+    ] as string[];
+    const names = new Map<string, string | null>();
+    if (userIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", userIds);
+      for (const p of profiles ?? []) names.set(p.id, p.display_name);
+    }
+
     return {
-      events: (rows ?? []) as Array<
+      events: (rows ?? []).map((r: { user_id: string }) => ({
+        ...r,
+        profiles: { display_name: names.get(r.user_id) ?? null },
+      })) as Array<
         MatchEvent & { note: string | null; profiles: { display_name: string | null } | null }
       >,
       fixture: {
@@ -337,20 +354,31 @@ export const getSeasonScorers = createServerFn({ method: "POST" })
       .from("league_fixtures")
       .select("id")
       .eq("season_id", data.season_id)
+      .eq("status", "played")
       .or("sheet_status.eq.confirmed,sheet_status.is.null");
     const fixtureIds = (fixtures ?? []).map((f: any) => f.id);
     if (fixtureIds.length === 0) return { scorers: [] };
 
+    // league_match_events.user_id has no FK to profiles, so an embedded
+    // profiles read fails with PGRST200. Read the events, then the names.
     const { data: rows, error } = await (supabase as any)
       .from("league_match_events")
-      .select("team_id, user_id, kind, profiles:profiles(display_name, avatar_url)")
+      .select("team_id, user_id, kind")
       .in("fixture_id", fixtureIds);
     if (error) throw new Error(error.message);
 
     const { playerLines } = await import("@/lib/league-match-events");
+    const userIds = [
+      ...new Set((rows ?? []).map((r: { user_id: string }) => r.user_id).filter(Boolean)),
+    ] as string[];
     const names = new Map<string, { display_name: string | null; avatar_url: string | null }>();
-    for (const r of rows ?? []) {
-      if ((r as any).profiles) names.set((r as any).user_id, (r as any).profiles);
+    if (userIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .in("id", userIds);
+      for (const p of profiles ?? [])
+        names.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
     }
     const lines = playerLines((rows ?? []) as MatchEvent[]).slice(0, data.limit);
     return {
