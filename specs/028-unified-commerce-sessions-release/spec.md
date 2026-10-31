@@ -86,3 +86,21 @@ SC-1 0 unusable rails (REAL_DB+DEPLOYED). SC-2 rail toggle ≤ 2 s. SC-3 0 whole
 
 ## Out of scope
 See PRD non-goals.
+
+
+## K. Amendment A1 (2026-10-31 17:28) — rail scoping, per-product rails, all digital types, DuitNow QR control
+Append-only. Where A1 conflicts with an earlier line, A1 wins and the earlier line is marked SUPERSEDED here (text above is kept).
+- **SUPERSEDED in FR-028-014:** "digital-only carts → HitPay only". New rule: digital store products may use HitPay, WhatsApp and DuitNow QR + OCR, per FR-028-101.
+- **FR-028-100 (P0)** HitPay-only domains: **memberships, boosts (Boost XP = `product_kind='power_up'`), flex_league, team_league**. The server refuses any other rail with `[rail_not_allowed_for_domain]`, even if `domain_rules` says otherwise. The admin matrix shows these cells locked ("HitPay only · owner rule"). Live today (2026-10-31): `domain_rules` has only `store`, `memberships`, `flex_league`; memberships allows DuitNow and flex_league allows DuitNow and WhatsApp. That is a DEFECT that M4 fixes.
+- **FR-028-101 (P0)** Store products = physical, digital (any type) and free. Each paid store product has three toggles: HitPay, WhatsApp, DuitNow QR + OCR (`products.payment_rails`, default all on). Rails are saved server-side, audited, and change in realtime on the PDP and checkout.
+- **FR-028-102 (P0)** Effective rails for a cart = ready rails (FR-003) ∩ the domain rule ∩ every item's `payment_rails` ∩ (HitPay only if any item is `power_up`). If the result is empty, checkout is refused with `[no_common_payment_rail]`, and the UI lists the items that limit it and offers "split into two orders". Computed only on the server; the client only renders.
+- **FR-028-103 (P0)** A paid, active product cannot have all three rails off (`[product_needs_a_rail]`). A product with price 0 has no rails and uses the free-claim flow (`free_claim_limit`).
+- **FR-028-104 (P1)** Every digital type, delivered only after "paid" (HitPay webhook or admin Approve & Fulfil):
+  - file: PDF, ebook, photo/photo pack, audio, video, template, zip;
+  - link: `external_link`, revealed only after paid;
+  - code: license key, voucher or redeem code, one code per unit, assigned atomically;
+  - bundle of the above.
+  The digital type is stored in `products.metadata.digital_type`. Executables and scripts are never allowed.
+- **FR-028-105 (P0)** WhatsApp and DuitNow orders for digital products stay `pending_review`. Nothing is downloaded, revealed or assigned before approval. Approval uses the same paid compare-and-set path (FR-006).
+- **FR-028-106 (P0)** Owner has full control of the store DuitNow QR. Upload any DuitNow QR image (PNG/JPG/WEBP ≤ 5 MB). The server decodes and verifies it with the existing `src/lib/payment-qr-verify.server.ts` (checksum, Malaysia, real provider). Preview shows the decoded merchant name, then the owner confirms. Replace any time; old QRs are kept in history with one-click restore; removing the QR makes `duitnow_ready=false` instantly. Audited as `payment.duitnow_qr_*`.
+- **FR-028-107 (P1)** MCP parity: `admin_create_advanced_product` accepts `payment_rails` and `digital_type`. New tools `admin_set_product_payment_rails` and `admin_set_store_duitnow_qr` (preview → confirm token → audit). The registry target changes from 155 to **157** (SC-4 amended).
