@@ -15,10 +15,10 @@
  */
 
 export type ParcelFields = {
-  weight_g: number | null;
-  length_cm: number | null;
-  width_cm: number | null;
-  height_cm: number | null;
+  weight_g?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
 };
 
 export type ParcelProduct = ParcelFields & {
@@ -27,6 +27,7 @@ export type ParcelProduct = ParcelFields & {
   slug?: string | null;
   fulfillment_type?: string | null;
   requires_package?: boolean | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type ResolvedParcel = {
@@ -59,20 +60,31 @@ function positive(n: unknown): n is number {
 }
 
 /**
- * Merge product defaults with variant overrides. Returns null for non-physical
- * goods (there is no parcel), and reports which fields are still missing.
+ * Merge product defaults with variant overrides and metadata fallback.
+ * Missing or invalid dimensions/weight -> returns parcel: null with missing fields.
  */
-export function resolveParcel(
+export function getParcel(
   product: ParcelProduct,
   variant?: Partial<ParcelFields> | null,
 ): { parcel: ResolvedParcel | null; missing: ParcelFieldKey[] } {
   if (!needsParcel(product)) return { parcel: null, missing: [] };
 
+  const metaParcel =
+    product.metadata &&
+    typeof product.metadata === "object" &&
+    product.metadata.parcel &&
+    typeof product.metadata.parcel === "object"
+      ? (product.metadata.parcel as Record<string, unknown>)
+      : null;
+
   const pick = (key: ParcelFieldKey): number | null => {
     const v = variant?.[key];
     if (positive(v)) return v;
     const p = product[key];
-    return positive(p) ? p : null;
+    if (positive(p)) return p;
+    const m = metaParcel?.[key];
+    if (positive(m)) return m;
+    return null;
   };
 
   const weight_g = pick("weight_g");
@@ -88,6 +100,16 @@ export function resolveParcel(
     return { parcel: null, missing: [...missing] };
   }
   return { parcel: { weight_g, length_cm, width_cm, height_cm }, missing: [] };
+}
+
+/**
+ * Backward-compatible alias for getParcel.
+ */
+export function resolveParcel(
+  product: ParcelProduct,
+  variant?: Partial<ParcelFields> | null,
+): { parcel: ResolvedParcel | null; missing: ParcelFieldKey[] } {
+  return getParcel(product, variant);
 }
 
 /** Human list for the refusal report: "Weight, Width". */

@@ -1,40 +1,43 @@
 /**
  * Marketplace parcel export rows (TikTok Shop / Shopee batch upload).
  *
- * Template-driven by design: each format is a versioned column map. When the
- * real seller-centre template arrives, add `tiktok.v2` next to `v1` and switch
- * the default — no rewrite, and the old file stays reproducible.
+ * Template-driven by design: each format is a versioned column map.
+ * Spec 028 T081-T082 upgrades TikTok and Shopee to v2 seller-centre parity:
+ *  - TikTok: 44 columns, Row 6 data start, weight in grams.
+ *  - Shopee: 42 columns, Row 7 data start, weight in kg.
+ *  - Public 1200px images (main + up to 8).
+ *  - Category/HS/tax codes from products.metadata (never invented).
+ *  - templateStatus "tiktok.v2" / "shopee.v2".
+ *  - Always include "Rejected" worksheet.
  *
- * Strict by design (Spec 027 US4): a marketplace row is either fully backed by
- * source data or refused with structured reasons. Nothing is defaulted,
- * generated or clamped:
- *  - no SKU is invented from a slug or variant label;
- *  - a missing price is not 0.00;
- *  - a missing stock is not 0 (a real 0 is fine);
- *  - a non-MYR price is not exported under a MYR header;
- *  - a missing image is not a blank cell;
- *  - incomplete parcel data is refused, never zero-filled.
- *
- * Digital goods never appear. One row per real variant; a physical product
- * with no variant has no SKU or stock truth, so it is refused with a reason.
- *
- * Pure module: the workbook writer and the server function consume this.
+ * Strict by design: a marketplace row is either fully backed by
+ * source data or refused with structured reasons.
  */
 import {
   formatMissingFields,
+  getParcel,
   gramsToKg,
   needsParcel,
-  resolveParcel,
   type ParcelFieldKey,
   type ParcelFields,
   type ParcelProduct,
 } from "./parcel";
+import {
+  buildMarketplaceKeyedRecord,
+  mapShopeeRow,
+  mapTikTokRow,
+  SHOPEE_V2_COLUMNS,
+  TIKTOK_V2_COLUMNS,
+  toPublic1200ImageUrl,
+  type MarketplaceRowContext,
+} from "./marketplace-template";
 
 export type ParcelExportFormat = "tiktok" | "shopee";
 
 export type ParcelExportVariant = Partial<ParcelFields> & {
   id?: string | null;
   sku?: string | null;
+  gtin?: string | null;
   size?: string | null;
   color?: string | null;
   stock?: number | null;
@@ -47,6 +50,7 @@ export type ParcelExportProduct = ParcelProduct & {
   currency?: string | null;
   primary_image?: string | null;
   product_images?: Array<{ url?: string | null; position?: number | null }> | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type ParcelExportItem = {
@@ -89,37 +93,37 @@ export type ParcelExportScope = {
 export type ParcelExportResult = {
   format: ParcelExportFormat;
   version: string;
-  /** Until the real seller-centre workbooks are compared. */
-  templateStatus: "provisional";
+  templateStatus: "tiktok.v2" | "shopee.v2" | "provisional";
   columns: string[];
   rows: ParcelExportRow[];
+  rawRows: Array<Array<string | number | null | undefined>>;
+  keyedRows: Array<Record<string, string | number | null | undefined>>;
   rejected: ParcelRejection[];
   scope: ParcelExportScope;
 };
-
-type RowContext = {
-  product: ParcelExportProduct;
-  variant: ParcelExportVariant | null;
-  sku: string;
-  price: string;
-  stock: number;
-  parcel: { weight_g: number; length_cm: number; width_cm: number; height_cm: number };
-  image: string;
-};
-
-type ColumnSpec = { header: string; value: (ctx: RowContext) => string | number };
 
 function variantLabel(variant: ParcelExportVariant | null): string {
   if (!variant) return "";
   return [variant.size, variant.color].filter(Boolean).join(" / ");
 }
 
+function extractImages(product: ParcelExportProduct): string[] {
+  const images: string[] = [];
+  const primary = toPublic1200ImageUrl(product.primary_image);
+  if (primary) {
+    images.push(primary);
+  }
+  const additional = [...(product.product_images ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((img) => toPublic1200ImageUrl(img.url))
+    .filter((url) => Boolean(url) && !images.includes(url));
+  images.push(...additional);
+  return images;
+}
+
 function primaryImage(product: ParcelExportProduct): string {
-  if (product.primary_image) return product.primary_image;
-  const images = [...(product.product_images ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
-  return images[0]?.url ?? "";
+  const imgs = extractImages(product);
+  return imgs[0] ?? "";
 }
 
 /** Only a real SKU is accepted. Nothing is derived from the slug or label. */
@@ -179,47 +183,13 @@ export function formatRejectionReasons(
     .join(" · ");
 }
 
-/**
- * TikTok Shop seller-centre batch upload — v1.
- * Weight is kilograms (3 decimals); dimensions are centimetres.
- */
-const TIKTOK_V1: ColumnSpec[] = [
-  { header: "Product Name", value: (c) => c.product.title },
-  { header: "SKU", value: (c) => c.sku },
-  { header: "Variant", value: (c) => variantLabel(c.variant) },
-  { header: "Price (MYR)", value: (c) => c.price },
-  { header: "Stock", value: (c) => c.stock },
-  { header: "Package Weight (kg)", value: (c) => gramsToKg(c.parcel.weight_g) },
-  { header: "Package Length (cm)", value: (c) => c.parcel.length_cm },
-  { header: "Package Width (cm)", value: (c) => c.parcel.width_cm },
-  { header: "Package Height (cm)", value: (c) => c.parcel.height_cm },
-  { header: "Description", value: (c) => c.product.description ?? "" },
-  { header: "Main Image URL", value: (c) => c.image },
-];
-
-/** Shopee mass-upload — v1. Same facts, Shopee's column names. */
-const SHOPEE_V1: ColumnSpec[] = [
-  { header: "Product Name", value: (c) => c.product.title },
-  { header: "Parent SKU", value: (c) => (c.product.slug ?? c.product.id).toUpperCase() },
-  { header: "SKU", value: (c) => c.sku },
-  { header: "Variation", value: (c) => variantLabel(c.variant) },
-  { header: "Price", value: (c) => c.price },
-  { header: "Stock", value: (c) => c.stock },
-  { header: "Weight (kg)", value: (c) => gramsToKg(c.parcel.weight_g) },
-  { header: "Package Length (cm)", value: (c) => c.parcel.length_cm },
-  { header: "Package Width (cm)", value: (c) => c.parcel.width_cm },
-  { header: "Package Height (cm)", value: (c) => c.parcel.height_cm },
-  { header: "Description", value: (c) => c.product.description ?? "" },
-  { header: "Image URL", value: (c) => c.image },
-];
-
-const TEMPLATES: Record<ParcelExportFormat, { version: string; columns: ColumnSpec[] }> = {
-  tiktok: { version: "tiktok.v1", columns: TIKTOK_V1 },
-  shopee: { version: "shopee.v1", columns: SHOPEE_V1 },
-};
-
-export function parcelTemplate(format: ParcelExportFormat): { version: string; columns: ColumnSpec[] } {
-  return TEMPLATES[format];
+export function parcelTemplate(format: ParcelExportFormat): {
+  version: "tiktok.v2" | "shopee.v2";
+  columns: ReadonlyArray<{ col: string; key: string; header: string }>;
+} {
+  return format === "tiktok"
+    ? { version: "tiktok.v2", columns: TIKTOK_V2_COLUMNS }
+    : { version: "shopee.v2", columns: SHOPEE_V2_COLUMNS };
 }
 
 /**
@@ -231,8 +201,14 @@ export function buildParcelExport(
   items: readonly ParcelExportItem[],
   format: ParcelExportFormat,
 ): ParcelExportResult {
-  const template = TEMPLATES[format];
+  const version = format === "tiktok" ? "tiktok.v2" : "shopee.v2";
+  const templateStatus = version;
+  const colDefs = format === "tiktok" ? TIKTOK_V2_COLUMNS : SHOPEE_V2_COLUMNS;
+  const columns = colDefs.map((c) => c.header);
+
   const rows: ParcelExportRow[] = [];
+  const rawRows: Array<Array<string | number | null | undefined>> = [];
+  const keyedRows: Array<Record<string, string | number | null | undefined>> = [];
   const rejected: ParcelRejection[] = [];
   const scope: ParcelExportScope = {
     products: items.length,
@@ -255,7 +231,7 @@ export function buildParcelExport(
 
     for (const variant of variants) {
       const sku = realSku(variant);
-      const { parcel, missing } = resolveParcel(product, variant);
+      const { parcel, missing } = getParcel(product, variant);
       const reasons = rejectionReasons(product, variant, missing);
 
       if (reasons.length > 0 || !parcel) {
@@ -269,28 +245,66 @@ export function buildParcelExport(
       }
 
       const cents = priceCents(product, variant)!;
-      const ctx: RowContext = {
+      const price = (cents / 100).toFixed(2);
+      const stock = stockValue(variant)!;
+      const images = extractImages(product);
+
+      const mktCtx: MarketplaceRowContext = {
         product,
         variant,
         sku,
-        price: (cents / 100).toFixed(2),
-        stock: stockValue(variant)!,
+        price,
+        stock,
         parcel,
-        image: primaryImage(product),
+        images,
       };
 
-      const row: ParcelExportRow = {};
-      for (const column of template.columns) row[column.header] = column.value(ctx);
-      rows.push(row);
+      const keyed = buildMarketplaceKeyedRecord(format, mktCtx);
+      keyedRows.push(keyed);
+
+      const rawRow = format === "tiktok" ? mapTikTokRow(mktCtx) : mapShopeeRow(mktCtx);
+      rawRows.push(rawRow);
+
+      // Populate v2 Seller Centre headers plus canonical v1 field aliases so
+      // structured consumers/inspectors can read either without fragility.
+      const rowObj: ParcelExportRow = {};
+      colDefs.forEach((cd, idx) => {
+        rowObj[cd.header] = rawRow[idx] ?? "";
+      });
+      if (format === "tiktok") {
+        rowObj["Product Name"] = product.title;
+        rowObj["SKU"] = sku;
+        rowObj["Variant"] = variantLabel(variant);
+        rowObj["Price (MYR)"] = price;
+        rowObj["Stock"] = stock;
+        rowObj["Package Weight (kg)"] = gramsToKg(parcel.weight_g);
+        rowObj["Package Length (cm)"] = parcel.length_cm;
+        rowObj["Package Width (cm)"] = parcel.width_cm;
+        rowObj["Package Height (cm)"] = parcel.height_cm;
+        rowObj["Description"] = product.description ?? "";
+        rowObj["Main Image URL"] = images[0] ?? "";
+      } else {
+        rowObj["Parent SKU"] = (product.slug ?? product.id).toUpperCase();
+        rowObj["Variation"] = variantLabel(variant);
+        rowObj["Weight (kg)"] = gramsToKg(parcel.weight_g);
+        rowObj["Package Length (cm)"] = parcel.length_cm;
+        rowObj["Package Width (cm)"] = parcel.width_cm;
+        rowObj["Package Height (cm)"] = parcel.height_cm;
+        rowObj["Description"] = product.description ?? "";
+        rowObj["Image URL"] = images[0] ?? "";
+      }
+      rows.push(rowObj);
     }
   }
 
   return {
     format,
-    version: template.version,
-    templateStatus: "provisional",
-    columns: template.columns.map((c) => c.header),
+    version,
+    templateStatus,
+    columns,
     rows,
+    rawRows,
+    keyedRows,
     rejected,
     scope,
   };
