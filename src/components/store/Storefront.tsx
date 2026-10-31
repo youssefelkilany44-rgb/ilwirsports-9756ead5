@@ -43,6 +43,8 @@ export interface StorefrontProps {
   source: StorefrontSource;
   mode: StorefrontMode;
   versionId?: string | null;
+  initialCategory?: string;
+  initialQuery?: string;
 }
 
 // Forged-Ascension tier palette applied to each pillar for the trust strip.
@@ -84,7 +86,7 @@ const PILLARS = [
   },
 ] as const;
 
-export function Storefront({ source, mode }: StorefrontProps) {
+export function Storefront({ source, mode, initialCategory, initialQuery }: StorefrontProps) {
   const { t } = useI18n();
   const { user } = useAuth();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
@@ -115,14 +117,25 @@ export function Storefront({ source, mode }: StorefrontProps) {
     p.product_kind === "power_up" || !!(p.metadata as Record<string, unknown> | null)?.power_up;
   const powerUps = useMemo(() => products.filter(isPowerUp), [products]);
   const physical = useMemo(() => products.filter((p) => !isPowerUp(p)), [products]);
+
   const matchesStoreFilter = (p: StorefrontProduct, cat: string) => {
     if (cat === "all") return true;
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
+    const kind = (p.product_kind ?? meta.product_kind) as string | undefined;
     if (cat === "physical_gear") {
-      return !isPowerUp(p) && p.product_kind !== "digital_download" && p.fulfillment_type !== "digital";
+      return (
+        kind === "physical" ||
+        (!isPowerUp(p) && kind !== "digital_download" && kind !== "external_link" && p.fulfillment_type !== "digital")
+      );
     }
     if (cat === "digital_drills") {
-      return isPowerUp(p) || p.product_kind === "digital_download" || p.billing_model === "digital_download";
+      return (
+        kind === "digital_download" ||
+        kind === "external_link" ||
+        isPowerUp(p) ||
+        p.fulfillment_type === "digital" ||
+        p.billing_model === "digital_download"
+      );
     }
     if (cat === "community_free") {
       return p.billing_model === "free" || p.price_cents === 0;
@@ -130,6 +143,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
     if (cat === "member_exclusive") {
       const tier = String(meta.tier_restriction ?? meta.member_tier ?? "").toLowerCase();
       return (
+        (Boolean(meta.tier_restriction) && meta.tier_restriction !== "none") ||
         meta.member_only === true ||
         meta.members_only === true ||
         Number(meta.unlock_level ?? 0) > 0 ||
@@ -138,15 +152,71 @@ export function Storefront({ source, mode }: StorefrontProps) {
     }
     return matchesCategory(p, cat);
   };
-  // Category chips + search were cosmetic (no handlers). Wire them: category
-  // matches metadata.category (foundation for new products); search matches
-  // title/description. When either is active we show one Results grid.
-  const [activeCat, setActiveCat] = useState("all");
-  const [query, setQuery] = useState("");
-  const filtering = activeCat !== "all" || query.trim().length > 0;
+
+  const initialUrlC =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("c") || "all"
+      : "all";
+  const initialUrlQ =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("q") || ""
+      : "";
+
+  const [activeCat, setActiveCat] = useState(initialCategory || initialUrlC);
+  const [rawQuery, setRawQuery] = useState(initialQuery || initialUrlQ);
+  const [debouncedQuery, setDebouncedQuery] = useState(rawQuery);
+
+  // 250 ms debounced search on title
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(rawQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [rawQuery]);
+
+  // Back button popstate listener
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPop = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const c = sp.get("c") || "all";
+      const q = sp.get("q") || "";
+      setActiveCat(c);
+      setRawQuery(q);
+      setDebouncedQuery(q);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Sync active filters to URL search params (?c=&q=)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const currC = url.searchParams.get("c") || "all";
+    const currQ = url.searchParams.get("q") || "";
+    let changed = false;
+    if (activeCat !== currC) {
+      if (activeCat === "all") url.searchParams.delete("c");
+      else url.searchParams.set("c", activeCat);
+      changed = true;
+    }
+    const cleanQ = debouncedQuery.trim();
+    if (cleanQ !== currQ) {
+      if (!cleanQ) url.searchParams.delete("q");
+      else url.searchParams.set("q", cleanQ);
+      changed = true;
+    }
+    if (changed) {
+      window.history.pushState({}, "", url.pathname + url.search);
+    }
+  }, [activeCat, debouncedQuery]);
+
+  const filtering = activeCat !== "all" || debouncedQuery.trim().length > 0;
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return physical.filter((p) => {
+    const q = debouncedQuery.trim().toLowerCase();
+    const sourceList = activeCat === "digital_drills" ? products : physical;
+    return sourceList.filter((p) => {
       const catOk = matchesStoreFilter(p, activeCat);
       const qOk =
         !q ||
@@ -154,7 +224,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
         String(p.description ?? "").toLowerCase().includes(q);
       return catOk && qOk;
     });
-  }, [products, activeCat, query]);
+  }, [products, physical, activeCat, debouncedQuery]);
   const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
   const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
   // How many products the visitor can actually buy right now (same preorder/
@@ -366,8 +436,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
         <div className="mt-3 flex min-h-[48px] items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-1 backdrop-blur-md">
           <Search className="h-4 w-4 shrink-0 text-mist" />
           <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={rawQuery}
+            onChange={(e) => setRawQuery(e.target.value)}
             placeholder={t("store.search")}
             aria-label={t("store.search")}
             type="search"
@@ -375,7 +445,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
           />
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1 snap-x scroll-smooth">
           {[
             { id: "all", key: "store.category.all" },
             { id: "physical_gear", key: "store.category.physicalGear" },
@@ -392,8 +462,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
                 aria-pressed={active}
                 className={
                   active
-                    ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
-                    : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl"
+                    ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm snap-start"
+                    : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl snap-start"
                 }
               >
                 {t(key)}
@@ -458,12 +528,23 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </div>
       ) : filtering ? (
         filtered.length === 0 ? (
-          <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-5 text-center text-sm text-mist">
-            <p className="font-semibold text-pearl">{t("store.filteredEmptyTitle")}</p>
-            <p className="mt-1 text-xs">{t("store.filteredEmptyBody")}</p>
+          <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-6 text-center text-sm text-mist">
+            <p className="font-semibold text-pearl">Nothing here yet — explore All gear</p>
+            <p className="mt-1 text-xs">Try adjusting your filters or search terms.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCat("all");
+                setRawQuery("");
+                setDebouncedQuery("");
+              }}
+              className="mt-4 min-h-[44px] rounded-full bg-gradient-gold px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx shadow-[var(--glow-emerald-sm)]"
+            >
+              Explore All Gear
+            </button>
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
+          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />
@@ -927,7 +1008,7 @@ function StorefrontSkeleton() {
       aria-label={t("store.loadingProducts")}
       className="mt-3 px-5 motion-reduce:animate-none"
     >
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
