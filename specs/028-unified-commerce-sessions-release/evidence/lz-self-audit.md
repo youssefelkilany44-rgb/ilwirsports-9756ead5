@@ -1,9 +1,10 @@
 # Spec 028 — LZ self-audit (T099 / T111 / T117)
 
 Written by the Phase B coordinator (CodeBuddy, DeepSeek-V4.1-Flash) on 2026-11-01 MYT.
-Everything below was read out of the converged worktree, not copied from a lane report.
-Where a claim could only be made by a lane, it is marked `LANE-REPORTED` and is **not**
-counted as LZ-verified.
+The gate output, file paths, symbol names, call sites and registry counts below were read out of
+the converged worktree, not copied from a lane report. Rows that rest on a lane's own evidence are
+marked `LANE-REPORTED` or covered by the depth note at the top of §2; they are **not** counted as
+LZ-verified. No row anywhere in this file is a runtime pass.
 
 | Field | Value |
 |---|---|
