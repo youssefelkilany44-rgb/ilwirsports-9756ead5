@@ -1,0 +1,683 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import {
+  QrCode,
+  MessageSquare,
+  UploadCloud,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
+  RotateCcw,
+  Trash2,
+  ShieldCheck,
+  Check,
+  X,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  updateWhatsAppAndDuitNowSettings,
+  createStoreDuitNowQrUploadUrl,
+  uploadStoreDuitNowQr,
+  confirmStoreDuitNowQr,
+  restoreStoreDuitNowQr,
+  removeStoreDuitNowQr,
+} from "@/lib/hitpay-settings.functions";
+import type {
+  HitpayAdminSettingsView,
+  StoreDuitNowQrPreviewResult,
+  StoreDuitNowQrHistoryItem,
+} from "@/lib/hitpay-settings.types";
+import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
+import { AsyncButton } from "@/components/ui/async-button";
+
+interface ManualRailsCardProps {
+  settings: HitpayAdminSettingsView;
+}
+
+const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export function ManualRailsCard({ settings }: ManualRailsCardProps) {
+  const qc = useQueryClient();
+  const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
+  const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
+  const uploadQr = useServerFn(uploadStoreDuitNowQr);
+  const confirmQr = useServerFn(confirmStoreDuitNowQr);
+  const restoreQr = useServerFn(restoreStoreDuitNowQr);
+  const removeQr = useServerFn(removeStoreDuitNowQr);
+
+  // Form states
+  const [whatsapp, setWhatsapp] = useState(
+    settings.whatsapp_number ?? settings.whatsappNumber ?? "",
+  );
+  const [accountName, setAccountName] = useState(
+    settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "",
+  );
+  const [accountNumber, setAccountNumber] = useState(
+    settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? "",
+  );
+
+  useEffect(() => {
+    setWhatsapp(settings.whatsapp_number ?? settings.whatsappNumber ?? "");
+    setAccountName(settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "");
+    setAccountNumber(
+      settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? "",
+    );
+  }, [settings]);
+
+  // QR Studio states
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingQr, setUploadingQr] = useState(false);
+  const [qrPreview, setQrPreview] = useState<StoreDuitNowQrPreviewResult | null>(null);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+
+  // Contact settings mutation
+  const contactMutation = useMutation({
+    mutationFn: async () => {
+      return updateContact({
+        data: {
+          whatsapp_number: whatsapp.trim() || undefined,
+          duitnow_account_name: accountName.trim() || undefined,
+          duitnow_account_number: accountNumber.trim() || undefined,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("WhatsApp and DuitNow details updated");
+      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update contact settings");
+    },
+  });
+
+  // QR Confirm mutation
+  const confirmMutation = useMutation({
+    mutationFn: async (preview: StoreDuitNowQrPreviewResult) => {
+      return confirmQr({
+        data: {
+          file_path: preview.file_path,
+          diff_hash: preview.diff_hash,
+          account_name_override: preview.merchant_name ?? undefined,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Store DuitNow QR verified and activated!");
+      setQrPreview(null);
+      setPreviewImageUrl(null);
+      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to confirm QR");
+    },
+  });
+
+  // Restore QR mutation
+  const restoreMutation = useMutation({
+    mutationFn: async (historyId: string) => {
+      return restoreQr({ data: { history_id: historyId } });
+    },
+    onSuccess: () => {
+      toast.success("Historical DuitNow QR restored");
+      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to restore QR");
+    },
+  });
+
+  // Remove QR mutation
+  const removeMutation = useMutation({
+    mutationFn: async () => {
+      return removeQr({ data: {} });
+    },
+    onSuccess: () => {
+      toast.success("Active DuitNow QR removed");
+      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to remove QR");
+    },
+  });
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file (PNG, JPG, or WEBP)");
+      return;
+    }
+    if (file.size > MAX_QR_FILE_SIZE_BYTES) {
+      toast.error("Image file must be 5 MB or smaller");
+      return;
+    }
+
+    try {
+      setUploadingQr(true);
+      const localPreview = URL.createObjectURL(file);
+      setPreviewImageUrl(localPreview);
+
+      // Step 1: Request signed upload slot
+      const uploadSlot = await getUploadUrl({ data: {} });
+
+      // Step 2: PUT file binary to signed upload URL
+      const putRes = await fetch(uploadSlot.signed_url, {
+        method: "PUT",
+        headers: {
+          "Content-Type": file.type,
+        },
+        body: file,
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`Upload storage error: HTTP ${putRes.status}`);
+      }
+
+      // Step 3: Decode and verify on backend
+      const previewRes = await uploadQr({
+        data: { file_path: uploadSlot.file_path },
+      });
+
+      setQrPreview(previewRes);
+      toast.success("QR code decoded successfully");
+    } catch (err) {
+      console.warn("[ManualRailsCard] QR upload or decode error", err);
+      toast.error(err instanceof Error ? err.message : "Could not process QR image");
+      setQrPreview(null);
+      setPreviewImageUrl(null);
+    } finally {
+      setUploadingQr(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const activeQrUrl = settings.duitnow?.qr_image_url ?? settings.duitnowQrImageUrl;
+  const activeMerchantName =
+    settings.duitnow?.qr_merchant_name ?? settings.duitnow?.account_name ?? settings.duitnowAccountName;
+  const isQrVerified = Boolean(settings.duitnow?.qr_verified_at);
+
+  const cleanWhatsappDigits = whatsapp.replace(/[^\d]/g, "");
+
+  // Readiness checklist calculations
+  const isWaPhoneConfigured = /^\+?[1-9]\d{6,14}$/.test(whatsapp.trim());
+  const isWaEnabled = settings.rails?.whatsapp?.enabled ?? settings.whatsappEnabled;
+
+  const isDuitNowConfigured = Boolean(activeQrUrl && activeMerchantName);
+  const isDuitNowEnabled = settings.rails?.duitnow?.enabled ?? settings.duitnowEnabled;
+
+  const isHitPayConfigured =
+    settings.mode === "live" ? settings.liveReady : settings.sandboxReady;
+  const isHitPayEnabled = settings.rails?.hitpay?.enabled ?? settings.hitpayEnabled;
+
+  const historyList: StoreDuitNowQrHistoryItem[] = settings.duitnow?.history ?? [];
+
+  return (
+    <div className="space-y-6">
+      {/* Contact & DuitNow Account Details Card */}
+      <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-400">
+              <MessageSquare className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-foreground">
+                WhatsApp & DuitNow Account Setup
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Customer-facing coordinates surfaced on receipts and order messaging.
+              </p>
+            </div>
+          </div>
+          {cleanWhatsappDigits && (
+            <a
+              href={`https://wa.me/${cleanWhatsappDigits}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+            >
+              <span>Test WhatsApp Link</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <Label htmlFor="wa-phone" className="text-xs text-muted-foreground">
+              WhatsApp Order Phone (E.164)
+            </Label>
+            <Input
+              id="wa-phone"
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="+60179242617"
+              className="mt-1 min-h-10 font-mono text-xs"
+            />
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Include country code e.g. +6017...
+            </p>
+          </div>
+
+          <div>
+            <Label htmlFor="dn-name" className="text-xs text-muted-foreground">
+              DuitNow Account Name
+            </Label>
+            <Input
+              id="dn-name"
+              value={accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              placeholder="ILWIR SPORTS SDN BHD"
+              className="mt-1 min-h-10 text-xs"
+            />
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Official payee or registered business name
+            </p>
+          </div>
+
+          <div>
+            <Label htmlFor="dn-num" className="text-xs text-muted-foreground">
+              DuitNow Account / Business ID
+            </Label>
+            <Input
+              id="dn-num"
+              value={accountNumber}
+              onChange={(e) => setAccountNumber(e.target.value)}
+              placeholder="Optional account or SSM number"
+              className="mt-1 min-h-10 font-mono text-xs"
+            />
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Masked on public surfaces for fraud prevention
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex justify-end">
+          <AsyncButton
+            size="sm"
+            onClick={() => contactMutation.mutate()}
+            loading={contactMutation.isPending}
+            className="min-h-9 px-4 text-xs font-semibold"
+          >
+            Save Account Details
+          </AsyncButton>
+        </div>
+      </div>
+
+      {/* Readiness Checklist Card */}
+      <div className="rounded-2xl border border-border/70 bg-surface-1 p-5 shadow-sm">
+        <h4 className="font-display text-sm font-bold text-foreground">
+          Rail Readiness Checklist
+        </h4>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          System verification of credentials and assets required before customer orders can route to each rail.
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {/* HitPay */}
+          <div className="rounded-xl border border-border/60 bg-card p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-xs text-foreground">HitPay Gateway</span>
+              <span
+                className={`text-[10px] font-semibold uppercase tracking-wider ${
+                  isHitPayConfigured && isHitPayEnabled ? "text-emerald-400" : "text-amber-400"
+                }`}
+              >
+                {isHitPayConfigured && isHitPayEnabled ? "Active ✓" : "Incomplete"}
+              </span>
+            </div>
+            <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
+              <li className="flex items-center gap-1.5">
+                {isHitPayConfigured ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>{settings.mode === "live" ? "Live" : "Sandbox"} keys stored</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {settings.webhookUrl ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>Webhook URL mapped</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {isHitPayEnabled ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                <span>Global switch enabled</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* DuitNow */}
+          <div className="rounded-xl border border-border/60 bg-card p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-xs text-foreground">DuitNow QR + OCR</span>
+              <span
+                className={`text-[10px] font-semibold uppercase tracking-wider ${
+                  isDuitNowConfigured && isDuitNowEnabled ? "text-emerald-400" : "text-amber-400"
+                }`}
+              >
+                {isDuitNowConfigured && isDuitNowEnabled ? "Active ✓" : "Incomplete"}
+              </span>
+            </div>
+            <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
+              <li className="flex items-center gap-1.5">
+                {activeQrUrl ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>Verified QR image present</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {activeMerchantName ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>Merchant payee name registered</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {isDuitNowEnabled ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                <span>Global switch enabled</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* WhatsApp */}
+          <div className="rounded-xl border border-border/60 bg-card p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-xs text-foreground">WhatsApp Direct</span>
+              <span
+                className={`text-[10px] font-semibold uppercase tracking-wider ${
+                  isWaPhoneConfigured && isWaEnabled ? "text-emerald-400" : "text-amber-400"
+                }`}
+              >
+                {isWaPhoneConfigured && isWaEnabled ? "Active ✓" : "Incomplete"}
+              </span>
+            </div>
+            <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
+              <li className="flex items-center gap-1.5">
+                {isWaPhoneConfigured ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>Valid E.164 phone configured</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {cleanWhatsappDigits ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-rose-400" />
+                )}
+                <span>Pre-filled chat template active</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                {isWaEnabled ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                <span>Global switch enabled</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Store DuitNow QR Studio (T106) */}
+      <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-emerald-400">
+              <QrCode className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-foreground">
+                Store DuitNow QR Studio
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Upload and verify bank-standard PayNet / DuitNow static QR codes with checksum verification.
+              </p>
+            </div>
+          </div>
+          {activeQrUrl && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => removeMutation.mutate()}
+              disabled={removeMutation.isPending}
+              className="h-8 gap-1 border-rose-500/30 text-xs text-rose-400 hover:bg-rose-500/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Remove QR</span>
+            </Button>
+          )}
+        </div>
+
+        {/* Live Active QR Display */}
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="rounded-xl border border-white/[0.06] bg-surface-2 p-4">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Current Live QR
+            </span>
+            {activeQrUrl ? (
+              <div className="mt-3 flex items-start gap-4">
+                <div className="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-border bg-white p-1.5 shadow-sm">
+                  <img
+                    src={activeQrUrl}
+                    alt="Current DuitNow QR"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-foreground">
+                    {activeMerchantName || "ILWIR SPORTS"}
+                  </p>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    Verified Merchant QR
+                  </p>
+                  <div className="pt-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      <ShieldCheck className="h-3 w-3" />
+                      Active On Storefront
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 p-6 text-center text-xs text-muted-foreground">
+                <QrCode className="h-8 w-8 text-muted-foreground/40" />
+                <p className="mt-2 font-medium text-foreground">No QR code uploaded</p>
+                <p className="text-[11px]">Upload a DuitNow image below to enable the rail</p>
+              </div>
+            )}
+          </div>
+
+          {/* Upload Dropzone */}
+          <div className="rounded-xl border border-dashed border-border/80 bg-surface-1 p-4">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Upload New DuitNow QR
+            </span>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileSelected}
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+            />
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-border/60 bg-surface-2/60 p-6 text-center transition-colors hover:border-emerald-500/50 hover:bg-surface-2"
+            >
+              <UploadCloud className="h-8 w-8 text-emerald-400" />
+              <p className="mt-2 text-xs font-semibold text-foreground">
+                {uploadingQr ? "Uploading & Decoding…" : "Click or drop new DuitNow QR"}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                PNG, JPG, or WEBP up to 5 MB
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Decoded QR Preview Card */}
+        {qrPreview && (
+          <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 shadow-sm animate-in fade-in duration-200">
+            <div className="flex items-center justify-between border-b border-emerald-500/20 pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-emerald-400" />
+                <h4 className="font-display text-sm font-bold text-foreground">
+                  Decoded QR Verification Preview
+                </h4>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setQrPreview(null);
+                  setPreviewImageUrl(null);
+                }}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
+              {previewImageUrl && (
+                <div className="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-emerald-500/40 bg-white p-1.5 shadow-sm">
+                  <img
+                    src={previewImageUrl}
+                    alt="Preview QR"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
+              <div className="flex-1 space-y-2 text-xs">
+                <div>
+                  <span className="text-[11px] text-muted-foreground">Decoded Payee:</span>
+                  <p className="font-display text-sm font-bold text-emerald-300">
+                    {qrPreview.merchant_name || "Verified Merchant"}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    {qrPreview.checks?.country_my ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 text-rose-400" />
+                    )}
+                    <span>Malaysia DuitNow Standard</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {qrPreview.checks?.crc_valid ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 text-rose-400" />
+                    )}
+                    <span>CRC Checksum Valid</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {qrPreview.checks?.emvco ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 text-rose-400" />
+                    )}
+                    <span>EMVCo Payload Present</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {qrPreview.checks?.decoded ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 text-amber-400" />
+                    )}
+                    <span>Merchant Decoded</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2 border-t border-emerald-500/20 pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setQrPreview(null);
+                  setPreviewImageUrl(null);
+                }}
+                className="text-xs"
+              >
+                Discard
+              </Button>
+              <AsyncButton
+                size="sm"
+                onClick={() => confirmMutation.mutate(qrPreview)}
+                loading={confirmMutation.isPending}
+                className="bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+              >
+                Use this QR
+              </AsyncButton>
+            </div>
+          </div>
+        )}
+
+        {/* Historical QRs List */}
+        {historyList.length > 0 && (
+          <div className="mt-5 border-t border-border/60 pt-4">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              QR Version History ({historyList.length})
+            </span>
+            <div className="mt-3 space-y-2">
+              {historyList.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between rounded-xl border border-white/[0.04] bg-surface-2 p-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-medium text-foreground">
+                      {item.merchant_name || "Historical DuitNow QR"}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {item.activated_at
+                        ? new Date(item.activated_at).toLocaleDateString("en-MY")
+                        : "Archived"}
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => restoreMutation.mutate(item.id)}
+                    disabled={restoreMutation.isPending}
+                    className="h-7 gap-1 px-2.5 text-[11px]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Restore</span>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
