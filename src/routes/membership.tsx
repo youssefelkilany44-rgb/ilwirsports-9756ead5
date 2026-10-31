@@ -14,14 +14,12 @@ import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
 import { startTrial } from "@/lib/referral.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
-import { Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
+import { Crown, Zap, Award, Check, ChevronRight, ShieldCheck, Heart } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
-import {
-  startMembershipCheckout,
-  submitMembershipDuitnowReceipt,
-} from "@/lib/membership-billing.functions";
+import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
+import { startMembershipCheckout } from "@/lib/membership-billing.functions";
 import {
   MEMBERSHIP_PRICING,
   TIER_LABEL,
@@ -221,6 +219,7 @@ function MembershipPage() {
 function MembershipLanding() {
   const { t } = useI18n();
   const flag = useFeatureFlag("memberships");
+  const paymentMethods = useRealtimePaymentMethods("memberships");
   const { tier: currentTier, isResolved, isError } = useMembership();
   const membershipKnown = isResolved && currentTier !== null;
   const [cycle, setCycle] = useState<Cycle>("monthly");
@@ -233,7 +232,6 @@ function MembershipLanding() {
   // live subscription — it must be confirmed first.
   const [confirmDowngrade, setConfirmDowngrade] = useState<PaidTier | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
-  const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
   const navigate = useNavigate();
   const trialFn = useServerFn(startTrial);
@@ -359,24 +357,9 @@ function MembershipLanding() {
     }
   }
 
-  async function duitnow(tier: PaidTier) {
-    if (!user) {
-      navigate({
-        to: "/login" as any,
-        search: { redirect: `/membership#tier-${tier}` } as any,
-      });
-      return;
-    }
-    setBusy(`duitnow-${tier}`);
-    try {
-      await duitnowFn({ data: { tier, cycle: "yearly" } });
-      toast.success("Receipt submitted — staff will review shortly.");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't submit receipt");
-    } finally {
-      setBusy(null);
-    }
-  }
+  // Memberships are HitPay-only (owner rule A2). If the rail is off or not
+  // ready, say so instead of starting a checkout that cannot succeed.
+  const hitpayAvailable = railAllowed(paymentMethods, "memberships", "hitpay");
 
   if (!flag.enabled) {
     return (
@@ -726,25 +709,25 @@ function MembershipLanding() {
 
                     <Button
                       onClick={() => (isLower ? setConfirmDowngrade(tier) : subscribe(tier))}
-                      disabled={isCurrent || !!busy}
+                      disabled={isCurrent || !!busy || !hitpayAvailable}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",
                         tier === "elite" &&
                           "bg-gradient-to-r from-amber-300 to-amber-500 text-black hover:opacity-90",
                       )}
                     >
-                      {busy === `${tier}-${cycle}` ? "Redirecting…" : ctaLabel}
+                      {!hitpayAvailable
+                        ? "Checkout is paused"
+                        : busy === `${tier}-${cycle}`
+                          ? "Redirecting…"
+                          : ctaLabel}
                     </Button>
 
-                    {cycle === "yearly" && !isCurrent && (
-                      <button
-                        onClick={() => duitnow(tier)}
-                        disabled={!!busy}
-                        className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 py-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-                      >
-                        <Banknote className="h-3.5 w-3.5" />
-                        {busy === `duitnow-${tier}` ? "Submitting…" : "Pay yearly via DuitNow"}
-                      </button>
+                    {!isCurrent && (
+                      <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{hitpayAvailable ? "Secure checkout by HitPay" : "Payments are paused — try again shortly"}</span>
+                      </div>
                     )}
                   </div>
                 </TiltCard>
