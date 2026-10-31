@@ -600,28 +600,29 @@ function ArenaInner({
   const [flashUntil, setFlashUntil] = useState(0);
   const flashing = flashUntil > now;
 
-  // Wake Lock
+  // Wake Lock with safe acquire & cleanup on unmount (T067)
   useEffect(() => {
     let lock: any = null;
-    let cancelled = false;
+    let released = false;
     async function acquire() {
       try {
-        // @ts-ignore experimental
-        if (state?.status === "running" && navigator.wakeLock?.request) {
-          // @ts-ignore
-          lock = await navigator.wakeLock.request("screen");
+        if (typeof navigator !== "undefined" && "wakeLock" in navigator && (navigator as any).wakeLock?.request) {
+          lock = await (navigator as any).wakeLock.request("screen");
+          if (released && lock) {
+            await lock.release?.().catch(() => {});
+          }
         }
       } catch {
-        /* unsupported */
+        /* unsupported or denied */
       }
     }
     acquire();
     return () => {
-      cancelled = true;
+      released = true;
       try {
         lock?.release?.();
       } catch {
-        /* */
+        /* cleanup */
       }
     };
   }, [state?.status]);
@@ -2050,7 +2051,7 @@ function ArenaInner({
               side-by-side scores via fluid clamp() — never clips. */}
           <main
             aria-label="Live arena — timer, scores and controls"
-            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center [@media(min-aspect-ratio:5/4)]:[column-gap:clamp(16px,3vw,64px)]"
+            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center [@media(min-aspect-ratio:5/4)]:[column-gap:clamp(16px,3vw,64px)] [@media(orientation:landscape)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(orientation:landscape)]:grid-rows-[1fr_auto] [@media(orientation:landscape)]:grid-flow-col [@media(orientation:landscape)]:items-center [@media(orientation:landscape)]:[column-gap:clamp(16px,3vw,64px)]"
             style={{
               paddingLeft: "max(env(safe-area-inset-left), 0px)",
               paddingRight: "max(env(safe-area-inset-right), 0px)",
@@ -2073,7 +2074,7 @@ function ArenaInner({
               aria-atomic="true"
               aria-live="off"
               aria-label={`Game clock ${Math.floor(Math.max(0, remaining) / 60)} minutes ${Math.max(0, remaining) % 60} seconds remaining`}
-              className="relative flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2"
+              className="relative flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(orientation:landscape)]:col-start-2 [@media(orientation:landscape)]:row-span-2"
               style={{
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
@@ -2186,7 +2187,7 @@ function ArenaInner({
             <div
               role="group"
               aria-label="Team scores"
-              className="grid w-full grid-cols-2 gap-2 sm:gap-5 xl:gap-8 [@media(max-width:360px)]:gap-1.5 [@media(min-aspect-ratio:5/4)]:contents"
+              className="grid w-full grid-cols-2 gap-2 sm:gap-5 xl:gap-8 [@media(max-width:360px)]:gap-1.5 [@media(min-aspect-ratio:5/4)]:contents [@media(orientation:landscape)]:contents"
             >
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
@@ -2215,7 +2216,7 @@ function ArenaInner({
                     key={side}
                     role="group"
                     aria-label={`${label ?? (side === "left" ? "Team A" : "Team B")} scoreboard and controls`}
-                    className={`relative overflow-hidden rounded-3xl border p-2.5 sm:p-5 xl:p-7 flex flex-col transition-shadow duration-500 [@media(max-width:360px)]:p-2 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    className={`relative overflow-hidden rounded-3xl border p-2.5 sm:p-5 xl:p-7 flex flex-col transition-shadow duration-500 [@media(max-width:360px)]:p-2 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center [@media(orientation:landscape)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(orientation:landscape)]:row-start-1 [@media(orientation:landscape)]:row-span-2 [@media(orientation:landscape)]:justify-center`}
                     style={{
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
@@ -2516,6 +2517,8 @@ function ArenaInner({
                 onResume={handleControl(() => resumeM.mutate())}
                 onReset={handleControl(() => resetM.mutate())}
                 onEnd={(w) => handleControl(() => endM.mutate(w))()}
+                onAddGoal={handleControl(() => bumpScore("left", 1))}
+                onUndoGoal={handleControl(() => bumpScore("left", -1))}
                 accent={themeTokens.accent}
               />
             </>
@@ -2975,6 +2978,8 @@ function ControlBar({
   onResume,
   onReset,
   onEnd,
+  onAddGoal,
+  onUndoGoal,
   accent,
 }: {
   status: string;
@@ -2983,6 +2988,8 @@ function ControlBar({
   onResume: () => void;
   onReset: () => void;
   onEnd: (w: "left" | "right" | "draw") => void;
+  onAddGoal?: () => void;
+  onUndoGoal?: () => void;
   accent: string;
 }) {
   const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
@@ -3025,10 +3032,27 @@ function ControlBar({
   }
   return (
     <footer
-      className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3"
+      className="relative z-10 flex min-h-[56px] flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3"
+      style={{
+        paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)",
+        paddingLeft: "max(env(safe-area-inset-left, 0px), 12px)",
+        paddingRight: "max(env(safe-area-inset-right, 0px), 12px)",
+      }}
       role="toolbar"
       aria-label="Arena clock and score controls"
     >
+      {/* 56px quick control buttons [+1 Goal] [Pause] [-1] (T067) */}
+      {onAddGoal && (
+        <button
+          type="button"
+          onClick={onAddGoal}
+          className="min-h-[56px] min-w-[56px] rounded-full border border-emerald-core/40 bg-emerald-core/20 px-4 font-display text-sm font-bold uppercase tracking-[0.16em] text-emerald-glow transition hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          aria-label="+1 Goal"
+        >
+          +1 Goal
+        </button>
+      )}
+
       {status === "idle" || status === "ended" ? (
         <button
           onClick={onStart}
@@ -3054,6 +3078,17 @@ function ControlBar({
           aria-label="Resume clock"
         >
           Resume
+        </button>
+      )}
+
+      {onUndoGoal && (
+        <button
+          type="button"
+          onClick={onUndoGoal}
+          className="min-h-[56px] min-w-[56px] rounded-full border border-white/20 bg-white/[0.04] px-4 font-display text-sm font-bold uppercase tracking-[0.16em] text-white/80 transition hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="-1 Goal"
+        >
+          -1
         </button>
       )}
       <button
