@@ -2,61 +2,263 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 
+const TOOL_NAME = "admin_get_store_analytics";
+
+const rawInputShape = {
+  time_range: z.enum(["24h", "7d", "30d", "all"]).default("7d"),
+};
+
+function calcDeltaPct(curr: number, prev: number | null): number | null {
+  if (prev === null) return null;
+  if (prev === 0) return curr > 0 ? 100 : 0;
+  return Math.round(((curr - prev) / prev) * 1000) / 10;
+}
+
 export default defineTool({
-  name: "admin_get_store_analytics",
-  title: "Admin: store analytics",
+  name: TOOL_NAME,
+  title: "Admin: store analytics (read-only live SQL)",
   description:
-    "Admin only. Returns live gross revenue, paid order count, AOV, top products and abandoned checkouts for 24h/7d/30d/all. Uses real orders and analytics_events; no estimates.",
-  inputSchema: {
-    time_range: z.enum(["24h", "7d", "30d", "all"]).default("7d"),
-  },
+    "Admin only. Computes live SQL analytics metrics matching getStoreAnalytics: GMV, net GMV (subtracting refunds), AOV, UPT from order_items, previous-period deltas, funnel counts from analytics_events, top 10 products, low stock <= 3, and guest-to-registered count for 24h/7d/30d/all. Strictly read-only; no confirm_token required.",
+  inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async (input, ctx) => {
+  handler: async (input: unknown, ctx) => {
+    const strictValidator = z.object(rawInputShape).strict();
+    const parsed = strictValidator.safeParse(input);
+    if (!parsed.success) {
+      return errorResult(
+        `Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")} — check parameters`,
+        "invalid_input",
+      );
+    }
+    const val = parsed.data;
+
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
+
     const sb = supabaseServiceRole();
-    const since =
-      input.time_range === "all"
-        ? null
-        : new Date(Date.now() - (input.time_range === "24h" ? 1 : input.time_range === "7d" ? 7 : 30) * 86400_000).toISOString();
+    const now = new Date();
+    let currentSince: Date;
+    let prevSince: Date | null = null;
+    let prevUntil: Date | null = null;
+
+    if (val.time_range === "24h") {
+      currentSince = new Date(now.getTime() - 24 * 3600_000);
+      prevSince = new Date(now.getTime() - 48 * 3600_000);
+      prevUntil = currentSince;
+    } else if (val.time_range === "7d") {
+      currentSince = new Date(now.getTime() - 7 * 86400_000);
+      prevSince = new Date(now.getTime() - 14 * 86400_000);
+      prevUntil = currentSince;
+    } else if (val.time_range === "30d") {
+      currentSince = new Date(now.getTime() - 30 * 86400_000);
+      prevSince = new Date(now.getTime() - 60 * 86400_000);
+      prevUntil = currentSince;
+    } else {
+      currentSince = new Date(0);
+      prevSince = null;
+      prevUntil = null;
+    }
+
+    const querySince = prevSince ? prevSince.toISOString() : currentSince.toISOString();
+
+    // 1. Query live orders
     let orderQuery = sb
       .from("orders")
-      .select("id, status, total_cents, payment_mode, created_at")
-      .eq("status", "paid");
-    if (since) orderQuery = orderQuery.gte("created_at", since);
-    const { data: orders, error } = await orderQuery.limit(10000);
-    if (error) return errorResult(`Could not read paid orders: ${error.message}`, "analytics_read_failed");
-    const paid = (orders ?? []).filter((o: any) => o.payment_mode !== "free");
-    const revenue = paid.reduce((n: number, o: any) => n + (o.total_cents ?? 0), 0);
-    const ids = paid.map((o: any) => o.id).filter(Boolean);
-    const { data: items } = ids.length
-      ? await sb.from("order_items").select("product_title, quantity, unit_price_cents").in("order_id", ids).limit(20000)
-      : { data: [] as any[] };
-    const top = new Map<string, { units: number; revenue_cents: number }>();
-    for (const it of items ?? []) {
+      .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
+      .or("payment_mode.is.null,payment_mode.neq.sandbox");
+
+    if (val.time_range !== "all") {
+      orderQuery = orderQuery.gte("created_at", querySince);
+    }
+
+    const { data: rawOrders, error: orderError } = await orderQuery.limit(10000);
+    if (orderError) {
+      return errorResult(
+        `Could not read orders: ${orderError.message} — retry once`,
+        "analytics_read_failed",
+      );
+    }
+
+    const allOrders = (rawOrders ?? []) as any[];
+    const currentOrders = allOrders.filter((o: any) => new Date(o.created_at) >= currentSince);
+    const prevOrders =
+      prevSince && prevUntil
+        ? allOrders.filter(
+            (o: any) => new Date(o.created_at) >= prevSince! && new Date(o.created_at) < prevUntil!,
+          )
+        : [];
+
+    const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
+    const isQualified = (o: any) => QUALIFIED_STATUSES.has(o.status) && o.payment_mode !== "free";
+    const isRefunded = (o: any) => o.status === "refunded";
+
+    const currentRevenueOrders = currentOrders.filter(isQualified);
+    const prevRevenueOrders = prevOrders.filter(isQualified);
+
+    const currentGmv = currentRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+    const prevGmv = prevRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+
+    const currentRefundCents = currentOrders
+      .filter(isRefunded)
+      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+    const prevRefundCents = prevOrders
+      .filter(isRefunded)
+      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+
+    const currentNetGmv = Math.max(0, currentGmv - currentRefundCents);
+    const prevNetGmv = Math.max(0, prevGmv - prevRefundCents);
+
+    const currentAov = currentRevenueOrders.length
+      ? Math.round(currentGmv / currentRevenueOrders.length)
+      : 0;
+    const prevAov = prevRevenueOrders.length ? Math.round(prevGmv / prevRevenueOrders.length) : 0;
+
+    // 2. Query order_items for UPT and Top Products
+    const currentPaidOrderIds = currentRevenueOrders.map((o: any) => o.id).filter(Boolean);
+    const prevPaidOrderIds = prevRevenueOrders.map((o: any) => o.id).filter(Boolean);
+    const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
+
+    const [paidItemsRes, lowStockRes] = await Promise.all([
+      allPaidOrderIds.length
+        ? sb
+            .from("order_items")
+            .select("order_id, product_title, quantity, unit_price_cents")
+            .in("order_id", allPaidOrderIds.slice(0, 5000))
+            .limit(20000)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      sb
+        .from("product_variants")
+        .select("sku, stock, products(title)")
+        .lte("stock", 3)
+        .order("stock", { ascending: true })
+        .limit(20),
+    ]);
+
+    const currentOrderIdsSet = new Set(currentPaidOrderIds);
+    const prevOrderIdsSet = new Set(prevPaidOrderIds);
+
+    const currentItems = (paidItemsRes.data ?? []).filter((it: any) =>
+      currentOrderIdsSet.has(it.order_id),
+    );
+    const prevItems = (paidItemsRes.data ?? []).filter((it: any) =>
+      prevOrderIdsSet.has(it.order_id),
+    );
+
+    const currentUnitsSold = currentItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+    const prevUnitsSold = prevItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+
+    const currentUpt = currentRevenueOrders.length
+      ? Math.round((currentUnitsSold / currentRevenueOrders.length) * 10) / 10
+      : 0;
+    const prevUpt = prevRevenueOrders.length
+      ? Math.round((prevUnitsSold / prevRevenueOrders.length) * 10) / 10
+      : 0;
+
+    const productTotals = new Map<string, { units: number; revenue_cents: number }>();
+    for (const it of currentItems) {
       const key = String((it as any).product_title ?? "Item");
-      const row = top.get(key) ?? { units: 0, revenue_cents: 0 };
+      const row = productTotals.get(key) ?? { units: 0, revenue_cents: 0 };
       row.units += (it as any).quantity ?? 0;
       row.revenue_cents += ((it as any).quantity ?? 0) * ((it as any).unit_price_cents ?? 0);
-      top.set(key, row);
+      productTotals.set(key, row);
     }
-    let abandonedQuery = sb
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["abandoned", "failed"]);
-    if (since) abandonedQuery = abandonedQuery.gte("created_at", since);
-    const { count: abandoned } = await abandonedQuery;
+    const topProducts = [...productTotals.entries()]
+      .map(([title, v]) => ({ title, ...v }))
+      .sort((a, b) => b.revenue_cents - a.revenue_cents)
+      .slice(0, 10);
+
+    // 3. Deltas
+    const deltas = {
+      gmv_pct: calcDeltaPct(currentGmv, prevSince ? prevGmv : null),
+      net_gmv_pct: calcDeltaPct(currentNetGmv, prevSince ? prevNetGmv : null),
+      orders_pct: calcDeltaPct(currentRevenueOrders.length, prevSince ? prevRevenueOrders.length : null),
+      aov_pct: calcDeltaPct(currentAov, prevSince ? prevAov : null),
+      upt_pct: calcDeltaPct(currentUpt, prevSince ? prevUpt : null),
+    };
+
+    // 4. Funnel counts from analytics_events
+    const eventNames = [
+      "store_view",
+      "product_view",
+      "cart_add",
+      "checkout_start",
+      "payment_success",
+      "payment_failure",
+    ];
+    let funnelQ = sb
+      .from("analytics_events")
+      .select("name, created_at")
+      .in("name", eventNames);
+    if (val.time_range !== "all") {
+      funnelQ = funnelQ.gte("created_at", currentSince.toISOString());
+    }
+    const { data: rawEvents } = await funnelQ.limit(10000);
+    const funnelCounts: Record<string, number> = {};
+    for (const n of eventNames) funnelCounts[n] = 0;
+    for (const ev of rawEvents ?? []) {
+      if ((ev as any).name in funnelCounts) {
+        funnelCounts[(ev as any).name]++;
+      }
+    }
+
+    // 5. Guest to registered count
+    const guestOrders = currentOrders.filter((o: any) => !o.user_id && o.guest_email);
+    const uniqueGuestEmails = new Set(
+      guestOrders.map((o: any) => String(o.guest_email).trim().toLowerCase()).filter(Boolean),
+    );
+    let registeredCount = 0;
+    if (uniqueGuestEmails.size > 0) {
+      try {
+        const { data: userProfiles } = await sb
+          .from("profiles")
+          .select("email")
+          .in("email", Array.from(uniqueGuestEmails).slice(0, 500));
+        registeredCount = (userProfiles ?? []).length;
+      } catch {
+        registeredCount = 0;
+      }
+    }
+    const conversionPct =
+      uniqueGuestEmails.size > 0
+        ? Math.round((registeredCount / uniqueGuestEmails.size) * 1000) / 10
+        : 0;
+
     return jsonResult(
       {
-        range: input.time_range,
-        revenue_cents: revenue,
-        paid_orders: paid.length,
-        aov_cents: paid.length ? Math.round(revenue / paid.length) : 0,
-        abandoned_orders: abandoned ?? 0,
-        top_products: [...top.entries()]
-          .map(([title, v]) => ({ title, ...v }))
-          .sort((a, b) => b.revenue_cents - a.revenue_cents)
-          .slice(0, 5),
+        time_range: val.time_range,
+        metrics: {
+          gmv_cents: currentGmv,
+          net_gmv_cents: currentNetGmv,
+          refund_cents: currentRefundCents,
+          aov_cents: currentAov,
+          units_per_transaction: currentUpt,
+          paid_orders_count: currentRevenueOrders.length,
+          units_sold: currentUnitsSold,
+        },
+        deltas,
+        funnel: {
+          store_view: funnelCounts.store_view,
+          product_view: funnelCounts.product_view,
+          cart_add: funnelCounts.cart_add,
+          checkout_start: funnelCounts.checkout_start,
+          payment_success: funnelCounts.payment_success,
+          payment_failure: funnelCounts.payment_failure,
+          store_to_paid_pct:
+            funnelCounts.store_view > 0
+              ? Math.round((funnelCounts.payment_success / funnelCounts.store_view) * 1000) / 10
+              : 0,
+        },
+        top_products: topProducts,
+        low_stock: (lowStockRes.data ?? []).map((v: any) => ({
+          sku: v.sku,
+          stock: v.stock,
+          product_title: v.products?.title ?? "Unknown Product",
+        })),
+        guest_registered: {
+          unique_guest_emails: uniqueGuestEmails.size,
+          registered_count: registeredCount,
+          conversion_pct: conversionPct,
+        },
       },
       "store_analytics",
     );
