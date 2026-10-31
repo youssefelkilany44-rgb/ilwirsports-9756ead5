@@ -1,5 +1,6 @@
 import * as React from "react";
 import QRCode from "qrcode";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -17,7 +18,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { AsyncButton } from "@/components/ui/async-button";
 import { revealOrderLicenseCode } from "@/lib/orders.functions";
-import { openWhatsAppShare } from "@/lib/external-open";
+import { openWhatsAppChat } from "@/lib/external-open";
+import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 
 export interface DigitalItemDelivery {
   entitlement_id?: string;
@@ -48,6 +50,8 @@ export interface DigitalDeliveryCardProps {
   isPaid: boolean;
   status: string;
   whatsappNumber?: string | null;
+  /** Real owner-published review window, e.g. "2 hours". Never invented. */
+  ownerSla?: string | null;
   items?: DigitalItemDelivery[];
   isGuest?: boolean;
 }
@@ -58,6 +62,7 @@ export function DigitalDeliveryCard({
   isPaid,
   status,
   whatsappNumber,
+  ownerSla,
   items = [],
   isGuest = false,
 }: DigitalDeliveryCardProps) {
@@ -112,8 +117,8 @@ export function DigitalDeliveryCard({
       } else {
         toast.error("Unable to reveal code at this time.");
       }
-    } catch (err: any) {
-      toast.error(err?.message ?? "Error revealing code");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : "Error revealing code");
     } finally {
       setLoadingCodes((prev) => ({ ...prev, [entitlementId]: false }));
     }
@@ -131,6 +136,9 @@ export function DigitalDeliveryCard({
   };
 
   const isReview = status === "pending_review" || status === "submitted";
+  // Only a real, owner-configured number can open a chat. Without one, the
+  // honest destination is the support page — never a placeholder number.
+  const inquiry = whatsappOrderInquiry(whatsappNumber, orderId);
 
   return (
     <div
@@ -162,7 +170,7 @@ export function DigitalDeliveryCard({
               className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300"
             >
               <Clock className="size-3.5" />
-              In review — usually within 24h
+              {ownerSla ? `In review — usually within ${ownerSla}` : "In review"}
             </span>
           ) : (
             <span
@@ -335,22 +343,30 @@ export function DigitalDeliveryCard({
         </div>
       )}
 
-      {/* WhatsApp support click-to-chat button */}
+      {/* Support: a real WhatsApp chat when the owner has published a number,
+          otherwise the support page. No placeholder number, ever. */}
       <div className="pt-2">
-        <Button
-          variant="outline"
-          className="w-full gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
-          onClick={() => {
-            const wa = (whatsappNumber || "601112345678").replace(/[^0-9]/g, "");
-            const msg = `Assalamu alaikum ILWIR SPORTS. Inquiry for Order #${orderId
-              .slice(0, 8)
-              .toUpperCase()}.`;
-            openWhatsAppShare(msg, { context: "order_support" });
-          }}
-        >
-          <MessageCircle className="size-4" />
-          WhatsApp Support for Order #{orderId.slice(0, 8).toUpperCase()}
-        </Button>
+        {inquiry ? (
+          <Button
+            variant="outline"
+            className="min-h-11 w-full gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+            onClick={() => openWhatsAppChat(inquiry, { context: "order_support" })}
+          >
+            <MessageCircle className="size-4" aria-hidden />
+            WhatsApp Support for Order #{orderId.slice(0, 8).toUpperCase()}
+          </Button>
+        ) : (
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 w-full gap-2 border-border text-mist hover:text-pearl"
+          >
+            <Link to="/contact">
+              <MessageCircle className="size-4" aria-hidden />
+              Contact support about this order
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   );

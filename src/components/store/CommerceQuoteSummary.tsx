@@ -8,12 +8,14 @@ export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) 
   const { t } = useI18n();
   const money = (value: number) => formatPriceCents(value, quote.currency);
 
-  const memberTier = (quote.membership_snapshot as any)?.tier;
+  // `membership_snapshot` and `QuoteDiscount` are already typed by the quote
+  // contract — the member saving is the `source: "member"` discount, and no
+  // points are shown because the quote carries none.
+  const memberTier = quote.membership_snapshot?.tier;
   const memberDiscounts = [...quote.product_discounts, ...quote.order_discounts].filter(
-    (d: any) => d.source === "membership" || d.source === "member_discount",
+    (d) => d.source === "member",
   );
   const totalMemberSavingsCents = memberDiscounts.reduce((sum, d) => sum + d.amount_cents, 0);
-  const pointsEarned = Math.max(0, Math.floor(quote.grand_total_cents / 100));
 
   return (
     <dl
@@ -21,12 +23,12 @@ export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) 
       data-testid="commerce-quote-summary"
       data-quote-hash={quote.quote_hash}
     >
-      {memberTier && memberTier !== "none" && totalMemberSavingsCents > 0 && (
+      {memberTier && totalMemberSavingsCents > 0 && (
         <div
           data-testid="commerce-quote-tier-savings"
           className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200"
         >
-          {`${memberTier.charAt(0).toUpperCase() + memberTier.slice(1)} Member Savings Applied (${money(totalMemberSavingsCents)}) + ${pointsEarned} Honours Points Earned`}
+          {`${memberTier.charAt(0).toUpperCase() + memberTier.slice(1)} Member Savings Applied (${money(totalMemberSavingsCents)})`}
         </div>
       )}
       <div className="flex justify-between gap-4">

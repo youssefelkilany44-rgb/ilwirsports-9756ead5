@@ -30,7 +30,7 @@ import {
 import { formatOrderRef } from "@/lib/store/order-contact";
 import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
 import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
-import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
+import { DigitalDeliveryCard, type DigitalItemDelivery } from "@/components/store/DigitalDeliveryCard";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -472,7 +472,9 @@ function OrdersVirtualList({
                   orderId={o.id}
                   status={o.status}
                   whatsappNumber={whatsappNumber}
-                  items={otherItems.length > 0 ? otherItems : items}
+                  // The order list holds order items, not entitlements. Real
+                  // files are opened from /library by OrderActions.
+                  items={[]}
                 />
               )}
               {storeContactSettled ? (
@@ -512,7 +514,8 @@ function DigitalOrderPassport({
 }: {
   orderId: string;
   status: string;
-  items: any[];
+  /** Real entitlement rows only. An order item is not an entitlement. */
+  items: DigitalItemDelivery[];
   whatsappNumber?: string | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -527,7 +530,8 @@ function DigitalOrderPassport({
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
-          className="text-xs font-medium text-gold underline underline-offset-2 hover:text-gold-light"
+          aria-expanded={open}
+          className="min-h-11 text-xs font-medium text-gold underline underline-offset-2 hover:text-gold-soft"
         >
           {open ? "Hide passport" : "View passport & QR"}
         </button>
@@ -539,13 +543,7 @@ function DigitalOrderPassport({
             isPaid={isPaid}
             status={status}
             whatsappNumber={whatsappNumber}
-            items={items.map((it: any) => ({
-              entitlement_id: it.entitlement_id ?? it.id,
-              title: it.product_title ?? "Digital Item",
-              digital_type: it.digital_type ?? "download",
-              downloads_left: it.downloads_left,
-              download_url: it.digital_asset_url,
-            }))}
+            items={items}
           />
         </div>
       )}

@@ -8,6 +8,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { useAuth } from "@/lib/auth";
+import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
+import { openWhatsAppChat } from "@/lib/external-open";
 import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
@@ -30,7 +32,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit-label";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
-import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
+import type { StorefrontSource, StorefrontMode, StorefrontReview, StorefrontProduct } from "./types";
 import { BADGE_CLASS, LOW_STOCK_THRESHOLD, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { availableUnits, isProductSoldOut, isVariantPurchasable } from "@/lib/store-availability";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
@@ -302,10 +304,15 @@ const APPAREL_ORDER: Record<string, number> = {
   "4XL": 8, "5XL": 9, "6XL": 10,
 };
 
-function ProductPaymentChips({ product }: { product: any }) {
-  const isPowerUp = product?.product_kind === "power_up";
-  const isFree = product?.price_cents === 0;
-  const rails = (product?.payment_rails ?? { hitpay: true, duitnow: true, whatsapp: true }) as Record<string, boolean>;
+function ProductPaymentChips({
+  product,
+  methods,
+}: {
+  product: StorefrontProduct;
+  methods: ReturnType<typeof useRealtimePaymentMethods>;
+}) {
+  const isPowerUp = product.product_kind === "power_up";
+  const isFree = product.price_cents === 0;
 
   if (isFree) {
     return (
@@ -327,24 +334,29 @@ function ProductPaymentChips({ product }: { product: any }) {
     );
   }
 
+  // Only rails that are globally on, ready, and open for the store domain.
+  // Per-product exclusions are enforced server-side when the order is quoted.
+  const accepted = (
+    [
+      ["hitpay", "HitPay (Card/FPX)", "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"],
+      ["duitnow", "DuitNow QR", "border-amber-500/20 bg-amber-500/10 text-amber-300"],
+      ["whatsapp", "WhatsApp Order", "border-sky-500/20 bg-sky-500/10 text-sky-300"],
+    ] as const
+  ).filter(([rail]) => railAllowed(methods, "store", rail));
+
+  if (accepted.length === 0) return null;
+
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist" data-testid="pdp-payment-chips">
       <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">Accepted:</span>
-      {rails.hitpay !== false && (
-        <span className="inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
-          HitPay (Card/FPX)
+      {accepted.map(([rail, label, tone]) => (
+        <span
+          key={rail}
+          className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}
+        >
+          {label}
         </span>
-      )}
-      {rails.duitnow !== false && (
-        <span className="inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-amber-300">
-          DuitNow QR
-        </span>
-      )}
-      {rails.whatsapp !== false && (
-        <span className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-sky-300">
-          WhatsApp Order
-        </span>
-      )}
+      ))}
     </div>
   );
 }
@@ -364,6 +376,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { user, authConfirmed } = useAuth();
+  // One rail subscription for the whole PDP: the chips and the custom-size CTA
+  // read the same state, and the product listener keeps an open page current.
+  const rails = useRealtimePaymentMethods({ domain: "store", productId: product?.id });
+  const waDigits = rails.whatsappNumber?.replace(/\D/g, "") || null;
+  const canWhatsApp = Boolean(waDigits && waDigits.length >= 8 && railAllowed(rails, "store", "whatsapp"));
   const inputConfig = product?.customer_input_schema ?? null;
   // FR-A01/FR-A06 — kind and price policy are product configuration, never slug
   // checks. `StorefrontProduct` narrows `product_kind` to the two legacy kinds,
@@ -1633,20 +1650,24 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       </button>
                     );
                   })}
-                <button
-                  type="button"
-                  data-testid="pdp-size-custom"
-                  onClick={() => {
-                    const waNum = "601112345678";
-                    const text = encodeURIComponent(
-                      `Hi ILWIR SPORTS, I would like to enquire about custom sizing for ${product.title}.`,
-                    );
-                    window.open(`https://wa.me/${waNum}?text=${text}`, "_blank", "noopener,noreferrer");
-                  }}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border px-4 py-1.5 text-xs font-medium text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-400/10"
-                >
-                  Custom
-                </button>
+                {canWhatsApp && (
+                  <button
+                    type="button"
+                    data-testid="pdp-size-custom"
+                    onClick={() => {
+                      if (!waDigits) return;
+                      const message = `Hi ILWIR SPORTS, I would like to enquire about custom sizing for ${product.title}.`;
+                      openWhatsAppChat({
+                        url: `whatsapp://send?phone=${waDigits}&text=${encodeURIComponent(message)}`,
+                        message,
+                        phone: `+${waDigits}`,
+                      });
+                    }}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border px-4 py-1.5 text-xs font-medium text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-400/10 motion-reduce:transition-none"
+                  >
+                    Custom
+                  </button>
+                )}
               </div>
               {autoApplied && extras.data?.jersey_size && (
                 <p className="mt-2 text-[11px] text-amber-300/80">
@@ -1956,7 +1977,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <TrustRow variant="pdp" />
 
             {/* Spec 028 T108 — PDP payment chips per product */}
-            <ProductPaymentChips product={product} />
+            <ProductPaymentChips product={product} methods={rails} />
 
             {/* Spec 028 T032 — Pillar guarantee card */}
             <PillarGuaranteeCard approved={meta?.pillar_guarantee_approved === true} className="mt-4" />
