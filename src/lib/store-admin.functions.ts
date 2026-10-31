@@ -1673,7 +1673,7 @@ export const transitionOrder = createServerFn({ method: "POST" })
       const allowed = allowedTransitions[from] ?? [];
       if (!allowed.includes(to)) {
         throw new Error(
-          `[illegal_transition] Cannot transition order from "${from}" to "${to}". Allowed targets: ${allowed.join(", ") || "none (terminal state)"}.`,
+          `[illegal_transition] Cannot transition order state (${from} -> ${to}). Allowed targets: ${allowed.join(", ") || "none (terminal state)"}.`,
         );
       }
     }
