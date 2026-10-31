@@ -3993,8 +3993,8 @@ export type Database = {
           duitnow_account_number: string | null
           duitnow_enabled: boolean
           duitnow_qr_image_url: string | null
-          duitnow_qr_merchant_name?: string | null
-          duitnow_qr_verified_at?: string | null
+          duitnow_qr_merchant_name: string | null
+          duitnow_qr_verified_at: string | null
           hitpay_enabled: boolean
           id: number
           live_webhook_url: string | null
@@ -5927,8 +5927,8 @@ export type Database = {
           organizer_user_id: string | null
           paid_at: string | null
           payment_mode: string | null
-          production_locked_at?: string | null
-          production_locked_by?: string | null
+          production_locked_at: string | null
+          production_locked_by: string | null
           refund_of_order_id: string | null
           reservation_expires_at: string | null
           reservation_released: boolean
@@ -7602,7 +7602,7 @@ export type Database = {
           is_active: boolean
           metadata: Json
           payment_policy: string | null
-          payment_rails?: Json
+          payment_rails: Json | null
           pillars: Json | null
           preorder: boolean
           price_cents: number
@@ -7651,7 +7651,7 @@ export type Database = {
           is_active?: boolean
           metadata?: Json
           payment_policy?: string | null
-          payment_rails?: Json
+          payment_rails?: Json | null
           pillars?: Json | null
           preorder?: boolean
           price_cents: number
@@ -7700,7 +7700,7 @@ export type Database = {
           is_active?: boolean
           metadata?: Json
           payment_policy?: string | null
-          payment_rails?: Json
+          payment_rails?: Json | null
           pillars?: Json | null
           preorder?: boolean
           price_cents?: number
@@ -8133,14 +8133,14 @@ export type Database = {
           duitnow_account_number: string | null
           duitnow_enabled: boolean
           duitnow_qr_image_url: string | null
-          duitnow_ready?: boolean
+          duitnow_ready: boolean | null
           hitpay_enabled: boolean
-          hitpay_ready?: boolean
+          hitpay_ready: boolean | null
           id: number
           updated_at: string
           whatsapp_enabled: boolean
           whatsapp_number: string | null
-          whatsapp_ready?: boolean
+          whatsapp_ready: boolean | null
         }
         Insert: {
           domain_rules?: Json
@@ -8148,14 +8148,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
-          duitnow_ready?: boolean
+          duitnow_ready?: boolean | null
           hitpay_enabled?: boolean
-          hitpay_ready?: boolean
+          hitpay_ready?: boolean | null
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
-          whatsapp_ready?: boolean
+          whatsapp_ready?: boolean | null
         }
         Update: {
           domain_rules?: Json
@@ -8163,14 +8163,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
-          duitnow_ready?: boolean
+          duitnow_ready?: boolean | null
           hitpay_enabled?: boolean
-          hitpay_ready?: boolean
+          hitpay_ready?: boolean | null
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
-          whatsapp_ready?: boolean
+          whatsapp_ready?: boolean | null
         }
         Relationships: []
       }
