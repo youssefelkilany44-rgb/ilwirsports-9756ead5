@@ -457,16 +457,12 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Server-side enforcement of the admin payment-method toggle: the client
-    // hides DuitNow when disabled, but only this check stops direct calls.
+    // Server-side enforcement of the admin rail matrix: the client hides
+    // DuitNow when disabled, but only this check stops direct calls.
     {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: flag } = await supabaseAdmin
-        .from("feature_flags")
-        .select("enabled")
-        .eq("key", "payment.duitnow_enabled")
-        .maybeSingle();
-      if ((flag as any)?.enabled !== true) {
+      const { resolvePaymentRailSettings, railEnabled } = await import("@/lib/hitpay-runtime.server");
+      const rails = await resolvePaymentRailSettings();
+      if (!railEnabled(rails, "store", "duitnow")) {
         throw new Error("DuitNow payments are currently disabled");
       }
     }
@@ -505,7 +501,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       action: "receipt_submitted",
       previous_status: "pending",
       new_status: "pending_review",
-      reason: `duitnow receipt ${data.receipt_path}`,
+      reason: "duitnow receipt submitted",
     } as any);
 
     // Notify the customer in-app
@@ -537,7 +533,11 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .select("whatsapp_order_number")
       .eq("id", true)
       .maybeSingle();
-    return { ok: true, whatsapp_number: dep?.whatsapp_order_number ?? null };
+    return {
+      ok: true,
+      payment_id: paymentRow?.id ?? null,
+      whatsapp_number: dep?.whatsapp_order_number ?? null,
+    };
   });
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })

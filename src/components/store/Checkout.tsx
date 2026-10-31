@@ -35,6 +35,7 @@ import {
   validateRewardCode,
 } from "@/lib/orders.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
+import { analyzeDuitNowReceipt } from "@/lib/duitnow-ocr.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { BackButton } from "@/components/navigation/BackButton";
 import {
@@ -52,7 +53,7 @@ import {
 } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
-import { usePaymentSettings } from "@/lib/store-payment-settings";
+import { railAllowed, useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
@@ -919,19 +920,21 @@ function RealPaymentStep({
   onHitpayComplete: (orderId: string) => void;
 }) {
   const { t } = useI18n();
-  const { duitnowEnabled } = usePaymentSettings();
-  // DuitNow (manual QR) is admin-gated AND never offered for digital orders
-  // (manual review would defeat instant XP-boost delivery). When it's off,
-  // HitPay is the only rail — force the method so nothing strands on duitnow.
-  const showDuitNow = duitnowEnabled && !digital;
+  const methods = useRealtimePaymentMethods();
+  // DuitNow and WhatsApp are manual-review rails and never offered for digital
+  // orders. HitPay follows the same global + Store domain switch.
+  const showHitpay = railAllowed(methods, "store", "hitpay");
+  const showDuitNow = railAllowed(methods, "store", "duitnow") && !digital;
+  const showWhatsApp = railAllowed(methods, "store", "whatsapp") && !digital;
   useEffect(() => {
-    if (!showDuitNow && method !== "hitpay") setMethod("hitpay");
-  }, [showDuitNow, method, setMethod]);
+    if (!showDuitNow && method === "duitnow" && showHitpay) setMethod("hitpay");
+  }, [showDuitNow, showHitpay, method, setMethod]);
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
   const markOrder = useServerFn(markFlexOrderState);
+  const analyzeReceipt = useServerFn(analyzeDuitNowReceipt);
 
   const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
@@ -1022,6 +1025,11 @@ function RealPaymentStep({
   const submitProofMut = useMutation({
     mutationFn: () => submitProof({ data: { order_id: order.id, receipt_path: receiptPath! } }),
     onSuccess: (res: any) => {
+      if (res?.payment_id) {
+        // Best-effort OCR; the receipt is already pending admin review even if
+        // the AI gateway is unavailable.
+        analyzeReceipt({ data: { payment_id: res.payment_id } }).catch(() => {});
+      }
       const wa = res?.whatsapp_number;
       if (wa) {
         const msg = t("store.checkout.duitNowWhatsAppMsg", {
@@ -1096,12 +1104,14 @@ function RealPaymentStep({
       </div>
 
       <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
-        <PayOpt
-          active={method === "hitpay"}
-          title={t("checkout.cardFpxWallet")}
-          sub={t("checkout.poweredByHitPay")}
-          onClick={() => setMethod("hitpay")}
-        />
+        {showHitpay && (
+          <PayOpt
+            active={method === "hitpay"}
+            title={t("checkout.cardFpxWallet")}
+            sub={t("checkout.poweredByHitPay")}
+            onClick={() => setMethod("hitpay")}
+          />
+        )}
         {showDuitNow && (
           <PayOpt
             active={method === "duitnow"}
@@ -1111,14 +1121,31 @@ function RealPaymentStep({
           />
         )}
       </div>
+      {showWhatsApp && methods.whatsappNumber && (
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            const message = `Assalamu alaikum ILWIR. I want to pay for order ${order.id.slice(0, 8)} (${fmt(order.total_cents, order.currency)}). Please send the payment instructions.`;
+            openWhatsAppShare(message, { context: "whatsapp_checkout" });
+          }}
+        >
+          Continue on WhatsApp
+        </Button>
+      )}
+      {!showHitpay && !showDuitNow && !showWhatsApp && (
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+          No online rail is enabled for the store right now. Please contact support.
+        </p>
+      )}
 
-      {method === "hitpay" && !embed && (
+      {showHitpay && method === "hitpay" && !embed && (
         <Button className="w-full" onClick={onStartHitpay} disabled={startHitpayMut.isPending}>
           {startHitpayMut.isPending ? t("checkout.openingSecure") : t("checkout.paySecurely")}
         </Button>
       )}
 
-      {method === "hitpay" && embed && (
+      {showHitpay && method === "hitpay" && embed && (
         <div className="space-y-3">
           <p className="text-[11px] text-mist">{t("checkout.embeddedPaymentHelp")}</p>
           <HitPayEmbed

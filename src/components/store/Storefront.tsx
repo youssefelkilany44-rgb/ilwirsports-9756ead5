@@ -13,6 +13,7 @@ import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHear
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
+import { CartDrawer } from "@/components/store/CartDrawer";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
@@ -98,6 +99,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
   // where their items land. Reveal a fixed cart button once the header is out
   // of view so the bag (and its count) is always one tap away while browsing.
   const [showFloatingCart, setShowFloatingCart] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onScroll = () => setShowFloatingCart(window.scrollY > 260);
@@ -113,6 +115,29 @@ export function Storefront({ source, mode }: StorefrontProps) {
     p.product_kind === "power_up" || !!(p.metadata as Record<string, unknown> | null)?.power_up;
   const powerUps = useMemo(() => products.filter(isPowerUp), [products]);
   const physical = useMemo(() => products.filter((p) => !isPowerUp(p)), [products]);
+  const matchesStoreFilter = (p: StorefrontProduct, cat: string) => {
+    if (cat === "all") return true;
+    const meta = (p.metadata ?? {}) as Record<string, unknown>;
+    if (cat === "physical_gear") {
+      return !isPowerUp(p) && p.product_kind !== "digital_download" && p.fulfillment_type !== "digital";
+    }
+    if (cat === "digital_drills") {
+      return isPowerUp(p) || p.product_kind === "digital_download" || p.billing_model === "digital_download";
+    }
+    if (cat === "community_free") {
+      return p.billing_model === "free" || p.price_cents === 0;
+    }
+    if (cat === "member_exclusive") {
+      const tier = String(meta.tier_restriction ?? meta.member_tier ?? "").toLowerCase();
+      return (
+        meta.member_only === true ||
+        meta.members_only === true ||
+        Number(meta.unlock_level ?? 0) > 0 ||
+        ["plus_only", "pro_only", "elite_only", "plus", "pro", "elite"].includes(tier)
+      );
+    }
+    return matchesCategory(p, cat);
+  };
   // Category chips + search were cosmetic (no handlers). Wire them: category
   // matches metadata.category (foundation for new products); search matches
   // title/description. When either is active we show one Results grid.
@@ -122,7 +147,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return physical.filter((p) => {
-      const catOk = matchesCategory(p, activeCat);
+      const catOk = matchesStoreFilter(p, activeCat);
       const qOk =
         !q ||
         p.title.toLowerCase().includes(q) ||
@@ -313,8 +338,9 @@ export function Storefront({ source, mode }: StorefrontProps) {
               <Heart className="h-4 w-4" />
               <span className="sr-only">{t("store.wishlist")}</span>
             </Link>
-            <Link
-              to={cartHref}
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
               {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
               aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
               className="relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
@@ -329,7 +355,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
                   {cartCount}
                 </span>
               )}
-            </Link>
+            </button>
           </div>
         </div>
 
@@ -351,20 +377,18 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {[
-            "store.category.all",
-            "store.category.jerseys",
-            "store.category.hoodies",
-            "store.category.shorts",
-            "store.category.socks",
-            "store.category.accessories",
-          ].map((key) => {
-            const cat = key.split(".").pop() as string; // all | jerseys | ...
-            const active = activeCat === cat;
+            { id: "all", key: "store.category.all" },
+            { id: "physical_gear", key: "store.category.physicalGear" },
+            { id: "digital_drills", key: "store.category.digitalDrills" },
+            { id: "community_free", key: "store.category.communityFree" },
+            { id: "member_exclusive", key: "store.category.memberExclusive" },
+          ].map(({ id, key }) => {
+            const active = activeCat === id;
             return (
               <button
-                key={key}
+                key={id}
                 type="button"
-                onClick={() => setActiveCat(cat)}
+                onClick={() => setActiveCat(id)}
                 aria-pressed={active}
                 className={
                   active
@@ -378,6 +402,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
           })}
         </div>
       </section>
+
+      <CartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
 
       {/* HERO — full-bleed featured drop with subtle Ken-Burns */}
       <Reveal reduced={reduced}>
