@@ -40,7 +40,8 @@ import { AuditModal } from "./admin.store.products/-audit-modal";
 import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
-import { getMyStorePerms } from "@/lib/store-admin.functions";
+import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -122,6 +123,43 @@ function ProductsPage() {
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkRailsOpen, setBulkRailsOpen] = useState(false);
+  const [bulkRails, setBulkRails] = useState({
+    hitpay: true,
+    whatsapp: true,
+    duitnow: true,
+  });
+  const bulkUpdateRailsFn = useServerFn(bulkUpdateProductPaymentRails);
+  const paymentMethods = useRealtimePaymentMethods();
+  const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
+  const whatsappReady = Boolean(
+    (paymentMethods as any).whatsappReady ??
+      (paymentMethods.whatsappEnabled && paymentMethods.whatsappNumber),
+  );
+  const duitnowReady = Boolean(
+    (paymentMethods as any).duitnowReady ??
+      (paymentMethods.duitnowEnabled && paymentMethods.duitnowQrImageUrl),
+  );
+
+  const bulkRailsMutation = useMutation({
+    mutationFn: () =>
+      bulkUpdateRailsFn({
+        data: {
+          product_ids: Array.from(selected),
+          payment_rails: bulkRails,
+        },
+      }),
+    throwOnError: false,
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["storefront"] });
+      toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
+      setBulkRailsOpen(false);
+    },
+    onError: (err: any) => {
+      toast.error(err?.message ?? "Failed to update payment rails in bulk");
+    },
+  });
   const [exporting, setExporting] = useState(false);
   const [parcelExporting, setParcelExporting] = useState<null | "tiktok" | "shopee">(null);
   const [parcelSummary, setParcelSummary] = useState<string | null>(null);
@@ -414,7 +452,19 @@ function ProductsPage() {
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
-          {selected.size > 0 && <span>{selected.size} selected</span>}
+          {selected.size > 0 && (
+            <>
+              <span>{selected.size} selected</span>
+              <button
+                type="button"
+                onClick={() => setBulkRailsOpen(true)}
+                disabled={bulkRailsMutation.isPending}
+                className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 disabled:opacity-40"
+              >
+                Payment rails
+              </button>
+            </>
+          )}
           <button
             onClick={() => void exportMarketplace("tiktok")}
             disabled={parcelExporting !== null}
@@ -694,6 +744,98 @@ function ProductsPage() {
           saving={save.isPending}
           error={(save.error as any)?.message}
         />
+      )}
+
+      {bulkRailsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <h3 className="font-display text-lg font-bold text-foreground">
+              Update Payment Rails
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Applying to <span className="text-foreground font-semibold font-mono">{selected.size}</span> selected product(s).
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {/* HitPay */}
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+                <div>
+                  <span className="text-xs font-medium text-foreground block">HitPay (Cards, FPX, E-Wallets)</span>
+                  <span className="text-[10px] text-muted-foreground">Digital gateway payment processing</span>
+                  {bulkRails.hitpay && !hitpayReady && (
+                    <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                      Enabled · Not configured
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="checkbox"
+                  checked={bulkRails.hitpay}
+                  onChange={(e) => setBulkRails({ ...bulkRails, hitpay: e.target.checked })}
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
+                />
+              </label>
+
+              {/* WhatsApp */}
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+                <div>
+                  <span className="text-xs font-medium text-foreground block">WhatsApp (Manual Order Desk)</span>
+                  <span className="text-[10px] text-muted-foreground">Direct host/buyer chat negotiation</span>
+                  {bulkRails.whatsapp && !whatsappReady && (
+                    <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                      Enabled · Not configured
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="checkbox"
+                  checked={bulkRails.whatsapp}
+                  onChange={(e) => setBulkRails({ ...bulkRails, whatsapp: e.target.checked })}
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
+                />
+              </label>
+
+              {/* DuitNow */}
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+                <div>
+                  <span className="text-xs font-medium text-foreground block">DuitNow QR + OCR</span>
+                  <span className="text-[10px] text-muted-foreground">Direct QR transfer with receipt OCR</span>
+                  {bulkRails.duitnow && !duitnowReady && (
+                    <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                      Enabled · Not configured
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="checkbox"
+                  checked={bulkRails.duitnow}
+                  onChange={(e) => setBulkRails({ ...bulkRails, duitnow: e.target.checked })}
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
+                />
+              </label>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBulkRailsOpen(false)}
+                disabled={bulkRailsMutation.isPending}
+                className="rounded-full border border-border px-4 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => bulkRailsMutation.mutate()}
+                disabled={bulkRailsMutation.isPending}
+                className="rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {bulkRailsMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Apply to {selected.size} items
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

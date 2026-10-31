@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
@@ -10,7 +10,7 @@ import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order
 import { filterOrders } from "@/lib/order-search";
 import { AdminPager } from "@/components/admin/AdminPager";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
+import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search, Volume2, VolumeX, Bell } from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -111,6 +111,86 @@ function OrdersPage() {
   const [offset, setOffset] = useState(0);
   const list = useServerFn(listOrders);
 
+  const [newOrdersCount, setNewOrdersCount] = useState(0);
+  const [newRowIds, setNewRowIds] = useState<Set<string>>(new Set());
+  const [isMuted, setIsMuted] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("ilwir_admin_orders_muted") === "true";
+    }
+    return false;
+  });
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
+
+  const userInteractedRef = useRef(false);
+
+  useEffect(() => {
+    const onInteract = () => {
+      userInteractedRef.current = true;
+    };
+    window.addEventListener("pointerdown", onInteract, { once: true });
+    window.addEventListener("keydown", onInteract, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("keydown", onInteract);
+    };
+  }, []);
+
+  const toggleMute = () => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      isMutedRef.current = next;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("ilwir_admin_orders_muted", String(next));
+      }
+      toast.info(next ? "New order alert sound muted" : "New order alert sound enabled");
+      return next;
+    });
+  };
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function playDing() {
+    if (isMutedRef.current) return;
+    if (!userInteractedRef.current) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        void ctx.resume();
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        void ctx.close().catch(() => {});
+      };
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {
+      console.warn("[admin-orders.audio] ding failed", e);
+    }
+  }
+
+  // Update document title badge: (n) new
+  useEffect(() => {
+    const baseTitle = "Orders · ILWIR Admin";
+    if (newOrdersCount > 0) {
+      document.title = `(${newOrdersCount}) new ${baseTitle}`;
+    } else {
+      document.title = baseTitle;
+    }
+  }, [newOrdersCount]);
+
   // 021 T030: one page per request. The total and the status counts are exact server values for the filter.
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-orders", status, offset],
@@ -122,15 +202,38 @@ function OrdersPage() {
 
   useEffect(() => {
     const cleanup = createSafeChannel(
-      "admin-orders-live",
+      "admin:orders",
       (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "orders" },
-          () => void qc.invalidateQueries({ queryKey: ["admin-orders"] }),
-        ),
-      (status) => {
-        if (status === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+        ch
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "orders" },
+            (payload) => {
+              const newRow = payload.new as any;
+              if (newRow?.id) {
+                setNewRowIds((prev) => new Set([...prev, newRow.id]));
+                setNewOrdersCount((c) => c + 1);
+                playDing();
+                setTimeout(() => {
+                  setNewRowIds((prev) => {
+                    const next = new Set(prev);
+                    next.delete(newRow.id);
+                    return next;
+                  });
+                }, 1200);
+              }
+              void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+            },
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "orders" },
+            () => {
+              void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+            },
+          ),
+      (channelStatus) => {
+        if (channelStatus === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: ["admin-orders"] });
       },
     );
     return cleanup;
@@ -198,9 +301,35 @@ function OrdersPage() {
   return (
     <div className="p-6 md:p-10">
       <TabGuide tab="orders" />
-      <div className="flex items-center gap-3">
-        <Receipt className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-3xl font-bold text-foreground">Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Receipt className="h-6 w-6 text-emerald-300" />
+          <h1 className="font-display text-3xl font-bold text-foreground">Orders</h1>
+          {newOrdersCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setNewOrdersCount(0)}
+              title="Click to clear new count"
+              className={`min-h-11 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold tabular-nums text-black ring-2 ring-emerald-400/50 hover:bg-emerald-400 ${
+                prefersReducedMotion ? "" : "animate-pulse"
+              }`}
+            >
+              ({newOrdersCount}) new
+            </button>
+          )}
+        </div>
+        <button
+          onClick={toggleMute}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          title={isMuted ? "Unmute new order chime" : "Mute new order chime"}
+        >
+          {isMuted ? (
+            <VolumeX className="h-4 w-4 text-zinc-400" />
+          ) : (
+            <Volume2 className="h-4 w-4 text-emerald-400" />
+          )}
+          <span>{isMuted ? "Sound Muted" : "Alert Ding On"}</span>
+        </button>
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
@@ -299,14 +428,26 @@ function OrdersPage() {
           <div className="space-y-3">
             {shown.map((o: any) => {
               const action = nextOrderAction(o.status);
+              const isNew = newRowIds.has(o.id);
               return (
                 <div
                   key={o.id}
-                  className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-emerald-500/30"
+                  className={`rounded-2xl border p-4 sm:p-5 transition-all ${
+                    isNew
+                      ? prefersReducedMotion
+                        ? "border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400"
+                        : "border-emerald-400 bg-emerald-500/15 ring-2 ring-emerald-400/80 animate-pulse duration-1000"
+                      : "border-border bg-card hover:border-emerald-500/30"
+                  }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isNew && (
+                          <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-black">
+                            New
+                          </span>
+                        )}
                         <a
                           href={`/admin/orders/${o.id}`}
                           className="font-display text-sm uppercase tracking-widest text-muted-foreground/80 hover:text-foreground"

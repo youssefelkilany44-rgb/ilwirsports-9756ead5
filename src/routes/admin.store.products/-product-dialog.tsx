@@ -27,7 +27,8 @@ import {
   logProductDraftEvent,
 } from "@/lib/product-drafts.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
-import { listCollections } from "@/lib/store-admin.functions";
+import { listCollections, updateProductPaymentRails } from "@/lib/store-admin.functions";
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
@@ -90,6 +91,17 @@ export function ProductDialog({
   const deleteHistory = useServerFn(deleteProductAiDraft);
   const logDraftEvent = useServerFn(logProductDraftEvent);
   const feedDiffFn = useServerFn(getProductFeedDiff);
+  const updateRailsFn = useServerFn(updateProductPaymentRails);
+  const paymentMethods = useRealtimePaymentMethods();
+  const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
+  const whatsappReady = Boolean(
+    (paymentMethods as any).whatsappReady ??
+      (paymentMethods.whatsappEnabled && paymentMethods.whatsappNumber),
+  );
+  const duitnowReady = Boolean(
+    (paymentMethods as any).duitnowReady ??
+      (paymentMethods.duitnowEnabled && paymentMethods.duitnowQrImageUrl),
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
@@ -177,6 +189,11 @@ export function ProductDialog({
     // T040 — free is a price policy (billing_model), not a kind. Off by
     // default; the server still enforces free_price_not_zero.
     billing_free: (editing.billing_model as string) === "free",
+    payment_rails: {
+      hitpay: (editing as any).payment_rails?.hitpay ?? true,
+      whatsapp: (editing as any).payment_rails?.whatsapp ?? true,
+      duitnow: (editing as any).payment_rails?.duitnow ?? true,
+    },
     external_url: editing.external_url || "",
     pu_multiplier: meta.power_up?.multiplier != null ? String(meta.power_up.multiplier) : "2",
     pu_duration_hours:
@@ -671,6 +688,130 @@ export function ProductDialog({
               </span>
             )}
           </label>
+
+          {/* T107: Payment Rails */}
+          <fieldset className="rounded-xl border border-border/60 bg-card/60 p-3 sm:col-span-2">
+            <legend className="px-1 text-[11px] uppercase tracking-widest text-muted-foreground font-semibold">
+              Payment Rails
+            </legend>
+            {v.billing_free || v.price_cents === 0 ? (
+              <div className="py-2 text-xs text-muted-foreground flex items-center gap-2">
+                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-emerald-300 font-medium">
+                  Free claim
+                </span>
+                <span className="text-[11px]">Free products do not require payment rail configuration.</span>
+              </div>
+            ) : (
+              <div className="space-y-3 pt-1">
+                <p className="text-[11px] text-muted-foreground">
+                  Select payment rails enabled for this product. Customers will see available rails at checkout.
+                </p>
+
+                {/* HitPay */}
+                <div className="flex items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">HitPay (Cards, FPX, E-Wallets)</span>
+                      {v.product_kind === "power_up" && (
+                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9px] font-mono text-emerald-300 border border-emerald-500/40">
+                          Locked ON (Power Up)
+                        </span>
+                      )}
+                      {v.payment_rails.hitpay && !hitpayReady && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                          Enabled · Not configured
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">Instant digital clearance via payment gateway</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={v.product_kind === "power_up" ? true : v.payment_rails.hitpay}
+                    disabled={v.product_kind === "power_up"}
+                    onChange={(e) =>
+                      setV({
+                        ...v,
+                        payment_rails: { ...v.payment_rails, hitpay: e.target.checked },
+                      })
+                    }
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
+                  />
+                </div>
+
+                {/* WhatsApp */}
+                <div className="flex min-h-11 items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">WhatsApp (Manual Order Desk)</span>
+                      {v.product_kind === "power_up" && (
+                        <span className="rounded-full bg-muted/40 px-2 py-0.5 text-[9px] font-mono text-muted-foreground">
+                          Disabled for Power Ups
+                        </span>
+                      )}
+                      {v.payment_rails.whatsapp && !whatsappReady && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                          Enabled · Not configured
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">Direct host/buyer chat negotiation and verification</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={v.product_kind === "power_up" ? false : v.payment_rails.whatsapp}
+                    disabled={v.product_kind === "power_up"}
+                    onChange={(e) =>
+                      setV({
+                        ...v,
+                        payment_rails: { ...v.payment_rails, whatsapp: e.target.checked },
+                      })
+                    }
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
+                  />
+                </div>
+
+                {/* DuitNow QR + OCR */}
+                <div className="flex min-h-11 items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">DuitNow QR + OCR</span>
+                      {v.product_kind === "power_up" && (
+                        <span className="rounded-full bg-muted/40 px-2 py-0.5 text-[9px] font-mono text-muted-foreground">
+                          Disabled for Power Ups
+                        </span>
+                      )}
+                      {v.payment_rails.duitnow && !duitnowReady && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
+                          Enabled · Not configured
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">Direct bank transfer QR code with automated receipt OCR</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={v.product_kind === "power_up" ? false : v.payment_rails.duitnow}
+                    disabled={v.product_kind === "power_up"}
+                    onChange={(e) =>
+                      setV({
+                        ...v,
+                        payment_rails: { ...v.payment_rails, duitnow: e.target.checked },
+                      })
+                    }
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
+                  />
+                </div>
+
+                {/* Warning if all 3 disabled for paid product */}
+                {v.price_cents > 0 && !v.payment_rails.hitpay && !v.payment_rails.whatsapp && !v.payment_rails.duitnow && (
+                  <p className="text-[11px] text-rose-300 flex items-center gap-1 mt-1 font-mono">
+                    &bull; [product_needs_a_rail] At least one payment rail must be enabled for active paid products.
+                  </p>
+                )}
+              </div>
+            )}
+          </fieldset>
 
           {/* Parcel data for marketplace batch upload (TikTok Shop / Shopee).
               Blank is honest: the exporter refuses an incomplete physical SKU
@@ -1534,6 +1675,7 @@ export function ProductDialog({
                   compare_at_price_text,
                   unlock_level_text,
                   billing_free,
+                  payment_rails: formPaymentRails,
                   external_url,
                   weight_g_text,
                   length_cm_text,
@@ -1596,6 +1738,25 @@ export function ProductDialog({
                 // additionally writes into the live `faq` / `pillars` cols;
                 // draft mode routes FAQ + pillars into product_seo_drafts
                 // (admin-only via RLS) so the public storefront never sees them.
+                const effectiveRails =
+                  rest.product_kind === "power_up"
+                    ? { hitpay: true, whatsapp: false, duitnow: false }
+                    : { ...formPaymentRails };
+
+                if (
+                  (rest.is_active || mode === "publish") &&
+                  !billing_free &&
+                  v.price_cents > 0 &&
+                  !effectiveRails.hitpay &&
+                  !effectiveRails.whatsapp &&
+                  !effectiveRails.duitnow
+                ) {
+                  toast.error(
+                    "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
+                  );
+                  return;
+                }
+
                 const payload: any = {
                   ...rest,
                   billing_model: billing_free ? "free" : "one_time",
@@ -1744,6 +1905,22 @@ export function ProductDialog({
                     saveDraft: upsertDraft,
                   });
                   productId = savedProductId;
+
+                  if (productId && !billing_free && v.price_cents > 0) {
+                    try {
+                      await updateRailsFn({
+                        data: {
+                          product_id: productId,
+                          payment_rails: effectiveRails,
+                        },
+                      });
+                    } catch (err: any) {
+                      const msg = String(err?.message ?? "");
+                      if (!msg.includes("[feature_pending_migration]")) {
+                        toast.error(msg || "Failed to update product payment rails");
+                      }
+                    }
+                  }
                 } catch (e: any) {
                   // D-03: the parent's onSave already toasted the server's
                   // reason; the form state is kept so the admin can fix it.

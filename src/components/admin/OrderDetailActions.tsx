@@ -69,7 +69,7 @@ export function OrderActions({
 
       {/* Fulfilment: courier, tracking number and the link the customer opens. */}
       {(status === "packed" || status === "paid" || status === "shipped") && (
-        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+        <div id="order-fulfilment-card" className="space-y-2 rounded-xl border border-border bg-card p-3">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Truck className="h-3.5 w-3.5 text-emerald-300" />
             <span className="font-display text-[10px] uppercase tracking-widest">Fulfilment</span>
@@ -129,7 +129,7 @@ export function OrderActions({
           {status === "paid" && (
             <ActionBtn
               color="blue"
-              onClick={() => onAction("status", { id: order.id, status: "packed" })}
+              onClick={() => onAction("status", { id: order.id, status: "packed", from_status: status })}
               pending={pending}
             >
               Mark Packed
@@ -139,16 +139,23 @@ export function OrderActions({
             <ActionBtn
               color="purple"
               onClick={() => {
-                if (!trackingNumber.trim() && !carrier.trim()) {
-                  toast.error("Add a courier or a tracking number before shipping");
+                if (!trackingNumber.trim() || !carrier.trim()) {
+                  toast.error("Add both a courier and tracking number before shipping");
                   return;
+                }
+                const cleanCarrier = carrier.trim();
+                const cleanNum = trackingNumber.trim();
+                let url = trackingUrl.trim();
+                if (!url && (cleanCarrier.toLowerCase().includes("j&t") || cleanCarrier.toLowerCase().includes("jnt"))) {
+                  url = `https://www.jtexpress.my/tracking/${encodeURIComponent(cleanNum)}`;
                 }
                 onAction("status", {
                   id: order.id,
                   status: "shipped",
-                  tracking_number: trackingNumber.trim() || undefined,
-                  carrier: carrier.trim() || undefined,
-                  tracking_url: trackingUrl.trim() || undefined,
+                  from_status: status,
+                  tracking_number: cleanNum,
+                  carrier: cleanCarrier,
+                  tracking_url: url || undefined,
                 });
               }}
               pending={pending}
@@ -159,7 +166,7 @@ export function OrderActions({
           {status === "shipped" && (
             <ActionBtn
               color="emerald"
-              onClick={() => onAction("status", { id: order.id, status: "delivered" })}
+              onClick={() => onAction("status", { id: order.id, status: "delivered", from_status: status })}
               pending={pending}
             >
               Mark Delivered
