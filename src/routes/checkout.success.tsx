@@ -17,6 +17,7 @@ import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
 import {
   PostPurchaseSuggestionsRail,
   pickPostPurchaseSuggestions,
@@ -470,6 +471,22 @@ function SuccessPage() {
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
+        {orderHasDownload && order_id && (
+          <DigitalDeliveryCard
+            orderId={order_id}
+            isPaid={isPaid}
+            status={signedInStatus}
+            isGuest={false}
+            items={(purchaseOrder?.order_items ?? [])
+              .filter((it: any) => it.digital_type || it.delivery_method === "digital" || it.fulfilment === "digital" || it.digital_asset_url)
+              .map((it: any) => ({
+                entitlement_id: it.entitlement_id ?? it.id,
+                title: it.product_title ?? "Digital Item",
+                digital_type: it.digital_type ?? "download",
+                download_url: it.digital_asset_url,
+              }))}
+          />
+        )}
         {/*
           Phase E: a paid download has no shipment to wait for — the file is the
           whole purchase. Lead with it, above order history.
@@ -654,6 +671,16 @@ function GuestReceiptView({
       <div className="flex flex-col gap-3">
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+        {guestHasDownload && (
+          <DigitalDeliveryCard
+            orderId={orderId}
+            guestToken={token}
+            isPaid={isGuestPaid}
+            status={guestStatus}
+            isGuest={!o?.accountLinked}
+            whatsappNumber={o?.whatsapp_number ?? null}
+          />
+        )}
         {isGuestPaid && guestHasDownload && !o?.accountLinked && (
           <GuestDownloads orderId={orderId} token={token} />
         )}
