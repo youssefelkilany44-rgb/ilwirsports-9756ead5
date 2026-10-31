@@ -93,6 +93,15 @@ export function ProductDialog({
   const feedDiffFn = useServerFn(getProductFeedDiff);
   const updateRailsFn = useServerFn(updateProductPaymentRails);
   const paymentMethods = useRealtimePaymentMethods();
+  const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
+  const whatsappReady = Boolean(
+    (paymentMethods as any).whatsappReady ??
+      (paymentMethods.whatsappEnabled && paymentMethods.whatsappNumber),
+  );
+  const duitnowReady = Boolean(
+    (paymentMethods as any).duitnowReady ??
+      (paymentMethods.duitnowEnabled && paymentMethods.duitnowQrImageUrl),
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
@@ -708,7 +717,7 @@ export function ProductDialog({
                           Locked ON (Power Up)
                         </span>
                       )}
-                      {v.payment_rails.hitpay && !paymentMethods.hitpayEnabled && (
+                      {v.payment_rails.hitpay && !hitpayReady && (
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                           Enabled · Not configured
                         </span>
@@ -726,12 +735,12 @@ export function ProductDialog({
                         payment_rails: { ...v.payment_rails, hitpay: e.target.checked },
                       })
                     }
-                    className="h-4 w-4 rounded border-border accent-emerald-500"
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
                   />
                 </div>
 
                 {/* WhatsApp */}
-                <div className="flex items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
+                <div className="flex min-h-11 items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-foreground">WhatsApp (Manual Order Desk)</span>
@@ -740,7 +749,7 @@ export function ProductDialog({
                           Disabled for Power Ups
                         </span>
                       )}
-                      {v.payment_rails.whatsapp && (!paymentMethods.whatsappEnabled || !paymentMethods.whatsappNumber) && (
+                      {v.payment_rails.whatsapp && !whatsappReady && (
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                           Enabled · Not configured
                         </span>
@@ -758,12 +767,12 @@ export function ProductDialog({
                         payment_rails: { ...v.payment_rails, whatsapp: e.target.checked },
                       })
                     }
-                    className="h-4 w-4 rounded border-border accent-emerald-500"
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
                   />
                 </div>
 
                 {/* DuitNow QR + OCR */}
-                <div className="flex items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
+                <div className="flex min-h-11 items-center justify-between rounded-lg border border-border/40 bg-card/40 p-2.5">
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-foreground">DuitNow QR + OCR</span>
@@ -772,7 +781,7 @@ export function ProductDialog({
                           Disabled for Power Ups
                         </span>
                       )}
-                      {v.payment_rails.duitnow && (!paymentMethods.duitnowEnabled || !paymentMethods.duitnowQrImageUrl) && (
+                      {v.payment_rails.duitnow && !duitnowReady && (
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                           Enabled · Not configured
                         </span>
@@ -790,7 +799,7 @@ export function ProductDialog({
                         payment_rails: { ...v.payment_rails, duitnow: e.target.checked },
                       })
                     }
-                    className="h-4 w-4 rounded border-border accent-emerald-500"
+                    className="h-5 w-5 rounded border-border accent-emerald-500"
                   />
                 </div>
 
@@ -1666,6 +1675,7 @@ export function ProductDialog({
                   compare_at_price_text,
                   unlock_level_text,
                   billing_free,
+                  payment_rails: formPaymentRails,
                   external_url,
                   weight_g_text,
                   length_cm_text,
@@ -1731,9 +1741,10 @@ export function ProductDialog({
                 const effectiveRails =
                   rest.product_kind === "power_up"
                     ? { hitpay: true, whatsapp: false, duitnow: false }
-                    : { ...v.payment_rails };
+                    : { ...formPaymentRails };
 
                 if (
+                  (rest.is_active || mode === "publish") &&
                   !billing_free &&
                   v.price_cents > 0 &&
                   !effectiveRails.hitpay &&
@@ -1741,7 +1752,7 @@ export function ProductDialog({
                   !effectiveRails.duitnow
                 ) {
                   toast.error(
-                    "[product_needs_a_rail] At least one payment rail must be enabled for active paid products",
+                    "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
                   );
                   return;
                 }
@@ -1749,7 +1760,6 @@ export function ProductDialog({
                 const payload: any = {
                   ...rest,
                   billing_model: billing_free ? "free" : "one_time",
-                  payment_rails: effectiveRails,
                   external_url: external_url?.trim() ? external_url.trim() : null,
                   collection_id: collection_id || null,
                   spin_frames: frames.length > 0 ? frames : null,
@@ -1905,7 +1915,10 @@ export function ProductDialog({
                         },
                       });
                     } catch (err: any) {
-                      console.warn("[saveProduct.updateRails] failed", err);
+                      const msg = String(err?.message ?? "");
+                      if (!msg.includes("[feature_pending_migration]")) {
+                        toast.error(msg || "Failed to update product payment rails");
+                      }
                     }
                   }
                 } catch (e: any) {

@@ -678,11 +678,13 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
   .inputValidator((d: any) =>
     z
       .object({
+        time_range: z.enum(["24h", "7d", "30d", "all"]).optional(),
         range: z.enum(["24h", "7d", "30d", "all"]).optional(),
         days: z.number().int().min(1).max(365).optional(),
         version_id: z.string().uuid().nullable().optional(),
         mode: z.enum(["live", "preview"]).nullable().optional(),
       })
+      .strict()
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -690,6 +692,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
 
     const range =
+      data.time_range ??
       data.range ??
       (data.days === 1
         ? "24h"
@@ -999,7 +1002,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       sparkline[idx] += order.total_cents ?? 0;
     }
 
-    // Guest -> Registered conversion
+    // Guest -> Registered conversion (5-min TTL cache avoids GoTrue listUsers load during 60s polling)
     const guestOrders = currentOrders.filter((o: any) => !o.user_id && o.guest_email);
     const uniqueGuestEmails = new Set(
       guestOrders
@@ -1009,10 +1012,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     let registeredGuestCount = 0;
     if (uniqueGuestEmails.size > 0) {
       try {
-        const { data: userList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
-        const registeredEmails = new Set(
-          (userList?.users ?? []).map((u) => (u.email ?? "").trim().toLowerCase()).filter(Boolean),
-        );
+        const registeredEmails = await getCachedRegisteredEmails();
         for (const em of uniqueGuestEmails) {
           if (registeredEmails.has(em)) {
             registeredGuestCount++;
@@ -1553,6 +1553,26 @@ export const getAutomationJobs = createServerFn({ method: "GET" })
 
 // ============ ORDER TRANSITIONS & PRODUCTION LOCK (T041, T045) ============
 
+let cachedRegisteredEmails: { emails: Set<string>; expiresAt: number } | null = null;
+async function getCachedRegisteredEmails(): Promise<Set<string>> {
+  const nowMs = Date.now();
+  if (cachedRegisteredEmails && cachedRegisteredEmails.expiresAt > nowMs) {
+    return cachedRegisteredEmails.emails;
+  }
+  const { data: userList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+  const emails = new Set(
+    (userList?.users ?? []).map((u) => (u.email ?? "").trim().toLowerCase()).filter(Boolean),
+  );
+  cachedRegisteredEmails = { emails, expiresAt: nowMs + 5 * 60_000 };
+  return emails;
+}
+
+function isMissingColumnError(err: any, colName: string): boolean {
+  const code = String(err?.code ?? "");
+  const msg = `${err?.message ?? ""} ${err?.details ?? ""} ${err?.hint ?? ""}`;
+  return code === "42703" || code === "PGRST204" || msg.includes(colName);
+}
+
 export const setOrderProductionLock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
@@ -1560,13 +1580,14 @@ export const setOrderProductionLock = createServerFn({ method: "POST" })
       .object({
         order_id: z.string().uuid(),
         locked: z.boolean(),
-        note: z.string().optional().nullable(),
+        note: z.string().max(500).optional().nullable(),
       })
+      .strict()
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
 
     try {
       const { data: rpcResult, error } = await (supabaseAdmin.rpc as any)(
@@ -1632,27 +1653,48 @@ export const transitionOrder = createServerFn({ method: "POST" })
     z
       .object({
         order_id: z.string().uuid(),
-        from_status: z.string().min(1),
-        to_status: z.string().min(1),
-        carrier: z.string().optional().nullable(),
-        tracking_number: z.string().optional().nullable(),
-        tracking_url: z.string().optional().nullable(),
-        notes: z.string().optional().nullable(),
+        to: z.string().min(1).optional(),
+        to_status: z.string().min(1).optional(),
+        from_status: z.string().min(1).optional(),
+        carrier: z.string().max(120).optional().nullable(),
+        tracking_number: z.string().max(120).optional().nullable(),
+        tracking_url: z.string().max(500).optional().nullable(),
+        notes: z.string().max(1000).optional().nullable(),
+      })
+      .strict()
+      .refine((v) => Boolean(v.to || v.to_status), {
+        message: "[invalid_input] Target status `to` is required — pass packed, shipped, or delivered",
       })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
+
+    const rawTo = (data.to ?? data.to_status ?? "").trim();
+    if (!rawTo) {
+      throw new Error("[invalid_input] Target status `to` is required — pass packed, shipped, or delivered");
+    }
+
+    let from = data.from_status?.trim() || "";
+    if (!from) {
+      const { data: existing, error: readErr } = await supabaseAdmin
+        .from("orders")
+        .select("status")
+        .eq("id", data.order_id)
+        .maybeSingle();
+      if (readErr) throw new Error(`[order_read_failed] ${readErr.message} — retry shortly`);
+      if (!existing) throw new Error(`[order_not_found] Order ${data.order_id} does not exist — refresh orders list`);
+      from = String(existing.status ?? "").trim();
+    }
 
     // Allowed transitions per FR-031
-    const from = data.from_status.trim();
-    const to = data.to_status.trim();
+    const to = rawTo;
 
     if (from !== to) {
       if (to === "paid" && from === "pending") {
         throw new Error(
-          "[transition_not_allowed] Pending to paid transition is handled exclusively via verified payment settlement (HitPay webhook or manual receipt approval).",
+          "[transition_not_allowed] Pending to paid transition requires verified payment settlement — use HitPay webhook or manual receipt approval",
         );
       }
 
@@ -1673,7 +1715,7 @@ export const transitionOrder = createServerFn({ method: "POST" })
       const allowed = allowedTransitions[from] ?? [];
       if (!allowed.includes(to)) {
         throw new Error(
-          `[illegal_transition] Cannot transition order state (${from} -> ${to}). Allowed targets: ${allowed.join(", ") || "none (terminal state)"}.`,
+          `[illegal_transition] Cannot transition order state (${from} -> ${to}) — allowed targets: ${allowed.join(", ") || "none"}`,
         );
       }
     }
@@ -1685,7 +1727,7 @@ export const transitionOrder = createServerFn({ method: "POST" })
     if (to === "shipped") {
       if (!cleanCarrier || !cleanTracking) {
         throw new Error(
-          "[carrier_and_tracking_required] Carrier and tracking number are required to transition an order to shipped.",
+          "[carrier_and_tracking_required] Carrier and tracking number are required to ship — enter courier and tracking number",
         );
       }
       // Official J&T Malaysia tracking URL: https://www.jtexpress.my/tracking/<tracking_number>
@@ -1702,13 +1744,11 @@ export const transitionOrder = createServerFn({ method: "POST" })
       status: to,
       updated_at: new Date().toISOString(),
     };
-    if (cleanCarrier) updatePayload.carrier = cleanCarrier;
     if (cleanTracking) updatePayload.tracking_number = cleanTracking;
-    if (finalTrackingUrl) updatePayload.tracking_url = finalTrackingUrl;
     if (to === "shipped") updatePayload.shipped_at = new Date().toISOString();
     if (to === "delivered") updatePayload.delivered_at = new Date().toISOString();
 
-    // SQL CAS: WHERE id = data.order_id AND status = data.from_status
+    // SQL CAS: WHERE id = data.order_id AND status = from
     const { data: updatedOrder, error } = await supabaseAdmin
       .from("orders")
       .update(updatePayload as any)
@@ -1718,7 +1758,7 @@ export const transitionOrder = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (error) {
-      throw new Error(`[order_update_failed] ${error.message}`);
+      throw new Error(`[order_update_failed] ${error.message} — refresh order and retry`);
     }
 
     if (!updatedOrder) {
@@ -1729,11 +1769,24 @@ export const transitionOrder = createServerFn({ method: "POST" })
         .maybeSingle();
 
       if (!current) {
-        throw new Error(`[order_not_found] Order ${data.order_id} does not exist.`);
+        throw new Error(`[order_not_found] Order ${data.order_id} does not exist — refresh orders list`);
       }
       throw new Error(
-        `[order_transition_conflict] Order status conflict. Current status is "${current.status}", but expected "${from}". Please refresh and retry.`,
+        `[order_transition_conflict] Order status is "${current.status}", expected "${from}" — refresh the order and retry`,
       );
+    }
+
+    // Stamp carrier + safe tracking URL separately so pre-migration 42703 degrades cleanly
+    if (cleanCarrier || finalTrackingUrl) {
+      try {
+        const { stampOrderShipment } = await import("@/lib/shipping-carriers");
+        await stampOrderShipment(supabaseAdmin as any, data.order_id, {
+          ...(cleanCarrier ? { carrier: cleanCarrier } : {}),
+          ...(finalTrackingUrl ? { tracking_url: finalTrackingUrl } : {}),
+        });
+      } catch (shipErr) {
+        console.warn("[transitionOrder.stampOrderShipment] warning", shipErr);
+      }
     }
 
     // T045: Idempotent buyer notifications (order:<id>:<status>) on paid, shipped, delivered
@@ -1872,37 +1925,50 @@ export const updateProductPaymentRails = createServerFn({ method: "POST" })
     z
       .object({
         product_id: z.string().uuid(),
-        payment_rails: z.object({
-          hitpay: z.boolean(),
-          whatsapp: z.boolean(),
-          duitnow: z.boolean(),
-        }),
+        payment_rails: z
+          .object({
+            hitpay: z.boolean(),
+            whatsapp: z.boolean(),
+            duitnow: z.boolean(),
+          })
+          .strict(),
       })
+      .strict()
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
 
-    const { data: prod, error: prodErr } = await supabaseAdmin
+    let prodRes = await supabaseAdmin
       .from("products")
       .select("id, title, product_kind, price_cents, is_active, payment_rails")
       .eq("id", data.product_id)
       .maybeSingle();
 
-    if (prodErr || !prod) {
-      throw new Error(`Product not found: ${data.product_id}`);
+    if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
+      throw new Error(
+        "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
+      );
+    }
+    const prod = prodRes.data;
+    if (prodRes.error || !prod) {
+      throw new Error(`[product_not_found] Product ${data.product_id} was not found — refresh catalog`);
     }
 
-    let rails = { ...data.payment_rails };
+    const rails = { ...data.payment_rails };
     if (prod.product_kind === "power_up") {
-      rails = { hitpay: true, whatsapp: false, duitnow: false };
+      if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
+        throw new Error(
+          "[rail_not_allowed_for_domain] Boost XP (power_up) products allow HitPay only — keep HitPay enabled and manual rails off",
+        );
+      }
     }
 
     const priceCents = prod.price_cents ?? 0;
     if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
       throw new Error(
-        "[product_needs_a_rail] At least one payment rail must be enabled for active paid products",
+        "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
       );
     }
 
@@ -1912,7 +1978,12 @@ export const updateProductPaymentRails = createServerFn({ method: "POST" })
       .eq("id", data.product_id);
 
     if (updateErr) {
-      throw new Error(`Failed to update product payment rails: ${updateErr.message}`);
+      if (isMissingColumnError(updateErr, "payment_rails")) {
+        throw new Error(
+          "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
+        );
+      }
+      throw new Error(`[product_rails_update_failed] ${updateErr.message} — check rail rules and retry`);
     }
 
     try {
@@ -1936,36 +2007,53 @@ export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
   .inputValidator((d: any) =>
     z
       .object({
-        product_ids: z.array(z.string().uuid()).min(1),
-        payment_rails: z.object({
-          hitpay: z.boolean(),
-          whatsapp: z.boolean(),
-          duitnow: z.boolean(),
-        }),
+        product_ids: z.array(z.string().uuid()).min(1).max(200),
+        payment_rails: z
+          .object({
+            hitpay: z.boolean(),
+            whatsapp: z.boolean(),
+            duitnow: z.boolean(),
+          })
+          .strict(),
       })
+      .strict()
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
 
     const results: { product_id: string; ok: boolean; error?: string }[] = [];
 
     for (const pid of data.product_ids) {
       try {
-        const { data: prod } = await supabaseAdmin
+        const prodRes = await supabaseAdmin
           .from("products")
           .select("id, product_kind, price_cents, is_active, payment_rails")
           .eq("id", pid)
           .maybeSingle();
 
+        if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
+          throw new Error(
+            "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
+          );
+        }
+        const prod = prodRes.data;
         if (!prod) {
-          results.push({ product_id: pid, ok: false, error: "not_found" });
+          results.push({ product_id: pid, ok: false, error: "[product_not_found]" });
           continue;
         }
 
         let rails = { ...data.payment_rails };
         if (prod.product_kind === "power_up") {
+          if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
+            results.push({
+              product_id: pid,
+              ok: false,
+              error: "[rail_not_allowed_for_domain] Boost XP allows HitPay only",
+            });
+            continue;
+          }
           rails = { hitpay: true, whatsapp: false, duitnow: false };
         }
 
@@ -2000,6 +2088,9 @@ export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
 
         results.push({ product_id: pid, ok: true });
       } catch (err: any) {
+        if (String(err?.message ?? "").includes("[feature_pending_migration]")) {
+          throw err;
+        }
         results.push({ product_id: pid, ok: false, error: err.message });
       }
     }
