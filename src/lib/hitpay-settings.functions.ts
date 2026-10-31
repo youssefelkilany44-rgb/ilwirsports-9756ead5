@@ -18,9 +18,18 @@ import {
   HitpayAdminError,
   setHitpayMode,
   setHitpaySecret,
+  updateDomainRule,
+  updatePaymentRail,
+  updateWhatsAppDuitNowSettings,
   type HitpaySettingsDeps,
   type HitpayWebhookDeliveryRow,
 } from "@/lib/hitpay-settings.server";
+import {
+  PAYMENT_DOMAINS,
+  PAYMENT_RAILS,
+  type PaymentDomain,
+  type PaymentRail,
+} from "@/lib/hitpay-settings.types";
 
 function serverDeps(): HitpaySettingsDeps {
   return {
@@ -83,6 +92,63 @@ export const switchHitpayMode = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) =>
     setHitpayMode(serverDeps(), { actorId: context.userId, mode: data.mode, confirmation: data.confirmation }),
+  );
+
+export const updatePaymentRailFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        rail: z.enum(PAYMENT_RAILS),
+        enabled: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) =>
+    updatePaymentRail(serverDeps(), {
+      actorId: context.userId,
+      rail: data.rail as PaymentRail,
+      enabled: data.enabled,
+    }),
+  );
+
+export const updateDomainRuleFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        domain: z.enum(PAYMENT_DOMAINS),
+        rail: z.enum(PAYMENT_RAILS),
+        enabled: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) =>
+    updateDomainRule(serverDeps(), {
+      actorId: context.userId,
+      domain: data.domain as PaymentDomain,
+      rail: data.rail as PaymentRail,
+      enabled: data.enabled,
+    }),
+  );
+
+export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        whatsappNumber: z.string().max(24).nullable(),
+        duitnowAccountName: z.string().max(120).nullable(),
+        duitnowAccountNumber: z.string().max(80).nullable(),
+        duitnowQrImageUrl: z.string().max(1000).nullable(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) =>
+    updateWhatsAppDuitNowSettings(serverDeps(), {
+      actorId: context.userId,
+      ...data,
+    }),
   );
 
 /** Exported so the admin panel can show the exact phrase the owner must type. */

@@ -19,10 +19,15 @@ import {
   HITPAY_GO_LIVE_PHRASE,
   HITPAY_SETTINGS_SLOTS,
   HITPAY_WEBHOOK_PATH,
+  PAYMENT_DOMAINS,
+  PAYMENT_RAILS,
   type HitpayAdminSettingsView,
   type HitpayAdminSlotView,
   type HitpaySettingsSlot,
   type HitpayWebhookDeliveryView,
+  type PaymentDomain,
+  type PaymentDomainRules,
+  type PaymentRail,
 } from "@/lib/hitpay-settings.types";
 
 // The shared names stay importable from this module, so server callers keep one path.
@@ -100,7 +105,37 @@ interface RawView {
   mode?: unknown;
   mode_updated_at?: unknown;
   mode_updated_by?: unknown;
+  hitpay_enabled?: unknown;
+  whatsapp_enabled?: unknown;
+  duitnow_enabled?: unknown;
+  whatsapp_number?: unknown;
+  duitnow_qr_image_url?: unknown;
+  duitnow_account_name?: unknown;
+  duitnow_account_number?: unknown;
+  sandbox_webhook_url?: unknown;
+  live_webhook_url?: unknown;
+  domain_rules?: unknown;
   slots?: Record<string, RawSlot>;
+}
+
+function normalizeDomainRules(raw: unknown): PaymentDomainRules {
+  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = {} as PaymentDomainRules;
+  for (const domain of PAYMENT_DOMAINS) {
+    const row = source[domain];
+    const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
+    out[domain] = {
+      hitpay: rails.hitpay !== false,
+      whatsapp: rails.whatsapp === true,
+      duitnow: rails.duitnow !== false,
+    };
+  }
+  return out;
+}
+
+function slotView(slots: Record<HitpaySettingsSlot, HitpayAdminSlotView>, slot: HitpaySettingsSlot) {
+  const row = slots[slot];
+  return { hasKey: row.set, keyLast4: row.last4, hasSalt: false, saltLast4: null };
 }
 
 const asString = (value: unknown): string | null => (typeof value === "string" && value.length > 0 ? value : null);
@@ -140,14 +175,42 @@ export async function getHitpayAdminView(deps: HitpaySettingsDeps, actorId: stri
   const slots = buildSlots(rawSlots, names);
   const deliveries = await deps.selectRecentWebhookDeliveries(RECENT_DELIVERY_LIMIT);
 
+  const webhookUrl = brandedUrl(HITPAY_WEBHOOK_PATH);
+  const sandboxSlot = slotView(slots, "sandbox_api_key");
+  const sandboxSalt = slotView(slots, "sandbox_salt");
+  const liveSlot = slotView(slots, "live_api_key");
+  const liveSalt = slotView(slots, "live_salt");
+
   return {
     mode: settingsMode ?? resolveHitpayMode(deps.env.HITPAY_MODE),
     modeSource: settingsMode ? "settings" : "env",
     modeUpdatedAt: asString(raw.mode_updated_at),
     modeUpdatedBy: modeUpdatedBy ? (names[modeUpdatedBy] ?? null) : null,
+    hitpayEnabled: raw.hitpay_enabled !== false,
+    whatsappEnabled: raw.whatsapp_enabled === true,
+    duitnowEnabled: raw.duitnow_enabled !== false,
+    whatsappNumber: asString(raw.whatsapp_number),
+    duitnowQrImageUrl: asString(raw.duitnow_qr_image_url),
+    duitnowAccountName: asString(raw.duitnow_account_name),
+    duitnowAccountNumber: asString(raw.duitnow_account_number),
+    domainRules: normalizeDomainRules(raw.domain_rules),
+    sandbox: {
+      hasKey: sandboxSlot.hasKey,
+      keyLast4: sandboxSlot.keyLast4,
+      hasSalt: sandboxSalt.hasKey,
+      saltLast4: null,
+      webhookUrl: asString(raw.sandbox_webhook_url) ?? webhookUrl,
+    },
+    live: {
+      hasKey: liveSlot.hasKey,
+      keyLast4: liveSlot.keyLast4,
+      hasSalt: liveSalt.hasKey,
+      saltLast4: null,
+      webhookUrl: asString(raw.live_webhook_url) ?? webhookUrl,
+    },
     slots,
     liveReady: slots.live_api_key.set && slots.live_salt.set,
-    webhookUrl: brandedUrl(HITPAY_WEBHOOK_PATH),
+    webhookUrl,
     recentDeliveries: deliveries.slice(0, RECENT_DELIVERY_LIMIT).map((row) => ({
       at: row.created_at,
       eventType: row.event_type,
@@ -194,6 +257,75 @@ export type SetHitpayModeResult = { mode: "sandbox"; liveCheck: "not_required" }
  * Switch the mode. Sandbox is one step with no confirmation. LIVE runs four gates in order and stops at the
  * first failure: the exact phrase, saved live credentials, the live connectivity probe, then the database gate.
  */
+export async function updatePaymentRail(
+  deps: HitpaySettingsDeps,
+  input: { actorId: string; rail: PaymentRail; enabled: boolean },
+): Promise<{ rail: PaymentRail; enabled: boolean }> {
+  await deps.assertAdmin(input.actorId);
+  if (!PAYMENT_RAILS.includes(input.rail)) {
+    throw new HitpayAdminError("RAIL_INVALID", "Choose HitPay, WhatsApp or DuitNow.");
+  }
+  const { error } = await deps.db.rpc("admin_update_payment_rail", {
+    p_actor: input.actorId,
+    p_rail: input.rail,
+    p_enabled: input.enabled,
+  });
+  if (error) {
+    throw new HitpayAdminError("RAIL_SAVE_FAILED", "The payment rail could not be changed. Try again in a minute.");
+  }
+  return { rail: input.rail, enabled: input.enabled };
+}
+
+export async function updateDomainRule(
+  deps: HitpaySettingsDeps,
+  input: { actorId: string; domain: PaymentDomain; rail: PaymentRail; enabled: boolean },
+): Promise<{ domain: PaymentDomain; rail: PaymentRail; enabled: boolean }> {
+  await deps.assertAdmin(input.actorId);
+  if (!PAYMENT_DOMAINS.includes(input.domain)) {
+    throw new HitpayAdminError("DOMAIN_INVALID", "Choose Store, Memberships or Flex-League.");
+  }
+  if (!PAYMENT_RAILS.includes(input.rail)) {
+    throw new HitpayAdminError("RAIL_INVALID", "Choose HitPay, WhatsApp or DuitNow.");
+  }
+  const { error } = await deps.db.rpc("admin_update_domain_rule", {
+    p_actor: input.actorId,
+    p_domain: input.domain,
+    p_rail: input.rail,
+    p_enabled: input.enabled,
+  });
+  if (error) {
+    throw new HitpayAdminError("DOMAIN_SAVE_FAILED", "The domain rail could not be changed. Try again in a minute.");
+  }
+  return { domain: input.domain, rail: input.rail, enabled: input.enabled };
+}
+
+export async function updateWhatsAppDuitNowSettings(
+  deps: HitpaySettingsDeps,
+  input: {
+    actorId: string;
+    whatsappNumber: string | null;
+    duitnowAccountName: string | null;
+    duitnowAccountNumber: string | null;
+    duitnowQrImageUrl: string | null;
+  },
+): Promise<{ ok: true }> {
+  await deps.assertAdmin(input.actorId);
+  if (input.whatsappNumber && !/^\+[1-9][0-9]{7,14}$/.test(input.whatsappNumber.trim())) {
+    throw new HitpayAdminError("WHATSAPP_INVALID", "Use an international WhatsApp number, for example +60179242617.");
+  }
+  const { error } = await deps.db.rpc("admin_update_whatsapp_duitnow", {
+    p_actor: input.actorId,
+    p_whatsapp_number: input.whatsappNumber,
+    p_duitnow_account_name: input.duitnowAccountName,
+    p_duitnow_account_number: input.duitnowAccountNumber,
+    p_duitnow_qr_image_url: input.duitnowQrImageUrl,
+  });
+  if (error) {
+    throw new HitpayAdminError("CONTACT_SAVE_FAILED", "WhatsApp/DuitNow settings could not be saved. Try again in a minute.");
+  }
+  return { ok: true };
+}
+
 export async function setHitpayMode(
   deps: HitpaySettingsDeps,
   input: { actorId: string; mode: string; confirmation: string },

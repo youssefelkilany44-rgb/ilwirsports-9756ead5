@@ -27,14 +27,64 @@ export interface HitpayWebhookDeliveryView {
   httpStatus: number | null;
 }
 
-export interface HitpayAdminSettingsView {
+export const PAYMENT_DOMAINS = ["store", "memberships", "flex_league"] as const;
+export type PaymentDomain = (typeof PAYMENT_DOMAINS)[number];
+
+export const PAYMENT_RAILS = ["hitpay", "whatsapp", "duitnow"] as const;
+export type PaymentRail = (typeof PAYMENT_RAILS)[number];
+
+export type PaymentDomainRules = Record<PaymentDomain, Record<PaymentRail, boolean>>;
+
+export const DEFAULT_PAYMENT_DOMAIN_RULES: PaymentDomainRules = {
+  store: { hitpay: true, whatsapp: true, duitnow: true },
+  memberships: { hitpay: true, whatsapp: false, duitnow: true },
+  flex_league: { hitpay: true, whatsapp: true, duitnow: true },
+};
+
+export interface PublicPaymentMethods {
+  hitpayEnabled: boolean;
+  whatsappEnabled: boolean;
+  duitnowEnabled: boolean;
+  whatsappNumber: string | null;
+  duitnowQrImageUrl: string | null;
+  duitnowAccountName: string | null;
+  duitnowAccountNumber: string | null;
+  domainRules: PaymentDomainRules;
+  updatedAt: string | null;
+}
+
+export interface PaymentOrchestrationView {
   mode: HitpayMode;
-  /** "settings" once the owner has switched at least once; "env" while HITPAY_MODE still decides. */
   modeSource: "settings" | "env";
   modeUpdatedAt: string | null;
   modeUpdatedBy: string | null;
-  slots: Record<HitpaySettingsSlot, HitpayAdminSlotView>;
+  hitpayEnabled: boolean;
+  whatsappEnabled: boolean;
+  duitnowEnabled: boolean;
+  whatsappNumber: string | null;
+  duitnowQrImageUrl: string | null;
+  duitnowAccountName: string | null;
+  duitnowAccountNumber: string | null;
+  domainRules: PaymentDomainRules;
+  sandbox: {
+    hasKey: boolean;
+    keyLast4: string | null;
+    hasSalt: boolean;
+    saltLast4: string | null;
+    webhookUrl: string;
+  };
+  live: {
+    hasKey: boolean;
+    keyLast4: string | null;
+    hasSalt: boolean;
+    saltLast4: string | null;
+    webhookUrl: string;
+  };
   liveReady: boolean;
   webhookUrl: string;
   recentDeliveries: HitpayWebhookDeliveryView[];
+}
+
+export interface HitpayAdminSettingsView extends PaymentOrchestrationView {
+  slots: Record<HitpaySettingsSlot, HitpayAdminSlotView>;
 }

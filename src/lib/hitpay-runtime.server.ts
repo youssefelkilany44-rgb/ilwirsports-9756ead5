@@ -17,6 +17,12 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  DEFAULT_PAYMENT_DOMAIN_RULES,
+  type PaymentDomain,
+  type PaymentDomainRules,
+  type PaymentRail,
+} from "@/lib/hitpay-settings.types";
+import {
   hitpayApiBase,
   resolveEventWebhookSalts,
   resolveHitpayCredentials,
@@ -241,6 +247,65 @@ const HITPAY_PROBE_TIMEOUT_MS = 8_000;
  * Key-only: the key travels in a header, never in the URL, and no response body is returned to the caller.
  * The exact probe endpoint is UNVERIFIED against a live key until the owner's first real switch.
  */
+export interface PaymentRailRuntime {
+  hitpayEnabled: boolean;
+  whatsappEnabled: boolean;
+  duitnowEnabled: boolean;
+  domainRules: PaymentDomainRules;
+}
+
+function parseDomainRules(raw: unknown): PaymentDomainRules {
+  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = {} as PaymentDomainRules;
+  for (const domain of ["store", "memberships", "flex_league"] as const) {
+    const row = source[domain];
+    const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
+    out[domain] = {
+      hitpay: rails.hitpay !== false,
+      whatsapp: rails.whatsapp === true,
+      duitnow: rails.duitnow !== false,
+    };
+  }
+  return out;
+}
+
+/** Read-only rail state for checkout. The settings row is the authority; a missing row falls back to defaults. */
+export async function resolvePaymentRailSettings(
+  options: Pick<ResolveHitpayRuntimeOptions, "db"> = {},
+): Promise<PaymentRailRuntime> {
+  const db = options.db ?? supabaseRuntimeDb();
+  const { data, error } = await db.rpc("hitpay_admin_settings_view");
+  if (error) {
+    if (isNotDeployedError(error)) {
+      return {
+        hitpayEnabled: true,
+        whatsappEnabled: false,
+        duitnowEnabled: false,
+        domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
+      };
+    }
+    throw new HitpayNotReadyError(
+      "Payment rail settings could not be read, so checkout stopped before creating a payment.",
+    );
+  }
+  const row = (data ?? {}) as Record<string, unknown>;
+  return {
+    hitpayEnabled: row.hitpay_enabled !== false,
+    whatsappEnabled: row.whatsapp_enabled === true,
+    duitnowEnabled: row.duitnow_enabled !== false,
+    domainRules: parseDomainRules(row.domain_rules),
+  };
+}
+
+export function railEnabled(
+  settings: PaymentRailRuntime,
+  domain: PaymentDomain,
+  rail: PaymentRail,
+): boolean {
+  const global = rail === "hitpay" ? settings.hitpayEnabled : rail === "whatsapp" ? settings.whatsappEnabled : settings.duitnowEnabled;
+  return global && settings.domainRules[domain]?.[rail] === true;
+}
+
 export async function probeHitpayLiveKey(
   apiKey: string,
   fetchFn: typeof fetch = fetch,
