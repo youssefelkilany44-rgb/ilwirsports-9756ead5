@@ -1,8 +1,8 @@
 # Spec 028 — MCP Parity & Registry Evidence (Lane L5)
 
-**Date**: 2026-10-31  
-**Status**: COMPLETE (`T050–T055`, `T110`)  
-**Base Commit**: `d30fbc221`  
+**Date**: 2026-10-31
+**Status**: COMPLETE (`T050–T055`, `T110`)
+**Base Commit**: `d30fbc221`
 **Tool Registry Count**: **157** (verified via `src/lib/mcp/index.ts`)
 
 ---
