@@ -3,14 +3,19 @@
  * Shown on session detail when session.status === 'live' and a match_state
  * row exists with status running/paused. Realtime-subscribed; computes the
  * remaining clock locally (state-transition sync — no per-tick writes).
+ *
+ * Spec 028 T061 (FR-028-041, D7): anonymous viewers do NOT run authenticated
+ * `session_match_state` query or subscription. Instead, they see a static
+ * scoreboard snapshot + "Sign in to follow live".
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Radio } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { useAuth } from "@/lib/auth";
 
-type State = {
+export type ArenaMatchState = {
   status: "idle" | "running" | "paused" | "ended";
   duration_seconds: number;
   started_at_ms: number | null;
@@ -23,6 +28,8 @@ type State = {
   right_score: number;
 };
 
+export type PublicArenaSnapshot = Partial<ArenaMatchState> | null;
+
 function fmt(sec: number) {
   const s = Math.max(0, sec | 0);
   const m = Math.floor(s / 60);
@@ -30,13 +37,23 @@ function fmt(sec: number) {
   return `${m}:${r.toString().padStart(2, "0")}`;
 }
 
-export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
-  const [state, setState] = useState<State | null>(null);
+export function ArenaLiveStrip({
+  sessionId,
+  publicSnapshot,
+}: {
+  sessionId: string;
+  publicSnapshot?: PublicArenaSnapshot;
+}) {
+  const { user } = useAuth();
+  const [state, setState] = useState<ArenaMatchState | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const tickRef = useRef<number | null>(null);
 
-  // Load + subscribe.
+  // Authenticated-only load + subscribe (T061 / D7).
+  // Anonymous viewers must never query session_match_state directly (avoids 401/403).
   useEffect(() => {
+    if (!user) return;
+
     let active = true;
     const load = async () => {
       const { data } = await supabase
@@ -65,7 +82,7 @@ export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
       active = false;
       safeRemoveChannel(ch);
     };
-  }, [sessionId]);
+  }, [sessionId, user]);
 
   // Local 250ms tick — ONLY when running.
   useEffect(() => {
@@ -96,6 +113,50 @@ export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
     const elapsedMs = now - startedAt - Number(state.accumulated_paused_ms ?? 0);
     return Math.max(0, state.duration_seconds - Math.floor(elapsedMs / 1000));
   }, [state, now]);
+
+  // Anonymous view: static public snapshot + "Sign in to follow live" (D7)
+  if (!user) {
+    if (
+      !publicSnapshot ||
+      publicSnapshot.status === "idle" ||
+      publicSnapshot.status === "ended"
+    ) {
+      return null;
+    }
+    return (
+      <Link
+        to="/login"
+        search={{ redirect: `/sessions/${sessionId}` }}
+        className="mx-5 mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/40 bg-gradient-onyx px-4 py-3 shadow-emerald-soft transition hover:scale-[1.01] focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        aria-label="Sign in to follow live"
+      >
+        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+          <Radio className="h-3 w-3" aria-hidden /> LIVE
+        </span>
+        <div className="flex-1 flex items-center justify-center gap-3 font-display text-base font-bold text-pearl tabular-nums">
+          <span
+            style={{ color: publicSnapshot.left_color || "inherit" }}
+            className="truncate max-w-[28%]"
+          >
+            {publicSnapshot.left_label ?? "Home"}
+          </span>
+          <span>{publicSnapshot.left_score ?? 0}</span>
+          <span className="text-mist">—</span>
+          <span>{publicSnapshot.right_score ?? 0}</span>
+          <span
+            style={{ color: publicSnapshot.right_color || "inherit" }}
+            className="truncate max-w-[28%]"
+          >
+            {publicSnapshot.right_label ?? "Away"}
+          </span>
+        </div>
+        <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-glow">
+          Sign in to follow live
+        </span>
+        <ArrowRight className="h-4 w-4 text-emerald-glow" aria-hidden />
+      </Link>
+    );
+  }
 
   if (!state || state.status === "idle" || state.status === "ended") return null;
 

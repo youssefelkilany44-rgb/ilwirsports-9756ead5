@@ -1,22 +1,35 @@
 /**
  * HostSurfaceGuideSlot — visible per-page guide slot for host_operator routes.
  *
- * Renders the shared AdminSurfaceGuide against the current host route pattern
- * from the canonical ADMIN_OPERATIONS_REGISTRY. This is the runtime wiring
- * that turns a host route from `compact_only` (registry-only) into a route
- * where the guide is actually visible on the page.
- *
- * One component. One registry entry per route. No duplicated JSX per file.
+ * Spec 028 T064: rendered ONLY for host role on host surfaces; hidden on
+ * public recap / payment surfaces.
  */
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { useAuth } from "@/lib/auth";
 
 interface Props {
   /** Canonical registry routePattern, e.g. "/sessions/$sessionId/host". */
   routePattern: string;
   className?: string;
+  /** Explicit host flag if already known from the surface context. */
+  isHost?: boolean;
 }
 
-export function HostSurfaceGuideSlot({ routePattern, className }: Props) {
+export function HostSurfaceGuideSlot({ routePattern, className, isHost }: Props) {
+  const { user } = useAuth();
+
+  // Rendered ONLY for authenticated host role on host surfaces (T064)
+  if (!user || isHost !== true) return null;
+
+  // Never render on public recap, payment, or non-host surfaces (T064)
+  const isHostSurface = /\/host(\/|$)/.test(routePattern);
+  const isPublicOrPayment =
+    /recap|payment|review|public/i.test(routePattern) ||
+    (typeof window !== "undefined" &&
+      /recap|payment|review/i.test(window.location.pathname));
+
+  if (!isHostSurface || isPublicOrPayment) return null;
+
   return (
     <div className={"px-3 pt-3 sm:px-4 " + (className ?? "")}>
       <AdminSurfaceGuide routePattern={routePattern} />

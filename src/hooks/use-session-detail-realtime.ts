@@ -92,9 +92,14 @@ export function useSessionDetailRealtime({
               table: "session_lineup_spots",
               filter: `session_id=eq.${sessionId}`,
             },
-            () => {
-              qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-              qc.invalidateQueries({ queryKey: ["session", sessionId] });
+            (payload: any) => {
+              // M3 / T062: replica identity full ensures DELETE carries session_id.
+              // Invalidate lineup query when session_id matches (or when payload is untyped/mocked).
+              const sid = payload?.new?.session_id ?? payload?.old?.session_id;
+              if (!sid || sid === sessionId) {
+                qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+                qc.invalidateQueries({ queryKey: ["session", sessionId] });
+              }
             },
           )
           .on(

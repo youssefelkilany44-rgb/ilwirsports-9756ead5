@@ -21,7 +21,7 @@
  * with per-user color tinting — neither shape fits PlayerChip's single
  * horizontal row. See PlayerChip.tsx "Documented exceptions" block.
  */
-import { Trash2 } from "lucide-react";
+import { Trash2, Clock, Check } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
@@ -34,6 +34,7 @@ import { SwipeToReply } from "@/components/chat/SwipeToReply";
 import { userColor } from "@/components/chat/userColor";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export type ChatBubbleMsg = {
   id: string;
@@ -52,6 +53,8 @@ export type ChatBubbleMsg = {
     display_tier?: string | null;
     is_verified?: boolean | null;
   } | null;
+  pending?: boolean;
+  failed?: boolean;
 };
 
 export type Reader = { display_name: string | null };
@@ -75,6 +78,7 @@ export function ChatBubble({
   onToggleReaction,
   onDelete,
   onReply,
+  onRetry,
   onJumpToQuoted,
   bubbleRef,
 }: {
@@ -96,6 +100,7 @@ export function ChatBubble({
   onToggleReaction: (emoji: string) => void;
   onDelete: () => void;
   onReply: () => void;
+  onRetry?: () => void;
   onJumpToQuoted?: () => void;
   /** Optional ref for scroll-to-message-on-quote-tap. */
   bubbleRef?: (el: HTMLDivElement | null) => void;
@@ -145,7 +150,10 @@ export function ChatBubble({
             )}
 
             <div className={`flex items-center gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
-              <div className="relative" {...longPress}>
+              <div
+                className={cn("relative transition-opacity", msg.pending && "opacity-60")}
+                {...longPress}
+              >
                 {deleted ? (
                   <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
                     {t("chats.message.deleted")}
@@ -231,17 +239,51 @@ export function ChatBubble({
               )}
             </div>
 
-            <p
-              className={`mt-1 text-[9px] uppercase tracking-[0.2em] text-mist ${
-                mine ? "text-right" : ""
-              }`}
-            >
-              {new Date(msg.created_at).toLocaleTimeString(undefined, {
-                hour: "numeric",
-                minute: "2-digit",
-                hour12: true,
-              })}
-            </p>
+            {mine ? (
+              <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] uppercase tracking-[0.2em]">
+                {msg.failed ? (
+                  <span className="flex items-center gap-1 text-rose-400 normal-case tracking-normal">
+                    <span className="text-[10px] font-medium">Failed</span>
+                    <span>·</span>
+                    {onRetry && (
+                      <button
+                        type="button"
+                        onClick={onRetry}
+                        className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-rose-300 cursor-pointer"
+                      >
+                        Tap to retry
+                      </button>
+                    )}
+                  </span>
+                ) : msg.pending ? (
+                  <span className="flex items-center gap-1 text-mist">
+                    <Clock className="h-3 w-3 animate-pulse motion-reduce:animate-none" />
+                    <span>Sending</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 text-mist">
+                    <span>
+                      {new Date(msg.created_at).toLocaleTimeString(undefined, {
+                        hour: "numeric",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
+                    </span>
+                    <Check className="h-3 w-3 text-emerald-glow" />
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p
+                className="mt-1 text-[9px] uppercase tracking-[0.2em] text-mist"
+              >
+                {new Date(msg.created_at).toLocaleTimeString(undefined, {
+                  hour: "numeric",
+                  minute: "2-digit",
+                  hour12: true,
+                })}
+              </p>
+            )}
 
             {mine && readers.length > 0 && (
               <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">

@@ -7,7 +7,7 @@ import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { ArrowLeft, Send, Loader2, Lock, Trash2, ArrowDown, HelpCircle, Radio, Clock, MapPin, Users, Crown, ShieldAlert, Unlock, Pin, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { createSafeChannel, safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { currentUserId } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
@@ -664,6 +664,69 @@ function ChatPage() {
     }, 4000);
   }
 
+  async function retryTextMessage(tempId: string) {
+    const target = messages.find((m) => m.id === tempId);
+    if (!target || !meId || !target.body) return;
+
+    setMessages((prev) =>
+      prev.map((m) => (m.id === tempId ? { ...m, pending: true, failed: false } : m)),
+    );
+
+    const { error } = await supabase.from("session_chat_messages").insert({
+      session_id: sessionId,
+      user_id: meId,
+      body: target.body,
+      kind: target.kind ?? "text",
+      reply_to_id: target.reply_to_id ?? null,
+    });
+
+    if (error) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
+      );
+      toast.error(error.message);
+      return;
+    }
+
+    setTimeout(async () => {
+      let stillPending = false;
+      setMessages((prev) => {
+        stillPending = prev.some((m) => m.id === tempId && m.pending);
+        return prev;
+      });
+      if (!stillPending) return;
+      const { data: row } = await supabase
+        .from("session_chat_messages")
+        .select(
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
+        )
+        .eq("session_id", sessionId)
+        .eq("user_id", meId)
+        .eq("kind", target.kind ?? "text")
+        .eq("body", target.body!)
+        .gte("created_at", target.created_at)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!row) return;
+      setMessages((prev) => {
+        if (prev.some((x) => x.id === row.id)) {
+          return prev.filter((m) => m.id !== tempId);
+        }
+        return prev.map((m) =>
+          m.id === tempId
+            ? {
+                ...(row as Msg),
+                profiles: profileCache.current.get(meId!) ?? m.profiles ?? null,
+                pending: false,
+                failed: false,
+              }
+            : m,
+        );
+      });
+    }, 4000);
+  }
+
   const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -887,16 +950,24 @@ function ChatPage() {
         profiles: profileCache.current.get(m.user_id) ?? null,
       })) as Msg[];
       setMessages((prev) => {
-        // Preserve still-pending optimistic rows + any local-only rows
+        // Preserve still-pending/failed optimistic rows + any local-only rows
         // (e.g. realtime INSERTs that arrived after our select snapshot).
         const knownIds = new Set(hydrated.map((h) => h.id));
         const extras = prev.filter(
-          (p) => !knownIds.has(p.id) && (p.pending || p.id.startsWith("tmp_")),
+          (p) =>
+            !knownIds.has(p.id) &&
+            (p.pending || p.failed || p.id.startsWith("temp-") || p.id.startsWith("tmp_")),
         );
-        const tail = prev.filter(
-          (p) => !knownIds.has(p.id) && !p.pending && !p.id.startsWith("tmp_"),
-        );
-        return [...hydrated, ...tail, ...extras];
+        // Client ID dedupe: ensure no duplicate IDs exist
+        const seen = new Set<string>();
+        const merged: Msg[] = [];
+        for (const item of [...hydrated, ...extras]) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        }
+        return merged;
       });
     };
 
@@ -932,7 +1003,7 @@ function ChatPage() {
             if (meId && m.user_id === meId) {
               const idx = prev.findIndex(
                 (x) =>
-                  x.pending &&
+                  (x.pending || x.failed || x.id.startsWith("temp-") || x.id.startsWith("tmp_")) &&
                   x.user_id === meId &&
                   x.kind === m.kind &&
                   (x.body ?? "") === (m.body ?? "") &&
@@ -940,7 +1011,7 @@ function ChatPage() {
               );
               if (idx >= 0) {
                 const next = prev.slice();
-                next[idx] = { ...m, profiles: prof, pending: false };
+                next[idx] = { ...m, profiles: prof, pending: false, failed: false };
                 return next;
               }
             }
@@ -1008,13 +1079,12 @@ function ChatPage() {
 
       // Auto-resync after the realtime socket recovers (Supabase will call
       // the subscribe callback again on reconnection).
-      try {
-        void ch.subscribe((status) => {
-          if (!cancelled && status === "SUBSCRIBED") { retryVisibleRead(); void resyncMessages(); }
-        });
-      } catch {
-        /* swallow */
-      }
+      safeSubscribe(ch, (status) => {
+        if (!cancelled && status === "SUBSCRIBED") {
+          retryVisibleRead();
+          void resyncMessages();
+        }
+      });
       channelRef.current = ch;
     } catch {
       channelRef.current = null;
@@ -1037,11 +1107,7 @@ function ChatPage() {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
       if (ch) {
-        try {
-          supabase.removeChannel(ch);
-        } catch {
-          /* swallow */
-        }
+        safeRemoveChannel(ch);
       }
       if (channelRef.current === ch) channelRef.current = null;
     };
@@ -1533,6 +1599,7 @@ function ChatPage() {
                                 authorName: m.profiles?.display_name ?? null,
                               })
                             }
+                            onRetry={m.failed ? () => void retryTextMessage(m.id) : undefined}
                             onJumpToQuoted={quoted ? () => jumpToMessage(quoted.id) : undefined}
                             bubbleRef={(el) => {
                               if (el) msgRefs.current.set(m.id, el);

@@ -553,7 +553,6 @@ const listInput = z
 export const listPublicSessionReviews = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => listInput.parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const offset = data.offset ?? 0;
     const limit = data.limit ?? 10;
     const emptyPage = {
@@ -562,6 +561,10 @@ export const listPublicSessionReviews = createServerFn({ method: "POST" })
       hasMore: false,
       nextOffset: null as number | null,
     };
+    if (!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+      return emptyPage;
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Same fail-closed rule as getRecapPublicData: a private (or unknown) session's
     // reviews are never listed, even to someone who has its id.
     const { data: session, error: sessionError } = await (supabaseAdmin as any)
@@ -624,11 +627,27 @@ const recapInput = z.object({ session_id: z.string().uuid() }).strict();
 export const getRecapPublicData = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => recapInput.parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const hasServiceKey = Boolean(
+      process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
+    );
+    let db: any = null;
+    if (hasServiceKey) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      db = supabaseAdmin;
+    } else {
+      const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const key =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!url || !key) return null;
+      const { createClient } = await import("@supabase/supabase-js");
+      db = createClient(url, key, {
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+    }
 
-    const { data: session, error: sessionError } = await (supabaseAdmin as any)
+    const { data: session, error: sessionError } = await db
       .from("sessions")
-      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status")
+      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug")
       .eq("id", data.session_id)
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
@@ -639,20 +658,22 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     if (String((session as any).visibility ?? "").toLowerCase() !== "public") return null;
     // Only reviews the reviewer consented to publish, visible, and QR-verified
     // count toward the public recap aggregate.
-    const { data: reviews, error: reviewError } = await (supabaseAdmin as any)
-      .from("session_reviews")
-      .select("id, stars, review_text, created_at, reviewer_kind, verified_attendance")
-      .eq("session_id", data.session_id)
-      .eq("status", "visible")
-      .eq("consent_public", true)
-      .eq("verified_attendance", true)
-      .eq("reviewer_kind", "verified")
-      .order("created_at", { ascending: false })
-      .limit(100);
+    const { data: reviews, error: reviewError } = hasServiceKey
+      ? await db
+          .from("session_reviews")
+          .select("id, stars, review_text, created_at, reviewer_kind, verified_attendance")
+          .eq("session_id", data.session_id)
+          .eq("status", "visible")
+          .eq("consent_public", true)
+          .eq("verified_attendance", true)
+          .eq("reviewer_kind", "verified")
+          .order("created_at", { ascending: false })
+          .limit(100)
+      : { data: [], error: null };
     if (reviewError) throw new Error(reviewError.message);
 
     // Photos live in the session gallery album (T182 writes them there).
-    const { count: photoCount } = await (supabaseAdmin as any)
+    const { count: photoCount } = await db
       .from("gallery_photos")
       .select("id", { count: "exact", head: true })
       .eq("session_id", data.session_id);
@@ -691,7 +712,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     const indexEligible = recap.eligible;
     // 027 T041: the automatic story, read with the failure-aware lookup. A private draft or a
     // missing article yields no URL; a failed read is reported as failed, never as "none".
-    const storyLookup = await loadSessionArticleRowOutcome(supabaseAdmin, data.session_id);
+    const storyLookup = await loadSessionArticleRowOutcome(db, data.session_id);
     const story =
       storyLookup.state === "found"
         ? { lookup: "found" as const, ...summarizeSessionArticleRow(storyLookup.row) }
@@ -705,6 +726,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         end_at: (session as any).end_at ?? null,
         venue_name: (session as any).venue_name ?? null,
         city: (session as any).city ?? null,
+        slug: (session as any).slug ?? null,
       },
       reviews: verifiedReviews,
       aggregateRating: computeVerifiedAggregateRating(verifiedReviews),

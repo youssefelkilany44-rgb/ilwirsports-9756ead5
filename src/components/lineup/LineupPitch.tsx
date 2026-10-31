@@ -316,26 +316,72 @@ export function LineupPitch({
       )}
 
       <div className="mt-4" data-lineup-bench>
-        <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
-          {t("sessions.lineup.bench")}
-          {benchCap !== null ? ` ${bench.length}/${benchCap}` : ""}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
+            {t("sessions.lineup.bench")}
+            {benchCap !== null ? ` (${bench.length}/${benchCap})` : ""}
+          </p>
+          {interactiveMine && mine?.teamIndex === teamIndex && mine.slot !== "SUB" && (
+            benchFull ? (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="min-h-11 min-w-11 rounded-full border border-white/10 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {`Bench full (${bench.length}/${benchCap})`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Move to bench"
+                onClick={() => onMineTap?.(teamIndex, mine.slot)}
+                className="min-h-11 min-w-11 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-pearl motion-safe:transition-colors hover:border-emerald-core/50 hover:text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                Move to bench
+              </button>
+            )
+          )}
+        </div>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
-          {bench.map((s, i) => (
-            <div
-              key={`${s.userId}-${i}`}
-              data-bench-slot="SUB"
-              data-state="filled"
-              className="flex min-h-11 min-w-11 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] text-pearl"
-            >
-              <span className="max-w-[88px] truncate">{nameOf(s)}</span>
-              {s.tick && (
-                <span aria-hidden="true" className="text-[10px]">
-                  {s.tick.symbol}
-                </span>
-              )}
-            </div>
-          ))}
+          {bench.map((s, i) => {
+            const isMyBenchSpot =
+              mine?.teamIndex === teamIndex &&
+              mine.slot === "SUB" &&
+              (!mine.userId || mine.userId === s.userId);
+            const canBringOn = (isMyBenchSpot && interactiveMine) || (Boolean(onHostTap) && !anonymous);
+            return (
+              <div
+                key={`${s.userId}-${i}`}
+                data-bench-slot="SUB"
+                data-state="filled"
+                data-mine={isMyBenchSpot ? "true" : undefined}
+                className="flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-2xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-pearl"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="max-w-[88px] truncate font-medium">{nameOf(s)}</span>
+                  {s.tick && (
+                    <span aria-hidden="true" className="text-[10px]">
+                      {s.tick.symbol}
+                    </span>
+                  )}
+                </div>
+                {canBringOn && (
+                  <button
+                    type="button"
+                    aria-label={isMyBenchSpot ? "Bring on" : `Bring ${nameOf(s)} on`}
+                    onClick={() => {
+                      if (isMyBenchSpot && onMineTap) onMineTap(teamIndex, "SUB");
+                      else if (onHostTap) onHostTap(teamIndex, "SUB", s.userId);
+                    }}
+                    className="min-h-11 min-w-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow motion-safe:transition-colors hover:bg-emerald-core/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                  >
+                    Bring on
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {benchFull && pickable && (
             <button
               type="button"
@@ -343,12 +389,12 @@ export function LineupPitch({
               aria-disabled="true"
               className="min-h-11 rounded-2xl border border-white/10 px-3 text-[11px] text-mist disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {t("sessions.lineup.benchFull")}
+              {`Bench full (${bench.length}/${benchCap})`}
             </button>
           )}
           {benchFull && !pickable && (
             <span className="min-h-11 px-2 py-2 text-[11px] text-mist">
-              {t("sessions.lineup.benchFull")}
+              {`Bench full (${bench.length}/${benchCap})`}
             </span>
           )}
           {!benchFull &&

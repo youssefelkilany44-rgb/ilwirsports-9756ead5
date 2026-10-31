@@ -23,7 +23,9 @@ import {
   Send,
   MapPin,
   MoreVertical,
+  Share2,
 } from "lucide-react";
+import { sharePollToWhatsApp } from "@/lib/poll-share";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
@@ -55,8 +57,8 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
-// HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
-// Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
+import { QuickKickoffCard } from "@/components/sessions/QuickKickoffCard";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ParticipantActionSheet } from "@/components/sessions/ParticipantActionSheet";
@@ -243,6 +245,11 @@ function HostDashboard() {
         </header>
 
         <HostVenueStrip sessionId={sessionId} />
+        <HostSurfaceGuideSlot
+          routePattern="/sessions/$sessionId/host"
+          isHost={!hostAccessError && Boolean(data)}
+          className="px-5"
+        />
 
         <div className="flex gap-1 overflow-x-auto px-5 pt-3">
           {(
@@ -294,7 +301,14 @@ function HostDashboard() {
               />
             )}
             {tab === "xp" && <XpFeed feed={data.xpFeed} />}
-            {tab === "polls" && <Polls sessionId={sessionId} polls={data.polls} />}
+            {tab === "polls" && (
+              <Polls
+                sessionId={sessionId}
+                polls={data.polls}
+                sessionSlug={(data.session as any)?.slug ?? sessionId}
+                sessionTitle={data.session?.title ?? "Session"}
+              />
+            )}
           </div>
         )}
 
@@ -427,6 +441,17 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
 
   return (
     <div className="space-y-4">
+      {/* QuickKickoffCard (T068) */}
+      <QuickKickoffCard
+        sessionId={sessionId}
+        checkedInCount={data.grouped?.attended?.length ?? 0}
+        totalJoinedCount={
+          (data.grouped?.joined?.length ?? 0) + (data.grouped?.attended?.length ?? 0)
+        }
+        startAt={data.session?.start_at ?? null}
+        status={data.session?.status ?? null}
+      />
+
       {/* Position-based squad balancing — football/futsal pickup sessions only.
         The host dashboard query hydrates session.sports(name) for this gate. */}
       {((): boolean => {
@@ -1417,7 +1442,17 @@ function XpFeed({ feed }: { feed: any[] }) {
   );
 }
 
-function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
+function Polls({
+  sessionId,
+  polls,
+  sessionSlug,
+  sessionTitle,
+}: {
+  sessionId: string;
+  polls: any[];
+  sessionSlug?: string;
+  sessionTitle?: string;
+}) {
   const [creating, setCreating] = useState(false);
   const create = useServerFn(createSessionPoll);
   const vote = useServerFn(voteSessionPoll);
@@ -1531,7 +1566,14 @@ function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
       )}
 
       {polls.map((p) => (
-        <PollCard key={p.id} poll={p} sessionId={sessionId} onVote={(i) => cast(p.id, i)} />
+        <PollCard
+          key={p.id}
+          poll={p}
+          sessionId={sessionId}
+          sessionSlug={sessionSlug}
+          sessionTitle={sessionTitle}
+          onVote={(i) => cast(p.id, i)}
+        />
       ))}
     </div>
   );
@@ -1540,10 +1582,14 @@ function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
 function PollCard({
   poll,
   sessionId,
+  sessionSlug,
+  sessionTitle,
   onVote,
 }: {
   poll: any;
   sessionId: string;
+  sessionSlug?: string;
+  sessionTitle?: string;
   onVote: (i: number) => void;
 }) {
   const total = poll.total || 0;
@@ -1673,6 +1719,22 @@ function PollCard({
           <BarChart3 className="h-3 w-3" /> {poll.total} votes
         </p>
         <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              sharePollToWhatsApp({
+                slug: sessionSlug || sessionId,
+                pollId: poll.id,
+                sessionTitle: sessionTitle || "Session",
+                question: poll.question,
+              })
+            }
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
+            aria-label="Share poll to WhatsApp"
+          >
+            <Share2 className="h-3 w-3" />
+            Share
+          </button>
           {!closed && (
             <button
               disabled={busy === "close"}

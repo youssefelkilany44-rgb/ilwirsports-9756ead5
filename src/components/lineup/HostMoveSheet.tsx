@@ -91,6 +91,12 @@ export function HostMoveSheet({
   const takenKeys = new Set(
     view.spots.filter((s) => s.teamIndex === activeTeam && s.slot !== "SUB").map((s) => s.slot),
   );
+  const benchCount = view.spots.filter((s) => s.teamIndex === activeTeam && s.slot === "SUB").length;
+  const benchCap = view.positionLimits.SUB ?? null;
+  const benchFull = benchCap !== null && benchCount >= benchCap;
+  const alreadyOnActiveBench = player.teamIndex === activeTeam && player.slot === "SUB";
+  const slotLabelOf = (slotKey: string) =>
+    slotKey === "SUB" ? "Bench" : (slots.find((slot) => slot.key === slotKey)?.label ?? slotKey);
   const teamName = (index: number) =>
     view.teams.find((team) => team.index === index)?.name ??
     t("sessions.lineup.teamFallback", { n: index + 1 });
@@ -115,7 +121,7 @@ export function HostMoveSheet({
         },
       });
       if (r?.ok) {
-        const label = slots.find((slot) => slot.key === pick.slot)?.label ?? pick.slot;
+        const label = slotLabelOf(pick.slot);
         setStatus(t("sessions.lineup.host.moved", { name: player.displayName, slot: label }));
         onMoved();
         onOpenChange(false);
@@ -158,7 +164,7 @@ export function HostMoveSheet({
 
   const selectedLabel = pick
     ? t("sessions.lineup.host.targetLabel", {
-        slot: slots.find((slot) => slot.key === pick.slot)?.label ?? pick.slot,
+        slot: slotLabelOf(pick.slot),
         team: teamName(pick.teamIndex),
       })
     : "";
@@ -183,7 +189,7 @@ export function HostMoveSheet({
         <p className="mt-2 text-sm text-mist">
           {t("sessions.lineup.host.detail", {
             name: player.displayName,
-            slot: slots.find((slot) => slot.key === player.slot)?.label ?? player.slot,
+            slot: slotLabelOf(player.slot),
             team: teamName(player.teamIndex),
           })}
         </p>
@@ -194,8 +200,7 @@ export function HostMoveSheet({
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">From</p>
             <p className="mt-0.5 truncate text-sm font-semibold text-pearl">
-              {teamName(player.teamIndex)} ·{" "}
-              {slots.find((slot) => slot.key === player.slot)?.label ?? player.slot}
+              {teamName(player.teamIndex)} · {slotLabelOf(player.slot)}
             </p>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-gold" aria-hidden />
@@ -206,11 +211,7 @@ export function HostMoveSheet({
                 pick ? "text-emerald-glow" : "text-mist"
               }`}
             >
-              {pick
-                ? `${teamName(pick.teamIndex)} · ${
-                    slots.find((slot) => slot.key === pick.slot)?.label ?? pick.slot
-                  }`
-                : "Pick an empty slot"}
+              {pick ? `${teamName(pick.teamIndex)} · ${slotLabelOf(pick.slot)}` : "Pick an empty slot"}
             </p>
           </div>
         </div>
@@ -230,11 +231,11 @@ export function HostMoveSheet({
             }}
           />
 
-          <fieldset className="space-y-2">
+           <fieldset className="space-y-2">
             <legend className="text-[10px] uppercase tracking-[0.25em] text-mist">
               {t("sessions.lineup.host.targetsTitle")}
             </legend>
-            {targets.length === 0 ? (
+            {targets.length === 0 && (alreadyOnActiveBench || benchFull) ? (
               <p className="text-sm text-mist">{t("sessions.lineup.host.noTargets")}</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
@@ -263,6 +264,37 @@ export function HostMoveSheet({
                     </button>
                   );
                 })}
+                {!alreadyOnActiveBench &&
+                  (benchFull ? (
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="min-h-11 rounded-2xl border border-border/60 px-3 py-2 text-xs font-semibold text-mist disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {`Bench full (${benchCount}/${benchCap})`}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={pick?.teamIndex === activeTeam && pick.slot === "SUB"}
+                      aria-label={t("sessions.lineup.host.targetLabel", {
+                        slot: "Bench",
+                        team: teamName(activeTeam),
+                      })}
+                      onClick={() => {
+                        setPick({ teamIndex: activeTeam, slot: "SUB" });
+                        setError(null);
+                      }}
+                      className={`min-h-11 rounded-2xl border px-3 py-2 text-sm font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
+                        pick?.teamIndex === activeTeam && pick.slot === "SUB"
+                          ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                          : "border-border text-pearl"
+                      }`}
+                    >
+                      Move to bench
+                    </button>
+                  ))}
               </div>
             )}
           </fieldset>

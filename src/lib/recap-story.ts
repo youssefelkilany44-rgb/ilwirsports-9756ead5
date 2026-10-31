@@ -6,7 +6,12 @@
  * published, and whether it has a public slug. A failed lookup is NOT an absent story, and a
  * private draft never yields a URL.
  */
-import type { SessionArticleStatus } from "@/lib/session-article/lookup.server";
+export type SessionArticleStatus =
+  | "pending"
+  | "live_noindex"
+  | "live_indexed"
+  | "private_draft"
+  | "none";
 
 export type RecapStoryLookup = "found" | "absent" | "failed";
 

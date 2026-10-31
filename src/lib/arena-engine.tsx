@@ -136,13 +136,16 @@ export function fireCountdownBeep(secondsLeft: number, volume = 0.6): void {
 
 /* ─────────────────────── Fullscreen scoreboard shared UI ─────────────────────── */
 
-/** Giant MM:SS clock digits — responsive, tabular-nums, no reflow at :00. */
+/** Giant MM:SS clock digits — responsive, tabular-nums, no reflow at :00. Supports 320px screens. */
 export const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) {
   const s = Math.max(0, seconds | 0);
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (
-    <span className="tabular-nums" style={{ fontSize: "clamp(64px, min(20vw, 34vh), 440px)" }}>
+    <span
+      className="tabular-nums"
+      style={{ fontSize: "clamp(64px, min(20vw, 34vh), 440px)" }}
+    >
       {m}:{r.toString().padStart(2, "0")}
     </span>
   );

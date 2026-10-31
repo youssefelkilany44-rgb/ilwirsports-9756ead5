@@ -14,6 +14,7 @@ import {
   joinAndClaimSpot,
   loadPublicSessionLineup,
   loadSessionLineup,
+  loadSessionTeamSheets,
   releaseSpot,
   saveLineupSettings,
   setWhatsappLink,
@@ -148,4 +149,28 @@ export const setSessionWhatsappLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context as { supabase: any };
     return setWhatsappLink(supabase, { sessionId: data.session_id, url: data.url });
+  });
+
+export const getSessionTeamSheets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { userId } = context as { userId: string };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const teams = await loadSessionTeamSheets(supabaseAdmin, data.session_id, {
+      viewerId: userId,
+      allowPrivate: true,
+    });
+    return { ok: true as const, teams };
+  });
+
+export const getPublicSessionTeamSheets = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const teams = await loadSessionTeamSheets(supabaseAdmin, data.session_id, {
+      viewerId: null,
+      allowPrivate: false,
+    });
+    return { ok: true as const, teams };
   });
