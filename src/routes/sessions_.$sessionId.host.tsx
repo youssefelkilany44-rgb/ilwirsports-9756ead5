@@ -55,6 +55,7 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
+import { QuickKickoffCard } from "@/components/sessions/QuickKickoffCard";
 // HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
 // Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
@@ -427,6 +428,17 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
 
   return (
     <div className="space-y-4">
+      {/* QuickKickoffCard (T068) */}
+      <QuickKickoffCard
+        sessionId={sessionId}
+        checkedInCount={data.grouped?.attended?.length ?? 0}
+        totalJoinedCount={
+          (data.grouped?.joined?.length ?? 0) + (data.grouped?.attended?.length ?? 0)
+        }
+        startAt={data.session?.start_at ?? null}
+        status={data.session?.status ?? null}
+      />
+
       {/* Position-based squad balancing — football/futsal pickup sessions only.
         The host dashboard query hydrates session.sports(name) for this gate. */}
       {((): boolean => {
