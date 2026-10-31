@@ -326,3 +326,14 @@ A2 notes on earlier tasks (kept): T101/T106/T109 lock ONLY memberships + boosts;
 - Do: FR-111 bullets. Proof: CP14 timed ≤ 2 s (DEPLOYED_BROWSER, 2 devices); kill channel → polling recovers ≤ 15 s.
 
 ### T117 [LZ] [P0] A2 audit — inside T099: FR-108…111 → T112…T116 DONE/ESCALATED with proof.
+
+## Phase R — scoped review repairs (owner approved 2026-11-01)
+
+- [x] R028-01 [P1] Fail closed for required order/item/variant/product read errors and unresolved references; preserve valid discovery/free/mixed-cart behavior. Owner: server; evidence: focused positive and negative regressions.
+- [ ] R028-02 [P1] Atomic paid competition activation, recoverable retries and shared manual/webhook authority; confirmed audited admin/MCP recovery. Owner: server + UI; evidence: transaction rollback, replay and authorization tests.
+- [ ] R028-03 [P1] Wire the existing WhatsApp claim into checkout with transactional idempotency, owner/guest authorization, truthful pending state and blocked-chat recovery. Owner: server + UI; evidence: executable claim and UI regressions.
+- [ ] R028-04 [P2] Render server-resolved product rails on PDP/CTA with realtime invalidation and loading/error/no-method states. Owner: UI; evidence: rendered interaction tests.
+
+These repair checkboxes describe source/local acceptance only; SQL application and deployed/provider Phase D proof remain separate gates. Coordination: evidence/phase-c/repair-state.md.
+- [ ] R028-05 [P1] Add the live-missing WhatsApp payment-provider enum in a separate forward migration, with commit-before-use instructions and real-enum fixtures. Owner: server; linked R028-03.
+- [ ] R028-06 [P1] Resolve checkout rails from persisted commerce_quote lines when the returned order has no joined order_items; never send an accidental empty discovery request. Owner: UI; linked R028-04.

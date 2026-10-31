@@ -156,10 +156,11 @@ export async function resolveCheckoutRails(
   const variantPriceMap = new Map<string, { productId: string; priceCents: number | null }>();
 
   if (variantIds.length > 0) {
-    const { data: variants } = await supabaseAdmin
+    const { data: variants, error } = await supabaseAdmin
       .from("product_variants")
       .select("id, product_id, price_cents")
       .in("id", variantIds);
+    if (error) throw new Error(`[rail_resolution_failed] ${error.message} — retry checkout`);
     for (const v of variants ?? []) {
       if (v?.id && v?.product_id) {
         directProductIds.add(String(v.product_id));
@@ -169,30 +170,24 @@ export async function resolveCheckoutRails(
         });
       }
     }
+    if (variantIds.some((id) => !variantPriceMap.has(id))) {
+      throw new Error("[rail_resolution_failed] An order variant is unavailable — refresh checkout");
+    }
   }
 
   const allProductIds = Array.from(directProductIds);
   if (allProductIds.length === 0) {
-    return { rails: storeBaseRails, limited_by: [], free: false };
+    throw new Error("[rail_resolution_failed] An order item has no product — refresh checkout");
   }
 
-  // Tolerate unapplied M4 (`payment_rails` column absent) cleanly.
-  let productRows: Array<Record<string, unknown>> = [];
   const withRails = await (supabaseAdmin as any)
     .from("products")
     .select("id, title, price_cents, product_kind, payment_rails")
     .in("id", allProductIds);
-  if (withRails.error && ["42703", "PGRST204"].includes(String(withRails.error.code ?? ""))) {
-    const fallback = await supabaseAdmin
-      .from("products")
-      .select("id, title, price_cents, product_kind")
-      .in("id", allProductIds);
-    productRows = (fallback.data ?? []) as Array<Record<string, unknown>>;
-  } else if (withRails.error) {
+  if (withRails.error) {
     throw new Error(`[rail_resolution_failed] ${withRails.error.message} — retry checkout`);
-  } else {
-    productRows = (withRails.data ?? []) as Array<Record<string, unknown>>;
   }
+  const productRows = (withRails.data ?? []) as Array<Record<string, unknown>>;
 
   const productById = new Map<string, Record<string, unknown>>();
   for (const p of productRows) {
@@ -204,12 +199,17 @@ export async function resolveCheckoutRails(
   for (const line of items) {
     const vInfo = line.variant_id ? variantPriceMap.get(line.variant_id) : undefined;
     const pid = line.product_id ?? vInfo?.productId;
-    if (!pid) continue;
+    if (!pid || (vInfo && line.product_id && line.product_id !== vInfo.productId)) {
+      throw new Error("[rail_resolution_failed] An order item has an invalid product — refresh checkout");
+    }
     const prod = productById.get(pid);
-    if (!prod) continue;
+    if (!prod) throw new Error("[rail_resolution_failed] An order product is unavailable — refresh checkout");
     const unitCents =
-      vInfo?.priceCents != null ? vInfo.priceCents : Number(prod.price_cents ?? 0);
-    const lineCents = Math.max(0, unitCents) * line.quantity;
+      vInfo?.priceCents != null ? vInfo.priceCents : Number(prod.price_cents);
+    if (!Number.isSafeInteger(unitCents) || unitCents < 0 || (prod.price_cents == null && vInfo?.priceCents == null)) {
+      throw new Error("[rail_resolution_failed] An order item price is unavailable — refresh checkout");
+    }
+    const lineCents = unitCents * line.quantity;
     totalCents += lineCents;
     if (unitCents > 0) paidProductIds.add(pid);
   }
@@ -286,13 +286,9 @@ export async function assertOrderRailAllowed(
   orderId: string,
   rail: PaymentRail,
 ): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
-  const entBuilder = typeof (supabaseAdmin as any)?.from === "function"
-    ? (supabaseAdmin as any).from("order_entitlements")
-    : null;
-  const { data: binding } =
-    entBuilder && typeof entBuilder.select === "function"
-      ? await entBuilder.select("kind").eq("order_id", orderId).maybeSingle()
-      : { data: null };
+  const { data: binding, error: bindingError } = await (supabaseAdmin as any)
+    .from("order_entitlements").select("kind").eq("order_id", orderId).maybeSingle();
+  if (bindingError) throw new Error(`[rail_resolution_failed] ${bindingError.message} — retry checkout`);
 
   const kind = String((binding as { kind?: string } | null)?.kind ?? "");
   if (kind === "flex_entry") {
@@ -303,20 +299,19 @@ export async function assertOrderRailAllowed(
     const resolved = await assertCheckoutRailAllowed({ domain: "team_league", rail });
     return { domain: "team_league", resolved };
   }
+  if (binding) throw new Error("[rail_resolution_failed] Unsupported order entitlement");
 
-  const itemBuilder = typeof (supabaseAdmin as any)?.from === "function"
-    ? (supabaseAdmin as any).from("order_items")
-    : null;
-  const { data: orderItems } =
-    itemBuilder && typeof itemBuilder.select === "function"
-      ? await itemBuilder.select("variant_id, quantity").eq("order_id", orderId)
-      : { data: [] };
+  const { data: orderItems, error: itemsError } = await (supabaseAdmin as any)
+    .from("order_items").select("variant_id, quantity").eq("order_id", orderId);
+  if (itemsError) throw new Error(`[rail_resolution_failed] ${itemsError.message} — retry checkout`);
+  if (!Array.isArray(orderItems) || orderItems.length === 0 || orderItems.some(
+    (item: any) => typeof item?.variant_id !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1,
+  )) throw new Error("[rail_resolution_failed] Order items are unavailable — refresh checkout");
 
   const items = (orderItems ?? [])
-    .filter((i: any) => typeof i?.variant_id === "string")
     .map((i: any) => ({
       variant_id: String(i.variant_id),
-      quantity: Math.max(1, Number(i.quantity ?? 1)),
+      quantity: Number(i.quantity),
     }));
 
   const resolved = await assertCheckoutRailAllowed({
