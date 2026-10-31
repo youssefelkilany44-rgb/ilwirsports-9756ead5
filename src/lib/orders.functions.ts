@@ -596,7 +596,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
 
     const { data: order, error: orderErr } = await (supabaseAdmin as any)
       .from("orders")
-      .select("id, user_id, total_cents, currency, status, guest_token, guest_expires_at")
+      .select("id, user_id, total_cents, currency, status, guest_token, guest_expires_at, reservation_expires_at, reservation_released, commerce_quote")
       .eq("id", data.order_id)
       .maybeSingle();
     if (orderErr || !order) throw new Error("[order_not_found] Order not found — refresh and retry");
@@ -607,7 +607,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
         data.guest_token &&
         order.guest_token &&
         String(order.guest_token) === data.guest_token &&
-        (!order.guest_expires_at || new Date(String(order.guest_expires_at)).getTime() > Date.now()),
+        order.guest_expires_at && new Date(String(order.guest_expires_at)).getTime() > Date.now(),
     );
     if (!isOwner && !isGuest) {
       throw new Error("[forbidden] You do not have access to this order — sign in or use your receipt link");
@@ -617,72 +617,74 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     }
 
     const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
-    await assertOrderRailAllowed(String(order.id), "whatsapp");
-
-    const { data: paymentRow, error: payErr } = await supabaseAdmin
-      .from("payments")
-      .insert({
-        user_id: order.user_id ?? null,
-        order_id: order.id,
-        provider: "whatsapp",
-        amount_cents: order.total_cents,
-        currency: order.currency,
-        status: "pending_review",
-        provider_ref: `whatsapp:${order.id}`,
-      } as any)
-      .select("id")
-      .single();
-    if (payErr || !paymentRow) {
-      throw new Error(`[payment_create_failed] ${payErr?.message ?? "Could not record WhatsApp order"} — retry once`);
+    const { domain } = await assertOrderRailAllowed(String(order.id), "whatsapp");
+    let verifiedQuoteHash: string | null = null;
+    if (domain === "store") {
+      if (!["pending", "pending_review"].includes(order.status)) {
+        throw new Error("[order_not_payable] This order can no longer be paid");
+      }
+      const { requirePayableQuote } = await import("@/lib/commerce-payment.server");
+      // The RPC locks and rechecks the real status and verified quote hash.
+      const quote = await requirePayableQuote({ ...order, status: "pending" });
+      verifiedQuoteHash = quote.quote_hash;
     }
 
-    const { error: updErr } = await supabaseAdmin
-      .from("orders")
-      .update({ status: "pending_review" })
-      .eq("id", order.id)
-      .in("status", ["pending", "pending_review"]);
-    if (updErr) throw new Error(`[order_update_failed] ${updErr.message} — retry once`);
+    // Resolve the contact before the transaction: a response must not claim a
+    // usable WhatsApp checkout when its configured contact is unavailable.
+    const { data: ppm, error: contactError } = await supabaseAdmin
+      .from("public_payment_methods").select("whatsapp_number").eq("id", 1).maybeSingle();
+    const whatsappNumber = typeof ppm?.whatsapp_number === "string" ? ppm.whatsapp_number.trim() : "";
+    if (contactError || !whatsappNumber) {
+      throw new Error("[whatsapp_unavailable] WhatsApp contact could not be loaded — choose another payment method");
+    }
 
-    await supabaseAdmin.from("payment_audit_logs").insert({
-      payment_id: paymentRow.id,
-      actor_id: callerUserId ?? order.user_id ?? null,
-      action: "whatsapp_claim_submitted",
-      previous_status: "pending",
-      new_status: "pending_review",
-      reason: "whatsapp manual payment initiated",
-    } as any);
+    type ServiceRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{
+      data: unknown; error: { code?: string; message: string } | null;
+    }>;
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
+    const { data: claim, error: claimError } = await rpc("claim_whatsapp_order", {
+      _order_id: order.id,
+      _caller_user_id: callerUserId,
+      _guest_token: data.guest_token ?? null,
+      _verified_quote_hash: verifiedQuoteHash,
+    });
+    if (claimError) {
+      if (["42883", "PGRST202"].includes(String(claimError.code ?? ""))) {
+        throw new Error("[feature_pending_migration] WhatsApp checkout is not available yet");
+      }
+      if (String(claimError.message ?? "").includes("hitpay_attempt_exists")) {
+        throw new Error("[payment_attempt_exists] A HitPay payment was already started. Choose HitPay to reopen it if available, or check your order before continuing.");
+      }
+      if (String(claimError.message ?? "").includes("payment_reconciliation_required")) {
+        throw new Error("[payment_in_progress] Another payment is already recorded. Check your order before continuing.");
+      }
+      throw new Error(`[whatsapp_claim_failed] ${claimError.message} — check your order before retrying`);
+    }
+    if (!claim || typeof claim !== "object" || !("payment_id" in claim) || !("created" in claim) ||
+        typeof claim.payment_id !== "string" || typeof claim.created !== "boolean") {
+      throw new Error("[whatsapp_claim_failed] Claim result unavailable — check your order before retrying");
+    }
 
-    const { data: admins } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role")
-      .in("role", ADMIN_AUTHORITY_ROLES);
-    for (const adminUserId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: adminUserId,
-        _type: "payment_to_review",
-        _title: "New WhatsApp order to review",
-        _body: `Order ${String(order.id).slice(0, 8)} is awaiting WhatsApp payment confirmation.`,
-        _link: `/admin/payments`,
+    try {
+      const { notifyAdmins } = await import("@/lib/notify-admins.server");
+      await notifyAdmins({
+        title: "New WhatsApp order to review",
+        body: `Order ${String(order.id).slice(0, 8)} is awaiting WhatsApp payment confirmation.`,
+        url: "/admin/payments",
+        dedupeKey: `whatsapp_order_claim:${order.id}`,
+        event: "payment_to_review",
+        source: "orders.whatsapp_claim",
       });
+    } catch (notifyErr) {
+      // The claim is already committed; notification failure must not imply rollback.
+      console.warn("[submitWhatsAppOrderClaim] claim saved, notification failed", (notifyErr as Error).message);
     }
-
-    const [{ data: ppm }, { data: dep }] = await Promise.all([
-      (supabaseAdmin as any)
-        .from("public_payment_methods")
-        .select("whatsapp_number")
-        .eq("id", 1)
-        .maybeSingle(),
-      supabaseAdmin
-        .from("store_deployment")
-        .select("whatsapp_order_number")
-        .eq("id", true)
-        .maybeSingle(),
-    ]);
 
     return {
       ok: true as const,
-      payment_id: paymentRow.id,
-      whatsapp_number: (ppm?.whatsapp_number as string | null) ?? dep?.whatsapp_order_number ?? null,
+      payment_id: claim.payment_id,
+      whatsapp_number: whatsappNumber,
+      created: claim.created,
     };
   });
 

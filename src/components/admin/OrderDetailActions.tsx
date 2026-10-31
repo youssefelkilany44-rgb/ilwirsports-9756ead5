@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Truck } from "lucide-react";
 import { toast } from "sonner";
 import { CARRIERS } from "@/lib/shipping-carriers";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import { OrderFulfilmentRecovery } from "@/components/admin/payments/OrderFulfilmentRecovery";
 
 function money(c: number, cur = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
@@ -36,11 +38,13 @@ export function OrderActions({
   const [showRefund, setShowRefund] = useState(false);
   const [refundReason, setRefundReason] = useState("");
   const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
+  const isAdmin = useIsAdmin() === true;
 
   const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
 
   return (
     <div className="space-y-3">
+      {isAdmin && status === "paid" && <OrderFulfilmentRecovery orderId={order.id} />}
       {/* Shipping method */}
       {(status === "paid" || status === "pending" || status === "packed") && (
         <div className="flex items-center gap-2">

@@ -8,6 +8,8 @@ import {
   type PaymentRail,
 } from "@/lib/hitpay-settings.types";
 import * as hitpayRuntime from "@/lib/hitpay-runtime.server";
+import { resolveCapabilities } from "@/lib/product-capabilities";
+import { lineDelivery } from "@/lib/store/order-fulfilment";
 
 function checkRailEnabled(
   settings: Awaited<ReturnType<typeof hitpayRuntime.resolvePaymentRailSettings>>,
@@ -89,19 +91,20 @@ export type ResolvedCheckoutRails = {
 
 function parseProductRails(
   raw: unknown,
-  productKind: string | null | undefined,
+  boost: boolean,
 ): Record<PaymentRail, boolean> {
-  if (productKind === "power_up") {
-    return { hitpay: true, whatsapp: false, duitnow: false };
-  }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { hitpay: true, whatsapp: true, duitnow: true };
+    throw new Error("[rail_resolution_failed] Product payment methods are unavailable — refresh checkout");
   }
   const rec = raw as Record<string, unknown>;
+  if (typeof rec.hitpay !== "boolean" || typeof rec.whatsapp !== "boolean" || typeof rec.duitnow !== "boolean") {
+    throw new Error("[rail_resolution_failed] Product payment methods are invalid — refresh checkout");
+  }
+  if (boost) return { hitpay: rec.hitpay, whatsapp: false, duitnow: false };
   return {
-    hitpay: typeof rec.hitpay === "boolean" ? rec.hitpay : true,
-    whatsapp: typeof rec.whatsapp === "boolean" ? rec.whatsapp : true,
-    duitnow: typeof rec.duitnow === "boolean" ? rec.duitnow : true,
+    hitpay: rec.hitpay,
+    whatsapp: rec.whatsapp,
+    duitnow: rec.duitnow,
   };
 }
 
@@ -113,8 +116,9 @@ function parseProductRails(
  * - `store` intersects global ready ∩ `domain_rules.store` ∩ each paid item's `products.payment_rails`.
  * - Free carts (`total === 0` with ≥ 1 item) return `{ rails: [], limited_by: [], free: true }` (D13).
  */
-export async function resolveCheckoutRails(
+async function resolveCheckoutRailsInternal(
   rawInput: ResolveCheckoutRailsInput,
+  trustedOrderLines?: readonly { unitPriceCents: number; boost: boolean }[],
 ): Promise<ResolvedCheckoutRails> {
   const parsed = ResolveCheckoutRailsInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -123,6 +127,9 @@ export async function resolveCheckoutRails(
     );
   }
   const { domain, items } = parsed.data;
+  if (trustedOrderLines && trustedOrderLines.length !== items.length) {
+    throw new Error("[rail_resolution_failed] Order prices are unavailable — refresh checkout");
+  }
   const settings = await loadRailSettings();
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
@@ -180,23 +187,31 @@ export async function resolveCheckoutRails(
     throw new Error("[rail_resolution_failed] An order item has no product — refresh checkout");
   }
 
-  const withRails = await (supabaseAdmin as any)
+  const withRails = await supabaseAdmin
     .from("products")
-    .select("id, title, price_cents, product_kind, payment_rails")
+    .select("id, title, price_cents, product_kind, payment_rails, delivery_method, fulfillment_type, inventory_policy, billing_model, payment_policy, preorder")
     .in("id", allProductIds);
   if (withRails.error) {
     throw new Error(`[rail_resolution_failed] ${withRails.error.message} — retry checkout`);
   }
-  const productRows = (withRails.data ?? []) as Array<Record<string, unknown>>;
+  const productRows = withRails.data ?? [];
 
-  const productById = new Map<string, Record<string, unknown>>();
+  const productById = new Map(productRows.map((p) => [p.id, p]));
   for (const p of productRows) {
-    productById.set(String(p.id), p);
+    const capabilities = resolveCapabilities(p.product_kind, {
+      delivery_method: p.delivery_method, fulfillment_type: p.fulfillment_type,
+      inventory_policy: p.inventory_policy, billing_model: p.billing_model,
+      payment_policy: p.payment_policy, preorder: p.preorder,
+    });
+    if (!capabilities.supported || capabilities.refused) {
+      throw new Error("[rail_resolution_failed] Product delivery is unavailable — refresh checkout");
+    }
   }
 
   let totalCents = 0;
   const paidProductIds = new Set<string>();
-  for (const line of items) {
+  const paidBoostProductIds = new Set<string>();
+  for (const [index, line] of items.entries()) {
     const vInfo = line.variant_id ? variantPriceMap.get(line.variant_id) : undefined;
     const pid = line.product_id ?? vInfo?.productId;
     if (!pid || (vInfo && line.product_id && line.product_id !== vInfo.productId)) {
@@ -204,14 +219,19 @@ export async function resolveCheckoutRails(
     }
     const prod = productById.get(pid);
     if (!prod) throw new Error("[rail_resolution_failed] An order product is unavailable — refresh checkout");
-    const unitCents =
-      vInfo?.priceCents != null ? vInfo.priceCents : Number(prod.price_cents);
-    if (!Number.isSafeInteger(unitCents) || unitCents < 0 || (prod.price_cents == null && vInfo?.priceCents == null)) {
+    const unitCents = trustedOrderLines
+      ? trustedOrderLines[index].unitPriceCents
+      : vInfo?.priceCents != null ? vInfo.priceCents : Number(prod.price_cents);
+    if (!Number.isSafeInteger(unitCents) || unitCents < 0 ||
+        (!trustedOrderLines && prod.price_cents == null && vInfo?.priceCents == null)) {
       throw new Error("[rail_resolution_failed] An order item price is unavailable — refresh checkout");
     }
     const lineCents = unitCents * line.quantity;
     totalCents += lineCents;
-    if (unitCents > 0) paidProductIds.add(pid);
+    if (unitCents > 0) {
+      paidProductIds.add(pid);
+      if (trustedOrderLines?.[index].boost) paidBoostProductIds.add(pid);
+    }
   }
 
   if (totalCents === 0 && productById.size > 0) {
@@ -224,7 +244,13 @@ export async function resolveCheckoutRails(
   for (const pid of paidProductIds) {
     const prod = productById.get(pid);
     if (!prod) continue;
-    const flags = parseProductRails(prod.payment_rails, prod.product_kind as string | null);
+    const capabilities = resolveCapabilities(prod.product_kind, {
+      delivery_method: prod.delivery_method, fulfillment_type: prod.fulfillment_type,
+      inventory_policy: prod.inventory_policy, billing_model: prod.billing_model,
+      payment_policy: prod.payment_policy, preorder: prod.preorder,
+    });
+    const boost = trustedOrderLines ? paidBoostProductIds.has(pid) : capabilities.deliveryMethod === "account_unlock";
+    const flags = parseProductRails(prod.payment_rails, boost);
     const itemAllowed = PAYMENT_RAILS.filter((r) => flags[r]);
     const restrictsStore = storeBaseRails.some((r) => !flags[r]);
     if (restrictsStore) {
@@ -244,6 +270,26 @@ export async function resolveCheckoutRails(
   };
 }
 
+export async function resolveCheckoutRails(input: ResolveCheckoutRailsInput): Promise<ResolvedCheckoutRails> {
+  return resolveCheckoutRailsInternal(input);
+}
+
+function assertResolvedRailAllowed(domain: CheckoutDomain, rail: PaymentRail, resolved: ResolvedCheckoutRails): void {
+  if (resolved.free) {
+    throw new Error("[rail_not_allowed_for_domain] Free items do not use a payment rail — claim the item directly");
+  }
+  if (domain === "store" && resolved.rails.length === 0 && resolved.limited_by.length > 0) {
+    const titles = resolved.limited_by.map((l) => l.title).join(", ");
+    throw new Error(`[no_common_payment_rail] Cart items (${titles}) do not share an enabled payment method — split your order to pay separately`);
+  }
+  if (!resolved.rails.includes(rail)) {
+    if (rail === "duitnow") {
+      throw new Error(`[rail_not_allowed_for_domain] DuitNow payments are currently disabled for ${domain} — choose another payment method`);
+    }
+    throw new Error(`[rail_not_allowed_for_domain] ${rail} is not available for ${domain} — choose an enabled payment method`);
+  }
+}
+
 export async function assertCheckoutRailAllowed(input: {
   domain: CheckoutDomain;
   rail: PaymentRail;
@@ -253,27 +299,7 @@ export async function assertCheckoutRailAllowed(input: {
     domain: input.domain,
     items: input.items ?? [],
   });
-  if (resolved.free) {
-    throw new Error(
-      "[rail_not_allowed_for_domain] Free items do not use a payment rail — claim the item directly",
-    );
-  }
-  if (input.domain === "store" && resolved.rails.length === 0 && resolved.limited_by.length > 0) {
-    const titles = resolved.limited_by.map((l) => l.title).join(", ");
-    throw new Error(
-      `[no_common_payment_rail] Cart items (${titles}) do not share an enabled payment method — split your order to pay separately`,
-    );
-  }
-  if (!resolved.rails.includes(input.rail)) {
-    if (input.rail === "duitnow") {
-      throw new Error(
-        `[rail_not_allowed_for_domain] DuitNow payments are currently disabled for ${input.domain} — choose another payment method`,
-      );
-    }
-    throw new Error(
-      `[rail_not_allowed_for_domain] ${input.rail} is not available for ${input.domain} — choose an enabled payment method`,
-    );
-  }
+  assertResolvedRailAllowed(input.domain, input.rail, resolved);
   return resolved;
 }
 
@@ -282,42 +308,104 @@ export async function assertCheckoutRailAllowed(input: {
  * order-level payment endpoints (`startQuotedStorePayment`, `submitDuitNowProof`)
  * enforce the exact domain (`store` | `flex_league` | `team_league`) and item rails.
  */
-export async function assertOrderRailAllowed(
+export async function resolveOrderCheckoutRails(
   orderId: string,
-  rail: PaymentRail,
 ): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
-  const { data: binding, error: bindingError } = await (supabaseAdmin as any)
-    .from("order_entitlements").select("kind").eq("order_id", orderId).maybeSingle();
+  const { data: order, error: orderError } = await supabaseAdmin.from("orders")
+    .select("id,user_id,status,total_cents,currency,guest_expires_at,reservation_expires_at,reservation_released,commerce_quote")
+    .eq("id", orderId).maybeSingle();
+  if (orderError || !order) throw new Error("[rail_resolution_failed] Order is unavailable — refresh checkout");
+  if (!["pending", "pending_review"].includes(order.status)) {
+    throw new Error("[rail_resolution_failed] Order is no longer payable — check your order");
+  }
+  const { data: binding, error: bindingError } = await supabaseAdmin
+    .from("order_entitlements")
+    .select("kind,target_id,user_id,amount_cents,currency,state,competition_season_id,competition_league_id")
+    .eq("order_id", orderId).maybeSingle();
   if (bindingError) throw new Error(`[rail_resolution_failed] ${bindingError.message} — retry checkout`);
 
-  const kind = String((binding as { kind?: string } | null)?.kind ?? "");
-  if (kind === "flex_entry") {
-    const resolved = await assertCheckoutRailAllowed({ domain: "flex_league", rail });
-    return { domain: "flex_league", resolved };
+  if (binding) {
+    const expiry = order.reservation_expires_at ? Date.parse(order.reservation_expires_at) : NaN;
+    if (!order.user_id || order.user_id !== binding.user_id || binding.state !== "pending" ||
+        !Number.isSafeInteger(binding.amount_cents) || binding.amount_cents <= 0 ||
+        order.total_cents !== binding.amount_cents || !order.currency ||
+        order.currency.toUpperCase() !== binding.currency.toUpperCase() ||
+        order.reservation_released || !Number.isFinite(expiry) || expiry <= Date.now()) {
+      throw new Error("[rail_resolution_failed] Competition order cannot be verified — check your order");
+    }
+    if (binding.kind === "flex_entry") {
+      const { data: season, error } = await supabaseAdmin.from("league_seasons").select("id,league_id")
+        .eq("id", binding.target_id).maybeSingle();
+      if (error || !season || season.id !== binding.competition_season_id || season.league_id !== binding.competition_league_id) {
+        throw new Error("[rail_resolution_failed] Competition target is unavailable — check your order");
+      }
+      return { domain: "flex_league", resolved: await resolveCheckoutRails({ domain: "flex_league" }) };
+    }
+    if (binding.kind === "league_entry") {
+      const { data: team, error } = await supabaseAdmin.from("league_teams")
+        .select("id,season_id,captain_user_id,amount_cents,currency,status").eq("id", binding.target_id).maybeSingle();
+      if (error || !team || team.captain_user_id !== binding.user_id || team.amount_cents !== binding.amount_cents ||
+          team.season_id !== binding.competition_season_id || team.status !== "pending_payment" ||
+          !team.currency || team.currency.toUpperCase() !== binding.currency.toUpperCase()) {
+        throw new Error("[rail_resolution_failed] Competition target is unavailable — check your order");
+      }
+      const { data: season, error: seasonError } = await supabaseAdmin.from("league_seasons").select("league_id")
+        .eq("id", team.season_id).maybeSingle();
+      if (seasonError || !season || season.league_id !== binding.competition_league_id) {
+        throw new Error("[rail_resolution_failed] Competition target is unavailable — check your order");
+      }
+      return { domain: "team_league", resolved: await resolveCheckoutRails({ domain: "team_league" }) };
+    }
+    if (binding.kind === "tournament_entry") {
+      const { data: registration, error } = await supabaseAdmin.from("tournament_registrations")
+        .select("id,user_id,amount_cents,status,cancelled_at").eq("id", binding.target_id).maybeSingle();
+      if (error || !registration || registration.user_id !== binding.user_id ||
+          registration.amount_cents !== binding.amount_cents || registration.status !== "pending_payment" || registration.cancelled_at != null) {
+        throw new Error("[rail_resolution_failed] Competition target is unavailable — check your order");
+      }
+      return { domain: "team_league", resolved: await resolveCheckoutRails({ domain: "team_league" }) };
+    }
+    throw new Error("[rail_resolution_failed] Unsupported order entitlement");
   }
-  if (kind === "league_entry" || kind === "tournament_entry") {
-    const resolved = await assertCheckoutRailAllowed({ domain: "team_league", rail });
-    return { domain: "team_league", resolved };
-  }
-  if (binding) throw new Error("[rail_resolution_failed] Unsupported order entitlement");
 
-  const { data: orderItems, error: itemsError } = await (supabaseAdmin as any)
-    .from("order_items").select("variant_id, quantity").eq("order_id", orderId);
+  // Only a verified, frozen quote gives order-item prices meaning. A shopper
+  // can write pre-quote order items, so those rows alone are not authority.
+  const { requirePayableQuote } = await import("@/lib/commerce-payment.server");
+  const quote = await requirePayableQuote({ ...order, status: "pending" });
+  const { data: orderItems, error: itemsError } = await supabaseAdmin
+    .from("order_items").select("variant_id, line_key, quantity, unit_price_cents").eq("order_id", orderId);
   if (itemsError) throw new Error(`[rail_resolution_failed] ${itemsError.message} — retry checkout`);
   if (!Array.isArray(orderItems) || orderItems.length === 0 || orderItems.some(
-    (item: any) => typeof item?.variant_id !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1,
+    (item) => typeof item?.variant_id !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1 ||
+      !Number.isSafeInteger(item.unit_price_cents) || item.unit_price_cents < 0,
   )) throw new Error("[rail_resolution_failed] Order items are unavailable — refresh checkout");
 
-  const items = (orderItems ?? [])
-    .map((i: any) => ({
-      variant_id: String(i.variant_id),
-      quantity: Number(i.quantity),
-    }));
-
-  const resolved = await assertCheckoutRailAllowed({
-    domain: "store",
-    rail,
-    items,
-  });
+  if (!Array.isArray(quote.lines) || quote.lines.length !== orderItems.length) {
+    throw new Error("[rail_resolution_failed] Order quote items are unavailable — refresh checkout");
+  }
+  const quoteByLine = new Map(quote.lines.map((line) => [JSON.stringify([line.variant_id, line.line_key ?? ""]), line]));
+  if (quoteByLine.size !== quote.lines.length) throw new Error("[rail_resolution_failed] Order quote items are ambiguous");
+  const seen = new Set<string>();
+  const items: Array<{ product_id: string; variant_id: string; quantity: number }> = [];
+  const trusted: Array<{ unitPriceCents: number; boost: boolean }> = [];
+  for (const item of orderItems) {
+    const key = JSON.stringify([item.variant_id, item.line_key ?? ""]);
+    const line = quoteByLine.get(key);
+    if (seen.has(key) || !line || typeof line.product_id !== "string" || line.quantity !== item.quantity || line.unit_price_cents !== item.unit_price_cents) {
+      throw new Error("[rail_resolution_failed] Order quote and items do not match — refresh checkout");
+    }
+    seen.add(key);
+    const delivery = lineDelivery(line);
+    if (delivery === "indeterminate") throw new Error("[rail_resolution_failed] Order delivery is unavailable — refresh checkout");
+    items.push({ product_id: line.product_id, variant_id: item.variant_id, quantity: item.quantity });
+    trusted.push({ unitPriceCents: item.unit_price_cents, boost: delivery === "account_unlock" });
+  }
+  const resolved = await resolveCheckoutRailsInternal({ domain: "store", items }, trusted);
   return { domain: "store", resolved };
+}
+
+export async function assertOrderRailAllowed(orderId: string, rail: PaymentRail): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
+  const result = await resolveOrderCheckoutRails(orderId);
+  assertResolvedRailAllowed(result.domain, rail, result.resolved);
+  return result;
 }

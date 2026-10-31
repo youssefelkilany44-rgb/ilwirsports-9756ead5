@@ -33,6 +33,7 @@ import { join } from "node:path";
 
 const HOOK = "src/routes/api.public.webhooks.hitpay.ts";
 const IDEM = "src/lib/hitpay-idempotency.server.ts";
+const FULFILMENT = "src/lib/order-paid-fulfilment.server.ts";
 
 function src(f: string): string {
   return readFileSync(join(process.cwd(), f), "utf8");
@@ -57,9 +58,17 @@ describe("RISK-C dedupe claim cannot swallow an unfulfilled delivery", () => {
     expect(hook).toContain('resumePendingStore = retryOrder?.status === "pending"');
     expect(hook).toContain('await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType)');
     expect(hook).toContain('return new Response("duplicate ignored", { status: 200 });');
-    // The paid CAS and the entitlement claim RPC converge retries.
+    // Both the CAS winner and the already-paid CAS loser call the same
+    // shared fulfilment helper. That helper delegates to the atomic RPC,
+    // rather than claiming a binding before the target write.
     expect(hook).toContain("resolvePaidOrderCasMiss");
-    expect(hook).toContain("fulfil_order_entitlement");
+    expect(hook).toContain("await fulfilCompetitionEntitlement(orderId, alreadyFulfilledOrderRow)");
+    expect(hook).toContain("await fulfilCompetitionEntitlement(orderId, order)");
+    expect(hook).toContain('import("@/lib/order-paid-fulfilment.server")');
+    expect(hook).toContain("return fulfilOrderCompetitionEntitlement(paidOrderId)");
+    const fulfilment = src(FULFILMENT);
+    expect(fulfilment).toContain('rpc("fulfil_paid_competition_order"');
+    expect(fulfilment).not.toContain('rpc("fulfil_order_entitlement"');
   });
 
   it("every post-claim money failure releases the claim (store path)", () => {
@@ -69,6 +78,7 @@ describe("RISK-C dedupe claim cannot swallow an unfulfilled delivery", () => {
       'return new Response("Order not fulfilled", { status: 500 });',
       'return new Response("Payment ledger update failed", { status: 500 });',
       'return new Response("Competition entitlement not fulfilled", { status: 500 });',
+      'return new Response("Paid-order convergence unavailable", { status: 500 });',
     ]) {
       const idx = hook.indexOf(marker);
       expect(idx, marker).toBeGreaterThan(-1);

@@ -215,3 +215,25 @@ export const getResolvedCheckoutRails = createServerFn({ method: "POST" })
     const { resolveCheckoutRails } = await import("@/lib/payment-rails.server");
     return resolveCheckoutRails(data);
   });
+
+const OrderCheckoutRailQuerySchema = z.object({
+  order_id: z.string().uuid(),
+  guest_token: z.string().uuid().optional(),
+}).strict();
+
+/** The saved order's verified quote drives checkout; public product discovery stays separate. */
+export const getOrderCheckoutRails = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => OrderCheckoutRailQuerySchema.parse(input))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const { resolveOptionalRequestUserId, assertOrderBuyerAccess } = await import("@/lib/duitnow-ocr.functions");
+    const callerUserId = await resolveOptionalRequestUserId();
+    if (!callerUserId && !data.guest_token) throw new Error("[order_unavailable] Order unavailable");
+    try {
+      await assertOrderBuyerAccess({ orderId: data.order_id, callerUserId, guestToken: data.guest_token ?? null });
+    } catch {
+      throw new Error("[order_unavailable] Order unavailable");
+    }
+    const { resolveOrderCheckoutRails } = await import("@/lib/payment-rails.server");
+    return (await resolveOrderCheckoutRails(data.order_id)).resolved;
+  });

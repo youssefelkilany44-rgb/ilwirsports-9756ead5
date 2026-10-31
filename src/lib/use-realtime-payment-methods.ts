@@ -102,6 +102,9 @@ export function useRealtimePaymentMethods(
     const refresh = () => {
       void qc.invalidateQueries({ queryKey: ["payment-methods"] });
       void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ["checkout-rails"] });
+      void qc.invalidateQueries({ queryKey: ["product-checkout-rails"] });
+      if (productId) void qc.invalidateQueries({ queryKey: ["store-whatsapp-number"] });
     };
     const cleanup = createSafeChannel(
       "rails:public",
