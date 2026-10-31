@@ -50,44 +50,64 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
   const restoreQr = useServerFn(restoreStoreDuitNowQr);
   const removeQr = useServerFn(removeStoreDuitNowQr);
 
-  // Form states
+  // Form states — NEVER pre-populate accountNumber with the masked ****xxxx value!
   const [whatsapp, setWhatsapp] = useState(
     settings.whatsapp_number ?? settings.whatsappNumber ?? "",
   );
   const [accountName, setAccountName] = useState(
     settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "",
   );
-  const [accountNumber, setAccountNumber] = useState(
-    settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? "",
-  );
+  const [accountNumberInput, setAccountNumberInput] = useState("");
+  const maskedAccountNumber =
+    settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? null;
 
   useEffect(() => {
     setWhatsapp(settings.whatsapp_number ?? settings.whatsappNumber ?? "");
     setAccountName(settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "");
-    setAccountNumber(
-      settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? "",
-    );
   }, [settings]);
 
   // QR Studio states
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingQr, setUploadingQr] = useState(false);
   const [qrPreview, setQrPreview] = useState<StoreDuitNowQrPreviewResult | null>(null);
+  const [previewAccountName, setPreviewAccountName] = useState("");
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+
+  const clearPreviewState = () => {
+    setQrPreview(null);
+    setPreviewAccountName("");
+    setPreviewImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewImageUrl) URL.revokeObjectURL(previewImageUrl);
+    };
+  }, [previewImageUrl]);
 
   // Contact settings mutation
   const contactMutation = useMutation({
     mutationFn: async () => {
-      return updateContact({
-        data: {
-          whatsapp_number: whatsapp.trim() || undefined,
-          duitnow_account_name: accountName.trim() || undefined,
-          duitnow_account_number: accountNumber.trim() || undefined,
-        },
-      });
+      const nextAccNum = accountNumberInput.trim();
+      const payload: {
+        whatsapp_number?: string | null;
+        duitnow_account_name?: string | null;
+        duitnow_account_number?: string | null;
+      } = {
+        whatsapp_number: whatsapp.trim() || null,
+        duitnow_account_name: accountName.trim() || null,
+      };
+      if (nextAccNum && !nextAccNum.includes("*")) {
+        payload.duitnow_account_number = nextAccNum;
+      }
+      return updateContact({ data: payload });
     },
     onSuccess: () => {
       toast.success("WhatsApp and DuitNow details updated");
+      setAccountNumberInput("");
       void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
     },
     onError: (err) => {
@@ -98,18 +118,18 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
   // QR Confirm mutation
   const confirmMutation = useMutation({
     mutationFn: async (preview: StoreDuitNowQrPreviewResult) => {
+      const override = previewAccountName.trim() || preview.merchant_name || undefined;
       return confirmQr({
         data: {
           file_path: preview.file_path,
           diff_hash: preview.diff_hash,
-          account_name_override: preview.merchant_name ?? undefined,
+          ...(override ? { account_name_override: override } : {}),
         },
       });
     },
     onSuccess: () => {
       toast.success("Store DuitNow QR verified and activated!");
-      setQrPreview(null);
-      setPreviewImageUrl(null);
+      clearPreviewState();
       void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
     },
     onError: (err) => {
@@ -161,17 +181,15 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     try {
       setUploadingQr(true);
       const localPreview = URL.createObjectURL(file);
-      setPreviewImageUrl(localPreview);
+      setPreviewImageUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return localPreview;
+      });
 
-      // Step 1: Request signed upload slot
       const uploadSlot = await getUploadUrl({ data: {} });
-
-      // Step 2: PUT file binary to signed upload URL
       const putRes = await fetch(uploadSlot.signed_url, {
         method: "PUT",
-        headers: {
-          "Content-Type": file.type,
-        },
+        headers: { "Content-Type": file.type },
         body: file,
       });
 
@@ -179,18 +197,17 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
         throw new Error(`Upload storage error: HTTP ${putRes.status}`);
       }
 
-      // Step 3: Decode and verify on backend
       const previewRes = await uploadQr({
         data: { file_path: uploadSlot.file_path },
       });
 
       setQrPreview(previewRes);
+      setPreviewAccountName(previewRes.merchant_name ?? "");
       toast.success("QR code decoded successfully");
     } catch (err) {
       console.warn("[ManualRailsCard] QR upload or decode error", err);
       toast.error(err instanceof Error ? err.message : "Could not process QR image");
-      setQrPreview(null);
-      setPreviewImageUrl(null);
+      clearPreviewState();
     } finally {
       setUploadingQr(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -199,20 +216,23 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
 
   const activeQrUrl = settings.duitnow?.qr_image_url ?? settings.duitnowQrImageUrl;
   const activeMerchantName =
-    settings.duitnow?.qr_merchant_name ?? settings.duitnow?.account_name ?? settings.duitnowAccountName;
+    settings.duitnow?.qr_merchant_name ??
+    settings.duitnow?.account_name ??
+    settings.duitnowAccountName;
   const isQrVerified = Boolean(settings.duitnow?.qr_verified_at);
 
   const cleanWhatsappDigits = whatsapp.replace(/[^\d]/g, "");
 
-  // Readiness checklist calculations
+  // Readiness checklist calculations (D11: verified QR + payee name; account number optional)
   const isWaPhoneConfigured = /^\+?[1-9]\d{6,14}$/.test(whatsapp.trim());
   const isWaEnabled = settings.rails?.whatsapp?.enabled ?? settings.whatsappEnabled;
 
-  const isDuitNowConfigured = Boolean(activeQrUrl && activeMerchantName);
+  const isDuitNowConfigured = Boolean(activeQrUrl && activeMerchantName && isQrVerified);
   const isDuitNowEnabled = settings.rails?.duitnow?.enabled ?? settings.duitnowEnabled;
 
+  const activeMode = settings.active_mode ?? settings.mode;
   const isHitPayConfigured =
-    settings.mode === "live" ? settings.liveReady : settings.sandboxReady;
+    activeMode === "live" ? settings.liveReady : settings.sandboxReady;
   const isHitPayEnabled = settings.rails?.hitpay?.enabled ?? settings.hitpayEnabled;
 
   const historyList: StoreDuitNowQrHistoryItem[] = settings.duitnow?.history ?? [];
@@ -228,7 +248,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
             </div>
             <div>
               <h3 className="font-display text-base font-bold text-foreground">
-                WhatsApp & DuitNow Account Setup
+                WhatsApp &amp; DuitNow Account Setup
               </h3>
               <p className="text-xs text-muted-foreground">
                 Customer-facing coordinates surfaced on receipts and order messaging.
@@ -240,7 +260,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               href={`https://wa.me/${cleanWhatsappDigits}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+              className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 sm:self-auto"
             >
               <span>Test WhatsApp Link</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -258,7 +278,8 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               value={whatsapp}
               onChange={(e) => setWhatsapp(e.target.value)}
               placeholder="+60179242617"
-              className="mt-1 min-h-10 font-mono text-xs"
+              inputMode="tel"
+              className="mt-1 min-h-11 font-mono text-xs"
             />
             <p className="mt-1 text-[10px] text-muted-foreground">
               Include country code e.g. +6017...
@@ -274,7 +295,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
               placeholder="ILWIR SPORTS SDN BHD"
-              className="mt-1 min-h-10 text-xs"
+              className="mt-1 min-h-11 text-xs"
             />
             <p className="mt-1 text-[10px] text-muted-foreground">
               Official payee or registered business name
@@ -283,17 +304,23 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
 
           <div>
             <Label htmlFor="dn-num" className="text-xs text-muted-foreground">
-              DuitNow Account / Business ID
+              DuitNow Account / Business ID (Optional)
             </Label>
             <Input
               id="dn-num"
-              value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder="Optional account or SSM number"
-              className="mt-1 min-h-10 font-mono text-xs"
+              value={accountNumberInput}
+              onChange={(e) => setAccountNumberInput(e.target.value)}
+              placeholder={
+                maskedAccountNumber
+                  ? `Saved: ${maskedAccountNumber} (enter new to replace)`
+                  : "Optional account or SSM number"
+              }
+              className="mt-1 min-h-11 font-mono text-xs"
             />
             <p className="mt-1 text-[10px] text-muted-foreground">
-              Masked on public surfaces for fraud prevention
+              {maskedAccountNumber
+                ? `Currently stored as ${maskedAccountNumber} · leave blank to keep`
+                : "Masked on admin & public surfaces for fraud prevention"}
             </p>
           </div>
         </div>
@@ -301,9 +328,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
         <div className="mt-4 flex justify-end">
           <AsyncButton
             size="sm"
-            onClick={() => contactMutation.mutate()}
+            onClick={() => contactMutation.mutateAsync()}
             loading={contactMutation.isPending}
-            className="min-h-9 px-4 text-xs font-semibold"
+            className="min-h-11 px-4 text-xs font-semibold"
           >
             Save Account Details
           </AsyncButton>
@@ -323,7 +350,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
           {/* HitPay */}
           <div className="rounded-xl border border-border/60 bg-card p-3.5">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-xs text-foreground">HitPay Gateway</span>
+              <span className="text-xs font-medium text-foreground">HitPay Gateway</span>
               <span
                 className={`text-[10px] font-semibold uppercase tracking-wider ${
                   isHitPayConfigured && isHitPayEnabled ? "text-emerald-400" : "text-amber-400"
@@ -339,7 +366,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                 ) : (
                   <XCircle className="h-3.5 w-3.5 text-rose-400" />
                 )}
-                <span>{settings.mode === "live" ? "Live" : "Sandbox"} keys stored</span>
+                <span>{activeMode === "live" ? "Live" : "Sandbox"} keys stored</span>
               </li>
               <li className="flex items-center gap-1.5">
                 {settings.webhookUrl ? (
@@ -363,7 +390,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
           {/* DuitNow */}
           <div className="rounded-xl border border-border/60 bg-card p-3.5">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-xs text-foreground">DuitNow QR + OCR</span>
+              <span className="text-xs font-medium text-foreground">DuitNow QR + OCR</span>
               <span
                 className={`text-[10px] font-semibold uppercase tracking-wider ${
                   isDuitNowConfigured && isDuitNowEnabled ? "text-emerald-400" : "text-amber-400"
@@ -374,12 +401,12 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
               <li className="flex items-center gap-1.5">
-                {activeQrUrl ? (
+                {activeQrUrl && isQrVerified ? (
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                 ) : (
                   <XCircle className="h-3.5 w-3.5 text-rose-400" />
                 )}
-                <span>Verified QR image present</span>
+                <span>EMVCo verified QR active</span>
               </li>
               <li className="flex items-center gap-1.5">
                 {activeMerchantName ? (
@@ -403,7 +430,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
           {/* WhatsApp */}
           <div className="rounded-xl border border-border/60 bg-card p-3.5">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-xs text-foreground">WhatsApp Direct</span>
+              <span className="text-xs font-medium text-foreground">WhatsApp Direct</span>
               <span
                 className={`text-[10px] font-semibold uppercase tracking-wider ${
                   isWaPhoneConfigured && isWaEnabled ? "text-emerald-400" : "text-amber-400"
@@ -464,7 +491,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               size="sm"
               onClick={() => removeMutation.mutate()}
               disabled={removeMutation.isPending}
-              className="h-8 gap-1 border-rose-500/30 text-xs text-rose-400 hover:bg-rose-500/10"
+              className="min-h-11 gap-1 self-start border-rose-500/30 px-3 text-xs text-rose-400 hover:bg-rose-500/10 sm:self-auto"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Remove QR</span>
@@ -492,12 +519,18 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                     {activeMerchantName || "ILWIR SPORTS"}
                   </p>
                   <p className="font-mono text-[11px] text-muted-foreground">
-                    Verified Merchant QR
+                    {isQrVerified ? "EMVCo Verified Merchant QR" : "Unverified QR — re-upload to verify"}
                   </p>
                   <div className="pt-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        isQrVerified
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                      }`}
+                    >
                       <ShieldCheck className="h-3 w-3" />
-                      Active On Storefront
+                      {isQrVerified ? "Active On Storefront" : "Verification Needed"}
                     </span>
                   </div>
                 </div>
@@ -523,24 +556,26 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
             />
-            <div
+            <button
+              type="button"
+              disabled={uploadingQr}
               onClick={() => fileInputRef.current?.click()}
-              className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-border/60 bg-surface-2/60 p-6 text-center transition-colors hover:border-emerald-500/50 hover:bg-surface-2"
+              className="mt-3 flex min-h-32 w-full cursor-pointer flex-col items-center justify-center rounded-xl border border-border/60 bg-surface-2/60 p-6 text-center transition-colors hover:border-emerald-500/50 hover:bg-surface-2 disabled:opacity-60"
             >
               <UploadCloud className="h-8 w-8 text-emerald-400" />
               <p className="mt-2 text-xs font-semibold text-foreground">
-                {uploadingQr ? "Uploading & Decoding…" : "Click or drop new DuitNow QR"}
+                {uploadingQr ? "Uploading & Decoding…" : "Select DuitNow QR image"}
               </p>
               <p className="mt-1 text-[11px] text-muted-foreground">
                 PNG, JPG, or WEBP up to 5 MB
               </p>
-            </div>
+            </button>
           </div>
         </div>
 
         {/* Decoded QR Preview Card */}
         {qrPreview && (
-          <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 shadow-sm animate-in fade-in duration-200">
+          <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-emerald-500/20 pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-emerald-400" />
@@ -551,11 +586,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setQrPreview(null);
-                  setPreviewImageUrl(null);
-                }}
+                className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
+                aria-label="Close QR preview"
+                onClick={clearPreviewState}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -571,15 +604,21 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                   />
                 </div>
               )}
-              <div className="flex-1 space-y-2 text-xs">
+              <div className="flex-1 space-y-3 text-xs">
                 <div>
-                  <span className="text-[11px] text-muted-foreground">Decoded Payee:</span>
-                  <p className="font-display text-sm font-bold text-emerald-300">
-                    {qrPreview.merchant_name || "Verified Merchant"}
-                  </p>
+                  <Label htmlFor="qr-payee-override" className="text-[11px] text-muted-foreground">
+                    Decoded Payee Name (editable override):
+                  </Label>
+                  <Input
+                    id="qr-payee-override"
+                    value={previewAccountName}
+                    onChange={(e) => setPreviewAccountName(e.target.value)}
+                    placeholder={qrPreview.merchant_name || "ILWIR SPORTS SDN BHD"}
+                    className="mt-1 min-h-11 font-display text-xs font-semibold text-foreground"
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                <div className="grid grid-cols-1 gap-2 pt-1 text-[11px] sm:grid-cols-2">
                   <div className="flex items-center gap-1.5">
                     {qrPreview.checks?.country_my ? (
                       <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -602,15 +641,15 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                     ) : (
                       <X className="h-3.5 w-3.5 text-rose-400" />
                     )}
-                    <span>EMVCo Payload Present</span>
+                    <span>EMVCo Structure Valid</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {qrPreview.checks?.decoded ? (
+                    {qrPreview.checks?.currency_myr ? (
                       <Check className="h-3.5 w-3.5 text-emerald-400" />
                     ) : (
-                      <X className="h-3.5 w-3.5 text-amber-400" />
+                      <X className="h-3.5 w-3.5 text-rose-400" />
                     )}
-                    <span>Merchant Decoded</span>
+                    <span>Currency MYR (458)</span>
                   </div>
                 </div>
               </div>
@@ -620,19 +659,16 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setQrPreview(null);
-                  setPreviewImageUrl(null);
-                }}
-                className="text-xs"
+                onClick={clearPreviewState}
+                className="min-h-11 px-4 text-xs"
               >
                 Discard
               </Button>
               <AsyncButton
                 size="sm"
-                onClick={() => confirmMutation.mutate(qrPreview)}
+                onClick={() => confirmMutation.mutateAsync(qrPreview)}
                 loading={confirmMutation.isPending}
-                className="bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+                className="min-h-11 bg-emerald-600/90 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
               >
                 Use this QR
               </AsyncButton>
@@ -650,9 +686,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               {historyList.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-xl border border-white/[0.04] bg-surface-2 p-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.04] bg-surface-2 p-2.5 text-xs"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="font-medium text-foreground">
                       {item.merchant_name || "Historical DuitNow QR"}
                     </span>
@@ -661,16 +697,21 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                         ? new Date(item.activated_at).toLocaleDateString("en-MY")
                         : "Archived"}
                     </span>
+                    {item.active && (
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold uppercase text-emerald-400">
+                        Active
+                      </span>
+                    )}
                   </div>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => restoreMutation.mutate(item.id)}
-                    disabled={restoreMutation.isPending}
-                    className="h-7 gap-1 px-2.5 text-[11px]"
+                    disabled={restoreMutation.isPending || item.active}
+                    className="min-h-11 gap-1 px-3 text-[11px]"
                   >
                     <RotateCcw className="h-3 w-3" />
-                    <span>Restore</span>
+                    <span>{item.active ? "Current" : "Restore"}</span>
                   </Button>
                 </div>
               ))}

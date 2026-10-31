@@ -59,10 +59,8 @@ export function SecretCards({ settings }: SecretCardsProps) {
   const [showLiveSalt, setShowLiveSalt] = useState(false);
   const [showLiveStandby, setShowLiveStandby] = useState(false);
 
-  // Webhook copy status
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
-  // Switch mode dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [targetMode, setTargetMode] = useState<"sandbox" | "live">("sandbox");
   const [confirmPhrase, setConfirmPhrase] = useState("");
@@ -82,10 +80,16 @@ export function SecretCards({ settings }: SecretCardsProps) {
         setSandboxApiKey("");
         setSandboxSalt("");
         setSandboxStandbySalt("");
+        setShowSandboxKey(false);
+        setShowSandboxSalt(false);
+        setShowSandboxStandby(false);
       } else {
         setLiveApiKey("");
         setLiveSalt("");
         setLiveStandbySalt("");
+        setShowLiveKey(false);
+        setShowLiveSalt(false);
+        setShowLiveStandby(false);
       }
       void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
     },
@@ -120,7 +124,7 @@ export function SecretCards({ settings }: SecretCardsProps) {
     }
   };
 
-  const handleSaveSandbox = () => {
+  const handleSaveSandbox = async () => {
     const payload: { mode: "sandbox"; api_key?: string; salt?: string; standby_salt?: string } = {
       mode: "sandbox",
     };
@@ -130,12 +134,12 @@ export function SecretCards({ settings }: SecretCardsProps) {
 
     if (!payload.api_key && !payload.salt && !payload.standby_salt) {
       toast.error("Enter at least one field to save");
-      return;
+      throw new Error("Enter at least one field to save");
     }
-    saveMutation.mutate(payload);
+    await saveMutation.mutateAsync(payload);
   };
 
-  const handleSaveLive = () => {
+  const handleSaveLive = async () => {
     const payload: { mode: "live"; api_key?: string; salt?: string; standby_salt?: string } = {
       mode: "live",
     };
@@ -145,23 +149,28 @@ export function SecretCards({ settings }: SecretCardsProps) {
 
     if (!payload.api_key && !payload.salt && !payload.standby_salt) {
       toast.error("Enter at least one field to save");
-      return;
+      throw new Error("Enter at least one field to save");
     }
-    saveMutation.mutate(payload);
+    await saveMutation.mutateAsync(payload);
   };
 
   const openSwitchDialog = (newMode: "sandbox" | "live") => {
+    if (newMode === "live" && !settings.liveReady) {
+      toast.error("Save both Live Production API Key and Webhook Salt in the vault first.");
+      return;
+    }
     setTargetMode(newMode);
     setConfirmPhrase("");
     setDialogOpen(true);
   };
 
-  const executeSwitchMode = () => {
+  const executeSwitchMode = async () => {
     if (targetMode === "live" && confirmPhrase.trim() !== HITPAY_GO_LIVE_CONFIRMATION) {
-      toast.error(`Type exactly "${HITPAY_GO_LIVE_CONFIRMATION}" to enable real money.`);
-      return;
+      const msg = `Type exactly "${HITPAY_GO_LIVE_CONFIRMATION}" to enable real money.`;
+      toast.error(msg);
+      throw new Error(msg);
     }
-    switchModeMutation.mutate({
+    await switchModeMutation.mutateAsync({
       target: targetMode,
       confirm_phrase: confirmPhrase.trim(),
     });
@@ -183,9 +192,9 @@ export function SecretCards({ settings }: SecretCardsProps) {
       {/* Active Mode Controller Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-base font-bold text-foreground">
-              HitPay Vault & Gateway Mode
+              HitPay Vault &amp; Gateway Mode
             </h3>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
@@ -202,23 +211,31 @@ export function SecretCards({ settings }: SecretCardsProps) {
           </p>
         </div>
 
-        <div>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
           {currentMode === "sandbox" ? (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => openSwitchDialog("live")}
-              className="min-h-9 gap-1.5 border border-emerald-500/40 bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              Switch to LIVE (Real Money)
-            </Button>
+            <>
+              <Button
+                variant="default"
+                size="sm"
+                disabled={!settings.liveReady}
+                onClick={() => openSwitchDialog("live")}
+                className="min-h-11 gap-1.5 border border-emerald-500/40 bg-emerald-600/90 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600 disabled:opacity-50"
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" />
+                Switch to LIVE (Real Money)
+              </Button>
+              {!settings.liveReady && (
+                <span className="text-[10px] text-amber-300/90">
+                  Save Live API key &amp; salt below to unlock
+                </span>
+              )}
+            </>
           ) : (
             <Button
               variant="outline"
               size="sm"
               onClick={() => openSwitchDialog("sandbox")}
-              className="min-h-9 gap-1.5 border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+              className="min-h-11 gap-1.5 border-amber-500/40 px-4 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
             >
               <ArrowRightLeft className="h-3.5 w-3.5" />
               Switch to SANDBOX (Test Mode)
@@ -238,14 +255,14 @@ export function SecretCards({ settings }: SecretCardsProps) {
               Configure this exact URL in HitPay Dashboard &rarr; Settings &rarr; Webhook Endpoints.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <code className="rounded border border-border/60 bg-black/40 px-2.5 py-1 font-mono text-xs text-emerald-300">
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="break-all rounded border border-border/60 bg-black/40 px-2.5 py-1.5 font-mono text-xs text-emerald-300">
               {webhookUrl}
             </code>
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1 px-2.5 text-xs"
+              className="min-h-11 gap-1 px-3 text-xs"
               onClick={() => handleCopyWebhook(webhookUrl)}
             >
               {copiedWebhook ? (
@@ -290,9 +307,8 @@ export function SecretCards({ settings }: SecretCardsProps) {
               </span>
             </div>
 
-            {/* Saved info badge */}
             <div className="rounded-xl border border-white/[0.04] bg-surface-2 p-3 text-[11px]">
-              <div className="flex items-center justify-between text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
                 <span>Stored Status</span>
                 <span className="font-mono text-foreground">
                   Saved Key: {formatLast4(sbSecrets?.key_last4)} | Saved Salt:{" "}
@@ -321,13 +337,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={sandboxApiKey}
                     onChange={(e) => setSandboxApiKey(e.target.value)}
                     placeholder="Enter new sandbox API key…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowSandboxKey(!showSandboxKey)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle sandbox key visibility"
                   >
                     {showSandboxKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -346,13 +362,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={sandboxSalt}
                     onChange={(e) => setSandboxSalt(e.target.value)}
                     placeholder="Enter new sandbox salt…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowSandboxSalt(!showSandboxSalt)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle sandbox salt visibility"
                   >
                     {showSandboxSalt ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -371,13 +387,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={sandboxStandbySalt}
                     onChange={(e) => setSandboxStandbySalt(e.target.value)}
                     placeholder="Optional standby rotation salt…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowSandboxStandby(!showSandboxStandby)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle sandbox standby salt visibility"
                   >
                     {showSandboxStandby ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -393,7 +409,7 @@ export function SecretCards({ settings }: SecretCardsProps) {
               size="sm"
               onClick={handleSaveSandbox}
               loading={saveMutation.isPending && saveMutation.variables?.mode === "sandbox"}
-              className="w-full border-amber-500/30 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+              className="min-h-11 w-full border-amber-500/30 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
             >
               <Lock className="mr-1.5 h-3.5 w-3.5" />
               Save Sandbox Credentials
@@ -427,9 +443,8 @@ export function SecretCards({ settings }: SecretCardsProps) {
               </span>
             </div>
 
-            {/* Saved info badge */}
             <div className="rounded-xl border border-white/[0.04] bg-surface-2 p-3 text-[11px]">
-              <div className="flex items-center justify-between text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
                 <span>Stored Status</span>
                 <span className="font-mono text-foreground">
                   Saved Key: {formatLast4(liveSecrets?.key_last4)} | Saved Salt:{" "}
@@ -458,13 +473,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={liveApiKey}
                     onChange={(e) => setLiveApiKey(e.target.value)}
                     placeholder="Enter production API key…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowLiveKey(!showLiveKey)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle live key visibility"
                   >
                     {showLiveKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -483,13 +498,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={liveSalt}
                     onChange={(e) => setLiveSalt(e.target.value)}
                     placeholder="Enter production salt…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowLiveSalt(!showLiveSalt)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle live salt visibility"
                   >
                     {showLiveSalt ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -508,13 +523,13 @@ export function SecretCards({ settings }: SecretCardsProps) {
                     value={liveStandbySalt}
                     onChange={(e) => setLiveStandbySalt(e.target.value)}
                     placeholder="Optional standby rotation salt…"
-                    className="min-h-10 pr-9 font-mono text-xs"
-                    autoComplete="off"
+                    className="min-h-11 pr-11 font-mono text-xs"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowLiveStandby(!showLiveStandby)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle live standby salt visibility"
                   >
                     {showLiveStandby ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -530,7 +545,7 @@ export function SecretCards({ settings }: SecretCardsProps) {
               size="sm"
               onClick={handleSaveLive}
               loading={saveMutation.isPending && saveMutation.variables?.mode === "live"}
-              className="w-full bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+              className="min-h-11 w-full bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
             >
               <Lock className="mr-1.5 h-3.5 w-3.5" />
               Save Live Production Credentials
@@ -572,32 +587,40 @@ export function SecretCards({ settings }: SecretCardsProps) {
                 <span>Confirmation Phrase Required</span>
               </div>
               <p className="text-[11px] text-rose-200/90">
-                Type <code className="rounded bg-black/40 px-1.5 py-0.5 font-bold text-rose-300">
+                Type{" "}
+                <code className="rounded bg-black/40 px-1.5 py-0.5 font-bold text-rose-300">
                   {HITPAY_GO_LIVE_CONFIRMATION}
                 </code>{" "}
                 to unlock:
               </p>
               <Input
+                aria-label="Confirmation phrase"
                 value={confirmPhrase}
                 onChange={(e) => setConfirmPhrase(e.target.value)}
                 placeholder={HITPAY_GO_LIVE_CONFIRMATION}
-                className="font-mono text-xs uppercase"
+                className="min-h-11 font-mono text-xs uppercase"
               />
             </div>
           )}
 
           <DialogFooter className="mt-4 flex flex-row justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11 px-4"
+              onClick={() => setDialogOpen(false)}
+            >
               Cancel
             </Button>
             <AsyncButton
               variant={targetMode === "live" ? "destructive" : "default"}
               size="sm"
+              className="min-h-11 px-4"
               onClick={executeSwitchMode}
               loading={switchModeMutation.isPending}
               disabled={
                 targetMode === "live" &&
-                confirmPhrase.trim() !== HITPAY_GO_LIVE_CONFIRMATION
+                (!settings.liveReady || confirmPhrase.trim() !== HITPAY_GO_LIVE_CONFIRMATION)
               }
             >
               {targetMode === "live" ? "Confirm & GO LIVE" : "Switch to Sandbox"}

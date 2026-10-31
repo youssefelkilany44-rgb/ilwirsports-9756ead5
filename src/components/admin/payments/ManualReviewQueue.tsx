@@ -9,10 +9,7 @@ import {
   ExternalLink,
   ZoomIn,
   AlertTriangle,
-  Clock,
-  Sparkles,
   Trophy,
-  PackageCheck,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -44,7 +41,7 @@ export interface ManualPaymentItem {
   provider_ref: string | null;
   status: string;
   created_at: string;
-  receipt_ocr?: Record<string, any> | null;
+  receipt_ocr?: Record<string, unknown> | null;
   receipt_confidence: string | null;
   receipt_analyzed_at: string | null;
   receipt_status: string | null;
@@ -96,10 +93,8 @@ export function ManualReviewQueue() {
   const approvePayment = useServerFn(approveManualPayment);
   const rejectPayment = useServerFn(rejectManualPayment);
 
-  // Zoomed receipt lightbox state
   const [zoomReceiptUrl, setZoomReceiptUrl] = useState<string | null>(null);
-
-  // Reject dialog state
+  const [approveItem, setApproveItem] = useState<ManualPaymentItem | null>(null);
   const [rejectItem, setRejectItem] = useState<ManualPaymentItem | null>(null);
   const [rejectNote, setRejectNote] = useState("");
 
@@ -112,7 +107,6 @@ export function ManualReviewQueue() {
     refetchInterval: 30_000,
   });
 
-  // Realtime subscription via createSafeChannel
   useEffect(() => {
     const cleanup = createSafeChannel(
       "admin-manual-review-queue-sync",
@@ -141,7 +135,6 @@ export function ManualReviewQueue() {
     return cleanup;
   }, [qc]);
 
-  // Approve mutation
   const approveMutation = useMutation({
     mutationFn: async (item: ManualPaymentItem) => {
       if (!item.approve_confirm_token) {
@@ -156,14 +149,15 @@ export function ManualReviewQueue() {
     },
     onSuccess: () => {
       toast.success("Payment approved and order fulfilled!");
+      setApproveItem(null);
       void qc.invalidateQueries({ queryKey: REVIEW_QUEUE_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Approval failed");
     },
   });
 
-  // Reject mutation
   const rejectMutation = useMutation({
     mutationFn: async ({ item, note }: { item: ManualPaymentItem; note: string }) => {
       if (!item.reject_confirm_token) {
@@ -182,20 +176,16 @@ export function ManualReviewQueue() {
       setRejectItem(null);
       setRejectNote("");
       void qc.invalidateQueries({ queryKey: REVIEW_QUEUE_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Rejection failed");
     },
   });
 
-  const handleApprove = (item: ManualPaymentItem) => {
-    const amtStr = formatCurrency(item.amount_cents, item.currency);
-    const confirmed = window.confirm(
-      `Approve ${amtStr} receipt for Order #${item.order_id?.slice(0, 8)} and mark order as PAID?`,
-    );
-    if (!confirmed) return;
-
-    approveMutation.mutate(item);
+  const handleConfirmApprove = async () => {
+    if (!approveItem) return;
+    await approveMutation.mutateAsync(approveItem);
   };
 
   const handleOpenReject = (item: ManualPaymentItem) => {
@@ -203,13 +193,14 @@ export function ManualReviewQueue() {
     setRejectNote("");
   };
 
-  const handleConfirmReject = () => {
+  const handleConfirmReject = async () => {
     if (!rejectItem) return;
     if (rejectNote.trim().length < 5) {
-      toast.error("Rejection note must be at least 5 characters long");
-      return;
+      const msg = "Rejection note must be at least 5 characters long";
+      toast.error(msg);
+      throw new Error(msg);
     }
-    rejectMutation.mutate({ item: rejectItem, note: rejectNote.trim() });
+    await rejectMutation.mutateAsync({ item: rejectItem, note: rejectNote.trim() });
   };
 
   const items = data ?? [];
@@ -218,7 +209,7 @@ export function ManualReviewQueue() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
               Pending Manual Receipts
             </h2>
@@ -236,7 +227,7 @@ export function ManualReviewQueue() {
           size="sm"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="h-8 gap-1.5 self-start sm:self-auto text-xs"
+          className="min-h-11 gap-1.5 self-start px-3 text-xs sm:self-auto"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
@@ -250,9 +241,12 @@ export function ManualReviewQueue() {
           Loading manual review queue…
         </div>
       ) : isError ? (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center text-xs text-rose-300">
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center text-xs text-rose-300"
+        >
           <p className="font-semibold">Review queue could not be loaded.</p>
-          <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-3">
+          <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-3 min-h-11">
             Retry
           </Button>
         </div>
@@ -271,6 +265,16 @@ export function ManualReviewQueue() {
             const isElite = item.member_tier === "elite";
             const isPro = item.member_tier === "pro";
             const isLeague = Boolean(item.competition_binding);
+            const ocrAmount =
+              item.receipt_ocr && typeof item.receipt_ocr.amount_cents === "number"
+                ? item.receipt_ocr.amount_cents
+                : item.receipt_ocr && typeof item.receipt_ocr.amount_cents === "string"
+                  ? Number(item.receipt_ocr.amount_cents)
+                  : null;
+            const ocrTxnId =
+              item.receipt_ocr && typeof item.receipt_ocr.txn_id === "string"
+                ? item.receipt_ocr.txn_id
+                : null;
 
             return (
               <div
@@ -293,10 +297,9 @@ export function ManualReviewQueue() {
                         Order #{o?.id ? o.id.slice(0, 8) : item.order_id?.slice(0, 8) ?? "N/A"}
                       </span>
 
-                      {/* Tier Badges */}
                       {isElite && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-gradient-to-r from-amber-500/20 via-yellow-500/30 to-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
-                          ★ Elite Member
+                          Elite Member
                         </span>
                       )}
                       {isPro && !isElite && (
@@ -305,7 +308,6 @@ export function ManualReviewQueue() {
                         </span>
                       )}
 
-                      {/* League Registration Badge */}
                       {isLeague && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
                           <Trophy className="h-3 w-3" />
@@ -336,7 +338,6 @@ export function ManualReviewQueue() {
                       )}
                     </div>
 
-                    {/* Financial Amount */}
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-xl font-bold tabular-nums text-foreground">
                         {formatCurrency(item.amount_cents, item.currency)}
@@ -362,15 +363,14 @@ export function ManualReviewQueue() {
                         </span>
                       )}
 
-                      {item.receipt_ocr?.amount_cents != null && (
-                        <span className="text-[11px] font-mono text-muted-foreground">
-                          Receipt reads {formatCurrency(Number(item.receipt_ocr.amount_cents), item.currency)}
-                          {item.receipt_ocr?.txn_id ? ` · Ref: ${item.receipt_ocr.txn_id}` : ""}
+                      {ocrAmount != null && !Number.isNaN(ocrAmount) && (
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          Receipt reads {formatCurrency(ocrAmount, item.currency)}
+                          {ocrTxnId ? ` · Ref: ${ocrTxnId}` : ""}
                         </span>
                       )}
                     </div>
 
-                    {/* Order Line Items */}
                     {o?.order_items && o.order_items.length > 0 && (
                       <div className="rounded-xl border border-white/[0.04] bg-surface-2 p-3 text-xs">
                         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -399,9 +399,11 @@ export function ManualReviewQueue() {
                   {/* Right Column: Receipt Image Thumbnail */}
                   {item.receipt_url && (
                     <div className="shrink-0 self-center sm:self-start">
-                      <div
+                      <button
+                        type="button"
+                        aria-label="Zoom receipt image"
                         onClick={() => setZoomReceiptUrl(item.receipt_url)}
-                        className="group relative cursor-pointer overflow-hidden rounded-xl border border-border/80 bg-black/40 shadow-sm transition-all hover:border-emerald-500/50"
+                        className="group relative block cursor-pointer overflow-hidden rounded-xl border border-border/80 bg-black/40 shadow-sm transition-all hover:border-emerald-500/50"
                       >
                         <img
                           src={item.receipt_url}
@@ -413,12 +415,12 @@ export function ManualReviewQueue() {
                             <ZoomIn className="h-3 w-3" /> Zoom
                           </span>
                         </div>
-                      </div>
+                      </button>
                       <a
                         href={item.receipt_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-emerald-400 underline-offset-4 hover:underline"
+                        className="mt-1.5 flex min-h-9 items-center justify-center gap-1 text-[11px] text-emerald-400 underline-offset-4 hover:underline"
                       >
                         <span>Open Full</span>
                         <ExternalLink className="h-3 w-3" />
@@ -429,22 +431,22 @@ export function ManualReviewQueue() {
 
                 {/* Actions Footer */}
                 <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border/50 pt-4">
-                  <AsyncButton
+                  <Button
                     size="sm"
-                    onClick={() => handleApprove(item)}
-                    loading={approveMutation.isPending && approveMutation.variables?.id === item.id}
-                    className="min-h-9 bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+                    onClick={() => setApproveItem(item)}
+                    disabled={approveMutation.isPending && approveMutation.variables?.id === item.id}
+                    className="min-h-11 bg-emerald-600/90 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
                   >
                     <Check className="mr-1.5 h-4 w-4" />
                     Approve &amp; Fulfil
-                  </AsyncButton>
+                  </Button>
 
                   <Button
                     variant="destructive"
                     size="sm"
                     onClick={() => handleOpenReject(item)}
                     disabled={rejectMutation.isPending}
-                    className="min-h-9 text-xs font-semibold"
+                    className="min-h-11 px-4 text-xs font-semibold"
                   >
                     <X className="mr-1.5 h-4 w-4" />
                     Reject with Note
@@ -456,12 +458,54 @@ export function ManualReviewQueue() {
         </div>
       )}
 
+      {/* Approve & Fulfil Confirmation Dialog */}
+      <Dialog
+        open={Boolean(approveItem)}
+        onOpenChange={(open) => {
+          if (!open) setApproveItem(null);
+        }}
+      >
+        <DialogContent className="max-w-md border-border bg-[#11151D] text-foreground">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-emerald-400">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Confirm Receipt Approval</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {approveItem
+                ? `Mark ${formatCurrency(approveItem.amount_cents, approveItem.currency)} (${approveItem.provider.toUpperCase()}) for Order #${approveItem.order_id?.slice(0, 8) ?? "N/A"} as PAID and immediately trigger fulfilment / entitlements?`
+                : "Approve manual payment and fulfil order?"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="mt-4 flex flex-row justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11 px-4"
+              onClick={() => setApproveItem(null)}
+            >
+              Cancel
+            </Button>
+            <AsyncButton
+              size="sm"
+              onClick={handleConfirmApprove}
+              loading={approveMutation.isPending}
+              className="min-h-11 bg-emerald-600/90 px-4 text-xs font-semibold text-white hover:bg-emerald-600"
+            >
+              <Check className="mr-1.5 h-4 w-4" />
+              Approve &amp; Fulfil
+            </AsyncButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Lightbox Receipt Zoom Dialog */}
       <Dialog
         open={Boolean(zoomReceiptUrl)}
         onOpenChange={(open) => !open && setZoomReceiptUrl(null)}
       >
-        <DialogContent className="max-w-2xl border-border bg-[#0B0E14] text-foreground p-3">
+        <DialogContent className="max-w-2xl border-border bg-[#0B0E14] p-3 text-foreground">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">Payment Receipt Inspection</DialogTitle>
           </DialogHeader>
@@ -470,7 +514,7 @@ export function ManualReviewQueue() {
               <img
                 src={zoomReceiptUrl}
                 alt="Receipt Inspection"
-                className="max-h-[70vh] w-auto object-contain rounded"
+                className="max-h-[70vh] w-auto rounded object-contain"
               />
             </div>
           )}
@@ -480,13 +524,18 @@ export function ManualReviewQueue() {
                 href={zoomReceiptUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-emerald-400 hover:underline"
+                className="inline-flex min-h-11 items-center gap-1 text-xs text-emerald-400 hover:underline"
               >
                 <span>Open original in new window</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}
-            <Button size="sm" variant="outline" onClick={() => setZoomReceiptUrl(null)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 px-4"
+              onClick={() => setZoomReceiptUrl(null)}
+            >
               Close
             </Button>
           </DialogFooter>
@@ -525,7 +574,7 @@ export function ManualReviewQueue() {
                 value={rejectNote}
                 onChange={(e) => setRejectNote(e.target.value)}
                 placeholder="e.g. Transaction reference not found on bank statement"
-                className="mt-1.5 text-xs"
+                className="mt-1.5 min-h-11 text-xs"
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Characters: {rejectNote.trim().length} / 5 required
@@ -537,6 +586,7 @@ export function ManualReviewQueue() {
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11 px-4"
               onClick={() => {
                 setRejectItem(null);
                 setRejectNote("");
@@ -547,6 +597,7 @@ export function ManualReviewQueue() {
             <AsyncButton
               variant="destructive"
               size="sm"
+              className="min-h-11 px-4"
               onClick={handleConfirmReject}
               loading={rejectMutation.isPending}
               disabled={rejectNote.trim().length < 5}

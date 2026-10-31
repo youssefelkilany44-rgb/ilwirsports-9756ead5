@@ -199,7 +199,7 @@ export function PaymentCommandCenter() {
                     </div>
                     <Switch
                       checked={isEnabled}
-                      disabled={railMutation.isPending}
+                      disabled={railMutation.isPending && railMutation.variables?.rail === rail}
                       aria-label={`Toggle ${meta.label}`}
                       onCheckedChange={(next) =>
                         railMutation.mutate({ rail, enabled: Boolean(next) })
@@ -243,7 +243,7 @@ export function PaymentCommandCenter() {
       <ManualRailsCard settings={data} />
 
       {/* 6. Live Transaction Stream (T024) */}
-      <TransactionStream />
+      <TransactionStream activeMode={activeMode} />
     </section>
   );
 }

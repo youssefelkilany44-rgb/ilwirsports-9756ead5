@@ -1,15 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
-  ArrowUpRight,
-  Clock,
-  Filter,
   RefreshCw,
   Eye,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
   CreditCard,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +39,10 @@ export interface TransactionRow {
   } | null;
 }
 
+export interface TransactionStreamProps {
+  activeMode?: "sandbox" | "live";
+}
+
 type StatusFilterOption = "all" | "pending" | "pending_review" | "succeeded" | "failed" | "refunded";
 
 const PAGE_SIZE = 50;
@@ -55,7 +52,31 @@ function formatMoney(cents: number, currency = "MYR"): string {
   return `${currency} ${amount}`;
 }
 
-export function TransactionStream() {
+function resolveRowMode(row: TransactionRow, activeMode?: "sandbox" | "live"): {
+  label: string;
+  className: string;
+} {
+  if (row.provider !== "hitpay") {
+    return {
+      label: "Manual",
+      className: "border-border/60 bg-surface-2 text-muted-foreground",
+    };
+  }
+  const ref = (row.provider_ref ?? "").toLowerCase();
+  const isSandboxHint = ref.includes("sandbox") || ref.includes("test");
+  const mode = isSandboxHint ? "sandbox" : (activeMode ?? "sandbox");
+  return mode === "live"
+    ? {
+        label: "LIVE",
+        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+      }
+    : {
+        label: "SANDBOX",
+        className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+      };
+}
+
+export function TransactionStream({ activeMode }: TransactionStreamProps) {
   const qc = useQueryClient();
   const [limit, setLimit] = useState<number>(PAGE_SIZE);
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>("all");
@@ -94,10 +115,10 @@ export function TransactionStream() {
     refetchInterval: 20_000,
   });
 
-  // Realtime subscription via createSafeChannel
+  // Realtime subscription via createSafeChannel on channel `admin:payments` (T024)
   useEffect(() => {
     const cleanup = createSafeChannel(
-      "admin-payments-stream",
+      "admin:payments",
       (ch) => {
         ch.on(
           "postgres_changes",
@@ -172,7 +193,7 @@ export function TransactionStream() {
         );
       case "refunded":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-purple-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-400/30 bg-slate-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-300">
             Refunded
           </span>
         );
@@ -205,15 +226,14 @@ export function TransactionStream() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Filter status */}
-          <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-surface-2 p-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-surface-2 p-1 text-xs">
             {(["all", "succeeded", "pending_review", "failed"] as StatusFilterOption[]).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setStatusFilter(f)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  "min-h-9 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
                   statusFilter === f
                     ? "bg-emerald-600/20 font-semibold text-emerald-300"
                     : "text-muted-foreground hover:text-foreground",
@@ -229,7 +249,7 @@ export function TransactionStream() {
             size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="h-8 gap-1 px-2.5 text-xs"
+            className="min-h-11 gap-1 px-3 text-xs"
           >
             <RefreshCw
               className={cn(
@@ -258,16 +278,17 @@ export function TransactionStream() {
           </div>
         ) : (
           <>
-            {/* Desktop Table View */}
-            <div className="hidden sm:block overflow-x-auto">
+            {/* Desktop Table View: Time · Rail · Mode · Entity · Status · Amount · Action */}
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-separate border-spacing-0 text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/80 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="pb-2.5 pr-3">Time</th>
-                    <th className="pb-2.5 px-3">Rail</th>
-                    <th className="pb-2.5 px-3">Entity</th>
-                    <th className="pb-2.5 px-3">Status</th>
-                    <th className="pb-2.5 px-3 text-right">Amount</th>
+                    <th className="px-3 pb-2.5">Rail</th>
+                    <th className="px-3 pb-2.5">Mode</th>
+                    <th className="px-3 pb-2.5">Entity</th>
+                    <th className="px-3 pb-2.5">Status</th>
+                    <th className="px-3 pb-2.5 text-right">Amount</th>
                     <th className="pb-2.5 pl-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -280,6 +301,7 @@ export function TransactionStream() {
                       : orderIdShort
                         ? `Order #${orderIdShort}`
                         : "Direct";
+                    const modeMeta = resolveRowMode(row, activeMode);
 
                     return (
                       <tr
@@ -301,6 +323,13 @@ export function TransactionStream() {
                             {row.provider}
                           </span>
                         </td>
+                        <td className="px-3 py-3 font-sans">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${modeMeta.className}`}
+                          >
+                            {modeMeta.label}
+                          </span>
+                        </td>
                         <td className="px-3 py-3 font-sans text-foreground">
                           <div>
                             <span>{entityLabel}</span>
@@ -319,8 +348,9 @@ export function TransactionStream() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            aria-label={`Inspect payment ${row.id.slice(0, 8)}`}
                             onClick={() => setSelectedTx(row)}
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                            className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
@@ -333,7 +363,7 @@ export function TransactionStream() {
             </div>
 
             {/* Mobile Stacked Card View (< 640px) */}
-            <div className="space-y-3 sm:hidden font-mono text-xs">
+            <div className="space-y-3 font-mono text-xs sm:hidden">
               {rows.map((row) => {
                 const isFlashed = flashedRowIds.has(row.id);
                 const orderIdShort = row.order_id ? row.order_id.slice(0, 8) : null;
@@ -342,6 +372,7 @@ export function TransactionStream() {
                   : orderIdShort
                     ? `Order #${orderIdShort}`
                     : "Direct";
+                const modeMeta = resolveRowMode(row, activeMode);
 
                 return (
                   <div
@@ -351,14 +382,21 @@ export function TransactionStream() {
                       isFlashed && "bg-emerald-500/15 motion-reduce:transition-none",
                     )}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-muted-foreground">
                         {new Date(row.created_at).toLocaleString("en-MY", {
                           dateStyle: "short",
                           timeStyle: "short",
                         })}
                       </span>
-                      {renderStatusChip(row.status)}
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${modeMeta.className}`}
+                        >
+                          {modeMeta.label}
+                        </span>
+                        {renderStatusChip(row.status)}
+                      </div>
                     </div>
 
                     <div className="mt-2 flex items-center justify-between font-sans">
@@ -382,7 +420,7 @@ export function TransactionStream() {
                         variant="outline"
                         size="sm"
                         onClick={() => setSelectedTx(row)}
-                        className="h-7 gap-1 px-2.5 text-[11px]"
+                        className="min-h-11 gap-1 px-3 text-[11px]"
                       >
                         <Eye className="h-3 w-3" />
                         <span>Inspect</span>
@@ -403,7 +441,7 @@ export function TransactionStream() {
             variant="outline"
             size="sm"
             onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
-            className="text-xs"
+            className="min-h-11 px-4 text-xs"
           >
             Load More Transactions ({rows.length} of {totalCount})
           </Button>
@@ -437,8 +475,10 @@ export function TransactionStream() {
                   <div className="mt-0.5">{renderStatusChip(selectedTx.status)}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground">Provider:</span>
-                  <p className="font-semibold uppercase text-foreground">{selectedTx.provider}</p>
+                  <span className="text-[10px] text-muted-foreground">Provider / Mode:</span>
+                  <p className="font-semibold uppercase text-foreground">
+                    {selectedTx.provider} &middot; {resolveRowMode(selectedTx, activeMode).label}
+                  </p>
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground">Created:</span>
@@ -467,7 +507,7 @@ export function TransactionStream() {
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Provider Reference
                   </span>
-                  <p className="mt-1 font-mono break-all text-xs text-foreground">
+                  <p className="mt-1 break-all font-mono text-xs text-foreground">
                     {selectedTx.provider_ref}
                   </p>
                 </div>

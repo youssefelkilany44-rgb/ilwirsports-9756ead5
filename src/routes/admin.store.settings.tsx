@@ -55,7 +55,7 @@ function StoreSettingsPage() {
   const canEditWhatsapp = !isLoading && !error && data !== undefined;
 
   return (
-    <div className="mx-auto max-w-2xl p-6">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:p-6">
       <h1 className="font-display text-2xl font-bold text-foreground">Store settings</h1>
       <p className="mt-1 text-sm text-foreground/60">
         Public contact details surfaced on checkout & orders.
@@ -100,7 +100,9 @@ function StoreSettingsPage() {
         </div>
       )}
 
-      <PaymentCommandCenter />
+      <div className="mt-6">
+        <PaymentCommandCenter />
+      </div>
       <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
