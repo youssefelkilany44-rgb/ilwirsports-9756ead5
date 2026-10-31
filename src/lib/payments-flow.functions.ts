@@ -1762,3 +1762,392 @@ export const getScanAnalyticsSummary = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { rows: rows ?? [] };
   });
+
+// ============================================================================
+// Spec 028 T015 + T113 — Store & League Manual Payment Review Queue + CAS Approval
+// ============================================================================
+
+function manualQueueTierRank(tierSnapshot: unknown): number {
+  const tier = String(tierSnapshot ?? "")
+    .trim()
+    .toLowerCase();
+  if (tier === "elite") return 0;
+  if (tier === "pro") return 1;
+  return 2;
+}
+
+function buildManualPaymentFingerprintPayload(payment: {
+  id: string;
+  status: string;
+  order_id: string | null;
+  amount_cents: number | null;
+  provider: string | null;
+  provider_ref: string | null;
+}) {
+  return {
+    id: payment.id,
+    status: payment.status,
+    order_id: payment.order_id,
+    amount_cents: payment.amount_cents,
+    provider: payment.provider,
+    provider_ref: payment.provider_ref,
+  };
+}
+
+export const listManualReviewQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as { userId: string };
+    const { data: roleRows, error: roleErr } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    if (roleErr) throw new Error(`[auth_check_failed] ${roleErr.message} — reload and retry`);
+    const roles = (roleRows ?? []).map((r: any) => String(r.role));
+    const isAdmin = hasAdminAuthority(roles);
+    if (!isAdmin && !roles.includes("moderator")) {
+      throw new Error("[forbidden] Admin or moderator access required — sign in with a staff account");
+    }
+
+    const { data: payments, error } = await (supabaseAdmin as any)
+      .from("payments")
+      .select(
+        "id, order_id, user_id, provider, amount_cents, currency, provider_ref, status, created_at, receipt_ocr, receipt_confidence, receipt_analyzed_at, receipt_status, orders:order_id(id, status, member_tier_snapshot, shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode, shipping_country, total_cents, currency, notes, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents))",
+      )
+      .in("provider", ["duitnow", "whatsapp"])
+      .eq("status", "pending_review")
+      .order("created_at", { ascending: true });
+    if (error) {
+      throw new Error(`[queue_load_failed] ${error.message} — refresh the page`);
+    }
+
+    const rawRows = (payments ?? []) as Array<Record<string, any>>;
+    const orderIds = Array.from(
+      new Set(rawRows.map((p) => (p.order_id ? String(p.order_id) : "")).filter(Boolean)),
+    );
+    const bindingByOrder = new Map<string, { kind: string; target_id: string; division_code: string | null }>();
+    if (orderIds.length > 0) {
+      const { data: bindings } = await (supabaseAdmin as any)
+        .from("order_entitlements")
+        .select("order_id, kind, target_id, division_code")
+        .in("order_id", orderIds);
+      for (const b of (bindings ?? []) as Array<Record<string, any>>) {
+        if (b.order_id) {
+          bindingByOrder.set(String(b.order_id), {
+            kind: String(b.kind ?? ""),
+            target_id: String(b.target_id ?? ""),
+            division_code: b.division_code ? String(b.division_code) : null,
+          });
+        }
+      }
+    }
+
+    rawRows.sort((a, b) => {
+      const rankA = manualQueueTierRank(a.orders?.member_tier_snapshot);
+      const rankB = manualQueueTierRank(b.orders?.member_tier_snapshot);
+      if (rankA !== rankB) return rankA - rankB;
+      return new Date(String(a.created_at ?? 0)).getTime() - new Date(String(b.created_at ?? 0)).getTime();
+    });
+
+    const { fingerprintConfirmState, issueConfirmToken } = await import("@/lib/mcp/tools/_confirm-token");
+
+    const enriched = await Promise.all(
+      rawRows.map(async (p) => {
+        let receipt_url: string | null = null;
+        if (p.provider === "duitnow" && p.provider_ref && !String(p.provider_ref).startsWith("whatsapp:")) {
+          const { data: signed } = await supabaseAdmin.storage
+            .from("manual-payments")
+            .createSignedUrl(String(p.provider_ref), 60 * 30);
+          receipt_url = signed?.signedUrl ?? null;
+        }
+        const fp = fingerprintConfirmState(
+          buildManualPaymentFingerprintPayload({
+            id: String(p.id),
+            status: String(p.status ?? "pending_review"),
+            order_id: p.order_id ? String(p.order_id) : null,
+            amount_cents: typeof p.amount_cents === "number" ? p.amount_cents : null,
+            provider: p.provider ? String(p.provider) : null,
+            provider_ref: p.provider_ref ? String(p.provider_ref) : null,
+          }),
+        );
+        const approve_confirm_token = isAdmin
+          ? issueConfirmToken({
+              actorId: userId,
+              tool: "approveManualPayment",
+              target: String(p.id),
+              fingerprint: fp,
+            })
+          : null;
+        const reject_confirm_token = isAdmin
+          ? issueConfirmToken({
+              actorId: userId,
+              tool: "rejectManualPayment",
+              target: String(p.id),
+              fingerprint: fp,
+            })
+          : null;
+
+        const competition_binding = p.order_id ? bindingByOrder.get(String(p.order_id)) ?? null : null;
+
+        return {
+          ...p,
+          receipt_url,
+          member_tier: String(p.orders?.member_tier_snapshot ?? "standard").toLowerCase(),
+          competition_binding,
+          approve_confirm_token,
+          reject_confirm_token,
+        };
+      }),
+    );
+
+    return enriched;
+  });
+
+const ApproveManualPaymentSchema = z
+  .object({
+    payment_id: z.string().uuid(),
+    confirm_token: z.string().trim().min(16).max(512),
+  })
+  .strict();
+
+export const approveManualPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof ApproveManualPaymentSchema>) => {
+    const parsed = ApproveManualPaymentSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid approval payload"} — reload the review queue and try again`);
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertVerificationAdmin(userId);
+
+    const { data: payment, error: payErr } = await supabaseAdmin
+      .from("payments")
+      .select("id, status, provider, provider_ref, order_id, user_id, amount_cents, currency")
+      .eq("id", data.payment_id)
+      .maybeSingle();
+    if (payErr || !payment) {
+      throw new Error("[payment_not_found] Payment could not be found — refresh the review queue");
+    }
+    if (!payment.order_id) {
+      throw new Error("[missing_order] Payment is not linked to an order — inspect payment record");
+    }
+
+    const { data: existingOrder, error: ordReadErr } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (ordReadErr || !existingOrder) {
+      throw new Error("[order_not_found] Linked order could not be found — refresh the review queue");
+    }
+
+    // Negative control (T015): approving twice returns [already_paid] with zero duplicate fulfilment.
+    if (payment.status === "succeeded" || existingOrder.status === "paid") {
+      throw new Error("[already_paid] Payment has already been approved and fulfilled — refresh the review queue");
+    }
+
+    const { fingerprintConfirmState, redeemConfirmTokens } = await import("@/lib/mcp/tools/_confirm-token");
+    const fingerprint = fingerprintConfirmState(
+      buildManualPaymentFingerprintPayload({
+        id: payment.id,
+        status: payment.status,
+        order_id: payment.order_id,
+        amount_cents: payment.amount_cents,
+        provider: payment.provider,
+        provider_ref: payment.provider_ref,
+      }),
+    );
+
+    const tokenRes = await redeemConfirmTokens(supabaseAdmin as any, {
+      actorId: userId,
+      tool: "approveManualPayment",
+      entries: [{ token: data.confirm_token, target: payment.id, fingerprint }],
+    });
+    if (!tokenRes.ok) {
+      throw new Error(`[${tokenRes.code}] Approval confirmation token expired, stale, or already used — reload the review queue for a fresh token`);
+    }
+
+    const { updatePaymentStatusCore } = await import("@/lib/admin.functions");
+    await updatePaymentStatusCore(
+      { id: payment.id, status: "succeeded" },
+      { userId, supabase },
+    );
+
+    const { error: auditErr } = await (supabaseAdmin as any).from("admin_audit_log").insert({
+      actor_id: userId,
+      action: "payment.manual_approved",
+      resource_type: "payments",
+      resource_id: payment.id,
+      metadata: {
+        order_id: payment.order_id,
+        provider: payment.provider,
+        amount_cents: payment.amount_cents,
+        currency: payment.currency,
+      },
+    });
+    if (auditErr) {
+      console.warn("[approveManualPayment] admin_audit_log insert warning", auditErr.message);
+    }
+
+    const { data: updatedOrder, error: finalErr } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("id", payment.order_id)
+      .single();
+    if (finalErr || !updatedOrder) {
+      return { ...existingOrder, status: "paid" };
+    }
+    return updatedOrder;
+  });
+
+const RejectManualPaymentSchema = z
+  .object({
+    payment_id: z.string().uuid(),
+    note: z.string().trim().min(5, "Rejection note must be at least 5 characters").max(500),
+    confirm_token: z.string().trim().min(16).max(512),
+  })
+  .strict();
+
+export const rejectManualPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof RejectManualPaymentSchema>) => {
+    const parsed = RejectManualPaymentSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid rejection payload"} — provide a note of at least 5 characters`);
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data, context }) => {
+    const { userId } = context as { userId: string };
+    await assertVerificationAdmin(userId);
+
+    const { data: payment, error: payErr } = await supabaseAdmin
+      .from("payments")
+      .select("id, status, provider, provider_ref, order_id, user_id, amount_cents, currency")
+      .eq("id", data.payment_id)
+      .maybeSingle();
+    if (payErr || !payment || !payment.order_id) {
+      throw new Error("[payment_not_found] Payment could not be found — refresh the review queue");
+    }
+
+    const { data: existingOrder, error: ordErr } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("id", payment.order_id)
+      .maybeSingle();
+    if (ordErr || !existingOrder) {
+      throw new Error("[order_not_found] Linked order could not be found — refresh the review queue");
+    }
+    if (payment.status === "succeeded" || existingOrder.status === "paid") {
+      throw new Error("[already_paid] Payment is already approved and paid — use the verified refund flow instead");
+    }
+    if (payment.status !== "pending_review") {
+      throw new Error(`[payment_state_conflict] Payment is currently ${payment.status} — refresh the review queue`);
+    }
+
+    const { fingerprintConfirmState, redeemConfirmTokens } = await import("@/lib/mcp/tools/_confirm-token");
+    const fingerprint = fingerprintConfirmState(
+      buildManualPaymentFingerprintPayload({
+        id: payment.id,
+        status: payment.status,
+        order_id: payment.order_id,
+        amount_cents: payment.amount_cents,
+        provider: payment.provider,
+        provider_ref: payment.provider_ref,
+      }),
+    );
+
+    const tokenRes = await redeemConfirmTokens(supabaseAdmin as any, {
+      actorId: userId,
+      tool: "rejectManualPayment",
+      entries: [{ token: data.confirm_token, target: payment.id, fingerprint }],
+    });
+    if (!tokenRes.ok) {
+      throw new Error(`[${tokenRes.code}] Rejection confirmation token expired, stale, or already used — reload the review queue`);
+    }
+
+    const { data: rejectedPay, error: payUpdErr } = await supabaseAdmin
+      .from("payments")
+      .update({ status: "failed" })
+      .eq("id", payment.id)
+      .eq("status", "pending_review")
+      .select("id")
+      .maybeSingle();
+    if (payUpdErr || !rejectedPay) {
+      throw new Error("[payment_state_conflict] Payment state changed concurrently — refresh the review queue");
+    }
+
+    const { error: ordUpdErr } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "pending" })
+      .eq("id", payment.order_id)
+      .eq("status", "pending_review");
+    if (ordUpdErr) {
+      throw new Error(`[order_update_failed] ${ordUpdErr.message} — inspect order ${payment.order_id}`);
+    }
+
+    const { error: pAuditErr } = await supabaseAdmin.from("payment_audit_logs").insert({
+      payment_id: payment.id,
+      actor_id: userId,
+      action: "manual_payment_rejected",
+      previous_status: "pending_review",
+      new_status: "failed",
+      reason: data.note,
+    } as any);
+    if (pAuditErr) {
+      console.warn("[rejectManualPayment] payment_audit_logs warning", pAuditErr.message);
+    }
+
+    const { error: aAuditErr } = await (supabaseAdmin as any).from("admin_audit_log").insert({
+      actor_id: userId,
+      action: "payment.manual_rejected",
+      resource_type: "payments",
+      resource_id: payment.id,
+      metadata: {
+        order_id: payment.order_id,
+        provider: payment.provider,
+        note: data.note,
+      },
+    });
+    if (aAuditErr) {
+      console.warn("[rejectManualPayment] admin_audit_log warning", aAuditErr.message);
+    }
+
+    if (payment.user_id) {
+      const rejectBody = `Your payment proof could not be verified: ${data.note}. Your order remains open so you can upload a new receipt.`;
+      const { error: bellErr } = await supabaseAdmin.rpc("create_notification", {
+        _user_id: payment.user_id,
+        _type: "payment_rejected",
+        _title: "Payment needs another look",
+        _body: rejectBody,
+        _link: "/orders",
+      });
+      if (bellErr) {
+        console.warn("[rejectManualPayment] create_notification warning", bellErr.message);
+      }
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [payment.user_id],
+          category: "general",
+          title: "Payment needs another look",
+          body: rejectBody,
+          url: "/orders",
+          source: "payments-flow.rejectManualPayment",
+          dedupeKey: `payment_status:${payment.id}:rejected`,
+        });
+      } catch (notifyErr) {
+        console.warn("[rejectManualPayment] notifyUsers warning", (notifyErr as Error).message);
+      }
+    }
+
+    const { data: updatedOrder } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("id", payment.order_id)
+      .single();
+    return updatedOrder ?? { ...existingOrder, status: "pending" };
+  });

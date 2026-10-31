@@ -9,9 +9,37 @@ import {
   MAX_DIGITAL_ASSET_BYTES,
   buildDigitalAssetPath,
   digitalAssetExt,
+  inferDigitalTypeFromExt,
   isDigitalAssetPathFor,
   validateDigitalAssetFile,
+  verifyDigitalAssetMagicBytes,
 } from "@/lib/store/digital-asset-upload";
+
+async function stampProductDigitalType(sb: any, productId: string, ext: string): Promise<string> {
+  const inferred = inferDigitalTypeFromExt(ext);
+  if (!sb || typeof sb.from !== "function") return inferred;
+  try {
+    const q = sb.from("products");
+    if (!q || typeof q.select !== "function") return inferred;
+    const { data: prod } = await q.select("metadata").eq("id", productId).maybeSingle();
+    const currentMeta =
+      prod?.metadata && typeof prod.metadata === "object" && !Array.isArray(prod.metadata)
+        ? (prod.metadata as Record<string, unknown>)
+        : {};
+    const nextType =
+      typeof currentMeta.digital_type === "string" && currentMeta.digital_type.trim() !== ""
+        ? currentMeta.digital_type
+        : inferred;
+    const upd = sb.from("products");
+    if (upd && typeof upd.update === "function") {
+      await upd.update({ metadata: { ...currentMeta, digital_type: nextType } }).eq("id", productId);
+    }
+    return String(nextType);
+  } catch (err) {
+    console.warn("[store_attach_digital_asset] metadata.digital_type update skipped", (err as Error).message);
+    return inferred;
+  }
+}
 
 function safeDatabaseError(operation: string, error: unknown, failureCode?: string) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
@@ -82,6 +110,8 @@ export default defineTool({
     const ext = digitalAssetExt(name);
     const check = validateDigitalAssetFile({ filename: ext ? `file.${ext}` : name, bytes: bytes.byteLength });
     if (!check.ok) return errorResult(check.message, "type_rejected");
+    const magicCheck = verifyDigitalAssetMagicBytes(ext, bytes.subarray(0, 512));
+    if (!magicCheck.ok) return errorResult(magicCheck.message, "type_rejected");
     const path = buildDigitalAssetPath(product_id, ext);
     const { error: upErr } = await sb.storage
       .from(DIGITAL_BUCKET)
@@ -93,8 +123,9 @@ export default defineTool({
         { productId: product_id, storage_path: path, filename: name, mime: res.headers.get("content-type"), bytes: bytes.byteLength },
         { supabase: sb as never, userId: guard.userId },
       )) as Record<string, unknown>;
+      const digital_type = await stampProductDigitalType(sb, product_id, ext);
       return jsonResult(
-        withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes: bytes.byteLength }),
+        withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes: bytes.byteLength, digital_type }),
         "digital_asset",
       );
     } catch (e) {
@@ -118,9 +149,8 @@ async function attachUploaded(args: {
   const slash = storage_path.lastIndexOf("/");
   const dir = storage_path.slice(0, slash);
   const objectName = storage_path.slice(slash + 1);
-  const { data: listed, error: listErr } = await sb.storage
-    .from(DIGITAL_BUCKET)
-    .list(dir, { search: objectName, limit: 10 });
+  const bucket = sb.storage.from(DIGITAL_BUCKET);
+  const { data: listed, error: listErr } = await bucket.list(dir, { search: objectName, limit: 10 });
   if (listErr) return safeDatabaseError("check the uploaded digital file", listErr, "list_failed");
   const object = (listed ?? []).find((o: { name: string }) => o.name === objectName) as
     | { name: string; metadata?: { size?: number; mimetype?: string } }
@@ -137,6 +167,16 @@ async function attachUploaded(args: {
   const check = validateDigitalAssetFile({ filename: ext ? `file.${ext}` : name, bytes });
   if (!check.ok) return errorResult(check.message, "type_rejected");
 
+  if (typeof bucket.download === "function") {
+    const { data: blob, error: dlErr } = await bucket.download(storage_path);
+    if (dlErr) return safeDatabaseError("inspect the uploaded digital file header", dlErr, "read_failed");
+    if (blob && typeof blob.slice === "function") {
+      const headerBuf = new Uint8Array(await blob.slice(0, 512).arrayBuffer());
+      const magicCheck = verifyDigitalAssetMagicBytes(ext, headerBuf);
+      if (!magicCheck.ok) return errorResult(magicCheck.message, "type_rejected");
+    }
+  }
+
   const mime = object.metadata?.mimetype ?? null;
   const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
   try {
@@ -144,7 +184,11 @@ async function attachUploaded(args: {
       { productId: product_id, storage_path, filename: name, mime, bytes },
       { supabase: sb as never, userId },
     )) as Record<string, unknown>;
-    return jsonResult(withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes, storage_path }), "digital_asset");
+    const digital_type = await stampProductDigitalType(sb, product_id, ext);
+    return jsonResult(
+      withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes, storage_path, digital_type }),
+      "digital_asset",
+    );
   } catch (e) {
     return safeDatabaseError("attach the uploaded digital file to the product", e, "attach_failed");
   }

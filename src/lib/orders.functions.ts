@@ -457,21 +457,27 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Server-side enforcement of the admin rail matrix: the client hides
-    // DuitNow when disabled, but only this check stops direct calls.
-    {
-      const { resolvePaymentRailSettings, railEnabled } = await import("@/lib/hitpay-runtime.server");
-      const rails = await resolvePaymentRailSettings();
-      if (!railEnabled(rails, "store", "duitnow")) {
-        throw new Error("DuitNow payments are currently disabled");
-      }
-    }
     const { data: order } = await supabase
       .from("orders")
       .select("id, total_cents, currency, user_id")
       .eq("id", data.order_id)
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
+
+    // Server-side enforcement of the admin rail matrix + per-product rails (superseding legacy payment.duitnow_enabled):
+    // the client hides DuitNow when disabled, but only this check stops direct calls.
+    {
+      const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
+      try {
+        await assertOrderRailAllowed(order.id, "duitnow");
+      } catch (railErr) {
+        const msg = (railErr as Error).message ?? "";
+        if (msg.includes("[rail_not_ready]") || msg.includes("disabled")) {
+          throw new Error(`${msg} (DuitNow payments are currently disabled)`);
+        }
+        throw railErr;
+      }
+    }
 
     const { data: paymentRow, error: payErr } = await supabase
       .from("payments")
@@ -504,6 +510,18 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       reason: "duitnow receipt submitted",
     } as any);
 
+    let receiptStatus: "pending" | "analyzed" | "ocr_failed" = "pending";
+    if (paymentRow?.id) {
+      try {
+        const { runDuitNowReceiptOcr } = await import("@/lib/duitnow-ocr.functions");
+        const ocrRes = await runDuitNowReceiptOcr(paymentRow.id, userId);
+        receiptStatus = ocrRes.receipt_status;
+      } catch (ocrErr) {
+        console.warn("[orders.submitDuitNowProof] OCR scan failed", (ocrErr as Error).message);
+        receiptStatus = "ocr_failed";
+      }
+    }
+
     // Notify the customer in-app
     await supabaseAdmin.rpc("create_notification", {
       _user_id: userId,
@@ -518,9 +536,9 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("user_id, role")
       .in("role", ADMIN_AUTHORITY_ROLES);
-    for (const userId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
+    for (const adminUserId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
       await supabaseAdmin.rpc("create_notification", {
-        _user_id: userId,
+        _user_id: adminUserId,
         _type: "payment_to_review",
         _title: "New DuitNow receipt to review",
         _body: `Order ${order.id.slice(0, 8)} is awaiting verification.`,
@@ -536,7 +554,201 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
     return {
       ok: true,
       payment_id: paymentRow?.id ?? null,
+      receipt_status: receiptStatus,
       whatsapp_number: dep?.whatsapp_order_number ?? null,
+    };
+  });
+
+const WhatsAppOrderClaimSchema = z
+  .object({
+    order_id: z.string().uuid(),
+    guest_token: z.string().uuid().optional(),
+  })
+  .strict();
+
+export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof WhatsAppOrderClaimSchema>) => {
+    const parsed = WhatsAppOrderClaimSchema.safeParse(d);
+    if (!parsed.success) {
+      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid WhatsApp order claim"} — check order_id`);
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data }) => {
+    let callerUserId: string | null = null;
+    try {
+      const authHeader = getRequest()?.headers?.get("authorization") ?? "";
+      if (authHeader.startsWith("Bearer ") && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+        const token = authHeader.slice(7).trim();
+        if (token) {
+          const { createClient } = await import("@supabase/supabase-js");
+          const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+            global: { headers: { Authorization: `Bearer ${token}` } },
+            auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+          });
+          const { data: claimsData } = await sb.auth.getClaims(token);
+          if (claimsData?.claims?.sub) callerUserId = String(claimsData.claims.sub);
+        }
+      }
+    } catch (authErr) {
+      console.warn("[submitWhatsAppOrderClaim] optional auth resolution failed", (authErr as Error).message);
+    }
+
+    const { data: order, error: orderErr } = await (supabaseAdmin as any)
+      .from("orders")
+      .select("id, user_id, total_cents, currency, status, guest_token, guest_expires_at")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (orderErr || !order) throw new Error("[order_not_found] Order not found — refresh and retry");
+
+    const isOwner = Boolean(callerUserId && order.user_id && order.user_id === callerUserId);
+    const isGuest = Boolean(
+      !order.user_id &&
+        data.guest_token &&
+        order.guest_token &&
+        String(order.guest_token) === data.guest_token &&
+        (!order.guest_expires_at || new Date(String(order.guest_expires_at)).getTime() > Date.now()),
+    );
+    if (!isOwner && !isGuest) {
+      throw new Error("[forbidden] You do not have access to this order — sign in or use your receipt link");
+    }
+    if (order.status === "paid") {
+      throw new Error("[already_paid] Order is already paid — view your confirmation");
+    }
+
+    const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
+    await assertOrderRailAllowed(String(order.id), "whatsapp");
+
+    const { data: paymentRow, error: payErr } = await supabaseAdmin
+      .from("payments")
+      .insert({
+        user_id: order.user_id ?? null,
+        order_id: order.id,
+        provider: "whatsapp",
+        amount_cents: order.total_cents,
+        currency: order.currency,
+        status: "pending_review",
+        provider_ref: `whatsapp:${order.id}`,
+      } as any)
+      .select("id")
+      .single();
+    if (payErr || !paymentRow) {
+      throw new Error(`[payment_create_failed] ${payErr?.message ?? "Could not record WhatsApp order"} — retry once`);
+    }
+
+    const { error: updErr } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "pending_review" })
+      .eq("id", order.id)
+      .in("status", ["pending", "pending_review"]);
+    if (updErr) throw new Error(`[order_update_failed] ${updErr.message} — retry once`);
+
+    await supabaseAdmin.from("payment_audit_logs").insert({
+      payment_id: paymentRow.id,
+      actor_id: callerUserId ?? order.user_id ?? null,
+      action: "whatsapp_claim_submitted",
+      previous_status: "pending",
+      new_status: "pending_review",
+      reason: "whatsapp manual payment initiated",
+    } as any);
+
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id, role")
+      .in("role", ADMIN_AUTHORITY_ROLES);
+    for (const adminUserId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: adminUserId,
+        _type: "payment_to_review",
+        _title: "New WhatsApp order to review",
+        _body: `Order ${String(order.id).slice(0, 8)} is awaiting WhatsApp payment confirmation.`,
+        _link: `/admin/payments`,
+      });
+    }
+
+    const [{ data: ppm }, { data: dep }] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("public_payment_methods")
+        .select("whatsapp_number")
+        .eq("id", 1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("store_deployment")
+        .select("whatsapp_order_number")
+        .eq("id", true)
+        .maybeSingle(),
+    ]);
+
+    return {
+      ok: true as const,
+      payment_id: paymentRow.id,
+      whatsapp_number: (ppm?.whatsapp_number as string | null) ?? dep?.whatsapp_order_number ?? null,
+    };
+  });
+
+const RevealLicenseCodeSchema = z
+  .object({
+    entitlement_id: z.string().uuid(),
+    guest_token: z.string().uuid().optional(),
+  })
+  .strict();
+
+export const revealOrderLicenseCode = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof RevealLicenseCodeSchema>) => {
+    const parsed = RevealLicenseCodeSchema.safeParse(d);
+    if (!parsed.success) {
+      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid entitlement_id"} — refresh your order page`);
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data }) => {
+    let callerUserId: string | null = null;
+    try {
+      const authHeader = getRequest()?.headers?.get("authorization") ?? "";
+      if (authHeader.startsWith("Bearer ") && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+        const token = authHeader.slice(7).trim();
+        if (token) {
+          const { createClient } = await import("@supabase/supabase-js");
+          const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+            global: { headers: { Authorization: `Bearer ${token}` } },
+            auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+          });
+          const { data: claimsData } = await sb.auth.getClaims(token);
+          if (claimsData?.claims?.sub) callerUserId = String(claimsData.claims.sub);
+        }
+      }
+    } catch (authErr) {
+      console.warn("[revealOrderLicenseCode] optional auth resolution failed", (authErr as Error).message);
+    }
+
+    const { data: rpcRes, error: rpcErr } = await (supabaseAdmin as any).rpc(
+      "reveal_product_license_code",
+      {
+        p_entitlement_id: data.entitlement_id,
+        p_caller_user_id: callerUserId,
+        p_guest_token: data.guest_token ?? null,
+      },
+    );
+    if (rpcErr) {
+      const msg = String(rpcErr.message ?? "");
+      if (["PGRST202", "42883"].includes(String(rpcErr.code ?? "")) || /could not find the function/i.test(msg)) {
+        throw new Error("[feature_pending_migration] License code vault is pending database migration M5 — contact support");
+      }
+      throw new Error(`[license_reveal_failed] ${msg} — retry in a moment`);
+    }
+    const payload = (rpcRes ?? {}) as {
+      ok?: boolean;
+      status?: string;
+      license_code?: string | null;
+      code_error?: string;
+    };
+    if (!payload.ok) {
+      const errCode = payload.code_error ?? "forbidden";
+      throw new Error(`[${errCode}] Unable to reveal license code — verify you are signed into the purchasing account`);
+    }
+    return {
+      status: (payload.status ?? "awaiting_code") as "active" | "awaiting_code",
+      license_code: payload.license_code ?? null,
     };
   });
 
