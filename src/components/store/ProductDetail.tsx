@@ -974,6 +974,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     source === "live" && authConfirmed && !user &&
     (kind === "power_up" ||
       (effectiveQuote.isError && parseQuoteRefusal(effectiveQuote.error) === "QUOTE_SIGN_IN_REQUIRED"));
+  // Only the server quote may decide whether this account has the required tier.
+  const quoteErrorMessage = effectiveQuote.error instanceof Error ? effectiveQuote.error.message :
+    typeof effectiveQuote.error === "string" ? effectiveQuote.error : "";
+  const membershipRequired = source === "live" && authConfirmed && effectiveQuote.isError &&
+    quoteErrorMessage.includes("QUOTE_MEMBERSHIP_REQUIRED");
+  const goToMemberships = () => navigate({ to: "/memberships" });
   const goSignInToBuy = () => {
     try { markPersonalizationLoginReturn(draftKey, window.sessionStorage); }
     catch { /* storage denied — the redirect still returns here */ }
@@ -1943,17 +1949,19 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   data-psych={psych.effect}
                   data-free-claim={isFreeLine ? "true" : undefined}
                   data-sign-in-to-buy={signInToBuy ? "true" : undefined}
-                  onClick={(e) => (signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
-                  disabled={!signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
-                  aria-disabled={kitIncomplete || undefined}
-                  aria-describedby={kitIncomplete ? "pdp-kit-reason-inline" : undefined}
+                  onClick={(e) => (membershipRequired ? goToMemberships() : signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
+                  disabled={!membershipRequired && !signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
+                  aria-disabled={(!membershipRequired && kitIncomplete) || undefined}
+                  aria-describedby={!membershipRequired && kitIncomplete ? "pdp-kit-reason-inline" : undefined}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
                 >
-                  {added ? <Check className="h-4 w-4" /> : signInToBuy ? <Lock className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  {membershipRequired ? <Lock className="h-4 w-4" /> : added ? <Check className="h-4 w-4" /> : signInToBuy ? <Lock className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span className="truncate">
-                    {added
+                    {membershipRequired
+                      ? "Join to unlock"
+                      : added
                       ? t("store.pdp.added")
                       : signInToBuy
                         ? t("store.pdp.signInToBuy")
@@ -1970,7 +1978,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                             : t("store.pdp.addToCart")}
                   </span>
                 </button>
-                {signInToBuy && (
+                {signInToBuy && !membershipRequired && (
                   <p data-testid="pdp-sign-in-note" className="basis-full text-[11px] text-mist">
                     {t("commerce.quote.signInRequired")}
                   </p>
@@ -1999,7 +2007,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
               )}
 
-              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && (
+              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && !membershipRequired && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
@@ -2657,11 +2665,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             data-psych={psych.effect}
             data-free-claim={isFreeLine ? "true" : undefined}
             data-sign-in-to-buy={signInToBuy ? "true" : undefined}
-            onClick={(e) => (signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
-            disabled={!signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
-            aria-disabled={kitIncomplete || undefined}
+            onClick={(e) => (membershipRequired ? goToMemberships() : signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
+            disabled={!membershipRequired && !signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
+            aria-disabled={(!membershipRequired && kitIncomplete) || undefined}
             aria-label={
-              signInToBuy
+              membershipRequired
+                ? "Join to unlock"
+                : signInToBuy
                 ? t("store.pdp.signInToBuy")
                 : !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
@@ -2681,9 +2691,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               added ? "ilwir-buy-pop" : ""
             }`}
           >
-            {added ? <Check className="h-4 w-4 shrink-0" /> : signInToBuy ? <Lock className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
+            {membershipRequired ? <Lock className="h-4 w-4 shrink-0" /> : added ? <Check className="h-4 w-4 shrink-0" /> : signInToBuy ? <Lock className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
             <span className="min-w-0 truncate">
-              {signInToBuy
+              {membershipRequired
+                ? "Join to unlock"
+                : signInToBuy
                 ? t("store.pdp.signInToBuy")
                 : !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
@@ -2702,7 +2714,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {/* Price rides in a muted sibling so the action label stays an
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
-            {priceReady && !added && !kitIncomplete && (
+            {priceReady && !added && !kitIncomplete && !membershipRequired && (
               <span
                 data-testid="pdp-sticky-price"
                 className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80"
@@ -2734,7 +2746,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {SAME_PRINT_NOTICE}
           </p>
         )}
-        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && (
+        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && !membershipRequired && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}

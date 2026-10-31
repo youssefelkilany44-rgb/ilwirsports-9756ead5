@@ -4,6 +4,7 @@ import { resolveShippingRegion } from "@/lib/store-shipping";
 import { resolveProductCapabilities, type ProductCapabilities } from "@/lib/product-capabilities";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
+import { productTierAccess } from "@/lib/store/product-tier-restriction";
 
 /**
  * Spec 015 T024 — project the catalogue kind onto the two inventory kinds the
@@ -112,7 +113,7 @@ export async function resolveCommerceQuote(
   const { data: variants, error: variantError } = previewCatalogue
     ? { data: previewCatalogue.variants, error: null }
     : await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package, metadata)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -148,6 +149,13 @@ export async function resolveCommerceQuote(
         product.product_kind === "external_link" || caps.fulfillmentType === "none" ||
         (!previewCatalogue && (!product.is_active || product.status !== "published" || product.draft_of ||
         (!product.catalog_visible && !caps.catalogBypass)))) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+    // Preview catalogues are staff-only and cannot reach the live finalizer.
+    // Every live line uses the DB metadata and the server-resolved tier.
+    if (!previewCatalogue) {
+      const access = productTierAccess(product.metadata, tier);
+      if (access === "invalid") throw new Error("QUOTE_PRODUCT_RESTRICTION_UNAVAILABLE");
+      if (access === "ineligible") throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
+    }
     // FR-A06: the package requirement is product configuration, not a slug check.
     // A row whose product config requires a package must be quoted with one.
     if (product.requires_package === true && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
@@ -244,19 +252,23 @@ export async function resolveCommerceQuote(
       skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "missing gift product" });
     } else {
       const { data: gifts, error } = await client.from("product_variants")
-        .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, customer_input_schema)")
+        .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, customer_input_schema, metadata)")
         .eq("product_id", giftOffer.gift_product_id).order("id");
       requireRead(error, "gift_variants");
       const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
       const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
-      const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
+      const candidates = gifts?.filter((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
         v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
         v.products.customer_input_schema == null &&
         (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
+      const gift = candidates?.find((v: any) => previewCatalogue || productTierAccess(v.products.metadata, tier) === "eligible");
       if (!gift) {
         // No usable gift variant: skip the gift entirely. The discount is not
         // applied, so the total is never lower than the correct price.
-        skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "no usable gift variant" });
+        // A tier-specific gift is not a broken offer for an ineligible buyer.
+        if (!candidates?.length || candidates.some((v: any) => productTierAccess(v.products.metadata, tier) === "invalid")) {
+          skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "no usable gift variant" });
+        }
       } else {
         const giftCaps = resolveProductCapabilities(gift.products);
         lines.push({ variant_id: gift.id, product_id: gift.products.id,
