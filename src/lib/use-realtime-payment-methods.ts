@@ -17,10 +17,7 @@ import {
   type PaymentRail,
   type PublicPaymentMethods,
 } from "@/lib/hitpay-settings.types";
-import {
-  getPublicPaymentMethods,
-  normalizePublicPaymentMethods,
-} from "@/lib/payment-methods.functions";
+import { getPublicPaymentMethods } from "@/lib/payment-methods.functions";
 
 export const PAYMENT_METHODS_QUERY_KEY = ["payment-methods-public"] as const;
 
@@ -81,40 +78,42 @@ export function useRealtimePaymentMethods(
 
   const queryKey = useMemo(() => ["payment-methods", domain] as const, [domain]);
 
-  const query = useQuery<PublicPaymentMethods>({
-    queryKey,
-    queryFn: () => load({ data: { domain } }),
-    initialData: FALLBACK,
-    staleTime: 30_000,
-    refetchInterval: 15_000,
-    refetchOnWindowFocus: true,
-  });
-
   const [isLive, setIsLive] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
 
+  const query = useQuery<PublicPaymentMethods>({
+    queryKey,
+    queryFn: () => load({ data: { domain } }),
+    // Shape only. `initialData` would mark the fallback as fresh server data and
+    // hide the real rails for staleTime; placeholderData never claims freshness.
+    placeholderData: FALLBACK,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    // Poll only while the realtime channel is down, so a live socket costs nothing.
+    refetchInterval: isLive ? false : 15_000,
+  });
+
   useEffect(() => {
     let active = true;
+    // Realtime only says "something changed" — the server projection stays the
+    // single source. Writing payload.new into the cache could seed a row from a
+    // different domain, which is how a memberships screen showed store rails.
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: ["payment-methods"] });
+      void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
+    };
     const cleanup = createSafeChannel(
       "rails:public",
       (ch) => {
-        let builder = ch.on(
+        ch.on(
           "postgres_changes",
           { event: "*", schema: "public", table: "public_payment_methods" },
-          (payload) => {
-            if (payload.new && typeof payload.new === "object") {
-              const normalized = normalizePublicPaymentMethods(payload.new, domain);
-              qc.setQueryData(queryKey, normalized);
-              qc.setQueryData(PAYMENT_METHODS_QUERY_KEY, normalized);
-            } else {
-              void qc.invalidateQueries({ queryKey });
-              void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
-            }
-          },
+          refresh,
         );
 
         if (productId) {
-          builder = builder.on(
+          ch.on(
             "postgres_changes",
             {
               event: "UPDATE",
@@ -123,21 +122,21 @@ export function useRealtimePaymentMethods(
               filter: `id=eq.${productId}`,
             },
             () => {
-              void qc.invalidateQueries({ queryKey });
-              void qc.invalidateQueries({ queryKey: ["product", productId] });
-              void qc.invalidateQueries({ queryKey: ["storefront-product", productId] });
+              refresh();
+              // storefrontProductKey(source, slug) = ["storefront", source, "product", slug]
+              void qc.invalidateQueries({
+                predicate: (q) => q.queryKey[0] === "storefront" && q.queryKey[2] === "product",
+              });
             },
           );
         }
-
-        return builder;
       },
       (status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") {
           setIsLive(true);
           setIsReconnecting(false);
-          void qc.invalidateQueries({ queryKey });
+          refresh();
         } else if (
           status === "CHANNEL_ERROR" ||
           status === "TIMED_OUT" ||
@@ -150,19 +149,18 @@ export function useRealtimePaymentMethods(
     );
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void qc.invalidateQueries({ queryKey });
-        void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
-      }
+      if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", refresh);
 
     return () => {
       active = false;
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", refresh);
       cleanup();
     };
-  }, [qc, queryKey, domain, productId]);
+  }, [qc, domain, productId]);
 
   const rails = useMemo(() => {
     const methods = query.data ?? FALLBACK;
