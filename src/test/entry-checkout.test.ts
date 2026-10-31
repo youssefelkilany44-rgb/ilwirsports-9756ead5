@@ -19,12 +19,27 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// The HitPay runtime resolver (C2-05) imports the service-role client at load. That client throws when
-// SUPABASE_SERVICE_ROLE_KEY is absent, which is the case on a developer PC. This double answers the
-// runtime RPCs as "not deployed", so the resolver falls back to the sandbox env keys these tests pin.
+// Keep the sandbox rail genuinely enabled through the settings projection,
+// while the runtime credentials RPC reports not deployed so checkout exercises
+// its documented environment fallback.
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
-    rpc: async () => ({ data: null, error: { code: "PGRST202", message: "not deployed in this test" } }),
+    rpc: async (name: string) => name === "hitpay_admin_settings_view"
+      ? {
+          data: {
+            mode: "sandbox",
+            hitpay_enabled: true,
+            slots: {
+              sandbox_api_key: { set: true },
+              sandbox_salt: { set: true },
+            },
+            domain_rules: {
+              team_league: { hitpay: true, whatsapp: false, duitnow: false },
+            },
+          },
+          error: null,
+        }
+      : { data: null, error: { code: "PGRST202", message: "not deployed in this test" } },
   },
 }));
 import {
@@ -75,8 +90,17 @@ const BASE = {
 
 describe("startEntryCheckout", () => {
   const realFetch = globalThis.fetch;
+  const hitpayEnvNames = [
+    "HITPAY_MODE",
+    "HITPAY_API_KEY",
+    "HITPAY_SALT",
+    "HITPAY_SANDBOX_API_KEY",
+    "HITPAY_SANDBOX_SALT",
+  ] as const;
+  const originalHitpayEnv = new Map(hitpayEnvNames.map((name) => [name, process.env[name]]));
 
   beforeEach(() => {
+    process.env.HITPAY_MODE = "sandbox";
     process.env.HITPAY_API_KEY = "test-key";
     // Entry checkout now resolves credentials the way the Store does, and the
     // Store requires a webhook salt as well as an API key. That is deliberate:
@@ -84,11 +108,16 @@ describe("startEntryCheckout", () => {
     // customer whose money is taken and whose place in the competition is never
     // confirmed. Refusing before the payment page is the only safe answer.
     process.env.HITPAY_SALT = "test-salt";
+    delete process.env.HITPAY_SANDBOX_API_KEY;
+    delete process.env.HITPAY_SANDBOX_SALT;
   });
   afterEach(() => {
     globalThis.fetch = realFetch;
-    process.env.HITPAY_API_KEY = "test-key";
-    process.env.HITPAY_SALT = "test-salt";
+    for (const name of hitpayEnvNames) {
+      const value = originalHitpayEnv.get(name);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     vi.restoreAllMocks();
   });
 
@@ -165,6 +194,7 @@ describe("startEntryCheckout", () => {
 
   it("refuses when HitPay has no API key", async () => {
     delete process.env.HITPAY_API_KEY;
+    delete process.env.HITPAY_SANDBOX_API_KEY;
     // The message names the variables an operator must set, and never a value.
     await expect(startEntryCheckout(makeAdmin(), BASE)).rejects.toThrow(/HITPAY_SANDBOX_API_KEY/);
   });
@@ -174,6 +204,7 @@ describe("startEntryCheckout", () => {
     // payment is rejected or 500s, so the entry can never be confirmed — the
     // outage shape this app has already lived through once.
     delete process.env.HITPAY_SALT;
+    delete process.env.HITPAY_SANDBOX_SALT;
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as any;
     await expect(startEntryCheckout(makeAdmin(), BASE)).rejects.toThrow(/HITPAY_SANDBOX_SALT/);
@@ -286,30 +317,51 @@ describe("ratchet: the paid rail actually starts a payment", () => {
   });
 
   it("the webhook settles both entry kinds from the server-owned binding", () => {
-    const src = readFileSync(
+    const webhook = readFileSync(
       resolve(process.cwd(), "src/routes/api.public.webhooks.hitpay.ts"),
       "utf8",
     );
-    // P1-1: notes are customer-controlled display text; the webhook NEVER
-    // parses them for authority. The only competition handle is the
-    // order_entitlements claim RPC.
-    expect(src).toContain("fulfil_order_entitlement");
-    expect(src).not.toContain("parseEntryTag(");
-    expect(src).not.toContain('startsWith("flex_entry:")');
-    expect(src).toContain("league_teams");
-    expect(src).toContain("tournament_registrations");
+    const shared = readFileSync(
+      resolve(process.cwd(), "src/lib/order-paid-fulfilment.server.ts"),
+      "utf8",
+    );
+    const atomicSql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261101100000_atomic_competition_fulfilment.sql"),
+      "utf8",
+    );
+    // Notes remain display text. The paid webhook reaches the shared
+    // fulfilment module, which delegates to the atomic RPC for both supported
+    // target tables; it no longer performs the legacy claim itself.
+    expect(webhook).not.toContain("parseEntryTag(");
+    expect(webhook).not.toContain('startsWith("flex_entry:")');
+    expect(webhook).toContain('import("@/lib/order-paid-fulfilment.server")');
+    expect(webhook).toContain("return fulfilOrderCompetitionEntitlement(paidOrderId)");
+    expect(shared).toContain('rpc("fulfil_paid_competition_order"');
+    expect(shared).not.toContain('rpc("fulfil_order_entitlement"');
+    expect(atomicSql).toContain("public.league_teams");
+    expect(atomicSql).toContain("public.tournament_registrations");
   });
 
   it("the webhook scopes each confirmation to the payer", () => {
-    const src = readFileSync(
-      resolve(process.cwd(), "src/routes/api.public.webhooks.hitpay.ts"),
+    const atomicSql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261101100000_atomic_competition_fulfilment.sql"),
       "utf8",
     );
-    // A binding alone must never be enough to confirm someone else's entry:
-    // the binding payer is matched against the paid order's payer, and the
-    // confirm UPDATE is additionally scoped to the owner/captain.
-    expect(src).toMatch(/payer !== bindingUser/);
-    expect(src).toMatch(/\.eq\("captain_user_id", payer\)/);
-    expect(src).toMatch(/\.eq\("user_id", payer\)/);
+    // Authority and binding checks now live at the locked SQL boundary. The
+    // same RPC that confirms the target requires service role, a paid order,
+    // matching payer/amount/currency, and succeeded payment evidence.
+    expect(atomicSql).toContain("IF auth.role() IS DISTINCT FROM 'service_role' THEN");
+    expect(atomicSql).toContain("v_order.user_id IS DISTINCT FROM v_binding.user_id");
+    expect(atomicSql).toContain("v_order.total_cents IS DISTINCT FROM v_binding.amount_cents");
+    expect(atomicSql).toContain("upper(v_order.currency) IS DISTINCT FROM upper(v_binding.currency)");
+    expect(atomicSql).toContain("v_team.captain_user_id IS DISTINCT FROM v_binding.user_id");
+    expect(atomicSql).toContain("v_team.amount_cents IS DISTINCT FROM v_binding.amount_cents");
+    expect(atomicSql).toContain("v_reg.user_id IS DISTINCT FROM v_binding.user_id");
+    expect(atomicSql).toContain("v_reg.amount_cents IS DISTINCT FROM v_binding.amount_cents");
+    expect(atomicSql).toContain("p.status::text = 'succeeded'");
+    expect(atomicSql).toContain("p.user_id = v_binding.user_id");
+    expect(atomicSql).toContain("p.amount_cents = v_binding.amount_cents");
+    expect(atomicSql).toContain("upper(p.currency) = upper(v_binding.currency)");
+    expect(atomicSql).toContain("nullif(btrim(p.provider_ref), '') IS NOT NULL");
   });
 });

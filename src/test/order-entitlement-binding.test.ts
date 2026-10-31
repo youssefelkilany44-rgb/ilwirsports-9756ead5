@@ -158,13 +158,20 @@ describe("P1-1 order_entitlements — writers and webhook contract", () => {
 
   it("NEGATIVE: the webhook never parses orders.notes for fulfilment", () => {
     const src = webhookSrc();
+    const shared = readFileSync(
+      resolve(process.cwd(), "src/lib/order-paid-fulfilment.server.ts"),
+      "utf8",
+    );
     // The old authority paths are gone: no notes-prefix flex branch, no
-    // parseEntryTag fulfilment call anywhere in the file.
+    // parseEntryTag fulfilment call anywhere in the webhook. Its paid path
+    // delegates into the shared helper and the atomic RPC.
     expect(src).not.toContain('startsWith("flex_entry:")');
     expect(src).not.toContain("parseEntryTag(");
     expect(src).not.toContain("parseEntryTag(notes)");
-    // The only competition handle is the server-owned claim RPC.
-    expect(src).toContain("fulfil_order_entitlement");
+    expect(src).toContain('import("@/lib/order-paid-fulfilment.server")');
+    expect(src).toContain("return fulfilOrderCompetitionEntitlement(paidOrderId)");
+    expect(shared).toContain('rpc("fulfil_paid_competition_order"');
+    expect(shared).not.toContain('rpc("fulfil_order_entitlement"');
   });
 
   it("NEGATIVE: the webhook still treats notes as inert display text only", () => {
@@ -198,13 +205,24 @@ describe("P1-1 order_entitlements — writers and webhook contract", () => {
 
   it("RISK-A: retry convergence preserves the binding match checks", () => {
     const src = webhookSrc();
-    // Winner and retry run the SAME helper, so the payer/amount/currency
-    // binding checks apply identically on both deliveries.
-    const helperIdx = src.indexOf("async function fulfilCompetitionEntitlement(");
-    const helper = src.slice(helperIdx, helperIdx + 6000);
-    expect(helper).toContain("competition_binding_mismatch");
-    expect(helper).toMatch(/payer !== bindingUser/);
-    expect(helper).toMatch(/bindingCents !== orderCents/);
-    expect(helper).toMatch(/bindingCcy !== orderCcy/);
+    const atomicSql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261101100000_atomic_competition_fulfilment.sql"),
+      "utf8",
+    );
+    // Winner and already-paid replay enter the same helper. The database RPC
+    // enforces the locked order/binding/payment tuple, so neither the route nor
+    // caller-supplied snapshots can weaken payer, amount, or currency checks.
+    expect(src).toMatch(/await fulfilCompetitionEntitlement\(orderId, order\)/);
+    expect(src).toMatch(/await fulfilCompetitionEntitlement\(orderId, alreadyFulfilledOrderRow\)/);
+    expect(atomicSql).toContain("IF auth.role() IS DISTINCT FROM 'service_role' THEN");
+    expect(atomicSql).toContain("v_order.status::text <> 'paid'");
+    expect(atomicSql).toContain("v_order.user_id IS DISTINCT FROM v_binding.user_id");
+    expect(atomicSql).toContain("v_order.total_cents IS DISTINCT FROM v_binding.amount_cents");
+    expect(atomicSql).toContain("upper(v_order.currency) IS DISTINCT FROM upper(v_binding.currency)");
+    expect(atomicSql).toContain("p.order_id = v_order.id AND p.user_id = v_binding.user_id");
+    expect(atomicSql).toContain("p.status::text = 'succeeded'");
+    expect(atomicSql).toContain("p.amount_cents = v_binding.amount_cents");
+    expect(atomicSql).toContain("upper(p.currency) = upper(v_binding.currency)");
+    expect(atomicSql).toContain("nullif(btrim(p.provider_ref), '') IS NOT NULL");
   });
 });
