@@ -3,8 +3,8 @@
  * players by display_name, captains, and read-only mirror for spectators.
  * Spec 028 T066 (FR-028-042).
  */
-import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users, Shield, Crown } from "lucide-react";
 import {
   Drawer,
@@ -17,6 +17,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { useAuth } from "@/lib/auth";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import type { ServerTeamSheetPlayer, ServerTeamSheetTeam } from "@/lib/lineup/lineup-types";
 
 export type TeamSheetPlayer = ServerTeamSheetPlayer;
@@ -43,21 +44,74 @@ export function TeamSheetDrawer({
   const setOpen = setControlledOpen ?? setInternalOpen;
   const { user } = useAuth();
   const viewerId = user?.id ?? null;
+  const queryClient = useQueryClient();
 
-  const { data: teamsData, isLoading } = useQuery({
+  const {
+    data: teamsData,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["session-team-sheets", sessionId, viewerId],
     queryFn: async (): Promise<TeamSheetTeam[]> => {
       const mod = await import("@/lib/lineup/lineup.functions");
       if (viewerId) {
         const res = await mod.getSessionTeamSheets({ data: { session_id: sessionId } });
-        return res?.teams ?? [];
+        if (!res?.ok || !Array.isArray(res.teams)) throw new Error("TEAM_SHEET_READ_FAILED");
+        return res.teams;
       }
       const res = await mod.getPublicSessionTeamSheets({ data: { session_id: sessionId } });
-      return res?.teams ?? [];
+      if (!res?.ok || !Array.isArray(res.teams)) throw new Error("TEAM_SHEET_READ_FAILED");
+      return res.teams;
     },
     enabled: open && Boolean(sessionId),
-    staleTime: 30_000,
+    staleTime: 0,
+    retry: false,
+    // Fixture rows are not readable through realtime by every spectator.
+    // Poll only while the drawer is open; errors remain visible until retry.
+    refetchInterval: (query) => (open && query.state.status !== "error" ? 2_000 : false),
   });
+
+  useEffect(() => {
+    if (!open || !sessionId) return;
+    const reconcile = () => {
+      void queryClient.invalidateQueries({ queryKey: ["session-team-sheets", sessionId] });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reconcile();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    const stop = viewerId
+      ? createSafeChannel(
+          `team-sheets-${sessionId}-${viewerId}`,
+          (channel) => {
+            for (const table of [
+              "session_fixtures",
+              "session_teams",
+              "session_team_members",
+              "session_participants",
+              "session_lineup_spots",
+              "session_lineup_settings",
+            ]) {
+              channel.on(
+                "postgres_changes",
+                { event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}` },
+                reconcile,
+              );
+            }
+          },
+          (status) => {
+            if (status === "SUBSCRIBED") reconcile();
+          },
+        )
+      : undefined;
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stop?.();
+    };
+  }, [open, sessionId, viewerId, queryClient]);
 
   return (
     <Drawer open={open} onOpenChange={setOpen}>
@@ -82,10 +136,24 @@ export function TeamSheetDrawer({
             <div className="space-y-3 py-6 text-center text-sm text-mist" role="status">
               <p>Loading team sheets…</p>
             </div>
+          ) : isError ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-sm text-mist"
+            >
+              <p>We could not load team sheets. Please try again.</p>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="mt-3 min-h-11 rounded-xl border border-white/20 px-4 font-semibold text-pearl focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                Try again
+              </button>
+            </div>
           ) : !teamsData || teamsData.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-xs text-mist">
               <Shield className="mx-auto mb-2 h-6 w-6 text-mist opacity-40" />
-              <p>No team rosters published for this session yet.</p>
+              <p>No team sheets are available for this session.</p>
             </div>
           ) : (
             <div className="max-h-[50vh] space-y-6 overflow-y-auto pr-1">
@@ -111,10 +179,7 @@ export function TeamSheetDrawer({
 
                   <ul className="mt-3 space-y-2">
                     {team.players.map((p) => (
-                      <li
-                        key={p.userId}
-                        className="flex items-center justify-between py-1 text-xs"
-                      >
+                      <li key={p.userId} className="flex items-center justify-between py-1 text-xs">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-semibold text-pearl">{p.displayName}</span>
                           {p.isCaptain && (

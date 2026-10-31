@@ -224,13 +224,18 @@ type PublicProfile = { displayName: string; avatarUrl?: string; tier?: string };
  * Public profile fields only: display name, photo and membership tier (the same columns the roster
  * reads). Never phone, email or private profile fields. A missing photo or tier stays absent.
  */
-async function profilePublic(client: any, userIds: string[]): Promise<Map<string, PublicProfile>> {
+async function profilePublic(
+  client: any,
+  userIds: string[],
+  strict = false,
+): Promise<Map<string, PublicProfile>> {
   const profiles = new Map<string, PublicProfile>();
   if (userIds.length === 0) return profiles;
-  const { data } = await client
+  const { data, error } = await client
     .from("profiles")
     .select("id,display_name,avatar_url,display_tier")
     .in("id", userIds);
+  if (strict && error) throw new Error("TEAM_SHEET_PROFILES_READ_FAILED");
   for (const row of (data ?? []) as Row[]) {
     const name = String(row.display_name ?? "").trim();
     const avatar =
@@ -763,8 +768,8 @@ export async function setWhatsappLink(
 }
 
 /**
- * Spec 028 T066: Load official session team sheets (`session_teams` + `session_team_members`
- * with `session_lineup_spots` fallback) resolved against public `profiles` fields only
+ * Spec 028 T066: Load the latest published fixture's team sheets, or active lineup spots
+ * when no published teams exist. Resolve public `profiles` fields only
  * (`display_name`, `avatar_url`, `display_tier`). For anonymous callers (`allowPrivate = false`),
  * private sessions return `[]` so private rosters never leak.
  */
@@ -781,7 +786,7 @@ export async function loadSessionTeamSheets(
     const viewerId = options.viewerId ?? null;
     if (!options.allowPrivate || !viewerId) return [];
     if (session.host_id !== viewerId) {
-      const [{ data: part }, { data: isAdmin }] = await Promise.all([
+      const [partResult, roleResult] = await Promise.all([
         admin
           .from("session_participants")
           .select("status")
@@ -790,56 +795,82 @@ export async function loadSessionTeamSheets(
           .maybeSingle(),
         admin.rpc("has_role", { _user_id: viewerId, _role: "admin" }),
       ]);
-      const activeMember = part && ACTIVE_STATUSES.has(String((part as Row).status ?? ""));
-      if (!activeMember && isAdmin !== true) return [];
+      const activeMember = partResult.data &&
+        ACTIVE_STATUSES.has(String((partResult.data as Row).status ?? ""));
+      if (!activeMember && roleResult.data !== true) {
+        if (partResult.error || roleResult.error) throw new Error("TEAM_SHEET_ACCESS_READ_FAILED");
+        return [];
+      }
     }
   }
 
-  const [teamsRes, membersRes, spotsRes, settings] = await Promise.all([
-    admin
-      .from("session_teams")
-      .select("id, session_id, team_index, team_name, team_color, captain_user_id")
+  const fixtureResult = await admin
+    .from("session_fixtures")
+    .select("id")
+    .eq("session_id", sessionId)
+    .not("published_at", "is", null)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (fixtureResult.error) throw new Error("TEAM_SHEET_FIXTURE_READ_FAILED");
+  const fixtureId = fixtureResult.data?.id as string | undefined;
+  let teams: Row[] = [];
+  let members: Row[] = [];
+  if (fixtureId) {
+    const [teamsRes, membersRes] = await Promise.all([
+      admin
+        .from("session_teams")
+        .select("id, session_id, team_index, team_name, team_color, captain_user_id")
+        .eq("session_id", sessionId)
+        .eq("fixture_id", fixtureId)
+        .order("team_index", { ascending: true }),
+      admin
+        .from("session_team_members")
+        .select("user_id, team_id, is_bench")
+        .eq("session_id", sessionId)
+        .eq("fixture_id", fixtureId),
+    ]);
+    if (teamsRes.error || membersRes.error) throw new Error("TEAM_SHEET_ROSTER_READ_FAILED");
+    teams = (teamsRes.data ?? []) as Row[];
+    members = (membersRes.data ?? []) as Row[];
+  }
+
+  let spotRows: Row[] = [];
+  let settings: SettingsRow | null = null;
+  if (teams.length === 0) {
+    const [spotsRes, lineupSettings] = await Promise.all([
+      admin
+        .from("session_lineup_spots")
+        .select("user_id, team_index, slot_key")
+        .eq("session_id", sessionId),
+      readSettingsStrict(admin, sessionId),
+    ]);
+    if (spotsRes.error) throw new Error("TEAM_SHEET_SPOTS_READ_FAILED");
+    spotRows = (spotsRes.data ?? []) as Row[];
+    settings = lineupSettings;
+  }
+
+  const candidateIds = [...new Set(
+    (teams.length ? members : spotRows)
+      .map((row) => row.user_id)
+      .filter((id): id is string => typeof id === "string" && Boolean(id)),
+  )];
+  const activeUserIds = new Set<string>();
+  if (candidateIds.length) {
+    const participants = await admin
+      .from("session_participants")
+      .select("user_id,status")
       .eq("session_id", sessionId)
-      .order("team_index", { ascending: true }),
-    admin
-      .from("session_team_members")
-      .select("user_id, team_id, is_bench")
-      .eq("session_id", sessionId),
-    admin
-      .from("session_lineup_spots")
-      .select("user_id, team_index, slot_key")
-      .eq("session_id", sessionId),
-    readSettingsStrict(admin, sessionId),
-  ]);
-
-  const teams = (teamsRes.data ?? []) as Row[];
-  const members = (membersRes.data ?? []) as Row[];
-  const spotRows = (spotsRes.data ?? []) as Row[];
-
-  const candidateIds = new Set<string>();
-  for (const t of teams) {
-    if (typeof t.captain_user_id === "string" && t.captain_user_id) {
-      candidateIds.add(t.captain_user_id);
+      .in("user_id", candidateIds);
+    if (participants.error) throw new Error("TEAM_SHEET_PARTICIPANTS_READ_FAILED");
+    for (const row of (participants.data ?? []) as Row[]) {
+      if (ACTIVE_STATUSES.has(String(row.status ?? ""))) activeUserIds.add(String(row.user_id));
     }
   }
-  for (const m of members) {
-    if (typeof m.user_id === "string" && m.user_id) candidateIds.add(m.user_id);
-  }
-  for (const s of spotRows) {
-    if (typeof s.user_id === "string" && s.user_id) candidateIds.add(s.user_id);
-  }
-
-  const allUserIds = [...candidateIds];
-  const [profiles, state] = await Promise.all([
-    profilePublic(admin, allUserIds),
-    participantState(admin, sessionId, allUserIds),
-  ]);
-
-  const activeSpots = spotRows.filter((s) =>
-    ACTIVE_STATUSES.has(state.statusByUser.get(String(s.user_id)) ?? ""),
-  );
+  const profiles = await profilePublic(admin, [...activeUserIds], true);
 
   if (teams.length === 0) {
+    const activeSpots = spotRows.filter((spot) => activeUserIds.has(String(spot.user_id)));
     if (activeSpots.length === 0) return [];
     const teamCount = settings ? Number(settings.team_count) : 2;
     const savedTeams = normalizeTeams(settings?.teams, Math.max(2, teamCount));
@@ -879,21 +910,19 @@ export async function loadSessionTeamSheets(
     });
   }
 
-  // Deduplicate session_teams by team_index (latest fixture or unique team_index)
-  const uniqueTeams = new Map<number, Row>();
-  for (const t of teams) {
-    const idx = Number(t.team_index);
-    if (!uniqueTeams.has(idx)) uniqueTeams.set(idx, t);
-  }
-
-  return [...uniqueTeams.values()]
+  return teams
     .sort((a, b) => Number(a.team_index) - Number(b.team_index))
     .map((t) => {
       const tid = String(t.id);
       const idx = Number(t.team_index);
-      const captainId = typeof t.captain_user_id === "string" ? t.captain_user_id : null;
-      const teamMembers = members.filter((m) => String(m.team_id) === tid);
-      const teamLineup = activeSpots.filter((s) => Number(s.team_index) === idx);
+      const teamMembers = members.filter(
+        (m) => String(m.team_id) === tid && activeUserIds.has(String(m.user_id)),
+      );
+      const captainId =
+        typeof t.captain_user_id === "string" &&
+        teamMembers.some((member) => member.user_id === t.captain_user_id)
+          ? t.captain_user_id
+          : null;
 
       const playerMap = new Map<string, ServerTeamSheetPlayer>();
       let seq = 0;
@@ -909,23 +938,6 @@ export async function loadSessionTeamSheets(
           isCaptain: captainId === uid,
           isBench: Boolean(m.is_bench),
         });
-      }
-
-      for (const s of teamLineup) {
-        const uid = String(s.user_id);
-        if (!playerMap.has(uid)) {
-          const p = profiles.get(uid);
-          const slotKey = String(s.slot_key ?? "");
-          playerMap.set(uid, {
-            userId: isPublic && !options.viewerId ? `slot-${idx}-${slotKey}-${seq++}` : uid,
-            displayName: p?.displayName ?? "Player",
-            avatarUrl: p?.avatarUrl ?? null,
-            tier: p?.tier ?? null,
-            isCaptain: captainId === uid,
-            isBench: slotKey === "SUB",
-            slotKey,
-          });
-        }
       }
 
       return {
