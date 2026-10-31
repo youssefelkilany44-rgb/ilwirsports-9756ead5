@@ -153,7 +153,9 @@ export default defineTool({
       return errorResult(`Token expired or used — request a new plan (${redeemed.code})`, redeemed.code);
     }
 
-    const { createProductDraft, setVariants } = await import("@/lib/store/product-authority.server");
+    const { createProductDraft, publishProduct, setVariants } = await import(
+      "@/lib/store/product-authority.server"
+    );
     const metadata: Record<string, unknown> = {
       tier_restriction: val.tier_restriction,
     };
@@ -176,7 +178,6 @@ export default defineTool({
       currency: "MYR",
       product_kind: kind,
       billing_model: isFree ? "free" : "one_time",
-      payment_rails: rails,
       metadata,
     };
     if (val.category) {
@@ -191,6 +192,20 @@ export default defineTool({
         `Could not create product draft: ${err?.message || "database error"} — check title and slug`,
         "product_create_failed",
       );
+    }
+
+    // Apply per-product payment_rails (pre-M4 42703 safe)
+    let railsWarning: string | undefined;
+    try {
+      const { error: railsErr } = await sb
+        .from("products")
+        .update({ payment_rails: rails } as any)
+        .eq("id", row.id);
+      if (railsErr && (railsErr.code === "42703" || /payment_rails/i.test(railsErr.message))) {
+        railsWarning = "payment_rails column pending migration M4; product draft saved with default rails.";
+      }
+    } catch {
+      railsWarning = "payment_rails column pending migration M4; product draft saved with default rails.";
     }
 
     if (val.inventory_count != null) {
@@ -221,7 +236,10 @@ export default defineTool({
         } = await import("@/lib/store/digital-asset-upload");
         const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
 
-        const fetchRes = await fetch(val.digital_download_url, { signal: AbortSignal.timeout(60_000) });
+        const fetchRes = await fetch(val.digital_download_url, {
+          redirect: "error",
+          signal: AbortSignal.timeout(60_000),
+        });
         if (!fetchRes.ok) {
           throw new Error(`fetch failed with status ${fetchRes.status}`);
         }
@@ -258,20 +276,20 @@ export default defineTool({
       }
     }
 
-    // Update published visibility and payment rails if requested
+    // Publish ONLY through publishProduct authority so catalog truth is never bypassed
+    let publishedNow = false;
+    let publishBlockedReason: string | undefined;
     if (val.is_published) {
       try {
-        await sb
-          .from("products")
-          .update({
-            is_active: true,
-            status: "published",
-            catalog_visible: true,
-            payment_rails: rails,
-          } as any)
-          .eq("id", row.id);
+        await publishProduct(
+          { productId: row.id },
+          { supabase: sb as never, userId: guard.userId },
+        );
+        publishedNow = true;
       } catch (pubErr: any) {
-        console.warn("[admin_create_advanced_product] publish update skipped:", pubErr?.message);
+        publishBlockedReason =
+          pubErr?.message ||
+          "Complete catalog truth (e.g. primary product media) is required before publishing.";
       }
     }
 
@@ -288,7 +306,7 @@ export default defineTool({
           slug: row.slug || slug,
           product_kind: kind,
           price_cents: effectivePriceCents,
-          is_active: val.is_published,
+          is_active: publishedNow,
           payment_rails: rails,
           digital_type: val.digital_type ?? null,
           tier_restriction: val.tier_restriction,
@@ -302,15 +320,20 @@ export default defineTool({
       {
         product_id: row.id,
         slug: row.slug || slug,
-        status: val.is_published ? "published" : "draft",
-        is_active: val.is_published,
+        status: publishedNow ? "published" : "draft",
+        is_active: publishedNow,
+        requires_publish_confirmation: val.is_published && !publishedNow,
+        ...(publishBlockedReason ? { publish_blocked_reason: publishBlockedReason } : {}),
+        ...(railsWarning ? { warning: railsWarning } : {}),
         product_kind: kind,
         price_cents: effectivePriceCents,
         payment_rails: rails,
         digital_asset: attachedAsset ? { attached: true } : undefined,
-        next: val.is_published
-          ? "Product is active and live in the store catalog."
-          : "Product draft created. Review and publish with store_publish_product_with_confirmation.",
+        next: publishedNow
+          ? "Product passed catalog truth checks and is live in the store catalog."
+          : val.is_published
+            ? "Draft created; attach required primary media and call store_publish_product_with_confirmation."
+            : "Product draft created. Review and publish with store_publish_product_with_confirmation.",
       },
       "advanced_product",
     );

@@ -4,6 +4,21 @@ import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole 
 
 const TOOL_NAME = "admin_get_store_analytics";
 
+let mcpAuthEmailCache: { expiresAt: number; emails: Set<string> } | null = null;
+async function getCachedRegisteredEmails(sb: any): Promise<Set<string>> {
+  const now = Date.now();
+  if (mcpAuthEmailCache && mcpAuthEmailCache.expiresAt > now) {
+    return mcpAuthEmailCache.emails;
+  }
+  const emails = new Set<string>();
+  const { data: usersData } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  for (const u of usersData?.users ?? []) {
+    if (u?.email) emails.add(String(u.email).trim().toLowerCase());
+  }
+  mcpAuthEmailCache = { expiresAt: now + 5 * 60_000, emails };
+  return emails;
+}
+
 const rawInputShape = {
   time_range: z.enum(["24h", "7d", "30d", "all"]).default("7d"),
 };
@@ -201,7 +216,7 @@ export default defineTool({
       }
     }
 
-    // 5. Guest to registered count
+    // 5. Guest to registered count (emails live in auth.users, never public.profiles)
     const guestOrders = currentOrders.filter((o: any) => !o.user_id && o.guest_email);
     const uniqueGuestEmails = new Set(
       guestOrders.map((o: any) => String(o.guest_email).trim().toLowerCase()).filter(Boolean),
@@ -209,11 +224,10 @@ export default defineTool({
     let registeredCount = 0;
     if (uniqueGuestEmails.size > 0) {
       try {
-        const { data: userProfiles } = await sb
-          .from("profiles")
-          .select("email")
-          .in("email", Array.from(uniqueGuestEmails).slice(0, 500));
-        registeredCount = (userProfiles ?? []).length;
+        const regEmails = await getCachedRegisteredEmails(sb);
+        for (const ge of uniqueGuestEmails) {
+          if (regEmails.has(ge)) registeredCount++;
+        }
       } catch {
         registeredCount = 0;
       }
@@ -222,10 +236,18 @@ export default defineTool({
       uniqueGuestEmails.size > 0
         ? Math.round((registeredCount / uniqueGuestEmails.size) * 1000) / 10
         : 0;
+    const abandonedCount = currentOrders.filter(
+      (o: any) => o.status === "abandoned" || o.status === "failed",
+    ).length;
 
     return jsonResult(
       {
+        range: val.time_range,
         time_range: val.time_range,
+        revenue_cents: currentGmv,
+        paid_orders: currentRevenueOrders.length,
+        aov_cents: currentAov,
+        abandoned_orders: abandonedCount,
         metrics: {
           gmv_cents: currentGmv,
           net_gmv_cents: currentNetGmv,

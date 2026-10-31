@@ -1,45 +1,56 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { checkNoPii } from "@/lib/notification-matrix";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 
 const TOOL_NAME = "admin_broadcast_product_launch";
+const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 const rawInputShape = {
   product_id: z.string().uuid(),
-  channels: z.array(z.enum(["email", "push", "in_app"])).min(1).default(["push"]),
-  target_segment: z.enum(["all_athletes", "club_members", "tier_pro", "tier_elite"]).default("all_athletes"),
+  channels: z.array(z.enum(["email", "push", "in_app", "whatsapp"])).min(1).default(["push"]),
+  target_segment: z
+    .enum(["all_athletes", "club_members", "tier_pro", "tier_elite"])
+    .default("all_athletes"),
   custom_announcement_note: z.string().trim().max(500).optional(),
   reason: z.string().trim().min(8).max(500).optional(),
   confirm_token: z.string().max(512).optional(),
 };
 
-function getMytQuietHoursStatus(): { inQuietHours: boolean; nextMytEightAmIso: string } {
-  const now = new Date();
-  const mytTimeStr = now.toLocaleTimeString("en-US", { timeZone: "Asia/Kuala_Lumpur", hour12: false });
-  const mytHour = parseInt(mytTimeStr.split(":")[0], 10);
+/**
+ * Malaysia (`Asia/Kuala_Lumpur`) is permanently UTC+8 with no DST.
+ * Quiet hours: 22:00–08:00 MYT. Next 08:00 MYT is 00:00 UTC of the corresponding MYT morning.
+ */
+function getMytQuietHoursStatus(now = new Date()): {
+  inQuietHours: boolean;
+  nextMytEightAmIso: string;
+} {
+  const mytNow = new Date(now.getTime() + MYT_OFFSET_MS);
+  const mytHour = mytNow.getUTCHours();
   const inQuietHours = mytHour >= 22 || mytHour < 8;
 
-  // Next 08:00 AM in MYT
-  const target = new Date(now);
-  if (mytHour >= 22) {
-    target.setDate(target.getDate() + 1);
+  const mytTarget = new Date(mytNow.getTime());
+  if (mytHour >= 8) {
+    mytTarget.setUTCDate(mytTarget.getUTCDate() + 1);
   }
-  // Approximate MYT (UTC+8) 08:00 = 00:00 UTC
-  target.setUTCHours(0, 0, 0, 0);
-  if (target.getTime() <= now.getTime()) {
-    target.setDate(target.getDate() + 1);
-  }
-  return { inQuietHours, nextMytEightAmIso: target.toISOString() };
+  mytTarget.setUTCHours(8, 0, 0, 0);
+  const utcTarget = new Date(mytTarget.getTime() - MYT_OFFSET_MS);
+  return { inQuietHours, nextMytEightAmIso: utcTarget.toISOString() };
 }
 
 export default defineTool({
   name: TOOL_NAME,
   title: "Admin: broadcast product launch (preview & confirm)",
   description:
-    "Admin only. Previews and executes a multi-channel launch broadcast (push, email, in_app) for a published product. Filters for user consent, enforces Asia/Kuala_Lumpur quiet hours (22:00–08:00 MYT deferral), checks 1/day promo caps, and uses preview -> confirm_token with store_audit_log.",
+    "Admin only. Previews and executes a multi-channel launch broadcast (push, email, in_app) for a published product. Enforces PII guard, Asia/Kuala_Lumpur quiet hours (22:00–08:00 MYT deferral), 1/day promo cap, and preview -> confirm_token with store_audit_log.",
   inputSchema: rawInputShape,
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   handler: async (input: unknown, ctx) => {
     const strictValidator = z.object(rawInputShape).strict();
     const parsed = strictValidator.safeParse(input);
@@ -56,7 +67,6 @@ export default defineTool({
 
     const sb = supabaseServiceRole();
 
-    // Verify product existence and publish status
     const { data: product, error: prodError } = await sb
       .from("products")
       .select("id, title, slug, price_cents, currency, status, is_active, catalog_visible")
@@ -70,7 +80,10 @@ export default defineTool({
       return errorResult("Product not found — verify the product_id", "not_found");
     }
     if (!product.slug) {
-      return errorResult("Product has no slug; publish a real product first — add a slug", "missing_slug");
+      return errorResult(
+        "Product has no slug; publish a real product first — add a slug",
+        "missing_slug",
+      );
     }
     if (!product.is_active && product.status !== "published") {
       return errorResult(
@@ -79,23 +92,21 @@ export default defineTool({
       );
     }
 
-    const { inQuietHours, nextMytEightAmIso } = getMytQuietHoursStatus();
+    // 1/day promo broadcast cap check
+    const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count: recentPromosCount, error: capErr } = await sb
+      .from("push_campaigns")
+      .select("id", { count: "exact", head: true })
+      .eq("category", "promos")
+      .eq("is_test", false)
+      .in("status", ["queued", "sending", "sent", "scheduled"])
+      .gte("created_at", dayAgoIso);
 
-    // Estimate recipient counts and check consent
-    let recipientEstimate = 0;
-    try {
-      let q = sb.from("profiles").select("id", { count: "exact", head: true });
-      if (val.target_segment === "club_members") {
-        q = q.not("club_id", "is", null);
-      } else if (val.target_segment === "tier_pro") {
-        q = q.in("membership_tier", ["pro", "elite"]);
-      } else if (val.target_segment === "tier_elite") {
-        q = q.eq("membership_tier", "elite");
-      }
-      const { count } = await q;
-      recipientEstimate = count ?? 0;
-    } catch {
-      recipientEstimate = 1; // Fallback estimate
+    if (!capErr && (recentPromosCount ?? 0) >= 1) {
+      return errorResult(
+        "Daily promo cap (1/day) already reached in the last 24 hours — wait before broadcasting another launch",
+        "promo_daily_cap_reached",
+      );
     }
 
     const title = `${product.title} — New Drop`;
@@ -103,8 +114,57 @@ export default defineTool({
     const body =
       val.custom_announcement_note?.trim() ||
       `${product.title} is now available in the ILWIR Store for ${formattedPrice} ${product.currency ?? "MYR"}.`;
-    const url = `/store/${product.slug}`;
+    const url = `/product/${product.slug}`;
 
+    const pii = checkNoPii({ title, body, url });
+    if (!pii.ok) {
+      return errorResult(
+        `Broadcast copy rejected (${pii.reason} in ${pii.field}) — remove emails, phone numbers, or tokens`,
+        "pii_check_failed",
+      );
+    }
+
+    // Real DB count for target_segment (never invent fallback numbers)
+    let recipientEstimate = 0;
+    let estimateUnavailable = false;
+    try {
+      if (val.target_segment === "club_members") {
+        const { count, error } = await sb
+          .from("club_members")
+          .select("user_id", { count: "exact", head: true });
+        if (error) estimateUnavailable = true;
+        else recipientEstimate = count ?? 0;
+      } else if (val.target_segment === "tier_pro") {
+        const { count, error } = await sb
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .in("display_tier", ["pro", "elite"]);
+        if (error) estimateUnavailable = true;
+        else recipientEstimate = count ?? 0;
+      } else if (val.target_segment === "tier_elite") {
+        const { count, error } = await sb
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("display_tier", "elite");
+        if (error) estimateUnavailable = true;
+        else recipientEstimate = count ?? 0;
+      } else {
+        const { count, error } = await sb
+          .from("profiles")
+          .select("id", { count: "exact", head: true });
+        if (error) estimateUnavailable = true;
+        else recipientEstimate = count ?? 0;
+      }
+    } catch {
+      estimateUnavailable = true;
+      recipientEstimate = 0;
+    }
+
+    const { inQuietHours, nextMytEightAmIso } = getMytQuietHoursStatus();
+    const wiredChannels = val.channels.filter((c) => c === "push" || c === "in_app" || c === "email");
+    const unwiredChannels = val.channels.filter((c) => c === "whatsapp");
+
+    // Deterministic intent fingerprint (excludes wall-clock quiet-hours flags so confirming across 22:00 MYT never mismatches)
     const previewState = {
       action: "broadcast_product_launch" as const,
       product_id: val.product_id,
@@ -113,13 +173,10 @@ export default defineTool({
       title,
       body,
       url,
-      in_quiet_hours: inQuietHours,
-      scheduled_at: inQuietHours ? nextMytEightAmIso : null,
       reason: val.reason ?? "Product launch broadcast",
     };
     const fingerprint = fingerprintConfirmState(previewState);
 
-    // Preview step
     if (!val.confirm_token) {
       const confirm_token = issueConfirmToken({
         actorId: guard.userId,
@@ -137,15 +194,18 @@ export default defineTool({
             price_cents: product.price_cents,
           },
           channels: val.channels,
+          channels_wired: wiredChannels,
+          ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
           target_segment: val.target_segment,
           recipient_estimates: {
             estimated_reach: recipientEstimate,
+            ...(estimateUnavailable ? { estimate_unavailable: true } : {}),
             email_consented_only: val.channels.includes("email"),
             push_active_only: val.channels.includes("push"),
           },
           quiet_hours_enforced: inQuietHours,
           scheduled_timing: inQuietHours
-            ? `Quiet hours active in Asia/Kuala_Lumpur (22:00–08:00 MYT). Scheduled for ${nextMytEightAmIso}`
+            ? `Quiet hours active in Asia/Kuala_Lumpur (22:00–08:00 MYT). Deferring until ${nextMytEightAmIso}`
             : "Immediate dispatch upon confirmation",
           message_preview: { title, body, url },
           confirm_token,
@@ -155,14 +215,16 @@ export default defineTool({
       );
     }
 
-    // Execution step: redeem confirm token
     const redeemed = await redeemConfirmTokens(sb, {
       actorId: guard.userId,
       tool: TOOL_NAME,
       entries: [{ token: val.confirm_token, target: val.product_id, fingerprint }],
     });
     if (!redeemed.ok) {
-      return errorResult(`Token expired or used — request a new plan (${redeemed.code})`, redeemed.code);
+      return errorResult(
+        `Token expired or used — request a new plan (${redeemed.code})`,
+        redeemed.code,
+      );
     }
 
     let campaignRow: any = null;
@@ -193,7 +255,6 @@ export default defineTool({
       );
     }
 
-    // Log to store_audit_log
     try {
       await sb.from("store_audit_log").insert({
         actor: guard.userId,
@@ -202,10 +263,12 @@ export default defineTool({
         entity_id: val.product_id,
         after: {
           campaign_id: campaignRow?.id,
-          channels: val.channels,
+          channels_queued: wiredChannels,
+          channels_not_sent: unwiredChannels,
           target_segment: val.target_segment,
           scheduled_at: campaignRow?.scheduled_at,
           status: campaignRow?.status,
+          reason: previewState.reason,
         },
       });
     } catch (auditErr: any) {
@@ -218,7 +281,8 @@ export default defineTool({
         broadcast_id: campaignRow?.id,
         status: campaignRow?.status,
         scheduled_at: campaignRow?.scheduled_at,
-        channels_queued: val.channels,
+        channels_queued: wiredChannels,
+        ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
         target_segment: val.target_segment,
         estimated_recipients: recipientEstimate,
         quiet_hours_deferred: inQuietHours,

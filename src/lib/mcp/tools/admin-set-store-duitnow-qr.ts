@@ -52,6 +52,7 @@ export default defineTool({
     let contentType: string;
     try {
       const res = await fetch(val.image_url, {
+        redirect: "error",
         signal: AbortSignal.timeout(15_000),
         headers: { Accept: "image/png,image/jpeg,image/webp" },
       });
@@ -96,8 +97,14 @@ export default defineTool({
     }
 
     const emvcoPayload = verifyResult.parsed;
-    const merchantName = emvcoPayload.merchantName || "ILWIR SPORTS";
-    const accountName = val.account_name_override || merchantName;
+    const merchantName = emvcoPayload.merchantName?.trim() || null;
+    const accountName = val.account_name_override?.trim() || merchantName;
+    if (!accountName) {
+      return errorResult(
+        "QR did not expose a merchant name (Tag 59) — pass account_name_override with the verified account holder name",
+        "missing_account_name",
+      );
+    }
     const diff_hash = createHash("sha256").update(bytes).digest("hex");
     const checks = {
       is_duitnow: emvcoPayload.isDuitNow,
@@ -167,7 +174,19 @@ export default defineTool({
     const finalQrUrl = signedData?.signedUrl ?? storagePath;
     const nowIso = new Date().toISOString();
 
-    // Update hitpay_settings
+    // Update singleton hitpay_settings row
+    const { data: singleton } = await sb
+      .from("hitpay_settings")
+      .select("id")
+      .limit(1)
+      .maybeSingle();
+    if (!singleton?.id) {
+      return errorResult(
+        "hitpay_settings singleton row is missing — initialize payment settings first",
+        "settings_missing",
+      );
+    }
+
     const fullPayload: Record<string, unknown> = {
       duitnow_qr_image_url: finalQrUrl,
       duitnow_account_name: accountName,
@@ -179,9 +198,9 @@ export default defineTool({
     let { error: updateErr } = await sb
       .from("hitpay_settings")
       .update(fullPayload as any)
-      .neq("id", "00000000-0000-0000-0000-000000000000");
+      .eq("id", singleton.id);
 
-    if (updateErr && updateErr.message.includes("column")) {
+    if (updateErr && (updateErr.code === "42703" || updateErr.message.includes("column"))) {
       // Fallback pre-M4 without new columns
       const legacyPayload = {
         duitnow_qr_image_url: finalQrUrl,
@@ -191,7 +210,7 @@ export default defineTool({
       const { error: legErr } = await sb
         .from("hitpay_settings")
         .update(legacyPayload as any)
-        .neq("id", "00000000-0000-0000-0000-000000000000");
+        .eq("id", singleton.id);
       if (legErr) updateErr = legErr;
       else updateErr = null;
     }

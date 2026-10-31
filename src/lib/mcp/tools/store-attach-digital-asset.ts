@@ -91,7 +91,7 @@ export default defineTool({
     }
     let res: Response;
     try {
-      res = await fetch(file_url, { signal: AbortSignal.timeout(60_000) });
+      res = await fetch(file_url, { redirect: "error", signal: AbortSignal.timeout(60_000) });
     } catch (e) {
       return errorResult("store_attach_digital_asset: The file could not be fetched. — Check that the public HTTPS URL is reachable and retry once.", "fetch_failed");
     }
