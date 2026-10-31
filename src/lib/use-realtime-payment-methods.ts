@@ -6,8 +6,8 @@
  * the tab becomes visible again. 15s polling fallback keeps state synced.
  * No screen flash, no full-page reload.
  */
-import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
@@ -20,6 +20,25 @@ import {
 import { getPublicPaymentMethods } from "@/lib/payment-methods.functions";
 
 export const PAYMENT_METHODS_QUERY_KEY = ["payment-methods-public"] as const;
+
+function subscribeToNetwork(onChange: () => void) {
+  const unsubscribe = onlineManager.subscribe(onChange);
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", onChange);
+    window.addEventListener("offline", onChange);
+  }
+  return () => {
+    unsubscribe();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("online", onChange);
+      window.removeEventListener("offline", onChange);
+    }
+  };
+}
+
+function networkOnline() {
+  return onlineManager.isOnline() && (typeof navigator === "undefined" || navigator.onLine !== false);
+}
 
 const FALLBACK: PublicPaymentMethods = {
   hitpayEnabled: true,
@@ -57,6 +76,7 @@ export interface RealtimePaymentMethodsState extends PublicPaymentMethods {
   rails: PaymentRailView[];
   isLive: boolean;
   isReconnecting: boolean;
+  isOnline: boolean;
   methods: PublicPaymentMethods;
   data: PublicPaymentMethods;
   isLoading: boolean;
@@ -80,6 +100,7 @@ export function useRealtimePaymentMethods(
 
   const [isLive, setIsLive] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const isOnline = useSyncExternalStore(subscribeToNetwork, networkOnline, () => false);
 
   const query = useQuery<PublicPaymentMethods>({
     queryKey,
@@ -104,6 +125,7 @@ export function useRealtimePaymentMethods(
       void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["checkout-rails"] });
       void qc.invalidateQueries({ queryKey: ["product-checkout-rails"] });
+      void qc.invalidateQueries({ queryKey: ["duitnow-qr"] });
       if (productId) void qc.invalidateQueries({ queryKey: ["store-whatsapp-number"] });
     };
     const cleanup = createSafeChannel(
@@ -147,20 +169,27 @@ export function useRealtimePaymentMethods(
         ) {
           setIsLive(false);
           setIsReconnecting(true);
+          refresh();
         }
       },
     );
+    const unsubscribeNetwork = onlineManager.subscribe((online) => {
+      if (!online) refresh();
+    });
 
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
 
     return () => {
       active = false;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", refresh);
+      unsubscribeNetwork();
       cleanup();
     };
   }, [qc, domain, productId]);
@@ -198,6 +227,7 @@ export function useRealtimePaymentMethods(
     rails,
     isLive,
     isReconnecting,
+    isOnline,
     methods: currentData,
     data: currentData,
     isLoading: query.isLoading,

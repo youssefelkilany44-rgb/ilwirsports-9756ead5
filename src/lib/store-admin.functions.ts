@@ -1675,6 +1675,11 @@ export const transitionOrder = createServerFn({ method: "POST" })
     if (!rawTo) {
       throw new Error("[invalid_input] Target status `to` is required — pass packed, shipped, or delivered");
     }
+    // Only the refund workflow can verify the provider refund and apply its
+    // settlement, commission reversal and restock side effects.
+    if (rawTo === "refunded") {
+      throw new Error("Refunds must go through the refund workflow (store_refund_order or the admin Refund action); the fulfilment path cannot mark an order refunded.");
+    }
 
     let from = data.from_status?.trim() || "";
     if (!from) {

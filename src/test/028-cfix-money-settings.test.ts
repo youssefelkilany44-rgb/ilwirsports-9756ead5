@@ -1,0 +1,370 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+
+type MockRequest = Record<string, unknown>;
+type MockChain = {
+  middleware(): MockChain;
+  inputValidator(fn: (data: unknown) => unknown): MockChain;
+  handler(fn: (args: MockRequest) => unknown): (args?: MockRequest) => unknown;
+};
+type MockQuery = {
+  select(): MockQuery;
+  eq(): MockQuery;
+  insert(): Promise<{ error: null }>;
+  maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
+};
+type MockRpcResult = { data: { ok: boolean } | null; error: { message: string } | null };
+type TestServerFn = (args: {
+  context: { userId: string };
+  data: Record<string, unknown>;
+}) => Promise<unknown>;
+
+const h = vi.hoisted(() => ({
+  update: vi.fn(async (_deps: unknown, _data: unknown) => ({ ok: true })),
+  admin: vi.fn(async (_user: string) => {}),
+  verify: vi.fn(async (_bytes: Uint8Array) => ({
+    ok: true,
+    raw: "verified-payload",
+    parsed: {
+      kind: "emvco",
+      countryCode: "MY" as string | null,
+      currencyNumeric: "458" as string | null,
+      isDuitNow: true,
+      merchantName: "Merchant" as string | null,
+    },
+  })),
+  rpc: vi.fn(
+    async (_name: string, _data: unknown): Promise<MockRpcResult> => ({
+      data: { ok: true },
+      error: null,
+    }),
+  ),
+  view: {
+    whatsapp_number: "+60123456789",
+    duitnowAccountName: "Merchant",
+    duitnowQrImageUrl: "verified-url",
+  },
+  history: {
+    id: "11111111-1111-4111-8111-111111111111",
+    image_path: "store-duitnow-qr/old.png",
+    merchant_name: "Merchant" as string | null,
+    account_name: "Merchant" as string | null,
+    verify_result: {} as Record<string, unknown>,
+  },
+  historyError: null as { message: string } | null,
+  download: vi.fn(async () => ({ data: new Blob(["image"]), error: null })),
+  signed: vi.fn(async () => ({ data: { signedUrl: "fresh-signed-url" }, error: null })),
+}));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validate = (data: unknown) => data;
+    const chain: MockChain = {
+      middleware: () => chain,
+      inputValidator: (fn: typeof validate) => {
+        validate = fn;
+        return chain;
+      },
+      handler:
+        (fn: (args: MockRequest) => unknown) =>
+        (args: MockRequest = {}) =>
+          fn({ ...args, data: validate(args.data) }),
+    };
+    return chain;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/require-admin.server", () => ({ assertAdmin: h.admin }));
+vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/payment-qr-verify.server")>()),
+  verifyPaymentQrBytes: h.verify,
+}));
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  probeHitpayLiveKey: vi.fn(),
+  supabaseRuntimeDb: () => ({}),
+}));
+vi.mock("@/lib/hitpay-settings.server", () => ({
+  getHitpayAdminView: async () => h.view,
+  HITPAY_GO_LIVE_PHRASE: "GO LIVE REAL MONEY",
+  HITPAY_SETTINGS_SLOTS: ["sandbox_api_key"],
+  HitpayAdminError: class extends Error {},
+  setHitpayMode: vi.fn(),
+  setHitpaySecret: vi.fn(),
+  updateDomainRule: vi.fn(),
+  updatePaymentRail: vi.fn(),
+  updateWhatsAppDuitNowSettings: h.update,
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: h.rpc,
+    storage: { from: () => ({ download: h.download, createSignedUrl: h.signed }) },
+    from(table: string) {
+      const q: MockQuery = {
+        select: () => q,
+        eq: () => q,
+        insert: async () => ({ error: null }),
+        maybeSingle: async () => ({
+          data:
+            table === "store_duitnow_qr_history" ? h.history : { duitnow_account_number: "1234" },
+          error: table === "store_duitnow_qr_history" ? h.historyError : null,
+        }),
+      };
+      return q;
+    },
+  },
+}));
+
+import {
+  updateWhatsAppAndDuitNowSettings,
+  updateWhatsAppDuitNowFn,
+  confirmStoreDuitNowQr,
+  uploadStoreDuitNowQr,
+  restoreStoreDuitNowQr,
+  removeStoreDuitNowQr,
+} from "@/lib/hitpay-settings.functions";
+const context = { userId: "staff" };
+const historyId = "11111111-1111-4111-8111-111111111111";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.verify.mockReset().mockResolvedValue({
+    ok: true,
+    raw: "verified-payload",
+    parsed: {
+      kind: "emvco",
+      countryCode: "MY",
+      currencyNumeric: "458",
+      isDuitNow: true,
+      merchantName: "Merchant",
+    },
+  });
+  h.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+  h.historyError = null;
+  h.download.mockResolvedValue({ data: new Blob(["image"]), error: null });
+  h.history = {
+    id: historyId,
+    image_path: "store-duitnow-qr/old.png",
+    merchant_name: "Merchant",
+    account_name: "Merchant",
+    verify_result: {
+      emv_sha256: "b4186e024ea6172a119efe3a1c5de5c420826c050f9f488a09a6eb1d3aa75c86",
+    },
+  };
+});
+
+describe("direct manual settings and QR studio server functions", () => {
+  it("rejects arbitrary QR URLs through both generic endpoints without calling the update RPC", async () => {
+    await expect(
+      (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+        context,
+        data: { duitnow_qr_image_url: "attacker-url" },
+      }),
+    ).rejects.toThrow(/qr|verified|studio/i);
+    await expect(
+      (updateWhatsAppDuitNowFn as unknown as TestServerFn)({
+        context,
+        data: {
+          whatsappNumber: "+60123456789",
+          duitnowAccountName: "Merchant",
+          duitnowAccountNumber: "1234",
+          duitnowQrImageUrl: "attacker-url",
+        },
+      }),
+    ).rejects.toThrow(/qr|verified|studio/i);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("allows contact updates while preserving the exact current QR", async () => {
+    await (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+      context,
+      data: { whatsapp_number: "+60111111111" },
+    });
+    expect(h.update).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        whatsappNumber: "+60111111111",
+        duitnowQrImageUrl: "verified-url",
+      }),
+    );
+  });
+
+  it.each([
+    ["foreign currency", "MY", "840"],
+    ["empty currency tag", "MY", ""],
+    ["missing country", null, "458"],
+  ])("rejects %s in the QR studio", async (_name, country, currency) => {
+    h.verify.mockResolvedValue({
+      ok: true,
+      raw: "verified-payload",
+      parsed: {
+        kind: "emvco",
+        countryCode: country,
+        currencyNumeric: currency,
+        isDuitNow: true,
+        merchantName: "Merchant",
+      },
+    });
+    await expect(
+      (uploadStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { file_path: "store-duitnow-qr/new.png" },
+      }),
+    ).rejects.toThrow(/duitnow_qr_invalid/i);
+  });
+
+  it("accepts a Malaysian QR without a currency tag in the studio", async () => {
+    h.verify.mockResolvedValue({
+      ok: true,
+      raw: "verified-payload",
+      parsed: {
+        kind: "emvco",
+        countryCode: "MY",
+        currencyNumeric: null,
+        isDuitNow: true,
+        merchantName: "Merchant",
+      },
+    });
+    await expect(
+      (uploadStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { file_path: "store-duitnow-qr/new.png" },
+      }),
+    ).resolves.toMatchObject({ merchant_name: "Merchant" });
+  });
+
+  it("reverifies stored bytes and uses one atomic operation for restoration", async () => {
+    await (restoreStoreDuitNowQr as unknown as TestServerFn)({
+      context,
+      data: { history_id: historyId },
+    });
+    expect(h.download).toHaveBeenCalledWith("store-duitnow-qr/old.png");
+    expect(h.verify).toHaveBeenCalled();
+    expect(h.rpc).toHaveBeenCalledWith(
+      "admin_activate_store_duitnow_qr",
+      expect.objectContaining({ p_history_id: historyId, p_file_path: "store-duitnow-qr/old.png" }),
+    );
+  });
+
+  it("restores the previously confirmed account override for a nameless QR", async () => {
+    h.history.merchant_name = null;
+    h.history.account_name = "Account A";
+    h.verify.mockResolvedValue({
+      ok: true,
+      raw: "verified-payload",
+      parsed: {
+        kind: "emvco",
+        countryCode: "MY",
+        currencyNumeric: "458",
+        isDuitNow: true,
+        merchantName: null,
+      },
+    });
+    await (restoreStoreDuitNowQr as unknown as TestServerFn)({
+      context,
+      data: { history_id: historyId },
+    });
+    expect(h.rpc).toHaveBeenCalledWith(
+      "admin_activate_store_duitnow_qr",
+      expect.objectContaining({
+        p_history_id: historyId,
+        p_merchant_name: null,
+        p_account_name: "Account A",
+      }),
+    );
+  });
+
+  it("refuses a legacy history entry with no confirmed account identity", async () => {
+    h.history.account_name = null;
+    await expect(
+      (restoreStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { history_id: historyId },
+      }),
+    ).rejects.toThrow(/account|identity/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("uses the atomic operation for confirmed uploads and surfaces write failure", async () => {
+    const path = "store-duitnow-qr/new.png";
+    const rawHash = createHash("sha256").update("verified-payload").digest("hex");
+    const diffHash = createHash("sha256")
+      .update(
+        JSON.stringify({ actorId: "staff", filePath: path, merchantName: "Merchant", rawHash }),
+      )
+      .digest("hex");
+    await (confirmStoreDuitNowQr as unknown as TestServerFn)({
+      context,
+      data: { file_path: path, diff_hash: diffHash },
+    });
+    expect(h.rpc).toHaveBeenCalledWith(
+      "admin_activate_store_duitnow_qr",
+      expect.objectContaining({ p_file_path: path, p_history_id: null }),
+    );
+    h.rpc.mockResolvedValue({ data: null, error: { message: "history unavailable" } });
+    await expect(
+      (confirmStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { file_path: path, diff_hash: diffHash },
+      }),
+    ).rejects.toThrow(/qr_save_failed/i);
+  });
+
+  it("surfaces unavailable history rather than restoring or writing", async () => {
+    h.historyError = { message: "history unavailable" };
+    await expect(
+      (restoreStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { history_id: historyId },
+      }),
+    ).rejects.toThrow(/history/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses restoration if the stored QR no longer matches the verified history", async () => {
+    h.history.verify_result.emv_sha256 = "changed";
+    await expect(
+      (restoreStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { history_id: historyId },
+      }),
+    ).rejects.toThrow(/history|changed/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for historical MCP uploads without a payload hash, even with the same merchant", async () => {
+    h.history.image_path = "store-duitnow/old.png";
+    h.history.verify_result = { is_duitnow: true, is_emvco: true, merchant_name: "Merchant" };
+    await expect(
+      (restoreStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { history_id: historyId },
+      }),
+    ).rejects.toThrow(/history|changed/i);
+    expect(h.verify).toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unverified legacy history record even when its current image decodes", async () => {
+    h.history.image_path = "store-duitnow/old.png";
+    h.history.verify_result = { is_duitnow: false, is_emvco: true };
+    await expect(
+      (restoreStoreDuitNowQr as unknown as TestServerFn)({
+        context,
+        data: { history_id: historyId },
+      }),
+    ).rejects.toThrow(/history|changed/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(["restore", "remove"])("surfaces an atomic %s RPC failure", async (op) => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: "database unavailable" } });
+    const request =
+      op === "restore"
+        ? (restoreStoreDuitNowQr as unknown as TestServerFn)({
+            context,
+            data: { history_id: historyId },
+          })
+        : (removeStoreDuitNowQr as unknown as TestServerFn)({ context, data: {} });
+    await expect(request).rejects.toThrow(/qr|failed|unavailable/i);
+  });
+});

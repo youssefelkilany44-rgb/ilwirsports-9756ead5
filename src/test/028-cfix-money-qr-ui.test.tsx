@@ -1,0 +1,286 @@
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { readFileSync } from "node:fs";
+
+type FakeChannel = {
+  on(type: string, filter: { table: string }, callback: () => void): FakeChannel;
+};
+
+const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const VARIANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const h = vi.hoisted(() => ({
+  getQr: vi.fn(),
+  resolveRails: vi.fn(),
+  createOrder: vi.fn(),
+  event: null as null | (() => void),
+  status: null as null | ((status: string) => void),
+}));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, ...props }: React.PropsWithChildren<{ to?: string }>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/integrations/supabase/safe-channel", () => ({
+  createSafeChannel: (
+    _name: string,
+    setup: (channel: FakeChannel) => void,
+    status: (value: string) => void,
+  ) => {
+    const channel: FakeChannel = {
+      on: (_type: string, filter: { table: string }, callback: () => void) => {
+        if (filter.table === "public_payment_methods") h.event = callback;
+        return channel;
+      },
+    };
+    setup(channel);
+    h.status = status;
+    return () => {};
+  },
+}));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { id: "payer", email: "payer@example.test" } }),
+}));
+vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/cart.functions", () => ({
+  getCart: async () => ({
+    items: [
+      {
+        variant_id: VARIANT,
+        quantity: 2,
+        product_variants: { price_cents: 1500, products: { title: "Training item" } },
+      },
+    ],
+    subtotal: 3000,
+    shipping: 0,
+    currency: "MYR",
+    all_digital: true,
+  }),
+}));
+vi.mock("@/lib/orders.functions", () => ({
+  createOrderFromCart: h.createOrder,
+  getDuitnowQrPublicUrl: h.getQr,
+  submitWhatsAppOrderClaim: vi.fn(),
+  startHitpayCheckout: vi.fn(),
+  submitDuitNowProof: vi.fn(),
+  getReceiptUploadUrl: vi.fn(),
+  validateRewardCode: vi.fn(),
+}));
+vi.mock("@/lib/payment-methods.functions", () => ({
+  getOrderCheckoutRails: h.resolveRails,
+  getResolvedCheckoutRails: vi.fn(),
+  getPublicPaymentMethods: async () => ({
+    hitpayEnabled: true,
+    hitpayReady: true,
+    whatsappEnabled: false,
+    whatsappReady: false,
+    duitnowEnabled: true,
+    duitnowReady: true,
+    whatsappNumber: null,
+    domainRules: { store: { hitpay: true, whatsapp: false, duitnow: true } },
+  }),
+}));
+vi.mock("@/lib/external-open", () => ({ openWhatsAppChat: vi.fn(), openWhatsAppShare: vi.fn() }));
+vi.mock("@/lib/flex-order-state.functions", () => ({ markFlexOrderState: vi.fn() }));
+vi.mock("@/lib/duitnow-ocr.functions", () => ({ analyzeDuitNowReceipt: vi.fn() }));
+vi.mock("@/lib/store-preview.functions", () => ({
+  getPreviewCart: vi.fn(),
+  createPreviewCheckout: vi.fn(),
+  simulatePreviewPayment: vi.fn(),
+}));
+vi.mock("@/components/payments/HitPayEmbed", () => ({ HitPayEmbed: () => null }));
+vi.mock("@/components/navigation/BackButton", () => ({ BackButton: () => null }));
+vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
+vi.mock("@/hooks/useCommerceQuote", () => ({
+  useCommerceQuote: () => ({
+    data: { shipping_region: null, quote_hash: "quote-hash", grand_total_cents: 3000 },
+    isFetching: false,
+    isError: false,
+  }),
+  parseQuoteLineIssues: () => [],
+}));
+vi.mock("@/lib/commerce-events", () => ({
+  trackBeginCheckout: vi.fn(),
+  trackAddShippingInfo: vi.fn(),
+  trackAddPaymentInfo: vi.fn(),
+}));
+
+import { Checkout } from "@/components/store/Checkout";
+
+beforeEach(() => {
+  onlineManager.setOnline(true);
+  h.event = null;
+  h.status = null;
+  h.getQr.mockReset().mockResolvedValue({ url: "https://verified.invalid/one" });
+  h.resolveRails.mockReset().mockResolvedValue({ rails: ["duitnow"], limited_by: [], free: false });
+  h.createOrder.mockReset().mockResolvedValue({
+    id: ORDER,
+    total_cents: 3000,
+    currency: "MYR",
+    commerce_quote: { grand_total_cents: 3000, lines: [{ variant_id: VARIANT, quantity: 2 }] },
+  });
+});
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+});
+
+async function enterPaymentStep(
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  }),
+) {
+  render(
+    <QueryClientProvider client={client}>
+      <Checkout source="live" mode="real" />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText("checkout.fullName"), {
+    target: { value: "Test Customer" },
+  });
+  fireEvent.change(screen.getByLabelText("checkout.phone"), { target: { value: "0123456789" } });
+  fireEvent.click(screen.getByRole("button", { name: "checkout.continue" }));
+  await waitFor(() => expect(h.createOrder).toHaveBeenCalledTimes(1));
+  return client;
+}
+
+describe("checkout current payment QR", () => {
+  it("replaces and then removes the displayed QR on realtime settings updates", async () => {
+    await enterPaymentStep();
+    expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+      "src",
+      "https://verified.invalid/one",
+    );
+    h.getQr.mockResolvedValue({ url: "https://verified.invalid/two" });
+    act(() => h.event!());
+    await waitFor(() =>
+      expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+        "src",
+        "https://verified.invalid/two",
+      ),
+    );
+    h.getQr.mockResolvedValue({ url: null });
+    act(() => h.event!());
+    expect(await screen.findByText(/payment QR is unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
+  });
+
+  it("rechecks on channel failure and reconnect without retaining an old destination", async () => {
+    await enterPaymentStep();
+    await screen.findByAltText("checkout.duitnowQrAlt");
+    h.getQr.mockRejectedValue(new Error("offline"));
+    act(() => h.status!("CHANNEL_ERROR"));
+    expect(await screen.findByText(/payment QR is unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    h.getQr.mockResolvedValue({ url: "https://verified.invalid/reconnected" });
+    act(() => h.status!("SUBSCRIBED"));
+    await waitFor(() =>
+      expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+        "src",
+        "https://verified.invalid/reconnected",
+      ),
+    );
+  });
+
+  it("hides a successful cached QR immediately when the browser goes offline", async () => {
+    await enterPaymentStep();
+    await screen.findByAltText("checkout.duitnowQrAlt");
+    act(() => onlineManager.setOnline(false));
+    await waitFor(() => expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull());
+    expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it("responds to browser offline and online events after a successful QR read", async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    try {
+      await enterPaymentStep();
+      await screen.findByAltText("checkout.duitnowQrAlt");
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+      act(() => window.dispatchEvent(new Event("offline")));
+      await waitFor(() => expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull());
+      h.getQr.mockResolvedValue({ url: "https://verified.invalid/browser-online" });
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+      act(() => window.dispatchEvent(new Event("online")));
+      await waitFor(() =>
+        expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+          "src",
+          "https://verified.invalid/browser-online",
+        ),
+      );
+    } finally {
+      if (original) Object.defineProperty(navigator, "onLine", original);
+      else Reflect.deleteProperty(navigator, "onLine");
+    }
+  });
+
+  it("hides a paused cached QR until a reconnect fetch returns the current destination", async () => {
+    const client = await enterPaymentStep();
+    await screen.findByAltText("checkout.duitnowQrAlt");
+    act(() => {
+      onlineManager.setOnline(false);
+      h.status!("CHANNEL_ERROR");
+    });
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("paused"));
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    let complete!: (result: { url: string }) => void;
+    h.getQr.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    await act(async () => complete({ url: "https://verified.invalid/after-reconnect" }));
+    await waitFor(() =>
+      expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+        "src",
+        "https://verified.invalid/after-reconnect",
+      ),
+    );
+  });
+
+  it("does not show a prior same-device cache entry while a new read is pending", async () => {
+    let finish!: (value: { url: string | null }) => void;
+    h.getQr.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData(["duitnow-qr"], { url: "https://stale.invalid/old" });
+    await enterPaymentStep(client);
+    expect(await screen.findByText(/checking the payment QR/i)).toBeInTheDocument();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    await act(async () => {
+      finish({ url: null });
+    });
+    expect(await screen.findByText(/payment QR is unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+  });
+
+  it("keeps all three consumers free of the legacy fallback and guards stale query data", () => {
+    for (const file of [
+      "src/components/store/Checkout.tsx",
+      "src/components/leagues/flex/FlexJoinSheet.tsx",
+      "src/routes/leagues.$leagueId.register.$seasonId.tsx",
+    ]) {
+      const source = readFileSync(file, "utf8");
+      expect(source).toContain('qr.isSuccess && qr.fetchStatus === "idle"');
+      expect(source).toContain(".isOnline && qr.isSuccess");
+      expect(source).not.toContain('?? "/duitnow-qr.png"');
+      expect(source).toContain("refetchInterval:");
+    }
+  });
+});

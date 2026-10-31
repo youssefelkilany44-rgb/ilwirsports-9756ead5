@@ -104,8 +104,11 @@ function RegisterSeason() {
   const qr = useQuery({
     queryKey: ["duitnow-qr"],
     queryFn: () => getQr(),
-    enabled: selectedRail === "duitnow",
+    enabled: activeRail === "duitnow",
+    staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
+    refetchInterval: paymentMethods.isLive ? false : 15_000,
   });
+  const currentQrUrl = paymentMethods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" ? qr.data?.url : null;
 
   /**
    * One manual rail, one server order. `startLeagueTeamManualPayment` returns
@@ -656,11 +659,15 @@ function RegisterSeason() {
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                         Scan to pay your entry fee
                       </p>
-                      <img
-                        src={qr.data?.url ?? "/duitnow-qr.png"}
-                        alt="DuitNow QR"
-                        className="mx-auto mt-2 w-40 rounded-lg bg-white p-2"
-                      />
+                      {currentQrUrl ? (
+                        <img src={currentQrUrl} alt="DuitNow QR" className="mx-auto mt-2 w-40 rounded-lg bg-white p-2" />
+                      ) : paymentMethods.isOnline && qr.isFetching ? (
+                        <p className="mt-2 text-sm text-muted-foreground" role="status">Checking the payment QR…</p>
+                      ) : (
+                        <p className="mt-2 text-sm text-muted-foreground" role="alert">
+                          Payment QR is unavailable. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
+                        </p>
+                      )}
                     </div>
                     <label
                       htmlFor="team-entry-receipt"

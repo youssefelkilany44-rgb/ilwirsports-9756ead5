@@ -32,6 +32,14 @@ export type VerifiedPaymentQr = {
 };
 export type PaymentQrFailure = { ok: false; code: string; reason: string };
 
+/** Store QR writers require an explicit Malaysian country and MYR when supplied. */
+export function isMalaysiaMyrEmvQr(
+  parsed: Extract<ParsedPaymentQr, { ok: true }>,
+): parsed is Extract<ParsedPaymentQr, { ok: true; kind: "emvco" }> {
+  return parsed.kind === "emvco" && parsed.countryCode === "MY" &&
+    (parsed.currencyNumeric === null || parsed.currencyNumeric === "458");
+}
+
 async function fetchBytes(url: string): Promise<{ bytes: Uint8Array; type: string }> {
   await assertSafeUrl(url);
   const ctrl = new AbortController();

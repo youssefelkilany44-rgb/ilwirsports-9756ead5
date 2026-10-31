@@ -1028,7 +1028,12 @@ function RealPaymentStep({
   const existingHitpayAttempt = whatsAppClaimMut.isError && claimFailureCode === "existing_hitpay";
   const paymentInProgress = whatsAppClaimMut.isError && claimFailureCode === "in_progress";
 
-  const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
+  const qr = useQuery({
+    queryKey: ["duitnow-qr"], queryFn: () => getQr(), enabled: method === "duitnow",
+    staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
+    refetchInterval: methods.isLive ? false : 15_000,
+  });
+  const currentQrUrl = methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" ? qr.data?.url : null;
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [embed, setEmbed] = useState<{
@@ -1393,20 +1398,23 @@ function RealPaymentStep({
             <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
               {t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
             </p>
-            <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl bg-white p-3">
-              <img
-                src={qr.data?.url ?? "/duitnow-qr.png"}
-                alt={t("checkout.duitnowQrAlt")}
-                className="block w-full"
-              />
-            </div>
-            <a
-              href={qr.data?.url ?? "/duitnow-qr.png"}
-              download="duitnow-qr.png"
-              className="mt-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400"
-            >
-              <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
-            </a>
+            {currentQrUrl ? (
+              <>
+                <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl bg-white p-3">
+                  <img src={currentQrUrl} alt={t("checkout.duitnowQrAlt")} className="block w-full" />
+                </div>
+                <a href={currentQrUrl} download="duitnow-qr.png" className="mt-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400">
+                  <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
+                </a>
+              </>
+            ) : methods.isOnline && qr.isFetching ? (
+              <p className="mt-3 text-sm text-mist" role="status">Checking the payment QR…</p>
+            ) : (
+              <div className="mt-3 text-sm text-mist" role="alert">
+                Payment QR is unavailable. Please try again or choose another payment method.
+                <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>
+              </div>
+            )}
             <p className="mt-3 text-xs text-mist">
               {t("checkout.useReferenceBefore")}{" "}
               <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span>{" "}
