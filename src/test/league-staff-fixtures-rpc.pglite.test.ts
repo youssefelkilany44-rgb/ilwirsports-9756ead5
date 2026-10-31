@@ -1,0 +1,363 @@
+/**
+ * Direct SQL / RLS regression for the fixture-stage RPC. The optional P203_SQL
+ * path lets the same tests reproduce the carry-over migration before the fix.
+ * PGlite is a disposable, single-connection fixture, not live or concurrency proof.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { rosterRule } from "@/lib/roster-rules";
+
+const migrationPath =
+  process.env.P203_SQL ?? "supabase/migrations/20261101103000_league_staff_fixture_rpc.sql";
+const migration = readFileSync(resolve(process.cwd(), migrationPath), "utf8");
+const foundation = readFileSync(
+  "supabase/migrations/20261026140000_league_phase_a_foundation.sql",
+  "utf8",
+);
+
+function functionDefinition(sql: string, name: string): string {
+  const start = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
+  if (start < 0) throw new Error(`Missing function ${name}`);
+  const end = sql.indexOf("\n$$;", start);
+  if (end < 0) throw new Error(`Missing function terminator for ${name}`);
+  return sql.slice(start, end + 4);
+}
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [organizer, fixturesStaff, wrongStage, otherLeagueStaff, expiredStaff, revokedStaff] = [
+  1, 2, 3, 4, 5, 6,
+].map(id);
+const [league, otherLeague, season, otherSeason, home, away, foreignTeam, pendingTeam] = [
+  10, 11, 20, 21, 30, 31, 32, 33,
+].map(id);
+const oldFixture = id(40);
+
+const schema = `
+  CREATE ROLE anon NOLOGIN;
+  CREATE ROLE authenticated NOLOGIN;
+  CREATE SCHEMA auth;
+  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+    SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  CREATE TYPE public.app_role AS ENUM ('admin', 'super_admin', 'tournament_manager');
+  CREATE TYPE public.league_fixture_status AS ENUM ('scheduled', 'played', 'postponed', 'void');
+  CREATE FUNCTION public.has_role(uuid, public.app_role) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+  CREATE TABLE public.leagues (id uuid PRIMARY KEY, organizer_id uuid NOT NULL, sport text);
+  CREATE TABLE public.league_seasons (id uuid PRIMARY KEY, league_id uuid NOT NULL REFERENCES public.leagues(id));
+  CREATE TABLE public.league_teams (
+    id uuid PRIMARY KEY, season_id uuid NOT NULL REFERENCES public.league_seasons(id),
+    captain_user_id uuid NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE public.league_team_players (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid NOT NULL REFERENCES public.league_teams(id));
+  CREATE TABLE public.league_staff_grants (
+    league_id uuid NOT NULL, user_id uuid NOT NULL, stages text[] NOT NULL,
+    revoked_at timestamptz, expires_at timestamptz
+  );
+  CREATE TABLE public.league_fixtures (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), season_id uuid NOT NULL REFERENCES public.league_seasons(id),
+    round integer NOT NULL, home_team_id uuid NOT NULL REFERENCES public.league_teams(id),
+    away_team_id uuid NOT NULL REFERENCES public.league_teams(id), status public.league_fixture_status NOT NULL
+  );
+  CREATE TABLE public.admin_audit_log (
+    actor_id uuid NOT NULL, action text NOT NULL, resource_type text NOT NULL,
+    resource_id text, metadata jsonb NOT NULL
+  );
+  ALTER TABLE public.league_teams ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY captain_reads_own ON public.league_teams FOR SELECT TO authenticated
+    USING (captain_user_id = auth.uid());
+  GRANT USAGE ON SCHEMA auth, public TO authenticated;
+  GRANT SELECT ON public.league_teams TO authenticated;
+`;
+
+let db: PGlite;
+
+async function asUser<T>(user: string, action: () => Promise<T>): Promise<T> {
+  await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [user]);
+  await db.exec("SET ROLE authenticated");
+  try {
+    return await action();
+  } finally {
+    await db.exec("RESET ROLE");
+  }
+}
+
+async function writeFixture(user: string, homeTeam: string, awayTeam: string) {
+  return asUser(user, () =>
+    db.query<{ result: { ok: boolean; count: number } }>(
+      "SELECT public.league_staff_write_fixtures($1, $2::jsonb, false) AS result",
+      [
+        season,
+        JSON.stringify([
+          { round: 1, home_team_id: homeTeam, away_team_id: awayTeam },
+          { round: 2, home_team_id: awayTeam, away_team_id: homeTeam },
+        ]),
+      ],
+    ),
+  );
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(schema);
+  await db.exec(functionDefinition(foundation, "is_league_staff"));
+  if (process.env.P203_SQL) {
+    await db.exec(functionDefinition(migration, "league_staff_write_fixtures"));
+    await db.exec(
+      "REVOKE ALL ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) TO authenticated;",
+    );
+  } else {
+    await db.exec(migration);
+  }
+  await db.query("INSERT INTO public.leagues VALUES ($1,$3,'padel'),($2,$3,'padel')", [
+    league,
+    otherLeague,
+    organizer,
+  ]);
+  await db.query("INSERT INTO public.league_seasons VALUES ($1,$3),($2,$4)", [
+    season,
+    otherSeason,
+    league,
+    otherLeague,
+  ]);
+  await db.query(
+    `INSERT INTO public.league_teams (id,season_id,captain_user_id,status) VALUES
+    ($1,$5,$7,'confirmed'),($2,$5,$7,'confirmed'),($3,$6,$7,'confirmed'),($4,$5,$7,'pending_payment')`,
+    [home, away, foreignTeam, pendingTeam, season, otherSeason, organizer],
+  );
+  await db.query(
+    `INSERT INTO public.league_staff_grants VALUES
+    ($1,$3,ARRAY['fixtures'],NULL,NULL),($1,$4,ARRAY['teams'],NULL,NULL),
+    ($2,$5,ARRAY['fixtures'],NULL,NULL),($1,$6,ARRAY['fixtures'],NULL,now()-interval '1 day'),
+    ($1,$7,ARRAY['fixtures'],now(),NULL)`,
+    [league, otherLeague, fixturesStaff, wrongStage, otherLeagueStaff, expiredStaff, revokedStaff],
+  );
+});
+
+beforeEach(async () => {
+  await db.exec(
+    "RESET ROLE; DELETE FROM public.admin_audit_log; DELETE FROM public.league_fixtures; DELETE FROM public.league_team_players;",
+  );
+  await db.query("UPDATE public.leagues SET sport='padel' WHERE id=$1", [league]);
+  await db.query("INSERT INTO public.league_team_players (team_id) VALUES ($1),($1),($2),($2)", [
+    home,
+    away,
+  ]);
+  await db.query(
+    "INSERT INTO public.league_fixtures(id,season_id,round,home_team_id,away_team_id,status) VALUES ($1,$2,1,$3,$4,'scheduled')",
+    [oldFixture, season, home, away],
+  );
+});
+
+afterAll(async () => {
+  await db?.close();
+});
+
+describe("fixture-stage writes under the caller's identity", () => {
+  it("allows the fixtures grantee to replace a schedule made from confirmed same-season teams", async () => {
+    const result = await writeFixture(fixturesStaff, home, away);
+    expect(result.rows[0].result).toMatchObject({ ok: true, count: 2 });
+    const rows = await db.query<{ home_team_id: string; away_team_id: string }>(
+      "SELECT home_team_id, away_team_id FROM public.league_fixtures WHERE season_id=$1 ORDER BY round",
+      [season],
+    );
+    expect(rows.rows).toEqual([
+      { home_team_id: home, away_team_id: away },
+      { home_team_id: away, away_team_id: home },
+    ]);
+  });
+
+  it.each([foreignTeam, pendingTeam])(
+    "refuses ineligible team %s and keeps the previous schedule",
+    async (badTeam) => {
+      await expect(writeFixture(fixturesStaff, home, badTeam)).rejects.toThrow();
+      const rows = await db.query<{ id: string }>(
+        "SELECT id FROM public.league_fixtures WHERE season_id=$1",
+        [season],
+      );
+      expect(rows.rows).toEqual([{ id: oldFixture }]);
+      const audit = await db.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM public.admin_audit_log",
+      );
+      expect(audit.rows[0].count).toBe(0);
+    },
+  );
+
+  it.each([wrongStage, otherLeagueStaff, expiredStaff, revokedStaff])(
+    "refuses a wrong, different-league, expired, or revoked grant (%s)",
+    async (user) => {
+      await expect(writeFixture(user, home, away)).rejects.toThrow();
+      const rows = await db.query<{ id: string }>(
+        "SELECT id FROM public.league_fixtures WHERE season_id=$1",
+        [season],
+      );
+      expect(rows.rows).toEqual([{ id: oldFixture }]);
+    },
+  );
+
+  it("does not expose protected team rows to a fixtures grantee", async () => {
+    const rows = await asUser(fixturesStaff, () =>
+      db.query("SELECT id FROM public.league_teams WHERE season_id=$1", [season]),
+    );
+    expect(rows.rows).toHaveLength(0);
+  });
+
+  it("refuses to replace a played result without explicit confirmation", async () => {
+    await db.query("UPDATE public.league_fixtures SET status='played' WHERE id=$1", [oldFixture]);
+    await expect(writeFixture(fixturesStaff, home, away)).rejects.toThrow();
+    const rows = await db.query<{ id: string }>(
+      "SELECT id FROM public.league_fixtures WHERE season_id=$1",
+      [season],
+    );
+    expect(rows.rows).toEqual([{ id: oldFixture }]);
+  });
+
+  it("replaces a played result only with explicit confirmation and reports the replaced count", async () => {
+    await db.query("UPDATE public.league_fixtures SET status='played' WHERE id=$1", [oldFixture]);
+    const fixtures = [
+      { round: 1, home_team_id: home, away_team_id: away },
+      { round: 2, home_team_id: away, away_team_id: home },
+    ];
+    const result = await asUser(fixturesStaff, () =>
+      db.query<{ result: { replaced_results: number } }>(
+        "SELECT public.league_staff_write_fixtures($1,$2::jsonb,true) AS result",
+        [season, JSON.stringify(fixtures)],
+      ),
+    );
+    expect(result.rows[0].result.replaced_results).toBe(1);
+  });
+
+  it("rechecks roster size inside the RPC rather than trusting the server-function caller", async () => {
+    await db.query("DELETE FROM public.league_team_players WHERE team_id=$1", [home]);
+    await expect(writeFixture(fixturesStaff, home, away)).rejects.toThrow();
+    const rows = await db.query<{ id: string }>(
+      "SELECT id FROM public.league_fixtures WHERE season_id=$1",
+      [season],
+    );
+    expect(rows.rows).toEqual([{ id: oldFixture }]);
+  });
+
+  it("keeps database roster boundaries consistent with the existing sport rules", async () => {
+    for (const sport of [
+      "football",
+      "futsal",
+      "basketball",
+      "volleyball",
+      "badminton",
+      "tennis",
+      "padel",
+      "pickleball",
+      "cricket",
+      "rugby",
+      "netball",
+      "other",
+      "futsal cricket",
+    ]) {
+      const { min, max } = rosterRule(sport);
+      await db.query("UPDATE public.leagues SET sport=$1 WHERE id=$2", [sport, league]);
+      for (const [size, allowed] of [
+        [min - 1, false],
+        [min, true],
+        [max + 1, false],
+      ] as const) {
+        await db.exec("DELETE FROM public.league_team_players");
+        await db.query(
+          "INSERT INTO public.league_team_players(team_id) SELECT $1::uuid FROM generate_series(1,$3) UNION ALL SELECT $2::uuid FROM generate_series(1,$3)",
+          [home, away, size],
+        );
+        if (allowed) await expect(writeFixture(fixturesStaff, home, away)).resolves.toBeDefined();
+        else
+          await expect(writeFixture(fixturesStaff, home, away)).rejects.toThrow(
+            "invalid roster size",
+          );
+      }
+    }
+  }, 30000);
+
+  it("returns only fixture input data for the authorized stage", async () => {
+    const response = await asUser(fixturesStaff, () =>
+      db.query<{ result: { sport: string; teams: Array<{ id: string; roster_count: number }> } }>(
+        "SELECT public.league_staff_fixture_inputs($1) AS result",
+        [season],
+      ),
+    );
+    expect(response.rows[0].result.sport).toBe("padel");
+    expect(response.rows[0].result.teams).toEqual([
+      { id: home, roster_count: 2 },
+      { id: away, roster_count: 2 },
+    ]);
+    await expect(
+      asUser(wrongStage, () => db.query("SELECT public.league_staff_fixture_inputs($1)", [season])),
+    ).rejects.toThrow();
+  });
+
+  it("refuses a partial schedule even from an authorized staff caller", async () => {
+    const incomplete = [{ round: 1, home_team_id: home, away_team_id: away }];
+    await expect(
+      asUser(fixturesStaff, () =>
+        db.query("SELECT public.league_staff_write_fixtures($1,$2::jsonb,false)", [
+          season,
+          JSON.stringify(incomplete),
+        ]),
+      ),
+    ).rejects.toThrow();
+    const rows = await db.query<{ id: string }>(
+      "SELECT id FROM public.league_fixtures WHERE season_id=$1",
+      [season],
+    );
+    expect(rows.rows).toEqual([{ id: oldFixture }]);
+  });
+
+  it("refuses to place the same team in two fixtures in the same round", async () => {
+    const overlapping = [
+      { round: 1, home_team_id: home, away_team_id: away },
+      { round: 1, home_team_id: away, away_team_id: home },
+    ];
+    await expect(
+      asUser(fixturesStaff, () =>
+        db.query("SELECT public.league_staff_write_fixtures($1,$2::jsonb,false)", [
+          season,
+          JSON.stringify(overlapping),
+        ]),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("accepts both legs of an odd-team schedule with byes", async () => {
+    const thirdTeam = id(34);
+    await db.query(
+      "INSERT INTO public.league_teams (id,season_id,captain_user_id,status) VALUES ($1,$2,$3,'confirmed')",
+      [thirdTeam, season, fixturesStaff],
+    );
+    await db.query("INSERT INTO public.league_team_players(team_id) VALUES ($1),($1)", [thirdTeam]);
+    const fixtures = [
+      { round: 1, home_team_id: away, away_team_id: thirdTeam },
+      { round: 2, home_team_id: home, away_team_id: thirdTeam },
+      { round: 3, home_team_id: home, away_team_id: away },
+      { round: 4, home_team_id: thirdTeam, away_team_id: away },
+      { round: 5, home_team_id: thirdTeam, away_team_id: home },
+      { round: 6, home_team_id: away, away_team_id: home },
+    ];
+    try {
+      const result = await asUser(fixturesStaff, () =>
+        db.query<{ result: { count: number } }>(
+          "SELECT public.league_staff_write_fixtures($1,$2::jsonb,false) AS result",
+          [season, JSON.stringify(fixtures)],
+        ),
+      );
+      expect(result.rows[0].result.count).toBe(6);
+    } finally {
+      await db.exec("DELETE FROM public.league_fixtures");
+      await db.query("DELETE FROM public.league_team_players WHERE team_id=$1", [thirdTeam]);
+      await db.query("DELETE FROM public.league_teams WHERE id=$1", [thirdTeam]);
+    }
+  });
+
+  it("does not grant either fixture RPC to anonymous callers", async () => {
+    const grants = await db.query<{ read_allowed: boolean; write_allowed: boolean }>(
+      "SELECT has_function_privilege('anon','public.league_staff_fixture_inputs(uuid)','EXECUTE') AS read_allowed, has_function_privilege('anon','public.league_staff_write_fixtures(uuid,jsonb,boolean)','EXECUTE') AS write_allowed",
+    );
+    expect(grants.rows[0]).toEqual({ read_allowed: false, write_allowed: false });
+  });
+});

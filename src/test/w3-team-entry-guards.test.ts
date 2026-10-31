@@ -60,7 +60,9 @@ describe("addRosterPlayer guards", () => {
 describe("deterministic fixtures + ordered standings", () => {
   it("generateFixtures draws in registration order (stable home/away)", () => {
     const fn = body(LEAGUES, "export const generateFixtures");
-    expect(fn).toMatch(/\.order\("created_at"/);
+    const sql = readFileSync("supabase/migrations/20261101103000_league_staff_fixture_rpc.sql", "utf8");
+    expect(fn).toContain('db.rpc("league_staff_fixture_inputs"');
+    expect(sql).toMatch(/ORDER BY t\.created_at, t\.id/);
   });
   it("played results still refuse silent regeneration", () => {
     const fn = body(LEAGUES, "export const generateFixtures");

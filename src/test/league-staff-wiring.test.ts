@@ -6,9 +6,9 @@
  * the database says is_league_staff(league, stage) is true, checked with the CALLER's
  * client. The organizer keeps the path they had. Anyone else is refused before any write.
  *
- * Honest limit: this proves the server guard. The league_teams and league_fixtures
- * write policies are still organizer/admin-only, so a staff write is refused by RLS in the
- * database. That is why WIRED_STAGES is not extended by this lane. See the report.
+ * Honest limit: these mocks prove the server wiring, not SQL authorization. Fixture-stage
+ * SQL and RLS are exercised separately in league-staff-fixtures-rpc.pglite.test.ts.
+ * Other stage writes still require their own database-level repair.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,10 +20,11 @@ const kit = vi.hoisted(() => {
   /** Chainable query. Reads record nothing here; writes are recorded in `writes`. */
   function makeQuery(table: string, rows: Row[], onRead: () => void) {
     const filters: Filter[] = [];
+    let selected = "";
     let pendingWrite: { op: string; values?: unknown } | null = null;
     const matching = () => rows.filter((r) => filters.every((f) => f(r)));
     const b: any = {
-      select: () => b,
+      select: (columns: string) => { selected = columns; return b; },
       eq: (k: string, v: unknown) => {
         filters.push((r) => r[k] === v);
         return b;
@@ -55,6 +56,9 @@ const kit = vi.hoisted(() => {
       },
       maybeSingle: async () => {
         onRead();
+        if (table === "league_seasons" && selected === "tiebreak_version" && state.versionError) {
+          return { data: null, error: state.versionError };
+        }
         if (pendingWrite && state.blockWrites) return { data: null, error: null };
         return { data: matching()[0] ?? null, error: null };
       },
@@ -68,8 +72,12 @@ const kit = vi.hoisted(() => {
   }
 
   const notifications: unknown[] = [];
+  const overrideAudits: unknown[] = [];
   /** When true, a write returns no rows, as a row-level-security refusal does (no error, zero rows). */
-  const state = { blockWrites: false };
+  const state: { blockWrites: boolean; versionError: { code: string; message: string } | null } = {
+    blockWrites: false,
+    versionError: null,
+  };
 
   // The service client that season-close readiness reads through. Its world is separate from the caller's.
   const adminReads: string[] = [];
@@ -85,7 +93,7 @@ const kit = vi.hoisted(() => {
       return { data: adminWorld.rpcs[name] ?? [], error: null };
     },
   };
-  return { writes, makeQuery, notifications, adminReads, adminWorld, adminClient, state };
+  return { writes, makeQuery, notifications, overrideAudits, adminReads, adminWorld, adminClient, state };
 });
 
 vi.mock("@tanstack/react-start", () => {
@@ -126,7 +134,7 @@ vi.mock("@/lib/leagues/lifecycle-create.server", () => ({
 }));
 vi.mock("@/lib/leagues/season-close-override.server", () => ({
   assertSeasonCloseOverrideStaff: async () => {},
-  writeSeasonCloseOverrideAudit: async () => {},
+  writeSeasonCloseOverrideAudit: async (audit: unknown) => { kit.overrideAudits.push(audit); },
 }));
 
 import {
@@ -134,6 +142,7 @@ import {
   closeLeagueSeason,
   enterResult,
   generateFixtures,
+  runLeagueSeasonClose,
 } from "@/lib/leagues.functions";
 
 const SEASON = "5e000000-0000-4000-8000-000000000001";
@@ -169,6 +178,7 @@ function baseWorld(): World {
     league_id: LEAGUE,
     name: "Season 1",
     status: "open",
+    tiebreak_version: "v1-pts-gd-gs-h2h",
     entry_fee_cents: 0,
     ends_at: "2026-01-01T00:00:00.000Z",
     leagues: { name: "League", club_id: null, organizer_id: ORGANIZER },
@@ -219,6 +229,25 @@ function callerFor(who: string) {
         const stages = world.grants[who]?.[String(args.p_league_id)] ?? [];
         return { data: stages.includes(String(args.p_stage)), error: null };
       }
+      if (name === "league_staff_fixture_inputs" || name === "league_staff_write_fixtures") {
+        const permitted = who === ORGANIZER ||
+          (world.grants[who]?.[LEAGUE] ?? []).includes("fixtures");
+        if (!permitted || args.p_season_id !== SEASON) return { data: null, error: { message: "Forbidden" } };
+        if (name === "league_staff_write_fixtures") {
+          return { data: { ok: true, count: (args.p_fixtures as unknown[]).length, replaced_results: 0 }, error: null };
+        }
+        return {
+          data: {
+            sport: world.tables.leagues[0]?.sport ?? null,
+            played_count: (world.tables.league_fixtures ?? []).filter((f) => f.status === "played").length,
+            teams: (world.tables.league_teams ?? []).filter((t) => t.status === "confirmed").map((t) => ({
+              id: t.id,
+              roster_count: (world.tables.league_team_players ?? []).filter((p) => p.team_id === t.id).length,
+            })),
+          },
+          error: null,
+        };
+      }
       return { data: null, error: { message: `unexpected rpc ${name}` } };
     },
   };
@@ -252,8 +281,10 @@ beforeEach(() => {
   reads = [];
   kit.writes.length = 0;
   kit.notifications.length = 0;
+  kit.overrideAudits.length = 0;
   kit.adminReads.length = 0;
   kit.state.blockWrites = false;
+  kit.state.versionError = null;
   readyAdminWorld();
 });
 
@@ -331,6 +362,25 @@ describe("generateFixtures — stage fixtures", () => {
     ).rejects.toThrow("Forbidden");
     expect(reads.filter((r) => r === "league_fixtures")).toEqual([]);
     expect(kit.writes).toEqual([]);
+  });
+
+  it("uses the scoped inputs and atomic write for an authorized fixture grant", async () => {
+    const secondTeam = "7e000000-0000-4000-8000-000000000002";
+    world.grants[STAFF] = { [LEAGUE]: ["fixtures"] };
+    world.tables.leagues[0].sport = "padel";
+    world.tables.league_teams = [
+      { id: TEAM, season_id: SEASON, status: "confirmed" },
+      { id: secondTeam, season_id: SEASON, status: "confirmed" },
+    ];
+    world.tables.league_team_players = [
+      { team_id: TEAM }, { team_id: TEAM }, { team_id: secondTeam }, { team_id: secondTeam },
+    ];
+    await expect(generateFixtures({
+      data: { season_id: SEASON, replace_played: false }, context: ctxFor(STAFF),
+    } as any)).resolves.toEqual({ count: 2, replacedResults: 0 });
+    expect(reads).toContain("rpc:league_staff_fixture_inputs");
+    expect(reads).toContain("rpc:league_staff_write_fixtures");
+    expect(writesTo("league_fixtures")).toHaveLength(0);
   });
 });
 
@@ -430,5 +480,85 @@ describe("closeLeagueSeason — stage close", () => {
     await expect(
       closeLeagueSeason({ data: { season_id: SEASON }, context: ctxFor(ADMIN) } as any),
     ).rejects.toThrow("No standings yet");
+  });
+});
+
+describe("team close with unresolved v2 standings", () => {
+  function tiedSeason(version: string) {
+    const secondTeam = "7e000000-0000-4000-8000-000000000002";
+    world.tables.league_seasons[0].tiebreak_version = version;
+    world.tables.league_teams = [
+      { id: TEAM, season_id: SEASON, status: "confirmed", name: "Alpha", captain_user_id: CAPTAIN },
+      { id: secondTeam, season_id: SEASON, status: "confirmed", name: "Bravo", captain_user_id: STAFF },
+    ];
+    world.tables.league_standings = [TEAM, secondTeam].map((team_id) => ({
+      team_id, season_id: SEASON, points: 3, goals_for: 1, goals_against: 1,
+    }));
+    world.tables.league_fixtures = [{
+      id: FIXTURE, season_id: SEASON, status: "played", sheet_status: "confirmed",
+      home_team_id: TEAM, away_team_id: secondTeam, home_score: 1, away_score: 1,
+    }];
+  }
+
+  it.each([ORGANIZER, null])("refuses unresolved v2 ties before the %s close writes a playoff", async (actor) => {
+    tiedSeason("v2-pts-gd-gs-h2h-fairplay");
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, actor)).rejects.toThrow(/staff decision/i);
+    expect(kit.writes).toEqual([]);
+  });
+
+  it("keeps the v1 close on its existing comparator path", async () => {
+    tiedSeason("v1-pts-gd-gs-h2h");
+    // The stubbed insert intentionally returns no row; reaching it proves v1 was not blocked.
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, ORGANIZER)).rejects.toThrow();
+    expect(writesTo("tournaments")).toHaveLength(1);
+  });
+
+  it("continues a v2 close when confirmed head-to-head resolves the tie", async () => {
+    tiedSeason("v2-pts-gd-gs-h2h-fairplay");
+    world.tables.league_fixtures[0].home_score = 2;
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, ORGANIZER)).rejects.toThrow();
+    expect(writesTo("tournaments")).toHaveLength(1);
+  });
+
+  it("does not use an unconfirmed result as a v2 tie-break", async () => {
+    tiedSeason("v2-pts-gd-gs-h2h-fairplay");
+    world.tables.league_fixtures[0].home_score = 2;
+    world.tables.league_fixtures[0].sheet_status = "disputed";
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, ORGANIZER)).rejects.toThrow(/staff decision/i);
+    expect(writesTo("tournaments")).toHaveLength(0);
+  });
+
+  it("retains v1 when the version column is absent on a pre-v2 database", async () => {
+    tiedSeason("v1-pts-gd-gs-h2h");
+    kit.state.versionError = { code: "42703", message: "column tiebreak_version does not exist" };
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, ORGANIZER)).rejects.toThrow();
+    expect(writesTo("tournaments")).toHaveLength(1);
+  });
+
+  it("refuses a rule read failure that does not establish a pre-v2 schema", async () => {
+    tiedSeason("v1-pts-gd-gs-h2h");
+    kit.state.versionError = { code: "42501", message: "permission denied" };
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), { season_id: SEASON }, ORGANIZER)).rejects.toThrow(/tie-break rule could not be verified/i);
+    expect(writesTo("tournaments")).toHaveLength(0);
+  });
+
+  it("does not audit a disputed override when a v2 tie blocks the close", async () => {
+    tiedSeason("v2-pts-gd-gs-h2h-fairplay");
+    kit.adminWorld.tables.league_fixtures[0].sheet_status = "disputed";
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), {
+      season_id: SEASON, override: { reason: "Reviewed disputed sheet" },
+    }, ORGANIZER)).rejects.toThrow(/staff decision/i);
+    expect(kit.overrideAudits).toHaveLength(0);
+    expect(writesTo("tournaments")).toHaveLength(0);
+  });
+
+  it("keeps the required override audit before attempting a v1 playoff", async () => {
+    tiedSeason("v1-pts-gd-gs-h2h");
+    kit.adminWorld.tables.league_fixtures[0].sheet_status = "disputed";
+    await expect(runLeagueSeasonClose(callerFor(ORGANIZER), {
+      season_id: SEASON, override: { reason: "Reviewed disputed sheet" },
+    }, ORGANIZER)).rejects.toThrow();
+    expect(kit.overrideAudits).toHaveLength(1);
+    expect(writesTo("tournaments")).toHaveLength(1);
   });
 });
