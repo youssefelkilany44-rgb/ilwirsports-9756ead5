@@ -43,3 +43,6 @@ Final focused files, in the same command: `src/test/028-repair-rails.test.ts`, `
 | speckit-converge | Read installed SKILL.md | Checked the seven scoped repair tasks against source and raised the frozen-delivery reclassification finding to the root agent. |
 
 Self-score: 8/10. The focused local suite is green; production, provider, and true multi-session concurrency are not proven.
+
+## Root final integration verification (2026-11-01 MYT)
+Root independently ran the combined 16-file suite: 124 passed, 5 Docker-only skipped, exit 0. Re-ran final order-snapshot fixture after copying the added current-product-switch assertion: 5/5 pass. Session SQL contract: 39 pass. Final TypeScript: exit 0. Narrow ESLint on both new production modules: exit 0 after formatting with emitted-AST equivalence. Static review: zero blockers/non-blockers. See PHASE_C_HANDOFF.md for exact command and evidence limits. These results supersede pending integration lines above; they do not establish live or separate-connection proof.

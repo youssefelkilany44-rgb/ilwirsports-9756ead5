@@ -2,23 +2,26 @@
 
 updated: 2026-11-01 MYT
 coordinator: Codex gpt-6.1-sol
-phase: B-repair / C-review
+phase: SOURCE_CONVERGED / RELEASE_BLOCKED
 branch: codex/028-repair-integrate
 baseline: 586c1b18e5b5718688febefc06f6d10e9fb7c5d4
+verified_code_commit: 63815cc46cd4263ea609ad49d2451196f9155be1
 workers: GPT-6.1 Terra, max effort
 
-| Repair | Owner | Status | Evidence / next action |
-|---|---|---|---|
-| R028-01 fail-closed rails | repair028_server + regressions | LOCAL_TESTED | Root reproduced baseline 5 fail / 4 pass; reviewed fix now 9/9 pass. Full compiler gate still pending. |
-| R028-02 atomic recoverable fulfillment | repair028_server + ui + regressions | in progress | Forward-only transaction; shared webhook/manual/recovery; test rollback/retry. |
-| R028-03 WhatsApp claim journey | repair028_server + ui + regressions | in progress | Atomic idempotent pending claim before external chat; role/guest tests. |
-| R028-04 product-specific rails | repair028_ui + regressions | in progress | Server-resolved product query, realtime and error/loading states. |
+| Task | Final source/local acceptance |
+|---|---|
+| R028-01 | Required order, item, variant, product and configuration failures deny checkout; public discovery/free paths retain focused controls. |
+| R028-02 | Atomic paid competition RPC; shared webhook/manual helper; explicit actor-bound admin and MCP recovery; rollback and historical retry controls. |
+| R028-03 | Authorized idempotent WhatsApp claim precedes chat; truthful pending/error/fallback; existing HitPay resume remains available only for a definite existing-attempt refusal. |
+| R028-04 | Server-resolved product methods, realtime/poll fallback, accessible loading/error/unavailable states. |
+| R028-05 | Separate forward enum migration before RPCs; no production application. |
+| R028-06 | Checkout uses the owner/valid-guest order resolver, not an empty public discovery request. |
+| R028-07 | Verified quote and item identities/prices/delivery semantics drive existing orders; current product switches remain effective. |
 
-Workers edit only assigned isolated worktrees. Coordinator reviews/copies/commits explicit paths. Heavy tests/tsc are serialized; regression worker holds initial RED slot. No live sync claim: this ledger and lane reports are asynchronous.
+Root independently observed: 124 tests passed / 5 skipped across 16 files; skipped Docker-backed tests did not prove concurrency or live behavior. Final snapshot-control file passed 5/5 including its added product-switch assertion. Session disposable SQL contract passed 39 assertions. Final serialized TypeScript exit 0. Narrow ESLint on both new production modules exit 0; other changed legacy files were not globally lint-cleaned. Formatting-only final copies had identical emitted JavaScript ASTs (ignoring parentheses). Static review 0 blocking / 0 non-blocking; full origin/main diff whitespace clean; repo-info verifier passed. No local production build.
 
-Integration carry-over: eight original lanes and work/ms-1028 already merged; do not repeat. Six p2 branches await individual review/integration. Full main diff has 14 inherited markdown whitespace defects. Completed base tests are historical until rerun on integrated repairs.
+Read-only convergence audit found the delivery-classification defect, reproduced it, and verified the repair. No further scoped source defect was observed in that bounded audit. This is not an exhaustive no-bugs guarantee or deployed proof.
 
-Production SQL requires exact APPLY PRODUCTION SQL. Main release requires exact MERGE MAIN; owner Publishes. Neither authorization is present. No production build, deployment, live payment, mail cleanup or Lovable bot message is authorized here.
+Release blockers: production migrations (including three new repair files) unapplied; exact APPLY PRODUCTION SQL absent. MERGE MAIN absent; no push, Publish or deployment. Unsafe/conditional p2 source branches excluded, with concrete dispositions in carryover-review.md. Separate-connection PostgreSQL proof and deployed Phase D remain unrun. Original eight lane merges are preserved, not repeated.
 
-NOT DONE: repairs, focused integration gates, p2 integration, migration application, main release and deployed Phase D. Phase D remains NO-GO until exact repaired candidate is deployed and required evidence passes.
-Additional confirmed defects (same repair scope): R028-05 live payment_provider enum omits WhatsApp (read-only DB enum query); separate additive migration required. R028-06 createQuotedOrder returns commerce_quote.lines but Checkout read order_items, accidentally sending zero items to the discovery resolver. Both assigned and under repair.
+Coordination is file-based/asynchronous. Worker snapshots remain in their isolated worktrees; the committed integration branch is authoritative for these repairs. Source acceptance is 7/7; overall Phase C/D release acceptance remains NO-GO.

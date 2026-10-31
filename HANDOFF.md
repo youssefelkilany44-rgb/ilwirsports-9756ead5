@@ -1,3 +1,9 @@
+## 2026-11-01 MYT — Scoped Spec 028 repairs locally verified
+
+Branch: codex/028-repair-integrate; verified code commit: 63815cc46. Root observed 124 passed / 5 Docker-only skipped, 39 session SQL assertions, TypeScript 0, new-module ESLint 0, static review 0 and full diff hygiene clean. R028-01..07 source/local accepted. No production SQL, push, build, publish or deployed verification. Unsafe P2 carry-over source excluded; see specs/028-unified-commerce-sessions-release/evidence/phase-c/PHASE_C_HANDOFF.md and repair-state.md before continuing. Overall release remains NO-GO.
+
+---
+
 ## 2026-11-01 — Spec 028 Phase B converged (work/028-lz @ 4c753a06a)
 
 **Nothing pushed. No migration applied. No build, dev server, vitest or browser run. HitPay stays
