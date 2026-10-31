@@ -3993,6 +3993,8 @@ export type Database = {
           duitnow_account_number: string | null
           duitnow_enabled: boolean
           duitnow_qr_image_url: string | null
+          duitnow_qr_merchant_name?: string | null
+          duitnow_qr_verified_at?: string | null
           hitpay_enabled: boolean
           id: number
           live_webhook_url: string | null
@@ -4009,6 +4011,8 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
+          duitnow_qr_merchant_name?: string | null
+          duitnow_qr_verified_at?: string | null
           hitpay_enabled?: boolean
           id?: number
           live_webhook_url?: string | null
@@ -4025,6 +4029,8 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
+          duitnow_qr_merchant_name?: string | null
+          duitnow_qr_verified_at?: string | null
           hitpay_enabled?: boolean
           id?: number
           live_webhook_url?: string | null
@@ -5921,6 +5927,8 @@ export type Database = {
           organizer_user_id: string | null
           paid_at: string | null
           payment_mode: string | null
+          production_locked_at?: string | null
+          production_locked_by?: string | null
           refund_of_order_id: string | null
           reservation_expires_at: string | null
           reservation_released: boolean
@@ -5974,6 +5982,8 @@ export type Database = {
           organizer_user_id?: string | null
           paid_at?: string | null
           payment_mode?: string | null
+          production_locked_at?: string | null
+          production_locked_by?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
           reservation_released?: boolean
@@ -6027,6 +6037,8 @@ export type Database = {
           organizer_user_id?: string | null
           paid_at?: string | null
           payment_mode?: string | null
+          production_locked_at?: string | null
+          production_locked_by?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
           reservation_released?: boolean
@@ -7520,6 +7532,50 @@ export type Database = {
           },
         ]
       }
+      product_license_codes: {
+        Row: {
+          assigned_at: string | null
+          code_ciphertext: string
+          code_hash: string
+          created_at: string
+          created_by: string | null
+          entitlement_id: string | null
+          id: string
+          product_id: string
+          status: string
+        }
+        Insert: {
+          assigned_at?: string | null
+          code_ciphertext: string
+          code_hash: string
+          created_at?: string
+          created_by?: string | null
+          entitlement_id?: string | null
+          id?: string
+          product_id: string
+          status?: string
+        }
+        Update: {
+          assigned_at?: string | null
+          code_ciphertext?: string
+          code_hash?: string
+          created_at?: string
+          created_by?: string | null
+          entitlement_id?: string | null
+          id?: string
+          product_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_license_codes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           archived_at: string | null
@@ -7546,6 +7602,7 @@ export type Database = {
           is_active: boolean
           metadata: Json
           payment_policy: string | null
+          payment_rails?: Json
           pillars: Json | null
           preorder: boolean
           price_cents: number
@@ -7594,6 +7651,7 @@ export type Database = {
           is_active?: boolean
           metadata?: Json
           payment_policy?: string | null
+          payment_rails?: Json
           pillars?: Json | null
           preorder?: boolean
           price_cents: number
@@ -7642,6 +7700,7 @@ export type Database = {
           is_active?: boolean
           metadata?: Json
           payment_policy?: string | null
+          payment_rails?: Json
           pillars?: Json | null
           preorder?: boolean
           price_cents?: number
@@ -8074,11 +8133,14 @@ export type Database = {
           duitnow_account_number: string | null
           duitnow_enabled: boolean
           duitnow_qr_image_url: string | null
+          duitnow_ready?: boolean
           hitpay_enabled: boolean
+          hitpay_ready?: boolean
           id: number
           updated_at: string
           whatsapp_enabled: boolean
           whatsapp_number: string | null
+          whatsapp_ready?: boolean
         }
         Insert: {
           domain_rules?: Json
@@ -8086,11 +8148,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
+          duitnow_ready?: boolean
           hitpay_enabled?: boolean
+          hitpay_ready?: boolean
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
+          whatsapp_ready?: boolean
         }
         Update: {
           domain_rules?: Json
@@ -8098,11 +8163,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
+          duitnow_ready?: boolean
           hitpay_enabled?: boolean
+          hitpay_ready?: boolean
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
+          whatsapp_ready?: boolean
         }
         Relationships: []
       }
@@ -11381,6 +11449,39 @@ export type Database = {
         }
         Relationships: []
       }
+      store_duitnow_qr_history: {
+        Row: {
+          activated_at: string | null
+          created_at: string
+          deactivated_at: string | null
+          id: string
+          image_path: string
+          merchant_name: string | null
+          uploaded_by: string | null
+          verify_result: Json
+        }
+        Insert: {
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          image_path: string
+          merchant_name?: string | null
+          uploaded_by?: string | null
+          verify_result?: Json
+        }
+        Update: {
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          image_path?: string
+          merchant_name?: string | null
+          uploaded_by?: string | null
+          verify_result?: Json
+        }
+        Relationships: []
+      }
       store_audit_log: {
         Row: {
           action: string
@@ -14552,6 +14653,10 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      admin_set_order_production_lock: {
+        Args: { p_actor: string; p_locked: boolean; p_order_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
       }
       admin_update_domain_rule: {
         Args: {
