@@ -257,3 +257,52 @@ Format: `T### [P?] [Lane] [Pri] Title — path`. `[P]` = can run in parallel ins
 | C10 | Bus snapshot to `SPEC_DIR/bus-snapshot/`, handoff, Phase D trigger | SHIP |
 | Spec 014 items | P1 attendance nonce → T071; XP attended_at → T071; session_chat RLS → C5 review; `apply_membership_event` guard → C5; CLS re-measure → Phase D; PR #10/#11 → close as superseded after Phase D GO | PHASE D / BACKLOG-OBSOLETE |
 | 026 T027 Mapbox, T057 WhatsApp connector | owner tokens | OWNER-GATED |
+
+
+---
+## Amendment A1 tasks (2026-10-31 17:28) — read `amendments/A1-rail-scoping-digital-qr.md` first
+Same format and rules as above. These tasks are part of Phase B. They run in the lane shown, after that lane's existing tasks unless marked BEFORE.
+A1 notes on earlier tasks (append-only, earlier text kept): T021 "digital row HitPay locked on" and T034 "digital-only cart → HitPay only" are SUPERSEDED by FR-028-101/102 — lock the four HitPay-only domains instead (T106), and resolve store rails per product (T102/T108). T036 domains become `memberships`, `boosts`, `flex_league`, `team_league` (T109). T050–T055 registry target 155 → 157 (T110).
+
+### T100 [L0] [P0] A1 evidence (read-only) — `evidence/a1-rails-evidence.md`
+- Do: Q18–Q21 (A1 §Quickstart). `rg -n "domain_rules|resolveDomainRails|getPublicPaymentMethods" src` on local WIP (main has 0 hits: matrix code is only in local WIP). Find the payment entry for each of memberships, power_up/boosts, flex league and **team league** (`rg -n "hitpay|createPayment|checkout" src/lib/*league* src/lib/*membership* src/lib/*boost* src/lib/*power*`). Record file:function for each, and whether it can reach DuitNow or WhatsApp today.
+- Proof: SOURCE + REAL_DB read-only.
+
+### T101 [L1] [P0] Migration M4 — `supabase/migrations/20261101093000_rail_scoping_and_product_rails.sql`
+- Do: A1 §M4 exactly. Domain lock, `products.payment_rails`, the power_up check, `store_duitnow_qr_history`, and the `duitnow_ready` amendment to M1. Phase C applies it.
+- Negative: `update products set payment_rails='{"hitpay":false,"whatsapp":true,"duitnow":false}' where product_kind='power_up'` must fail the check.
+
+### T102 [L1] [P0] Server rail resolver + enforcement — `src/lib/payment-rails.server.ts` (new); call sites from T100
+- Do: `resolveCheckoutRails({ domain, items })` per FR-102. Enforce it inside every create-payment path (store checkout, guest checkout, memberships, boosts, flex entry, team-league entry): the selected rail must be in the result, else `[rail_not_allowed_for_domain]` / `[no_common_payment_rail]`. Total 0 → free-claim path only.
+- Wrong: trusting a client-sent rail list; duplicating the rule in UI code.
+- Skills: payments, security-review. Expert: payments-billing engineer.
+
+### T103 [L1] [P0] Store DuitNow QR studio backend — `src/lib/hitpay-settings.functions.ts` (+ `.server.ts`)
+- Do: `uploadStoreDuitNowQr` (preview: decode via `payment-qr-verify.server.ts`, return merchant name + checks + diff_hash) → `confirmStoreDuitNowQr` (writes `hitpay_settings.duitnow_qr_image_url`, `duitnow_account_name` = decoded merchant name unless owner overrides, `duitnow_qr_verified_at`, history row) → `restoreStoreDuitNowQr(history_id)` → `removeStoreDuitNowQr`. Audit `payment.duitnow_qr_uploaded|restored|removed`.
+- Negative: non-MY or bad-checksum QR → `[duitnow_qr_invalid] <reason> — upload a clear, uncropped DuitNow QR`.
+
+### T104 [L1] [P1] Migration M5 + code delivery — `supabase/migrations/20261101094000_product_license_codes.sql`, paid-CAS fulfilment
+- Do: A1 §M5. Assign codes inside the same transaction as entitlement creation (`for update skip locked`). Out of codes → the order stays paid, entitlement `status='awaiting_code'`, admin alert. Never oversell silently.
+
+### T105 [L1] [P1] Digital types + upload allow-list — `store_create_digital_upload` / `store_attach_digital_asset` server paths
+- Do: allow-list A1 §Digital types; magic-byte sniff (`file-type` pattern or manual signatures) must match the extension; 200 MB cap kept; `metadata.digital_type` written.
+- Negative: `.exe/.apk/.js/.html/.svg` → `[file_type_not_allowed]`.
+
+### T106 [L2] [P0] Domain matrix lock + QR studio UI — `DomainMatrix.tsx`, `ManualRailsCard.tsx`
+- Do: locked cells for the four HitPay-only domains (lock icon, tooltip "HitPay only · owner rule", not clickable). QR studio: drop zone → decoded preview card (merchant name, checks ✓/✗) → "Use this QR" → live QR thumbnail + history list with Restore. Follow DESIGN_SYSTEM_LUXURY §3–§7 (emerald success pulse, reduced motion respected).
+
+### T107 [L4] [P0] Per-product rail toggles — product editor (find via `rg -n "ProductEditor|admin.store.products" src`), `updateProductPaymentRails` in `store-admin.functions.ts`
+- Do: three toggles (HitPay / WhatsApp / DuitNow QR + OCR), each showing global readiness (amber "Enabled · Not configured" if the rail is not ready). Power_up products show HitPay locked on. Price 0 → toggles hidden, with the text "Free claim". Save via the server fn (audit `store.product_payment_rails_updated`). Also add a bulk action on the products list.
+- L7 must not edit these files; send a REQUEST on the bus if needed.
+
+### T108 [L3] [P0] Storefront rail rendering + digital delivery UI — `ProductDetail.tsx`, `CartDrawer.tsx`, `Checkout.tsx`, `checkout.success.tsx`, `orders.tsx`
+- Do: PDP payment chips per product; checkout tiles = server result only; `[no_common_payment_rail]` → elegant card listing limiting items + "Split order". Delivery per type: download button (signed URL), "Open link" (after paid), code reveal with copy and blur-until-tap, photo gallery download. "In review" state for WhatsApp/DuitNow.
+
+### T109 [L3] [P0] HitPay-only domains in UI — amends T036; memberships, boosts, flex and team-league entry screens
+- Do: show only HitPay; no DuitNow/WhatsApp tiles even when globally enabled. Copy: "Secure checkout by HitPay".
+
+### T110 [L5] [P1] MCP A1 tools — `src/lib/mcp/tools/admin-set-product-payment-rails.ts`, `admin-set-store-duitnow-qr.ts`; params added to `admin-create-advanced-product.ts`
+- Do: contracts in A1 §Contracts; registry 155 → 157; parity table rows.
+
+### T111 [LZ] [P0] A1 audit — inside T099
+- Do: FR-100…107 → T100…T110 all DONE/ESCALATED with proof; negative checks above recorded.
