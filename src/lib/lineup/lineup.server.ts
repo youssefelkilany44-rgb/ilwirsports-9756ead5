@@ -384,7 +384,7 @@ export async function loadSessionLineup(
     ...base,
     enabled: true,
     spots,
-    mySpot: mine ? { teamIndex: mine.teamIndex, slot: mine.slot } : null,
+    mySpot: mine ? { teamIndex: mine.teamIndex, slot: mine.slot, userId: mine.userId } : null,
   };
 }
 

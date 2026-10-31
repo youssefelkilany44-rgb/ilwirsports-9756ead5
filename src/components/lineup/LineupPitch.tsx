@@ -339,7 +339,10 @@ export function LineupPitch({
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           {bench.map((s, i) => {
-            const isMyBenchSpot = mine?.userId === s.userId;
+            const isMyBenchSpot =
+              mine?.teamIndex === teamIndex &&
+              mine.slot === "SUB" &&
+              (!mine.userId || mine.userId === s.userId);
             const canBringOn = (isMyBenchSpot && interactiveMine) || Boolean(onHostTap);
             return (
               <div

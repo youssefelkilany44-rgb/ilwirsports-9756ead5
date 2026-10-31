@@ -33,7 +33,7 @@ export type LineupView = {
   teams: LineupTeam[];
   positionLimits: Record<string, number>;
   spots: LineupSpot[];
-  mySpot: { teamIndex: number; slot: string } | null;
+  mySpot: { teamIndex: number; slot: string; userId?: string } | null;
   canEdit: boolean;
 };
 

@@ -1714,7 +1714,7 @@ function ArenaInner({
           </button>
           <TeamSheetDrawer
             sessionId={sessionId}
-            isSpectator={!isHost}
+            isSpectator={!canControl}
             trigger={
               <button
                 type="button"

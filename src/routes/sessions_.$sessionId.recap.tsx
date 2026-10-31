@@ -480,14 +480,25 @@ function RecapPage() {
               Played in this match? Share your verified feedback or send the review link to your squad.
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
-              <Link
-                to={(s as any)?.slug ? "/session_/$slug/review" : "/sessions_/$sessionId/review"}
-                params={(s as any)?.slug ? { slug: (s as any).slug } : { sessionId }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft transition hover:scale-[1.01] active:scale-[0.98]"
-              >
-                <Star className="h-3.5 w-3.5 fill-onyx" />
-                Rate this session
-              </Link>
+              {(s as any)?.slug ? (
+                <Link
+                  to="/session/$slug/review"
+                  params={{ slug: (s as any).slug }}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft transition hover:scale-[1.01] active:scale-[0.98]"
+                >
+                  <Star className="h-3.5 w-3.5 fill-onyx" />
+                  Rate this session
+                </Link>
+              ) : (
+                <Link
+                  to="/sessions/$sessionId/review"
+                  params={{ sessionId }}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft transition hover:scale-[1.01] active:scale-[0.98]"
+                >
+                  <Star className="h-3.5 w-3.5 fill-onyx" />
+                  Rate this session
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {
