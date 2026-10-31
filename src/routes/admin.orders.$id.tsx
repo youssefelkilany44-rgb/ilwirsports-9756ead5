@@ -159,8 +159,8 @@ function OrderDetailPage() {
       transitionFn({
         data: {
           order_id: v.id,
+          to: v.status,
           from_status: v.from_status ?? (data as any)?.order?.status ?? "pending",
-          to_status: v.status,
           carrier: v.carrier,
           tracking_number: v.tracking_number,
           tracking_url: v.tracking_url,

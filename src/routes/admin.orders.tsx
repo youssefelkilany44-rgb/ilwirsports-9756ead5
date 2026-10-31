@@ -119,6 +119,8 @@ function OrdersPage() {
     }
     return false;
   });
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
 
   const userInteractedRef = useRef(false);
 
@@ -137,6 +139,7 @@ function OrdersPage() {
   const toggleMute = () => {
     setIsMuted((prev) => {
       const next = !prev;
+      isMutedRef.current = next;
       if (typeof window !== "undefined") {
         localStorage.setItem("ilwir_admin_orders_muted", String(next));
       }
@@ -150,14 +153,14 @@ function OrdersPage() {
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function playDing() {
-    if (isMuted) return;
+    if (isMutedRef.current) return;
     if (!userInteractedRef.current) return;
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       if (ctx.state === "suspended") {
-        ctx.resume();
+        void ctx.resume();
       }
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -168,6 +171,9 @@ function OrdersPage() {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        void ctx.close().catch(() => {});
+      };
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.35);
     } catch (e) {
@@ -214,7 +220,7 @@ function OrdersPage() {
                     next.delete(newRow.id);
                     return next;
                   });
-                }, 6000);
+                }, 1200);
               }
               void qc.invalidateQueries({ queryKey: ["admin-orders"] });
             },
@@ -231,7 +237,7 @@ function OrdersPage() {
       },
     );
     return cleanup;
-  }, [qc, isMuted]);
+  }, [qc]);
   const update = useServerFn(updateOrderStatus);
   const [shipFor, setShipFor] = useState<string | null>(null);
   const [courier, setCourier] = useState("");
@@ -301,9 +307,12 @@ function OrdersPage() {
           <h1 className="font-display text-3xl font-bold text-foreground">Orders</h1>
           {newOrdersCount > 0 && (
             <button
+              type="button"
               onClick={() => setNewOrdersCount(0)}
               title="Click to clear new count"
-              className="rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-black ring-2 ring-emerald-400/50 hover:bg-emerald-400 animate-pulse"
+              className={`min-h-11 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold tabular-nums text-black ring-2 ring-emerald-400/50 hover:bg-emerald-400 ${
+                prefersReducedMotion ? "" : "animate-pulse"
+              }`}
             >
               ({newOrdersCount}) new
             </button>

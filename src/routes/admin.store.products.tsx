@@ -131,6 +131,15 @@ function ProductsPage() {
   });
   const bulkUpdateRailsFn = useServerFn(bulkUpdateProductPaymentRails);
   const paymentMethods = useRealtimePaymentMethods();
+  const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
+  const whatsappReady = Boolean(
+    (paymentMethods as any).whatsappReady ??
+      (paymentMethods.whatsappEnabled && paymentMethods.whatsappNumber),
+  );
+  const duitnowReady = Boolean(
+    (paymentMethods as any).duitnowReady ??
+      (paymentMethods.duitnowEnabled && paymentMethods.duitnowQrImageUrl),
+  );
 
   const bulkRailsMutation = useMutation({
     mutationFn: () =>
@@ -749,11 +758,11 @@ function ProductsPage() {
 
             <div className="mt-4 space-y-3">
               {/* HitPay */}
-              <label className="flex items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
                 <div>
                   <span className="text-xs font-medium text-foreground block">HitPay (Cards, FPX, E-Wallets)</span>
                   <span className="text-[10px] text-muted-foreground">Digital gateway payment processing</span>
-                  {bulkRails.hitpay && !paymentMethods.hitpayEnabled && (
+                  {bulkRails.hitpay && !hitpayReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                       Enabled · Not configured
                     </span>
@@ -763,16 +772,16 @@ function ProductsPage() {
                   type="checkbox"
                   checked={bulkRails.hitpay}
                   onChange={(e) => setBulkRails({ ...bulkRails, hitpay: e.target.checked })}
-                  className="h-4 w-4 rounded border-border accent-emerald-500"
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
               </label>
 
               {/* WhatsApp */}
-              <label className="flex items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
                 <div>
                   <span className="text-xs font-medium text-foreground block">WhatsApp (Manual Order Desk)</span>
                   <span className="text-[10px] text-muted-foreground">Direct host/buyer chat negotiation</span>
-                  {bulkRails.whatsapp && (!paymentMethods.whatsappEnabled || !paymentMethods.whatsappNumber) && (
+                  {bulkRails.whatsapp && !whatsappReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                       Enabled · Not configured
                     </span>
@@ -782,16 +791,16 @@ function ProductsPage() {
                   type="checkbox"
                   checked={bulkRails.whatsapp}
                   onChange={(e) => setBulkRails({ ...bulkRails, whatsapp: e.target.checked })}
-                  className="h-4 w-4 rounded border-border accent-emerald-500"
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
               </label>
 
               {/* DuitNow */}
-              <label className="flex items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
+              <label className="flex min-h-11 items-center justify-between rounded-xl border border-border/60 bg-card/40 p-3 cursor-pointer">
                 <div>
                   <span className="text-xs font-medium text-foreground block">DuitNow QR + OCR</span>
                   <span className="text-[10px] text-muted-foreground">Direct QR transfer with receipt OCR</span>
-                  {bulkRails.duitnow && (!paymentMethods.duitnowEnabled || !paymentMethods.duitnowQrImageUrl) && (
+                  {bulkRails.duitnow && !duitnowReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
                       Enabled · Not configured
                     </span>
@@ -801,7 +810,7 @@ function ProductsPage() {
                   type="checkbox"
                   checked={bulkRails.duitnow}
                   onChange={(e) => setBulkRails({ ...bulkRails, duitnow: e.target.checked })}
-                  className="h-4 w-4 rounded border-border accent-emerald-500"
+                  className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
               </label>
             </div>
