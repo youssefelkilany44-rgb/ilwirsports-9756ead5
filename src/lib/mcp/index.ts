@@ -105,6 +105,11 @@ import storeManageMarketingTool from "./tools/store-manage-marketing";
 import adminUserContactDirectoryTool from "./tools/admin-user-contact-directory";
 import adminUserActivityTimelineTool from "./tools/admin-user-activity-timeline";
 import adminLivePulseTool from "./tools/admin-live-pulse";
+import adminCreateAdvancedProductTool from "./tools/admin-create-advanced-product";
+import adminAttachProductVideoTool from "./tools/admin-attach-product-video";
+import adminGeneratePillarCopyTool from "./tools/admin-generate-pillar-copy";
+import adminBroadcastProductLaunchTool from "./tools/admin-broadcast-product-launch";
+import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
 import adminErrorsTool from "./tools/admin-errors";
 // 2026-10-08 full control: host roster/session lifecycle + Shopify-style orders
@@ -302,6 +307,11 @@ export default defineMcp({
     adminUserContactDirectoryTool,
     adminUserActivityTimelineTool,
     adminLivePulseTool,
+    adminCreateAdvancedProductTool,
+    adminAttachProductVideoTool,
+    adminGeneratePillarCopyTool,
+    adminBroadcastProductLaunchTool,
+    adminGetStoreAnalyticsTool,
     adminRecentSignupsTool,
     adminErrorsTool,
     hostRemovePlayerTool,
