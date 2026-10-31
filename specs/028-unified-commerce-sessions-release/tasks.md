@@ -348,7 +348,8 @@ These repair checkboxes describe source/local acceptance only; SQL application a
 - [ ] R028-11 [P1] Serve the verified active DuitNow QR across checkout and league paths; close generic verification bypass and surface failed QR activation/restore/removal. Owner: pending money worker.
 - [ ] R028-12 [P1] Enforce advertised product tier restrictions through authoritative quote and claim paths or safely refuse unsupported configurations. Owner: pending.
 - [ ] R028-13 [P1] Repair product-launch audience mapping and report only channels actually queued by a supported dispatcher. Owner: pending.
-- [ ] R028-14 [P2] Repair guest digital receipt QR and account-link CTA using established guest flows. Owner: pending store worker.
+- [x] R028-14 [P2] Repair guest digital receipt QR and replace the nonexistent account-link CTA with truthful guidance to the existing receipt sign-in action. Local commit `75fbfca6e`; coordinator 3/3 focused tests passed.
 - [ ] R028-15 [P2] Correct historical payment-mode labels, double-subtracted refund analytics and unsupported deterministic product-copy claims. Owner: pending.
 - [ ] R028-16 [P1] Repair and review required p2 carry-over before integration, with compatibility, authorization and concurrency proof. Owner: pending.
 - [ ] R028-17 [P1] Complete and record seven-day candidate review, cross-spec task dispositions, migration reconciliation and remaining Phase C/D evidence. Owner: coordinator and independent reviewers.
+- [ ] R028-18 [P1] Reconcile attended-player eligibility in guest review claiming and its existing attendance/XP helper before applying the pending guest-review migration; preserve QR-backed validation and idempotent XP truth. Owner: pending.

@@ -1,6 +1,12 @@
+## 2026-11-01 MYT — Spec 028 continuation checkpoint (latest)
+
+Use `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-01.md` for the current state and exact next actions. Integration branch `codex/028-repair-integrate` includes code through `75fbfca6e`; subsequent documentation checkpoint may advance HEAD. WhatsApp consent/log migration `20261028100000` was applied once and independently read back on production, including its tracking row; do not reapply. The last Q16 check was 2, so recheck before further DDL. Money, tier, league and store work in separate dirty worktrees is not integrated. Release remains **NO-GO**: concrete P1 payment/authorization defects, migration reconciliation, required checks and Phase D evidence remain. The owner authorized SQL and main push without typed phrases; safety checks and the main push guard remain mandatory, and the owner controls Publish. Historical statements below describe earlier checkpoints only.
+
+---
+
 ## 2026-11-01 MYT — Spec 028 Phase C reopened
 
-Coordinator candidate is `codex/028-repair-integrate` at `ceb182e29` before ongoing documentation edits. Session repairs (`3df884e59`) and payment regression repairs (`ceb182e29`) are locally integrated: coordinator observed 118/118 tests, TypeScript 0 and session-core SQL 39/39. Money/QR, guest store/MCP and league carry-over workers are active in isolated worktrees. The independent review found additional payment and product blockers; see `specs/028-unified-commerce-sessions-release/evidence/phase-c/repair-state.md`. Release remains NO-GO; production SQL and main release require their exact owner gates.
+Coordinator candidate contains session repairs (`3df884e59`) and payment regression repairs (`ceb182e29`): coordinator observed 118/118 tests, TypeScript 0 and session-core SQL 39/39. Money/QR, guest store/MCP and league carry-over workers are active in isolated worktrees. The independent review found additional payment and product blockers; see `specs/028-unified-commerce-sessions-release/evidence/phase-c/repair-state.md`. The owner has removed the typed SQL/main phrase gates and authorized SQL and a push; verification, migration safety and push guards still apply. Owner controls Publish. Release remains NO-GO pending the recorded blockers.
 
 ---
 
