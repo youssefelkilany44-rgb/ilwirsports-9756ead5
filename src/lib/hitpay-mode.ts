@@ -165,8 +165,20 @@ export function resolveWebhookSalts(
 ): HitpaySaltCandidate[] {
   const order =
     mode === "live"
-      ? ["HITPAY_LIVE_SALT", "HITPAY_SALT", "HITPAY_SANDBOX_SALT"]
-      : ["HITPAY_SANDBOX_SALT", "HITPAY_SALT", "HITPAY_LIVE_SALT"];
+      ? [
+          "HITPAY_LIVE_SALT",
+          "HITPAY_LIVE_STANDBY_SALT",
+          "HITPAY_SALT",
+          "HITPAY_SANDBOX_SALT",
+          "HITPAY_SANDBOX_STANDBY_SALT",
+        ]
+      : [
+          "HITPAY_SANDBOX_SALT",
+          "HITPAY_SANDBOX_STANDBY_SALT",
+          "HITPAY_SALT",
+          "HITPAY_LIVE_SALT",
+          "HITPAY_LIVE_STANDBY_SALT",
+        ];
   return collectSalts(order, env);
 }
 
@@ -465,8 +477,20 @@ export function webhookDeliveryMode(
   mode: HitpayMode = resolveHitpayMode(),
 ): HitpayMode | "unknown" {
   saltName = saltName ? saltName.replace(/#\d+$/, "") : saltName;
-  if (saltName === "HITPAY_LIVE_SALT" || saltName === "HITPAY_LIVE_WEBHOOK_SALT") return "live";
-  if (saltName === "HITPAY_SANDBOX_SALT" || saltName === "HITPAY_SANDBOX_WEBHOOK_SALT") return "sandbox";
+  if (
+    saltName === "HITPAY_LIVE_SALT" ||
+    saltName === "HITPAY_LIVE_STANDBY_SALT" ||
+    saltName === "HITPAY_LIVE_WEBHOOK_SALT"
+  ) {
+    return "live";
+  }
+  if (
+    saltName === "HITPAY_SANDBOX_SALT" ||
+    saltName === "HITPAY_SANDBOX_STANDBY_SALT" ||
+    saltName === "HITPAY_SANDBOX_WEBHOOK_SALT"
+  ) {
+    return "sandbox";
+  }
   if (saltName === "HITPAY_SALT" || saltName === "HITPAY_WEBHOOK_SALT") return mode;
   return "unknown";
 }

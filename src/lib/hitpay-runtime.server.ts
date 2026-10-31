@@ -1,23 +1,22 @@
 /**
- * C2-05 · the ONE HitPay runtime resolver.
+ * C2-05 + Spec 028 T011 · the ONE HitPay runtime resolver.
  *
  * Every payment call site (store checkout, guest checkout, flex entry, club fees, membership billing, refunds,
  * webhook salts, webhook replay) resolves its mode and credentials here, not through scattered env reads.
  *
  * Order, per call:
  *   1. Mode:        the owner's settings row (hitpay_settings), else the HITPAY_MODE env var.
- *   2. Credentials: the Vault key AND salt for that mode, else the env pair for that mode (today's names).
+ *   2. Credentials: the Vault key AND salt (+ optional standby_salt) for that mode, else the env pair for that mode.
  *                   Never a mix: a half-entered Vault pair is ignored and the env pair is used whole.
  *
- * Fail closed. An unreadable settings row or Vault read stops the payment, because falling back to the env
- * mode could charge a customer through the wrong account. The one exception: a function that is not deployed
- * yet (PGRST202 / 42883) falls back to env, so shipping this code before the migration keeps checkout working.
- *
- * Live is never served by the shared HITPAY_API_KEY / HITPAY_SALT names (see hitpay-mode.ts).
+ * Fail closed. Live is never served by the shared HITPAY_API_KEY / HITPAY_SALT names or sandbox fallback.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   DEFAULT_PAYMENT_DOMAIN_RULES,
+  isHitpayOnlyDomain,
+  PAYMENT_DOMAINS,
+  PAYMENT_RAILS,
   type PaymentDomain,
   type PaymentDomainRules,
   type PaymentRail,
@@ -33,16 +32,19 @@ import {
   type HitpaySaltCandidate,
 } from "@/lib/hitpay-mode";
 
-/** "record" = the environment a stored row was created in (verify, cancel, refund), never the ambient one. */
 export type HitpayModeSource = "settings" | "env" | "record";
 export type HitpayCredentialSource = "vault" | "env";
 
 export interface HitpayRuntime {
   mode: HitpayMode;
+  /** Base URL for the resolved mode (`https://api.sandbox.hit-pay.com` or `https://api.hit-pay.com`). */
+  apiBase: string;
   /** The live or sandbox API key. Server-only. Never log, return to a client, or put in an error. */
   apiKey: string;
-  /** The webhook verification salt for the same mode. Server-only. */
+  /** Active webhook verification salt for the same mode. Server-only. */
   salt: string;
+  /** Active salt followed by optional standby salt for zero-downtime rotation (Spec 028 T011/T012). */
+  salts: [string, ...string[]];
   modeSource: HitpayModeSource;
   credentialSource: HitpayCredentialSource;
 }
@@ -52,7 +54,6 @@ export interface HitpayRuntimeDbError {
   code?: string;
 }
 
-/** The only database surface the resolver needs. Tests inject a fake; production uses the service-role client. */
 export interface HitpayRuntimeDb {
   rpc(name: string, args?: Record<string, unknown>): Promise<{ data: unknown; error: HitpayRuntimeDbError | null }>;
 }
@@ -60,17 +61,13 @@ export interface HitpayRuntimeDb {
 export interface ResolveHitpayRuntimeOptions {
   env?: HitpayEnv;
   db?: HitpayRuntimeDb;
-  /**
-   * Pin the mode to the environment a stored record was created in (FR-019-13). When set, the settings row and
-   * HITPAY_MODE are not read at all, so a verify or refund for a sandbox record can never reach the live host.
-   */
   mode?: HitpayMode;
 }
 
-/** Thrown before any payment request is created. The message names variables and states, never values. */
 export class HitpayNotReadyError extends Error {
+  readonly code = "hitpay_not_configured";
   constructor(message: string) {
-    super(message);
+    super(message.startsWith("[hitpay_not_configured]") ? message : `[hitpay_not_configured] ${message}`);
     this.name = "HitpayNotReadyError";
   }
 }
@@ -82,7 +79,6 @@ function isNotDeployedError(error: HitpayRuntimeDbError): boolean {
   return /could not find the function|function .* does not exist/i.test(error.message);
 }
 
-/** The production database surface: the service-role client. Used by every server call site. */
 export function supabaseRuntimeDb(): HitpayRuntimeDb {
   return {
     rpc: async (name, args) => {
@@ -110,7 +106,10 @@ async function readSettingsMode(db: HitpayRuntimeDb): Promise<HitpayMode | null>
   );
 }
 
-async function readVaultPair(db: HitpayRuntimeDb, mode: HitpayMode): Promise<{ apiKey: string; salt: string } | null> {
+async function readVaultPair(
+  db: HitpayRuntimeDb,
+  mode: HitpayMode,
+): Promise<{ apiKey: string; salt: string; standbySalt: string | null } | null> {
   const { data, error } = await db.rpc("hitpay_runtime_credentials", { p_mode: mode });
   if (error) {
     if (isNotDeployedError(error)) return null;
@@ -119,18 +118,16 @@ async function readVaultPair(db: HitpayRuntimeDb, mode: HitpayMode): Promise<{ a
     );
   }
   if (!data || typeof data !== "object") return null;
-  const row = data as { api_key?: unknown; salt?: unknown };
+  const row = data as { api_key?: unknown; salt?: unknown; standby_salt?: unknown };
   if (typeof row.api_key !== "string" || typeof row.salt !== "string") return null;
   const apiKey = row.api_key.trim();
   const salt = row.salt.trim();
   if (!apiKey || !salt) return null;
-  return { apiKey, salt };
+  const standbyRaw = typeof row.standby_salt === "string" ? row.standby_salt.trim() : "";
+  const standbySalt = standbyRaw && standbyRaw !== salt ? standbyRaw : null;
+  return { apiKey, salt, standbySalt };
 }
 
-/**
- * The current mode only: the owner's settings row, else HITPAY_MODE. Used to stamp NEW rows and to compare an
- * existing row against the current environment. It reads no credentials, so a missing key cannot stop a stamp.
- */
 export async function resolveHitpayCurrentMode(
   options: Pick<ResolveHitpayRuntimeOptions, "env" | "db"> = {},
 ): Promise<{ mode: HitpayMode; modeSource: HitpayModeSource }> {
@@ -143,10 +140,6 @@ export async function resolveHitpayCurrentMode(
   };
 }
 
-/**
- * Resolve the mode and credentials for one HitPay call. Reads the database on every call on purpose: a mode
- * switch by the owner must take effect on the next payment, not after a cache expires.
- */
 export async function resolveHitpayRuntime(options: ResolveHitpayRuntimeOptions = {}): Promise<HitpayRuntime> {
   const env = options.env ?? (process.env as HitpayEnv);
   const db = options.db ?? supabaseRuntimeDb();
@@ -160,9 +153,19 @@ export async function resolveHitpayRuntime(options: ResolveHitpayRuntimeOptions 
     ({ mode, modeSource } = await resolveHitpayCurrentMode({ env, db }));
   }
 
+  const apiBase = hitpayApiBase(mode);
   const vault = await readVaultPair(db, mode);
   if (vault) {
-    return { mode, apiKey: vault.apiKey, salt: vault.salt, modeSource, credentialSource: "vault" };
+    const salts: [string, ...string[]] = vault.standbySalt ? [vault.salt, vault.standbySalt] : [vault.salt];
+    return {
+      mode,
+      apiBase,
+      apiKey: vault.apiKey,
+      salt: vault.salt,
+      salts,
+      modeSource,
+      credentialSource: "vault",
+    };
   }
 
   const fromEnv = resolveHitpayCredentials(mode, env);
@@ -172,19 +175,34 @@ export async function resolveHitpayRuntime(options: ResolveHitpayRuntimeOptions 
         `Checkout stopped before creating a payment request. Add the ${mode} key and salt in admin payments.`,
     );
   }
-  return { mode, apiKey: fromEnv.apiKey, salt: fromEnv.salt, modeSource, credentialSource: "env" };
+  const standbyEnvName = mode === "live" ? "HITPAY_LIVE_STANDBY_SALT" : "HITPAY_SANDBOX_STANDBY_SALT";
+  const standbyEnv = (env[standbyEnvName] ?? "").trim();
+  const salts: [string, ...string[]] =
+    standbyEnv && standbyEnv !== fromEnv.salt ? [fromEnv.salt, standbyEnv] : [fromEnv.salt];
+
+  return {
+    mode,
+    apiBase,
+    apiKey: fromEnv.apiKey,
+    salt: fromEnv.salt,
+    salts,
+    modeSource,
+    credentialSource: "env",
+  };
 }
 
-/**
- * Vault salt for one mode, as a candidate named like its env twin (HITPAY_<MODE>_SALT). The name is a logical
- * label used by webhookDeliveryMode(); it never carries the value.
- */
-async function readVaultSaltCandidate(db: HitpayRuntimeDb, mode: HitpayMode): Promise<HitpaySaltCandidate | null> {
+async function readVaultSaltCandidates(db: HitpayRuntimeDb, mode: HitpayMode): Promise<HitpaySaltCandidate[]> {
   const pair = await readVaultPair(db, mode);
-  return pair ? { name: mode === "live" ? "HITPAY_LIVE_SALT" : "HITPAY_SANDBOX_SALT", value: pair.salt } : null;
+  if (!pair) return [];
+  const activeName = mode === "live" ? "HITPAY_LIVE_SALT" : "HITPAY_SANDBOX_SALT";
+  const standbyName = mode === "live" ? "HITPAY_LIVE_STANDBY_SALT" : "HITPAY_SANDBOX_STANDBY_SALT";
+  const out: HitpaySaltCandidate[] = [{ name: activeName, value: pair.salt }];
+  if (pair.standbySalt) {
+    out.push({ name: standbyName, value: pair.standbySalt });
+  }
+  return out;
 }
 
-/** Two entries holding the same secret are one candidate. The first occurrence keeps its name. */
 function dedupeSaltCandidates(list: HitpaySaltCandidate[]): HitpaySaltCandidate[] {
   const byValue = new Map<string, HitpaySaltCandidate>();
   for (const candidate of list) {
@@ -193,27 +211,21 @@ function dedupeSaltCandidates(list: HitpaySaltCandidate[]): HitpaySaltCandidate[
   return [...byValue.values()];
 }
 
-/**
- * Salts for a delivery signed with the API-key salt. Order: the current mode's Vault salt, then the env salts in
- * hitpay-mode's order, then the other mode's Vault salt. The other mode is kept on purpose, so a delivery for an
- * order created before a cutover still verifies. Whether the ORDER may move is enforced separately.
- */
 async function apiKeySaltCandidates(
   env: HitpayEnv,
   db: HitpayRuntimeDb,
   mode: HitpayMode,
 ): Promise<HitpaySaltCandidate[]> {
   const other: HitpayMode = mode === "live" ? "sandbox" : "live";
-  const vaultCurrent = await readVaultSaltCandidate(db, mode);
-  const vaultOther = await readVaultSaltCandidate(db, other);
+  const vaultCurrent = await readVaultSaltCandidates(db, mode);
+  const vaultOther = await readVaultSaltCandidates(db, other);
   return dedupeSaltCandidates([
-    ...(vaultCurrent ? [vaultCurrent] : []),
+    ...vaultCurrent,
     ...resolveWebhookSalts(mode, env),
-    ...(vaultOther ? [vaultOther] : []),
+    ...vaultOther,
   ]);
 }
 
-/** Every salt a dashboard-signed API-key delivery may legitimately carry (C2-05). */
 export async function resolveWebhookSaltCandidates(
   options: Pick<ResolveHitpayRuntimeOptions, "env" | "db"> = {},
 ): Promise<HitpaySaltCandidate[]> {
@@ -223,10 +235,6 @@ export async function resolveWebhookSaltCandidates(
   return apiKeySaltCandidates(env, db, mode);
 }
 
-/**
- * Salts for header-signed event deliveries: the per-endpoint webhook salts first (hitpay-mode's order), then the
- * API-key salts including Vault. Same order and fail-closed behaviour as the API-key list.
- */
 export async function resolveEventWebhookSaltCandidates(
   options: Pick<ResolveHitpayRuntimeOptions, "env" | "db"> = {},
 ): Promise<HitpaySaltCandidate[]> {
@@ -242,45 +250,76 @@ export type HitpayLiveProbeResult = { ok: true } | { ok: false; reason: string }
 
 const HITPAY_PROBE_TIMEOUT_MS = 8_000;
 
-/**
- * Connectivity check for the LIVE host, run by the server before the owner's switch to live is recorded.
- * Key-only: the key travels in a header, never in the URL, and no response body is returned to the caller.
- * The exact probe endpoint is UNVERIFIED against a live key until the owner's first real switch.
- */
 export interface PaymentRailRuntime {
   hitpayEnabled: boolean;
   whatsappEnabled: boolean;
   duitnowEnabled: boolean;
+  hitpayReady: boolean;
+  whatsappReady: boolean;
+  duitnowReady: boolean;
   domainRules: PaymentDomainRules;
 }
 
 function parseDomainRules(raw: unknown): PaymentDomainRules {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const out = {} as PaymentDomainRules;
-  for (const domain of ["store", "memberships", "flex_league"] as const) {
+  for (const domain of PAYMENT_DOMAINS) {
+    if (isHitpayOnlyDomain(domain)) {
+      out[domain] = { hitpay: true, whatsapp: false, duitnow: false };
+      continue;
+    }
     const row = source[domain];
+    const defaults = DEFAULT_PAYMENT_DOMAIN_RULES[domain];
     const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
     out[domain] = {
-      hitpay: rails.hitpay !== false,
-      whatsapp: rails.whatsapp === true,
-      duitnow: rails.duitnow !== false,
+      hitpay: typeof rails.hitpay === "boolean" ? rails.hitpay : defaults.hitpay,
+      whatsapp: typeof rails.whatsapp === "boolean" ? rails.whatsapp : defaults.whatsapp,
+      duitnow: typeof rails.duitnow === "boolean" ? rails.duitnow : defaults.duitnow,
     };
   }
   return out;
 }
 
-/** Read-only rail state for checkout. The settings row is the authority; a missing row falls back to defaults. */
+function computeWhatsAppReady(enabled: boolean, rawNumber: unknown): boolean {
+  if (!enabled || typeof rawNumber !== "string") return false;
+  const digits = rawNumber.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 15;
+}
+
+function computeDuitNowReady(
+  enabled: boolean,
+  qrImageUrl: unknown,
+  qrVerifiedAt: unknown,
+  accountName: unknown,
+  accountNumber: unknown,
+  hasVerifiedCol: boolean,
+): boolean {
+  if (!enabled) return false;
+  if (typeof qrImageUrl !== "string" || qrImageUrl.trim().length === 0) return false;
+  if (typeof accountName !== "string" || accountName.trim().length === 0) return false;
+  if (hasVerifiedCol) {
+    return typeof qrVerifiedAt === "string" && qrVerifiedAt.trim().length > 0;
+  }
+  return typeof accountNumber === "string" && accountNumber.trim().length > 0;
+}
+
 export async function resolvePaymentRailSettings(
-  options: Pick<ResolveHitpayRuntimeOptions, "db"> = {},
+  options: Pick<ResolveHitpayRuntimeOptions, "db" | "env"> = {},
 ): Promise<PaymentRailRuntime> {
   const db = options.db ?? supabaseRuntimeDb();
+  const env = options.env ?? (process.env as HitpayEnv);
   const { data, error } = await db.rpc("hitpay_admin_settings_view");
   if (error) {
     if (isNotDeployedError(error)) {
+      const mode = resolveHitpayMode(env.HITPAY_MODE);
+      const envCreds = resolveHitpayCredentials(mode, env);
       return {
         hitpayEnabled: true,
         whatsappEnabled: false,
         duitnowEnabled: false,
+        hitpayReady: envCreds.ok,
+        whatsappReady: false,
+        duitnowReady: false,
         domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
       };
     }
@@ -289,10 +328,35 @@ export async function resolvePaymentRailSettings(
     );
   }
   const row = (data ?? {}) as Record<string, unknown>;
+  const hitpayEnabled = row.hitpay_enabled !== false;
+  const whatsappEnabled = row.whatsapp_enabled === true;
+  const duitnowEnabled = row.duitnow_enabled !== false;
+  const mode: HitpayMode = row.mode === "live" ? "live" : "sandbox";
+  const slots = row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
+  const hasLiveVault = Boolean(slots.live_api_key && slots.live_salt);
+  const hasSandboxVault = Boolean(slots.sandbox_api_key && slots.sandbox_salt);
+  const envCreds = resolveHitpayCredentials(mode, env);
+  const hitpayReady =
+    hitpayEnabled && (mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok);
+
+  const hasVerifiedCol = "duitnow_qr_verified_at" in row;
+  const duitnowReady = computeDuitNowReady(
+    duitnowEnabled,
+    row.duitnow_qr_image_url,
+    row.duitnow_qr_verified_at,
+    row.duitnow_account_name,
+    row.duitnow_account_number,
+    hasVerifiedCol,
+  );
+  const whatsappReady = computeWhatsAppReady(whatsappEnabled, row.whatsapp_number);
+
   return {
-    hitpayEnabled: row.hitpay_enabled !== false,
-    whatsappEnabled: row.whatsapp_enabled === true,
-    duitnowEnabled: row.duitnow_enabled !== false,
+    hitpayEnabled,
+    whatsappEnabled,
+    duitnowEnabled,
+    hitpayReady,
+    whatsappReady,
+    duitnowReady,
     domainRules: parseDomainRules(row.domain_rules),
   };
 }
@@ -302,8 +366,26 @@ export function railEnabled(
   domain: PaymentDomain,
   rail: PaymentRail,
 ): boolean {
-  const global = rail === "hitpay" ? settings.hitpayEnabled : rail === "whatsapp" ? settings.whatsappEnabled : settings.duitnowEnabled;
-  return global && settings.domainRules[domain]?.[rail] === true;
+  if (isHitpayOnlyDomain(domain) && rail !== "hitpay") return false;
+  const ready =
+    rail === "hitpay"
+      ? settings.hitpayReady
+      : rail === "whatsapp"
+        ? settings.whatsappReady
+        : settings.duitnowReady;
+  if (isHitpayOnlyDomain(domain)) return ready;
+  return ready && settings.domainRules[domain]?.[rail] === true;
+}
+
+/**
+ * Resolve the effective ready payment rails for a domain from the projection/settings row (Spec 028 T011).
+ */
+export async function resolveDomainRails(
+  domain: PaymentDomain,
+  options: Pick<ResolveHitpayRuntimeOptions, "db" | "env"> = {},
+): Promise<PaymentRail[]> {
+  const settings = await resolvePaymentRailSettings(options);
+  return PAYMENT_RAILS.filter((rail) => railEnabled(settings, domain, rail));
 }
 
 export async function probeHitpayLiveKey(

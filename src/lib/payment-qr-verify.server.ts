@@ -165,6 +165,35 @@ export async function verifyAndStorePaymentQr(args: {
   return { ok: true, signedUrl: signed.signedUrl, storagePath: path, decodedBy, parsed, label: labelFor(parsed) };
 }
 
+export async function verifyPaymentQrBytes(
+  bytes: Uint8Array,
+): Promise<
+  | { ok: true; raw: string; parsed: Extract<ParsedPaymentQr, { ok: true }>; label: string }
+  | PaymentQrFailure
+> {
+  if (!isPng(bytes)) {
+    return {
+      ok: false,
+      code: "qr_unreadable",
+      reason: "We can only verify a QR from a PNG screenshot. Send a PNG screenshot of just your DuitNow QR.",
+    };
+  }
+  let raw: string | null = null;
+  try {
+    raw = await decodePngQr(bytes);
+  } catch (err) {
+    console.warn("[payment-qr-verify] PNG decode failed", (err as Error).message);
+    raw = null;
+  }
+  const rejected = rejectVisionOnly("jsqr", raw);
+  if (rejected || !raw) {
+    return rejected ?? { ok: false, code: "qr_not_found", reason: "No readable QR code was found in that image." };
+  }
+  const parsed = parsePaymentQrPayload(raw);
+  if (!parsed.ok) return { ok: false, code: parsed.code, reason: parsed.reason };
+  return { ok: true, raw, parsed, label: labelFor(parsed) };
+}
+
 
 /**
  * MCP entry: verify + store under the caller's own folder and audit. The
