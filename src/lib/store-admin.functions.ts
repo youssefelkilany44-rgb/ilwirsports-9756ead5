@@ -678,7 +678,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
   .inputValidator((d: any) =>
     z
       .object({
-        days: z.number().int().min(1).max(180).default(30),
+        range: z.enum(["24h", "7d", "30d", "all"]).optional(),
+        days: z.number().int().min(1).max(365).optional(),
         version_id: z.string().uuid().nullable().optional(),
         mode: z.enum(["live", "preview"]).nullable().optional(),
       })
@@ -687,11 +688,50 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const since = new Date(Date.now() - data.days * 86400_000).toISOString();
+
+    const range =
+      data.range ??
+      (data.days === 1
+        ? "24h"
+        : data.days === 7
+          ? "7d"
+          : data.days && data.days > 90
+            ? "all"
+            : "30d");
+    const effectiveDays =
+      data.days ?? (range === "24h" ? 1 : range === "7d" ? 7 : range === "all" ? 90 : 30);
+
+    const now = new Date();
+    const currentUntil = now;
+    let currentSince: Date;
+    let prevSince: Date | null = null;
+    let prevUntil: Date | null = null;
+
+    if (range === "24h") {
+      currentSince = new Date(now.getTime() - 24 * 3600_000);
+      prevSince = new Date(now.getTime() - 48 * 3600_000);
+      prevUntil = currentSince;
+    } else if (range === "7d") {
+      currentSince = new Date(now.getTime() - 7 * 86400_000);
+      prevSince = new Date(now.getTime() - 14 * 86400_000);
+      prevUntil = currentSince;
+    } else if (range === "30d") {
+      currentSince = new Date(now.getTime() - 30 * 86400_000);
+      prevSince = new Date(now.getTime() - 60 * 86400_000);
+      prevUntil = currentSince;
+    } else if (range === "all") {
+      currentSince = new Date(0);
+      prevSince = null;
+      prevUntil = null;
+    } else {
+      currentSince = new Date(now.getTime() - effectiveDays * 86400_000);
+      prevSince = new Date(now.getTime() - 2 * effectiveDays * 86400_000);
+      prevUntil = currentSince;
+    }
+
+    const querySince = prevSince ? prevSince.toISOString() : currentSince.toISOString();
 
     // Funnel events tracked client-side via analytics_events
-    // Expected event names: store_view, product_view, cart_add, checkout_start,
-    // payment_success, payment_failure (props: { mode: 'live'|'preview', version_id?: string })
     const eventNames = [
       "store_view",
       "product_view",
@@ -701,13 +741,17 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       "payment_failure",
     ];
 
-    const q = supabaseAdmin
+    let q = supabaseAdmin
       .from("analytics_events")
       .select("name, props, created_at")
-      .in("name", eventNames)
-      .gte("created_at", since);
-    const { data: events, error } = await q.limit(10000);
-    if (error) throw new Error(error.message);
+      .in("name", eventNames);
+    if (range !== "all") {
+      q = q.gte("created_at", querySince);
+    }
+    const { data: rawEvents, error: eventsError } = await q.limit(10000);
+    if (eventsError) throw new Error(eventsError.message);
+
+    const events = (rawEvents ?? []).filter((e: any) => new Date(e.created_at) >= currentSince);
 
     const buckets: Record<string, { live: number; preview: number }> = {};
     for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
@@ -729,11 +773,12 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
 
     // Directional (client-side) events from analytics_events — views + cart_add only.
-    // Money-path counts are overwritten below from store_events (server-decisive).
     for (const ev of events ?? []) {
       const props: any = ev.props ?? {};
       const mode: "live" | "preview" = props.mode === "preview" ? "preview" : "live";
-      buckets[ev.name][mode] += 1;
+      if (buckets[ev.name]) {
+        buckets[ev.name][mode] += 1;
+      }
       if (props.version_id) {
         const row = ensureVF(props.version_id as string);
         if (ev.name in row[mode]) {
@@ -743,13 +788,18 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     }
 
     // Decisive money-path from store_events (server-emitted, deduped).
-    const { data: moneyEvents, error: moneyEventsError } = await supabaseAdmin
+    let moneyQ = supabaseAdmin
       .from("store_events")
       .select("event, mode, version_id, user_id, amount_cents, created_at")
-      .in("event", ["checkout_start", "payment_success", "payment_failure"])
-      .gte("created_at", since)
-      .limit(20000);
+      .in("event", ["checkout_start", "payment_success", "payment_failure"]);
+    if (range !== "all") {
+      moneyQ = moneyQ.gte("created_at", querySince);
+    }
+    const { data: rawMoneyEvents, error: moneyEventsError } = await moneyQ.limit(20000);
     throwIfStoreReadFailed({ error: moneyEventsError }, "Store money-events read failed");
+
+    const moneyEvents = (rawMoneyEvents ?? []).filter((e: any) => new Date(e.created_at) >= currentSince);
+
     for (const n of ["checkout_start", "payment_success", "payment_failure"]) {
       buckets[n] = { live: 0, preview: 0 };
     }
@@ -768,7 +818,9 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     };
     for (const ev of moneyEvents ?? []) {
       const mode: "live" | "preview" = (ev as any).mode === "preview" ? "preview" : "live";
-      buckets[(ev as any).event as string][mode] += 1;
+      if (buckets[(ev as any).event as string]) {
+        buckets[(ev as any).event as string][mode] += 1;
+      }
       const vid = (ev as any).version_id as string | null;
       if (vid) {
         const row = ensureVF(vid);
@@ -785,73 +837,136 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       }
     }
 
-    // Live order outcomes
-    const [liveOrders, previewOrders, liveVersions] = await Promise.all([
-      supabaseAdmin
-        .from("orders")
-        .select("id, status, total_cents, created_at, payment_mode")
-        .gte("created_at", since)
-        // SF09: sandbox orders are never merchant sales. Unknown (pre-column)
-        // rows stay visible rather than silently disappearing.
-        .or("payment_mode.is.null,payment_mode.neq.sandbox")
-        .limit(5000),
-      supabaseAdmin
-        .from("preview_orders")
-        .select("status, total_cents, payment_outcome, created_at")
-        .gte("created_at", since)
-        .limit(5000),
+    // Live and preview orders
+    let liveOrdersQuery = supabaseAdmin
+      .from("orders")
+      .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
+      .or("payment_mode.is.null,payment_mode.neq.sandbox");
+    if (prevSince) {
+      liveOrdersQuery = liveOrdersQuery.gte("created_at", prevSince.toISOString());
+    } else if (range !== "all") {
+      liveOrdersQuery = liveOrdersQuery.gte("created_at", currentSince.toISOString());
+    }
+
+    let previewOrdersQuery = supabaseAdmin
+      .from("preview_orders")
+      .select("status, total_cents, payment_outcome, created_at");
+    if (range !== "all") {
+      previewOrdersQuery = previewOrdersQuery.gte("created_at", currentSince.toISOString());
+    }
+
+    const [allLiveOrdersRes, previewOrdersRes, liveVersionsRes] = await Promise.all([
+      liveOrdersQuery.limit(10000),
+      previewOrdersQuery.limit(5000),
       supabaseAdmin
         .from("store_versions")
         .select("id, label, created_at")
         .order("created_at", { ascending: false })
         .limit(20),
     ]);
-    throwIfStoreReadFailed(liveOrders, "Store live-orders read failed");
-    throwIfStoreReadFailed(previewOrders, "Store preview-orders read failed");
-    throwIfStoreReadFailed(liveVersions, "Store versions read failed");
+    throwIfStoreReadFailed(allLiveOrdersRes, "Store live-orders read failed");
+    throwIfStoreReadFailed(previewOrdersRes, "Store preview-orders read failed");
+    throwIfStoreReadFailed(liveVersionsRes, "Store versions read failed");
+
+    const allLiveOrders = (allLiveOrdersRes.data ?? []) as any[];
+    const currentOrders = allLiveOrders.filter((o: any) => new Date(o.created_at) >= currentSince);
+    const prevOrders =
+      prevSince && prevUntil
+        ? allLiveOrders.filter(
+            (o: any) =>
+              new Date(o.created_at) >= prevSince && new Date(o.created_at) < prevUntil,
+          )
+        : [];
+
+    const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
+    const isQualified = (o: any) => QUALIFIED_STATUSES.has(o.status) && o.payment_mode !== "free";
+    const isRefunded = (o: any) => o.status === "refunded";
+
+    const currentRevenueOrders = currentOrders.filter(isQualified);
+    const prevRevenueOrders = prevOrders.filter(isQualified);
+
+    const currentGmv = currentRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+    const prevGmv = prevRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+
+    const currentRefundCents = currentOrders
+      .filter(isRefunded)
+      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+    const prevRefundCents = prevOrders
+      .filter(isRefunded)
+      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+
+    const currentNetGmv = Math.max(0, currentGmv - currentRefundCents);
+    const prevNetGmv = Math.max(0, prevGmv - prevRefundCents);
+
+    const currentAov = currentRevenueOrders.length
+      ? Math.round(currentGmv / currentRevenueOrders.length)
+      : 0;
+    const prevAov = prevRevenueOrders.length
+      ? Math.round(prevGmv / prevRevenueOrders.length)
+      : 0;
 
     const live = {
-      orders: liveOrders.data?.length ?? 0,
-      paid: (liveOrders.data ?? []).filter((o: any) => o.status === "paid").length,
-      // T032: a free claim (`payment_mode='free'`) is a real order but not
-      // revenue — it stays in `orders`/`paid`, never in `revenue_cents`.
-      revenue_cents: (liveOrders.data ?? [])
-        .filter((o: any) => o.status === "paid" && o.payment_mode !== "free")
-        .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
+      orders: currentOrders.length,
+      paid: currentRevenueOrders.length,
+      revenue_cents: currentGmv,
+      net_revenue_cents: currentNetGmv,
+      refund_cents: currentRefundCents,
     };
+
+    const previewOrders = (previewOrdersRes.data ?? []) as any[];
     const preview = {
-      orders: previewOrders.data?.length ?? 0,
-      paid: (previewOrders.data ?? []).filter((o: any) => o.status === "paid").length,
-      failed: (previewOrders.data ?? []).filter((o: any) => o.status === "failed").length,
-      revenue_cents: (previewOrders.data ?? [])
+      orders: previewOrders.length,
+      paid: previewOrders.filter((o: any) => o.status === "paid").length,
+      failed: previewOrders.filter((o: any) => o.status === "failed").length,
+      revenue_cents: previewOrders
         .filter((o: any) => o.status === "paid")
         .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
     };
 
-    const revenueOrders = (liveOrders.data ?? []).filter(
-      (o: any) => o.status === "paid" && o.payment_mode !== "free",
-    );
-    const paidOrderIds = revenueOrders.map((o: any) => o.id).filter(Boolean);
+    const currentPaidOrderIds = currentRevenueOrders.map((o: any) => o.id).filter(Boolean);
+    const prevPaidOrderIds = prevRevenueOrders.map((o: any) => o.id).filter(Boolean);
+    const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
+
     const [paidItems, lowStock] = await Promise.all([
-      paidOrderIds.length
+      allPaidOrderIds.length
         ? supabaseAdmin
             .from("order_items")
             .select("order_id, product_title, quantity, unit_price_cents")
-            .in("order_id", paidOrderIds)
+            .in("order_id", allPaidOrderIds.slice(0, 5000))
             .limit(20000)
         : Promise.resolve({ data: [], error: null } as any),
       supabaseAdmin
         .from("product_variants")
         .select("sku, stock, products(title)")
-        .lte("stock", 5)
+        .lte("stock", 3)
         .order("stock", { ascending: true })
-        .limit(10),
+        .limit(20),
     ]);
     throwIfStoreReadFailed(paidItems, "Store paid-items read failed");
     throwIfStoreReadFailed(lowStock, "Store low-stock read failed");
-    const unitsSold = (paidItems.data ?? []).reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+
+    const currentOrderIdsSet = new Set(currentPaidOrderIds);
+    const prevOrderIdsSet = new Set(prevPaidOrderIds);
+
+    const currentItems = (paidItems.data ?? []).filter((it: any) =>
+      currentOrderIdsSet.has(it.order_id),
+    );
+    const prevItems = (paidItems.data ?? []).filter((it: any) =>
+      prevOrderIdsSet.has(it.order_id),
+    );
+
+    const currentUnitsSold = currentItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+    const prevUnitsSold = prevItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+
+    const currentUpt = currentRevenueOrders.length
+      ? Math.round((currentUnitsSold / currentRevenueOrders.length) * 10) / 10
+      : 0;
+    const prevUpt = prevRevenueOrders.length
+      ? Math.round((prevUnitsSold / prevRevenueOrders.length) * 10) / 10
+      : 0;
+
     const productTotals = new Map<string, { units: number; revenue_cents: number }>();
-    for (const it of paidItems.data ?? []) {
+    for (const it of currentItems) {
       const key = String((it as any).product_title ?? "Item");
       const row = productTotals.get(key) ?? { units: 0, revenue_cents: 0 };
       row.units += (it as any).quantity ?? 0;
@@ -861,25 +976,100 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const topProducts = [...productTotals.entries()]
       .map(([title, v]) => ({ title, ...v }))
       .sort((a, b) => b.revenue_cents - a.revenue_cents)
-      .slice(0, 5);
+      .slice(0, 10);
+
+    // Sparkline buckets (14 to 30 intervals)
+    const sparklineBucketsCount = range === "24h" ? 24 : range === "7d" ? 14 : 30;
+    const startTime =
+      range === "all"
+        ? currentOrders.length
+          ? Math.min(...currentOrders.map((o: any) => new Date(o.created_at).getTime()))
+          : now.getTime() - 30 * 86400_000
+        : currentSince.getTime();
+    const duration = Math.max(1, now.getTime() - startTime);
+    const bucketSize = duration / sparklineBucketsCount;
+
+    const sparkline: number[] = new Array(sparklineBucketsCount).fill(0);
+    for (const order of currentRevenueOrders) {
+      const orderTime = new Date(order.created_at).getTime();
+      const idx = Math.min(
+        sparklineBucketsCount - 1,
+        Math.max(0, Math.floor((orderTime - startTime) / bucketSize)),
+      );
+      sparkline[idx] += order.total_cents ?? 0;
+    }
+
+    // Guest -> Registered conversion
+    const guestOrders = currentOrders.filter((o: any) => !o.user_id && o.guest_email);
+    const uniqueGuestEmails = new Set(
+      guestOrders
+        .map((o: any) => (o.guest_email as string)?.trim().toLowerCase())
+        .filter(Boolean),
+    );
+    let registeredGuestCount = 0;
+    if (uniqueGuestEmails.size > 0) {
+      try {
+        const { data: userList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+        const registeredEmails = new Set(
+          (userList?.users ?? []).map((u) => (u.email ?? "").trim().toLowerCase()).filter(Boolean),
+        );
+        for (const em of uniqueGuestEmails) {
+          if (registeredEmails.has(em)) {
+            registeredGuestCount++;
+          }
+        }
+      } catch {
+        // Fail-safe if auth.admin.listUsers is restricted
+      }
+    }
+    const guestConversionPct =
+      uniqueGuestEmails.size > 0
+        ? Math.round((registeredGuestCount / uniqueGuestEmails.size) * 1000) / 10
+        : 0;
+
+    function calcDeltaPct(curr: number, prev: number | null): number | null {
+      if (prev === null) return null;
+      if (prev === 0) return curr > 0 ? 100 : 0;
+      return Math.round(((curr - prev) / prev) * 1000) / 10;
+    }
+
+    const deltas = {
+      gmv_pct: calcDeltaPct(currentGmv, prevSince ? prevGmv : null),
+      net_gmv_pct: calcDeltaPct(currentNetGmv, prevSince ? prevNetGmv : null),
+      orders_pct: calcDeltaPct(currentRevenueOrders.length, prevSince ? prevRevenueOrders.length : null),
+      aov_pct: calcDeltaPct(currentAov, prevSince ? prevAov : null),
+      upt_pct: calcDeltaPct(currentUpt, prevSince ? prevUpt : null),
+    };
+
     const metrics = {
-      aov_cents: revenueOrders.length ? Math.round(live.revenue_cents / revenueOrders.length) : 0,
-      units_per_transaction: revenueOrders.length ? Math.round((unitsSold / revenueOrders.length) * 10) / 10 : 0,
-      paid_revenue_orders: revenueOrders.length,
-      units_sold: unitsSold,
+      gmv_cents: currentGmv,
+      net_gmv_cents: currentNetGmv,
+      refund_cents: currentRefundCents,
+      aov_cents: currentAov,
+      units_per_transaction: currentUpt,
+      paid_revenue_orders: currentRevenueOrders.length,
+      units_sold: currentUnitsSold,
       top_products: topProducts,
       low_stock: (lowStock.data ?? []) as any[],
+      deltas,
+      sparkline,
+      guest_registered: {
+        total_guest_emails: uniqueGuestEmails.size,
+        registered_count: registeredGuestCount,
+        conversion_pct: guestConversionPct,
+      },
     };
 
     // Annotate version funnel with labels
-    for (const v of liveVersions.data ?? []) {
+    for (const v of liveVersionsRes.data ?? []) {
       if (versionFunnel[v.id]) versionFunnel[v.id].label = v.label;
     }
 
     const conv = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
 
     return {
-      days: data.days,
+      range,
+      days: effectiveDays,
       events: buckets,
       funnel: {
         live: {
@@ -926,7 +1116,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
           };
         })
         .sort((a, b) => b.payment_success - a.payment_success),
-      versions: liveVersions.data ?? [],
+      versions: liveVersionsRes.data ?? [],
       guest_vs_authed: {
         ...gva,
         guest_conversion_pct: conv(gva.guest.payment_success, gva.guest.checkout_start),
@@ -1521,9 +1711,9 @@ export const transitionOrder = createServerFn({ method: "POST" })
     // SQL CAS: WHERE id = data.order_id AND status = data.from_status
     const { data: updatedOrder, error } = await supabaseAdmin
       .from("orders")
-      .update(updatePayload)
+      .update(updatePayload as any)
       .eq("id", data.order_id)
-      .eq("status", from)
+      .eq("status", from as any)
       .select()
       .maybeSingle();
 
@@ -1640,12 +1830,12 @@ export const transitionOrder = createServerFn({ method: "POST" })
       try {
         let recipientEmail = guestEmail;
         if (!recipientEmail && targetUserId) {
-          const { data: prof } = await supabaseAdmin
-            .from("profiles")
-            .select("email")
-            .eq("id", targetUserId)
-            .maybeSingle();
-          recipientEmail = prof?.email || null;
+          try {
+            const { data: u } = await supabaseAdmin.auth.admin.getUserById(targetUserId);
+            recipientEmail = u?.user?.email || null;
+          } catch {
+            recipientEmail = null;
+          }
         }
 
         if (recipientEmail) {
@@ -1671,5 +1861,153 @@ export const transitionOrder = createServerFn({ method: "POST" })
     return {
       ok: true,
       order: updatedOrder,
+    };
+  });
+
+// ============ T107 PER-PRODUCT PAYMENT RAILS ============
+
+export const updateProductPaymentRails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        product_id: z.string().uuid(),
+        payment_rails: z.object({
+          hitpay: z.boolean(),
+          whatsapp: z.boolean(),
+          duitnow: z.boolean(),
+        }),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const { data: prod, error: prodErr } = await supabaseAdmin
+      .from("products")
+      .select("id, title, product_kind, price_cents, is_active, payment_rails")
+      .eq("id", data.product_id)
+      .maybeSingle();
+
+    if (prodErr || !prod) {
+      throw new Error(`Product not found: ${data.product_id}`);
+    }
+
+    let rails = { ...data.payment_rails };
+    if (prod.product_kind === "power_up") {
+      rails = { hitpay: true, whatsapp: false, duitnow: false };
+    }
+
+    const priceCents = prod.price_cents ?? 0;
+    if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
+      throw new Error(
+        "[product_needs_a_rail] At least one payment rail must be enabled for active paid products",
+      );
+    }
+
+    const { error: updateErr } = await supabaseAdmin
+      .from("products")
+      .update({ payment_rails: rails as any })
+      .eq("id", data.product_id);
+
+    if (updateErr) {
+      throw new Error(`Failed to update product payment rails: ${updateErr.message}`);
+    }
+
+    try {
+      await supabaseAdmin.from("store_audit_log").insert({
+        action: "store.product_payment_rails_updated",
+        actor: userId,
+        entity: "product",
+        entity_id: data.product_id,
+        before: prod.payment_rails as any,
+        after: rails as any,
+      });
+    } catch (auditErr) {
+      console.warn("[updateProductPaymentRails.audit] failed", auditErr);
+    }
+
+    return { ok: true, product_id: data.product_id, payment_rails: rails };
+  });
+
+export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        product_ids: z.array(z.string().uuid()).min(1),
+        payment_rails: z.object({
+          hitpay: z.boolean(),
+          whatsapp: z.boolean(),
+          duitnow: z.boolean(),
+        }),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const results: { product_id: string; ok: boolean; error?: string }[] = [];
+
+    for (const pid of data.product_ids) {
+      try {
+        const { data: prod } = await supabaseAdmin
+          .from("products")
+          .select("id, product_kind, price_cents, is_active, payment_rails")
+          .eq("id", pid)
+          .maybeSingle();
+
+        if (!prod) {
+          results.push({ product_id: pid, ok: false, error: "not_found" });
+          continue;
+        }
+
+        let rails = { ...data.payment_rails };
+        if (prod.product_kind === "power_up") {
+          rails = { hitpay: true, whatsapp: false, duitnow: false };
+        }
+
+        const priceCents = prod.price_cents ?? 0;
+        if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
+          results.push({ product_id: pid, ok: false, error: "[product_needs_a_rail]" });
+          continue;
+        }
+
+        const { error: updateErr } = await supabaseAdmin
+          .from("products")
+          .update({ payment_rails: rails as any })
+          .eq("id", pid);
+
+        if (updateErr) {
+          results.push({ product_id: pid, ok: false, error: updateErr.message });
+          continue;
+        }
+
+        try {
+          await supabaseAdmin.from("store_audit_log").insert({
+            action: "store.product_payment_rails_updated",
+            actor: userId,
+            entity: "product",
+            entity_id: pid,
+            before: prod.payment_rails as any,
+            after: rails as any,
+          });
+        } catch {
+          /* non-blocking audit */
+        }
+
+        results.push({ product_id: pid, ok: true });
+      } catch (err: any) {
+        results.push({ product_id: pid, ok: false, error: err.message });
+      }
+    }
+
+    return {
+      ok: true,
+      updated_count: results.filter((r) => r.ok).length,
+      total_requested: data.product_ids.length,
+      results,
     };
   });
