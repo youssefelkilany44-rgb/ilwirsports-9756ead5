@@ -5,18 +5,34 @@
  * not a public feed. The existing public CSV feed (`api.public.store-feed.tiktok`)
  * is untouched: this is the seller-centre upload, which needs parcel data.
  *
+ * Scope: a non-empty `product_ids` selection exports those products; otherwise
+ * every active, published, non-archived product. Both paths keep the same
+ * eligibility filters — a selection narrows the set, it does not unlock drafts.
+ *
  * Degrades honestly before its migration is applied: if the parcel columns are
- * missing, the export still runs and every physical SKU lands in the rejected
- * sheet with "Parcel columns not applied yet" instead of failing the request.
+ * missing (and only then), the export still runs and every physical SKU lands in
+ * the rejected sheet with "Parcel columns not applied yet" instead of failing
+ * the request. Any other query failure is surfaced.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStaff, STORE_WRITE_ROLES } from "@/lib/staff-guard.server";
-import { buildParcelExport, type ParcelExportFormat, type ParcelExportItem } from "./parcel-export";
+import {
+  buildParcelExport,
+  formatRejectionReasons,
+  type ParcelExportFormat,
+  type ParcelExportItem,
+} from "./parcel-export";
 import { buildXlsx, rowsFromObjects } from "./xlsx-lite";
 
-const Input = z.object({ format: z.enum(["tiktok", "shopee"]) }).strict();
+const Input = z
+  .object({
+    format: z.enum(["tiktok", "shopee"]),
+    /** Optional selection from the admin list. Empty/omitted means all-active. */
+    product_ids: z.array(z.string().uuid()).max(500).optional(),
+  })
+  .strict();
 
 const PRODUCT_COLUMNS =
   "id, title, slug, description, price_cents, currency, fulfillment_type, requires_package, primary_media, product_images(url, position)";
@@ -24,6 +40,23 @@ const PRODUCT_PARCEL_COLUMNS = "weight_g, length_cm, width_cm, height_cm";
 const VARIANT_COLUMNS = "product_variants(id, sku, size, color, stock, price_cents)";
 const VARIANT_PARCEL_COLUMNS =
   "product_variants(id, sku, size, color, stock, price_cents, weight_g, length_cm, width_cm, height_cm)";
+
+const PARCEL_SCHEMA_REASON =
+  "Parcel columns not applied yet — apply 20261030100000_product_parcels.sql";
+
+/**
+ * True only for a missing column, so the fallback never hides a real failure
+ * (RLS, network, bad filter) behind “apply the migration”.
+ */
+function isMissingColumnError(error: { code?: string; message?: string } | null | undefined) {
+  const code = String(error?.code ?? "");
+  const message = String(error?.message ?? "");
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    /column .* does not exist|could not find the '.*' column/i.test(message)
+  );
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -51,23 +84,38 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertStaff(userId, STORE_WRITE_ROLES);
 
-    // Prefer the full select; fall back when the parcel migration is not applied.
+    const selectedIds = data.product_ids ?? [];
+    const scopeToSelection = selectedIds.length > 0;
+
+    /** Same eligibility for both scopes: published, active, not archived. */
+    const applyScope = (query: any) => {
+      let scoped = query
+        .eq("status", "published")
+        .eq("is_active", true)
+        .is("archived_at", null);
+      if (scopeToSelection) scoped = scoped.in("id", selectedIds);
+      return scoped;
+    };
+
+    // Prefer the full select; fall back only when the parcel columns are absent.
     let rows: any[] | null = null;
     let parcelColumns = true;
-    const full = await supabase
-      .from("products")
-      .select(`${PRODUCT_COLUMNS}, ${PRODUCT_PARCEL_COLUMNS}, ${VARIANT_PARCEL_COLUMNS}`)
-      .order("title");
+    const full = await applyScope(
+      supabase
+        .from("products")
+        .select(`${PRODUCT_COLUMNS}, ${PRODUCT_PARCEL_COLUMNS}, ${VARIANT_PARCEL_COLUMNS}`),
+    ).order("title");
     if (!full.error) {
       rows = full.data ?? [];
-    } else {
-      const basic = await supabase
-        .from("products")
-        .select(`${PRODUCT_COLUMNS}, ${VARIANT_COLUMNS}`)
-        .order("title");
+    } else if (isMissingColumnError(full.error)) {
+      const basic = await applyScope(
+        supabase.from("products").select(`${PRODUCT_COLUMNS}, ${VARIANT_COLUMNS}`),
+      ).order("title");
       if (basic.error) throw new Error(basic.error.message);
       rows = basic.data ?? [];
       parcelColumns = false;
+    } else {
+      throw new Error(full.error.message);
     }
 
     const items: ParcelExportItem[] = (rows ?? []).map((p: any) => ({
@@ -107,7 +155,10 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       ? result.rejected
       : result.rejected.map((r) => ({
           ...r,
-          reason: "Parcel columns not applied yet — apply 20261030100000_product_parcels.sql",
+          reasons: r.reasons.filter((reason) => reason !== "parcel"),
+          reason: [PARCEL_SCHEMA_REASON, formatRejectionReasons(r.reasons.filter((x) => x !== "parcel"))]
+            .filter(Boolean)
+            .join(" · "),
         }));
 
     const dataSheet = {
@@ -132,6 +183,9 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       filename,
       format,
       version: result.version,
+      templateStatus: result.templateStatus,
+      scope: result.scope,
+      selected: scopeToSelection,
       rowCount: result.rows.length,
       rejectedCount: rejected.length,
       rejected: rejected.slice(0, 50),

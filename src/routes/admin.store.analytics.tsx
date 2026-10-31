@@ -209,6 +209,72 @@ function AnalyticsPage() {
         </div>
       </div>
 
+      {data?.metrics && (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">AOV</p>
+            <p className="mt-1 font-display text-2xl font-bold text-foreground">
+              {fmtMoney(data.metrics.aov_cents)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Units / order</p>
+            <p className="mt-1 font-display text-2xl font-bold text-foreground">
+              {data.metrics.units_per_transaction}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Paid revenue orders</p>
+            <p className="mt-1 font-display text-2xl font-bold text-foreground">
+              {data.metrics.paid_revenue_orders}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Units sold</p>
+            <p className="mt-1 font-display text-2xl font-bold text-foreground">
+              {data.metrics.units_sold}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {data?.metrics && (
+        <div className="mb-5 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-display text-sm font-semibold text-foreground">Top products</h2>
+            <ul className="mt-2 space-y-2 text-xs">
+              {data.metrics.top_products.length === 0 ? (
+                <li className="text-muted-foreground">No paid items in this range.</li>
+              ) : (
+                data.metrics.top_products.map((p: any) => (
+                  <li key={p.title} className="flex items-center justify-between gap-3">
+                    <span className="truncate text-foreground">{p.title}</span>
+                    <span className="shrink-0 text-muted-foreground">{p.units} · {fmtMoney(p.revenue_cents)}</span>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-display text-sm font-semibold text-foreground">Low stock</h2>
+            <ul className="mt-2 space-y-2 text-xs">
+              {data.metrics.low_stock.length === 0 ? (
+                <li className="text-muted-foreground">No variant at or below 5 units.</li>
+              ) : (
+                data.metrics.low_stock.map((v: any, i: number) => (
+                  <li key={`${v.sku ?? "variant"}-${i}`} className="flex items-center justify-between gap-3">
+                    <span className="truncate text-foreground">
+                      {(v.products as any)?.title ?? v.sku ?? "Variant"}
+                    </span>
+                    <span className="shrink-0 text-amber-300">{v.stock ?? 0} left</span>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+        </div>
+      )}
+
       <StoreAdminSurfaceState
         surfaceId="admin-store-analytics"
         surfaceName="Store Analytics"

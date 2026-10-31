@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
@@ -13,6 +13,7 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersRoute });
 
@@ -118,6 +119,22 @@ function OrdersPage() {
   });
 
   const qc = useQueryClient();
+
+  useEffect(() => {
+    const cleanup = createSafeChannel(
+      "admin-orders-live",
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "orders" },
+          () => void qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+        ),
+      (status) => {
+        if (status === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      },
+    );
+    return cleanup;
+  }, [qc]);
   const update = useServerFn(updateOrderStatus);
   const [shipFor, setShipFor] = useState<string | null>(null);
   const [courier, setCourier] = useState("");

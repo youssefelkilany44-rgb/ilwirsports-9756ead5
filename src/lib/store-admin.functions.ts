@@ -789,7 +789,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const [liveOrders, previewOrders, liveVersions] = await Promise.all([
       supabaseAdmin
         .from("orders")
-        .select("status, total_cents, created_at, payment_mode")
+        .select("id, status, total_cents, created_at, payment_mode")
         .gte("created_at", since)
         // SF09: sandbox orders are never merchant sales. Unknown (pre-column)
         // rows stay visible rather than silently disappearing.
@@ -826,6 +826,49 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       revenue_cents: (previewOrders.data ?? [])
         .filter((o: any) => o.status === "paid")
         .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
+    };
+
+    const revenueOrders = (liveOrders.data ?? []).filter(
+      (o: any) => o.status === "paid" && o.payment_mode !== "free",
+    );
+    const paidOrderIds = revenueOrders.map((o: any) => o.id).filter(Boolean);
+    const [paidItems, lowStock] = await Promise.all([
+      paidOrderIds.length
+        ? supabaseAdmin
+            .from("order_items")
+            .select("order_id, product_title, quantity, unit_price_cents")
+            .in("order_id", paidOrderIds)
+            .limit(20000)
+        : Promise.resolve({ data: [], error: null } as any),
+      supabaseAdmin
+        .from("product_variants")
+        .select("sku, stock, products(title)")
+        .lte("stock", 5)
+        .order("stock", { ascending: true })
+        .limit(10),
+    ]);
+    throwIfStoreReadFailed(paidItems, "Store paid-items read failed");
+    throwIfStoreReadFailed(lowStock, "Store low-stock read failed");
+    const unitsSold = (paidItems.data ?? []).reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
+    const productTotals = new Map<string, { units: number; revenue_cents: number }>();
+    for (const it of paidItems.data ?? []) {
+      const key = String((it as any).product_title ?? "Item");
+      const row = productTotals.get(key) ?? { units: 0, revenue_cents: 0 };
+      row.units += (it as any).quantity ?? 0;
+      row.revenue_cents += ((it as any).quantity ?? 0) * ((it as any).unit_price_cents ?? 0);
+      productTotals.set(key, row);
+    }
+    const topProducts = [...productTotals.entries()]
+      .map(([title, v]) => ({ title, ...v }))
+      .sort((a, b) => b.revenue_cents - a.revenue_cents)
+      .slice(0, 5);
+    const metrics = {
+      aov_cents: revenueOrders.length ? Math.round(live.revenue_cents / revenueOrders.length) : 0,
+      units_per_transaction: revenueOrders.length ? Math.round((unitsSold / revenueOrders.length) * 10) / 10 : 0,
+      paid_revenue_orders: revenueOrders.length,
+      units_sold: unitsSold,
+      top_products: topProducts,
+      low_stock: (lowStock.data ?? []) as any[],
     };
 
     // Annotate version funnel with labels
@@ -889,6 +932,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         guest_conversion_pct: conv(gva.guest.payment_success, gva.guest.checkout_start),
         authed_conversion_pct: conv(gva.authed.payment_success, gva.authed.checkout_start),
       },
+      metrics,
     };
   });
 

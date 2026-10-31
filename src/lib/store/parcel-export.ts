@@ -5,8 +5,18 @@
  * real seller-centre template arrives, add `tiktok.v2` next to `v1` and switch
  * the default — no rewrite, and the old file stays reproducible.
  *
- * Incomplete physical SKUs are excluded and reported, never exported with a
- * zero weight. Digital goods are excluded entirely.
+ * Strict by design (Spec 027 US4): a marketplace row is either fully backed by
+ * source data or refused with structured reasons. Nothing is defaulted,
+ * generated or clamped:
+ *  - no SKU is invented from a slug or variant label;
+ *  - a missing price is not 0.00;
+ *  - a missing stock is not 0 (a real 0 is fine);
+ *  - a non-MYR price is not exported under a MYR header;
+ *  - a missing image is not a blank cell;
+ *  - incomplete parcel data is refused, never zero-filled.
+ *
+ * Digital goods never appear. One row per real variant; a physical product
+ * with no variant has no SKU or stock truth, so it is refused with a reason.
  *
  * Pure module: the workbook writer and the server function consume this.
  */
@@ -15,6 +25,7 @@ import {
   gramsToKg,
   needsParcel,
   resolveParcel,
+  type ParcelFieldKey,
   type ParcelFields,
   type ParcelProduct,
 } from "./parcel";
@@ -45,18 +56,45 @@ export type ParcelExportItem = {
 
 export type ParcelExportRow = Record<string, string | number>;
 
+/** Every reason a marketplace row can be refused. */
+export type ParcelRejectionReason = "sku" | "price" | "stock" | "currency" | "image" | "parcel";
+
+export const PARCEL_REJECTION_LABELS: Record<ParcelRejectionReason, string> = {
+  sku: "Missing SKU",
+  price: "Missing price",
+  stock: "Missing stock",
+  currency: "Currency must be MYR",
+  image: "Missing image",
+  parcel: "Missing parcel data",
+};
+
 export type ParcelRejection = {
   product: string;
+  /** The real SKU, or "" when the row has none. Never generated. */
   sku: string;
+  reasons: ParcelRejectionReason[];
+  /** One human line for the Rejected sheet. */
   reason: string;
+};
+
+export type ParcelExportScope = {
+  /** Items handed to the builder after the server's scope query. */
+  products: number;
+  physicalProducts: number;
+  /** Physical rows attempted: one per variant, or one for a variantless product. */
+  variantRows: number;
+  digitalExcluded: number;
 };
 
 export type ParcelExportResult = {
   format: ParcelExportFormat;
   version: string;
+  /** Until the real seller-centre workbooks are compared. */
+  templateStatus: "provisional";
   columns: string[];
   rows: ParcelExportRow[];
   rejected: ParcelRejection[];
+  scope: ParcelExportScope;
 };
 
 type RowContext = {
@@ -71,11 +109,6 @@ type RowContext = {
 
 type ColumnSpec = { header: string; value: (ctx: RowContext) => string | number };
 
-function priceString(product: ParcelExportProduct, variant: ParcelExportVariant | null): string {
-  const cents = variant?.price_cents ?? product.price_cents ?? 0;
-  return (cents / 100).toFixed(2);
-}
-
 function variantLabel(variant: ParcelExportVariant | null): string {
   if (!variant) return "";
   return [variant.size, variant.color].filter(Boolean).join(" / ");
@@ -89,13 +122,61 @@ function primaryImage(product: ParcelExportProduct): string {
   return images[0]?.url ?? "";
 }
 
-function baseSku(product: ParcelExportProduct, variant: ParcelExportVariant | null, index: number): string {
-  const own = variant?.sku?.trim();
-  if (own) return own;
-  const slug = (product.slug ?? product.id).trim();
-  const suffix = variantLabel(variant).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (suffix) return `${slug}-${suffix}`.toUpperCase();
-  return index === 0 ? slug.toUpperCase() : `${slug}-${index + 1}`.toUpperCase();
+/** Only a real SKU is accepted. Nothing is derived from the slug or label. */
+function realSku(variant: ParcelExportVariant | null): string {
+  return variant?.sku?.trim() ?? "";
+}
+
+function priceCents(
+  product: ParcelExportProduct,
+  variant: ParcelExportVariant | null,
+): number | null {
+  const cents = variant?.price_cents ?? product.price_cents;
+  if (typeof cents !== "number" || !Number.isFinite(cents) || !Number.isInteger(cents)) {
+    return null;
+  }
+  return cents > 0 ? cents : null;
+}
+
+function stockValue(variant: ParcelExportVariant | null): number | null {
+  const stock = variant?.stock;
+  if (typeof stock !== "number" || !Number.isFinite(stock) || !Number.isInteger(stock)) {
+    return null;
+  }
+  return stock >= 0 ? stock : null;
+}
+
+function isMyr(product: ParcelExportProduct): boolean {
+  return (product.currency ?? "").trim().toUpperCase() === "MYR";
+}
+
+/** The structured reasons this row cannot be exported. Empty means it can. */
+function rejectionReasons(
+  product: ParcelExportProduct,
+  variant: ParcelExportVariant | null,
+  missingParcel: ParcelFieldKey[],
+): ParcelRejectionReason[] {
+  const reasons: ParcelRejectionReason[] = [];
+  if (!realSku(variant)) reasons.push("sku");
+  if (priceCents(product, variant) == null) reasons.push("price");
+  if (stockValue(variant) == null) reasons.push("stock");
+  if (!isMyr(product)) reasons.push("currency");
+  if (!primaryImage(product)) reasons.push("image");
+  if (missingParcel.length > 0) reasons.push("parcel");
+  return reasons;
+}
+
+export function formatRejectionReasons(
+  reasons: readonly ParcelRejectionReason[],
+  missingParcel: readonly ParcelFieldKey[] = [],
+): string {
+  return reasons
+    .map((reason) =>
+      reason === "parcel" && missingParcel.length > 0
+        ? `Missing parcel: ${formatMissingFields(missingParcel)}`
+        : PARCEL_REJECTION_LABELS[reason],
+    )
+    .join(" · ");
 }
 
 /**
@@ -143,7 +224,8 @@ export function parcelTemplate(format: ParcelExportFormat): { version: string; c
 
 /**
  * Build the export. One row per variant; a physical product with no variants is
- * one row. Non-physical products never appear.
+ * one attempted row and is refused for the SKU/stock truth it cannot have.
+ * Non-physical products never appear and are counted as excluded.
  */
 export function buildParcelExport(
   items: readonly ParcelExportItem[],
@@ -152,33 +234,47 @@ export function buildParcelExport(
   const template = TEMPLATES[format];
   const rows: ParcelExportRow[] = [];
   const rejected: ParcelRejection[] = [];
+  const scope: ParcelExportScope = {
+    products: items.length,
+    physicalProducts: 0,
+    variantRows: 0,
+    digitalExcluded: 0,
+  };
 
   for (const item of items) {
     const { product } = item;
-    if (!needsParcel(product)) continue;
+    if (!needsParcel(product)) {
+      scope.digitalExcluded += 1;
+      continue;
+    }
+    scope.physicalProducts += 1;
 
     const variants: Array<ParcelExportVariant | null> =
       item.variants.length > 0 ? [...item.variants] : [null];
+    scope.variantRows += variants.length;
 
-    variants.forEach((variant, index) => {
-      const sku = baseSku(product, variant, index);
+    for (const variant of variants) {
+      const sku = realSku(variant);
       const { parcel, missing } = resolveParcel(product, variant);
+      const reasons = rejectionReasons(product, variant, missing);
 
-      if (!parcel) {
+      if (reasons.length > 0 || !parcel) {
         rejected.push({
           product: product.title,
           sku,
-          reason: `Missing ${formatMissingFields(missing)}`,
+          reasons,
+          reason: formatRejectionReasons(reasons, missing),
         });
-        return;
+        continue;
       }
 
+      const cents = priceCents(product, variant)!;
       const ctx: RowContext = {
         product,
         variant,
         sku,
-        price: priceString(product, variant),
-        stock: Math.max(0, Math.trunc(variant?.stock ?? 0)),
+        price: (cents / 100).toFixed(2),
+        stock: stockValue(variant)!,
         parcel,
         image: primaryImage(product),
       };
@@ -186,14 +282,16 @@ export function buildParcelExport(
       const row: ParcelExportRow = {};
       for (const column of template.columns) row[column.header] = column.value(ctx);
       rows.push(row);
-    });
+    }
   }
 
   return {
     format,
     version: template.version,
+    templateStatus: "provisional",
     columns: template.columns.map((c) => c.header),
     rows,
     rejected,
+    scope,
   };
 }

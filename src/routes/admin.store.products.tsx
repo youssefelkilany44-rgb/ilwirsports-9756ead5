@@ -124,6 +124,7 @@ function ProductsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [parcelExporting, setParcelExporting] = useState<null | "tiktok" | "shopee">(null);
+  const [parcelSummary, setParcelSummary] = useState<string | null>(null);
   const exportParcels = useServerFn(exportStoreParcels);
 
   // Marketplace batch upload: a real .xlsx with the parcel columns the seller
@@ -131,7 +132,12 @@ function ProductsPage() {
   async function exportMarketplace(format: "tiktok" | "shopee") {
     setParcelExporting(format);
     try {
-      const result = await exportParcels({ data: { format } });
+      const result = await exportParcels({
+        data: {
+          format,
+          ...(selected.size > 0 ? { product_ids: Array.from(selected) } : {}),
+        },
+      });
       const binary = atob(result.base64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
@@ -145,14 +151,24 @@ function ProductsPage() {
       a.click();
       URL.revokeObjectURL(url);
 
+      const scopeText = result.selected
+        ? `${result.scope.physicalProducts} selected physical`
+        : `${result.scope.physicalProducts} active physical`;
+      const summary =
+        `Exported ${result.rowCount} rows · ${scopeText} · ` +
+        `${result.scope.digitalExcluded} digital skipped · ` +
+        `${result.rejectedCount} refused · template ${result.templateStatus}`;
+      setParcelSummary(summary);
+
       if (result.rejectedCount > 0) {
-        toast.warning(
-          `Exported ${result.rowCount} rows · ${result.rejectedCount} refused for missing parcel data (see the Rejected sheet)`,
-        );
+        toast.warning(summary, {
+          description: "Open the Rejected sheet for the exact missing fields.",
+        });
       } else {
-        toast.success(`Exported ${result.rowCount} rows · ${result.version}`);
+        toast.success(summary);
       }
     } catch (e) {
+      setParcelSummary(null);
       toast.error(e instanceof Error ? e.message : "Couldn't build the marketplace file");
     } finally {
       setParcelExporting(null);
@@ -431,6 +447,19 @@ function ProductsPage() {
           </button>
         </div>
       </div>
+
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        {selected.size > 0
+          ? `Marketplace export: ${selected.size} selected product${selected.size === 1 ? "" : "s"} (published, active, not archived).`
+          : "Marketplace export: all active, published, non-archived physical products. Digital goods are skipped."}{" "}
+        Template status: provisional — TikTok Shop Malaysia and Shopee workbooks have not been
+        compared with the real seller-centre files yet.
+      </p>
+      {parcelSummary && (
+        <p role="status" className="mt-1 text-[11px] text-emerald-200/90">
+          {parcelSummary}
+        </p>
+      )}
 
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
 

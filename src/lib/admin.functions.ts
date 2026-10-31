@@ -518,7 +518,7 @@ export const listPendingManualPayments = createServerFn({ method: "GET" })
     const { data: payments, error } = await supabaseAdmin
       .from("payments")
       .select(
-        "id, order_id, user_id, amount_cents, currency, provider_ref, status, created_at, orders:order_id(id, status, shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode, shipping_country, total_cents, currency, notes, order_items(id, quantity, product_title, variant_label, unit_price_cents))",
+        "id, order_id, user_id, amount_cents, currency, provider_ref, status, created_at, receipt_ocr, receipt_confidence, receipt_analyzed_at, receipt_status, orders:order_id(id, status, shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode, shipping_country, total_cents, currency, notes, order_items(id, quantity, product_title, variant_label, unit_price_cents))",
       )
       .eq("provider", "duitnow")
       .eq("status", "pending_review")
