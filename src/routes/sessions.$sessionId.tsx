@@ -1445,7 +1445,20 @@ function SessionDetailPageInner() {
       )}
 
       <SessionSectionBoundary section="arena-strip" label="Live arena scoreboard">
-        <ArenaLiveStrip sessionId={sessionId} />
+        <ArenaLiveStrip
+          sessionId={sessionId}
+          publicSnapshot={
+            s?.status === "live"
+              ? {
+                  status: "running",
+                  left_label: (data as any)?.club_fixture?.home?.name ?? "Home",
+                  right_label: (data as any)?.club_fixture?.away?.name ?? "Away",
+                  left_score: 0,
+                  right_score: 0,
+                }
+              : null
+          }
+        />
       </SessionSectionBoundary>
 
       {(s as any).is_golden && (
