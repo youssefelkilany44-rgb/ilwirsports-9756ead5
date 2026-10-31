@@ -24,7 +24,7 @@ import {
   type ParcelExportFormat,
   type ParcelExportItem,
 } from "./parcel-export";
-import { buildXlsx, rowsFromObjects } from "./xlsx-lite";
+import { buildMarketplaceWorkbook } from "./marketplace-template";
 
 const Input = z
   .object({
@@ -35,7 +35,7 @@ const Input = z
   .strict();
 
 const PRODUCT_COLUMNS =
-  "id, title, slug, description, price_cents, currency, fulfillment_type, requires_package, primary_media, product_images(url, position)";
+  "id, title, slug, description, price_cents, currency, fulfillment_type, requires_package, primary_media, metadata, product_images(url, position)";
 const PRODUCT_PARCEL_COLUMNS = "weight_g, length_cm, width_cm, height_cm";
 const VARIANT_COLUMNS = "product_variants(id, sku, size, color, stock, price_cents)";
 const VARIANT_PARCEL_COLUMNS =
@@ -118,40 +118,71 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       throw new Error(full.error.message);
     }
 
-    const items: ParcelExportItem[] = (rows ?? []).map((p: any) => ({
-      product: {
-        id: p.id,
-        title: p.title,
-        slug: p.slug,
-        description: p.description,
-        price_cents: p.price_cents,
-        currency: p.currency,
-        fulfillment_type: p.fulfillment_type,
-        requires_package: p.requires_package,
-        product_images: p.product_images ?? [],
-        weight_g: p.weight_g ?? null,
-        length_cm: p.length_cm ?? null,
-        width_cm: p.width_cm ?? null,
-        height_cm: p.height_cm ?? null,
-      },
-      variants: (p.product_variants ?? []).map((v: any) => ({
-        id: v.id,
-        sku: v.sku,
-        size: v.size,
-        color: v.color,
-        stock: v.stock,
-        price_cents: v.price_cents,
-        weight_g: v.weight_g ?? null,
-        length_cm: v.length_cm ?? null,
-        width_cm: v.width_cm ?? null,
-        height_cm: v.height_cm ?? null,
-      })),
-    }));
+    // T083: check product_parcels table when present live
+    const productParcelsMap = new Map<string, { weight_g: number; length_cm: number; width_cm: number; height_cm: number }>();
+    try {
+      const ppRes = await supabase
+        .from("product_parcels")
+        .select("product_id, variant_id, weight_g, length_cm, width_cm, height_cm");
+      if (!ppRes.error && Array.isArray(ppRes.data)) {
+        for (const pp of ppRes.data) {
+          const key = pp.variant_id ? `v:${pp.variant_id}` : `p:${pp.product_id}`;
+          if (pp.weight_g && pp.length_cm && pp.width_cm && pp.height_cm) {
+            productParcelsMap.set(key, {
+              weight_g: Number(pp.weight_g),
+              length_cm: Number(pp.length_cm),
+              width_cm: Number(pp.width_cm),
+              height_cm: Number(pp.height_cm),
+            });
+          }
+        }
+      }
+    } catch {
+      // 42P01 / PGRST205: table not created yet, degrade gracefully to columns/metadata
+    }
+
+    const items: ParcelExportItem[] = (rows ?? []).map((p: any) => {
+      const prodParcelOverride = productParcelsMap.get(`p:${p.id}`);
+      return {
+        product: {
+          id: p.id,
+          title: p.title,
+          slug: p.slug,
+          description: p.description,
+          price_cents: p.price_cents,
+          currency: p.currency,
+          fulfillment_type: p.fulfillment_type,
+          requires_package: p.requires_package,
+          metadata: p.metadata ?? null,
+          product_images: p.product_images ?? [],
+          weight_g: prodParcelOverride?.weight_g ?? p.weight_g ?? null,
+          length_cm: prodParcelOverride?.length_cm ?? p.length_cm ?? null,
+          width_cm: prodParcelOverride?.width_cm ?? p.width_cm ?? null,
+          height_cm: prodParcelOverride?.height_cm ?? p.height_cm ?? null,
+        },
+        variants: (p.product_variants ?? []).map((v: any) => {
+          const varParcelOverride = productParcelsMap.get(`v:${v.id}`);
+          return {
+            id: v.id,
+            sku: v.sku,
+            size: v.size,
+            color: v.color,
+            stock: v.stock,
+            price_cents: v.price_cents,
+            weight_g: varParcelOverride?.weight_g ?? v.weight_g ?? null,
+            length_cm: varParcelOverride?.length_cm ?? v.length_cm ?? null,
+            width_cm: varParcelOverride?.width_cm ?? v.width_cm ?? null,
+            height_cm: varParcelOverride?.height_cm ?? v.height_cm ?? null,
+          };
+        }),
+      };
+    });
 
     const format = data.format as ParcelExportFormat;
     const result = buildParcelExport(items, format);
 
-    const rejected = parcelColumns
+    const hasAnyParcelTruth = parcelColumns || productParcelsMap.size > 0;
+    const rejected = hasAnyParcelTruth
       ? result.rejected
       : result.rejected.map((r) => ({
           ...r,
@@ -161,21 +192,8 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
             .join(" · "),
         }));
 
-    const dataSheet = {
-      name: format === "tiktok" ? "TikTok Upload" : "Shopee Upload",
-      rows: rowsFromObjects(result.columns, result.rows),
-      widths: result.columns.map((c) => (c.length > 18 ? 32 : 18)),
-    };
-    const rejectedSheet = {
-      name: "Rejected",
-      rows: [
-        ["Product", "SKU", "Reason"],
-        ...rejected.map((r) => [r.product, r.sku, r.reason]),
-      ],
-      widths: [36, 24, 52],
-    };
-
-    const bytes = buildXlsx([dataSheet, rejectedSheet]);
+    // Generate workbook with full seller-centre template parity + Rejected sheet
+    const bytes = buildMarketplaceWorkbook(format, result.rawRows, rejected);
     const filename = `ilwir-${format}-parcels-${stamp()}.xlsx`;
 
     return {

@@ -1,27 +1,21 @@
 /**
  * Marketplace parcel export rows (TikTok Shop / Shopee batch upload).
  *
- * Template-driven by design: each format is a versioned column map. When the
- * real seller-centre template arrives, add `tiktok.v2` next to `v1` and switch
- * the default — no rewrite, and the old file stays reproducible.
+ * Template-driven by design: each format is a versioned column map.
+ * Spec 028 T081-T082 upgrades TikTok and Shopee to v2 seller-centre parity:
+ *  - TikTok: 44 columns, Row 6 data start, weight in grams.
+ *  - Shopee: 42 columns, Row 7 data start, weight in kg.
+ *  - Public 1200px images (main + up to 8).
+ *  - Category/HS/tax codes from products.metadata.
+ *  - templateStatus "tiktok.v2" / "shopee.v2".
+ *  - Always include "Rejected" worksheet.
  *
- * Strict by design (Spec 027 US4): a marketplace row is either fully backed by
- * source data or refused with structured reasons. Nothing is defaulted,
- * generated or clamped:
- *  - no SKU is invented from a slug or variant label;
- *  - a missing price is not 0.00;
- *  - a missing stock is not 0 (a real 0 is fine);
- *  - a non-MYR price is not exported under a MYR header;
- *  - a missing image is not a blank cell;
- *  - incomplete parcel data is refused, never zero-filled.
- *
- * Digital goods never appear. One row per real variant; a physical product
- * with no variant has no SKU or stock truth, so it is refused with a reason.
- *
- * Pure module: the workbook writer and the server function consume this.
+ * Strict by design: a marketplace row is either fully backed by
+ * source data or refused with structured reasons.
  */
 import {
   formatMissingFields,
+  getParcel,
   gramsToKg,
   needsParcel,
   resolveParcel,
@@ -29,6 +23,13 @@ import {
   type ParcelFields,
   type ParcelProduct,
 } from "./parcel";
+import {
+  mapShopeeRow,
+  mapTikTokRow,
+  SHOPEE_V2_COLUMNS,
+  TIKTOK_V2_COLUMNS,
+  type MarketplaceRowContext,
+} from "./marketplace-template";
 
 export type ParcelExportFormat = "tiktok" | "shopee";
 
@@ -47,6 +48,7 @@ export type ParcelExportProduct = ParcelProduct & {
   currency?: string | null;
   primary_image?: string | null;
   product_images?: Array<{ url?: string | null; position?: number | null }> | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type ParcelExportItem = {
@@ -89,10 +91,10 @@ export type ParcelExportScope = {
 export type ParcelExportResult = {
   format: ParcelExportFormat;
   version: string;
-  /** Until the real seller-centre workbooks are compared. */
-  templateStatus: "provisional";
+  templateStatus: "tiktok.v2" | "shopee.v2" | "provisional";
   columns: string[];
   rows: ParcelExportRow[];
+  rawRows: Array<Array<string | number | null | undefined>>;
   rejected: ParcelRejection[];
   scope: ParcelExportScope;
 };
@@ -114,12 +116,22 @@ function variantLabel(variant: ParcelExportVariant | null): string {
   return [variant.size, variant.color].filter(Boolean).join(" / ");
 }
 
+function extractImages(product: ParcelExportProduct): string[] {
+  const images: string[] = [];
+  if (product.primary_image?.trim()) {
+    images.push(product.primary_image.trim());
+  }
+  const additional = [...(product.product_images ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((img) => img.url?.trim() ?? "")
+    .filter((url) => Boolean(url) && !images.includes(url));
+  images.push(...additional);
+  return images;
+}
+
 function primaryImage(product: ParcelExportProduct): string {
-  if (product.primary_image) return product.primary_image;
-  const images = [...(product.product_images ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
-  return images[0]?.url ?? "";
+  const imgs = extractImages(product);
+  return imgs[0] ?? "";
 }
 
 /** Only a real SKU is accepted. Nothing is derived from the slug or label. */
@@ -180,8 +192,7 @@ export function formatRejectionReasons(
 }
 
 /**
- * TikTok Shop seller-centre batch upload — v1.
- * Weight is kilograms (3 decimals); dimensions are centimetres.
+ * Legacy V1 specs preserved for fallback / comparison.
  */
 const TIKTOK_V1: ColumnSpec[] = [
   { header: "Product Name", value: (c) => c.product.title },
@@ -197,7 +208,6 @@ const TIKTOK_V1: ColumnSpec[] = [
   { header: "Main Image URL", value: (c) => c.image },
 ];
 
-/** Shopee mass-upload — v1. Same facts, Shopee's column names. */
 const SHOPEE_V1: ColumnSpec[] = [
   { header: "Product Name", value: (c) => c.product.title },
   { header: "Parent SKU", value: (c) => (c.product.slug ?? c.product.id).toUpperCase() },
@@ -214,8 +224,8 @@ const SHOPEE_V1: ColumnSpec[] = [
 ];
 
 const TEMPLATES: Record<ParcelExportFormat, { version: string; columns: ColumnSpec[] }> = {
-  tiktok: { version: "tiktok.v1", columns: TIKTOK_V1 },
-  shopee: { version: "shopee.v1", columns: SHOPEE_V1 },
+  tiktok: { version: "tiktok.v2", columns: TIKTOK_V1 },
+  shopee: { version: "shopee.v2", columns: SHOPEE_V1 },
 };
 
 export function parcelTemplate(format: ParcelExportFormat): { version: string; columns: ColumnSpec[] } {
@@ -231,8 +241,13 @@ export function buildParcelExport(
   items: readonly ParcelExportItem[],
   format: ParcelExportFormat,
 ): ParcelExportResult {
-  const template = TEMPLATES[format];
+  const version = format === "tiktok" ? "tiktok.v2" : "shopee.v2";
+  const templateStatus = version;
+  const colDefs = format === "tiktok" ? TIKTOK_V2_COLUMNS : SHOPEE_V2_COLUMNS;
+  const columns = colDefs.map((c) => c.header);
+
   const rows: ParcelExportRow[] = [];
+  const rawRows: Array<Array<string | number | null | undefined>> = [];
   const rejected: ParcelRejection[] = [];
   const scope: ParcelExportScope = {
     products: items.length,
@@ -255,7 +270,7 @@ export function buildParcelExport(
 
     for (const variant of variants) {
       const sku = realSku(variant);
-      const { parcel, missing } = resolveParcel(product, variant);
+      const { parcel, missing } = getParcel(product, variant);
       const reasons = rejectionReasons(product, variant, missing);
 
       if (reasons.length > 0 || !parcel) {
@@ -269,28 +284,38 @@ export function buildParcelExport(
       }
 
       const cents = priceCents(product, variant)!;
-      const ctx: RowContext = {
+      const price = (cents / 100).toFixed(2);
+      const stock = stockValue(variant)!;
+      const images = extractImages(product);
+
+      const mktCtx: MarketplaceRowContext = {
         product,
         variant,
         sku,
-        price: (cents / 100).toFixed(2),
-        stock: stockValue(variant)!,
+        price,
+        stock,
         parcel,
-        image: primaryImage(product),
+        images,
       };
 
-      const row: ParcelExportRow = {};
-      for (const column of template.columns) row[column.header] = column.value(ctx);
-      rows.push(row);
+      const rawRow = format === "tiktok" ? mapTikTokRow(mktCtx) : mapShopeeRow(mktCtx);
+      rawRows.push(rawRow);
+
+      const rowObj: ParcelExportRow = {};
+      colDefs.forEach((cd, idx) => {
+        rowObj[cd.header] = rawRow[idx] ?? "";
+      });
+      rows.push(rowObj);
     }
   }
 
   return {
     format,
-    version: template.version,
-    templateStatus: "provisional",
-    columns: template.columns.map((c) => c.header),
+    version,
+    templateStatus,
+    columns,
     rows,
+    rawRows,
     rejected,
     scope,
   };
