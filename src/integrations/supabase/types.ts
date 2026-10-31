@@ -3988,22 +3988,52 @@ export type Database = {
       }
       hitpay_settings: {
         Row: {
+          domain_rules: Json
+          duitnow_account_name: string | null
+          duitnow_account_number: string | null
+          duitnow_enabled: boolean
+          duitnow_qr_image_url: string | null
+          hitpay_enabled: boolean
           id: number
+          live_webhook_url: string | null
           mode: string
+          sandbox_webhook_url: string | null
           updated_at: string
           updated_by: string | null
+          whatsapp_enabled: boolean
+          whatsapp_number: string | null
         }
         Insert: {
+          domain_rules?: Json
+          duitnow_account_name?: string | null
+          duitnow_account_number?: string | null
+          duitnow_enabled?: boolean
+          duitnow_qr_image_url?: string | null
+          hitpay_enabled?: boolean
           id?: number
+          live_webhook_url?: string | null
           mode?: string
+          sandbox_webhook_url?: string | null
           updated_at?: string
           updated_by?: string | null
+          whatsapp_enabled?: boolean
+          whatsapp_number?: string | null
         }
         Update: {
+          domain_rules?: Json
+          duitnow_account_name?: string | null
+          duitnow_account_number?: string | null
+          duitnow_enabled?: boolean
+          duitnow_qr_image_url?: string | null
+          hitpay_enabled?: boolean
           id?: number
+          live_webhook_url?: string | null
           mode?: string
+          sandbox_webhook_url?: string | null
           updated_at?: string
           updated_by?: string | null
+          whatsapp_enabled?: boolean
+          whatsapp_number?: string | null
         }
         Relationships: []
       }
@@ -6562,6 +6592,10 @@ export type Database = {
           order_id: string | null
           provider: Database["public"]["Enums"]["payment_provider"]
           provider_ref: string | null
+          receipt_analyzed_at: string | null
+          receipt_confidence: string | null
+          receipt_ocr: Json | null
+          receipt_status: string | null
           session_id: string | null
           status: Database["public"]["Enums"]["payment_status"]
           user_id: string | null
@@ -6574,6 +6608,10 @@ export type Database = {
           order_id?: string | null
           provider: Database["public"]["Enums"]["payment_provider"]
           provider_ref?: string | null
+          receipt_analyzed_at?: string | null
+          receipt_confidence?: string | null
+          receipt_ocr?: Json | null
+          receipt_status?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
           user_id?: string | null
@@ -6586,6 +6624,10 @@ export type Database = {
           order_id?: string | null
           provider?: Database["public"]["Enums"]["payment_provider"]
           provider_ref?: string | null
+          receipt_analyzed_at?: string | null
+          receipt_confidence?: string | null
+          receipt_ocr?: Json | null
+          receipt_status?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
           user_id?: string | null
@@ -8024,6 +8066,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      public_payment_methods: {
+        Row: {
+          domain_rules: Json
+          duitnow_account_name: string | null
+          duitnow_account_number: string | null
+          duitnow_enabled: boolean
+          duitnow_qr_image_url: string | null
+          hitpay_enabled: boolean
+          id: number
+          updated_at: string
+          whatsapp_enabled: boolean
+          whatsapp_number: string | null
+        }
+        Insert: {
+          domain_rules?: Json
+          duitnow_account_name?: string | null
+          duitnow_account_number?: string | null
+          duitnow_enabled?: boolean
+          duitnow_qr_image_url?: string | null
+          hitpay_enabled?: boolean
+          id?: number
+          updated_at?: string
+          whatsapp_enabled?: boolean
+          whatsapp_number?: string | null
+        }
+        Update: {
+          domain_rules?: Json
+          duitnow_account_name?: string | null
+          duitnow_account_number?: string | null
+          duitnow_enabled?: boolean
+          duitnow_qr_image_url?: string | null
+          hitpay_enabled?: boolean
+          id?: number
+          updated_at?: string
+          whatsapp_enabled?: boolean
+          whatsapp_number?: string | null
+        }
+        Relationships: []
       }
       push_campaigns: {
         Row: {
@@ -13457,62 +13538,6 @@ export type Database = {
         }
         Relationships: []
       }
-      // Hand-derived from supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql
-      // because the generator was not re-run after that migration landed and tsc
-      // failed on the component that reads it. Regenerate with the Supabase CLI
-      // when database access is available; the column list here is the source of
-      // truth only until then.
-      whatsapp_message_log: {
-        Row: {
-          created_at: string
-          id: string
-          kind: string
-          provider_message_id: string | null
-          session_id: string | null
-          status: string
-          template: string
-          user_id: string | null
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          kind: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template: string
-          user_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          kind?: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      whatsapp_preferences: {
-        Row: {
-          opted_in: boolean
-          opted_in_at: string | null
-          user_id: string
-        }
-        Insert: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id: string
-        }
-        Update: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       weekly_plans: {
         Row: {
           created_at: string
@@ -14528,6 +14553,29 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_update_domain_rule: {
+        Args: {
+          p_actor: string
+          p_domain: string
+          p_enabled: boolean
+          p_rail: string
+        }
+        Returns: Json
+      }
+      admin_update_payment_rail: {
+        Args: { p_actor: string; p_enabled: boolean; p_rail: string }
+        Returns: Json
+      }
+      admin_update_whatsapp_duitnow: {
+        Args: {
+          p_actor: string
+          p_duitnow_account_name: string
+          p_duitnow_account_number: string
+          p_duitnow_qr_image_url: string
+          p_whatsapp_number: string
+        }
+        Returns: Json
+      }
       apply_membership_event: {
         Args: {
           _cycle: string
@@ -15254,6 +15302,7 @@ export type Database = {
           related_support_threads: number
         }[]
       }
+      get_public_payment_methods: { Args: never; Returns: Json }
       get_session_by_invite_token: {
         Args: { _token: string }
         Returns: {

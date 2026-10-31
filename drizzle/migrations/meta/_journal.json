@@ -15,6 +15,20 @@
       "when": 1793117865259,
       "tag": "0001_session_lineup_service_role_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793300870200,
+      "tag": "0002_waitlist_promotion_prompt",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793387470374,
+      "tag": "0003_league_standings_snapshot_admin_read",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
 {
-  "build": "28d7e76d93c3e9cf56416f622b7379a1565ac8ce",
-  "timestamp": 1793221625,
-  "branch": "edit/edt-01bb9826-35b0-488e-8100-afbafed8deff",
+  "build": "0d90beb809fa9ec06377c318ea53311f1398be2d",
+  "build_source": "git",
+  "timestamp": 1793387206,
+  "branch": "edit/edt-a3ec1f53-067c-43cd-aa4c-3155d2293c55",
   "repo_owner": null,
   "repo_name": null
 }
