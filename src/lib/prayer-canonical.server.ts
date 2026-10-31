@@ -70,7 +70,7 @@ const HHmm = (v: unknown): string | null => {
   return raw ? `${raw[1]}:${raw[2]}` : null;
 };
 
-const FETCH_TIMEOUT_MS = 6000;
+const FETCH_TIMEOUT_MS = 8000;
 
 async function fetchJson(url: string, signal?: AbortSignal): Promise<any> {
   const ctrl = new AbortController();

@@ -9,6 +9,13 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+] as const;
 
 const InputSchema = z.object({
   lat: z.number().gte(-90).lte(90),
@@ -41,6 +48,7 @@ function haversine(aLat: number, aLng: number, bLat: number, bLng: number) {
 }
 
 export const getVenueAmenitiesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => InputSchema.parse(d))
   .handler(async ({ data }): Promise<VenueAmenities> => {
     const key = `${data.lat.toFixed(4)},${data.lng.toFixed(4)}`;
@@ -58,7 +66,7 @@ export const getVenueAmenitiesFn = createServerFn({ method: "POST" })
 
     // Overpass QL: mosques within 1km, parking within 250m.
     const query = `
-      [out:json][timeout:6];
+      [out:json][timeout:8];
       (
         node["amenity"="place_of_worship"]["religion"="muslim"](around:1000,${data.lat},${data.lng});
         way["amenity"="place_of_worship"]["religion"="muslim"](around:1000,${data.lat},${data.lng});
@@ -68,53 +76,68 @@ export const getVenueAmenitiesFn = createServerFn({ method: "POST" })
       out center tags;
     `.trim();
 
-    try {
+    let json: { elements?: any[] } | null = null;
+    for (let attempt = 0; attempt < OVERPASS_ENDPOINTS.length; attempt++) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 6500);
-      const res = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        body: "data=" + encodeURIComponent(query),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        signal: ctrl.signal,
-      });
-      clearTimeout(t);
-      if (!res.ok) {
-        cache.set(key, { at: Date.now(), v: empty });
-        return empty;
-      }
-      const json = (await res.json()) as { elements?: any[] };
-
-      let bestMosque: { d: number; name: string | null; lat: number; lng: number } | null = null;
-      let bestParking: { d: number } | null = null;
-
-      for (const el of json.elements ?? []) {
-        const lat = el.lat ?? el.center?.lat;
-        const lng = el.lon ?? el.center?.lon;
-        if (typeof lat !== "number" || typeof lng !== "number") continue;
-        const d = haversine(data.lat, data.lng, lat, lng);
-        const tags = el.tags ?? {};
-        if (tags.amenity === "place_of_worship" && tags.religion === "muslim") {
-          if (!bestMosque || d < bestMosque.d) {
-            bestMosque = { d, name: tags.name ?? null, lat, lng };
-          }
-        } else if (tags.amenity === "parking") {
-          if (!bestParking || d < bestParking.d) bestParking = { d };
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const endpoint = OVERPASS_ENDPOINTS[attempt];
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          body: "data=" + encodeURIComponent(query),
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "ilwir-sports/1.0 (venue amenities)",
+          },
+          signal: ctrl.signal,
+        });
+        clearTimeout(t);
+        if (res.status === 429 || res.status === 503 || res.status === 504) {
+          throw new Error(`overpass_${res.status}`);
+        }
+        if (!res.ok) throw new Error(`overpass_${res.status}`);
+        json = (await res.json()) as { elements?: any[] };
+        break;
+      } catch {
+        clearTimeout(t);
+        if (attempt < OVERPASS_ENDPOINTS.length - 1) {
+          const backoff = 600 * Math.pow(2, attempt) + Math.random() * 300;
+          await new Promise((r) => setTimeout(r, backoff));
         }
       }
+    }
 
-      const result: VenueAmenities = {
-        nearestMosqueMeters: bestMosque ? Math.round(bestMosque.d) : null,
-        nearestMosqueName: bestMosque?.name ?? null,
-        nearestMosqueLat: bestMosque?.lat ?? null,
-        nearestMosqueLng: bestMosque?.lng ?? null,
-        parkingNearby: bestParking ? true : null,
-        parkingMeters: bestParking ? Math.round(bestParking.d) : null,
-      };
-      cache.set(key, { at: Date.now(), v: result });
-      return result;
-    } catch {
-      // Overpass unreachable — be honest, return nulls (UI hides chips).
+    if (!json) {
       cache.set(key, { at: Date.now(), v: empty });
       return empty;
     }
+
+    let bestMosque: { d: number; name: string | null; lat: number; lng: number } | null = null;
+    let bestParking: { d: number } | null = null;
+
+    for (const el of json.elements ?? []) {
+      const lat = el.lat ?? el.center?.lat;
+      const lng = el.lon ?? el.center?.lon;
+      if (typeof lat !== "number" || typeof lng !== "number") continue;
+      const d = haversine(data.lat, data.lng, lat, lng);
+      const tags = el.tags ?? {};
+      if (tags.amenity === "place_of_worship" && tags.religion === "muslim") {
+        if (!bestMosque || d < bestMosque.d) {
+          bestMosque = { d, name: tags.name ?? null, lat, lng };
+        }
+      } else if (tags.amenity === "parking") {
+        if (!bestParking || d < bestParking.d) bestParking = { d };
+      }
+    }
+
+    const result: VenueAmenities = {
+      nearestMosqueMeters: bestMosque ? Math.round(bestMosque.d) : null,
+      nearestMosqueName: bestMosque?.name ?? null,
+      nearestMosqueLat: bestMosque?.lat ?? null,
+      nearestMosqueLng: bestMosque?.lng ?? null,
+      parkingNearby: bestParking ? true : null,
+      parkingMeters: bestParking ? Math.round(bestParking.d) : null,
+    };
+    cache.set(key, { at: Date.now(), v: result });
+    return result;
   });

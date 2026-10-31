@@ -23,6 +23,34 @@ import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 
+const PRAYER_STORAGE_PREFIX = "ilwir:prayer_last_good:";
+const MOSQUE_STORAGE_PREFIX = "ilwir:mosque_last_good:";
+const STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readLastGood<T>(key: string): T | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj.at === "number" && Date.now() - obj.at < STORAGE_TTL_MS) {
+      return obj.val as T;
+    }
+  } catch {
+    /* swallow storage errors */
+  }
+  return null;
+}
+
+function writeLastGood<T>(key: string, val: T): void {
+  try {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(key, JSON.stringify({ at: Date.now(), val }));
+  } catch {
+    /* storage quota / blocked */
+  }
+}
+
 /**
  * Consistent distance display. Rules:
  *  - < 1 m  → "less than 1 m away" (never "0 m away")
@@ -111,9 +139,23 @@ export function PlayerPrayerCard({
     fetchPrayer({ data: { session_id: sessionId } })
       .then((c) => {
         if (cancelled) return;
-        setPrayer(c);
         const err = c?.reason === "unavailable";
-        if (err) setPrayerError(true);
+        if (err) {
+          const lastGood = readLastGood<VenuePrayerContext>(PRAYER_STORAGE_PREFIX + sessionId);
+          if (lastGood) {
+            setPrayer(lastGood);
+            setPrayerError(false);
+          } else {
+            setPrayer(c);
+            setPrayerError(true);
+          }
+        } else {
+          setPrayer(c);
+          setPrayerError(false);
+          if (c && c.before_kickoff && c.label && c.time) {
+            writeLastGood(PRAYER_STORAGE_PREFIX + sessionId, c);
+          }
+        }
         track("prayer_context_load", {
           session_id: sessionId,
           outcome: err ? "error" : c?.before_kickoff ? "success" : "empty",
@@ -123,8 +165,14 @@ export function PlayerPrayerCard({
       })
       .catch(() => {
         if (cancelled) return;
-        setPrayer(null);
-        setPrayerError(true);
+        const lastGood = readLastGood<VenuePrayerContext>(PRAYER_STORAGE_PREFIX + sessionId);
+        if (lastGood) {
+          setPrayer(lastGood);
+          setPrayerError(false);
+        } else {
+          setPrayer(null);
+          setPrayerError(true);
+        }
         track("prayer_context_load", {
           session_id: sessionId,
           outcome: "error",
@@ -154,9 +202,23 @@ export function PlayerPrayerCard({
     fetchMosque({ data: { lat: lat as number, lng: lng as number } })
       .then((r) => {
         if (cancelled) return;
-        setMosque(r);
         const err = !r.found && r.reason === "unavailable";
-        if (err) setMosqueError(true);
+        if (err) {
+          const lastGood = readLastGood<NearestMosqueResult>(MOSQUE_STORAGE_PREFIX + sessionId);
+          if (lastGood && lastGood.found) {
+            setMosque(lastGood);
+            setMosqueError(false);
+          } else {
+            setMosque(r);
+            setMosqueError(true);
+          }
+        } else {
+          setMosque(r);
+          setMosqueError(false);
+          if (r.found) {
+            writeLastGood(MOSQUE_STORAGE_PREFIX + sessionId, r);
+          }
+        }
         track("nearest_mosque_load", {
           session_id: sessionId,
           outcome: err ? "error" : r.found ? "hit" : "miss",
@@ -168,8 +230,14 @@ export function PlayerPrayerCard({
       })
       .catch(() => {
         if (cancelled) return;
-        setMosque({ found: false, reason: "unavailable" });
-        setMosqueError(true);
+        const lastGood = readLastGood<NearestMosqueResult>(MOSQUE_STORAGE_PREFIX + sessionId);
+        if (lastGood && lastGood.found) {
+          setMosque(lastGood);
+          setMosqueError(false);
+        } else {
+          setMosque({ found: false, reason: "unavailable" });
+          setMosqueError(true);
+        }
         track("nearest_mosque_load", {
           session_id: sessionId,
           outcome: "error",
@@ -298,7 +366,7 @@ export function PlayerPrayerCard({
               . Pray before you play.
             </p>
           ) : (
-            <p className="text-mist">No fard prayer falls near kickoff.</p>
+            <p className="text-mist">No fard prayer falls near kickoff · Have a blessed session.</p>
           )}
         </div>
       </section>
@@ -370,7 +438,7 @@ export function PlayerPrayerCard({
                 ) : null}
               </a>
             ) : (
-              <p className="mt-1 text-mist">No nearby mosque found yet.</p>
+              <p className="mt-1 text-mist">No nearby mosque found within range · A quiet prayer area may be available at the venue.</p>
             )}
           </div>
         </section>
