@@ -972,6 +972,75 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
     });
   });
 
+const LeagueTeamManualPaymentSchema = z
+  .object({
+    team_id: z.string().uuid(),
+    rail: z.enum(["duitnow", "whatsapp"]),
+  })
+  .strict();
+
+/**
+ * Spec 028 T113 (Amendment A2 · FR-028-110, D14):
+ * Starts a manual DuitNow QR+OCR or WhatsApp payment for a `pending_payment` Team League registration.
+ * Holds the spot 24 h; `league_teams.status` becomes `'confirmed'` ONLY on admin paid-CAS approval.
+ */
+export const startLeagueTeamManualPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const parsed = LeagueTeamManualPaymentSchema.safeParse(d);
+    if (!parsed.success) {
+      throw new Error(
+        `[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid team league manual payment input"} — pass { team_id, rail }`,
+      );
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: team } = await (supabase.from("league_teams") as any)
+      .select("id, name, season_id, captain_user_id, amount_cents, currency, status")
+      .eq("id", data.team_id)
+      .maybeSingle();
+    if (!team) throw new Error("[team_not_found] Team registration was not found — refresh the league page");
+    if (team.captain_user_id !== userId) throw new Error("[forbidden] Only the team captain may pay for this registration");
+    if (team.status === "confirmed") throw new Error("[already_paid] This team entry is already confirmed");
+    if (team.status !== "pending_payment") throw new Error("[entry_not_payable] This team registration is not awaiting payment");
+
+    const amount = Number(team.amount_cents ?? 0);
+    if (amount <= 0) throw new Error("[entry_is_free] Team entry fee is free — no payment required");
+    let currency = (team as any).currency;
+    if (currency == null) {
+      const repaired = await (supabaseAdmin as any).rpc("bind_legacy_team_currency", { _team_id: team.id });
+      if (repaired.error) throw new Error("[entry_price_snapshot_requires_review] Team currency snapshot requires staff review");
+      currency = repaired.data;
+    }
+    if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+      throw new Error("[entry_price_snapshot_requires_review] Team currency code is invalid — contact staff");
+    }
+
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, league_id, currency, leagues:league_id(name)")
+      .eq("id", team.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("[season_not_found] Season not found");
+
+    const leagueName = (season.leagues as any)?.name ?? "League";
+    const { startManualEntryCheckout } = await import("@/lib/entry-checkout.server");
+    return startManualEntryCheckout(supabaseAdmin, {
+      userId,
+      domain: "team_league",
+      rail: data.rail,
+      amountCents: amount,
+      currency,
+      kind: "league_entry",
+      targetId: team.id,
+      notesTag: entryTag(ENTRY_TAG_LEAGUE, team.id),
+      name: `League Entry · ${leagueName} · ${team.name}`,
+      auditAction: "league_entry_manual_started",
+    });
+  });
+
 // ─── closeLeagueSeason ──────────────────────────────────────────────────────
 /**
  * End a team-league season and generate its playoff tournament.

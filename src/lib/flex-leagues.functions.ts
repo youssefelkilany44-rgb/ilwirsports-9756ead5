@@ -782,6 +782,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existing?.id) throw new Error("already_joined");
 
+    const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
+    await assertCheckoutRailAllowed({ domain: "flex_league", rail: "hitpay", items: [] });
+
     // Both credentials must be resolved the same way the URL is: one resolver
     // returns the mode and its key/salt pair together (C2-05).
     const { mode, apiKey } = await resolveHitpayRuntime();
@@ -909,6 +912,99 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       payment_request_id: json.id as string,
       mode,
       amount_cents: entry,
+      base_amount_cents: baseEntry,
+      discount_pct,
+    };
+  });
+
+const FlexManualEntrySchema = z
+  .object({
+    season_id: z.string().uuid(),
+    division_code: z.enum(["A", "B", "C", "smart_placement"]),
+    rail: z.enum(["duitnow", "whatsapp"]),
+    conduct_version_hash: z.string().trim().max(128).optional(),
+  })
+  .strict();
+
+/**
+ * Spec 028 T113 (Amendment A2 · FR-028-110, D14):
+ * Starts a manual Flex League entry (`duitnow` QR+OCR or `whatsapp`), holding the
+ * spot for 24 h without inserting `flex_players` until admin paid-CAS approval.
+ */
+export const startFlexManualEntry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const parsed = FlexManualEntrySchema.safeParse(d);
+    if (!parsed.success) {
+      throw new Error(
+        `[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid flex manual entry input"} — check season_id, division_code, and rail`,
+      );
+    }
+    return parsed.data;
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, league_id, entry_fee_cents, currency, name, status, registration_open, max_teams, code_of_conduct_md, leagues:league_id(name)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("[season_not_found] Season was not found — refresh the league page");
+    if ((season.status !== "open" && season.status !== "active") || season.registration_open !== true) {
+      throw new Error(`[season_not_open] Registration is ${season.status ?? "closed"} — contact the league organizer`);
+    }
+    if (!(await conductHashMatches(data.conduct_version_hash, season.code_of_conduct_md))) {
+      throw new Error(conductRequiredMessage());
+    }
+    const { error: conductErr } = await (supabase as any).rpc("accept_league_conduct", {
+      p_season_id: data.season_id,
+      p_version_hash: await expectedConductHash(season.code_of_conduct_md),
+    });
+    if (conductErr) throw new Error(conductErr.message);
+
+    const baseEntry = Number(season.entry_fee_cents ?? 0);
+    if (baseEntry <= 0) throw new Error("[season_is_free] Season is free — join directly without payment");
+
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `[membership_resolution_failed] Flex entry pricing refused until membership is verified (${tierResult.reason}) — retry in a moment`,
+      );
+    }
+    const { pct: discount_pct, sourceTier: discount_source_tier } = leagueMemberDiscount(tierResult.tier);
+    const entry = applyLeagueMemberDiscount(baseEntry, discount_pct);
+    if (entry <= 0) throw new Error("[season_is_free] Entry fee after tier discount is 0 — join directly");
+
+    const { data: existing } = await supabase
+      .from("flex_players")
+      .select("id")
+      .eq("season_id", data.season_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existing?.id) throw new Error("[already_joined] You have already joined this Flex League season");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { startManualEntryCheckout } = await import("@/lib/entry-checkout.server");
+    const currency = (season.currency ?? "MYR").toUpperCase();
+    const leagueName = (season.leagues as any)?.name ?? "Flex League";
+    const res = await startManualEntryCheckout(supabaseAdmin, {
+      userId,
+      domain: "flex_league",
+      rail: data.rail,
+      amountCents: entry,
+      currency,
+      kind: "flex_entry",
+      targetId: data.season_id,
+      divisionCode: data.division_code,
+      discountPct: discount_pct,
+      discountSourceTier: discount_source_tier,
+      notesTag: `flex_entry:${data.season_id}:${data.division_code}`,
+      name: `Flex Entry · ${leagueName}`,
+      auditAction: "flex_entry_manual_started",
+    });
+
+    return {
+      ...res,
       base_amount_cents: baseEntry,
       discount_pct,
     };

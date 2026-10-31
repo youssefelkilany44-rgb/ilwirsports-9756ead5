@@ -441,6 +441,8 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { userId, claims } = context as any;
+    const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
+    await assertCheckoutRailAllowed({ domain: "memberships", rail: "hitpay", items: [] });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Load price + currency + (optional) HitPay plan id from tier catalog
@@ -866,6 +868,10 @@ export const submitMembershipDuitnowReceipt = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
+    // Spec 028 A1/A2 (D8, D9, FR-028-109): memberships are locked to HitPay only.
+    // Existing pre-M4 intents remain reviewable via approveMembershipIntent, but no new manual membership receipts are permitted.
+    const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
+    await assertCheckoutRailAllowed({ domain: "memberships", rail: "duitnow", items: [] });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: tierRow } = await supabaseAdmin

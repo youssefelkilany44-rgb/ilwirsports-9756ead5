@@ -156,6 +156,8 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     const { data: order, error } = await supabaseAdmin.from("orders").select("*")
       .eq("id", data.order_id).eq("guest_token", data.guest_token).is("user_id", null).maybeSingle();
     if (error || !order) throw new Error("Order not found");
+    const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
+    await assertOrderRailAllowed(String(order.id), "hitpay");
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");
     const origin = resolveAppOrigin();
     return startQuotedStorePayment(order, (order as any).guest_email ?? "",
