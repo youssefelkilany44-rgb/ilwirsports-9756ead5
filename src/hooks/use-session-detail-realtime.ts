@@ -49,6 +49,18 @@ export function useSessionDetailRealtime({
     };
     document.addEventListener("visibilitychange", onVisible);
 
+    // DELETE events on an RLS table may only contain its primary key, so the
+    // session filter can miss them. Refetch just the active lineup while the
+    // page is visible; the full session read would also record another view.
+    const lineupReconcileTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void qc.invalidateQueries(
+          { queryKey: ["session-lineup", sessionId] },
+          { cancelRefetch: false },
+        );
+      }
+    }, 1500);
+
     const cleanup = createSafeChannel(
       `detail-${sessionId}-${meId}`,
       (ch) => {
@@ -93,8 +105,8 @@ export function useSessionDetailRealtime({
               filter: `session_id=eq.${sessionId}`,
             },
             (payload: any) => {
-              // M3 / T062: replica identity full ensures DELETE carries session_id.
-              // Invalidate lineup query when session_id matches (or when payload is untyped/mocked).
+              // RLS-protected DELETE payloads may contain only the primary key.
+              // The visible-page reconciliation above covers filtered-out events.
               const sid = payload?.new?.session_id ?? payload?.old?.session_id;
               if (!sid || sid === sessionId) {
                 qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
@@ -177,6 +189,7 @@ export function useSessionDetailRealtime({
 
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(lineupReconcileTimer);
       cleanup();
     };
   }, [meId, sessionId, qc, isHost, loadedSessionId]);

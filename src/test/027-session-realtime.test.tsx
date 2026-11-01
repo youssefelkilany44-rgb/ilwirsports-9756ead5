@@ -132,6 +132,39 @@ describe("027 T011 lineup changes", () => {
 });
 
 describe("027 T011 reconciliation", () => {
+  it("reconciles only the scoped lineup while visible without cancelling a slow refetch", () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    const { invalidate, hook } = mount();
+    try {
+      invalidate.mockClear();
+      act(() => vi.advanceTimersByTime(1500));
+      expect(invalidate).toHaveBeenCalledWith(
+        { queryKey: ["session-lineup", SESSION] },
+        { cancelRefetch: false },
+      );
+      // The full detail read records a session view; a timer must not fake views.
+      expect(invalidate).not.toHaveBeenCalledWith(
+        { queryKey: ["session", SESSION] },
+        { cancelRefetch: false },
+      );
+
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      invalidate.mockClear();
+      act(() => vi.advanceTimersByTime(3000));
+      expect(invalidate).not.toHaveBeenCalled();
+
+      hook.unmount();
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+      act(() => vi.advanceTimersByTime(3000));
+      expect(invalidate).not.toHaveBeenCalled();
+    } finally {
+      hook.unmount();
+      delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
   it("refetches authoritative state when the channel subscribes", () => {
     const { invalidate } = mount();
     expect(state.status).toBeTypeOf("function");

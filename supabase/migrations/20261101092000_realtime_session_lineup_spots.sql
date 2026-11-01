@@ -1,6 +1,8 @@
 set lock_timeout = '8s';
 
-alter table public.session_lineup_spots replica identity full; -- DELETE payloads carry session_id
+-- Under RLS, DELETE old records may contain only the primary key even with
+-- full replica identity. The client reconciles the authoritative lineup.
+alter table public.session_lineup_spots replica identity full;
 
 do $$
 begin
