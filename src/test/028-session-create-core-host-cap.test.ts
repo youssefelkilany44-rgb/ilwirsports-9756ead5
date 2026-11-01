@@ -6,6 +6,9 @@ const h = vi.hoisted(() => ({
   membershipThrow: null as Error | null,
   count: { count: 0 as number | null, error: null as { message: string } | null },
   countThrow: null as Error | null,
+  series: { data: null as unknown, error: null as { message: string } | null },
+  seriesThrow: null as Error | null,
+  seriesStarts: [] as string[],
   rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
 
@@ -29,6 +32,9 @@ vi.mock("@/lib/membership.functions", () => ({
 vi.mock("@/lib/membership-perks", () => ({
   FREE_LIMITS: { hostActiveMax: 2 },
   hasPerk: (tier: string, perk: string) => tier === "elite" && perk === "host.unlimited",
+}));
+vi.mock("@/lib/session-recurrence", () => ({
+  additionalOccurrenceStarts: () => h.seriesStarts,
 }));
 vi.mock("@/lib/sessions/features", () => ({ registerSessionFeatures: vi.fn() }));
 vi.mock("@/lib/sessions/hook-runner.server", () => ({
@@ -70,6 +76,10 @@ function supabase() {
         error: null,
       };
     }
+    if (name === "create_session_series") {
+      if (h.seriesThrow) throw h.seriesThrow;
+      return h.series;
+    }
     return { data: null, error: null };
   });
 
@@ -108,6 +118,9 @@ beforeEach(() => {
   h.membershipThrow = null;
   h.count = { count: 0, error: null };
   h.countThrow = null;
+  h.series = { data: null, error: null };
+  h.seriesThrow = null;
+  h.seriesStarts = [];
   h.rpcCalls = [];
 });
 
@@ -165,5 +178,64 @@ describe("028 free-host create preflight", () => {
       "create_session_with_host_participant",
       expect.objectContaining({ _fee_cents: fee, _payment_qr_url: qr }),
     );
+  });
+
+  it("reports a completed full series alongside the parent", async () => {
+    h.seriesStarts = Array.from({ length: 7 }, (_, i) => `2030-11-${String(i + 2).padStart(2, "0")}T20:30:00.000Z`);
+    h.series = {
+      data: Array.from({ length: 7 }, (_, i) => ({ created_session_id: `occurrence-${i + 1}` })),
+      error: null,
+    };
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
+
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("created");
+    expect(row.series_created).toBe(7);
+    expect(sb.rpc).toHaveBeenCalledWith("create_session_series", {
+      p_parent_id: row.id,
+      p_starts: expect.any(Array),
+    });
+  });
+
+  it("returns the committed parent with a safe failure status when series creation fails", async () => {
+    h.seriesStarts = ["2030-11-08T20:30:00.000Z"];
+    h.series = { data: null, error: { message: "private database detail" } };
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
+
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("failed");
+    expect(row.series_created).toBe(0);
+    expect(JSON.stringify(row)).not.toContain("private database detail");
+    expect(sb.rpc).toHaveBeenCalledTimes(2);
+    expect(sb.rpc).toHaveBeenCalledWith("create_session_with_host_participant", expect.any(Object));
+    expect(sb.rpc).toHaveBeenCalledWith("create_session_series", expect.any(Object));
+  });
+
+  it("marks a valid one-off session as having no requested occurrences", async () => {
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input());
+
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("not_requested");
+    expect(row.series_created).toBe(0);
+    expect(sb.rpc).toHaveBeenCalledTimes(1);
+    expect(sb.rpc).not.toHaveBeenCalledWith("create_session_series", expect.anything());
+  });
+
+  it("reports a recurrence with no calculated future dates without treating it as failure", async () => {
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
+
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("no_additional_occurrences");
+    expect(row.series_created).toBe(0);
+    expect(sb.rpc).toHaveBeenCalledTimes(1);
+    expect(sb.rpc).not.toHaveBeenCalledWith("create_session_series", expect.anything());
   });
 });

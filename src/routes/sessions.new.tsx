@@ -207,7 +207,7 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
  * "unknown" and the host is never invited to submit again.
  */
 const DEFINITE_CREATE_REFUSAL_RE =
-  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
   return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
@@ -229,6 +229,8 @@ function NewSessionPage() {
     title: string;
     /** Additional occurrences created for a recurring session. */
     seriesCreated?: number;
+    /** Whether recurrence was not requested, completed, or failed after the parent was saved. */
+    seriesStatus?: "created" | "failed" | "not_requested" | "no_additional_occurrences";
   } | null>(null);
   // Live session id, set immediately after server returns — drives realtime slots indicator.
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
@@ -635,6 +637,14 @@ function NewSessionPage() {
         id: row.id,
         title: form.title,
         seriesCreated: Number(row.series_created) || 0,
+        seriesStatus:
+          row.series_status === "failed"
+            ? "failed"
+            : row.series_status === "created"
+              ? "created"
+              : row.series_status === "no_additional_occurrences"
+                ? "no_additional_occurrences"
+                : "not_requested",
       });
       clearRecoveryTimer();
       setCreateOutcome("succeeded");
@@ -750,6 +760,15 @@ function NewSessionPage() {
     navigate({ to: "/sessions" });
   };
 
+  const requiresSeriesAcknowledgement =
+    completion?.seriesStatus === "failed" ||
+    completion?.seriesStatus === "no_additional_occurrences";
+
+  const viewCreatedSession = () => {
+    if (!completion || !liveSessionId || !SESSION_ID_RE.test(liveSessionId)) return;
+    navigate({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } });
+  };
+
   // Tap-lock the wizard's high-traffic buttons so a rapid double-tap never
   // advances two steps or fires `submit` twice before `submitting` flips.
   const onNext = useOnceAction(next, 500);
@@ -812,12 +831,16 @@ function NewSessionPage() {
             ? "We lost the connection before the server answered."
             : createOutcome !== "succeeded"
               ? "Holding your spot until the server confirms."
-              : completion?.seriesCreated
-                ? `${completion.seriesCreated + 1} sessions created in this series.`
-                : tagline || "Your matchday is locked in. Rally your squad and step on."
+              : completion?.seriesStatus === "failed"
+                ? "Your first session is ready, but the remaining sessions couldn't be scheduled. Keep this session; don't create it again."
+                : completion?.seriesStatus === "no_additional_occurrences"
+                  ? "Your first session is ready. This recurrence has no additional dates, so only this session was created."
+                  : completion?.seriesCreated
+                    ? `${completion.seriesCreated + 1} sessions created in this series.`
+                    : tagline || "Your matchday is locked in. Rally your squad and step on."
         }
         icon={Flame}
-        autoCloseMs={1700}
+        autoCloseMs={requiresSeriesAcknowledgement ? undefined : 1700}
         // The scene opens on the optimistic row so the CTA feels instant, but it
         // must not dismiss — and therefore must not navigate — until the server
         // has returned the real session id.
@@ -829,11 +852,7 @@ function NewSessionPage() {
               ? "Securing your pitch…"
               : undefined
         }
-        onDone={() => {
-          // Never route on the optimistic id: /sessions/optimistic-* 404s.
-          if (!completion || !liveSessionId || !SESSION_ID_RE.test(liveSessionId)) return;
-          navigate({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } });
-        }}
+        onDone={viewCreatedSession}
       >
         {completion && (createOutcome === "delayed" || createOutcome === "unknown") && (
           <div
@@ -861,6 +880,11 @@ function NewSessionPage() {
               </PremiumButton>
             </div>
           </div>
+        )}
+        {completion && createOutcome === "succeeded" && requiresSeriesAcknowledgement && (
+          <PremiumButton variant="primary" size="lg" onClick={viewCreatedSession}>
+            View session
+          </PremiumButton>
         )}
       </CompletionScene>
 

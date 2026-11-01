@@ -201,11 +201,22 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-type SessionRow = { id: string; title?: string; series_created?: number };
+type SessionRow = {
+  id: string;
+  title?: string;
+  series_created?: number;
+  series_status?: "created" | "failed" | "not_requested" | "no_additional_occurrences";
+};
 type NavigateArg = { to?: string; params?: Record<string, string> };
 
 function sessionRow(over: Record<string, unknown> = {}): SessionRow {
-  return { id: SESSION_ID, title: "Futsal Night", series_created: 0, ...over };
+  return {
+    id: SESSION_ID,
+    title: "Futsal Night",
+    series_created: 0,
+    series_status: "not_requested",
+    ...over,
+  };
 }
 
 function createButton() {
@@ -273,6 +284,71 @@ describe("027 US1 immediate creation", () => {
       }),
     );
     expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("reports the completed recurring series and keeps the parent session destination", async () => {
+    createSpy.mockResolvedValue(sessionRow({ series_created: 7, series_status: "created" }));
+    seedDraft(futsalForm({ recurrence_rule: "FREQ=WEEKLY" }));
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    expect(await screen.findByText(/8 sessions created in this series/i)).toBeTruthy();
+    await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4000 });
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+    expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a valid one-off session as a normal success with zero additional occurrences", async () => {
+    createSpy.mockResolvedValue(sessionRow({ series_created: 0, series_status: "not_requested" }));
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    expect(await screen.findByText(/futsal night is on\./i)).toBeTruthy();
+    expect(screen.queryByText(/remaining sessions couldn't be scheduled/i)).toBeNull();
+    await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4000 });
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+  });
+
+  it.each([
+    {
+      label: "series failure",
+      status: "failed" as const,
+      notice: /your first session is ready.*remaining sessions couldn't be scheduled/i,
+    },
+    {
+      label: "no additional dates",
+      status: "no_additional_occurrences" as const,
+      notice: /this recurrence has no additional dates/i,
+    },
+  ])("keeps the $label explanation open until the host chooses View session", async ({ status, notice }) => {
+    const request = deferred<SessionRow>();
+    createSpy.mockReturnValue(request.promise);
+    seedDraft(futsalForm({ recurrence_rule: "FREQ=WEEKLY" }));
+    await renderWizard();
+
+    vi.useFakeTimers();
+    fireEvent.click(createButton());
+    expect(screen.getByTestId("completion-pending")).toBeTruthy();
+
+    await act(async () => {
+      request.resolve(sessionRow({ series_created: 0, series_status: status }));
+      await request.promise;
+    });
+
+    expect(screen.getByText(notice)).toBeTruthy();
+    expect(sessionDestinations()).toHaveLength(0);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(screen.getByText(notice)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View session" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "View session" }));
+    expect(sessionDestinations()).toHaveLength(1);
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+    expect(createSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -355,7 +431,7 @@ describe("027 US1 unknown and refused outcomes", () => {
   it("treats a lost response as unknown: no automatic retry, draft kept", async () => {
     const d = deferred<SessionRow>();
     createSpy.mockReturnValue(d.promise);
-    seedDraft(futsalForm());
+    seedDraft(futsalForm({ recurrence_rule: "FREQ=WEEKLY" }));
     await renderWizard();
 
     vi.useFakeTimers();
@@ -373,6 +449,8 @@ describe("027 US1 unknown and refused outcomes", () => {
     expect(screen.getByTestId("session-create-recovery")).toBeTruthy();
     expect(screen.queryByTestId("completion-pending")).toBeNull();
     expect(screen.getByText(/couldn.t confirm/i)).toBeTruthy();
+    expect(screen.queryByText(/remaining sessions couldn't be scheduled/i)).toBeNull();
+    expect(screen.queryByText(/this recurrence has no additional dates/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /keep waiting/i })).toBeNull();
     expect(screen.getByRole("button", { name: /check my sessions/i })).toBeTruthy();
     expect(sessionDestinations()).toHaveLength(0);
@@ -420,6 +498,44 @@ describe("027 US1 unknown and refused outcomes", () => {
     expect(sessionDestinations()).toHaveLength(0);
     expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
     expect(createButton()).toBeTruthy();
+  });
+
+  it.each([
+    { code: "HOST_CAP_BUSY_RETRY", message: "HOST_CAP_BUSY_RETRY" },
+    { code: "HOST_CAP_READ_COMMITTED_REQUIRED", message: "HOST_CAP_READ_COMMITTED_REQUIRED" },
+    { code: "HOST_CAP_BUSY_RETRY", message: "HOST_CAP_BUSY_RETRY: session creation was rolled back" },
+    { code: "HOST_CAP_READ_COMMITTED_REQUIRED", message: "HOST_CAP_READ_COMMITTED_REQUIRED session creation was rolled back" },
+  ])(
+    "recognizes the transactional rollback $code as a definite editable refusal",
+    async ({ message }) => {
+      createSpy.mockRejectedValue(new Error(message));
+      seedDraft(futsalForm());
+      await renderWizard();
+
+      fireEvent.click(createButton());
+
+      await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId("session-create-recovery")).toBeNull();
+      expect(screen.queryByTestId("completion-pending")).toBeNull();
+      expect(sessionDestinations()).toHaveLength(0);
+      expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+      expect(createButton()).toBeTruthy();
+    },
+  );
+
+  it("keeps an undelimited lookalike host-cap error unknown", async () => {
+    createSpy.mockRejectedValue(new Error("HOST_CAP_BUSY_RETRY_EXTRA"));
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    expect(await screen.findByTestId("session-create-recovery")).toBeTruthy();
+    expect(screen.getByText(/couldn't confirm/i)).toBeTruthy();
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
   });
 
   it("never navigates on an optimistic or malformed id", async () => {
