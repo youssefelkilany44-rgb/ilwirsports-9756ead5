@@ -46,9 +46,16 @@ BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'product_rails_read_committed_required' USING ERRCODE = '25000';
   END IF;
-  SELECT p.is_active, p.price_cents, p.payment_rails INTO v_active, v_price, v_rails
-  FROM public.products p
-  WHERE p.id = NEW.product_id FOR UPDATE;
+  -- UPDATE already holds the variant row; a parent-first writer may hold the
+  -- product while waiting for that variant. Never wait in the opposite order.
+  BEGIN
+    SELECT p.is_active, p.price_cents, p.payment_rails INTO v_active, v_price, v_rails
+    FROM public.products p
+    WHERE p.id = NEW.product_id FOR UPDATE NOWAIT;
+  EXCEPTION WHEN lock_not_available THEN
+    RAISE EXCEPTION '[product_busy] Product is being edited — retry the variant change.'
+      USING ERRCODE = '55P03';
+  END;
   -- Fail closed if the parent is absent or not yet visible. The FK alone can
   -- otherwise wait for a concurrent insert after this check has run.
   IF NOT FOUND THEN

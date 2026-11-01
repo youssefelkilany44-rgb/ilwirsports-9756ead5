@@ -214,8 +214,11 @@ export default defineTool({
           },
           { supabase: sb as never, userId: guard.userId },
         );
-      } catch (err: any) {
-        console.warn("[admin_create_advanced_product] variant stock set skipped", err?.message);
+      } catch {
+        return errorResult(
+          `Draft ${row.id} was created, but its variants could not be confirmed. It remains unpublished — open the draft and retry saving its variants.`,
+          "draft_variants_unconfirmed",
+        );
       }
     }
 

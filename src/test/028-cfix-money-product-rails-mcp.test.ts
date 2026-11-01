@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   productPrice: 1000,
   createDraft: vi.fn(async () => ({ id: "55555555-5555-4555-8555-555555555555", slug: "test-product" })),
   publish: vi.fn(async () => ({})),
+  setVariants: vi.fn(async () => ({})),
   redeem: vi.fn(async () => ({ ok: true })),
 }));
 
@@ -24,7 +25,7 @@ vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
 }));
 vi.mock("@/lib/mcp/tools/store-create-product-from-json", () => ({ slugifyProductTitle: () => "test-product" }));
 vi.mock("@/lib/store/product-authority.server", () => ({
-  createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: vi.fn(),
+  createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: h.setVariants,
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
   errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
@@ -60,6 +61,7 @@ beforeEach(() => {
   h.directError = null;
   h.productPrice = 1000;
   h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
+  h.setVariants.mockReset().mockResolvedValue({});
 });
 
 describe("MCP product rail audit boundary", () => {
@@ -104,5 +106,29 @@ describe("MCP product rail audit boundary", () => {
     expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", { p_actor: actor, p_product_id: product, p_rails: rails });
     expect(h.publish).toHaveBeenCalledTimes(1);
     expect(h.rpc.mock.invocationCallOrder[0]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+  });
+
+  it("preserves the draft and refuses publication when variant save fails", async () => {
+    h.setVariants.mockRejectedValue(new Error("[product_busy] Product is being edited — retry the variant change."));
+    const result = await (createTool as unknown as Tool).handler({
+      title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
+      inventory_count: 3, payment_rails: rails, confirm_token: "token",
+    }, {});
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect(result.structuredContent.error.message).toContain(product);
+    expect(result.structuredContent.error.message).toMatch(/draft.*variant.*retry/i);
+    expect(h.publish).not.toHaveBeenCalled();
+  });
+
+  it("can publish after the requested variants were saved", async () => {
+    const result = await (createTool as unknown as Tool).handler({
+      title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
+      inventory_count: 3, payment_rails: rails, confirm_token: "token",
+    }, {});
+    expect(result.isError).not.toBe(true);
+    expect(h.setVariants).toHaveBeenCalledTimes(1);
+    expect(h.publish).toHaveBeenCalledTimes(1);
+    expect(h.setVariants.mock.invocationCallOrder[0]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
   });
 });

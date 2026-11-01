@@ -30,6 +30,7 @@ const normalizeMocks = vi.hoisted(() => ({
 
 const persistMocks = vi.hoisted(() => ({
   persistImportDraft: vi.fn(),
+  verifyImportDraftVariants: vi.fn(),
 }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => adminMocks);
@@ -159,6 +160,98 @@ describe("MCP import status read contract", () => {
     expect(JSON.stringify(response)).not.toContain("status query failed");
     expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
     expect(persistMocks.persistImportDraft).not.toHaveBeenCalled();
+  });
+
+  it("does not report replay success when requested draft variants are unconfirmed", async () => {
+    persistMocks.verifyImportDraftVariants.mockResolvedValue(false);
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", preferred_extractor: null, request_id: requestId, confirm: true,
+    }, ctx);
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect(response.structuredContent.error.message).toContain(requestId);
+    expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
+  });
+
+  it("allows an existing draft replay when its requested variants are confirmed", async () => {
+    persistMocks.verifyImportDraftVariants.mockResolvedValue(true);
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", preferred_extractor: null, request_id: requestId, confirm: true,
+    }, ctx);
+    expect(response.isError).not.toBe(true);
+    expect(response.structuredContent).toMatchObject({ found: true, idempotent_replay: true });
+  });
+
+  it.each([
+    ["another actor", "other-admin", "https://example.com/product"],
+    ["another source", "admin-user", "https://example.com/other"],
+  ])("rejects an existing request bound to %s", async (_reason, actor, source) => {
+    persistMocks.verifyImportDraftVariants.mockResolvedValue(true);
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import_request: { version: 1, actor_id: actor }, import: { source_url: source, variant_claims: [] } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", preferred_extractor: null, request_id: requestId, confirm: true,
+    }, ctx);
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent.error.code).toBe("import_request_conflict");
+  });
+
+  it("reports legacy drafts with missing variant claims as unconfirmed", async () => {
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product" } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", preferred_extractor: null, request_id: requestId, confirm: true,
+    }, ctx);
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect(response.structuredContent.error.message).toContain(requestId);
+  });
+
+  it("does not report original retry success for a draft with unconfirmed variants", async () => {
+    persistMocks.verifyImportDraftVariants.mockResolvedValue(false);
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-retry-import")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", original_request_id: requestId,
+      retry_request_id: "00000000-0000-0000-0000-000000000002", confirm: true,
+    }, ctx);
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect(response.structuredContent.error.message).toContain(requestId);
+  });
+
+  it("preserves legacy drafts with no request receipt as unverified", async () => {
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
+      data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
+        metadata: { import: { source_url: "https://example.com/product", variant_claims: [] } } }, error: null,
+    }));
+    const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const response: any = await (tool as any).handler({
+      url: "https://example.com/product", preferred_extractor: null, request_id: requestId, confirm: true,
+    }, ctx);
+    expect(response.isError).toBe(true);
+    expect(response.structuredContent.error.code).toBe("draft_import_unconfirmed");
+    expect(response.structuredContent.error.message).toContain(requestId);
+    expect(response.structuredContent.error.message).toMatch(/open.*draft/i);
   });
 
   it("retry import stops before the delegated importer on an original status read error", async () => {

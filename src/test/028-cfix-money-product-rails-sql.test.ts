@@ -172,6 +172,39 @@ describe.sequential("audited product rail authority", () => {
     await expect(applyRails(actor, allOff)).resolves.toBeTruthy();
   });
 
+  it("uses a non-waiting parent row lock when checking variant writes", async () => {
+    const result = await db.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.guard_paid_variant_rails()'::regprocedure) AS definition",
+    );
+    expect(result.rows[0].definition).toMatch(/FOR\s+UPDATE\s+NOWAIT/i);
+  });
+
+  it("returns a retryable error and rolls back a variant update when the parent lock is unavailable", async () => {
+    await db.query("INSERT INTO public.product_variants VALUES ($1,$2,0)", [variant, product]);
+    // Inject the lock-not-available SQLSTATE into the real trigger's parent read;
+    // this exercises error handling but is not a two-connection lock test.
+    await db.exec(`
+      ALTER TABLE public.products RENAME TO products_lock_test;
+      CREATE FUNCTION public.raise_parent_lock_unavailable() RETURNS boolean LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'simulated parent lock conflict' USING ERRCODE = '55P03'; END $$;
+      CREATE VIEW public.products AS SELECT * FROM public.products_lock_test
+        WHERE public.raise_parent_lock_unavailable();
+    `);
+    try {
+      let failure: unknown;
+      try {
+        await db.query("UPDATE public.product_variants SET price_cents=500 WHERE id=$1", [variant]);
+      } catch (error) { failure = error; }
+      expect(failure).toMatchObject({ code: "55P03" });
+      expect((failure as Error).message).toMatch(/\[product_busy\].*retry/i);
+      const result = await db.query<{ price_cents: number }>("SELECT price_cents FROM public.product_variants WHERE id=$1", [variant]);
+      expect(result.rows[0].price_cents).toBe(0);
+    } finally {
+      await db.exec(`DROP VIEW public.products; DROP FUNCTION public.raise_parent_lock_unavailable();
+        ALTER TABLE public.products_lock_test RENAME TO products;`);
+    }
+  });
+
   it.each(["READ UNCOMMITTED", "REPEATABLE READ", "SERIALIZABLE"])(
     "fails closed at each paid-rail write boundary under %s", async (isolation) => {
       for (const write of [

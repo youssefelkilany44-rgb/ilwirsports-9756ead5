@@ -113,7 +113,7 @@ describe("025 S007 store_retry_import", () => {
       slug: "existing-boot",
       status: "draft",
       is_active: false,
-      metadata: { import: { source_url: URL_ } },
+      metadata: { import_request: { version: 1, actor_id: "admin-1" }, import: { source_url: URL_, variant_claims: [] } },
     });
 
     const result = await run({ original_request_id: ORIGINAL_ID, retry_request_id: RETRY_ID });
@@ -159,7 +159,7 @@ describe("025 S007 store_retry_import", () => {
       slug: "again",
       status: "draft",
       is_active: false,
-      metadata: {},
+      metadata: { import_request: { version: 1, actor_id: "admin-1" }, import: { source_url: URL_, variant_claims: [] } },
     });
 
     const result = await run({ retry_request_id: RETRY_ID });

@@ -6,11 +6,24 @@ const requestId = "7ec654f2-7a86-4c54-bd5c-a9a26803f7a2";
 const facts = () => normalizeImportedProduct({ url: "https://supplier.example/product", title: "Match Jersey",
   description: "A jersey for match day.", images: [], price_cents: 4000, currency: "MYR",
   brand: null, product_type: null, gtin: null, mpn: null });
+const factsWithVariant = () => ({ ...facts(), variants: [{ size: "M", color: null, sku: "SKU-M",
+  supplierPriceCents: 4000, stockClaim: 5, gtin: null, mpn: null, rawOptions: {}, sourceVariantId: null }] });
 
-function database({ loseResponse = false, insertError = false, readError = false } = {}) {
+function database({ loseResponse = false, insertError = false, readError = false, variantError = false, variantReadError = false } = {}) {
   const rows = new Map<string, any>();
+  const variants: any[] = [];
   let lost = false;
-  return { rows, from: (_table: string) => ({
+  return { rows, variants, from: (table: string) => table === "product_variants" ? {
+    insert: async (values: any[]) => {
+      if (variantError) return { error: { code: "55P03", message: "[product_busy] retry" } };
+      variants.push(...structuredClone(values));
+      return { error: null };
+    },
+    select: () => ({ eq: (_key: string, id: string) => ({ order: async () => ({
+      data: variantReadError ? null : variants.filter((v) => v.product_id === id),
+      error: variantReadError ? { message: "unavailable" } : null,
+    }) }) }),
+  } : ({
     insert: (row: any) => ({ select: () => ({ single: async () => {
       if (insertError) return { data: null, error: { code: "08006", message: "unavailable" } };
       if (rows.has(row.id)) return { data: null, error: { code: "23505" } };
@@ -87,5 +100,38 @@ describe("import draft persisted request identity", () => {
     const recovery = database({ readError: true });
     recovery.rows.set(requestId, { id: requestId });
     await expect(persistImportDraft(recovery, "staff-a", requestId, facts())).rejects.toThrow("recovery could not be confirmed");
+  });
+
+  it("preserves the inactive draft and refuses both initial success and replay when variant insertion fails", async () => {
+    const db = database({ variantError: true });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant()))
+        .rejects.toThrow(new RegExp(`\\[draft_variants_unconfirmed\\].*${requestId}.*draft.*variant`, "i"));
+    }
+    expect(db.rows.size).toBe(1);
+    expect(db.rows.get(requestId)).toMatchObject({ is_active: false, status: "draft", catalog_visible: false });
+    expect(db.variants).toHaveLength(0);
+  });
+
+  it("only reports a variant-bearing replay as successful when the saved variants are confirmed", async () => {
+    const db = database();
+    await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant())).resolves.toMatchObject({ id: requestId });
+    await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant())).resolves.toMatchObject({ id: requestId });
+    db.variants[0].size = "L";
+    await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant())).rejects.toThrow(/draft_variants_unconfirmed/i);
+  });
+
+  it("fails closed if saved variants cannot be read on replay", async () => {
+    const db = database({ variantReadError: true });
+    await persistImportDraft(db, "staff-a", requestId, factsWithVariant());
+    await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant())).rejects.toThrow(/draft_variants_unconfirmed/i);
+  });
+
+  it("does not overwrite normal stock, price, or sort edits while reporting an unconfirmed replay", async () => {
+    const db = database();
+    await persistImportDraft(db, "staff-a", requestId, factsWithVariant());
+    Object.assign(db.variants[0], { stock: 5, price_cents: 5000, sort: 3 });
+    await expect(persistImportDraft(db, "staff-a", requestId, factsWithVariant())).rejects.toThrow(/draft_variants_unconfirmed/i);
+    expect(db.variants[0]).toMatchObject({ stock: 5, price_cents: 5000, sort: 3 });
   });
 });

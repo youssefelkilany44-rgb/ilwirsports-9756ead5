@@ -40,15 +40,25 @@ export default defineTool({
     if (!guard.ok) return guardError(guard);
 
     if (original_request_id) {
-      const prior = await importStatusFor(supabaseServiceRole(), original_request_id);
+      const prior = await importStatusFor(supabaseServiceRole(), original_request_id, { actorId: guard.userId, sourceUrl: url });
       if (!prior.ok) {
         return errorResult(
           "store_retry_import: Could not check the original import. — Retry once; if it repeats, ask an admin to check database access.",
           prior.error.code,
         );
       }
-      if (prior.value.found)
+      if (prior.value.found) {
+        if (prior.value.replay_matches === false) {
+          return errorResult("This request belongs to another import — start a new request.", "import_request_conflict");
+        }
+        if (prior.value.replay_matches === null) {
+          return errorResult(`Draft ${original_request_id} exists, but its original request could not be verified — open the existing draft and review it.`, "draft_import_unconfirmed");
+        }
+        if (prior.value.variant_save_confirmed !== true) {
+          return errorResult(`Draft ${original_request_id} exists, but its current variants could not be verified against the original import — open the draft and review its variants before publishing or retrying.`, "draft_variants_unconfirmed");
+        }
         return jsonResult({ ...prior.value, retried: false, reason: "draft_already_exists" });
+      }
     }
 
     return importMarketplaceProduct.handler(
