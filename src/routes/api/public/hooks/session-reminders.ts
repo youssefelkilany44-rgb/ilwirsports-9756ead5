@@ -141,6 +141,7 @@ async function handler() {
 
   let totalSent = 0;
   let totalSkipped = 0;
+  let releaseFailures = 0;
   const perSession: Array<{ id: string; window: ReminderWindow; sent: number; skipped: number }> =
     [];
 
@@ -171,6 +172,7 @@ async function handler() {
 
     const joined: {
       user_id: string;
+      status: string;
       rsvp_status: string;
       reconfirmed_at: string | null;
       promoted_at: string | null;
@@ -181,6 +183,7 @@ async function handler() {
       if (p.status !== "joined" && p.status !== "attended") continue;
       joined.push({
         user_id: p.user_id,
+        status: p.status,
         rsvp_status: ((p as any).rsvp_status as string) ?? "pending",
         reconfirmed_at: ((p as any).reconfirmed_at as string | null) ?? null,
         promoted_at: p.promoted_at ?? null,
@@ -366,105 +369,15 @@ async function handler() {
       }
     }
 
-    // ── At-risk spot release (T-45m / T-30m grace) — only when the host
-    // opted in AND a waitlist exists. Confirmed-but-not-reconfirmed players
-    // lose their spot to the next waitlister so the roster fills.
-    if (
-      match.key === "45m" &&
-      sAny.auto_release_unconfirmed === true &&
-      confirmedNotReconfirmedIds.length > 0
-    ) {
-      const { data: waitlistRow } = await supabaseAdmin
-        .from("session_participants")
-        .select("user_id, joined_at")
-        .eq("session_id", s.id)
-        .eq("status", "waitlist")
-        .order("joined_at", { ascending: true, nullsFirst: false })
-        .limit(confirmedNotReconfirmedIds.length);
-      const waiters = (waitlistRow ?? []) as Array<{ user_id: string; joined_at: string | null }>;
-      let wIdx = 0;
-      for (const uid of confirmedNotReconfirmedIds) {
-        if (wIdx >= waiters.length) break;
-        await supabaseAdmin
-          .from("session_participants")
-          .update({
-            rsvp_status: "out",
-            rsvp_at: new Date().toISOString(),
-            status: "left",
-          } as any)
-          .eq("session_id", s.id)
-          .eq("user_id", uid);
-        const promo = waiters[wIdx++];
-        const { error: promErr } = await supabaseAdmin
-          .from("session_participants")
-          .update({ status: "joined", promoted_at: new Date().toISOString() } as any)
-          .eq("session_id", s.id)
-          .eq("user_id", promo.user_id)
-          .eq("status", "waitlist");
-        if (!promErr) {
-          try {
-            await enqueueNotification({
-              userId: promo.user_id,
-              category: "session_reminder",
-              type: "waitlist_promoted",
-              title: `A spot opened in ${s.title} — you're in!`,
-              body: "Tap to confirm you're coming.",
-              link,
-              dedupKey: `waitlist-promote:${s.id}:${promo.user_id}`,
-              priority: 8,
-            });
-          } catch {
-            /* best-effort */
-          }
-        }
-      }
-    }
-
-    // ── Optional auto spot-release: at the live tick, after the loss-framed
-    // 45m nudge has had its grace, free still-pending seats so the waitlist
-    // can fill. Default-on only when there's a waitlist AND the host opted in.
-    if (match.key === "live" && sAny.auto_release_unconfirmed === true && pendingIds.length > 0) {
-      const { data: waitlistRow } = await supabaseAdmin
-        .from("session_participants")
-        .select("user_id, joined_at")
-        .eq("session_id", s.id)
-        .eq("status", "waitlist")
-        .order("joined_at", { ascending: true, nullsFirst: false })
-        .limit(pendingIds.length);
-      const waiters = (waitlistRow ?? []) as Array<{ user_id: string; joined_at: string | null }>;
-      let wIdx = 0;
-      for (const uid of pendingIds) {
-        if (wIdx >= waiters.length) break;
-        // Mark the pending player as out (RSVP) + release the seat.
-        await supabaseAdmin
-          .from("session_participants")
-          .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "left" } as any)
-          .eq("session_id", s.id)
-          .eq("user_id", uid);
-        const promo = waiters[wIdx++];
-        const { error: promErr } = await supabaseAdmin
-          .from("session_participants")
-          .update({ status: "joined", promoted_at: new Date().toISOString() } as any)
-          .eq("session_id", s.id)
-          .eq("user_id", promo.user_id)
-          .eq("status", "waitlist");
-        if (!promErr) {
-          try {
-            await enqueueNotification({
-              userId: promo.user_id,
-              category: "session_reminder",
-              type: "waitlist_promoted",
-              title: `A spot opened in ${s.title} — you're in!`,
-              body: "Tap to confirm you're coming.",
-              link,
-              dedupKey: `waitlist-promote:${s.id}:${promo.user_id}`,
-              priority: 8,
-            });
-          } catch {
-            /* best-effort */
-          }
-        }
-      }
+    // An already-attended player is never automatically released. The DB
+    // trigger promotes the next waiter only after a successful release.
+    const releaseIds = sAny.auto_release_unconfirmed !== true ? [] : joined
+      .filter((p) => p.status === "joined" && (
+        (match.key === "45m" && isConfirmed(p.rsvp_status) && !p.reconfirmed_at)
+        || (match.key === "live" && p.rsvp_status === "pending")
+      )).map((p) => p.user_id);
+    if (releaseIds.length) {
+      releaseFailures += await releaseUnconfirmedSeats(s.id, s.title, link, releaseIds);
     }
 
     // Premium email cadence — only at 24h (prep) and 3h (arrival) windows.
@@ -494,13 +407,48 @@ async function handler() {
   const aiCallsFired = await runAiConfirmCallsPass(sessions, now);
 
   return Response.json({
-    ok: true,
+    ok: releaseFailures === 0,
     sessions: sessions.length,
     sent: totalSent,
     skipped: totalSkipped,
     ai_calls_fired: aiCallsFired,
+    release_failures: releaseFailures,
     details: perSession,
-  });
+  }, { status: releaseFailures ? 503 : 200 });
+}
+
+async function releaseUnconfirmedSeats(sessionId: string, title: string, link: string, userIds: string[]): Promise<number> {
+  const { data, error } = await supabaseAdmin.from("session_participants")
+    .select("id, user_id, joined_at")
+    .eq("session_id", sessionId).eq("status", "waitlist")
+    .order("joined_at", { ascending: true, nullsFirst: false }).order("id", { ascending: true })
+    .limit(userIds.length);
+  if (error) return 1;
+  const waiters = (data ?? []) as Array<{ user_id: string }>;
+  let failures = 0;
+  let wIdx = 0;
+  for (const uid of userIds) {
+    if (wIdx >= waiters.length) break;
+    const { data: released, error: releaseError } = await supabaseAdmin.from("session_participants")
+      .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "left" } as any)
+      .eq("session_id", sessionId).eq("user_id", uid).eq("status", "joined")
+      .select("id").maybeSingle();
+    if (releaseError) { failures += 1; continue; }
+    if (!released) continue;
+    const candidate = waiters[wIdx++];
+    const { data: promoted, error: readError } = await supabaseAdmin.from("session_participants")
+      .select("user_id,status").eq("session_id", sessionId).eq("user_id", candidate.user_id).maybeSingle();
+    if (readError) { failures += 1; continue; }
+    if (promoted?.status !== "joined") continue;
+    try {
+      await enqueueNotification({
+        userId: candidate.user_id, category: "session_reminder", type: "waitlist_promoted",
+        title: `A spot opened in ${title} — you're in!`, body: "Tap to confirm you're coming.",
+        link, dedupKey: `waitlist-promote:${sessionId}:${candidate.user_id}`, priority: 8,
+      });
+    } catch { /* best-effort */ }
+  }
+  return failures;
 }
 
 const AI_CALL_OFFSET_MIN = 30;

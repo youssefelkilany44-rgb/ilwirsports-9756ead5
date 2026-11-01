@@ -46,14 +46,22 @@ export const setRsvp = createServerFn({ method: "POST" })
       rsvp_status: data.status,
       rsvp_eta_min: data.status === "late" ? (data.eta_min ?? null) : null,
       rsvp_at: new Date().toISOString(),
+      ...(data.status === "out" ? { status: "left" } : {}),
     };
 
-    const { error: updErr } = await admin
+    const { data: updated, error: updErr } = await admin
       .from("session_participants")
       .update(patch)
       .eq("session_id", data.session_id)
-      .eq("user_id", userId);
-    if (updErr) throw new Error(updErr.message);
+      .eq("user_id", userId)
+      .eq("status", row.status)
+      .select("id")
+      .maybeSingle();
+    if (updErr) {
+      if (updErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
+      throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
+    }
+    if (!updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
 
     try {
       const newLabel =
@@ -78,12 +86,6 @@ export const setRsvp = createServerFn({ method: "POST" })
         .select("title")
         .eq("id", data.session_id)
         .maybeSingle();
-
-      await admin
-        .from("session_participants")
-        .update({ status: "left" })
-        .eq("session_id", data.session_id)
-        .eq("user_id", userId);
 
       // SB-14 (022 T296 = 007 T039): promote through the atomic RPC
       // (migration 20260823190500). It row-locks the session and recounts

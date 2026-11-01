@@ -144,7 +144,7 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
               .eq("session_id", sessionId)
               .eq("user_id", userId);
           } else if (answer === "no") {
-            await supabaseAdmin
+            const { data: released, error: leaveError } = await supabaseAdmin
               .from("session_participants")
               .update({
                 rsvp_status: "out",
@@ -152,24 +152,13 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
                 status: "left",
               } as any)
               .eq("session_id", sessionId)
-              .eq("user_id", userId);
-            // Promote first waiter (best-effort).
-            const { data: waiter } = await supabaseAdmin
-              .from("session_participants")
-              .select("user_id")
-              .eq("session_id", sessionId)
-              .eq("status", "waitlist")
-              .order("joined_at", { ascending: true, nullsFirst: false })
-              .limit(1)
+              .eq("user_id", userId)
+              .eq("status", "joined")
+              .select("id")
               .maybeSingle();
-            if (waiter && (waiter as any).user_id) {
-              await supabaseAdmin
-                .from("session_participants")
-                .update({ status: "joined" } as any)
-                .eq("session_id", sessionId)
-                .eq("user_id", (waiter as any).user_id)
-                .eq("status", "waitlist");
-            }
+            if (leaveError) return Response.json({ ok: false, error: "session_release_failed" }, { status: leaveError.code === "55P03" ? 503 : 500 });
+            if (!released) return Response.json({ ok: false, error: "session_seat_not_joined" }, { status: 409 });
+            // The database trigger promotes at most one eligible waiter.
           }
         }
 
