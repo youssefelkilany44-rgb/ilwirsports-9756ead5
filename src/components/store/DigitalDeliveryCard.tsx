@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AsyncButton } from "@/components/ui/async-button";
-import { revealOrderLicenseCode } from "@/lib/orders.functions";
+import { listOrderLicenseItems, revealOrderLicenseCode } from "@/lib/orders.functions";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 
@@ -48,6 +48,8 @@ export interface DigitalDeliveryCardProps {
   guestToken?: string | null;
   isPaid: boolean;
   status: string;
+  /** Client cache scope only. The server always resolves the real caller from the request token. */
+  viewerKey?: string | null;
   whatsappNumber?: string | null;
   /** Real owner-published review window, e.g. "2 hours". Never invented. */
   ownerSla?: string | null;
@@ -60,18 +62,116 @@ export function DigitalDeliveryCard({
   guestToken,
   isPaid,
   status,
+  viewerKey = null,
   whatsappNumber,
   ownerSla,
   items = [],
   isGuest = false,
 }: DigitalDeliveryCardProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const [revealedCodes, setRevealedCodes] = React.useState<Record<string, string>>({});
+  const [licenseItemsState, setLicenseItemsState] = React.useState<{
+    contextKey: string;
+    items: DigitalItemDelivery[];
+  }>({ contextKey: "", items: [] });
+  const [licenseListState, setLicenseListState] = React.useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [revealedCodes, setRevealedCodes] = React.useState<Record<string, { contextKey: string; codes: string[] }>>({});
   const [blurredCodes, setBlurredCodes] = React.useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
-  const [loadingCodes, setLoadingCodes] = React.useState<Record<string, boolean>>({});
+  const [loadingCodes, setLoadingCodes] = React.useState<Record<string, string>>({});
 
+  const listLicenseItemsFn = useServerFn(listOrderLicenseItems);
   const revealCodeFn = useServerFn(revealOrderLicenseCode);
+  const listLicenseItemsFnRef = React.useRef(listLicenseItemsFn);
+  const revealCodeFnRef = React.useRef(revealCodeFn);
+  listLicenseItemsFnRef.current = listLicenseItemsFn;
+  revealCodeFnRef.current = revealCodeFn;
+
+  const receiptContextKey = `${orderId}\u0000${viewerKey ?? ""}\u0000${guestToken ?? ""}\u0000${isPaid ? "paid" : "unpaid"}\u0000${status}`;
+  const receiptContextRef = React.useRef({ key: receiptContextKey, epoch: 0 });
+  if (receiptContextRef.current.key !== receiptContextKey) {
+    receiptContextRef.current = {
+      key: receiptContextKey,
+      epoch: receiptContextRef.current.epoch + 1,
+    };
+  }
+  // Include an epoch so a request from an earlier visit to the same account
+  // cannot become current again after a fast account switch back.
+  const requestContextKey = `${receiptContextRef.current.epoch}\u0000${receiptContextKey}`;
+  const licenseItems = licenseItemsState.contextKey === requestContextKey ? licenseItemsState.items : [];
+  // Render-time invalidation makes an old response fail closed as soon as the
+  // receipt switches owner, token, order, or payment state.
+  const currentContextKeyRef = React.useRef(requestContextKey);
+  currentContextKeyRef.current = requestContextKey;
+  const listRequestIdRef = React.useRef(0);
+  const inFlightRevealRef = React.useRef(new Set<string>());
+
+  const reloadLicenseItems = React.useCallback(async () => {
+    if (!isPaid || (!viewerKey && !guestToken)) {
+      setLicenseItemsState({ contextKey: requestContextKey, items: [] });
+      setLicenseListState("idle");
+      return;
+    }
+
+    const requestId = ++listRequestIdRef.current;
+    const requestContextKeyAtStart = requestContextKey;
+    setLicenseListState("loading");
+    try {
+      const result = await listLicenseItemsFnRef.current({
+        data: { order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}) },
+      });
+      if (
+        currentContextKeyRef.current !== requestContextKeyAtStart ||
+        listRequestIdRef.current !== requestId
+      ) return;
+
+      if (!Array.isArray(result?.items)) throw new Error("license_items_unavailable");
+      const nextItems = result.items.map((item) => {
+        if (
+          !item ||
+          typeof item.entitlement_id !== "string" ||
+          typeof item.title !== "string" ||
+          (item.status !== "active" && item.status !== "awaiting_code")
+        ) throw new Error("license_items_unavailable");
+        return {
+          entitlement_id: item.entitlement_id,
+          title: item.title,
+          digital_type: "license_code" as const,
+          license_status: item.status,
+        };
+      });
+      setLicenseItemsState({ contextKey: requestContextKeyAtStart, items: nextItems });
+      setLicenseListState("ready");
+    } catch {
+      if (
+        currentContextKeyRef.current !== requestContextKeyAtStart ||
+        listRequestIdRef.current !== requestId
+      ) return;
+      setLicenseItemsState({ contextKey: requestContextKeyAtStart, items: [] });
+      setLicenseListState("error");
+    }
+  }, [guestToken, isPaid, orderId, requestContextKey, viewerKey]);
+
+  React.useEffect(() => {
+    setRevealedCodes({});
+    setBlurredCodes({});
+    setLoadingCodes({});
+    setCopiedId(null);
+    setLicenseItemsState({ contextKey: requestContextKey, items: [] });
+    setLicenseListState("idle");
+  }, [requestContextKey]);
+
+  React.useEffect(() => {
+    if (!isPaid || (!viewerKey && !guestToken)) {
+      setLicenseItemsState({ contextKey: requestContextKey, items: [] });
+      setLicenseListState("idle");
+      return;
+    }
+
+    void reloadLicenseItems();
+    return () => {
+      listRequestIdRef.current += 1;
+    };
+  }, [guestToken, isPaid, reloadLicenseItems, viewerKey]);
 
   // Render tracking QR canvas
   React.useEffect(() => {
@@ -90,47 +190,108 @@ export function DigitalDeliveryCard({
   }, [orderId, guestToken]);
 
   const handleRevealCode = async (entitlementId: string) => {
-    if (revealedCodes[entitlementId]) {
-      // Toggle blur
+    if (!isPaid || (!viewerKey && !guestToken)) return;
+    const item = licenseItems.find((entry) =>
+      entry.entitlement_id === entitlementId && entry.license_status === "active",
+    );
+    if (!item) return;
+
+    const requestContextKeyAtStart = requestContextKey;
+    const revealed = revealedCodes[entitlementId];
+    if (revealed?.contextKey === requestContextKeyAtStart) {
       setBlurredCodes((prev) => ({ ...prev, [entitlementId]: !prev[entitlementId] }));
       return;
     }
 
+    const inFlightKey = `${requestContextKeyAtStart}\u0000${entitlementId}`;
+    if (inFlightRevealRef.current.has(inFlightKey)) return;
+    inFlightRevealRef.current.add(inFlightKey);
+
     try {
-      setLoadingCodes((prev) => ({ ...prev, [entitlementId]: true }));
-      const res = await revealCodeFn({
+      setLoadingCodes((prev) => ({ ...prev, [entitlementId]: requestContextKeyAtStart }));
+      const res = await revealCodeFnRef.current({
         data: {
           entitlement_id: entitlementId,
           guest_token: guestToken ?? undefined,
         },
       });
 
-      if (res?.status === "awaiting_code") {
+      if (currentContextKeyRef.current !== requestContextKeyAtStart) return;
+
+      if (
+        res?.status === "awaiting_code" &&
+        Number.isInteger(res.required_count) &&
+        res.required_count > 0 &&
+        Number.isInteger(res.allocated_count) &&
+        res.allocated_count >= 0 &&
+        res.allocated_count < res.required_count &&
+        res.license_code === null &&
+        Array.isArray(res.license_codes) &&
+        res.license_codes.length === 0
+      ) {
+        setLicenseItemsState((prev) => prev.contextKey === requestContextKeyAtStart
+          ? {
+              ...prev,
+              items: prev.items.map((entry) =>
+                entry.entitlement_id === entitlementId
+                  ? { ...entry, license_status: "awaiting_code" }
+                  : entry,
+              ),
+            }
+          : prev,
+        );
         toast.info("Your license code is being prepared. Please check back shortly.");
         return;
       }
 
-      if (res?.license_code) {
-        setRevealedCodes((prev) => ({ ...prev, [entitlementId]: res.license_code! }));
+      const codes = res?.license_codes;
+      if (
+        res?.status === "active" &&
+        Array.isArray(codes) &&
+        Number.isInteger(res.required_count) &&
+        res.required_count > 0 &&
+        Number.isInteger(res.allocated_count) &&
+        res.allocated_count === res.required_count &&
+        codes.length === res.required_count &&
+        codes.every((code: unknown) => typeof code === "string" && code.length > 0) &&
+        new Set(codes).size === codes.length &&
+        res.license_code === codes[0]
+      ) {
+        setRevealedCodes((prev) => ({
+          ...prev,
+          [entitlementId]: { contextKey: requestContextKeyAtStart, codes },
+        }));
         setBlurredCodes((prev) => ({ ...prev, [entitlementId]: false }));
       } else {
         toast.error("Unable to reveal code at this time.");
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error && err.message ? err.message : "Error revealing code");
+      if (currentContextKeyRef.current === requestContextKeyAtStart) {
+        toast.error(err instanceof Error && err.message ? err.message : "Error revealing code");
+      }
     } finally {
-      setLoadingCodes((prev) => ({ ...prev, [entitlementId]: false }));
+      inFlightRevealRef.current.delete(inFlightKey);
+      if (currentContextKeyRef.current === requestContextKeyAtStart) {
+        setLoadingCodes((prev) => {
+          const next = { ...prev };
+          delete next[entitlementId];
+          return next;
+        });
+      }
     }
   };
 
-  const copyToClipboard = (text: string, id: string) => {
+  const copyToClipboard = (text: string, id: string, contextKey: string) => {
     navigator.clipboard.writeText(text).then(
       () => {
+        if (currentContextKeyRef.current !== contextKey) return;
         setCopiedId(id);
         toast.success("License code copied!");
         setTimeout(() => setCopiedId(null), 2000);
       },
-      () => toast.error("Failed to copy code"),
+      () => {
+        if (currentContextKeyRef.current === contextKey) toast.error("Failed to copy code");
+      },
     );
   };
 
@@ -138,6 +299,10 @@ export function DigitalDeliveryCard({
   // Only a real, owner-configured number can open a chat. Without one, the
   // honest destination is the support page — never a placeholder number.
   const inquiry = whatsappOrderInquiry(whatsappNumber, orderId);
+  const displayItems = [
+    ...(items ?? []).filter((item) => item.digital_type !== "license_code"),
+    ...licenseItems,
+  ];
 
   return (
     <div
@@ -199,17 +364,41 @@ export function DigitalDeliveryCard({
       </div>
 
       {/* Digital entitlements delivery list */}
-      {items.length > 0 && (
+      {isPaid && licenseListState === "loading" && (
+        <p role="status" className="text-xs text-mist">Loading license details…</p>
+      )}
+      {isPaid && licenseListState === "error" && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100">
+          <span>License details are unavailable. Check your receipt link or retry.</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void reloadLicenseItems()}
+            className="min-h-9 shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+      {isPaid && licenseListState === "idle" && !viewerKey && !guestToken && (
+        <p role="status" className="text-xs text-mist">
+          Sign in to the purchasing account or open the guest receipt link to view license access.
+        </p>
+      )}
+      {displayItems.length > 0 && (
         <div className="space-y-3 pt-2">
           <p className="text-xs font-bold uppercase tracking-wider text-mist">
             Digital Items & Access
           </p>
           <div className="space-y-2">
-            {items.map((item, idx) => {
+            {displayItems.map((item, idx) => {
               const key = item.entitlement_id ?? `item-${idx}`;
-              const isRevealed = Boolean(revealedCodes[key]);
+              const revealedEntry = revealedCodes[key];
+              const revealedLicenseCodes =
+                revealedEntry?.contextKey === requestContextKey && isPaid ? revealedEntry.codes : [];
+              const isRevealed = revealedLicenseCodes.length > 0;
               const isBlurred = blurredCodes[key] ?? true;
-              const revealedCode = revealedCodes[key];
               const isLicense = item.digital_type === "license_code";
               const isExternal = item.digital_type === "external_link";
 
@@ -242,11 +431,28 @@ export function DigitalDeliveryCard({
                           <ExternalLink className="size-3.5" />
                           Open Link
                         </a>
-                      ) : isLicense && item.entitlement_id ? (
+                      ) : isLicense && item.license_status === "awaiting_code" ? (
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <span role="status" className="text-[11px] font-medium text-amber-300">
+                            Codes are being prepared
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={licenseListState === "loading"}
+                            onClick={() => void reloadLicenseItems()}
+                            className="min-h-9 border-amber-400/40 text-amber-300"
+                          >
+                            Check again
+                          </Button>
+                        </div>
+                      ) : isLicense && item.license_status === "active" && item.entitlement_id ? (
                         <Button
+                          type="button"
                           size="sm"
                           variant="outline"
-                          disabled={loadingCodes[key]}
+                          disabled={loadingCodes[key] === requestContextKey}
                           onClick={() => handleRevealCode(key)}
                           className="min-h-[36px] gap-1.5 border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
                         >
@@ -259,8 +465,14 @@ export function DigitalDeliveryCard({
                           ) : (
                             <Eye className="size-3.5" />
                           )}
-                          {isRevealed ? (isBlurred ? "Show Code" : "Hide") : "Reveal Code"}
+                          {isRevealed
+                            ? isBlurred
+                              ? "Show Codes"
+                              : "Hide Codes"
+                            : "Reveal Codes"}
                         </Button>
+                      ) : isLicense ? (
+                        <span className="text-[11px] font-medium text-mist">License access unavailable</span>
                       ) : item.download_url || guestToken ? (
                         <a
                           href={
@@ -287,30 +499,39 @@ export function DigitalDeliveryCard({
 
                   {/* License code reveal box with blur-until-tap and copy button */}
                   {isLicense && isRevealed && (
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-[#0B0E14] p-2.5">
-                      <code
-                        onClick={() =>
-                          setBlurredCodes((prev) => ({ ...prev, [key]: !prev[key] }))
-                        }
-                        className={`cursor-pointer select-all font-mono text-sm font-bold tracking-widest text-amber-300 transition-all ${
-                          isBlurred ? "blur-sm select-none" : ""
-                        }`}
-                      >
-                        {revealedCode}
-                      </code>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => copyToClipboard(revealedCode, key)}
-                        className="size-8 p-0 text-mist hover:text-pearl"
-                        title="Copy code"
-                      >
-                        {copiedId === key ? (
-                          <Check className="size-4 text-emerald-400" />
-                        ) : (
-                          <Copy className="size-4" />
-                        )}
-                      </Button>
+                    <div className="space-y-2" aria-label="Revealed license codes">
+                      {revealedLicenseCodes.map((code, codeIndex) => {
+                        const codeKey = `${key}:${codeIndex}`;
+                        return (
+                          <div
+                            key={codeKey}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-[#0B0E14] p-2.5"
+                          >
+                            <code
+                              className={`select-all font-mono text-sm font-bold tracking-widest text-amber-300 transition-all ${
+                                isBlurred ? "blur-sm select-none" : ""
+                              }`}
+                            >
+                              {code}
+                            </code>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => copyToClipboard(code, codeKey, requestContextKey)}
+                              className="size-8 p-0 text-mist hover:text-pearl"
+                              title={`Copy license code ${codeIndex + 1}`}
+                              aria-label={`Copy license code ${codeIndex + 1}`}
+                            >
+                              {copiedId === codeKey ? (
+                                <Check className="size-4 text-emerald-400" />
+                              ) : (
+                                <Copy className="size-4" />
+                              )}
+                            </Button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

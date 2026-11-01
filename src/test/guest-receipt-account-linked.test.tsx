@@ -19,6 +19,11 @@ vi.mock("@/lib/commerce-events", () => ({ trackPurchase: vi.fn() }));
 vi.mock("@/hooks/use-membership", () => ({ useMembership: () => ({ tier: null, isResolved: true }) }));
 vi.mock("@/components/ReceiptStatusIndicator", () => ({ ReceiptStatusIndicator: () => null }));
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
+vi.mock("@/components/store/DigitalDeliveryCard", () => ({
+  DigitalDeliveryCard: ({ isPaid, status }: { isPaid: boolean; status: string }) => (
+    <div data-testid="digital-delivery" data-paid={String(isPaid)} data-status={status} />
+  ),
+}));
 vi.mock("@/components/store/PostPurchaseSuggestions", () => ({ PostPurchaseSuggestionsRail: () => null, pickPostPurchaseSuggestions: () => [] }));
 vi.mock("@/lib/store.functions", () => ({ listProducts: async () => [] }));
 vi.mock("@/components/store/BoostBanner", () => ({ usePaidOrderBoostSync: () => ({ state: "idle", multiplier: null }) }));
@@ -46,8 +51,12 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
 afterEach(() => { cleanup(); client.clear(); });
-async function mount() {
+async function mountLoaded() {
   render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).not.toContain("Loading your receipt"));
+}
+async function mount() {
+  await mountLoaded();
   await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed"));
 }
 
@@ -93,5 +102,31 @@ describe("mounted guest receipt account-linked delivery", () => {
     expect(mocks.downloads).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /sign in.*library/i }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login", search: { redirect: "/library" } });
+  });
+
+  it.each(["paid", "packed", "shipped", "delivered"])(
+    "keeps digital access available when a guest order is %s",
+    async (status) => {
+      mocks.order.status = status;
+      await mount();
+
+      expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed");
+      expect(screen.getByTestId("digital-delivery").getAttribute("data-paid")).toBe("true");
+      expect(mocks.downloads).toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["cancelled", "succeeded"],
+    ["refunded", "succeeded"],
+    ["packed", "refunded"],
+  ])("never presents paid digital access for order=%s payment=%s", async (orderStatus, paymentStatus) => {
+    mocks.order.status = orderStatus;
+    mocks.order.payment_status = paymentStatus;
+    await mountLoaded();
+
+    expect(screen.getByTestId("subtitle").textContent).not.toContain("Payment confirmed");
+    expect(screen.getByTestId("digital-delivery").getAttribute("data-paid")).toBe("false");
+    expect(mocks.downloads).not.toHaveBeenCalled();
   });
 });

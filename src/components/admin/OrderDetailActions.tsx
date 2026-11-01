@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { CARRIERS } from "@/lib/shipping-carriers";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { OrderFulfilmentRecovery } from "@/components/admin/payments/OrderFulfilmentRecovery";
+import { LicenseCodeRecovery } from "@/components/admin/payments/LicenseCodeRecovery";
+import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
 function money(c: number, cur = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
@@ -44,7 +46,12 @@ export function OrderActions({
 
   return (
     <div className="space-y-3">
-      {isAdmin && status === "paid" && <OrderFulfilmentRecovery orderId={order.id} />}
+      {isAdmin && status === "paid" && (
+        <OrderFulfilmentRecovery orderId={order.id} />
+      )}
+      {isAdmin && isPaidFulfillmentStatus(status) && (
+        <LicenseCodeRecovery orderId={order.id} />
+      )}
       {/* Shipping method */}
       {(status === "paid" || status === "pending" || status === "packed") && (
         <div className="flex items-center gap-2">
