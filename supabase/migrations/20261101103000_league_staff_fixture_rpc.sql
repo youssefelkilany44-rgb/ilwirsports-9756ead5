@@ -32,8 +32,6 @@ BEGIN
   END IF;
   IF NOT coalesce((v_organizer = v_actor
     OR public.has_role(v_actor, 'admin'::public.app_role)
-    OR public.has_role(v_actor, 'super_admin'::public.app_role)
-    OR public.has_role(v_actor, 'tournament_manager'::public.app_role)
     OR public.is_league_staff(v_league, 'fixtures')), false) THEN
     RAISE EXCEPTION 'You do not hold the fixtures stage for this league' USING ERRCODE = '42501';
   END IF;
@@ -86,8 +84,6 @@ BEGIN
   END IF;
   IF NOT coalesce((v_organizer = v_actor
     OR public.has_role(v_actor, 'admin'::public.app_role)
-    OR public.has_role(v_actor, 'super_admin'::public.app_role)
-    OR public.has_role(v_actor, 'tournament_manager'::public.app_role)
     OR public.is_league_staff(v_league, 'fixtures')), false) THEN
     RAISE EXCEPTION 'You do not hold the fixtures stage for this league' USING ERRCODE = '42501';
   END IF;
