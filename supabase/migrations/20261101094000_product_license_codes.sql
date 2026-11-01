@@ -339,10 +339,12 @@ DECLARE
   v_allocated integer;
 BEGIN
   SELECT pe.id, pe.user_id, pe.order_id, pe.product_id, pe.status, pe.email_hash,
+         coalesce(p.metadata->>'digital_type', '') AS digital_type,
          o.user_id AS order_user_id, o.status::text AS order_status, o.guest_email, o.guest_token, o.guest_expires_at,
          oi.quantity, pv.product_id AS item_product_id
     INTO v_ent
     FROM public.product_entitlements pe
+    LEFT JOIN public.products p ON p.id = pe.product_id
     LEFT JOIN public.orders o ON o.id = pe.order_id
     LEFT JOIN public.order_items oi ON oi.id = pe.order_item_id AND oi.order_id = pe.order_id
     LEFT JOIN public.product_variants pv ON pv.id = oi.variant_id AND pv.product_id = pe.product_id
@@ -365,6 +367,10 @@ BEGIN
   END IF;
   IF v_ent.order_status IS NULL OR v_ent.order_status NOT IN ('paid','packed','shipped','delivered') THEN
     RETURN jsonb_build_object('ok', false, 'code_error', 'license_not_paid');
+  END IF;
+
+  IF v_ent.digital_type IS DISTINCT FROM 'license_code' THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'license_type_unavailable');
   END IF;
 
   -- Never invent a purchased quantity for an orphaned or mismatched item.

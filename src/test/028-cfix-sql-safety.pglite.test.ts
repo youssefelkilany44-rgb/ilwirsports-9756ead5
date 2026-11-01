@@ -313,6 +313,16 @@ describe("R028-31 license code authorization", () => {
     expect(await decryptCount()).toBe(2);
   });
 
+  it("keeps the linked account owner authorized after the original guest token expires", async () => {
+    const { order, ent } = await grantGuestEntitlement();
+    await db.query("UPDATE public.orders SET user_id=$1,guest_expires_at='2001-01-01T00:00:00Z' WHERE id=$2", [OWNER, order]);
+    await db.query("UPDATE public.product_entitlements SET user_id=$1 WHERE id=$2", [OWNER, ent]);
+
+    await expectDenied(ent, null, TOKEN);
+    expect(await reveal(ent, OWNER, null)).toMatchObject({ ok: true, status: "active", license_code: CODE });
+    expect(await decryptCount()).toBe(1);
+  });
+
   it("denies a valid guest token when the entitlement belongs to another user", async () => {
     const { ent } = await seedEntitlement({ guestOrigin: true, orderUser: OWNER, entUser: OTHER });
     await expectDenied(ent, null, TOKEN);
@@ -482,6 +492,7 @@ describe("R028-34 one license code per paid unit", () => {
     expect(await entitlementStatus(ent)).toMatchObject({ status: "revoked", revoked_reason: "refunded" });
     await expectDenied(ent, null, TOKEN, "entitlement_revoked");
     expect((await regrant(order)).rows[0].result).toBe(0);
+    expect(await assigned(ent)).toHaveLength(codes.length);
   });
 
   it("fails closed without the order item needed to verify purchased quantity", async () => {
@@ -489,6 +500,21 @@ describe("R028-34 one license code per paid unit", () => {
     const ent = await paidEntitlement(order);
     await db.query("DELETE FROM public.order_items WHERE id=$1", [item]);
     await expectDenied(ent, null, TOKEN, "license_quantity_unavailable");
+  });
+
+  it("does not allocate or reveal codes for an unrecognized digital type", async () => {
+    const { order } = await makeUnitOrder(1, ["UNIT-A"]);
+    await db.query("UPDATE public.products SET metadata=$1::jsonb WHERE id=$2", [JSON.stringify({ digital_type: "license" }), PRODUCT]);
+    const ent = await paidEntitlement(order);
+
+    expect(await assigned(ent)).toHaveLength(0);
+    expect((await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM public.product_license_codes WHERE status='available' AND product_id=$1",
+      [PRODUCT],
+    )).rows[0].count).toBe(1);
+    expect(await listLicenses(order, null, TOKEN)).toEqual({ ok: true, items: [] });
+    await expectDenied(ent, null, TOKEN, "license_type_unavailable");
+    expect(await decryptCount()).toBe(0);
   });
 
   it("rejects non-READ-COMMITTED allocation so retries cannot use an old snapshot", async () => {

@@ -400,6 +400,7 @@ function SuccessPage() {
           guestOrder={guestOrder}
           ref_={ref}
           onStore={() => nav({ to: "/store" })}
+          viewerKey={authConfirmed ? user?.id ?? null : null}
         />
       </>
     );
@@ -528,11 +529,15 @@ function SuccessPage() {
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
         {orderHasDownload && order_id && (
-          // No items are passed: the order payload carries no entitlement id,
-          // asset URL or digital type, and inventing them here once made the
-          // card offer a download keyed on an order-item id. The real files are
-          // in /library (and, for guests, in GuestDownloads).
-          <DigitalDeliveryCard orderId={order_id} isPaid={isPaid} status={signedInStatus} isGuest={false} />
+          // License metadata comes from the authorized receipt RPC; order item
+          // ids are never treated as entitlement ids.
+          <DigitalDeliveryCard
+            orderId={order_id}
+            isPaid={isPaid}
+            status={signedInStatus}
+            isGuest={false}
+            viewerKey={authConfirmed ? user?.id ?? null : null}
+          />
         )}
         {orderHasDownload && isPaid && (
           <DigitalAccessCard
@@ -626,12 +631,14 @@ function GuestReceiptView({
   guestOrder,
   ref_,
   onStore,
+  viewerKey,
 }: {
   orderId: string;
   token: string;
   guestOrder: ReturnType<typeof useQuery<any>>;
   ref_: string | null;
   onStore: () => void;
+  viewerKey: string | null;
 }) {
   const o: any = guestOrder.data;
   const { t } = useI18n();
@@ -716,6 +723,7 @@ function GuestReceiptView({
             isPaid={isGuestPaid}
             status={guestStatus}
             isGuest={!o?.accountLinked}
+            viewerKey={viewerKey}
             whatsappNumber={o?.whatsapp_number ?? null}
           />
         )}

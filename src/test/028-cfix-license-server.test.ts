@@ -43,7 +43,7 @@ describe("R028-33 license server boundaries", () => {
     h.rpc.mockResolvedValue({ data:{ ok:true, items:[] }, error:null });
     expect(await list({ order_id:ORDER })).toEqual({ items:[] });
     expect(h.rpc).toHaveBeenCalledWith("list_order_license_items", { p_order_id:ORDER, p_caller_user_id:OWNER, p_guest_token:null });
-    await expect(list({ order_id:ORDER, user_id:OWNER })).rejects.toThrow();
+    expect(() => list({ order_id:ORDER, user_id:OWNER })).toThrow();
   });
 
   it("distinguishes forbidden, transport failure, malformed metadata and empty", async () => {
@@ -79,5 +79,11 @@ describe("R028-33 license server boundaries", () => {
     expect(await reveal({ entitlement_id:ENT, guest_token:GUEST })).toEqual({
       status:"awaiting_code", license_code:null, license_codes:[], required_count:2, allocated_count:1,
     });
+  });
+
+  it("rejects awaiting replies when the allocated count already satisfies quantity", async () => {
+    h.rpc.mockResolvedValue({ data:{ ok:true, status:"awaiting_code", license_code:null, license_codes:[],
+      required_count:2, allocated_count:2 }, error:null });
+    await expect(reveal({ entitlement_id:ENT, guest_token:GUEST })).rejects.toThrow(/unavailable/i);
   });
 });

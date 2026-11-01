@@ -780,7 +780,11 @@ export const revealOrderLicenseCode = createServerFn({ method: "POST" })
         value.license_code !== value.license_codes[0] ||
         new Set(value.license_codes).size !== value.license_codes.length
       )) ||
-      (value.status === "awaiting_code" && (value.license_code !== null || value.license_codes.length !== 0));
+      (value.status === "awaiting_code" && (
+        value.allocated_count >= value.required_count ||
+        value.license_code !== null ||
+        value.license_codes.length !== 0
+      ));
     if (invalid) throw new Error("[license_reveal_unavailable] Could not verify license codes — contact support");
     return {
       status: value.status,
