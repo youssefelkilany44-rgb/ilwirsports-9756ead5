@@ -1,6 +1,6 @@
 # Spec 028 Phase D — execution contract
 
-**Current release decision: NO-GO.** Scoped repairs R028-01 through R028-07 are source/local verified at code commit 63815cc46 on codex/028-repair-integrate. This is not deployed: the latest observed live SHA was 9a387626e. Production migration, unsafe carry-over disposition, owner release gates and target/provider/browser proof remain open. Read PHASE_C_HANDOFF.md first.
+**Current release decision: NO-GO.** The owner authorized production SQL and a main push without typed phrase gates, but the repair candidate is not yet released. On 2026-11-01 the latest independently observed main and Lovable commit was `9a387626e`; the candidate and separate repair branches contain newer work. M2 order-lock SQL was applied with tracking, but its exact repaired source must still be reconciled into the candidate. License delivery, tournament fulfillment, session waitlist and other documented repairs remain open. Read `SWITCH_PROMPT_2026-11-01.md`, `repair-state.md`, and `MIGRATION_INVENTORY_2026-11-01.md` for later checkpoints, then `PHASE_C_HANDOFF.md` for the original baseline. Recheck current Git, Lovable, database and published SHA rather than treating these observations as current.
 
 ## Preconditions and safety
 
