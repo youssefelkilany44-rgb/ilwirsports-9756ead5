@@ -34,7 +34,22 @@ export function useSessionDetailRealtime({
   qc: QueryClient;
 }) {
   useEffect(() => {
-    if (!meId || !loadedSessionId) return;
+    if (!loadedSessionId) return;
+
+    // The public lineup query is safe for guests too. DELETE events on an RLS
+    // table may only contain the primary key, so a session filter can miss them.
+    // Refetch only the active lineup; the full session read records a view.
+    const lineupReconcileTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void qc.invalidateQueries(
+          { queryKey: ["session-lineup", sessionId] },
+          { cancelRefetch: false },
+        );
+      }
+    }, 1500);
+
+    // Anonymous viewers use the public lineup query without a private channel.
+    if (!meId) return () => window.clearInterval(lineupReconcileTimer);
 
     /** Refetch the authoritative session and lineup after a gap in events. */
     const reconcile = () => {
@@ -48,18 +63,6 @@ export function useSessionDetailRealtime({
       if (document.visibilityState === "visible") reconcile();
     };
     document.addEventListener("visibilitychange", onVisible);
-
-    // DELETE events on an RLS table may only contain its primary key, so the
-    // session filter can miss them. Refetch just the active lineup while the
-    // page is visible; the full session read would also record another view.
-    const lineupReconcileTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void qc.invalidateQueries(
-          { queryKey: ["session-lineup", sessionId] },
-          { cancelRefetch: false },
-        );
-      }
-    }, 1500);
 
     const cleanup = createSafeChannel(
       `detail-${sessionId}-${meId}`,

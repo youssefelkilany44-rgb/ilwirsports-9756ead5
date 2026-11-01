@@ -162,15 +162,12 @@ BEGIN
     RAISE EXCEPTION 'claim_refused' USING ERRCODE = '42501';
   END IF;
 
-  -- A checked-in player may already have advanced from joined to attended.
-  -- This only permits claiming the review; the existing attendance authority
-  -- still decides any claim or XP and the participant row is never modified.
+  -- Joined, not waitlisted and not merely invited: the same rule apply_review_attendance uses.
   SELECT EXISTS (
     SELECT 1 FROM public.session_participants AS sp
      WHERE sp.session_id = v_review.session_id
        AND sp.user_id = p_user_id
-       AND (sp.status::text = 'joined'
-            OR (sp.status::text = 'attended' AND sp.attended_at IS NOT NULL))
+       AND sp.status::text = 'joined'
   ) INTO v_joined;
   IF NOT v_joined THEN
     RAISE EXCEPTION 'claim_refused' USING ERRCODE = '42501';

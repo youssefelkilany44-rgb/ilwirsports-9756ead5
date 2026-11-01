@@ -28,12 +28,14 @@ const root = join(__dirname, "..", "..");
 const REVIEWS_MIGRATION = "supabase/migrations/20261022097000_session_reviews.sql";
 const CLAIMS_MIGRATION = "supabase/migrations/20261026160000_session_attendance_claims.sql";
 const CLAIM_MIGRATION = "supabase/migrations/20261026170000_guest_review_claim.sql";
+const ATTENDED_CLAIM_MIGRATION = "supabase/migrations/20261102020500_guest_review_attended_eligibility.sql";
 const XP_MIGRATION = "supabase/migrations/20260512084657_2b18b425-64d1-4dba-bef0-23168a40d0a9.sql";
 const ROLE_MIGRATION = "supabase/migrations/20261022092000_rpc_exposure_d10.sql";
 
 const reviewsSql = readFileSync(join(root, REVIEWS_MIGRATION), "utf8");
 const claimsSql = readFileSync(join(root, CLAIMS_MIGRATION), "utf8");
 const claimSql = readFileSync(join(root, CLAIM_MIGRATION), "utf8");
+const attendedClaimSql = readFileSync(join(root, ATTENDED_CLAIM_MIGRATION), "utf8");
 const xpSql = readFileSync(join(root, XP_MIGRATION), "utf8");
 const roleSql = readFileSync(join(root, ROLE_MIGRATION), "utf8");
 
@@ -202,6 +204,7 @@ beforeAll(async () => {
   // The real review-attendance entry point, so "no attendance, no XP" is proved against the shipped rule.
   await db.exec(claimsSql);
   await db.exec(claimSql);
+  await db.exec(attendedClaimSql);
 });
 
 beforeEach(async () => {

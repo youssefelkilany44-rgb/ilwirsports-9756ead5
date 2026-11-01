@@ -132,6 +132,25 @@ describe("027 T011 lineup changes", () => {
 });
 
 describe("027 T011 reconciliation", () => {
+  it("reconciles the public lineup for a guest without opening a private channel", () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    const { invalidate, hook } = mount({ meId: null });
+    try {
+      invalidate.mockClear();
+      act(() => vi.advanceTimersByTime(1500));
+      expect(invalidate).toHaveBeenCalledWith(
+        { queryKey: ["session-lineup", SESSION] },
+        { cancelRefetch: false },
+      );
+      expect(state.channel).not.toHaveBeenCalled();
+    } finally {
+      hook.unmount();
+      delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
   it("reconciles only the scoped lineup while visible without cancelling a slow refetch", () => {
     vi.useFakeTimers();
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
