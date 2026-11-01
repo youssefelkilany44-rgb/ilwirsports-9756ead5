@@ -28,8 +28,8 @@ const item = (over: Record<string, any> = {}, variants: any[] = []): ParcelExpor
   variants,
 });
 
-describe("buildParcelExport — TikTok v1", () => {
-  it("emits one row per variant with kg weight and cm dimensions", () => {
+describe("buildParcelExport — TikTok v2", () => {
+  it("emits variant rows with v2 gram weights and cm dimensions, retaining the kg alias", () => {
     const result = buildParcelExport(
       [
         item({}, [
@@ -40,14 +40,17 @@ describe("buildParcelExport — TikTok v1", () => {
       "tiktok",
     );
 
-    expect(result.version).toBe("tiktok.v1");
+    expect(result.version).toBe("tiktok.v2");
+    expect(result.templateStatus).toBe("tiktok.v2");
     expect(result.rows).toHaveLength(2);
     const [small, large] = result.rows;
     expect(small!["SKU"]).toBe("HK-S");
     expect(small!["Package Weight (kg)"]).toBe(0.45);
+    expect(small!["Package weight(g)"]).toBe(450);
     expect(small!["Package Length (cm)"]).toBe(30);
     expect(small!["Price (MYR)"]).toBe("129.00");
     expect(large!["Package Weight (kg)"]).toBe(0.52);
+    expect(large!["Package weight(g)"]).toBe(520);
     expect(large!["Price (MYR)"]).toBe("139.00");
   });
 
@@ -97,16 +100,19 @@ describe("buildParcelExport — TikTok v1", () => {
   });
 });
 
-describe("buildParcelExport — Shopee v1", () => {
+describe("buildParcelExport — Shopee v2", () => {
   it("uses Shopee column names and the parent SKU", () => {
     const result = buildParcelExport(
       [item({}, [{ sku: "HK-S", size: "S", stock: 3 }])],
       "shopee",
     );
-    expect(result.version).toBe("shopee.v1");
-    expect(result.columns).toContain("Weight (kg)");
+    expect(result.version).toBe("shopee.v2");
+    expect(result.templateStatus).toBe("shopee.v2");
+    expect(result.columns).toContain("Weight");
     expect(result.columns).toContain("Parent SKU");
     expect(result.rows[0]!["Parent SKU"]).toBe("HOME-KIT");
+    expect(result.rows[0]!["Weight"]).toBe(0.45);
+    expect(result.rows[0]!["Weight (kg)"]).toBe(0.45);
   });
 });
 

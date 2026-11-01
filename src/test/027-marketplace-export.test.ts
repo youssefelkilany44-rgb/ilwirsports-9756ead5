@@ -45,7 +45,7 @@ vi.mock("@/lib/staff-guard.server", () => ({
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { from: () => ({}) },
+  supabaseAdmin: { from: (table: string) => makeClient().from(table) },
 }));
 
 import {
@@ -207,10 +207,10 @@ describe("027 T027 strict completeness", () => {
     expect(result.scope.digitalExcluded).toBe(1);
   });
 
-  it("marks the template provisional until real workbooks are verified", () => {
+  it("reports the Spec 028 TikTok v2 template version", () => {
     const result = buildParcelExport([item({}, [{ sku: "KIT-XL", stock: 1 }])], "tiktok");
-    expect(result.templateStatus).toBe("provisional");
-    expect(result.version).toBe("tiktok.v1");
+    expect(result.templateStatus).toBe("tiktok.v2");
+    expect(result.version).toBe("tiktok.v2");
   });
 });
 
@@ -228,6 +228,10 @@ function makeClient() {
       h.calls.push({ method: "is", args });
       return builder;
     },
+    or: (...args: unknown[]) => {
+      h.calls.push({ method: "or", args });
+      return builder;
+    },
     in: (...args: unknown[]) => {
       h.calls.push({ method: "in", args });
       return builder;
@@ -238,7 +242,9 @@ function makeClient() {
     },
   };
   return {
-    from: () => builder,
+    from: (table: string) => table === "product_parcels"
+      ? { select: () => ({ in: async () => ({ data: [], error: null }) }) }
+      : builder,
   };
 }
 
@@ -317,15 +323,32 @@ describe("027 T027 server scope", () => {
 
     const files = unzipSync(new Uint8Array(bytes));
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
-    expect(sheet).toContain("Product Name");
+    const xml = new DOMParser();
+    const sharedDoc = xml.parseFromString(strFromU8(files["xl/sharedStrings.xml"]!), "application/xml");
+    const headerCell = sheet.match(/<c\b[^>]*\br="C3"[^>]*>[\s\S]*?<\/c>/)?.[0] ?? "";
+    expect(headerCell).toMatch(/\bt="s"/);
+    const sharedIndex = Number(headerCell.match(/<v>(\d+)<\/v>/)?.[1]);
+    const sharedStrings = Array.from(sharedDoc.getElementsByTagName("si"));
+    expect(sharedStrings[sharedIndex]?.textContent).toBe("Product name");
+    expect(sheet).toContain('r="C6"');
+    expect(sheet).toContain('r="S6"');
+    expect(sheet).toContain("<v>500</v>");
     expect(sheet).toContain("KIT-XL");
     expect(sheet).toContain("129.00");
-    // The Rejected sheet exists even when it is empty.
-    expect(files["xl/worksheets/sheet2.xml"]).toBeTruthy();
+    // Resolve the actual Rejected sheet rather than assuming sheet2, which is
+    // the template's Instruction tab in the v2 workbook.
+    const workbook = xml.parseFromString(strFromU8(files["xl/workbook.xml"]!), "application/xml");
+    const rejectedSheet = Array.from(workbook.getElementsByTagName("sheet")).find((s) => s.getAttribute("name") === "Rejected");
+    const relId = rejectedSheet?.getAttribute("r:id");
+    expect(relId).toBeTruthy();
+    const rels = xml.parseFromString(strFromU8(files["xl/_rels/workbook.xml.rels"]!), "application/xml");
+    const rejectedRel = Array.from(rels.getElementsByTagName("Relationship")).find((r) => r.getAttribute("Id") === relId);
+    const target = rejectedRel?.getAttribute("Target") ?? "";
+    expect(files[target.startsWith("/") ? target.slice(1) : `xl/${target}`]).toBeTruthy();
 
     expect(result.rowCount).toBe(1);
     expect(result.rejectedCount).toBe(0);
-    expect(result.templateStatus).toBe("provisional");
+    expect(result.templateStatus).toBe("tiktok.v2");
     expect(result.scope).toMatchObject({ physicalProducts: 1, digitalExcluded: 0 });
   });
 });
