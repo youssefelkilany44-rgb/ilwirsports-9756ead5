@@ -23,7 +23,13 @@ DECLARE
   v_row public.orders;
   v_actor uuid;
 BEGIN
-  v_actor := COALESCE(p_actor, auth.uid(), '00000000-0000-0000-0000-000000000000'::uuid);
+  IF p_actor IS NULL OR p_actor = '00000000-0000-0000-0000-000000000000'::uuid THEN
+    RAISE EXCEPTION 'ACTOR_REQUIRED' USING ERRCODE = '22023';
+  END IF;
+  IF p_locked IS NULL THEN
+    RAISE EXCEPTION 'LOCKED_REQUIRED' USING ERRCODE = '22023';
+  END IF;
+  v_actor := p_actor;
 
   IF p_locked THEN
     UPDATE public.orders
@@ -85,7 +91,7 @@ SET search_path = ''
 AS $$
 BEGIN
   RETURN public.admin_set_order_production_lock(
-    COALESCE(auth.uid(), '00000000-0000-0000-0000-000000000000'::uuid),
+    auth.uid(),
     p_order_id,
     p_locked,
     p_note
