@@ -68,6 +68,16 @@ describe("MCP admin_payments_action retry_fulfilment dispatch", () => {
     expect(h.serviceClient).not.toHaveBeenCalled();
   });
 
+  it("returns a retryable capacity error and never reports completion", async () => {
+    h.retry.mockRejectedValueOnce(new Error("[competition_entitlement_failed] competition_tournament_capacity_unavailable: retry when a place opens; request a fresh recovery preview"));
+    const result = await invoke({ action: "retry_fulfilment", order_id: ORDER, reason: REASON, confirm_token: TOKEN });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({
+      code: "payment_action_failed", message: expect.stringMatching(/capacity_unavailable.*retry.*fresh recovery preview/i),
+    });
+    expect(result.structuredContent.phase).toBeUndefined();
+  });
+
   it("refuses missing order IDs and unauthorized or mismatched identities before the shared helper", async () => {
     const missing = await invoke({ action: "retry_fulfilment", reason: REASON });
     expect(missing.isError).toBe(true);

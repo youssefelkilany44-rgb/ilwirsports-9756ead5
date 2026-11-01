@@ -65,6 +65,16 @@ describe("Spec 028 competition fulfilment regression contract", () => {
     );
   });
 
+  it("passes the tournament capacity retry instruction from the RPC through the real helper", async () => {
+    supabaseRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "P0001", message: "competition_tournament_capacity_unavailable: retry when a place opens; request a fresh recovery preview" },
+    });
+    await expect(fulfilOrderCompetitionEntitlement(ORDER_ID)).rejects.toThrow(
+      /competition_entitlement_failed.*capacity_unavailable.*retry.*fresh recovery preview/i,
+    );
+  });
+
   it("routes first delivery and already-paid replay through the helper, releasing failed claims", () => {
     const webhook = source("src/routes/api.public.webhooks.hitpay.ts");
     const helper = source("src/lib/order-paid-fulfilment.server.ts");

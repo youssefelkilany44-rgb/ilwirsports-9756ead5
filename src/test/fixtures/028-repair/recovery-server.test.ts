@@ -77,6 +77,18 @@ describe("public admin recovery server function", () => {
     expect(db.fulfil).toHaveBeenCalledTimes(1);
   });
 
+  it("propagates capacity failure, then requires a fresh preview token for retry", async () => {
+    db.fulfil.mockRejectedValueOnce(new Error("[competition_entitlement_failed] competition_tournament_capacity_unavailable: retry when a place opens; request a fresh recovery preview"));
+    const first = await invoke(input);
+    await expect(invoke({ ...input, confirm_token: first.confirm_token })).rejects.toThrow(/capacity_unavailable.*retry.*fresh recovery preview/i);
+    await expect(invoke({ ...input, confirm_token: first.confirm_token })).rejects.toThrow(/used/i);
+    const fresh = await invoke(input);
+    expect(fresh).toMatchObject({ phase: "preview", summary: { eligible: true, status: "paid" } });
+    expect(fresh.confirm_token).not.toBe(first.confirm_token);
+    expect(await invoke({ ...input, confirm_token: fresh.confirm_token })).toMatchObject({ phase: "completed", fulfilled: true });
+    expect(db.fulfil).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects non-admins, cross-actor tokens, stale evidence and a changed reason", async () => {
     await expect(invoke(input, PERSON)).rejects.toThrow(/forbidden|admin/i);
     const preview = await invoke(input);

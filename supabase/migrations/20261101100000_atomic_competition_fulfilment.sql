@@ -148,7 +148,15 @@ BEGIN
     END IF;
   ELSIF v_binding.kind = 'tournament_entry' AND v_reg.status::text = 'pending_payment' THEN
     UPDATE public.tournament_registrations SET status = 'confirmed', approved_by = coalesce(_actor_id, v_binding.user_id), approved_at = now()
-      WHERE id = v_reg.id;
+      WHERE id = v_reg.id
+      RETURNING * INTO v_reg;
+    -- The capacity trigger may rewrite a requested confirmation to waitlist.
+    -- Raising here rolls that write and its count trigger back before the
+    -- binding or confirmation audit can claim success.
+    IF v_reg.status::text IS DISTINCT FROM 'confirmed' THEN
+      RAISE EXCEPTION 'competition_tournament_capacity_unavailable: retry when a place opens; request a fresh recovery preview'
+        USING ERRCODE = 'P0001';
+    END IF;
     v_changed := true;
   END IF;
   IF v_binding.state = 'pending' THEN
