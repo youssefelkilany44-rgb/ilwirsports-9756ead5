@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import createSession from "@/lib/mcp/tools/host-create-session";
 
@@ -54,9 +55,9 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
   };
 });
 
-function ctx(): ToolContext {
+function ctx(authenticated = true): ToolContext {
   return {
-    isAuthenticated: () => true,
+    isAuthenticated: () => authenticated,
     getUserId: () => h.actorId,
     getToken: () => "host-token",
   } as unknown as ToolContext;
@@ -112,6 +113,72 @@ beforeEach(() => {
 });
 
 describe("022 M3 host_create_session confirm token", () => {
+  it("defaults access to open and exposes that choice in the confirmation summary", async () => {
+    const answers = freeAnswers();
+
+    const preview: any = await handler(answers, ctx());
+    expect(preview.structuredContent.summary.access).toBe("open");
+
+    const created: any = await handler(
+      { ...answers, confirm_token: preview.structuredContent.confirm_token },
+      ctx(),
+    );
+    expect(created.structuredContent.status).toBe("created");
+    expect(h.createSessionCore).toHaveBeenCalledWith(
+      expect.anything(),
+      h.actorId,
+      expect.objectContaining({ access: "open" }),
+    );
+  });
+
+  it("accepts private access and binds it to preview, confirmation, and final payload", async () => {
+    const answers = { ...freeAnswers(), access: "private" as const };
+    const preview: any = await handler(answers, ctx());
+    expect(preview.structuredContent.summary.access).toBe("private");
+
+    const created: any = await handler(
+      { ...answers, confirm_token: preview.structuredContent.confirm_token },
+      ctx(),
+    );
+    expect(created.structuredContent.status).toBe("created");
+    expect(h.createSessionCore).toHaveBeenCalledWith(
+      expect.anything(),
+      h.actorId,
+      expect.objectContaining({ access: "private" }),
+    );
+  });
+
+  it("rejects an invalid access value at the tool boundary", async () => {
+    const shape = (createSession as unknown as { inputSchema: Record<string, z.ZodTypeAny> }).inputSchema;
+    expect(shape.access).toBeDefined();
+    expect(z.object(shape).safeParse({ ...freeAnswers(), access: "secret" }).success).toBe(false);
+
+    const result: any = await handler({ ...freeAnswers(), access: "secret" }, ctx());
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("invalid_access");
+    expect(h.createSessionCore).not.toHaveBeenCalled();
+  });
+
+  it("does not let changed access reuse a confirmation token", async () => {
+    const answers = freeAnswers();
+    const token = await previewToken(answers);
+
+    const changed: any = await handler(
+      { ...answers, access: "private", confirm_token: token },
+      ctx(),
+    );
+    expect(changed.isError).toBe(true);
+    expect(changed.structuredContent.error.code).toBe("confirm_token_stale");
+    expect(h.createSessionCore).not.toHaveBeenCalled();
+  });
+
+  it("requires authentication before preview or create", async () => {
+    const result: any = await handler(freeAnswers(), ctx(false));
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("unauthenticated");
+    expect(h.createSessionCore).not.toHaveBeenCalled();
+  });
+
   it("creates once on confirm and refuses a replay with confirm_token_used", async () => {
     const answers = freeAnswers();
     const token = await previewToken(answers);

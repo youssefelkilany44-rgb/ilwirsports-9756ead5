@@ -174,35 +174,41 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     assertSessionPayment(cleaned);
     // MEM-5 — Server-side host limit re-check. Fail-CLOSED: blocks the write even
     // if the client-side gate is bypassed. Members with host.unlimited skip the check.
+    let tierResult: Awaited<ReturnType<typeof resolveActiveMembershipTier>>;
     try {
-      const tierResult = await resolveActiveMembershipTier(supabase, userId);
-      if (!tierResult.ok) {
-        throw new Error(
-          `MEMBERSHIP_RESOLUTION_FAILED: session creation refused until membership is verified (${tierResult.reason})`,
-        );
-      }
-      if (!hasPerk(tierResult.tier, "host.unlimited")) {
-        const { count } = await supabase
+      tierResult = await resolveActiveMembershipTier(supabase, userId);
+    } catch {
+      throw new Error("MEMBERSHIP_RESOLUTION_FAILED: membership could not be verified");
+    }
+    if (!tierResult?.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: session creation refused until membership is verified (${tierResult?.reason ?? "unavailable"})`,
+      );
+    }
+    if (!hasPerk(tierResult.tier, "host.unlimited")) {
+      let activeSessions: { count: number | null; error: { message?: string } | null } | null;
+      try {
+        activeSessions = await supabase
           .from("sessions")
           .select("id", { count: "exact", head: true })
           .eq("host_id", userId)
           .neq("status", "cancelled")
           .gte("start_at", new Date().toISOString());
-        if ((count ?? 0) >= FREE_LIMITS.hostActiveMax) {
-          throw new Error(
-            `MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have ${FREE_LIMITS.hostActiveMax} active sessions. Upgrade to ILWIR+ for unlimited hosting.`,
-          );
-        }
+      } catch {
+        throw new Error("MEMBERSHIP_RESOLUTION_FAILED: active session count could not be verified");
       }
-    } catch (e: any) {
-      // Re-throw both the cap and a failed membership read. A failed read must
-      // never silently become a Free-tier write decision.
       if (
-        typeof e?.message === "string" &&
-        (e.message.startsWith("MEMBERSHIP_REQUIRED:") ||
-          e.message.startsWith("MEMBERSHIP_RESOLUTION_FAILED:"))
+        !activeSessions ||
+        activeSessions.error ||
+        typeof activeSessions.count !== "number" ||
+        !Number.isFinite(activeSessions.count)
       ) {
-        throw e;
+        throw new Error("MEMBERSHIP_RESOLUTION_FAILED: active session count could not be verified");
+      }
+      if (activeSessions.count >= FREE_LIMITS.hostActiveMax) {
+        throw new Error(
+          `MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have ${FREE_LIMITS.hostActiveMax} active sessions. Upgrade to ILWIR+ for unlimited hosting.`,
+        );
       }
     }
     // ── Club-vs-Club fixture validation (before any write) ─────────────────

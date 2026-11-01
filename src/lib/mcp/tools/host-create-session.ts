@@ -144,6 +144,10 @@ const Answers = {
   gender: z.enum(["mixed", "men", "women"]).optional(),
   min_skill: z.enum(["any", "beginner", "intermediate", "advanced", "pro"]).optional(),
   visibility: z.enum(["public", "unlisted", "club", "private"]).optional(),
+  access: z
+    .enum(["open", "private"])
+    .default("open")
+    .describe("Join approval: open lets players join directly; private requires host approval."),
   description: z.string().trim().max(2000).optional(),
   club_id: z.string().uuid().optional(),
   // 023 FR-011 "Teams & lineup" (football and futsal only). Every field is optional: the defaults apply.
@@ -183,6 +187,10 @@ export default defineTool({
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
+    const access = input.access ?? "open";
+    if (access !== "open" && access !== "private") {
+      return errorResult("Choose open or private join approval for this session.", "invalid_access");
+    }
     const userId = ctx.getUserId() as string;
     const sb = supabaseForUser(ctx) as any;
 
@@ -278,7 +286,7 @@ export default defineTool({
       fee_cents: feeCents,
       currency: "MYR",
       visibility: input.visibility!,
-      access: "open" as const,
+      access,
       min_skill: input.min_skill === "any" ? null : (input.min_skill as any),
       gender: genderToDb(input.gender),
       play_format: input.play_format ?? null,
@@ -318,6 +326,7 @@ export default defineTool({
             level: input.min_skill === "any" ? "All levels" : input.min_skill,
             style: payload.game_template,
             visibility: payload.visibility,
+            access: payload.access,
             lineup: lineupSummaryLine(lineup),
             whatsapp_group: whatsappUrl ? "Link will be saved" : "None yet",
           },
