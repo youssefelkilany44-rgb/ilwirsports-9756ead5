@@ -2,6 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
+  roles: ["admin"] as string[],
+  userId: "11111111-1111-4111-8111-111111111111",
+  roleRpc: vi.fn(async (_name: string, args: { _user_id: string; _role: string }) => ({
+    data: args._user_id === h.userId && h.roles.includes(args._role), error: null,
+  })),
   rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
   directError: null as { message: string } | null,
   directUpdate: vi.fn(),
@@ -13,11 +18,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (value: unknown) => value }));
-vi.mock("@/lib/mcp/tools/_staff", () => ({
-  requireStaff: async () => ({ ok: true, userId: "11111111-1111-4111-8111-111111111111" }),
-  guardStaffError: (value: unknown) => value,
-  STORE_ROLES: ["admin", "super_admin", "store_manager"],
-}));
 vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
   fingerprintConfirmState: () => "fingerprint",
   issueConfirmToken: () => "token",
@@ -28,6 +28,7 @@ vi.mock("@/lib/store/product-authority.server", () => ({
   createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: h.setVariants,
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
+  supabaseForUser: () => ({ rpc: h.roleRpc }),
   errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
   jsonResult: (data: unknown) => ({ structuredContent: data }),
   supabaseServiceRole: () => ({
@@ -55,9 +56,12 @@ type Tool = { handler(input: Record<string, unknown>, context: object): Promise<
 const actor = "11111111-1111-4111-8111-111111111111";
 const product = "55555555-5555-4555-8555-555555555555";
 const rails = { hitpay: true, whatsapp: false, duitnow: true };
+const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.roles = ["admin"];
+  h.userId = actor;
   h.directError = null;
   h.productPrice = 1000;
   h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
@@ -65,8 +69,33 @@ beforeEach(() => {
 });
 
 describe("MCP product rail audit boundary", () => {
+  it.each(["admin", "super_admin", "store_manager"])(
+    "uses the real exact-role staff guard for an authorized %s",
+    async (role) => {
+      h.roles = [role];
+      const result = await (setRailsTool as unknown as Tool).handler({
+        product_id: product, payment_rails: rails, confirm_token: "token",
+      }, staffContext());
+      expect(result.isError).not.toBe(true);
+      expect(h.roleRpc).toHaveBeenCalledWith("has_role", { _user_id: actor, _role: role });
+      expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
+        p_actor: actor, p_product_id: product, p_rails: rails,
+      });
+    },
+  );
+
+  it("denies a moderator before calling the service-only mutation", async () => {
+    h.roles = ["moderator"];
+    const result = await (setRailsTool as unknown as Tool).handler({
+      product_id: product, payment_rails: rails, confirm_token: "token",
+    }, staffContext());
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("forbidden");
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
   it("uses the atomic authority for a confirmed rail update", async () => {
-    const result = await (setRailsTool as unknown as Tool).handler({ product_id: product, payment_rails: rails, confirm_token: "token" }, {});
+    const result = await (setRailsTool as unknown as Tool).handler({ product_id: product, payment_rails: rails, confirm_token: "token" }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", { p_actor: actor, p_product_id: product, p_rails: rails });
     expect(h.directUpdate).not.toHaveBeenCalled();
@@ -76,7 +105,7 @@ describe("MCP product rail audit boundary", () => {
     h.productPrice = 0;
     h.rpc.mockResolvedValue({ data: null, error: { message: "product_needs_a_rail" } });
     const result = await (setRailsTool as unknown as Tool).handler({ product_id: product,
-      payment_rails: { hitpay: false, whatsapp: false, duitnow: false }, confirm_token: "token" }, {});
+      payment_rails: { hitpay: false, whatsapp: false, duitnow: false }, confirm_token: "token" }, staffContext());
     expect(result.isError).toBe(true);
     expect(result.structuredContent.error.code).toBe("product_needs_a_rail");
   });
@@ -87,7 +116,7 @@ describe("MCP product rail audit boundary", () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
-    }, {});
+    }, staffContext());
     expect(h.createDraft).toHaveBeenCalledTimes(1);
     expect(result.isError).toBe(true);
     expect(result.structuredContent.error.code).toBe("product_rails_update_failed");
@@ -100,7 +129,7 @@ describe("MCP product rail audit boundary", () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
-    }, {});
+    }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails });
     expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", { p_actor: actor, p_product_id: product, p_rails: rails });
@@ -113,7 +142,7 @@ describe("MCP product rail audit boundary", () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       inventory_count: 3, payment_rails: rails, confirm_token: "token",
-    }, {});
+    }, staffContext());
     expect(result.isError).toBe(true);
     expect(result.structuredContent.error.code).toBe("draft_variants_unconfirmed");
     expect(result.structuredContent.error.message).toContain(product);
@@ -125,7 +154,7 @@ describe("MCP product rail audit boundary", () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       inventory_count: 3, payment_rails: rails, confirm_token: "token",
-    }, {});
+    }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(h.setVariants).toHaveBeenCalledTimes(1);
     expect(h.publish).toHaveBeenCalledTimes(1);

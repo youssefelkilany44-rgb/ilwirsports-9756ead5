@@ -22,11 +22,12 @@ beforeAll(async () => {
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT NULL::uuid $$;
-    CREATE TYPE public.app_role AS ENUM ('admin','super_admin','store_manager','user');
+    CREATE TYPE public.app_role AS ENUM ('admin','super_admin','store_manager','moderator','user');
     CREATE FUNCTION public.has_role(uuid, public.app_role) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
       SELECT ($1 = '${actor}'::uuid AND $2 = 'admin')
-        OR ($1 = '${superAdmin}'::uuid AND $2 IN ('admin','super_admin'))
+        OR ($1 = '${superAdmin}'::uuid AND $2 = 'super_admin')
         OR ($1 = '${manager}'::uuid AND $2 = 'store_manager')
+        OR ($1 = '${stranger}'::uuid AND $2 = 'moderator')
     $$;
     CREATE TABLE public.products (
       id uuid PRIMARY KEY, product_kind text NOT NULL, price_cents integer NOT NULL,
@@ -99,7 +100,7 @@ describe.sequential("audited product rail authority", () => {
     } finally { await db.exec("ALTER TABLE public.products ENABLE TRIGGER audit_products"); }
   });
 
-  it("refuses unprivileged actors and missing products", async () => {
+  it("refuses a moderator and missing products without broadening the staff boundary", async () => {
     await expect(applyRails(stranger, nextRails)).rejects.toThrow(/staff|required|forbidden/i);
     await expect(applyRails(actor, nextRails, stranger)).rejects.toThrow(/not_found/i);
     expect((await db.query("SELECT * FROM public.store_audit_log")).rows).toHaveLength(0);

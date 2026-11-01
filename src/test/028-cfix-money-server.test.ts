@@ -131,6 +131,24 @@ describe("product rail audit boundary", () => {
       data: { ...(bulk ? { product_ids: [PRODUCT] } : { product_id: PRODUCT }), payment_rails: rails },
     });
 
+  it.each(["admin", "super_admin", "store_manager"])(
+    "allows the UI's explicit %s edit role through to the atomic authority",
+    async (role) => {
+      h.roles = [role];
+      await expect(call(false)).resolves.toMatchObject({ ok: true });
+      expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
+        p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
+      });
+    },
+  );
+
+  it("blocks a view-only moderator before the product or audit mutation", async () => {
+    h.roles = ["moderator"];
+    await expect(call(false)).rejects.toThrow(/not authorized.*edit/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.writes).toEqual([]);
+  });
+
   it.each([false, true])("uses the atomic audit RPC for product rails (bulk=%s)", async (bulk) => {
     await expect(call(bulk)).resolves.toMatchObject({ ok: true });
     expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
