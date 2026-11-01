@@ -1407,11 +1407,16 @@ function RealPaymentStep({
                   <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
                 </a>
               </>
-            ) : methods.isOnline && qr.isFetching ? (
+            ) : qr.isError || !methods.isOnline ? (
+              <div className="mt-3 text-sm text-mist" role="alert">
+                Payment QR is unavailable. We could not check the payment QR. Choose another payment method or
+                <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>.
+              </div>
+            ) : methods.isOnline && (qr.isFetching || qr.fetchStatus === "paused") ? (
               <p className="mt-3 text-sm text-mist" role="status">Checking the payment QR…</p>
             ) : (
               <div className="mt-3 text-sm text-mist" role="alert">
-                Payment QR is unavailable. Please try again or choose another payment method.
+                Payment QR is unavailable. It is disabled or not configured. Choose another payment method.
                 <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>
               </div>
             )}

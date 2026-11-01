@@ -188,6 +188,30 @@ describe("checkout current payment QR", () => {
     );
   });
 
+  it("distinguishes an unconfigured QR from a failed settings read", async () => {
+    h.getQr.mockResolvedValue({ url: null });
+    await enterPaymentStep();
+    expect(await screen.findByText(/disabled or not configured/i)).toBeInTheDocument();
+    h.getQr.mockRejectedValue(new Error("read failed"));
+    act(() => h.event!());
+    expect(await screen.findByText(/could not check.*payment QR/i)).toBeInTheDocument();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it("discards the cached QR on channel failure until a fresh read succeeds", async () => {
+    const client = await enterPaymentStep();
+    await screen.findByAltText("checkout.duitnowQrAlt");
+    let finish!: (value: { url: string }) => void;
+    h.getQr.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    act(() => h.status!("CHANNEL_ERROR"));
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
+    expect(client.getQueryData(["duitnow-qr"])).toBeUndefined();
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    await act(async () => finish({ url: "https://verified.invalid/while-reconnecting" }));
+    await waitFor(() => expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src", "https://verified.invalid/while-reconnecting"));
+  });
+
   it("hides a successful cached QR immediately when the browser goes offline", async () => {
     await enterPaymentStep();
     await screen.findByAltText("checkout.duitnowQrAlt");
@@ -279,8 +303,11 @@ describe("checkout current payment QR", () => {
       const source = readFileSync(file, "utf8");
       expect(source).toContain('qr.isSuccess && qr.fetchStatus === "idle"');
       expect(source).toContain(".isOnline && qr.isSuccess");
+      expect(source).toContain("qr.isError");
+      expect(source).toContain("disabled or not configured");
       expect(source).not.toContain('?? "/duitnow-qr.png"');
       expect(source).toContain("refetchInterval:");
     }
+    expect(readFileSync("src/lib/use-realtime-payment-methods.ts", "utf8")).toContain('resetQueries({ queryKey: ["duitnow-qr"] })');
   });
 });

@@ -124,6 +124,10 @@ BEGIN
                         ELSE 'payment.duitnow_qr_restored' END,
           'hitpay_settings', v_history_id::text,
           jsonb_build_object('history_id', v_history_id, 'file_path', p_file_path, 'merchant_name', p_merchant_name));
+  INSERT INTO public.store_audit_log (actor, action, entity, after)
+  VALUES (p_actor, CASE WHEN p_history_id IS NULL THEN 'payment.duitnow_qr_uploaded'
+                        ELSE 'payment.duitnow_qr_restored' END,
+          'hitpay_settings', jsonb_build_object('history_id', v_history_id, 'verified_at', v_now));
   RETURN jsonb_build_object('ok', true, 'history_id', v_history_id, 'verified_at', v_now);
 END;
 $$;
@@ -154,6 +158,8 @@ BEGIN
   WHERE id = 1;
   INSERT INTO public.admin_audit_log (actor_id, action, resource_type, resource_id, metadata)
   VALUES (p_actor, 'payment.duitnow_qr_removed', 'hitpay_settings', '1', jsonb_build_object('removed_at', v_now));
+  INSERT INTO public.store_audit_log (actor, action, entity, after)
+  VALUES (p_actor, 'payment.duitnow_qr_removed', 'hitpay_settings', jsonb_build_object('removed_at', v_now));
   RETURN jsonb_build_object('ok', true);
 END;
 $$;

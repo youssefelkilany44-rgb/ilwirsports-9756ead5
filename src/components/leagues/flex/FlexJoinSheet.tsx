@@ -645,11 +645,15 @@ export function FlexJoinSheet({
                           </p>
                           {currentQrUrl ? (
                             <img src={currentQrUrl} alt="DuitNow QR" className="mx-auto mt-2 w-40 rounded-lg bg-white p-2" />
-                          ) : paymentMethods.isOnline && qr.isFetching ? (
+                          ) : qr.isError || !paymentMethods.isOnline ? (
+                            <p className="mt-2 text-sm text-muted-foreground" role="alert">
+                              Payment QR is unavailable. We could not check the payment QR. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
+                            </p>
+                          ) : paymentMethods.isOnline && (qr.isFetching || qr.fetchStatus === "paused") ? (
                             <p className="mt-2 text-sm text-muted-foreground" role="status">Checking the payment QR…</p>
                           ) : (
                             <p className="mt-2 text-sm text-muted-foreground" role="alert">
-                              Payment QR is unavailable. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
+                              Payment QR is unavailable. It is disabled or not configured. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
                             </p>
                           )}
                         </div>

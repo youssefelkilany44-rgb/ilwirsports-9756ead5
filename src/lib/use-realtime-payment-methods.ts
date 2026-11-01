@@ -125,7 +125,9 @@ export function useRealtimePaymentMethods(
       void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["checkout-rails"] });
       void qc.invalidateQueries({ queryKey: ["product-checkout-rails"] });
-      void qc.invalidateQueries({ queryKey: ["duitnow-qr"] });
+      // Discard the old payment destination before revalidation. A successful
+      // new read may be shown even if the realtime socket stays disconnected.
+      void qc.resetQueries({ queryKey: ["duitnow-qr"] });
       if (productId) void qc.invalidateQueries({ queryKey: ["store-whatsapp-number"] });
     };
     const cleanup = createSafeChannel(

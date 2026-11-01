@@ -81,14 +81,15 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(a
       .select("duitnow_enabled, duitnow_qr_verified_at, duitnow_qr_image_url, duitnow_account_name")
       .eq("id", 1)
       .maybeSingle();
+    if (error) throw new Error("settings unavailable");
     if (
-      error || !data || data.duitnow_enabled !== true || !data.duitnow_qr_verified_at ||
+      !data || data.duitnow_enabled !== true || !data.duitnow_qr_verified_at ||
       !data.duitnow_qr_image_url?.trim() || !data.duitnow_account_name?.trim()
     ) return { url: null };
     return { url: data.duitnow_qr_image_url };
   } catch {
-    // A failed read must clear any previously displayed payment destination.
-    return { url: null };
+    // A failed read must not be mistaken for a deliberately disabled rail.
+    throw new Error("[duitnow_qr_unavailable] Could not check the payment QR — retry or choose another method.");
   }
 });
 

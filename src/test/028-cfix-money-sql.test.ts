@@ -37,6 +37,11 @@ beforeAll(async () => {
       metadata jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now(),
       target_table text, target_id text, before jsonb, after jsonb
     );
+    CREATE TABLE public.store_audit_log (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), actor uuid, action text NOT NULL,
+      entity text NOT NULL, entity_id uuid, before jsonb, after jsonb,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
   const old = readFileSync(join(dir, "20261031000000_multirail_payment_orchestration.sql"), "utf8");
   const start = old.indexOf("CREATE OR REPLACE FUNCTION public.admin_update_whatsapp_duitnow(");
@@ -53,6 +58,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.exec(`
     DELETE FROM public.admin_audit_log;
+    DELETE FROM public.store_audit_log;
     DELETE FROM public.store_duitnow_qr_history;
     DELETE FROM public.hitpay_settings;
     INSERT INTO public.hitpay_settings VALUES (1, '+60123456789', 'Old Merchant', '1234', 'old-verified-url',
@@ -102,6 +108,34 @@ async function state() {
 }
 
 describe.sequential("DuitNow QR database boundary", () => {
+  it("atomically records a URL-free store audit for a confirmed QR activation", async () => {
+    await activate("new.png");
+    const audit = await db.query<{ actor: string; action: string; entity: string; after: unknown }>(
+      "SELECT actor, action, entity, after FROM public.store_audit_log",
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({ actor, action: "payment.duitnow_qr_uploaded", entity: "hitpay_settings" });
+    expect(JSON.stringify(audit.rows[0])).not.toContain("new-verified-url");
+    expect((await db.query("SELECT * FROM public.admin_audit_log")).rows).toHaveLength(1);
+    expect((await state()).settings.duitnow_qr_image_url).toBe("new-verified-url");
+  });
+
+  it("rolls back settings, history and admin audit if the store audit fails", async () => {
+    await db.exec(`CREATE FUNCTION public.fail_store_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'store audit down'; END $$;
+      CREATE TRIGGER fail_store_audit BEFORE INSERT ON public.store_audit_log FOR EACH ROW EXECUTE FUNCTION public.fail_store_audit();`);
+    try {
+      await expect(activate("new.png")).rejects.toThrow(/store audit down/i);
+      const s = await state();
+      expect(s.settings.duitnow_qr_image_url).toBe("old-verified-url");
+      expect(s.history).toHaveLength(1);
+      expect(s.history[0].deactivated_at).toBeNull();
+      expect((await db.query("SELECT * FROM public.admin_audit_log")).rows).toHaveLength(0);
+      expect((await db.query("SELECT * FROM public.store_audit_log")).rows).toHaveLength(0);
+    } finally {
+      await db.exec("DROP TRIGGER fail_store_audit ON public.store_audit_log; DROP FUNCTION public.fail_store_audit()");
+    }
+  });
+
   it("refuses to change the verified URL through the generic service-only RPC", async () => {
     await expect(manual("attacker-url")).rejects.toThrow(/qr|verified|studio/i);
     expect((await state()).settings).toMatchObject({

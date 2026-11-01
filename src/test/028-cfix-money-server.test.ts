@@ -15,6 +15,8 @@ type MockQuery = {
 };
 
 const ORDER = "11111111-1111-4111-8111-111111111111";
+const PRODUCT = "55555555-5555-4555-8555-555555555555";
+const RAILS = { hitpay: true, whatsapp: false, duitnow: true };
 const h = vi.hoisted(() => ({
   roles: ["admin"] as string[],
   order: {
@@ -27,6 +29,9 @@ const h = vi.hoisted(() => ({
   settings: null as Record<string, unknown> | null,
   settingsError: null as { message: string } | null,
   settingsThrows: false,
+  product: { id: "55555555-5555-4555-8555-555555555555", product_kind: "physical", price_cents: 1000,
+    is_active: true, payment_rails: { hitpay: true, whatsapp: true, duitnow: true } },
+  rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -51,6 +56,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/admin-audit.server", () => ({ writeAdminAudit: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: h.rpc,
     from(table: string) {
       let update: Record<string, unknown> | null = null;
       const q: MockQuery = {
@@ -69,6 +75,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           }
           if (table === "orders")
             return { data: update ? { ...h.order, ...update } : h.order, error: null };
+          if (table === "products") return { data: h.product, error: null };
           throw new Error(`Unexpected table ${table}`);
         },
       };
@@ -82,7 +89,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { transitionOrder } from "@/lib/store-admin.functions";
+import { transitionOrder, updateProductPaymentRails, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { getDuitnowQrPublicUrl } from "@/lib/orders.functions";
 
 const caller = {
@@ -113,6 +120,37 @@ beforeEach(() => {
   };
   h.settingsError = null;
   h.settingsThrows = false;
+  h.product.price_cents = 1000;
+  h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
+});
+
+describe("product rail audit boundary", () => {
+  const call = (bulk: boolean, rails = RAILS) =>
+    ((bulk ? bulkUpdateProductPaymentRails : updateProductPaymentRails) as unknown as (args: MockRequest) => Promise<unknown>)({
+      context: { userId: "staff", supabase: caller },
+      data: { ...(bulk ? { product_ids: [PRODUCT] } : { product_id: PRODUCT }), payment_rails: rails },
+    });
+
+  it.each([false, true])("uses the atomic audit RPC for product rails (bulk=%s)", async (bulk) => {
+    await expect(call(bulk)).resolves.toMatchObject({ ok: true });
+    expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
+      p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
+    });
+    expect(h.writes).toEqual([]);
+  });
+
+  it("does not report a single or bulk rail update as successful when atomic audit fails", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: "audit_missing" } });
+    await expect(call(false)).rejects.toThrow(/product_rails_update_failed/i);
+    await expect(call(true)).resolves.toMatchObject({ updated_count: 0, results: [{ product_id: PRODUCT, ok: false }] });
+    expect(h.writes).toEqual([]);
+  });
+
+  it("surfaces the paid-variant refusal as product_needs_a_rail", async () => {
+    h.product.price_cents = 0;
+    h.rpc.mockResolvedValue({ data: null, error: { message: "product_needs_a_rail" } });
+    await expect(call(false, { hitpay: false, whatsapp: false, duitnow: false })).rejects.toThrow(/\[product_needs_a_rail\]/i);
+  });
 });
 
 describe("generic order transition payment boundary", () => {
@@ -128,6 +166,13 @@ describe("generic order transition payment boundary", () => {
   it("refuses cancelled to refunded and an idempotent refunded request", async () => {
     await expect(invoke("refunded", "cancelled")).rejects.toThrow(/refund workflow/i);
     await expect(invoke("refunded", "refunded")).rejects.toThrow(/refund workflow/i);
+    expect(h.writes).toEqual([]);
+  });
+
+  it("reports the refund guard with an actionable coded error", async () => {
+    await expect(invoke("refunded", "refund_requested")).rejects.toThrow(
+      /^\[refund_workflow_required\] .+ — .+/i,
+    );
     expect(h.writes).toEqual([]);
   });
 
@@ -168,18 +213,14 @@ describe("public DuitNow QR resolver", () => {
     });
   });
 
-  it("fails closed for missing settings, query errors and thrown transport errors", async () => {
+  it("distinguishes unconfigured settings from read and transport failures", async () => {
     h.settings = null;
     await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).resolves.toEqual({
       url: null,
     });
     h.settingsError = { message: "unavailable" };
-    await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).resolves.toEqual({
-      url: null,
-    });
+    await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).rejects.toThrow(/\[duitnow_qr_unavailable\]/i);
     h.settingsThrows = true;
-    await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).resolves.toEqual({
-      url: null,
-    });
+    await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).rejects.toThrow(/\[duitnow_qr_unavailable\]/i);
   });
 });

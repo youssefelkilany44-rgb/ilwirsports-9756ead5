@@ -19,6 +19,7 @@ type FakeTool = {
 const h = vi.hoisted(() => ({
   country: "MY" as string | null,
   currency: "458" as string | null,
+  isDuitNow: true,
   rpc: vi.fn(
     async (_name: string, _input: unknown): Promise<RpcResult> => ({
       data: { ok: true, verified_at: "2026-11-01T00:00:00Z" },
@@ -63,7 +64,7 @@ vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
     label: "DuitNow",
     parsed: {
       kind: "emvco",
-      isDuitNow: true,
+      isDuitNow: h.isDuitNow,
       merchantName: "Merchant",
       countryCode: h.country,
       currencyNumeric: h.currency,
@@ -85,6 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.country = "MY";
   h.currency = "458";
+  h.isDuitNow = true;
   h.rpc.mockResolvedValue({ data: { ok: true, verified_at: "2026-11-01T00:00:00Z" }, error: null });
   h.sign.mockResolvedValue({
     data: { signedUrl: "https://verified.invalid/current" },
@@ -131,6 +133,15 @@ describe("MCP verified QR writer", () => {
   it("accepts Malaysia with a missing currency, matching the QR studio", async () => {
     h.currency = null;
     expect((await invoke()).structuredContent).toMatchObject({ mode: "preview" });
+  });
+
+  it("rejects a non-DuitNow Malaysian EMV QR before preview or confirmation", async () => {
+    h.isDuitNow = false;
+    expect((await invoke()).structuredContent.error.code).toBe("duitnow_qr_invalid");
+    expect((await invoke(true)).structuredContent.error.code).toBe("duitnow_qr_invalid");
+    expect(h.issued).not.toHaveBeenCalled();
+    expect(h.redeem).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 
   it("rechecks country and currency before redeeming an earlier preview", async () => {

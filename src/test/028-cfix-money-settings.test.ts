@@ -232,6 +232,27 @@ describe("direct manual settings and QR studio server functions", () => {
     ).resolves.toMatchObject({ merchant_name: "Merchant" });
   });
 
+  it.each(["preview", "confirm", "restore"])("rejects a non-DuitNow Malaysian EMV QR before %s", async (operation) => {
+    h.verify.mockResolvedValue({
+      ok: true,
+      raw: "verified-payload",
+      parsed: { kind: "emvco", countryCode: "MY", currencyNumeric: "458", isDuitNow: false, merchantName: "Merchant" },
+    });
+    const path = "store-duitnow-qr/new.png";
+    const rawHash = createHash("sha256").update("verified-payload").digest("hex");
+    const diffHash = createHash("sha256")
+      .update(JSON.stringify({ actorId: "staff", filePath: path, merchantName: "Merchant", rawHash }))
+      .digest("hex");
+    const request = operation === "preview"
+      ? (uploadStoreDuitNowQr as unknown as TestServerFn)({ context, data: { file_path: path } })
+      : operation === "confirm"
+        ? (confirmStoreDuitNowQr as unknown as TestServerFn)({ context, data: { file_path: path, diff_hash: diffHash } })
+        : (restoreStoreDuitNowQr as unknown as TestServerFn)({ context, data: { history_id: historyId } });
+    await expect(request).rejects.toThrow(/duitnow_qr_invalid/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.signed).not.toHaveBeenCalled();
+  });
+
   it("reverifies stored bytes and uses one atomic operation for restoration", async () => {
     await (restoreStoreDuitNowQr as unknown as TestServerFn)({
       context,

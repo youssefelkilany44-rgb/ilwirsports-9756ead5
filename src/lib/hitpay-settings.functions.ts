@@ -447,9 +447,9 @@ async function decodeAndVerifyStoreDuitNowQr(
   }
   const parsed = verified.parsed;
 
-  if (!isMalaysiaMyrEmvQr(parsed)) {
+  if (!isMalaysiaMyrEmvQr(parsed) || !parsed.isDuitNow) {
     throw new Error(
-      "[duitnow_qr_invalid] QR must be Malaysian EMVCo with country MY and, if present, currency MYR (458).",
+      "[duitnow_qr_invalid] QR must be a Malaysian DuitNow EMVCo QR with country MY and, if present, currency MYR (458).",
     );
   }
 
@@ -459,7 +459,7 @@ async function decodeAndVerifyStoreDuitNowQr(
     crc_valid: true,
     country_my: parsed.countryCode === "MY",
     currency_myr: true,
-    kind: parsed.isDuitNow ? "duitnow_emvco" : "malaysia_national_qr",
+    kind: "duitnow_emvco",
   };
 
   const rawHash = await sha256Hex(verified.raw);
