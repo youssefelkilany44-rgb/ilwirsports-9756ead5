@@ -361,6 +361,7 @@ function SessionDetailPageInner() {
   const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
   const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
   const lastJoinOkRef = useRef(false);
+  const lastJoinStatusRef = useRef<"joined" | "waitlist" | null>(null);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -990,6 +991,7 @@ function SessionDetailPageInner() {
     if (joinInFlightRef.current) return;
     joinInFlightRef.current = true;
     lastJoinOkRef.current = false;
+    lastJoinStatusRef.current = null;
     setShowDua(false);
     setActing(true);
     const flow = (s.fee_cents ?? 0) > 0 ? "paid" : "free";
@@ -1045,6 +1047,7 @@ function SessionDetailPageInner() {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       lastJoinOkRef.current = true;
       const outcome = r?.status === "waitlist" ? "waitlist" : flow;
+      lastJoinStatusRef.current = r?.status === "waitlist" ? "waitlist" : "joined";
       track("join_success", {
         session_id: sessionId,
         flow,
@@ -1115,9 +1118,15 @@ function SessionDetailPageInner() {
   }
 
   // Paid join from the sheet runs the existing doJoin unchanged. The payment stage opens on this page.
-  async function joinPaidFromPicker(): Promise<boolean> {
+  async function joinPaidFromPicker(): Promise<boolean | "waitlist"> {
     await doJoin();
+    if (lastJoinOkRef.current && lastJoinStatusRef.current === "waitlist") return "waitlist";
     return lastJoinOkRef.current;
+  }
+
+  async function joinWaitlistFromPicker(): Promise<void> {
+    setPickOpen(false);
+    await doJoin();
   }
 
   async function onPickerDone(result: PickSpotDone) {
@@ -1290,6 +1299,7 @@ function SessionDetailPageInner() {
   });
   const joinLock = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
   const capacity = typeof s.capacity === "number" ? s.capacity : null;
+  const sessionIsFull = capacity !== null && joinedCount !== null && joinedCount >= capacity;
   const lineupJoinEligible =
     !!authUser?.id &&
     !isHost &&
@@ -2199,7 +2209,7 @@ function SessionDetailPageInner() {
         open={showDua}
         onClose={() => setShowDua(false)}
         onConfirm={
-          lineupEnabled && authUser?.id
+            lineupEnabled && authUser?.id && !sessionIsFull
             ? () => {
                 setShowDua(false);
                 openPicker("join");
@@ -2218,10 +2228,15 @@ function SessionDetailPageInner() {
           view={memberLineup}
           mode={pickMode}
           isFree={(s?.fee_cents ?? 0) <= 0}
+          isSessionFull={sessionIsFull}
           initial={pickInitial}
           onJoinPaid={joinPaidFromPicker}
+          onJoinWaitlist={joinWaitlistFromPicker}
           onDone={(result) => void onPickerDone(result)}
-          onRefresh={() => void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] })}
+          onRefresh={() => {
+            void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+            void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          }}
         />
       )}
 
