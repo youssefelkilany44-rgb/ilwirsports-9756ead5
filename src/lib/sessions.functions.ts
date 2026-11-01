@@ -469,12 +469,14 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     }
 
     // FR-014 / T231: a recurrence rule creates the rest of the series. The
-    // parent is already committed, so a series failure is reported on the row
-    // rather than thrown — a host must never see "failed" for a session that
-    // exists. The RPC is idempotent on (parent_session_id, start_at).
+    // parent is already committed, so the series result is reported on the row
+    // rather than thrown. A lost response can follow a successful child commit;
+    // only a returned PostgreSQL error proves the series transaction rolled back.
+    // The RPC is idempotent on (parent_session_id, start_at).
     row.series_created = 0;
-    row.series_status = cleaned.recurrence_rule ? "failed" : "not_requested";
+    row.series_status = cleaned.recurrence_rule ? "unknown" : "not_requested";
     if (cleaned.recurrence_rule) {
+      let seriesRpcStarted = false;
       try {
         const { additionalOccurrenceStarts } = await import("@/lib/session-recurrence");
         const starts = additionalOccurrenceStarts(
@@ -482,12 +484,27 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
           (row.start_at as string | null) ?? cleaned.start_at,
         );
         if (starts.length) {
-          const { data: created, error: seriesErr } = await supabase.rpc(
+          seriesRpcStarted = true;
+          const { data: created, error: seriesErr, status: seriesStatus } = await supabase.rpc(
             "create_session_series" as never,
             { p_parent_id: row.id, p_starts: starts } as never,
           );
           if (seriesErr) {
-            console.warn("[createSession] series creation failed", seriesErr.message);
+            // PostgREST preserves PostgreSQL SQLSTATEs for transaction errors.
+            // A network failure has status 0 and no SQLSTATE, so it remains
+            // explicitly unconfirmed instead of being described as a rollback.
+            const definitePrewriteCodes = new Set(["28000", "22023", "P0002", "42501"]);
+            const hasDatabaseRollback =
+              typeof seriesStatus === "number" &&
+              seriesStatus >= 400 &&
+              seriesStatus < 500 &&
+              typeof seriesErr.code === "string" &&
+              definitePrewriteCodes.has(seriesErr.code);
+            row.series_status = hasDatabaseRollback ? "failed" : "unknown";
+            console.warn("[createSession] series RPC returned an error", {
+              status: seriesStatus,
+              code: seriesErr.code,
+            });
           } else {
             row.series_created = ((created ?? []) as unknown[]).length;
             row.series_status = "created";
@@ -496,7 +513,11 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
           row.series_status = "no_additional_occurrences";
         }
       } catch (seriesErr) {
-        console.warn("[createSession] series creation skipped", (seriesErr as Error).message);
+        // Errors before invoking the RPC are definite local refusals. Once the
+        // RPC starts, a thrown exception may mean its response was lost after
+        // commit, so do not claim that no child sessions were created.
+        row.series_status = seriesRpcStarted ? "unknown" : "failed";
+        console.warn("[createSession] series processing did not complete", seriesRpcStarted);
       }
     }
 

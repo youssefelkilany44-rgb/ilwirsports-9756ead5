@@ -205,7 +205,7 @@ type SessionRow = {
   id: string;
   title?: string;
   series_created?: number;
-  series_status?: "created" | "failed" | "not_requested" | "no_additional_occurrences";
+  series_status?: "created" | "failed" | "unknown" | "not_requested" | "no_additional_occurrences";
 };
 type NavigateArg = { to?: string; params?: Record<string, string> };
 
@@ -322,6 +322,11 @@ describe("027 US1 immediate creation", () => {
       label: "no additional dates",
       status: "no_additional_occurrences" as const,
       notice: /this recurrence has no additional dates/i,
+    },
+    {
+      label: "unconfirmed series result",
+      status: "unknown" as const,
+      notice: /couldn't confirm whether the remaining sessions were scheduled/i,
     },
   ])("keeps the $label explanation open until the host chooses View session", async ({ status, notice }) => {
     const request = deferred<SessionRow>();

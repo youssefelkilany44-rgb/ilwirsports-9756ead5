@@ -229,8 +229,8 @@ function NewSessionPage() {
     title: string;
     /** Additional occurrences created for a recurring session. */
     seriesCreated?: number;
-    /** Whether recurrence was not requested, completed, or failed after the parent was saved. */
-    seriesStatus?: "created" | "failed" | "not_requested" | "no_additional_occurrences";
+    /** Whether recurrence was not requested, completed, or confirmed after the parent was saved. */
+    seriesStatus?: "created" | "failed" | "unknown" | "not_requested" | "no_additional_occurrences";
   } | null>(null);
   // Live session id, set immediately after server returns — drives realtime slots indicator.
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
@@ -640,11 +640,13 @@ function NewSessionPage() {
         seriesStatus:
           row.series_status === "failed"
             ? "failed"
-            : row.series_status === "created"
-              ? "created"
-              : row.series_status === "no_additional_occurrences"
-                ? "no_additional_occurrences"
-                : "not_requested",
+            : row.series_status === "unknown"
+              ? "unknown"
+              : row.series_status === "created"
+                ? "created"
+                : row.series_status === "no_additional_occurrences"
+                  ? "no_additional_occurrences"
+                  : "not_requested",
       });
       clearRecoveryTimer();
       setCreateOutcome("succeeded");
@@ -762,6 +764,7 @@ function NewSessionPage() {
 
   const requiresSeriesAcknowledgement =
     completion?.seriesStatus === "failed" ||
+    completion?.seriesStatus === "unknown" ||
     completion?.seriesStatus === "no_additional_occurrences";
 
   const viewCreatedSession = () => {
@@ -833,6 +836,8 @@ function NewSessionPage() {
               ? "Holding your spot until the server confirms."
               : completion?.seriesStatus === "failed"
                 ? "Your first session is ready, but the remaining sessions couldn't be scheduled. Keep this session; don't create it again."
+                : completion?.seriesStatus === "unknown"
+                  ? "Your first session is ready, but we couldn't confirm whether the remaining sessions were scheduled. Check the series before retrying; don't create this session again."
                 : completion?.seriesStatus === "no_additional_occurrences"
                   ? "Your first session is ready. This recurrence has no additional dates, so only this session was created."
                   : completion?.seriesCreated
