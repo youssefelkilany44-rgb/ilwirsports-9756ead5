@@ -140,7 +140,9 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_add_product_license_codes(uuid, uuid, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_add_product_license_codes(uuid, uuid, text[]) TO service_role;
 
--- 5. A refund must revoke M5's new awaiting state as well as active rights.
+-- 5. Refunds revoke rights and release only codes that were never exposed.
+-- The buyer reveal returns no plaintext while an entitlement is awaiting_code;
+-- complete active entitlements may already have been revealed and stay assigned.
 -- Keep the existing trigger, signature, reason and service-only boundary.
 CREATE OR REPLACE FUNCTION public.revoke_product_entitlements_for_order(_order_id uuid, _reason text)
 RETURNS integer
@@ -151,6 +153,40 @@ AS $$
 DECLARE
   _revoked integer;
 BEGIN
+  -- Refund is called by the order-status trigger, which already owns this row
+  -- lock. Lock it here too so direct service-role retries follow the same
+  -- order -> entitlement -> code lock sequence as allocation.
+  PERFORM 1
+    FROM public.orders o
+   WHERE o.id = _order_id AND o.status = 'refunded'
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN 0;
+  END IF;
+
+  -- A reveal holds FOR SHARE on the entitlement. Waiting here lets any active
+  -- reveal finish; active rows are never released below. Awaiting rows cannot
+  -- reveal partial codes, so their assigned pool rows are safe to return.
+  PERFORM pe.id
+    FROM public.product_entitlements pe
+   WHERE pe.order_id = _order_id
+     AND pe.status IN ('active', 'awaiting_code')
+   ORDER BY pe.id
+   FOR UPDATE;
+
+  UPDATE public.product_license_codes plc
+     SET status = 'available',
+         entitlement_id = NULL,
+         assigned_at = NULL
+   WHERE plc.status = 'assigned'
+     AND EXISTS (
+       SELECT 1
+         FROM public.product_entitlements pe
+        WHERE pe.id = plc.entitlement_id
+          AND pe.order_id = _order_id
+          AND pe.status = 'awaiting_code'
+     );
+
   UPDATE public.product_entitlements
      SET status = 'revoked',
          revoked_reason = COALESCE(NULLIF(btrim(_reason), ''), 'refund')
@@ -196,7 +232,7 @@ BEGIN
     INTO _user_id, _email_hash
     FROM public.orders o
    WHERE o.id = _order_id
-     AND o.status = 'paid'
+     AND o.status IN ('paid', 'packed', 'shipped', 'delivered')
    FOR UPDATE;
 
   IF NOT FOUND THEN

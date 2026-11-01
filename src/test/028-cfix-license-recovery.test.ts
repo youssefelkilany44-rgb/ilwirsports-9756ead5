@@ -131,58 +131,66 @@ function resetFixture() {
 beforeEach(resetFixture);
 
 describe("R028-33 targeted license allocation recovery", () => {
-  it("previews only one paid order and issues an actor- and target-bound confirmation", async () => {
-    const result = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
+  it.each(["paid", "packed", "shipped", "delivered"])(
+    "previews only one %s order and issues an actor- and target-bound confirmation",
+    async (status) => {
+      h.order = { id: ORDER, status };
+      const result = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
 
-    expect(result).toMatchObject({
-      phase: "preview",
-      order_id: ORDER,
-      confirm_token: h.confirmToken,
-      summary: { eligible: true, status: "paid", waiting_count: 1 },
-    });
-    expect(h.filters).toContainEqual(["orders", "id", ORDER]);
-    expect(h.filters).toContainEqual(["product_entitlements", "order_id", ORDER]);
-    expect(h.issued).toHaveLength(1);
-    expect(h.issued[0]).toMatchObject({ actorId: ACTOR, target: ORDER });
-    expect(h.auditRows).toHaveLength(0);
-    expect(h.rpcCalls).toHaveLength(0);
-  });
+      expect(result).toMatchObject({
+        phase: "preview",
+        order_id: ORDER,
+        confirm_token: h.confirmToken,
+        summary: { eligible: true, status, waiting_count: 1 },
+      });
+      expect(h.filters).toContainEqual(["orders", "id", ORDER]);
+      expect(h.filters).toContainEqual(["product_entitlements", "order_id", ORDER]);
+      expect(h.issued).toHaveLength(1);
+      expect(h.issued[0]).toMatchObject({ actorId: ACTOR, target: ORDER });
+      expect(h.auditRows).toHaveLength(0);
+      expect(h.rpcCalls).toHaveLength(0);
+    },
+  );
 
-  it("rechecks one paid order, confirms once, audits first, and calls only its allocator", async () => {
-    const preview = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
-    expect(preview.phase).toBe("preview");
-    h.events.length = 0;
-    h.clearWaitingAfterAllocation = true;
+  it.each(["paid", "packed", "shipped", "delivered"])(
+    "rechecks one %s order, confirms once, audits first, and calls only its allocator",
+    async (status) => {
+      h.order = { id: ORDER, status };
+      const preview = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
+      expect(preview.phase).toBe("preview");
+      h.events.length = 0;
+      h.clearWaitingAfterAllocation = true;
 
-    const result = await retryLicenseCodeFulfilmentForAdmin({
-      order_id: ORDER,
-      reason: REASON,
-      confirm_token: h.confirmToken,
-    }, ACTOR);
+      const result = await retryLicenseCodeFulfilmentForAdmin({
+        order_id: ORDER,
+        reason: REASON,
+        confirm_token: h.confirmToken,
+      }, ACTOR);
 
-    expect(result).toEqual({ phase: "completed", order_id: ORDER, waiting_count: 0, still_awaiting: false });
-    expect(h.redeemed).toHaveLength(1);
-    expect(h.redeemed[0]).toMatchObject({
-      actorId: ACTOR,
-      entries: [{ token: h.confirmToken, target: ORDER }],
-    });
-    expect(h.auditRows).toHaveLength(1);
-    expect(h.auditRows[0]).toMatchObject({
-      actor_id: ACTOR,
-      action: "store.license_code_recovery_requested",
-      resource_type: "orders",
-      resource_id: ORDER,
-      metadata: { reason: REASON, waiting_count: 1 },
-    });
-    expect(h.rpcCalls).toEqual([{
-      name: "grant_product_entitlements_for_order",
-      args: { _order_id: ORDER },
-    }]);
-    expect(h.events.indexOf("audit")).toBeGreaterThan(-1);
-    expect(h.events.indexOf("allocation_rpc")).toBeGreaterThan(h.events.indexOf("audit"));
-    expect(h.filters.filter(([table, column]) => table === "orders" && column === "id"))
-      .toEqual([["orders", "id", ORDER], ["orders", "id", ORDER], ["orders", "id", ORDER]]);
-  });
+      expect(result).toEqual({ phase: "completed", order_id: ORDER, waiting_count: 0, still_awaiting: false });
+      expect(h.redeemed).toHaveLength(1);
+      expect(h.redeemed[0]).toMatchObject({
+        actorId: ACTOR,
+        entries: [{ token: h.confirmToken, target: ORDER }],
+      });
+      expect(h.auditRows).toHaveLength(1);
+      expect(h.auditRows[0]).toMatchObject({
+        actor_id: ACTOR,
+        action: "store.license_code_recovery_requested",
+        resource_type: "orders",
+        resource_id: ORDER,
+        metadata: { reason: REASON, waiting_count: 1 },
+      });
+      expect(h.rpcCalls).toEqual([{
+        name: "grant_product_entitlements_for_order",
+        args: { _order_id: ORDER },
+      }]);
+      expect(h.events.indexOf("audit")).toBeGreaterThan(-1);
+      expect(h.events.indexOf("allocation_rpc")).toBeGreaterThan(h.events.indexOf("audit"));
+      expect(h.filters.filter(([table, column]) => table === "orders" && column === "id"))
+        .toEqual([["orders", "id", ORDER], ["orders", "id", ORDER], ["orders", "id", ORDER]]);
+    },
+  );
 
   it("refuses a stale preview, an unauthorized actor, or an unpaid order before allocation", async () => {
     const preview = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
@@ -201,15 +209,33 @@ describe("R028-33 targeted license allocation recovery", () => {
     await expect(retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR))
       .rejects.toThrow(/forbidden/i);
     expect(h.filters.some(([table]) => table === "orders")).toBe(false);
+  });
 
-    resetFixture();
-    h.order = { id: ORDER, status: "refunded" };
-    const ineligible = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
-    expect(ineligible).toMatchObject({
-      phase: "preview",
-      confirm_token: null,
-      summary: { eligible: false, status: "refunded" },
-    });
+  it.each(["pending", "pending_review", "cancelled", "refunded"])(
+    "refuses a %s order without issuing confirmation or allocating",
+    async (status) => {
+      h.order = { id: ORDER, status };
+      const ineligible = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
+      expect(ineligible).toMatchObject({
+        phase: "preview",
+        confirm_token: null,
+        summary: { eligible: false, status },
+      });
+      expect(h.auditRows).toHaveLength(0);
+      expect(h.rpcCalls).toHaveLength(0);
+    },
+  );
+
+  it("requires a fresh preview when the order advances to another settled fulfillment state", async () => {
+    const preview = await retryLicenseCodeFulfilmentForAdmin({ order_id: ORDER, reason: REASON }, ACTOR);
+    expect(preview.phase).toBe("preview");
+    h.order = { id: ORDER, status: "shipped" };
+
+    await expect(retryLicenseCodeFulfilmentForAdmin({
+      order_id: ORDER,
+      reason: REASON,
+      confirm_token: h.confirmToken,
+    }, ACTOR)).rejects.toThrow(/confirmation_invalid/i);
     expect(h.auditRows).toHaveLength(0);
     expect(h.rpcCalls).toHaveLength(0);
   });

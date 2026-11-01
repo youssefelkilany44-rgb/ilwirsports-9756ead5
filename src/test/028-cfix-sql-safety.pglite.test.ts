@@ -119,7 +119,7 @@ beforeAll(async () => {
     "CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);",
     "INSERT INTO vault.decrypted_secrets VALUES ('product_license_codes_key','synthetic-test-vault-key');",
     "CREATE FUNCTION vault.create_secret(text,text,text) RETURNS uuid LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected_vault_creation'; END $$;",
-    "CREATE TYPE public.order_status AS ENUM ('pending','paid','cancelled','refunded');",
+    "CREATE TYPE public.order_status AS ENUM ('pending','paid','packed','shipped','delivered','cancelled','refunded');",
     "CREATE TABLE public.orders(id uuid PRIMARY KEY,user_id uuid,status public.order_status NOT NULL,guest_token uuid,guest_expires_at timestamptz,guest_email text,updated_at timestamptz DEFAULT now());",
     "CREATE TABLE public.products(id uuid PRIMARY KEY,title text DEFAULT 'Fixture product',metadata jsonb,delivery_method text,product_kind text);",
     "CREATE TABLE public.product_variants(id uuid PRIMARY KEY,product_id uuid REFERENCES public.products(id));",
@@ -481,18 +481,98 @@ describe("R028-34 one license code per paid unit", () => {
     expect(await assigned(ent)).toHaveLength(3);
   });
 
+  it.each(["packed", "shipped", "delivered"])(
+    "fills awaiting code stock when an order has advanced to %s",
+    async (status) => {
+      const { order } = await makeUnitOrder(1, []);
+      const ent = await paidEntitlement(order);
+      await db.query("UPDATE public.orders SET status=$1::public.order_status WHERE id=$2", [status, order]);
+      await replenish([`LATE-${status}`]);
+
+      expect((await regrant(order)).rows[0].result).toBe(0);
+      expect((await entitlementStatus(ent)).status).toBe("active");
+      expect(await assigned(ent)).toHaveLength(1);
+      expect(await reveal(ent, null, TOKEN)).toMatchObject({
+        ok: true,
+        status: "active",
+        license_codes: [`LATE-${status}`],
+      });
+    },
+  );
+
+  it.each(["cancelled", "refunded"])(
+    "does not allocate reserved stock when an order is %s",
+    async (status) => {
+      const { order } = await makeUnitOrder(1, []);
+      const ent = await paidEntitlement(order);
+      await db.query("UPDATE public.orders SET status=$1::public.order_status WHERE id=$2", [status, order]);
+      await replenish([`LATE-${status}`]);
+
+      expect((await regrant(order)).rows[0].result).toBe(0);
+      expect(await assigned(ent)).toHaveLength(0);
+      expect((await entitlementStatus(ent)).status).toBe(status === "refunded" ? "revoked" : "awaiting_code");
+    },
+  );
+
   it.each([
     ["active", 1, ["UNIT-A"]],
     ["awaiting_code", 3, ["UNIT-A"]],
-  ])("revokes %s rights on refund and never decrypts afterward", async (label, quantity, codes) => {
+  ])("revokes %s rights on refund and only releases undisclosed reservations", async (label, quantity, codes) => {
     const { order } = await makeUnitOrder(quantity, codes);
     const ent = await paidEntitlement(order);
     expect((await entitlementStatus(ent)).status).toBe(label);
+
+    if (label === "active") {
+      expect(await reveal(ent, null, TOKEN)).toMatchObject({
+        ok: true,
+        status: "active",
+        license_codes: codes,
+      });
+      expect(await decryptCount()).toBe(codes.length);
+    } else {
+      expect(await reveal(ent, null, TOKEN)).toMatchObject({
+        ok: true,
+        status: "awaiting_code",
+        license_code: null,
+        license_codes: [],
+        allocated_count: codes.length,
+      });
+      expect(await decryptCount()).toBe(0);
+    }
+
     await db.query("UPDATE public.orders SET status='refunded' WHERE id=$1", [order]);
     expect(await entitlementStatus(ent)).toMatchObject({ status: "revoked", revoked_reason: "refunded" });
     await expectDenied(ent, null, TOKEN, "entitlement_revoked");
     expect((await regrant(order)).rows[0].result).toBe(0);
-    expect(await assigned(ent)).toHaveLength(codes.length);
+    expect(await assigned(ent)).toHaveLength(label === "active" ? codes.length : 0);
+  });
+
+  it("makes partial awaiting-code reservations available to a later paid order after refund", async () => {
+    const first = await makeUnitOrder(2, ["NEVER-REVEALED"]);
+    const firstEnt = await paidEntitlement(first.order);
+    expect(await reveal(firstEnt, null, TOKEN)).toMatchObject({
+      ok: true,
+      status: "awaiting_code",
+      license_codes: [],
+      allocated_count: 1,
+    });
+    expect(await decryptCount()).toBe(0);
+
+    await db.query("UPDATE public.orders SET status='refunded' WHERE id=$1", [first.order]);
+    expect(await assigned(firstEnt)).toHaveLength(0);
+    expect((await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM public.product_license_codes WHERE product_id=$1 AND status='available'",
+      [PRODUCT],
+    )).rows[0].count).toBe(1);
+
+    const second = await makeUnitOrder(1, []);
+    const secondEnt = await paidEntitlement(second.order);
+    expect(await assigned(secondEnt)).toHaveLength(1);
+    expect(await reveal(secondEnt, null, TOKEN)).toMatchObject({
+      ok: true,
+      status: "active",
+      license_codes: ["NEVER-REVEALED"],
+    });
   });
 
   it("fails closed without the order item needed to verify purchased quantity", async () => {

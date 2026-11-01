@@ -6,6 +6,7 @@ import {
   issueConfirmToken,
   redeemConfirmTokens,
 } from "@/lib/mcp/tools/_confirm-token";
+import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
 export const RetryOrderLicenseCodeInput = z.object({
   order_id: z.string().uuid(),
@@ -62,21 +63,21 @@ async function loadRetryState(orderId: string) {
 }
 
 function summarize(order: { status?: string }, waiting: Array<{ id: string; product_id: string }>): Summary {
-  if (order.status !== "paid") {
-    return { eligible: false, reason: "This order is no longer paid.", status: String(order.status ?? "unknown"), waiting_count: waiting.length };
+  if (!isPaidFulfillmentStatus(order.status)) {
+    return { eligible: false, reason: "This order is not in a paid fulfillment state.", status: String(order.status ?? "unknown"), waiting_count: waiting.length };
   }
   if (waiting.length === 0) {
-    return { eligible: false, reason: "This order has no license items awaiting codes.", status: "paid", waiting_count: 0 };
+    return { eligible: false, reason: "This order has no license items awaiting codes.", status: order.status, waiting_count: 0 };
   }
   return {
     eligible: true,
     reason: "Paid order has license items awaiting codes.",
-    status: "paid",
+    status: order.status,
     waiting_count: waiting.length,
   };
 }
 
-/** Two-step, actor-bound admin recovery for exactly one paid order. */
+/** Two-step, actor-bound admin recovery for exactly one paid fulfillment order. */
 export async function retryLicenseCodeFulfilmentForAdmin(raw: Input, actorId: string): Promise<Result> {
   const input = RetryOrderLicenseCodeInput.parse(raw);
   const db = supabaseAdmin as any;
@@ -135,8 +136,8 @@ export async function retryLicenseCodeFulfilmentForAdmin(raw: Input, actorId: st
   }
 
   const after = await loadRetryState(input.order_id);
-  if (after.order.status !== "paid") {
-    throw new Error("[recovery_not_eligible] This order is no longer paid");
+  if (!isPaidFulfillmentStatus(after.order.status)) {
+    throw new Error("[recovery_not_eligible] This order is no longer in a paid fulfillment state");
   }
   const remaining = summarize(after.order, after.waiting).waiting_count;
   return {

@@ -35,6 +35,7 @@ import type { ProductCustomizationSnapshot } from "@/lib/product-personalization
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -646,12 +647,20 @@ function GuestReceiptView({
   // Spec 017 D-05: the token read finished and found nothing → the link is
   // wrong or expired. Say so instead of "Loading your receipt…" forever.
   const receiptNotFound = guestOrder.isError && isTerminalReceiptError(guestOrder.error);
-  // Honest first-sale copy mirrors the signed-in view: only paid/succeeded may
-  // claim "Payment confirmed". D-117: a pending order with no payment attempt
-  // is "Awaiting payment"; "Confirming" only once a payment row exists.
-  const guestStatus = String(o?.status ?? o?.payment_status ?? "").toLowerCase();
-  const isGuestPaid = guestStatus === "paid" || guestStatus === "succeeded";
-  const isGuestFailed = guestStatus === "failed" || guestStatus === "cancelled";
+  // Keep the persisted order state primary, but recognize its settled
+  // fulfillment states so packed/shipped/delivered guests retain digital
+  // access. A refund/cancellation signal from either source always wins.
+  const guestOrderStatus = String(o?.status ?? "").toLowerCase();
+  const guestPaymentStatus = String(o?.payment_status ?? "").toLowerCase();
+  const guestStatus = guestOrderStatus || guestPaymentStatus;
+  const guestHasRefundOrCancellation = [guestOrderStatus, guestPaymentStatus]
+    .some((status) => ["cancelled", "canceled", "refunded"].includes(status));
+  const isGuestPaid = !guestHasRefundOrCancellation && (
+    isPaidFulfillmentStatus(guestOrderStatus) ||
+    (!guestOrderStatus && guestPaymentStatus === "succeeded")
+  );
+  const isGuestFailed = guestHasRefundOrCancellation || [guestOrderStatus, guestPaymentStatus]
+    .some((status) => status === "failed");
   const guestHasAttempt = o?.has_payment_attempt === true;
   /**
    * Review finding IMPORTANT 1 — this view promised a parcel for every paid
