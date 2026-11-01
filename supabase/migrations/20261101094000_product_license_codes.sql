@@ -262,8 +262,8 @@ DECLARE
   v_plain text;
   v_key text;
 BEGIN
-  SELECT pe.id, pe.user_id, pe.order_id, pe.status,
-         o.guest_token, o.guest_expires_at
+  SELECT pe.id, pe.user_id, pe.order_id, pe.status, pe.email_hash,
+         o.user_id AS order_user_id, o.guest_email, o.guest_token, o.guest_expires_at
     INTO v_ent
     FROM public.product_entitlements pe
     LEFT JOIN public.orders o ON o.id = pe.order_id
@@ -277,15 +277,22 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code_error', 'entitlement_revoked');
   END IF;
 
-  IF NOT (
+  IF (
     (p_caller_user_id IS NOT NULL AND v_ent.user_id = p_caller_user_id)
     OR (
-      nullif(btrim(coalesce(p_guest_token, '')), '') IS NOT NULL
+      -- The entitlement's guest hash is written only while the order is
+      -- unowned; account linking preserves it for the original receipt token.
+      nullif(btrim(coalesce(v_ent.guest_email, '')), '') IS NOT NULL
+      AND v_ent.email_hash = encode(sha256(convert_to(lower(btrim(v_ent.guest_email)), 'UTF8')), 'hex')
+      AND (v_ent.user_id IS NULL OR
+           (v_ent.order_user_id IS NOT NULL AND v_ent.user_id = v_ent.order_user_id))
+      AND nullif(btrim(coalesce(p_guest_token, '')), '') IS NOT NULL
       AND v_ent.guest_token IS NOT NULL
       AND v_ent.guest_token::text = btrim(p_guest_token)
-      AND (v_ent.guest_expires_at IS NULL OR v_ent.guest_expires_at > now())
+      AND v_ent.guest_expires_at IS NOT NULL
+      AND v_ent.guest_expires_at > now()
     )
-  ) THEN
+  ) IS NOT TRUE THEN
     RETURN jsonb_build_object('ok', false, 'code_error', 'forbidden');
   END IF;
 
