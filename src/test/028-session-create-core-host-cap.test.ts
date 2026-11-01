@@ -6,8 +6,14 @@ const h = vi.hoisted(() => ({
   membershipThrow: null as Error | null,
   count: { count: 0 as number | null, error: null as { message: string } | null },
   countThrow: null as Error | null,
-  series: { data: null as unknown, error: null as { message: string } | null },
+  series: {
+    data: null as unknown,
+    error: null as { message: string; code?: string } | null,
+    status: 200,
+  },
   seriesThrow: null as Error | null,
+  seriesResponseLossAfterCommit: false,
+  seriesCommitted: false,
   seriesStarts: [] as string[],
   rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
@@ -78,6 +84,15 @@ function supabase() {
     }
     if (name === "create_session_series") {
       if (h.seriesThrow) throw h.seriesThrow;
+      if (h.seriesResponseLossAfterCommit) {
+        // Model the child rows committing before the response is lost.
+        h.seriesCommitted = true;
+        return {
+          data: null,
+          error: { message: "FetchError: network failure after commit", code: "" },
+          status: 0,
+        };
+      }
       return h.series;
     }
     return { data: null, error: null };
@@ -118,8 +133,10 @@ beforeEach(() => {
   h.membershipThrow = null;
   h.count = { count: 0, error: null };
   h.countThrow = null;
-  h.series = { data: null, error: null };
+  h.series = { data: null, error: null, status: 200 };
   h.seriesThrow = null;
+  h.seriesResponseLossAfterCommit = false;
+  h.seriesCommitted = false;
   h.seriesStarts = [];
   h.rpcCalls = [];
 });
@@ -199,9 +216,18 @@ describe("028 free-host create preflight", () => {
     });
   });
 
-  it("returns the committed parent with a safe failure status when series creation fails", async () => {
+  it.each([
+    ["28000", 401],
+    ["22023", 400],
+    ["P0002", 404],
+    ["42501", 403],
+  ])("reports a definite pre-write series refusal for SQLSTATE %s", async (code, status) => {
     h.seriesStarts = ["2030-11-08T20:30:00.000Z"];
-    h.series = { data: null, error: { message: "private database detail" } };
+    h.series = {
+      data: null,
+      error: { message: "private database detail", code },
+      status,
+    };
     const sb = supabase();
 
     const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
@@ -213,6 +239,42 @@ describe("028 free-host create preflight", () => {
     expect(sb.rpc).toHaveBeenCalledTimes(2);
     expect(sb.rpc).toHaveBeenCalledWith("create_session_with_host_participant", expect.any(Object));
     expect(sb.rpc).toHaveBeenCalledWith("create_session_series", expect.any(Object));
+  });
+
+  it.each([
+    { label: "transaction resolution unknown", code: "08007" },
+    { label: "statement completion unknown", code: "40003" },
+  ])("keeps $label SQLSTATE $code unconfirmed", async ({ code }) => {
+    h.seriesStarts = ["2030-11-08T20:30:00.000Z"];
+    h.series = {
+      data: null,
+      error: { message: "private transaction detail", code },
+      status: 500,
+    };
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
+
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("unknown");
+    expect(row.series_created).toBe(0);
+    expect(JSON.stringify(row)).not.toContain("private transaction detail");
+    expect(sb.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the series result as unconfirmed if its response is lost after child rows commit", async () => {
+    h.seriesStarts = ["2030-11-08T20:30:00.000Z"];
+    h.seriesResponseLossAfterCommit = true;
+    const sb = supabase();
+
+    const row = await createSessionCore(sb, "host-1", input({ recurrence_rule: "FREQ=WEEKLY" }));
+
+    expect(h.seriesCommitted).toBe(true);
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(row.series_status).toBe("unknown");
+    expect(row.series_created).toBe(0);
+    expect(JSON.stringify(row)).not.toContain("network failure after commit");
+    expect(sb.rpc).toHaveBeenCalledTimes(2);
   });
 
   it("marks a valid one-off session as having no requested occurrences", async () => {
