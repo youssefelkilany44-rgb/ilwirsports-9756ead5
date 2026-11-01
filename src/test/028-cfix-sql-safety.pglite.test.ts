@@ -121,9 +121,9 @@ beforeAll(async () => {
     "CREATE FUNCTION vault.create_secret(text,text,text) RETURNS uuid LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected_vault_creation'; END $$;",
     "CREATE TYPE public.order_status AS ENUM ('pending','paid','cancelled','refunded');",
     "CREATE TABLE public.orders(id uuid PRIMARY KEY,user_id uuid,status public.order_status NOT NULL,guest_token uuid,guest_expires_at timestamptz,guest_email text,updated_at timestamptz DEFAULT now());",
-    "CREATE TABLE public.products(id uuid PRIMARY KEY,metadata jsonb,delivery_method text,product_kind text);",
+    "CREATE TABLE public.products(id uuid PRIMARY KEY,title text DEFAULT 'Fixture product',metadata jsonb,delivery_method text,product_kind text);",
     "CREATE TABLE public.product_variants(id uuid PRIMARY KEY,product_id uuid REFERENCES public.products(id));",
-    "CREATE TABLE public.order_items(id uuid PRIMARY KEY,order_id uuid REFERENCES public.orders(id),variant_id uuid REFERENCES public.product_variants(id),quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0));",
+    "CREATE TABLE public.order_items(id uuid PRIMARY KEY,order_id uuid REFERENCES public.orders(id),variant_id uuid REFERENCES public.product_variants(id),product_title text DEFAULT 'Fixture product',quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0));",
     "CREATE TABLE public.product_entitlements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid REFERENCES public.products(id),order_id uuid REFERENCES public.orders(id),order_item_id uuid UNIQUE,user_id uuid,email_hash text,status text,revoked_reason text,downloads_used int DEFAULT 0);",
     "CREATE TABLE public.admin_audit_log(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid NOT NULL,action text,resource_type text,resource_id text,metadata jsonb);",
     "CREATE FUNCTION public.is_staff(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;",
@@ -153,6 +153,94 @@ beforeEach(async () => {
   await db.exec("DELETE FROM public.test_decrypt_calls; DELETE FROM public.product_license_codes; DELETE FROM public.product_entitlements; DELETE FROM public.order_items; DELETE FROM public.product_variants; DELETE FROM public.admin_audit_log; DELETE FROM public.orders; SELECT set_config('request.jwt.claim.sub','',false);");
 });
 afterAll(async () => { await db?.close(); });
+
+type ListedLicense = { entitlement_id: string; title: string; status: string };
+async function listLicenses(order: string, caller: string | null, token: string | null, role: "service_role" | "authenticated" | "anon" = "service_role") {
+  const result = await asRole<{ result: { ok: boolean; code_error?: string; items?: ListedLicense[] } }>(
+    role, "SELECT public.list_order_license_items($1::uuid,$2::uuid,$3::text) AS result", [order,caller,token],
+  );
+  return result.rows[0].result;
+}
+
+describe("R028-33 authorized license metadata list", () => {
+  it("returns the same guest entitlement before, during and after account linking without decrypting", async () => {
+    const { order, ent } = await grantGuestEntitlement();
+    const expected = { ok: true, items: [{ entitlement_id: ent, title: "Fixture product", status: "active" }] };
+    expect(await listLicenses(order, null, TOKEN)).toEqual(expected);
+    await db.query("UPDATE public.orders SET user_id=$1 WHERE id=$2", [OWNER,order]);
+    expect(await listLicenses(order, null, TOKEN)).toEqual(expected);
+    await db.query("UPDATE public.product_entitlements SET user_id=$1 WHERE id=$2", [OWNER,ent]);
+    expect(await listLicenses(order, null, TOKEN)).toEqual(expected);
+    expect(await listLicenses(order, OWNER, null)).toEqual(expected);
+    expect(await decryptCount()).toBe(0);
+  });
+
+  it("denies bad guest credentials and nonowners without exposing rows or decrypting", async () => {
+    const { order } = await grantGuestEntitlement();
+    for (const [caller, token] of [[null,null],[OTHER,null],[OTHER,WRONG],[null,WRONG]] as const) {
+      expect(await listLicenses(order, caller, token)).toMatchObject({ ok: false, code_error: "forbidden" });
+    }
+    for (const expiry of [null,"2001-01-01T00:00:00Z"]) {
+      await db.query("UPDATE public.orders SET guest_expires_at=$1::timestamptz WHERE id=$2", [expiry,order]);
+      expect(await listLicenses(order, null, TOKEN)).toMatchObject({ ok: false, code_error: "forbidden" });
+    }
+    expect(await decryptCount()).toBe(0);
+  });
+
+  it("returns no rows to a token for a member-origin or differently-owned entitlement", async () => {
+    const member = await seedEntitlement({ orderUser: OWNER, entUser: OWNER });
+    await db.query("UPDATE public.orders SET guest_email=$1 WHERE id=$2", [GUEST_EMAIL,member.order]);
+    await db.query("UPDATE public.products SET metadata=$1::jsonb WHERE id=$2", [JSON.stringify({ digital_type:"license_code" }),PRODUCT]);
+    expect(await listLicenses(member.order, null, TOKEN)).toMatchObject({ ok: true, items: [] });
+    const mismatch = await seedEntitlement({ guestOrigin:true, orderUser:OWNER, entUser:OTHER });
+    expect(await listLicenses(mismatch.order, null, TOKEN)).toMatchObject({ ok: true, items: [] });
+    expect(await decryptCount()).toBe(0);
+  });
+
+  it("lists awaiting stock, then removes it after refund without decrypting", async () => {
+    const { order } = await makeUnitOrder(3, []);
+    const ent = await paidEntitlement(order);
+    expect(await listLicenses(order, null, TOKEN)).toEqual({
+      ok:true, items:[{ entitlement_id:ent, title:"Fixture product", status:"awaiting_code" }],
+    });
+    await db.query("UPDATE public.orders SET status='refunded' WHERE id=$1", [order]);
+    expect(await listLicenses(order, null, TOKEN)).toMatchObject({ ok:true, items:[] });
+    expect(await decryptCount()).toBe(0);
+  });
+
+  it("does not list or decrypt an active entitlement on an unpaid order", async () => {
+    const { order, ent } = await grantGuestEntitlement();
+    await db.query("UPDATE public.orders SET status='pending' WHERE id=$1", [order]);
+    expect(await listLicenses(order, null, TOKEN)).toEqual({ ok:true, items:[] });
+    await expectDenied(ent, null, TOKEN, "license_not_paid");
+  });
+
+  it("uses a private shared entitlement predicate for listing and reveal", async () => {
+    const signature = "public._license_entitlement_authorized(uuid,text,uuid,text,uuid,timestamp with time zone,uuid,text)";
+    const acl = (await db.query<{ anon: boolean; authenticated: boolean; service: boolean }>(
+      "SELECT has_function_privilege('anon',$1,'EXECUTE') AS anon,has_function_privilege('authenticated',$1,'EXECUTE') AS authenticated,has_function_privilege('service_role',$1,'EXECUTE') AS service", [signature],
+    )).rows[0];
+    expect(acl).toEqual({ anon:false, authenticated:false, service:false });
+    const defs = (await db.query<{ body: string }>(
+      "SELECT pg_get_functiondef($1::regprocedure) AS body UNION ALL SELECT pg_get_functiondef($2::regprocedure)",
+      ["public.list_order_license_items(uuid,uuid,text)","public.reveal_product_license_code(uuid,uuid,text)"],
+    )).rows;
+    expect(defs).toHaveLength(2);
+    for (const def of defs) expect(def.body).toContain("_license_entitlement_authorized");
+  });
+
+  it("keeps the list and shared authorization helper unavailable to client roles", async () => {
+    const { order } = await grantGuestEntitlement();
+    for (const role of ["anon","authenticated"] as const) {
+      await expect(listLicenses(order, null, TOKEN, role)).rejects.toThrow(/permission denied/i);
+    }
+    const acl = (await db.query<{ anon: boolean; authenticated: boolean; service: boolean }>(
+      "SELECT has_function_privilege('anon','public.list_order_license_items(uuid,uuid,text)','EXECUTE') AS anon, has_function_privilege('authenticated','public.list_order_license_items(uuid,uuid,text)','EXECUTE') AS authenticated, has_function_privilege('service_role','public.list_order_license_items(uuid,uuid,text)','EXECUTE') AS service",
+    )).rows[0];
+    expect(acl).toEqual({ anon:false, authenticated:false, service:true });
+    expect(await decryptCount()).toBe(0);
+  });
+});
 
 describe("R028-31 license code authorization", () => {
   it("decrypts real pgcrypto ciphertext for the signed-in entitlement owner", async () => {

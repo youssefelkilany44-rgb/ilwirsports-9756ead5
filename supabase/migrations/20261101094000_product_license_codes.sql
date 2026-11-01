@@ -298,6 +298,29 @@ $$;
 REVOKE ALL ON FUNCTION public.grant_product_entitlements_for_order(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.grant_product_entitlements_for_order(uuid) TO service_role;
 
+-- The same private predicate governs metadata listing and plaintext reveal.
+-- Arguments are read by the SECURITY DEFINER callers from the bound rows.
+CREATE OR REPLACE FUNCTION public._license_entitlement_authorized(
+  p_ent_user uuid, p_email_hash text, p_order_user uuid, p_guest_email text,
+  p_order_token uuid, p_expires_at timestamptz, p_caller uuid, p_guest_token text
+) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  SELECT (
+    (p_caller IS NOT NULL AND p_ent_user = p_caller)
+    OR (
+      nullif(btrim(coalesce(p_guest_email, '')), '') IS NOT NULL
+      AND p_email_hash = encode(sha256(convert_to(lower(btrim(p_guest_email)), 'UTF8')), 'hex')
+      AND (p_ent_user IS NULL OR (p_order_user IS NOT NULL AND p_ent_user = p_order_user))
+      AND nullif(btrim(coalesce(p_guest_token, '')), '') IS NOT NULL
+      AND p_order_token IS NOT NULL AND p_order_token::text = btrim(p_guest_token)
+      AND p_expires_at IS NOT NULL AND p_expires_at > now()
+    )
+  ) IS TRUE
+$$;
+REVOKE ALL ON FUNCTION public._license_entitlement_authorized(uuid,text,uuid,text,uuid,timestamptz,uuid,text)
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- 6. Buyer reveal RPC: verifies entitlement ownership (authenticated user or valid guest_token).
 CREATE OR REPLACE FUNCTION public.reveal_product_license_code(
   p_entitlement_id uuid,
@@ -316,7 +339,7 @@ DECLARE
   v_allocated integer;
 BEGIN
   SELECT pe.id, pe.user_id, pe.order_id, pe.product_id, pe.status, pe.email_hash,
-         o.user_id AS order_user_id, o.guest_email, o.guest_token, o.guest_expires_at,
+         o.user_id AS order_user_id, o.status::text AS order_status, o.guest_email, o.guest_token, o.guest_expires_at,
          oi.quantity, pv.product_id AS item_product_id
     INTO v_ent
     FROM public.product_entitlements pe
@@ -334,23 +357,14 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code_error', 'entitlement_revoked');
   END IF;
 
-  IF (
-    (p_caller_user_id IS NOT NULL AND v_ent.user_id = p_caller_user_id)
-    OR (
-      -- The entitlement's guest hash is written only while the order is
-      -- unowned; account linking preserves it for the original receipt token.
-      nullif(btrim(coalesce(v_ent.guest_email, '')), '') IS NOT NULL
-      AND v_ent.email_hash = encode(sha256(convert_to(lower(btrim(v_ent.guest_email)), 'UTF8')), 'hex')
-      AND (v_ent.user_id IS NULL OR
-           (v_ent.order_user_id IS NOT NULL AND v_ent.user_id = v_ent.order_user_id))
-      AND nullif(btrim(coalesce(p_guest_token, '')), '') IS NOT NULL
-      AND v_ent.guest_token IS NOT NULL
-      AND v_ent.guest_token::text = btrim(p_guest_token)
-      AND v_ent.guest_expires_at IS NOT NULL
-      AND v_ent.guest_expires_at > now()
-    )
+  IF public._license_entitlement_authorized(
+    v_ent.user_id, v_ent.email_hash, v_ent.order_user_id, v_ent.guest_email,
+    v_ent.guest_token, v_ent.guest_expires_at, p_caller_user_id, p_guest_token
   ) IS NOT TRUE THEN
     RETURN jsonb_build_object('ok', false, 'code_error', 'forbidden');
+  END IF;
+  IF v_ent.order_status IS NULL OR v_ent.order_status NOT IN ('paid','packed','shipped','delivered') THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'license_not_paid');
   END IF;
 
   -- Never invent a purchased quantity for an orphaned or mismatched item.
@@ -395,3 +409,60 @@ $$;
 
 REVOKE ALL ON FUNCTION public.reveal_product_license_code(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reveal_product_license_code(uuid, uuid, text) TO service_role;
+
+-- Receipt metadata only: authorization is repeated per entitlement using the
+-- same private predicate as reveal. No cipher, key, email or hash is returned.
+CREATE OR REPLACE FUNCTION public.list_order_license_items(
+  p_order_id uuid, p_caller_user_id uuid DEFAULT NULL, p_guest_token text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_order RECORD;
+  v_items jsonb;
+BEGIN
+  SELECT o.id, o.user_id, o.status::text AS status, o.guest_email,
+         o.guest_token, o.guest_expires_at
+    INTO v_order FROM public.orders o WHERE o.id = p_order_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'forbidden');
+  END IF;
+
+  -- This is only order proof; each result still has to pass the shared
+  -- entitlement predicate below, including the persisted guest-origin hash.
+  IF (
+    (p_caller_user_id IS NOT NULL AND v_order.user_id = p_caller_user_id)
+    OR (
+      nullif(btrim(coalesce(v_order.guest_email, '')), '') IS NOT NULL
+      AND nullif(btrim(coalesce(p_guest_token, '')), '') IS NOT NULL
+      AND v_order.guest_token IS NOT NULL
+      AND v_order.guest_token::text = btrim(p_guest_token)
+      AND v_order.guest_expires_at IS NOT NULL AND v_order.guest_expires_at > now()
+    )
+  ) IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'forbidden');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(
+    jsonb_build_object('entitlement_id', pe.id, 'title', coalesce(oi.product_title, 'Digital product'), 'status', pe.status)
+    ORDER BY pe.id
+  ), '[]'::jsonb)
+    INTO v_items
+    FROM public.product_entitlements pe
+    JOIN public.order_items oi ON oi.id = pe.order_item_id AND oi.order_id = pe.order_id
+    JOIN public.product_variants pv ON pv.id = oi.variant_id AND pv.product_id = pe.product_id
+    JOIN public.products p ON p.id = pe.product_id
+   WHERE pe.order_id = v_order.id
+     AND v_order.status IN ('paid','packed','shipped','delivered')
+     AND pe.status IN ('active','awaiting_code')
+     AND coalesce(p.metadata->>'digital_type', '') = 'license_code'
+     AND public._license_entitlement_authorized(
+       pe.user_id, pe.email_hash, v_order.user_id, v_order.guest_email,
+       v_order.guest_token, v_order.guest_expires_at, p_caller_user_id, p_guest_token
+     );
+
+  RETURN jsonb_build_object('ok', true, 'items', v_items);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.list_order_license_items(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_order_license_items(uuid, uuid, text) TO service_role;

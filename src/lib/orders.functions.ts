@@ -688,69 +688,106 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     };
   });
 
-const RevealLicenseCodeSchema = z
-  .object({
-    entitlement_id: z.string().uuid(),
-    guest_token: z.string().uuid().optional(),
-  })
-  .strict();
+const RevealLicenseCodeSchema = z.object({
+  entitlement_id: z.string().uuid(),
+  guest_token: z.string().uuid().optional(),
+}).strict();
+
+const ListLicenseItemsSchema = z.object({
+  order_id: z.string().uuid(),
+  guest_token: z.string().uuid().optional(),
+}).strict();
+
+const LicenseItemSchema = z.object({
+  entitlement_id: z.string().uuid(),
+  title: z.string(),
+  status: z.enum(["active", "awaiting_code"]),
+}).strict();
+
+const LicenseRevealSchema = z.object({
+  ok: z.literal(true),
+  status: z.enum(["active", "awaiting_code"]),
+  license_code: z.string().nullable(),
+  license_codes: z.array(z.string().min(1)),
+  required_count: z.number().int().positive(),
+  allocated_count: z.number().int().nonnegative(),
+}).strict();
+
+async function verifiedLicenseCaller(): Promise<string | null> {
+  try {
+    const authHeader = getRequest()?.headers?.get("authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ") || !process.env.SUPABASE_URL || !process.env.SUPABASE_PUBLISHABLE_KEY) return null;
+    const token = authHeader.slice(7).trim();
+    if (!token) return null;
+    const { createClient } = await import("@supabase/supabase-js");
+    const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: "Bearer " + token } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await sb.auth.getClaims(token);
+    if (error) return null;
+    const parsed = z.string().uuid().safeParse(data?.claims?.sub);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export const listOrderLicenseItems = createServerFn({ method: "POST" })
+  .inputValidator((d: z.input<typeof ListLicenseItemsSchema>) => ListLicenseItemsSchema.parse(d))
+  .handler(async ({ data }) => {
+    const callerUserId = await verifiedLicenseCaller();
+    if (!callerUserId && !data.guest_token) throw new Error("[forbidden] Sign in or use your receipt link");
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    if (!checkRateLimit("license-items:" + data.order_id, { limit: 20, windowMs: 60_000 }).ok) {
+      throw new Error("[license_items_unavailable] Please wait and retry");
+    }
+    const { data: result, error } = await (supabaseAdmin as any).rpc("list_order_license_items", {
+      p_order_id: data.order_id,
+      p_caller_user_id: callerUserId,
+      p_guest_token: data.guest_token ?? null,
+    });
+    if (error) throw new Error("[license_items_unavailable] Could not load license details — retry");
+    if (!result?.ok) throw new Error("[forbidden] Sign in or use your receipt link");
+    const parsed = z.array(LicenseItemSchema).safeParse(result.items);
+    if (!parsed.success) throw new Error("[license_items_unavailable] Could not load license details — retry");
+    return { items: parsed.data };
+  });
 
 export const revealOrderLicenseCode = createServerFn({ method: "POST" })
-  .inputValidator((d: z.input<typeof RevealLicenseCodeSchema>) => {
-    const parsed = RevealLicenseCodeSchema.safeParse(d);
-    if (!parsed.success) {
-      throw new Error(`[invalid_input] ${parsed.error.issues[0]?.message ?? "Invalid entitlement_id"} — refresh your order page`);
-    }
-    return parsed.data;
-  })
+  .inputValidator((d: z.input<typeof RevealLicenseCodeSchema>) => RevealLicenseCodeSchema.parse(d))
   .handler(async ({ data }) => {
-    let callerUserId: string | null = null;
-    try {
-      const authHeader = getRequest()?.headers?.get("authorization") ?? "";
-      if (authHeader.startsWith("Bearer ") && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
-        const token = authHeader.slice(7).trim();
-        if (token) {
-          const { createClient } = await import("@supabase/supabase-js");
-          const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-            global: { headers: { Authorization: `Bearer ${token}` } },
-            auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-          });
-          const { data: claimsData } = await sb.auth.getClaims(token);
-          if (claimsData?.claims?.sub) callerUserId = String(claimsData.claims.sub);
-        }
-      }
-    } catch (authErr) {
-      console.warn("[revealOrderLicenseCode] optional auth resolution failed", (authErr as Error).message);
+    const callerUserId = await verifiedLicenseCaller();
+    if (!callerUserId && !data.guest_token) throw new Error("[forbidden] Sign in or use your receipt link");
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    if (!checkRateLimit("license-reveal:" + data.entitlement_id, { limit: 20, windowMs: 60_000 }).ok) {
+      throw new Error("[license_reveal_unavailable] Please wait and retry");
     }
-
-    const { data: rpcRes, error: rpcErr } = await (supabaseAdmin as any).rpc(
-      "reveal_product_license_code",
-      {
-        p_entitlement_id: data.entitlement_id,
-        p_caller_user_id: callerUserId,
-        p_guest_token: data.guest_token ?? null,
-      },
-    );
-    if (rpcErr) {
-      const msg = String(rpcErr.message ?? "");
-      if (["PGRST202", "42883"].includes(String(rpcErr.code ?? "")) || /could not find the function/i.test(msg)) {
-        throw new Error("[feature_pending_migration] License code vault is pending database migration M5 — contact support");
-      }
-      throw new Error(`[license_reveal_failed] ${msg} — retry in a moment`);
-    }
-    const payload = (rpcRes ?? {}) as {
-      ok?: boolean;
-      status?: string;
-      license_code?: string | null;
-      code_error?: string;
-    };
-    if (!payload.ok) {
-      const errCode = payload.code_error ?? "forbidden";
-      throw new Error(`[${errCode}] Unable to reveal license code — verify you are signed into the purchasing account`);
-    }
+    const { data: result, error } = await (supabaseAdmin as any).rpc("reveal_product_license_code", {
+      p_entitlement_id: data.entitlement_id,
+      p_caller_user_id: callerUserId,
+      p_guest_token: data.guest_token ?? null,
+    });
+    if (error) throw new Error("[license_reveal_unavailable] Could not load license codes — retry");
+    if (!result?.ok) throw new Error("[license_reveal_unavailable] License access is unavailable — sign in or contact support");
+    const parsed = LicenseRevealSchema.safeParse(result);
+    if (!parsed.success) throw new Error("[license_reveal_unavailable] Could not verify license codes — contact support");
+    const value = parsed.data;
+    const invalid = value.allocated_count > value.required_count ||
+      (value.status === "active" && (
+        value.allocated_count !== value.required_count ||
+        value.license_codes.length !== value.required_count ||
+        value.license_code !== value.license_codes[0] ||
+        new Set(value.license_codes).size !== value.license_codes.length
+      )) ||
+      (value.status === "awaiting_code" && (value.license_code !== null || value.license_codes.length !== 0));
+    if (invalid) throw new Error("[license_reveal_unavailable] Could not verify license codes — contact support");
     return {
-      status: (payload.status ?? "awaiting_code") as "active" | "awaiting_code",
-      license_code: payload.license_code ?? null,
+      status: value.status,
+      license_code: value.license_code,
+      license_codes: value.license_codes,
+      required_count: value.required_count,
+      allocated_count: value.allocated_count,
     };
   });
 
