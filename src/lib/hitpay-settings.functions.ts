@@ -12,12 +12,13 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { probeHitpayLiveKey, supabaseRuntimeDb } from "@/lib/hitpay-runtime.server";
 import type { HitpayEnv } from "@/lib/hitpay-mode";
-import { verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
+import { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
 import {
   getHitpayAdminView,
   HITPAY_GO_LIVE_PHRASE,
   HITPAY_SETTINGS_SLOTS,
   HitpayAdminError,
+  type HitpayAdminSettingsView,
   setHitpayMode,
   setHitpaySecret,
   updateDomainRule,
@@ -40,6 +41,21 @@ const STORE_QR_BUCKET = "manual-payments";
 const STORE_QR_PREFIX = "store-duitnow-qr/";
 const MAX_QR_IMAGE_BYTES = 5 * 1024 * 1024;
 const FIVE_YEARS_SECONDS = 60 * 60 * 24 * 365 * 5;
+
+function assertVerifiedQrAccountNameUnchanged(
+  current: HitpayAdminSettingsView,
+  proposedName: string | null | undefined,
+): void {
+  if (!current.duitnow.qr_verified_at || proposedName === undefined) return;
+  const currentName = current.duitnowAccountName?.trim() || null;
+  const nextName = proposedName?.trim() || null;
+  if (nextName !== currentName) {
+    throw new Error("[duitnow_qr_use_studio] Change the verified QR account name through QR Studio confirmation.");
+  }
+}
+const qrMutations = supabaseAdmin as unknown as {
+  rpc(name: string, params: Record<string, unknown>): Promise<{ data: { ok?: boolean } | null; error: unknown }>;
+};
 
 function strictParse<T>(schema: z.ZodType<T>, input: unknown): T {
   const res = schema.safeParse(input ?? {});
@@ -78,8 +94,7 @@ async function loadDuitNowQrHistory(): Promise<StoreDuitNowQrHistoryItem[]> {
     .limit(15);
 
   if (error || !Array.isArray(data)) {
-    // Table arrives in M4 (20261101093000); return empty list gracefully before migration apply.
-    return [];
+    throw new Error("[qr_history_unavailable] DuitNow QR history could not be loaded — try again.");
   }
 
   return Promise.all(
@@ -87,9 +102,12 @@ async function loadDuitNowQrHistory(): Promise<StoreDuitNowQrHistoryItem[]> {
       const imagePath = String(row.image_path ?? "");
       let signedUrl: string | null = null;
       if (imagePath) {
-        const { data: signed } = await supabaseAdmin.storage
+        const { data: signed, error: signError } = await supabaseAdmin.storage
           .from(STORE_QR_BUCKET)
           .createSignedUrl(imagePath, 60 * 60);
+        if (signError || !signed?.signedUrl) {
+          throw new Error("[qr_history_unavailable] A historical QR image could not be loaded — try again.");
+        }
         signedUrl = signed?.signedUrl ?? null;
       }
       const activatedAt = typeof row.activated_at === "string" ? row.activated_at : null;
@@ -107,6 +125,14 @@ async function loadDuitNowQrHistory(): Promise<StoreDuitNowQrHistoryItem[]> {
       };
     }),
   );
+}
+
+async function loadSettingsAfterQrChange(deps: HitpaySettingsDeps, actorId: string) {
+  try {
+    return await getHitpayAdminView(deps, actorId);
+  } catch {
+    throw new Error("[qr_saved_refresh_failed] QR change saved, but settings could not be reloaded — refresh to verify.");
+  }
 }
 
 function serverDeps(): HitpaySettingsDeps {
@@ -228,11 +254,18 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
   .handler(async ({ context, data }) => {
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
-    const { data: rawSettings } = await supabaseAdmin
+    if (data.duitnow_qr_image_url !== undefined && data.duitnow_qr_image_url !== current.duitnowQrImageUrl) {
+      throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
+    }
+    assertVerifiedQrAccountNameUnchanged(current, data.duitnow_account_name);
+    const { data: rawSettings, error: settingsError } = await supabaseAdmin
       .from("hitpay_settings")
       .select("duitnow_account_number")
       .eq("id", 1)
       .maybeSingle();
+    if (settingsError || !rawSettings) {
+      throw new Error("[manual_rails_save_failed] Payment settings could not be loaded — try again.");
+    }
 
     await updateWhatsAppDuitNowSettings(deps, {
       actorId: context.userId,
@@ -258,6 +291,11 @@ export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => strictParse(UpdateManualRailsLegacySchema, input))
   .handler(async ({ context, data }) => {
     const deps = serverDeps();
+    const current = await getHitpayAdminView(deps, context.userId);
+    if (data.duitnowQrImageUrl !== current.duitnowQrImageUrl) {
+      throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
+    }
+    assertVerifiedQrAccountNameUnchanged(current, data.duitnowAccountName);
     const res = await updateWhatsAppDuitNowSettings(deps, {
       actorId: context.userId,
       ...data,
@@ -399,11 +437,12 @@ async function sha256Hex(text: string): Promise<string> {
 async function decodeAndVerifyStoreDuitNowQr(
   actorId: string,
   filePath: string,
+  allowHistoricalMcpPath = false,
 ): Promise<{
   preview: StoreDuitNowQrPreviewResult;
   rawHash: string;
 }> {
-  if (!filePath.startsWith(STORE_QR_PREFIX) || filePath.includes("..")) {
+  if ((!filePath.startsWith(STORE_QR_PREFIX) && !(allowHistoricalMcpPath && filePath.startsWith("store-duitnow/"))) || filePath.includes("..")) {
     throw new Error("[duitnow_qr_invalid] Invalid QR storage path — upload the QR image through the admin QR studio.");
   }
 
@@ -423,16 +462,9 @@ async function decodeAndVerifyStoreDuitNowQr(
   }
   const parsed = verified.parsed;
 
-  if (parsed.kind !== "emvco" || parsed.countryCode !== "MY") {
+  if (!isMalaysiaMyrEmvQr(parsed) || !parsed.isDuitNow) {
     throw new Error(
-      "[duitnow_qr_invalid] QR must be an EMVCo Malaysian DuitNow merchant/personal QR (country MY) — upload a clear, uncropped DuitNow QR.",
-    );
-  }
-
-  const currencyMyr = !parsed.currencyNumeric || parsed.currencyNumeric === "458";
-  if (!currencyMyr) {
-    throw new Error(
-      "[duitnow_qr_invalid] QR currency is not MYR (458) — upload a Malaysian Ringgit DuitNow QR.",
+      "[duitnow_qr_invalid] QR must be a Malaysian DuitNow EMVCo QR with country MY and, if present, currency MYR (458).",
     );
   }
 
@@ -441,8 +473,8 @@ async function decodeAndVerifyStoreDuitNowQr(
     emvco: true,
     crc_valid: true,
     country_my: parsed.countryCode === "MY",
-    currency_myr: currencyMyr,
-    kind: parsed.isDuitNow ? "duitnow_emvco" : "malaysia_national_qr",
+    currency_myr: true,
+    kind: "duitnow_emvco",
   };
 
   const rawHash = await sha256Hex(verified.raw);
@@ -519,64 +551,24 @@ export const confirmStoreDuitNowQr = createServerFn({ method: "POST" })
       throw new Error("[storage_unavailable] Could not sign verified DuitNow QR — try again in a minute.");
     }
 
-    const nowIso = new Date().toISOString();
-    const accountName = data.account_name_override?.trim() || preview.merchant_name || "ILWIR SPORTS SDN BHD";
-
-    // Deactivate previous active QR history rows and record the new active QR (best-effort before M4 apply).
-    try {
-      await (supabaseAdmin as any)
-        .from("store_duitnow_qr_history")
-        .update({ deactivated_at: nowIso })
-        .is("deactivated_at", null);
-
-      await (supabaseAdmin as any).from("store_duitnow_qr_history").insert({
-        image_path: data.file_path,
-        merchant_name: preview.merchant_name,
-        verify_result: { checks: preview.checks, emv_sha256: rawHash },
-        uploaded_by: context.userId,
-        activated_at: nowIso,
-      });
-    } catch (histErr) {
-      console.warn("[hitpay-settings] store_duitnow_qr_history write skipped prior to M4", (histErr as Error).message);
+    const accountName = data.account_name_override?.trim() || preview.merchant_name;
+    if (!accountName) {
+      throw new Error("[duitnow_account_name_required] Enter the account name before activating this QR.");
     }
-
-    const patchWithVerify = {
-      duitnow_qr_image_url: signed.signedUrl,
-      duitnow_account_name: accountName,
-      duitnow_qr_verified_at: nowIso,
-      duitnow_qr_merchant_name: preview.merchant_name,
-      updated_at: nowIso,
-      updated_by: context.userId,
-    };
-    const { error: upErr } = await (supabaseAdmin as any)
-      .from("hitpay_settings")
-      .update(patchWithVerify)
-      .eq("id", 1);
-
-    if (upErr) {
-      // Fallback if M4 columns not yet applied live.
-      const { error: fallbackErr } = await supabaseAdmin
-        .from("hitpay_settings")
-        .update({
-          duitnow_qr_image_url: signed.signedUrl,
-          duitnow_account_name: accountName,
-          updated_at: nowIso,
-          updated_by: context.userId,
-        })
-        .eq("id", 1);
-      if (fallbackErr) {
-        throw new Error("[qr_save_failed] Verified QR could not be saved to payment settings — try again.");
-      }
-    }
-
-    await logAdminPaymentAudit(context.userId, "payment.duitnow_qr_uploaded", data.file_path, {
-      file_path: data.file_path,
-      merchant_name: preview.merchant_name,
-      account_name: accountName,
-      emv_sha256: rawHash,
+    const { data: result, error: saveError } = await qrMutations.rpc("admin_activate_store_duitnow_qr", {
+      p_actor: context.userId,
+      p_url: signed.signedUrl,
+      p_file_path: data.file_path,
+      p_merchant_name: preview.merchant_name,
+      p_account_name: accountName,
+      p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
+      p_history_id: null,
     });
+    if (saveError || !result?.ok) {
+      throw new Error("[qr_save_failed] Verified QR and history could not be saved — try again.");
+    }
 
-    return getHitpayAdminView(deps, context.userId);
+    return loadSettingsAfterQrChange(deps, context.userId);
   });
 
 const RestoreStoreQrSchema = z
@@ -594,7 +586,7 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
 
     const { data: row, error } = await (supabaseAdmin as any)
       .from("store_duitnow_qr_history")
-      .select("id, image_path, merchant_name")
+      .select("id, image_path, merchant_name, account_name, verify_result")
       .eq("id", data.history_id)
       .maybeSingle();
 
@@ -603,6 +595,16 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
     }
 
     const imagePath = String(row.image_path);
+    // Historical storage objects can disappear or change; verify the current
+    // bytes again before making an old destination active.
+    const { preview, rawHash } = await decodeAndVerifyStoreDuitNowQr(context.userId, imagePath, true);
+    const oldVerification = row.verify_result as { emv_sha256?: unknown } | null;
+    if (oldVerification?.emv_sha256 !== rawHash) {
+      throw new Error("[qr_history_changed] Historical QR no longer matches its verified record — upload it again.");
+    }
+    if (typeof row.account_name !== "string" || !row.account_name.trim()) {
+      throw new Error("[qr_history_account_unknown] This QR has no confirmed account identity — upload and confirm it again.");
+    }
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from(STORE_QR_BUCKET)
       .createSignedUrl(imagePath, FIVE_YEARS_SECONDS);
@@ -610,37 +612,20 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
       throw new Error("[storage_unavailable] Stored QR image could not be signed — upload a fresh QR.");
     }
 
-    const nowIso = new Date().toISOString();
-    const merchantName = typeof row.merchant_name === "string" ? row.merchant_name : null;
-
-    await (supabaseAdmin as any)
-      .from("store_duitnow_qr_history")
-      .update({ deactivated_at: nowIso })
-      .is("deactivated_at", null);
-
-    await (supabaseAdmin as any)
-      .from("store_duitnow_qr_history")
-      .update({ activated_at: nowIso, deactivated_at: null })
-      .eq("id", data.history_id);
-
-    await (supabaseAdmin as any)
-      .from("hitpay_settings")
-      .update({
-        duitnow_qr_image_url: signed.signedUrl,
-        ...(merchantName ? { duitnow_account_name: merchantName, duitnow_qr_merchant_name: merchantName } : {}),
-        duitnow_qr_verified_at: nowIso,
-        updated_at: nowIso,
-        updated_by: context.userId,
-      })
-      .eq("id", 1);
-
-    await logAdminPaymentAudit(context.userId, "payment.duitnow_qr_restored", data.history_id, {
-      history_id: data.history_id,
-      image_path: imagePath,
-      merchant_name: merchantName,
+    const { data: result, error: saveError } = await qrMutations.rpc("admin_activate_store_duitnow_qr", {
+      p_actor: context.userId,
+      p_url: signed.signedUrl,
+      p_file_path: imagePath,
+      p_merchant_name: preview.merchant_name,
+      p_account_name: row.account_name,
+      p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
+      p_history_id: data.history_id,
     });
+    if (saveError || !result?.ok) {
+      throw new Error("[qr_restore_failed] QR and history could not be restored — try again.");
+    }
 
-    return getHitpayAdminView(deps, context.userId);
+    return loadSettingsAfterQrChange(deps, context.userId);
   });
 
 export const removeStoreDuitNowQr = createServerFn({ method: "POST" })
@@ -649,42 +634,12 @@ export const removeStoreDuitNowQr = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
-    const nowIso = new Date().toISOString();
-
-    try {
-      await (supabaseAdmin as any)
-        .from("store_duitnow_qr_history")
-        .update({ deactivated_at: nowIso })
-        .is("deactivated_at", null);
-    } catch (histErr) {
-      console.warn("[hitpay-settings] store_duitnow_qr_history deactivate skipped prior to M4", (histErr as Error).message);
-    }
-
-    const { error } = await (supabaseAdmin as any)
-      .from("hitpay_settings")
-      .update({
-        duitnow_qr_image_url: null,
-        duitnow_qr_verified_at: null,
-        duitnow_qr_merchant_name: null,
-        updated_at: nowIso,
-        updated_by: context.userId,
-      })
-      .eq("id", 1);
-
-    if (error) {
-      await supabaseAdmin
-        .from("hitpay_settings")
-        .update({
-          duitnow_qr_image_url: null,
-          updated_at: nowIso,
-          updated_by: context.userId,
-        })
-        .eq("id", 1);
-    }
-
-    await logAdminPaymentAudit(context.userId, "payment.duitnow_qr_removed", "1", {
-      removed_at: nowIso,
+    const { data: result, error } = await qrMutations.rpc("admin_remove_store_duitnow_qr", {
+      p_actor: context.userId,
     });
+    if (error || !result?.ok) {
+      throw new Error("[qr_remove_failed] QR and history could not be updated — try again.");
+    }
 
-    return getHitpayAdminView(deps, context.userId);
+    return loadSettingsAfterQrChange(deps, context.userId);
   });

@@ -75,8 +75,22 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
   });
 
 export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
-  const { data } = supabaseAdmin.storage.from("store-assets").getPublicUrl("duitnow-qr.png");
-  return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("hitpay_settings")
+      .select("duitnow_enabled, duitnow_qr_verified_at, duitnow_qr_image_url, duitnow_account_name")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw new Error("settings unavailable");
+    if (
+      !data || data.duitnow_enabled !== true || !data.duitnow_qr_verified_at ||
+      !data.duitnow_qr_image_url?.trim() || !data.duitnow_account_name?.trim()
+    ) return { url: null };
+    return { url: data.duitnow_qr_image_url };
+  } catch {
+    // A failed read must not be mistaken for a deliberately disabled rail.
+    throw new Error("[duitnow_qr_unavailable] Could not check the payment QR — retry or choose another method.");
+  }
 });
 
 type RewardDef = (typeof REWARDS_CATALOG)[number];

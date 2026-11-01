@@ -7,7 +7,7 @@
  */
 import type { RecoveryAction } from "@/lib/product-source-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { safeDatabaseError } from "../_telemetry";
+import { safeDatabaseError } from "./_telemetry";
 
 export type ImportStatus = {
   found: boolean;
@@ -18,6 +18,8 @@ export type ImportStatus = {
   published: boolean;
   extraction: Record<string, unknown> | null;
   publish_blockers: string[];
+  variant_save_confirmed: boolean | null;
+  replay_matches: boolean | null;
 };
 
 export type ImportStatusResult =
@@ -27,6 +29,7 @@ export type ImportStatusResult =
 export async function importStatusFor(
   supabaseAdmin: SupabaseClient,
   requestId: string,
+  replay?: { actorId: string; sourceUrl: string },
 ): Promise<ImportStatusResult> {
   const { data, error } = await supabaseAdmin
     .from("products")
@@ -60,6 +63,8 @@ export async function importStatusFor(
         published: false,
         extraction: null,
         publish_blockers: [],
+        variant_save_confirmed: null,
+        replay_matches: null,
       },
     };
   }
@@ -71,6 +76,25 @@ export async function importStatusFor(
     typeof metadata?.import === "object" && metadata.import !== null
       ? (metadata.import as Record<string, unknown>)
       : null;
+  const receipt =
+    typeof metadata?.import_request === "object" && metadata.import_request !== null
+      ? (metadata.import_request as Record<string, unknown>)
+      : null;
+  const receiptActor = receipt?.actor_id;
+  const sourceUrl = imported?.source_url;
+  const hasBinding = receipt?.version === 1 && typeof receiptActor === "string" && typeof sourceUrl === "string";
+  const replayMatches = replay && hasBinding
+    ? receiptActor === replay.actorId && sourceUrl === replay.sourceUrl
+    : null;
+  let variantsConfirmed: boolean | null = null;
+  if (Array.isArray(imported?.variant_claims) && (!replay || replayMatches === true)) {
+    if (imported.variant_claims.length === 0) {
+      variantsConfirmed = true;
+    } else {
+      const { verifyImportDraftVariants } = await import("@/lib/import-draft.server");
+      variantsConfirmed = await verifyImportDraftVariants(supabaseAdmin, requestId, imported.variant_claims);
+    }
+  }
   return {
     ok: true,
     value: {
@@ -81,6 +105,8 @@ export async function importStatusFor(
       status: data.status === "published" ? "published" : "draft",
       published: Boolean(data.is_active),
       extraction: imported,
+      variant_save_confirmed: variantsConfirmed,
+      replay_matches: replayMatches,
       publish_blockers: Array.isArray(imported?.publish_blockers)
         ? imported.publish_blockers.filter((value): value is string => typeof value === "string")
         : [],

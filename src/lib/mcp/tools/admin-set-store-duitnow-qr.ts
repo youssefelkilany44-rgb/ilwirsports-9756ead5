@@ -3,6 +3,11 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+import {
+  cancelResponseBodyQuietly,
+  readCappedResponseBody,
+  ResponseBodyTooLargeError,
+} from "@/lib/capped-response-body.server";
 
 const TOOL_NAME = "admin_set_store_duitnow_qr";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -49,7 +54,6 @@ export default defineTool({
 
     // 2. Fetch image bytes with 5 MB cap
     let bytes: Uint8Array;
-    let contentType: string;
     try {
       const res = await fetch(val.image_url, {
         redirect: "error",
@@ -57,22 +61,17 @@ export default defineTool({
         headers: { Accept: "image/png,image/jpeg,image/webp" },
       });
       if (!res.ok) {
+        await cancelResponseBodyQuietly(res.body);
         return errorResult(
           `Image unreachable (HTTP ${res.status}) — check URL accessibility`,
           "fetch_failed",
         );
       }
-      const len = Number(res.headers.get("content-length") ?? 0);
-      if (Number.isFinite(len) && len > MAX_IMAGE_BYTES) {
-        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
-      }
-      const buf = await res.arrayBuffer();
-      if (buf.byteLength > MAX_IMAGE_BYTES) {
-        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
-      }
-      bytes = new Uint8Array(buf);
-      contentType = res.headers.get("content-type") || "image/png";
+      bytes = await readCappedResponseBody(res, MAX_IMAGE_BYTES);
     } catch (fetchErr: any) {
+      if (fetchErr instanceof ResponseBodyTooLargeError) {
+        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
+      }
       return errorResult(
         `Could not download QR image: ${fetchErr?.message || "network error"} — check URL`,
         "fetch_failed",
@@ -80,7 +79,7 @@ export default defineTool({
     }
 
     // 3. Verify EMVCo Malaysia DuitNow QR
-    const { verifyPaymentQrBytes } = await import("@/lib/payment-qr-verify.server");
+    const { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } = await import("@/lib/payment-qr-verify.server");
     const verifyResult = await verifyPaymentQrBytes(bytes);
     if (!verifyResult.ok) {
       return errorResult(
@@ -89,7 +88,7 @@ export default defineTool({
       );
     }
 
-    if (verifyResult.parsed.kind !== "emvco" || !verifyResult.parsed.isDuitNow) {
+    if (!isMalaysiaMyrEmvQr(verifyResult.parsed) || !verifyResult.parsed.isDuitNow) {
       return errorResult(
         "QR is not a valid Malaysia DuitNow EMVCo QR — upload a clear, uncropped DuitNow QR",
         "duitnow_qr_invalid",
@@ -155,10 +154,10 @@ export default defineTool({
     }
 
     // Upload verified image to storage
-    const ext = /jpeg|jpg/i.test(contentType) ? "jpg" : /webp/i.test(contentType) ? "webp" : "png";
+    const ext = verifyResult.format === "jpeg" ? "jpg" : verifyResult.format;
     const storagePath = `store-duitnow/${Date.now()}-${diff_hash.slice(0, 12)}.${ext}`;
     const { error: upErr } = await sb.storage.from("manual-payments").upload(storagePath, bytes, {
-      contentType: `image/${ext}`,
+      contentType: verifyResult.format === "jpeg" ? "image/jpeg" : `image/${verifyResult.format}`,
       upsert: true,
     });
     if (upErr) {
@@ -168,88 +167,37 @@ export default defineTool({
       );
     }
 
-    const { data: signedData } = await sb.storage
+    const { data: signedData, error: signErr } = await sb.storage
       .from("manual-payments")
       .createSignedUrl(storagePath, 60 * 60 * 24 * 365 * 5);
-    const finalQrUrl = signedData?.signedUrl ?? storagePath;
-    const nowIso = new Date().toISOString();
-
-    // Update singleton hitpay_settings row
-    const { data: singleton } = await sb
-      .from("hitpay_settings")
-      .select("id")
-      .limit(1)
-      .maybeSingle();
-    if (!singleton?.id) {
+    if (signErr || !signedData?.signedUrl) {
       return errorResult(
-        "hitpay_settings singleton row is missing — initialize payment settings first",
-        "settings_missing",
+        "The verified QR could not be signed. Request a new preview and try again.",
+        "storage_failed",
       );
     }
-
-    const fullPayload: Record<string, unknown> = {
-      duitnow_qr_image_url: finalQrUrl,
-      duitnow_account_name: accountName,
-      duitnow_qr_merchant_name: merchantName,
-      duitnow_qr_verified_at: nowIso,
-      updated_at: nowIso,
+    const finalQrUrl = signedData.signedUrl;
+    const rawHash = createHash("sha256").update(verifyResult.raw).digest("hex");
+    const qrMutations = sb as unknown as {
+      rpc(name: string, params: Record<string, unknown>): Promise<{
+        data: { ok?: boolean; verified_at?: string } | null;
+        error: unknown;
+      }>;
     };
-
-    let { error: updateErr } = await sb
-      .from("hitpay_settings")
-      .update(fullPayload as any)
-      .eq("id", singleton.id);
-
-    if (updateErr && (updateErr.code === "42703" || updateErr.message.includes("column"))) {
-      // Fallback pre-M4 without new columns
-      const legacyPayload = {
-        duitnow_qr_image_url: finalQrUrl,
-        duitnow_account_name: accountName,
-        updated_at: nowIso,
-      };
-      const { error: legErr } = await sb
-        .from("hitpay_settings")
-        .update(legacyPayload as any)
-        .eq("id", singleton.id);
-      if (legErr) updateErr = legErr;
-      else updateErr = null;
-    }
-
-    if (updateErr) {
+    const { data: result, error: updateErr } = await qrMutations.rpc("admin_activate_store_duitnow_qr", {
+      p_actor: guard.userId,
+      p_url: finalQrUrl,
+      p_file_path: storagePath,
+      p_merchant_name: merchantName,
+      p_account_name: accountName,
+      p_verify_result: { ...checks, emv_sha256: rawHash },
+      p_history_id: null,
+    });
+    if (updateErr || !result?.ok) {
       return errorResult(
-        `Failed to update hitpay_settings: ${updateErr.message} — retry once`,
+        "Could not confirm QR activation. Reload payment settings before requesting a new preview.",
         "settings_update_failed",
       );
-    }
-
-    // Insert into store_duitnow_qr_history (pre-M4 safe)
-    try {
-      await sb.from("store_duitnow_qr_history").insert({
-        image_path: storagePath,
-        merchant_name: merchantName,
-        verify_result: checks,
-        uploaded_by: guard.userId,
-        activated_at: nowIso,
-      });
-    } catch (histErr: any) {
-      console.warn("[admin_set_store_duitnow_qr] history table write skipped:", histErr?.message);
-    }
-
-    // Log to store_audit_log
-    try {
-      await sb.from("store_audit_log").insert({
-        action: "payment.duitnow_qr_uploaded",
-        actor: guard.userId,
-        entity: "hitpay_settings",
-        after: {
-          image_path: storagePath,
-          merchant_name: merchantName,
-          account_name: accountName,
-          verified_at: nowIso,
-        },
-      });
-    } catch (auditErr: any) {
-      console.warn("[admin_set_store_duitnow_qr] audit log write skipped:", auditErr?.message);
     }
 
     return jsonResult(
@@ -258,7 +206,7 @@ export default defineTool({
         merchant_name: merchantName,
         account_name: accountName,
         duitnow_qr_image_url: finalQrUrl,
-        verified_at: nowIso,
+        verified_at: result.verified_at,
         checks,
       },
       "store_duitnow_qr_result",

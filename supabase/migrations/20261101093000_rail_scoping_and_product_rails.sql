@@ -58,6 +58,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  v_settings_id integer;
 BEGIN
   IF p_actor IS NULL OR NOT public.has_role(p_actor, 'admin'::public.app_role) THEN
     RAISE EXCEPTION 'PAYMENT_ADMIN_REQUIRED' USING ERRCODE = '42501';
@@ -67,6 +69,9 @@ BEGIN
   END IF;
   IF p_rail IS NULL OR p_rail NOT IN ('hitpay', 'whatsapp', 'duitnow') THEN
     RAISE EXCEPTION 'PAYMENT_RAIL_INVALID' USING ERRCODE = '22023';
+  END IF;
+  IF p_enabled IS NULL THEN
+    RAISE EXCEPTION 'PAYMENT_DOMAIN_RULE_ENABLED_INVALID' USING ERRCODE = '22023';
   END IF;
   IF p_domain IN ('memberships', 'boosts') AND p_rail <> 'hitpay' AND p_enabled THEN
     RAISE EXCEPTION 'rail_not_allowed_for_domain'
@@ -87,7 +92,12 @@ BEGIN
       ),
       updated_at = now(),
       updated_by = p_actor
-  WHERE id = 1;
+  WHERE id = 1
+  RETURNING id INTO v_settings_id;
+
+  IF v_settings_id IS NULL THEN
+    RAISE EXCEPTION 'PAYMENT_SETTINGS_MISSING' USING ERRCODE = 'P0002';
+  END IF;
 
   INSERT INTO public.admin_audit_log (actor_id, action, resource_type, resource_id, metadata)
   VALUES (

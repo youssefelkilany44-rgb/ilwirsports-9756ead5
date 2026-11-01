@@ -17,7 +17,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
-import { importStatusFor, recoveryLabels } from "./_import-status";
+import { importStatusFor, recoveryLabels } from "@/lib/mcp/import-status.server";
 import { classifyToolError } from "../_telemetry";
 
 function safeDatabaseError(operation: string, error: unknown) {
@@ -53,14 +53,25 @@ export default defineTool({
     const supabaseAdmin = supabaseServiceRole();
 
     // Same request id twice = same draft. Never a second product.
-    const existing = await importStatusFor(supabaseAdmin, request_id);
+    const existing = await importStatusFor(supabaseAdmin, request_id, { actorId: guard.userId, sourceUrl: url });
     if (!existing.ok) {
       return errorResult(
         "store_import_marketplace_product: Could not check whether this import already exists. — Retry once; if it repeats, ask an admin to check database access.",
         existing.error.code,
       );
     }
-    if (existing.value.found) return jsonResult({ ...existing.value, idempotent_replay: true });
+    if (existing.value.found) {
+      if (existing.value.replay_matches === false) {
+        return errorResult("This request belongs to another import — start a new request.", "import_request_conflict");
+      }
+      if (existing.value.replay_matches === null) {
+        return errorResult(`Draft ${request_id} exists, but its original request could not be verified — open the existing draft and review it.`, "draft_import_unconfirmed");
+      }
+      if (existing.value.variant_save_confirmed !== true) {
+        return errorResult(`Draft ${request_id} exists, but its current variants could not be verified against the original import — open the draft and review its variants before publishing or retrying.`, "draft_variants_unconfirmed");
+      }
+      return jsonResult({ ...existing.value, idempotent_replay: true });
+    }
 
     const { extractProductImportPreview } = await import("@/lib/product-import.functions");
     const { normalizeImportedProduct } = await import("@/lib/product-import-normalize");
@@ -170,6 +181,9 @@ export default defineTool({
     try {
       draft = await persistImportDraft(supabaseAdmin, guard.userId, request_id, normalized);
     } catch (e: unknown) {
+      if (e instanceof Error && e.name === "ImportDraftVariantsUnconfirmedError") {
+        return errorResult(`Draft ${request_id} was saved, but its variants could not be confirmed — open the draft and retry saving its variants.`, "draft_variants_unconfirmed");
+      }
       return safeDatabaseError("save the imported product draft", e);
     }
 

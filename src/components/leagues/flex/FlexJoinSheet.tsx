@@ -147,7 +147,10 @@ export function FlexJoinSheet({
     queryKey: ["duitnow-qr"],
     queryFn: () => getQr(),
     enabled: rail === "duitnow_receipt",
+    staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
+    refetchInterval: paymentMethods.isLive ? false : 15_000,
   });
+  const currentQrUrl = paymentMethods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" ? qr.data?.url : null;
   const [embed, setEmbed] = useState<{
     url: string;
     id: string;
@@ -640,11 +643,19 @@ export function FlexJoinSheet({
                           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                             Scan to pay {priceLabel}
                           </p>
-                          <img
-                            src={qr.data?.url ?? "/duitnow-qr.png"}
-                            alt="DuitNow QR"
-                            className="mx-auto mt-2 w-40 rounded-lg bg-white p-2"
-                          />
+                          {currentQrUrl ? (
+                            <img src={currentQrUrl} alt="DuitNow QR" className="mx-auto mt-2 w-40 rounded-lg bg-white p-2" />
+                          ) : qr.isError || !paymentMethods.isOnline ? (
+                            <p className="mt-2 text-sm text-muted-foreground" role="alert">
+                              Payment QR is unavailable. We could not check the payment QR. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
+                            </p>
+                          ) : paymentMethods.isOnline && (qr.isFetching || qr.fetchStatus === "paused") ? (
+                            <p className="mt-2 text-sm text-muted-foreground" role="status">Checking the payment QR…</p>
+                          ) : (
+                            <p className="mt-2 text-sm text-muted-foreground" role="alert">
+                              Payment QR is unavailable. It is disabled or not configured. Choose another method or <button type="button" className="underline" onClick={() => void qr.refetch()}>retry</button>.
+                            </p>
+                          )}
                         </div>
                         <label
                           htmlFor="flex-receipt-upload"

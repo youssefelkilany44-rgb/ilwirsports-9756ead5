@@ -8,6 +8,11 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
+import {
+  cancelResponseBodyQuietly,
+  readCappedResponseBody,
+  ResponseBodyTooLargeError,
+} from "@/lib/capped-response-body.server";
 import { reportServerError } from "@/lib/error-reporter.server";
 import {
   PhotonImage,
@@ -17,59 +22,12 @@ import {
   crop,
   padding_uniform,
   watermark,
-  initPhoton,
 } from "@cf-wasm/photon/others";
+import { ensurePhotonRuntime } from "@/lib/photon-runtime.server";
 import { squareCropBox, thumbSide } from "@/lib/image-crop";
-// Spec 017 FR-017-11 (D-017). On Cloudflare Workers the old loader failed
-// twice over: the `?url` import is a RELATIVE path ("/assets/…wasm" → fetch
-// throws "Invalid URL"), and workerd forbids compiling wasm from bytes at
-// runtime even with an absolute URL — only build-time imported modules run.
-// Branding/thumbnails are therefore an ENHANCEMENT: every caller below keeps
-// the plain upload when photon cannot start, so publishing never depends on
-// it. The Workers path now loads `@cf-wasm/photon/workerd`, whose wasm import
-// resolves through the CompiledWasm rule in wrangler.jsonc; Node/Vite keeps the
-// emitted-asset fetch below.
-// @ts-ignore - vite ?url query
-import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
-
-let photonReady: Promise<void> | null = null;
-
-/**
- * workerd reports this exact user agent; no browser or Node runtime does.
- * (Cloudflare Workers Web Standards reference.)
- */
-function isWorkersRuntime(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-}
-
-async function ensurePhoton(): Promise<void> {
-  if (!photonReady) {
-    photonReady = (async () => {
-      if (isWorkersRuntime()) {
-        // The workerd entry imports the wasm as a build-time module (the
-        // CompiledWasm rule in wrangler.jsonc) and initialises it on import.
-        // workerd refuses to compile wasm from bytes, and a `?url` asset is a
-        // relative path it cannot fetch, so this is the only shape that works.
-        await import("@cf-wasm/photon/workerd");
-        return;
-      }
-      const base =
-        (globalThis as { location?: { origin?: string } }).location?.origin ??
-        process.env.PUBLIC_SITE_URL ??
-        "https://ilwirsports.app";
-      const res = await fetch(new URL(String(photonWasmUrl), base));
-      if (!res.ok) throw new Error(`photon wasm fetch ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      await initPhoton({ module: bytes } as never);
-    })().catch((e) => {
-      photonReady = null; // allow a later retry
-      throw e;
-    });
-  }
-  return photonReady;
-}
-
 const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_REDIRECTS = 5;
+const FETCH_TIMEOUT_MS = 10_000;
 const TARGET_LONGEST = 1200;
 const OBSIDIAN: [number, number, number, number] = [10, 15, 13, 255];
 const GOLD: [number, number, number, number] = [212, 175, 55, 255];
@@ -78,24 +36,60 @@ const GOLD_FRAME = 3;
 /** 1:1 thumbnail edge, in px — grid/card renders never need more. */
 const THUMB_TARGET = 512;
 
-async function fetchImageBytes(url: string): Promise<Uint8Array> {
-  await assertSafeUrl(url);
+async function fetchImageBytes(startUrl: string): Promise<Uint8Array> {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 10_000);
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      ctrl.abort();
+      const error = new Error("source image fetch timed out");
+      error.name = "AbortError";
+      reject(error);
+    }, FETCH_TIMEOUT_MS);
+  });
+
+  const fetchRedirectChain = async (): Promise<Uint8Array> => {
+    let url = startUrl;
+    let redirects = 0;
+    while (true) {
+      await assertSafeUrl(url);
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { Accept: "image/*", "User-Agent": "ILWIRBot/1.0" },
+        redirect: "manual",
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get("location");
+        await cancelResponseBodyQuietly(res.body);
+        if (!location) throw new Error("source redirect missing location");
+        if (redirects >= MAX_REDIRECTS) throw new Error("source redirect limit exceeded (max 5)");
+        url = new URL(location, url).toString();
+        redirects++;
+        continue;
+      }
+      if (!res.ok) {
+        await cancelResponseBodyQuietly(res.body);
+        throw new Error(`source ${res.status}`);
+      }
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.startsWith("image/")) {
+        await cancelResponseBodyQuietly(res.body);
+        throw new Error("not an image");
+      }
+      try {
+        return await readCappedResponseBody(res, MAX_BYTES);
+      } catch (error) {
+        if (error instanceof ResponseBodyTooLargeError) throw new Error("image too large");
+        throw error;
+      }
+    }
+  };
+
   try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { Accept: "image/*", "User-Agent": "ILWIRBot/1.0" },
-      redirect: "follow",
-    });
-    if (!res.ok) throw new Error(`source ${res.status}`);
-    const ct = res.headers.get("content-type") || "";
-    if (!ct.startsWith("image/")) throw new Error("not an image");
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.byteLength > MAX_BYTES) throw new Error("image too large");
-    return buf;
+    return await Promise.race([fetchRedirectChain(), timeout]);
   } finally {
-    clearTimeout(t);
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+    ctrl.abort();
   }
 }
 
@@ -215,7 +209,7 @@ export async function brandImageAssetForStore(url: string) {
   // Spec 017 FR-017-11: branding/thumbnail are enhancements. If photon is
   // unavailable, keep the plain upload instead of failing the whole persist.
   try {
-    await ensurePhoton();
+    await ensurePhotonRuntime();
   } catch (e) {
     await reportServerError({
       source: "brand-image",

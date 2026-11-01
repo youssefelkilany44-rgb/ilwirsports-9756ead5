@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
+import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
 async function auditSafe(args: {
   actorUserId: string;
@@ -1675,6 +1676,11 @@ export const transitionOrder = createServerFn({ method: "POST" })
     if (!rawTo) {
       throw new Error("[invalid_input] Target status `to` is required — pass packed, shipped, or delivered");
     }
+    // Only the refund workflow can verify the provider refund and apply its
+    // settlement, commission reversal and restock side effects.
+    if (rawTo === "refunded") {
+      throw new Error("[refund_workflow_required] Refunds must go through the refund workflow — use store_refund_order or the admin Refund action.");
+    }
 
     let from = data.from_status?.trim() || "";
     if (!from) {
@@ -1972,32 +1978,7 @@ export const updateProductPaymentRails = createServerFn({ method: "POST" })
       );
     }
 
-    const { error: updateErr } = await supabaseAdmin
-      .from("products")
-      .update({ payment_rails: rails as any })
-      .eq("id", data.product_id);
-
-    if (updateErr) {
-      if (isMissingColumnError(updateErr, "payment_rails")) {
-        throw new Error(
-          "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-        );
-      }
-      throw new Error(`[product_rails_update_failed] ${updateErr.message} — check rail rules and retry`);
-    }
-
-    try {
-      await supabaseAdmin.from("store_audit_log").insert({
-        action: "store.product_payment_rails_updated",
-        actor: userId,
-        entity: "product",
-        entity_id: data.product_id,
-        before: prod.payment_rails as any,
-        after: rails as any,
-      });
-    } catch (auditErr) {
-      console.warn("[updateProductPaymentRails.audit] failed", auditErr);
-    }
+    await saveProductPaymentRails(supabaseAdmin, userId, data.product_id, rails);
 
     return { ok: true, product_id: data.product_id, payment_rails: rails };
   });
@@ -2063,28 +2044,7 @@ export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
           continue;
         }
 
-        const { error: updateErr } = await supabaseAdmin
-          .from("products")
-          .update({ payment_rails: rails as any })
-          .eq("id", pid);
-
-        if (updateErr) {
-          results.push({ product_id: pid, ok: false, error: updateErr.message });
-          continue;
-        }
-
-        try {
-          await supabaseAdmin.from("store_audit_log").insert({
-            action: "store.product_payment_rails_updated",
-            actor: userId,
-            entity: "product",
-            entity_id: pid,
-            before: prod.payment_rails as any,
-            after: rails as any,
-          });
-        } catch {
-          /* non-blocking audit */
-        }
+        await saveProductPaymentRails(supabaseAdmin, userId, pid, rails);
 
         results.push({ product_id: pid, ok: true });
       } catch (err: any) {

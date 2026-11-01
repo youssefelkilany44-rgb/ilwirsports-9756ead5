@@ -29,7 +29,7 @@ vi.mock("@/lib/mcp/tools/_admin", async () => {
   };
 });
 
-vi.mock("@/lib/mcp/tools/_import-status", () => ({
+vi.mock("@/lib/mcp/import-status.server", () => ({
   importStatusFor: state.importStatus,
   recoveryLabels: (r: unknown) => r,
 }));
@@ -198,10 +198,23 @@ describe("store_import_marketplace_product — preview before write", () => {
     expect((result as any).structuredContent.published).toBe(false);
   });
 
+  it("reports the preserved draft when its variants could not be saved", async () => {
+    const failure = new Error("internal variant failure");
+    failure.name = "ImportDraftVariantsUnconfirmedError";
+    state.persist.mockRejectedValue(failure);
+    const result = await importMarketplaceProductTool.handler(
+      { url, preferred_extractor: null, request_id: requestId, confirm: true }, context,
+    );
+    expect((result as any).isError).toBe(true);
+    expect((result as any).structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect((result as any).structuredContent.error.message).toContain(requestId);
+    expect(JSON.stringify(result)).not.toContain("internal variant failure");
+  });
+
   it("returns the existing draft instead of a second product on replay", async () => {
     state.importStatus.mockResolvedValue({
       ok: true,
-      value: { found: true, draft_id: "draft-1", published: false },
+      value: { found: true, draft_id: "draft-1", published: false, replay_matches: true, variant_save_confirmed: true },
     });
 
     const result = await importMarketplaceProductTool.handler(

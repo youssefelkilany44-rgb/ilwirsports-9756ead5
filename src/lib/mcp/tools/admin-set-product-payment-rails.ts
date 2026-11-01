@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
 const TOOL_NAME = "admin_set_product_payment_rails";
 
@@ -58,7 +59,7 @@ export default defineTool({
     }
 
     // Power-up / Boost XP products are locked to HitPay only (Amendment A1/A2)
-    if (prod.product_kind === "power_up" && (val.payment_rails.whatsapp || val.payment_rails.duitnow)) {
+    if (prod.product_kind === "power_up" && (!val.payment_rails.hitpay || val.payment_rails.whatsapp || val.payment_rails.duitnow)) {
       return errorResult(
         "Boost XP power_up products only support HitPay — set whatsapp and duitnow to false",
         "rail_not_allowed_for_domain",
@@ -148,36 +149,14 @@ export default defineTool({
       return errorResult(`Token expired or used — request a new plan (${redeemed.code})`, redeemed.code);
     }
 
-    const { error: updateErr } = await sb
-      .from("products")
-      .update({ payment_rails: val.payment_rails as any })
-      .eq("id", val.product_id);
-
-    if (updateErr) {
-      if (updateErr.message.includes("column") && updateErr.message.includes("payment_rails")) {
-        return errorResult(
-          "payment_rails column pending migration M4 — apply migration first",
-          "feature_pending_migration",
-        );
-      }
-      return errorResult(
-        `Failed to update product payment rails: ${updateErr.message} — retry once`,
-        "update_failed",
-      );
-    }
-
-    // Log to store_audit_log
     try {
-      await sb.from("store_audit_log").insert({
-        action: "store.product_payment_rails_updated",
-        actor: guard.userId,
-        entity: "product",
-        entity_id: val.product_id,
-        before: currentRails as any,
-        after: val.payment_rails as any,
-      });
-    } catch (auditErr: any) {
-      console.warn("[admin_set_product_payment_rails] audit log write skipped:", auditErr?.message);
+      await saveProductPaymentRails(sb, guard.userId, val.product_id, val.payment_rails);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Product payment rails could not be confirmed — reload the product before retrying.";
+      const code = message.includes("[feature_pending_migration]") ? "feature_pending_migration"
+        : message.includes("[product_needs_a_rail]") ? "product_needs_a_rail"
+        : "product_rails_update_failed";
+      return errorResult(message, code);
     }
 
     return jsonResult(

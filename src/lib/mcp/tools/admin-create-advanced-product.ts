@@ -4,6 +4,7 @@ import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 import { slugifyProductTitle } from "./store-create-product-from-json";
+import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
 const TOOL_NAME = "admin_create_advanced_product";
 
@@ -194,18 +195,14 @@ export default defineTool({
       );
     }
 
-    // Apply per-product payment_rails (pre-M4 42703 safe)
-    let railsWarning: string | undefined;
+    // The draft remains inactive until its requested rails and audit are confirmed.
     try {
-      const { error: railsErr } = await sb
-        .from("products")
-        .update({ payment_rails: rails } as any)
-        .eq("id", row.id);
-      if (railsErr && (railsErr.code === "42703" || /payment_rails/i.test(railsErr.message))) {
-        railsWarning = "payment_rails column pending migration M4; product draft saved with default rails.";
-      }
+      await saveProductPaymentRails(sb, guard.userId, row.id, rails);
     } catch {
-      railsWarning = "payment_rails column pending migration M4; product draft saved with default rails.";
+      return errorResult(
+        `Draft ${row.id} was created, but its payment rails could not be confirmed. It remains unpublished — reload the draft and review its rails before retrying.`,
+        "product_rails_update_failed",
+      );
     }
 
     if (val.inventory_count != null) {
@@ -217,8 +214,11 @@ export default defineTool({
           },
           { supabase: sb as never, userId: guard.userId },
         );
-      } catch (err: any) {
-        console.warn("[admin_create_advanced_product] variant stock set skipped", err?.message);
+      } catch {
+        return errorResult(
+          `Draft ${row.id} was created, but its variants could not be confirmed. It remains unpublished — open the draft and retry saving its variants.`,
+          "draft_variants_unconfirmed",
+        );
       }
     }
 
@@ -324,7 +324,6 @@ export default defineTool({
         is_active: publishedNow,
         requires_publish_confirmation: val.is_published && !publishedNow,
         ...(publishBlockedReason ? { publish_blocked_reason: publishBlockedReason } : {}),
-        ...(railsWarning ? { warning: railsWarning } : {}),
         product_kind: kind,
         price_cents: effectivePriceCents,
         payment_rails: rails,
