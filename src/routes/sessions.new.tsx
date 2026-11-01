@@ -207,7 +207,7 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
  * "unknown" and the host is never invited to submit again.
  */
 const DEFINITE_CREATE_REFUSAL_RE =
-  /^(MEMBERSHIP_REQUIRED:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
   return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());

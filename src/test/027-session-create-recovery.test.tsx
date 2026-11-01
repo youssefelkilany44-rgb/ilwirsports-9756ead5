@@ -404,6 +404,24 @@ describe("027 US1 unknown and refused outcomes", () => {
     expect(createButton()).toBeTruthy();
   });
 
+  it("recognizes the server membership-resolution refusal as pre-write and editable", async () => {
+    createSpy.mockRejectedValue(
+      new Error("MEMBERSHIP_RESOLUTION_FAILED: session creation refused until membership is verified (unavailable)"),
+    );
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("session-create-recovery")).toBeNull();
+    expect(screen.queryByTestId("completion-pending")).toBeNull();
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    expect(createButton()).toBeTruthy();
+  });
+
   it("never navigates on an optimistic or malformed id", async () => {
     createSpy.mockResolvedValue(sessionRow({ id: "optimistic-1700000000000" }));
     seedDraft(futsalForm());
