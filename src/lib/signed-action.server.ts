@@ -423,17 +423,39 @@ export async function consumeSignedAction(
     return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: true };
   }
   const prev = (part.rsvp_status ?? "pending") as string;
-  const upd = await q(
-    (admin.from("session_participants") as any)
-      .update({ rsvp_status: "out", rsvp_at: nowIso, status: "left" })
-      .eq("session_id", p.session_id)
-      .eq("user_id", p.user_id)
-      .in("status", ["joined", "attended"])
-      .eq("moderation_status", "active")
-      .select("id")
-      .maybeSingle(),
+  const release = await q(
+    (admin as unknown as {
+      rpc(fn: string, args: Record<string, unknown>): Promise<{
+        data: unknown;
+        error: { message: string; code?: string } | null;
+      }>;
+    }).rpc("release_session_participant_and_promote_waitlist", {
+      p_session_id: p.session_id,
+      p_user_id: p.user_id,
+      p_rsvp_at: nowIso,
+      p_actor_id: p.user_id,
+      p_action: "self_rsvp_out",
+    }),
   );
-  if (upd.error || !upd.data) return failAfterClaim("DB_ERROR", upd.error?.message?.slice(0, 200) ?? "participant update matched no active row");
+  if (release.error) {
+    const code = (release.error as { code?: string }).code ?? "";
+    if (code === "42501" && release.error.message?.includes("PARTICIPANT_MODERATED")) {
+      return failAfterClaim("MODERATED");
+    }
+    const detail = code === "55P03"
+      ? "SESSION_BUSY_RETRY: retry the signed action."
+      : release.error.message?.slice(0, 200);
+    return failAfterClaim("DB_ERROR", detail);
+  }
+  const releaseResult = release.data as { updated?: boolean; status?: string | null; promoted_user_id?: unknown } | null;
+  if (!releaseResult?.updated) {
+    return failAfterClaim(
+      "DB_ERROR",
+      releaseResult?.status === "left"
+        ? "participant already left"
+        : "participant update matched no active row",
+    );
+  }
   const audit = await q(
     (admin.from("session_change_log") as any)
       .insert({
@@ -451,25 +473,8 @@ export async function consumeSignedAction(
   if (audit.error || !audit.data) {
     return failAfterClaim("CONSUMED_FAILED", audit.error?.message?.slice(0, 200) ?? "audit insert matched no row");
   }
-  // Promote the earliest waitlister into the freed seat through the ATOMIC
-  // promote_next_waitlist_player RPC (migration 20260823190500): it
-  // row-locks the session, recounts under the lock, and promotes only when
-  // a seat is genuinely free — so a concurrent in-app leave can never
-  // overbook capacity into this one-tap release. Best-effort: the leave
-  // already landed; promotion just stays pending if the RPC is absent.
-  try {
-    const { data: promotedId, error: promoErr } = await (
-      admin as unknown as {
-        rpc(fn: string, args: unknown): Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
-      }
-    ).rpc("promote_next_waitlist_player", { p_session_id: p.session_id });
-    const code = (promoErr as { code?: string } | null)?.code ?? "";
-    if (promoErr && !["PGRST202", "42883", "42704"].includes(code)) {
-      // Same contract as the in-app leave path (cancelParticipation): the
-      // leave already landed, promotion is best-effort — warn, still ok.
-      console.warn("[signed-action] waitlist promotion failed:", promoErr.message);
-    }
-    if (!promoErr && typeof promotedId === "string" && promotedId) {
+  const promotedId = releaseResult.promoted_user_id;
+  if (typeof promotedId === "string" && promotedId) {
       try {
         const { enqueueNotification } = await import("@/lib/notify.server");
         await enqueueNotification({
@@ -485,9 +490,6 @@ export async function consumeSignedAction(
       } catch {
         /* notification best-effort */
       }
-    }
-  } catch {
-    /* promotion best-effort */
   }
   if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
   return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: false };

@@ -615,13 +615,9 @@ export const cancelSession = createServerFn({ method: "POST" })
   });
 
 /**
- * Mark the caller as left and auto-promote the next person
- * on the waitlist atomically. This replaces the previous client pattern of
- * directly UPDATE-ing session_participants, which left a stale 'joined' seat
- * blocking the waitlist when capacity opened up.
- *
- * Uses an advisory lock keyed on session_id so concurrent cancels can't both
- * promote the same waitlister twice.
+ * Mark the caller as left through the service-only row-lock transition. The
+ * same database transaction releases the seat, promotes at most one waiter,
+ * and returns that exact user for the existing notification path.
  */
 export const cancelParticipation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -651,55 +647,52 @@ export const cancelParticipation = createServerFn({ method: "POST" })
       };
     }
 
-    const wasJoined = row.status === "joined" || row.status === "attended";
-
-    const { error: updErr } = await admin
-      .from("session_participants")
-      .update({ status: "left" })
-      .eq("session_id", data.sessionId)
-      .eq("user_id", userId);
-    if (updErr) throw new Error(updErr.message);
-
-    // If we vacated a real seat, promote the oldest waitlister via the atomic
-    // RPC (migration 20260823190500): row-locks the session so concurrent
-    // cancels can never overbook capacity. Replaces the legacy JS
-    // count-then-update which raced under two simultaneous leaves.
+    const { data: transitionData, error: transitionErr } = await admin.rpc(
+      "release_session_participant_and_promote_waitlist",
+      {
+        p_session_id: data.sessionId,
+        p_user_id: userId,
+        p_rsvp_at: new Date().toISOString(),
+        p_actor_id: userId,
+        p_action: "self_leave",
+      },
+    );
+    if (transitionErr) {
+      if (transitionErr.code === "55P03") {
+        throw new Error("[session_busy_retry] This session is being updated — retry your leave.");
+      }
+      throw new Error("[session_release_failed] Your seat could not be released — retry your leave.");
+    }
+    const transition = transitionData as { updated?: boolean; status?: string | null; promoted_user_id?: unknown } | null;
+    if (!transition?.updated) {
+      if (transition?.status === "left") return { ok: true, alreadyLeft: true };
+      if (transition?.status === "kicked") {
+        return { ok: false, error: "KICKED", message: "You were removed from this session." };
+      }
+      throw new Error("[session_release_failed] Your seat changed — refresh and retry your leave.");
+    }
     let promotedUserId: string | null = null;
-    if (wasJoined) {
+    if (typeof transition.promoted_user_id === "string") {
       const { data: sess } = await admin
         .from("sessions")
         .select("title")
         .eq("id", data.sessionId)
         .maybeSingle();
-      const { data: promotedId, error: promoErr } = await admin.rpc(
-        "promote_next_waitlist_player" as never,
-        { p_session_id: data.sessionId } as never,
-      );
-      if (promoErr) {
-        // Graceful fallback: preview environments may not have migration
-        // 20260823190500 applied yet. The leave itself already succeeded;
-        // promotion just stays pending until the migration lands.
-        const code = (promoErr as { code?: string }).code ?? "";
-        if (!["PGRST202", "42883", "42704"].includes(code)) {
-          console.warn("[cancelParticipation] waitlist promotion failed:", promoErr.message);
-        }
-      } else if (typeof promotedId === "string") {
-        promotedUserId = promotedId;
-        try {
-          const { enqueueNotification } = await import("@/lib/notify.server");
-          await enqueueNotification({
-            userId: promotedId,
-            category: "session_reminder",
-            type: "waitlist_promoted",
-            title: "You're in!",
-            body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
-            link: `/sessions/${data.sessionId}`,
-            dedupKey: `waitlist-promote:${data.sessionId}:${promotedId}`,
-            priority: 8,
-          });
-        } catch {
-          /* notification is best-effort */
-        }
+      promotedUserId = transition.promoted_user_id;
+      try {
+        const { enqueueNotification } = await import("@/lib/notify.server");
+        await enqueueNotification({
+          userId: promotedUserId,
+          category: "session_reminder",
+          type: "waitlist_promoted",
+          title: "You're in!",
+          body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
+          link: `/sessions/${data.sessionId}`,
+          dedupKey: `waitlist-promote:${data.sessionId}:${promotedUserId}`,
+          priority: 8,
+        });
+      } catch {
+        /* notification is best-effort */
       }
     }
 
@@ -1085,8 +1078,8 @@ export const autoBalanceSessionTeams = createServerFn({ method: "POST" })
     };
   });
 
-// C-2: leaveSession now delegates to cancelParticipation so the waitlist
-// auto-promotion + notification fire when a seat opens up.
+// Legacy leaveSession entry point. It keeps its existing result shape while
+// sharing the same atomic database transition and notification contract.
 export const leaveSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
@@ -1109,51 +1102,50 @@ export const leaveSession = createServerFn({ method: "POST" })
     // through join_session, whose kicked-guard only sees the current status.
     if ((row.status as string) === "kicked") return { ok: false, kicked: true as const };
 
-    const wasJoined = row.status === "joined" || row.status === "attended";
-
-    const { error: updErr } = await admin
-      .from("session_participants")
-      .update({ status: "left" })
-      .eq("session_id", data.id)
-      .eq("user_id", userId);
-    if (updErr) throw new Error(updErr.message);
-
+    const { data: transitionData, error: transitionErr } = await admin.rpc(
+      "release_session_participant_and_promote_waitlist",
+      {
+        p_session_id: data.id,
+        p_user_id: userId,
+        p_rsvp_at: new Date().toISOString(),
+        p_actor_id: userId,
+        p_action: "self_leave",
+      },
+    );
+    if (transitionErr) {
+      if (transitionErr.code === "55P03") {
+        throw new Error("[session_busy_retry] This session is being updated — retry your leave.");
+      }
+      throw new Error("[session_release_failed] Your seat could not be released — retry your leave.");
+    }
+    const transition = transitionData as { updated?: boolean; status?: string | null; promoted_user_id?: unknown } | null;
+    if (!transition?.updated) {
+      if (transition?.status === "left") return { ok: true, alreadyLeft: true };
+      if (transition?.status === "kicked") return { ok: false, kicked: true as const };
+      throw new Error("[session_release_failed] Your seat changed — refresh and retry your leave.");
+    }
     let promotedUserId: string | null = null;
-    if (wasJoined) {
+    if (typeof transition.promoted_user_id === "string") {
       const { data: sess } = await admin
         .from("sessions")
         .select("title")
         .eq("id", data.id)
         .maybeSingle();
-      // Atomic RPC promotion (migration 20260823190500) — serialized on the
-      // session row so two concurrent leaves can never both fill one seat.
-      const { data: promotedId, error: promoErr } = await admin.rpc(
-        "promote_next_waitlist_player" as never,
-        { p_session_id: data.id } as never,
-      );
-      if (promoErr) {
-        // Graceful fallback for preview envs without the migration yet.
-        const code = (promoErr as { code?: string }).code ?? "";
-        if (!["PGRST202", "42883", "42704"].includes(code)) {
-          console.warn("[leaveSession] waitlist promotion failed:", promoErr.message);
-        }
-      } else if (typeof promotedId === "string") {
-        promotedUserId = promotedId;
-        try {
-          const { enqueueNotification } = await import("@/lib/notify.server");
-          await enqueueNotification({
-            userId: promotedId,
-            category: "session_reminder",
-            type: "waitlist_promoted",
-            title: "You're in!",
-            body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
-            link: `/sessions/${data.id}`,
-            dedupKey: `waitlist-promote:${data.id}:${promotedId}`,
-            priority: 8,
-          });
-        } catch {
-          /* best-effort */
-        }
+      promotedUserId = transition.promoted_user_id;
+      try {
+        const { enqueueNotification } = await import("@/lib/notify.server");
+        await enqueueNotification({
+          userId: promotedUserId,
+          category: "session_reminder",
+          type: "waitlist_promoted",
+          title: "You're in!",
+          body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
+          link: `/sessions/${data.id}`,
+          dedupKey: `waitlist-promote:${data.id}:${promotedUserId}`,
+          priority: 8,
+        });
+      } catch {
+        /* best-effort */
       }
     }
     // Edge-cache invalidation: leaving frees a seat, changing discovery counts.

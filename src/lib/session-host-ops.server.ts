@@ -1241,9 +1241,35 @@ export async function hostRemovePlayer(
     });
   }
 
-  const prevStatus = p.status as string;
-  const { error: uErr } = await sb.from("session_participants").update({ status: "kicked" }).eq("id", p.id);
-  if (uErr) return fail("update_failed", "Could not remove the player.");
+  const { data: transitionData, error: transitionError } = await sb.rpc(
+    "release_session_participant_and_promote_waitlist",
+    {
+      p_session_id: input.session_id,
+      p_user_id: p.user_id,
+      p_rsvp_at: new Date().toISOString(),
+      p_actor_id: userId,
+      p_action: "host_kick",
+    },
+  );
+  if (transitionError) {
+    if (transitionError.code === "55P03") {
+      return fail("session_busy_retry", "This session is being updated. Retry the removal.");
+    }
+    return fail("update_failed", "Could not remove the player.");
+  }
+  const transition = transitionData as {
+    updated?: boolean;
+    status?: string | null;
+    previous_status?: string | null;
+    promoted_user_id?: unknown;
+  } | null;
+  if (!transition?.updated) {
+    if (transition?.status === "left" || transition?.status === "kicked") {
+      return ok({ session_id: input.session_id, unchanged: true, status: transition.status });
+    }
+    return fail("update_failed", "The player's seat changed. Refresh the roster and retry.");
+  }
+  const prevStatus = transition.previous_status ?? p.status;
   await sb.from("attendance_audit_log").insert({
     session_id: input.session_id,
     participant_id: p.id,
@@ -1266,23 +1292,15 @@ export async function hostRemovePlayer(
     });
   }
 
-  // Waitlist promotion. Live DB (2026-10-08): the AFTER UPDATE trigger
-  // `promote_waitlist` already promotes when joined→kicked frees a seat; the
-  // atomic RPC is still called (as removeParticipant does) and is a no-op when
-  // the seat is already filled. The promoted player is either the RPC's
-  // return value or the waitlist head captured before the update, re-read now.
+  // The service-only transition RPC suppresses its release trigger and
+  // returns the exact waiter it promoted, so this host action can notify the
+  // right player without a second promotion attempt or a stale-head fallback.
   let promoted: { user_id: string; participant_id: string } | null = null;
-  if (prevStatus === "joined") {
-    const { data: promotedId, error: promoErr } = await sb.rpc("promote_next_waitlist_player", {
-      p_session_id: input.session_id,
-    });
-    if (promoErr) console.warn("[host_remove_player] waitlist promotion failed:", promoErr.message);
+  const promotedId = transition.promoted_user_id;
+  if (typeof promotedId === "string") {
     let w: { id: string; user_id: string } | null = null;
-    const candidateUser = typeof promotedId === "string" ? promotedId : waitlistHead?.user_id;
-    if (candidateUser) {
-      const { data } = await participantRow(sb, input.session_id, candidateUser);
-      if (data && data.status === "joined") w = { id: data.id, user_id: data.user_id };
-    }
+    const { data } = await participantRow(sb, input.session_id, promotedId);
+    if (data && data.status === "joined") w = { id: data.id, user_id: data.user_id };
     if (w) {
       promoted = { user_id: w.user_id, participant_id: w.id };
       await sb.from("attendance_audit_log").insert({

@@ -9,8 +9,8 @@
  *
  * What is STUBBED (stated so the evidence class stays honest):
  *  - an in-memory table fake replaces Postgres, so RLS, triggers and the
- *    `promote_next_waitlist_player` RPC are not exercised. The RPC is made to
- *    return PGRST202, which the handlers already treat as a graceful no-op.
+ *    release/promotion transaction are not exercised. That service RPC is
+ *    simulated only for the host-removal idempotency contract.
  *
  * Evidence class: LOCAL_TESTED (fake client). Not LIVE_DB_PROVEN.
  */
@@ -85,7 +85,24 @@ const h = vi.hoisted(() => {
           },
         };
       },
-      rpc() {
+      async rpc(name: string, args: Record<string, any>) {
+        if (name === "release_session_participant_and_promote_waitlist") {
+          const row = state.session_participants.find(
+            (r) => r.session_id === args.p_session_id && r.user_id === args.p_user_id,
+          );
+          if (!row) return { data: { updated: false, status: null, promoted_user_id: null }, error: null };
+          const previous_status = row.status;
+          if (args.p_action === "host_kick" && row.status === "joined") row.status = "kicked";
+          return {
+            data: {
+              updated: row.status === "kicked" && previous_status !== "kicked",
+              previous_status,
+              status: row.status,
+              promoted_user_id: null,
+            },
+            error: null,
+          };
+        }
         return Promise.resolve({
           data: null,
           error: { code: "PGRST202", message: "function not found (preview env)" },

@@ -29,6 +29,10 @@ export const FREE_CLAIM_COPY = {
   FREE_CLAIM_EMAIL_REQUIRED: "Enter your email to claim this free item.",
   FREE_CLAIM_ADDRESS_REQUIRED: "Enter your shipping address to claim this free item.",
   FREE_CLAIM_IDEMPOTENCY_REQUIRED: "We couldn't start your claim. Please try again.",
+  FREE_CLAIM_IDEMPOTENCY_CONFLICT: "We couldn't recover this claim. Please start a new claim.",
+  FREE_CLAIM_MEMBERSHIP_REQUIRED:
+    "This item is exclusive to eligible members. Join or upgrade to claim it.",
+  FREE_CLAIM_RESTRICTION_UNAVAILABLE: "We couldn't verify access to this item. Please try again.",
   OUT_OF_STOCK: "This free item is fully claimed. Check back later.",
   PRODUCT_UNAVAILABLE: "This item isn't available right now.",
 } as const;
@@ -47,7 +51,7 @@ export function freeClaimErrorMessage(raw: unknown): string {
     (raw as { message?: unknown } | null | undefined)?.message ?? raw ?? "",
   );
   for (const code of Object.keys(FREE_CLAIM_COPY) as Array<keyof typeof FREE_CLAIM_COPY>) {
-    if (text.includes(code)) return FREE_CLAIM_COPY[code];
+    if (text.includes(code) || text === FREE_CLAIM_COPY[code]) return FREE_CLAIM_COPY[code];
   }
   return FREE_CLAIM_GENERIC_ERROR;
 }

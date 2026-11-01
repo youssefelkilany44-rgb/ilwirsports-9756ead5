@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * SB-14 (022 T296 = 007 T039): the RSVP "out" path must promote the next
- * waitlister through the atomic RPC `promote_next_waitlist_player`
- * (migration 20260823190500, row-locked), never through a JS
- * count-then-update. These tests drive the real `setRsvp` handler against a
- * fake admin client that records every RPC and table call.
+ * The RSVP "out" path releases and promotes through one database transition,
+ * so the release trigger cannot promote a second waiter. These tests drive
+ * the real `setRsvp` handler against a fake admin client and pin the returned
+ * promoted user used for notification.
  */
 
 const SID = "11111111-1111-4111-8111-111111111111";
@@ -15,7 +14,7 @@ const NEXT = "33333333-3333-4333-8333-333333333333";
 const fixture = vi.hoisted(() => ({
   participant: null as null | Record<string, unknown>,
   session: { capacity: 2, title: "Sat Run" } as null | Record<string, unknown>,
-  promoteResult: {
+  transitionResult: {
     data: null as unknown,
     error: null as null | { code?: string; message: string },
   },
@@ -90,7 +89,7 @@ function admin() {
     },
     async rpc(name: string, args: Record<string, unknown>) {
       fixture.rpcCalls.push({ name, args });
-      if (name === "promote_next_waitlist_player") return fixture.promoteResult;
+      if (name === "release_session_participant_and_promote_waitlist") return fixture.transitionResult;
       if (name === "enqueue_notification") {
         fixture.notifications.push(args);
         return { data: null, error: null };
@@ -122,23 +121,31 @@ beforeEach(() => {
     rsvp_eta_min: null,
   };
   fixture.session = { capacity: 2, title: "Sat Run" };
-  fixture.promoteResult = { data: NEXT, error: null };
+  fixture.transitionResult = {
+    data: { updated: true, previous_status: "joined", status: "left", promoted_user_id: NEXT },
+    error: null,
+  };
   fixture.rpcCalls = [];
   fixture.writes = [];
   fixture.reads = [];
   fixture.notifications = [];
 });
 
-describe("SB-14 setRsvp out — promotion goes through the atomic RPC", () => {
-  it("calls promote_next_waitlist_player with p_session_id after vacating the seat", async () => {
+describe("setRsvp out — one atomic transition records the release and promotion", () => {
+  it("passes the real user and self_rsvp_out action to the transition RPC", async () => {
     const result = await rsvpOut();
     expect(result).toEqual({ ok: true, status: "out", promotedUserId: NEXT });
-    const promo = fixture.rpcCalls.filter((c) => c.name === "promote_next_waitlist_player");
-    expect(promo).toEqual([{ name: "promote_next_waitlist_player", args: { p_session_id: SID } }]);
-    const leftIdx = fixture.writes.findIndex(
-      (w) => w.op === "update" && (w.values as { status?: string }).status === "left",
-    );
-    expect(leftIdx).toBeGreaterThanOrEqual(0);
+    const transition = fixture.rpcCalls.filter((c) => c.name === "release_session_participant_and_promote_waitlist");
+    expect(transition).toEqual([{
+      name: "release_session_participant_and_promote_waitlist",
+      args: expect.objectContaining({
+        p_session_id: SID,
+        p_user_id: ME,
+        p_actor_id: ME,
+        p_action: "self_rsvp_out",
+      }),
+    }]);
+    expect(fixture.writes.filter((w) => w.table === "session_participants" && w.op === "update")).toEqual([]);
   });
 
   it("never runs the legacy JS promotion (count, select waitlist, set joined)", async () => {
@@ -163,23 +170,40 @@ describe("SB-14 setRsvp out — promotion goes through the atomic RPC", () => {
     expect(String(n._title)).toContain("you're in!");
   });
 
-  it("empty waitlist: RPC returns null, nobody notified, ok true", async () => {
-    fixture.promoteResult = { data: null, error: null };
+  it("empty waitlist: transition succeeds with no promotion or notification", async () => {
+    fixture.transitionResult = {
+      data: { updated: true, previous_status: "joined", status: "left", promoted_user_id: null },
+      error: null,
+    };
     const result = await rsvpOut();
     expect(result).toEqual({ ok: true, status: "out", promotedUserId: null });
-    expect(fixture.rpcCalls.some((c) => c.name === "promote_next_waitlist_player")).toBe(true);
+    expect(fixture.rpcCalls.some((c) => c.name === "release_session_participant_and_promote_waitlist")).toBe(true);
     expect(fixture.notifications).toEqual([]);
   });
 
   it.each(["PGRST202", "42883", "42704"])(
-    "tolerates a missing RPC (%s) — the leave still succeeds",
+    "fails closed when the atomic transition is unavailable (%s)",
     async (code) => {
-      fixture.promoteResult = { data: null, error: { code, message: "no fn" } };
-      const result = await rsvpOut();
-      expect(result).toEqual({ ok: true, status: "out", promotedUserId: null });
+      fixture.transitionResult = { data: null, error: { code, message: "no fn" } };
+      await expect(rsvpOut()).rejects.toThrow("[session_release_failed]");
       expect(fixture.notifications).toEqual([]);
     },
   );
+
+  it("surfaces a session lock conflict as retryable and does not claim success", async () => {
+    fixture.transitionResult = { data: null, error: { code: "55P03", message: "SESSION_BUSY_RETRY" } };
+    await expect(rsvpOut()).rejects.toThrow("[session_busy_retry]");
+    expect(fixture.notifications).toEqual([]);
+  });
+
+  it("preserves the moderated RSVP denial if moderation changes after the initial read", async () => {
+    fixture.transitionResult = {
+      data: null,
+      error: { code: "42501", message: "PARTICIPANT_MODERATED" },
+    };
+    await expect(rsvpOut()).resolves.toEqual({ ok: false, error: "MODERATED" });
+    expect(fixture.notifications).toEqual([]);
+  });
 
   it("does not promote when the caller was not holding a seat (status waitlist)", async () => {
     fixture.participant = {
@@ -196,6 +220,6 @@ describe("SB-14 setRsvp out — promotion goes through the atomic RPC", () => {
   it("'in' RSVP never touches the promotion RPC", async () => {
     const result = await rsvpOut("in");
     expect(result.ok).toBe(true);
-    expect(fixture.rpcCalls.some((c) => c.name === "promote_next_waitlist_player")).toBe(false);
+    expect(fixture.rpcCalls.some((c) => c.name === "release_session_participant_and_promote_waitlist")).toBe(false);
   });
 });

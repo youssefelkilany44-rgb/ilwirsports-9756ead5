@@ -131,6 +131,7 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
         }
 
         // Apply RSVP side-effects.
+        let alreadyReleased = false;
         if (nextStatus === "answered" && answer) {
           const nowIso = new Date().toISOString();
           if (answer === "yes" || answer === "late") {
@@ -144,32 +145,67 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
               .eq("session_id", sessionId)
               .eq("user_id", userId);
           } else if (answer === "no") {
-            await supabaseAdmin
+            const readReleaseState = () => supabaseAdmin
               .from("session_participants")
-              .update({
-                rsvp_status: "out",
-                rsvp_at: nowIso,
-                status: "left",
-              } as any)
+              .select("status,rsvp_status")
               .eq("session_id", sessionId)
-              .eq("user_id", userId);
-            // Promote first waiter (best-effort).
-            const { data: waiter } = await supabaseAdmin
-              .from("session_participants")
-              .select("user_id")
-              .eq("session_id", sessionId)
-              .eq("status", "waitlist")
-              .order("joined_at", { ascending: true, nullsFirst: false })
-              .limit(1)
+              .eq("user_id", userId)
               .maybeSingle();
-            if (waiter && (waiter as any).user_id) {
-              await supabaseAdmin
-                .from("session_participants")
-                .update({ status: "joined" } as any)
-                .eq("session_id", sessionId)
-                .eq("user_id", (waiter as any).user_id)
-                .eq("status", "waitlist");
+            const { data: current, error: readError } = await readReleaseState();
+            if (readError) return Response.json({ ok: false, error: "session_release_failed" }, { status: 500 });
+            if (current?.status === "left" && current.rsvp_status === "out") {
+              alreadyReleased = true;
+            } else if (current?.status !== "joined") {
+              return Response.json({ ok: false, error: "session_seat_not_joined" }, { status: 409 });
             }
+
+            if (!alreadyReleased) {
+              const { data: releaseData, error: leaveError } = await supabaseAdmin.rpc(
+                "release_session_participant_and_promote_waitlist",
+                {
+                  p_session_id: sessionId,
+                  p_user_id: userId,
+                  p_rsvp_at: nowIso,
+                  p_actor_id: null,
+                  p_action: "system_rsvp_out",
+                },
+              );
+              if (leaveError) return Response.json({ ok: false, error: "session_release_failed" }, { status: leaveError.code === "55P03" ? 503 : 500 });
+              const transition = releaseData as {
+                updated?: boolean;
+                status?: string | null;
+                promoted_user_id?: unknown;
+              } | null;
+              if (!transition?.updated) {
+                const { data: afterRace, error: rereadError } = await readReleaseState();
+                if (rereadError) return Response.json({ ok: false, error: "session_release_failed" }, { status: 500 });
+                if (afterRace?.status === "left" && afterRace.rsvp_status === "out") alreadyReleased = true;
+                else return Response.json({ ok: false, error: "session_seat_not_joined" }, { status: 409 });
+              } else if (typeof transition.promoted_user_id === "string" && transition.promoted_user_id) {
+                try {
+                  const { data: session } = await supabaseAdmin
+                    .from("sessions")
+                    .select("title")
+                    .eq("id", sessionId)
+                    .maybeSingle();
+                  const { enqueueNotification } = await import("@/lib/notify.server");
+                  await enqueueNotification({
+                    userId: transition.promoted_user_id,
+                    category: "session_reminder",
+                    type: "waitlist_promoted",
+                    title: "You're in!",
+                    body: `A spot opened up for ${session?.title ?? "the session"} — you've been promoted from the waitlist.`,
+                    link: `/sessions/${sessionId}`,
+                    dedupKey: `waitlist-promote:${sessionId}:${transition.promoted_user_id}`,
+                    priority: 8,
+                  });
+                } catch {
+                  /* promotion notification is best-effort */
+                }
+              }
+            }
+            // The database transition suppresses its trigger and returns the
+            // exact waiter it promoted; no follow-up promotion RPC is needed.
           }
         }
 
@@ -207,7 +243,7 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
           }, 60_000);
         }
 
-        return Response.json({ ok: true, status: nextStatus, answer });
+        return Response.json({ ok: true, status: nextStatus, answer, ...(alreadyReleased ? { already_released: true } : {}) });
       },
     },
   },

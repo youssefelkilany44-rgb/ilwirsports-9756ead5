@@ -102,9 +102,12 @@ describe("Phase D session core — canonical wire and privilege contract", () =>
       "export const updateSessionPaymentQr =",
     );
     expect(leave).toContain('row.status as string) === "kicked"');
-    expect(leave).toContain('status: "left"');
-    expect(leave).toContain("if (wasJoined)");
-    expect(leave).toContain('"promote_next_waitlist_player"');
+    expect(leave).toContain('"release_session_participant_and_promote_waitlist"');
+    expect(leave).toContain('p_action: "self_leave"');
+    expect(leave).toContain("p_actor_id: userId");
+    expect(leave).toContain("transition.promoted_user_id");
+    expect(leave).not.toContain('"promote_next_waitlist_player"');
+    expect(leave).not.toMatch(/\.update\(\{\s*status:\s*"left"/);
     expect(edit).toContain("await assertHost(supabase, userId, data.session_id)");
     expect(edit).toContain('current.status === "cancelled"');
     expect(edit).toContain("p0.capacity !== undefined");
