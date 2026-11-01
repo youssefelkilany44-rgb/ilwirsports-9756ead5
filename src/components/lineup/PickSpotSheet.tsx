@@ -14,7 +14,7 @@
  * lineup, so the pitch shows the current spots. NO_FREE_SPOT offers an explicit waitlist action after
  * the atomic join rolls back.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isJoinRefusalCode } from "@/lib/sessions/join-refusal";
 import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
@@ -79,9 +79,16 @@ export function PickSpotSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [waitlistRecovery, setWaitlistRecovery] = useState<string | null>(null);
+  const recoverySessionIdRef = useRef(sessionId);
   // Set once a paid join has succeeded, so a retry only claims and never joins twice.
   const [joinedPaid, setJoinedPaid] = useState(false);
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (recoverySessionIdRef.current === sessionId) return;
+    recoverySessionIdRef.current = sessionId;
+    setWaitlistRecovery(null);
+  }, [sessionId]);
 
   // Each time the sheet opens, start from the preselected spot (or the first team).
   useEffect(() => {
@@ -89,7 +96,6 @@ export function PickSpotSheet({
     setActiveTeam(initial?.teamIndex ?? leastFilledTeam(view));
     setPick(initial ?? null);
     setError(null);
-    setWaitlistRecovery(null);
     setJoinedPaid(false);
     // The view is read when the sheet opens; later refreshes must not reset a pick in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -200,14 +206,14 @@ export function PickSpotSheet({
     if (busy) return;
     setBusy(true);
     setError(null);
-    onOpenChange(false);
     try {
       await onJoinWaitlist();
+      onOpenChange(false);
     } catch {
       setWaitlistRecovery(
         "Could not confirm whether you joined the waitlist. Check the session status before retrying.",
       );
-      onOpenChange(true);
+      onRefresh();
     } finally {
       setBusy(false);
     }

@@ -362,6 +362,7 @@ function SessionDetailPageInner() {
   const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
   const lastJoinOkRef = useRef(false);
   const lastJoinStatusRef = useRef<"joined" | "waitlist" | null>(null);
+  const lastJoinOutcomeRef = useRef<"joined" | "waitlist" | "refused" | "unknown" | null>(null);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -984,14 +985,18 @@ function SessionDetailPageInner() {
     }
   }
 
-  async function doJoin() {
+  async function doJoin(options: { suppressUnknownToast?: boolean } = {}) {
     // Reentrance guard: prevents double-fire of join_attempt/join_success when
     // realtime invalidations or rapid taps re-enter doJoin before the first
     // call resolves.
-    if (joinInFlightRef.current) return;
+    if (joinInFlightRef.current) {
+      lastJoinOutcomeRef.current = "unknown";
+      return;
+    }
     joinInFlightRef.current = true;
     lastJoinOkRef.current = false;
     lastJoinStatusRef.current = null;
+    lastJoinOutcomeRef.current = null;
     setShowDua(false);
     setActing(true);
     const flow = (s.fee_cents ?? 0) > 0 ? "paid" : "free";
@@ -1008,6 +1013,7 @@ function SessionDetailPageInner() {
       if (r?.error) {
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
+          lastJoinOutcomeRef.current = "refused";
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
           });
@@ -1027,16 +1033,19 @@ function SessionDetailPageInner() {
         // Spec 017 FR-017-60: no error for a missing number — capture it
         // inline on this page, then let the player join from the same sheet.
         if (refusalCode === "PHONE_REQUIRED") {
+          lastJoinOutcomeRef.current = "refused";
           setShowPhoneSheet(true);
           return;
         }
         // Same pattern for a missing/mismatched player category: resolve it in
         // a sheet on this page instead of a dead-end toast.
         if (refusalCode === "CATEGORY_RESTRICTED") {
+          lastJoinOutcomeRef.current = "refused";
           setShowCategorySheet(true);
           return;
         }
         if (isJoinRefusalCode(refusalCode)) {
+          lastJoinOutcomeRef.current = "refused";
           // The localised title already says it; r.message is the same text in
           // English — showing both rendered the refusal twice.
           toast.error(t(JOIN_REFUSAL_I18N_KEY[refusalCode]), { id: `join-refusal-${refusalCode}` });
@@ -1044,10 +1053,25 @@ function SessionDetailPageInner() {
         }
         throw new Error(r.message ?? "Could not join session");
       }
+      const status: unknown = r?.status;
+      if (status !== "joined" && status !== "attended" && status !== "waitlist") {
+        lastJoinOutcomeRef.current = "unknown";
+        lastJoinOkRef.current = false;
+        lastJoinStatusRef.current = null;
+        if (!options.suppressUnknownToast) {
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          toast.error("Could not confirm whether you joined", {
+            description: "Check the session status before retrying.",
+          });
+        }
+        return;
+      }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       lastJoinOkRef.current = true;
-      const outcome = r?.status === "waitlist" ? "waitlist" : flow;
-      lastJoinStatusRef.current = r?.status === "waitlist" ? "waitlist" : "joined";
+      const confirmedStatus = status as "joined" | "attended" | "waitlist";
+      const outcome = confirmedStatus === "waitlist" ? "waitlist" : flow;
+      lastJoinStatusRef.current = confirmedStatus === "waitlist" ? "waitlist" : "joined";
+      lastJoinOutcomeRef.current = confirmedStatus === "waitlist" ? "waitlist" : "joined";
       track("join_success", {
         session_id: sessionId,
         flow,
@@ -1055,7 +1079,7 @@ function SessionDetailPageInner() {
         __dedupe_key: `${sessionId}:${outcome}`,
         __dedupe_ms: 5000,
       });
-      if (r?.status === "waitlist") {
+      if (confirmedStatus === "waitlist") {
         setJoinedScene("waitlist");
       } else if ((s.fee_cents ?? 0) > 0) {
         // Paid: stay on page, scroll to payment selector and pulse it.
@@ -1077,6 +1101,7 @@ function SessionDetailPageInner() {
       }
     } catch (e: any) {
       if (isApprovalRequiredError(e?.message)) {
+        lastJoinOutcomeRef.current = "refused";
         // The host may have toggled the session to Request Approval (or
         // revoked an earlier approval) between render and tap. Pull the
         // latest state so the UI flips to Request access without a refresh.
@@ -1086,22 +1111,19 @@ function SessionDetailPageInner() {
           description: "This is a private session. Tap “Request access” to ask the host.",
         });
       } else if (isPrivateAccessError(e?.message)) {
+        lastJoinOutcomeRef.current = "refused";
         toast.error("Invite required", {
           description: "This is a private session. Ask the host for an invite link to join.",
         });
       } else {
+        lastJoinOutcomeRef.current = "unknown";
         console.error("[session-detail] join failed", e);
-        const f = friendlyError(e, "join this session");
-        toast.error(f.title, {
-          description: f.description,
-          action:
-            f.kind === "profile"
-              ? {
-                  label: "Update profile",
-                  onClick: () => navigate({ to: "/settings/account/edit" }),
-                }
-              : undefined,
-        });
+        if (!options.suppressUnknownToast) {
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          toast.error("Could not confirm whether you joined", {
+            description: "Check the session status before retrying.",
+          });
+        }
       }
     } finally {
       setActing(false);
@@ -1125,8 +1147,10 @@ function SessionDetailPageInner() {
   }
 
   async function joinWaitlistFromPicker(): Promise<void> {
-    setPickOpen(false);
-    await doJoin();
+    await doJoin({ suppressUnknownToast: true });
+    if (lastJoinOutcomeRef.current === "unknown" || lastJoinOutcomeRef.current === null) {
+      throw new Error("WAITLIST_OUTCOME_UNCONFIRMED");
+    }
   }
 
   async function onPickerDone(result: PickSpotDone) {

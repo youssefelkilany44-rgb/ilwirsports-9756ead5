@@ -10,6 +10,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 
 const state = vi.hoisted(() => ({
   sessionData: null as any,
@@ -19,6 +20,7 @@ const state = vi.hoisted(() => ({
   groupUrl: null as string | null,
   myPayment: null as any,
   refetchLineup: vi.fn(),
+  invalidatedQueries: [] as any[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -63,7 +65,10 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({
     getQueryData: () => null,
     setQueryData: vi.fn(),
-    invalidateQueries: vi.fn(),
+    invalidateQueries: (query: unknown) => {
+      state.invalidatedQueries.push(query);
+      return Promise.resolve();
+    },
   }),
 }));
 
@@ -219,13 +224,19 @@ vi.mock("@/components/identity/AvatarTier", () => ({
   asDisplayTier: (value: unknown) => value,
 }));
 vi.mock("@/components/sessions/SessionDetailActionBar", () => ({
-  SessionDetailActionBar: ({ isPastSession, onJoinIntent, session, joinedCount }: any) => {
+  SessionDetailActionBar: ({ isPastSession, onJoinIntent, session, joinedCount, myPart }: any) => {
     const full = typeof joinedCount === "number" && joinedCount >= session.capacity;
     return (
       <div>
-        <button type="button" onClick={() => onJoinIntent?.()}>
-          {full ? "Join waitlist" : "Join session"}
-        </button>
+        {myPart ? (
+          <button type="button">
+            {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
+          </button>
+        ) : (
+          <button type="button" onClick={() => onJoinIntent?.()}>
+            {full ? "Join waitlist" : "Join session"}
+          </button>
+        )}
         {isPastSession ? "SESSION ENDED" : "SESSION UPCOMING"}
       </div>
     );
@@ -297,6 +308,7 @@ vi.mock("sonner", () => ({
 import { PickSpotSheet } from "@/components/lineup/PickSpotSheet";
 import { SessionLineupBlock } from "@/components/lineup/SessionLineupBlock";
 import { SessionDetailPage } from "@/routes/sessions.$sessionId";
+import { track } from "@/lib/analytics";
 import {
   claimLineupSpot,
   getPublicSessionLineup,
@@ -367,6 +379,7 @@ beforeEach(() => {
   state.lineupError = false;
   state.groupUrl = null;
   state.myPayment = null;
+  state.invalidatedQueries = [];
   setSession();
   try {
     Object.keys(window.sessionStorage)
@@ -385,6 +398,18 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+function StatefulPicker({ props }: { props: Record<string, any> }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Reopen picker
+      </button>
+      <PickSpotSheet {...(props as any)} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
 
 function sheetProps(over: Record<string, unknown> = {}) {
   return {
@@ -566,6 +591,29 @@ describe("023 T14 PickSpotSheet", () => {
     expect(screen.queryByText(/nothing changed/i)).toBeNull();
   });
 
+  it("keeps an unconfirmed waitlist warning when the player closes and reopens the sheet", async () => {
+    const props = sheetProps({
+      isSessionFull: true,
+      onJoinWaitlist: vi.fn(async () => {
+        throw new Error("network lost after request");
+      }),
+    });
+    render(<StatefulPicker props={props as any} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /join waitlist/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/check.*session status.*before retrying/i);
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Pick your spot" })).getByRole("button", {
+        name: /close/i,
+      }),
+    );
+    expect(screen.queryByRole("dialog", { name: "Pick your spot" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reopen picker" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/check.*session status.*before retrying/i);
+    expect(props.onJoinWaitlist).toHaveBeenCalledTimes(1);
+  });
+
   it("SLOT_TAKEN: shows the retry message, keeps the sheet open, and asks for a fresh lineup", async () => {
     vi.mocked(joinAndClaimLineupSpot).mockResolvedValue({
       ok: false,
@@ -681,6 +729,80 @@ describe("023 T14 SessionLineupBlock", () => {
 });
 
 describe("023 T14 session page wiring", () => {
+  it.each([
+    { label: "null", result: null },
+    { label: "missing", result: {} },
+    { label: "unrecognized", result: { status: "pending", error: null } },
+  ])("keeps a $label join response unconfirmed instead of claiming success", async ({ result }) => {
+    setSession({ capacity: 1, joined_count: 1 });
+    vi.mocked(joinSession).mockResolvedValue(result as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join waitlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Could not confirm whether you joined",
+        expect.objectContaining({ description: "Check the session status before retrying." }),
+      ),
+    );
+    expect(joinSession).toHaveBeenCalledTimes(1);
+    expect(track).not.toHaveBeenCalledWith("join_success", expect.anything());
+    expect(state.invalidatedQueries).toEqual(
+      expect.arrayContaining([expect.objectContaining({ queryKey: ["session", "session-023"] })]),
+    );
+    expect(screen.queryByRole("dialog", { name: "Pick your spot" })).toBeNull();
+  });
+
+  it("accepts attended as an active join result", async () => {
+    setSession({ capacity: 1, joined_count: 1 });
+    vi.mocked(joinSession).mockResolvedValue({ status: "attended", error: null } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join waitlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() =>
+      expect(track).toHaveBeenCalledWith(
+        "join_success",
+        expect.objectContaining({ session_id: "session-023", outcome: "free" }),
+      ),
+    );
+    expect(joinSession).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("surfaces an unconfirmed waitlist request through the real page join handler without retrying", async () => {
+    let serverMayHaveCommittedWaitlist = false;
+    vi.mocked(joinSession).mockImplementation(async () => {
+      serverMayHaveCommittedWaitlist = true;
+      throw new Error("network lost after request");
+    });
+    const { rerender } = render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    const dialog = screen.getByRole("dialog", { name: "Pick your spot" });
+    setSession({ capacity: 1, joined_count: 1 });
+    rerender(<SessionDetailPage />);
+    fireEvent.click(within(dialog).getByRole("button", { name: /join waitlist/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/check the session status before retrying/i);
+    expect(serverMayHaveCommittedWaitlist).toBe(true);
+    expect(joinSession).toHaveBeenCalledTimes(1);
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+    expect(state.invalidatedQueries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ queryKey: ["session", "session-023"] }),
+        expect.objectContaining({ queryKey: ["session-lineup", "session-023"] }),
+      ]),
+    );
+    expect(screen.getByRole("dialog", { name: "Pick your spot" })).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it.each([
     { label: "free", fee_cents: 0 },
     { label: "paid", fee_cents: 1500 },
