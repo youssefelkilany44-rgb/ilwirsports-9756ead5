@@ -6837,3 +6837,6 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
 - **NOT DONE:** T048 needs the owner's deployment and a build that reports a real SHA. The real
   connector consent/revoke test needs the owner's scope approval. No production build, no live probe.
 - **NEXT:** 026 has no code left. 022's Phase C/D rows need the owner; 024/025 are owner-gated.
+
+## 2026-11-01 order-lock production update
+LIVE_DB_PROVEN: migration 20261101091000_order_production_lock was committed once at 14:04:28 UTC with tracking, source SHA-256 6104d3c4f4eebfe147700a524a1dc188487a7dd24ae35a1744a55813e17dc852. Independent coordinator readback: both RPC overloads exist, two order columns exist, tracking=1, anon/authenticated EXECUTE false, service_role EXECUTE true. No real order lock RPC was called. Q16=2 after DDL; fresh preflight required before any further migration. The integration branch still contains the older M2 source: extract the exact reviewed source before release. Do not reapply. Phase C remains NO-GO; no main merge or Publish.
