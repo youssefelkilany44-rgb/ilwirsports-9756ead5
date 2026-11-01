@@ -8,7 +8,7 @@
  * the host sees "Share lineup" only when the lineup is on.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -219,14 +219,17 @@ vi.mock("@/components/identity/AvatarTier", () => ({
   asDisplayTier: (value: unknown) => value,
 }));
 vi.mock("@/components/sessions/SessionDetailActionBar", () => ({
-  SessionDetailActionBar: ({ isPastSession, onJoinIntent }: any) => (
-    <div>
-      <button type="button" onClick={() => onJoinIntent?.()}>
-        Join session
-      </button>
-      {isPastSession ? "SESSION ENDED" : "SESSION UPCOMING"}
-    </div>
-  ),
+  SessionDetailActionBar: ({ isPastSession, onJoinIntent, session, joinedCount }: any) => {
+    const full = typeof joinedCount === "number" && joinedCount >= session.capacity;
+    return (
+      <div>
+        <button type="button" onClick={() => onJoinIntent?.()}>
+          {full ? "Join waitlist" : "Join session"}
+        </button>
+        {isPastSession ? "SESSION ENDED" : "SESSION UPCOMING"}
+      </div>
+    );
+  },
 }));
 vi.mock("@/components/sessions/HostQuickActions", () => nullNamed("HostQuickActions"));
 vi.mock("@/components/sessions/CapacityBar", () => nullNamed("CapacityBar"));
@@ -391,8 +394,10 @@ function sheetProps(over: Record<string, unknown> = {}) {
     view: memberView(),
     mode: "join" as const,
     isFree: true,
+    isSessionFull: false,
     initial: null,
     onJoinPaid: vi.fn(async () => true),
+    onJoinWaitlist: vi.fn(async () => undefined),
     onDone: vi.fn(),
     onRefresh: vi.fn(),
     ...over,
@@ -406,6 +411,52 @@ function pickFixoAndConfirm() {
 }
 
 describe("023 T14 PickSpotSheet", () => {
+  it("a full session offers an explicit join-or-waitlist action without asking for a lineup spot", async () => {
+    const props = sheetProps({ isSessionFull: true });
+    render(<PickSpotSheet {...(props as any)} />);
+
+    expect(screen.getByRole("dialog", { name: "Pick your spot" })).toHaveTextContent(
+      /session is full.*join the waitlist/i,
+    );
+    expect(screen.queryByRole("button", { name: /^Pick / })).toBeNull();
+    expect(screen.getByRole("button", { name: /join waitlist/i })).toBeEnabled();
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Pick your spot" })).getByRole("button", {
+        name: /join waitlist/i,
+      }),
+    );
+
+    await waitFor(() => expect(props.onJoinWaitlist).toHaveBeenCalledTimes(1));
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+  });
+
+  it("a capacity race that returns NO_FREE_SPOT asks before calling the authoritative join path", async () => {
+    vi.mocked(joinAndClaimLineupSpot).mockResolvedValue({
+      ok: false,
+      code: "NO_FREE_SPOT",
+      message: "No place is free right now",
+    } as any);
+    const props = sheetProps();
+    render(<PickSpotSheet {...(props as any)} />);
+
+    pickFixoAndConfirm();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/session filled while you were choosing/i);
+    expect(screen.getByRole("button", { name: /join waitlist/i })).toBeEnabled();
+    expect(props.onRefresh).toHaveBeenCalledTimes(1);
+    expect(props.onJoinWaitlist).not.toHaveBeenCalled();
+    expect(props.onDone).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /join waitlist/i }));
+
+    await waitFor(() => expect(props.onJoinWaitlist).toHaveBeenCalledTimes(1));
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it("free session: joins and claims in one call, then reports the spot", async () => {
     vi.mocked(joinAndClaimLineupSpot).mockResolvedValue({
       ok: true,
@@ -466,6 +517,53 @@ describe("023 T14 PickSpotSheet", () => {
     expect(claimLineupSpot).not.toHaveBeenCalled();
     expect(props.onDone).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Pick your spot" })).toBeInTheDocument();
+  });
+
+  it("paid join can retry a lineup claim after capacity fills and the first spot is taken", async () => {
+    vi.mocked(claimLineupSpot)
+      .mockResolvedValueOnce({ ok: false, code: "SLOT_TAKEN", message: "Just taken — pick another" } as any)
+      .mockResolvedValueOnce({ ok: true, teamIndex: 0, slot: "ALA" } as any);
+    const props = sheetProps({ isFree: false });
+    const { rerender } = render(<PickSpotSheet {...(props as any)} />);
+
+    pickFixoAndConfirm();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Just taken — pick another");
+    expect(props.onJoinPaid).toHaveBeenCalledTimes(1);
+    expect(claimLineupSpot).toHaveBeenCalledTimes(1);
+    expect(props.onRefresh).toHaveBeenCalledTimes(1);
+
+    rerender(<PickSpotSheet {...({ ...props, isSessionFull: true } as any)} />);
+
+    expect(screen.queryByRole("button", { name: /join waitlist/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pick Fixo in Team Green" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pick Ala in Team Green" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(props.onDone).toHaveBeenCalledWith({
+      teamIndex: 0,
+      slot: "ALA",
+      mode: "claim",
+      free: false,
+    }));
+    expect(props.onJoinPaid).toHaveBeenCalledTimes(1);
+    expect(claimLineupSpot).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: /join waitlist/i })).toBeNull();
+  });
+
+  it("an uncertain waitlist request tells the player to check status before retrying", async () => {
+    const props = sheetProps({
+      isSessionFull: true,
+      onJoinWaitlist: vi.fn(async () => {
+        throw new Error("network lost after request");
+      }),
+    });
+    render(<PickSpotSheet {...(props as any)} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /join waitlist/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/check.*session status.*before retrying/i);
+    expect(screen.queryByText(/nothing changed/i)).toBeNull();
   });
 
   it("SLOT_TAKEN: shows the retry message, keeps the sheet open, and asks for a fresh lineup", async () => {
@@ -583,6 +681,128 @@ describe("023 T14 SessionLineupBlock", () => {
 });
 
 describe("023 T14 session page wiring", () => {
+  it.each([
+    { label: "free", fee_cents: 0 },
+    { label: "paid", fee_cents: 1500 },
+  ])("full $label lineup session uses the authoritative waitlist join without selecting or paying", async ({ fee_cents }) => {
+    setSession({ capacity: 1, joined_count: 1, fee_cents });
+    vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "waitlist" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join waitlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledWith({ data: { id: "session-023" } }));
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+    expect(screen.queryByText("Payment stage")).toBeNull();
+  });
+
+  it.each([
+    { label: "free", fee_cents: 0 },
+    { label: "paid", fee_cents: 1500 },
+  ])("capacity fills after opening a $label picker: waits for explicit waitlist action", async ({ fee_cents }) => {
+    setSession({ fee_cents });
+    vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "waitlist" } as any);
+    const { rerender } = render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    expect(screen.getByRole("dialog", { name: "Pick your spot" })).toBeInTheDocument();
+
+    setSession({ capacity: 1, joined_count: 1, fee_cents });
+    rerender(<SessionDetailPage />);
+
+    expect(screen.getByRole("dialog", { name: "Pick your spot" })).toHaveTextContent(
+      /session is full.*join the waitlist/i,
+    );
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(joinSession).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Pick your spot" })).getByRole("button", {
+        name: /join waitlist/i,
+      }),
+    );
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledTimes(1));
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+    expect(screen.queryByText("Payment stage")).toBeNull();
+  });
+
+  it("capacity fills before the CTA click: the refreshed waitlist button skips spot picking", async () => {
+    vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "waitlist" } as any);
+    const { rerender } = render(<SessionDetailPage />);
+
+    setSession({ capacity: 1, joined_count: 1 });
+    rerender(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join waitlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog", { name: "Pick your spot" })).toBeNull();
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+  });
+
+  it("capacity race reported by the atomic RPC offers waitlist only after the player chooses it", async () => {
+    vi.mocked(joinAndClaimLineupSpot).mockResolvedValue({
+      ok: false,
+      code: "NO_FREE_SPOT",
+      message: "No place is free right now",
+    } as any);
+    vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "waitlist" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    pickFixoAndConfirm();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/session filled while you were choosing/i);
+    expect(joinSession).not.toHaveBeenCalled();
+    expect(screen.queryByText("Payment stage")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /join waitlist/i }));
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledTimes(1));
+    expect(joinAndClaimLineupSpot).toHaveBeenCalledTimes(1);
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+    expect(screen.queryByText("Payment stage")).toBeNull();
+  });
+
+  it("paid join that becomes waitlisted during confirmation never claims a spot or opens payment", async () => {
+    setSession({ fee_cents: 1500 });
+    vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "waitlist" } as any);
+    vi.mocked(claimLineupSpot).mockResolvedValue({ ok: true, teamIndex: 0, slot: "FIXO" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    pickFixoAndConfirm();
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledTimes(1));
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Pick your spot" })).toBeNull();
+    expect(screen.queryByText("Payment stage")).toBeNull();
+  });
+
+  it("auth expiry while opening the picker never calls lineup RPCs and uses the auth-guarded join function", async () => {
+    state.userId = "";
+    vi.mocked(joinSession).mockResolvedValue({ status: null, error: "UNAUTHORIZED" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog", { name: "Pick your spot" })).toBeNull();
+    expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
+    expect(claimLineupSpot).not.toHaveBeenCalled();
+  });
+
   it("lineup disabled: keeps the Participants block and the old join path, with no sheet", async () => {
     state.lineupData = { kind: "member", view: memberView({ enabled: false }) };
     vi.mocked(joinSession).mockResolvedValue({ ok: true, status: "joined" } as any);

@@ -6,10 +6,13 @@
  * - Free session, join mode: joinAndClaimLineupSpot (one RPC, the join is rolled back if the claim fails).
  * - Paid session, join mode: onJoinPaid runs the page's EXISTING paid-join path (the payment stage
  *   opens there). Only after that succeeds is the spot claimed with claimLineupSpot.
+ * - Full session: the player can continue through the page's canonical join path, without selecting
+ *   a lineup spot. A waitlisted result is not treated as a joined player or a successful spot claim.
  * - Claim mode (already joined, no spot): claimLineupSpot.
  *
  * SLOT_TAKEN keeps the sheet open, shows "Just taken — pick another" and asks the page to refresh the
- * lineup, so the pitch shows the current spots.
+ * lineup, so the pitch shows the current spots. NO_FREE_SPOT offers an explicit waitlist action after
+ * the atomic join rolls back.
  */
 import { useEffect, useState } from "react";
 import { isJoinRefusalCode } from "@/lib/sessions/join-refusal";
@@ -30,10 +33,13 @@ export type PickSpotSheetProps = {
   view: LineupView;
   mode: "join" | "claim";
   isFree: boolean;
+  isSessionFull: boolean;
   /** Preselected spot (for example, a "+" tapped on the pitch). */
   initial?: PickSpot | null;
-  /** Paid join: the page runs the existing paid-join path and resolves true when the join succeeded. */
-  onJoinPaid: () => Promise<boolean>;
+  /** Paid join: the page runs the existing join path. A waitlisted player is not ready to claim or pay. */
+  onJoinPaid: () => Promise<boolean | "waitlist">;
+  /** The player explicitly chooses to continue through the page's authenticated join path. */
+  onJoinWaitlist: () => Promise<void>;
   /** Called once the spot is held (or, for paid join, once the join succeeded). */
   onDone: (result: PickSpotDone) => void;
   /** Called after SLOT_TAKEN so the page refetches the lineup. */
@@ -61,8 +67,10 @@ export function PickSpotSheet({
   view,
   mode,
   isFree,
+  isSessionFull,
   initial = null,
   onJoinPaid,
+  onJoinWaitlist,
   onDone,
   onRefresh,
 }: PickSpotSheetProps) {
@@ -70,6 +78,7 @@ export function PickSpotSheet({
   const [pick, setPick] = useState<PickSpot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [waitlistRecovery, setWaitlistRecovery] = useState<string | null>(null);
   // Set once a paid join has succeeded, so a retry only claims and never joins twice.
   const [joinedPaid, setJoinedPaid] = useState(false);
   const { t } = useI18n();
@@ -80,6 +89,7 @@ export function PickSpotSheet({
     setActiveTeam(initial?.teamIndex ?? leastFilledTeam(view));
     setPick(initial ?? null);
     setError(null);
+    setWaitlistRecovery(null);
     setJoinedPaid(false);
     // The view is read when the sheet opens; later refreshes must not reset a pick in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,6 +112,12 @@ export function PickSpotSheet({
       // Loaded on demand, like the other server-function calls on this page.
       const { claimLineupSpot, joinAndClaimLineupSpot } =
         await import("@/lib/lineup/lineup.functions");
+      if (mode === "join" && !joinedPaid && isSessionFull) {
+        setPick(null);
+        setWaitlistRecovery("This session is full. You can join the waitlist without choosing a lineup spot.");
+        onRefresh();
+        return;
+      }
       const claimOnly = mode === "claim" || joinedPaid;
       if (claimOnly) {
         const r = await claimLineupSpot({ data: input });
@@ -115,6 +131,10 @@ export function PickSpotSheet({
       }
       // Paid: the existing payment flow owns the join. The claim comes only after it succeeds.
       const joined = await onJoinPaid();
+      if (joined === "waitlist") {
+        onOpenChange(false);
+        return;
+      }
       if (!joined) {
         setError(t("sessions.lineup.spot.joinFailed"));
         return;
@@ -130,12 +150,29 @@ export function PickSpotSheet({
   }
 
   function handleOutcome(
-    outcome: { ok: true } | { ok: false; code?: string; message?: string },
+    outcome: { ok: true; status?: string } | { ok: false; code?: string; message?: string },
     free: boolean,
   ) {
     if (outcome.ok) {
+      if (mode === "join" && outcome.status === "waitlist") {
+        setPick(null);
+        setWaitlistRecovery(
+          "The session filled while you were choosing. Your spot was not held. You can join the waitlist now.",
+        );
+        onRefresh();
+        return;
+      }
       if (!pick) return;
       onDone({ ...pick, mode: mode === "claim" || joinedPaid ? "claim" : "join", free });
+      return;
+    }
+    if (mode === "join" && free && outcome.code === "NO_FREE_SPOT") {
+      setError(null);
+      setPick(null);
+      setWaitlistRecovery(
+        "The session filled while you were choosing. Your spot was not held. You can join the waitlist now.",
+      );
+      onRefresh();
       return;
     }
     // A join refusal (missing phone number, player category, closed or locked
@@ -159,6 +196,23 @@ export function PickSpotSheet({
     ? t("sessions.lineup.spot.selected", { team: teamName(pick.teamIndex), slot: pick.slot })
     : t("sessions.lineup.spot.pickFirst");
 
+  async function continueToJoin() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    onOpenChange(false);
+    try {
+      await onJoinWaitlist();
+    } catch {
+      setWaitlistRecovery(
+        "Could not confirm whether you joined the waitlist. Check the session status before retrying.",
+      );
+      onOpenChange(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <PremiumSheet
       open={open}
@@ -168,60 +222,91 @@ export function PickSpotSheet({
       tone="emerald"
     >
       <div className="space-y-4">
-        <LineupTeamTabs
-          teams={view.teams}
-          active={activeTeam}
-          onChange={(teamIndex) => {
-            setActiveTeam(teamIndex);
-            if (pick && pick.teamIndex !== teamIndex) setPick(null);
-          }}
-        />
+        {mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery) ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm leading-relaxed text-gold">
+              {waitlistRecovery ??
+                "This session is full. You can join the waitlist without choosing a lineup spot."}
+            </p>
+            <div className="grid gap-2">
+              <PremiumButton
+                variant="primary"
+                size="lg"
+                loading={busy}
+                disabled={busy}
+                onClick={() => void continueToJoin()}
+                className="w-full uppercase tracking-[0.22em]"
+              >
+                {busy ? "Joining…" : "Join waitlist"}
+              </PremiumButton>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onOpenChange(false)}
+                className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl disabled:opacity-50"
+              >
+                {t("sessions.lineup.spot.close")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <LineupTeamTabs
+              teams={view.teams}
+              active={activeTeam}
+              onChange={(teamIndex) => {
+                setActiveTeam(teamIndex);
+                if (pick && pick.teamIndex !== teamIndex) setPick(null);
+              }}
+            />
 
-        <LineupPitch
-          view={view}
-          teamIndex={activeTeam}
-          mode="pick"
-          canPick
-          sport={view.sport}
-          format={view.format}
-          onPick={(teamIndex, slot) => {
-            setPick({ teamIndex, slot });
-            setError(null);
-          }}
-        />
+            <LineupPitch
+              view={view}
+              teamIndex={activeTeam}
+              mode="pick"
+              canPick
+              sport={view.sport}
+              format={view.format}
+              onPick={(teamIndex, slot) => {
+                setPick({ teamIndex, slot });
+                setError(null);
+              }}
+            />
 
-        <div aria-live="polite" className="space-y-1">
-          <p className="font-display text-base text-pearl">
-            {pick ? t("sessions.lineup.spot.takeQuestion", { slot: pick.slot }) : selectedLabel}
-          </p>
-          {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
-        </div>
+            <div aria-live="polite" className="space-y-1">
+              <p className="font-display text-base text-pearl">
+                {pick ? t("sessions.lineup.spot.takeQuestion", { slot: pick.slot }) : selectedLabel}
+              </p>
+              {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
+            </div>
 
-        {error && (
-          <p role="alert" className="text-sm text-gold">
-            {error}
-          </p>
+            {error && (
+              <p role="alert" className="text-sm text-gold">
+                {error}
+              </p>
+            )}
+
+            <div className="grid gap-2">
+              <PremiumButton
+                variant="primary"
+                size="lg"
+                loading={busy}
+                disabled={!pick || busy}
+                onClick={() => void confirm()}
+                className="w-full uppercase tracking-[0.22em]"
+              >
+                {busy ? t("sessions.lineup.spot.confirming") : t("sessions.lineup.spot.confirm")}
+              </PremiumButton>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
+              >
+                {t("sessions.lineup.spot.close")}
+              </button>
+            </div>
+          </>
         )}
-
-        <div className="grid gap-2">
-          <PremiumButton
-            variant="primary"
-            size="lg"
-            loading={busy}
-            disabled={!pick || busy}
-            onClick={() => void confirm()}
-            className="w-full uppercase tracking-[0.22em]"
-          >
-            {busy ? t("sessions.lineup.spot.confirming") : t("sessions.lineup.spot.confirm")}
-          </PremiumButton>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
-          >
-            {t("sessions.lineup.spot.close")}
-          </button>
-        </div>
       </div>
     </PremiumSheet>
   );
