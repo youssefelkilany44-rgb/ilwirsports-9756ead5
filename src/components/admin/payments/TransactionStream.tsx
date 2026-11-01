@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { orderPaymentMode } from "@/lib/payment-mode";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,6 +37,7 @@ export interface TransactionRow {
     status: string;
     member_tier_snapshot: string | null;
     shipping_name: string | null;
+    payment_mode?: string | null;
   } | null;
 }
 
@@ -52,7 +54,7 @@ function formatMoney(cents: number, currency = "MYR"): string {
   return `${currency} ${amount}`;
 }
 
-function resolveRowMode(row: TransactionRow, activeMode?: "sandbox" | "live"): {
+function resolveRowMode(row: TransactionRow): {
   label: string;
   className: string;
 } {
@@ -62,21 +64,28 @@ function resolveRowMode(row: TransactionRow, activeMode?: "sandbox" | "live"): {
       className: "border-border/60 bg-surface-2 text-muted-foreground",
     };
   }
-  const ref = (row.provider_ref ?? "").toLowerCase();
-  const isSandboxHint = ref.includes("sandbox") || ref.includes("test");
-  const mode = isSandboxHint ? "sandbox" : (activeMode ?? "sandbox");
-  return mode === "live"
-    ? {
-        label: "LIVE",
-        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-      }
-    : {
-        label: "SANDBOX",
-        className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-      };
+  const mode = orderPaymentMode(row.orders);
+  if (mode === "live") {
+    return {
+      label: "LIVE",
+      className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+    };
+  }
+  if (mode === "sandbox") {
+    return {
+      label: "SANDBOX",
+      className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+    };
+  }
+  return {
+    label: "UNKNOWN",
+    className: "border-border/60 bg-surface-2 text-muted-foreground",
+  };
 }
 
 export function TransactionStream({ activeMode }: TransactionStreamProps) {
+  // Keep compatibility with existing callers; historical labels come from stored order data.
+  void activeMode;
   const qc = useQueryClient();
   const [limit, setLimit] = useState<number>(PAGE_SIZE);
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>("all");
@@ -91,7 +100,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
       let q = supabase
         .from("payments")
         .select(
-          "id, created_at, amount_cents, currency, provider, provider_ref, order_id, session_id, status, receipt_confidence, receipt_status, receipt_ocr, user_id, orders:order_id(id, status, member_tier_snapshot, shipping_name)",
+          "id, created_at, amount_cents, currency, provider, provider_ref, order_id, session_id, status, receipt_confidence, receipt_status, receipt_ocr, user_id, orders:order_id(id, status, member_tier_snapshot, shipping_name, payment_mode)",
           { count: "exact" },
         )
         .order("created_at", { ascending: false })
@@ -301,7 +310,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
                       : orderIdShort
                         ? `Order #${orderIdShort}`
                         : "Direct";
-                    const modeMeta = resolveRowMode(row, activeMode);
+                    const modeMeta = resolveRowMode(row);
 
                     return (
                       <tr
@@ -372,7 +381,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
                   : orderIdShort
                     ? `Order #${orderIdShort}`
                     : "Direct";
-                const modeMeta = resolveRowMode(row, activeMode);
+                const modeMeta = resolveRowMode(row);
 
                 return (
                   <div
@@ -477,7 +486,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
                 <div>
                   <span className="text-[10px] text-muted-foreground">Provider / Mode:</span>
                   <p className="font-semibold uppercase text-foreground">
-                    {selectedTx.provider} &middot; {resolveRowMode(selectedTx, activeMode).label}
+                    {selectedTx.provider} &middot; {resolveRowMode(selectedTx).label}
                   </p>
                 </div>
                 <div>
