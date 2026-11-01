@@ -17,6 +17,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertStaff, STORE_WRITE_ROLES } from "@/lib/staff-guard.server";
 import {
   buildParcelExport,
@@ -59,6 +60,12 @@ function isMissingColumnError(error: { code?: string; message?: string } | null 
   );
 }
 
+/** Only an absent override relation permits using the product's own parcel data. */
+function isMissingParcelRelation(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "42P01" || code === "PGRST205";
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   let out = "";
@@ -82,18 +89,23 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { userId } = context as { userId: string };
     await assertStaff(userId, STORE_WRITE_ROLES);
 
     const selectedIds = data.product_ids ?? [];
     const scopeToSelection = selectedIds.length > 0;
 
-    /** Same eligibility for both scopes: published, active, not archived. */
+    // The service client bypasses RLS. Repeat the public catalogue visibility
+    // conditions explicitly, and never use it before the staff check above.
+    const now = new Date().toISOString();
     const applyScope = (query: any) => {
       let scoped = query
         .eq("status", "published")
         .eq("is_active", true)
-        .is("archived_at", null);
+        .is("archived_at", null)
+        .is("draft_of", null)
+        .or(`publish_at.is.null,publish_at.lte.${now}`)
+        .or("catalog_visible.eq.true,product_kind.eq.power_up");
       if (scopeToSelection) scoped = scoped.in("id", selectedIds);
       return scoped;
     };
@@ -102,7 +114,7 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
     let rows: any[] | null = null;
     let parcelColumns = true;
     const full = await applyScope(
-      supabase
+      supabaseAdmin
         .from("products")
         .select(`${PRODUCT_COLUMNS}, ${PRODUCT_PARCEL_COLUMNS}, ${VARIANT_PARCEL_COLUMNS}`),
     ).order("title");
@@ -110,7 +122,7 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       rows = full.data ?? [];
     } else if (isMissingColumnError(full.error)) {
       const basic = await applyScope(
-        supabase.from("products").select(`${PRODUCT_COLUMNS}, ${VARIANT_COLUMNS}`),
+        supabaseAdmin.from("products").select(`${PRODUCT_COLUMNS}, ${VARIANT_COLUMNS}`),
       ).order("title");
       if (basic.error) throw new Error(basic.error.message);
       rows = basic.data ?? [];
@@ -126,11 +138,18 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       .filter((id: string | null): id is string => Boolean(id));
     if (fetchedProductIds.length > 0) {
       try {
-        const ppRes = await supabase
+        // The optional relation is absent from the generated database types.
+        const ppRes = await (supabaseAdmin as any)
           .from("product_parcels")
           .select("product_id, variant_id, weight_g, length_cm, width_cm, height_cm")
           .in("product_id", fetchedProductIds);
-        if (!ppRes?.error && Array.isArray(ppRes?.data)) {
+        if (ppRes.error && !isMissingParcelRelation(ppRes.error)) {
+          throw new Error("Parcel overrides could not be loaded — retry the export.");
+        }
+        if (!ppRes.error && !Array.isArray(ppRes.data)) {
+          throw new Error("Parcel overrides could not be loaded — retry the export.");
+        }
+        if (!ppRes.error && Array.isArray(ppRes.data)) {
           for (const pp of ppRes.data) {
             const key = pp.variant_id ? `v:${pp.variant_id}` : `p:${pp.product_id}`;
             if (pp.weight_g && pp.length_cm && pp.width_cm && pp.height_cm) {
@@ -143,8 +162,10 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
             }
           }
         }
-      } catch {
-        // 42P01 / PGRST205: table not created yet, degrade gracefully to columns/metadata
+      } catch (error) {
+        if (!isMissingParcelRelation(error)) {
+          throw new Error("Parcel overrides could not be loaded — retry the export.");
+        }
       }
     }
 
