@@ -42,26 +42,50 @@ export const setRsvp = createServerFn({ method: "POST" })
     }
 
     const prevStatus = (row.rsvp_status as string) ?? "pending";
+    const rsvpAt = new Date().toISOString();
     const patch: Record<string, unknown> = {
       rsvp_status: data.status,
       rsvp_eta_min: data.status === "late" ? (data.eta_min ?? null) : null,
-      rsvp_at: new Date().toISOString(),
-      ...(data.status === "out" ? { status: "left" } : {}),
+      rsvp_at: rsvpAt,
     };
 
-    const { data: updated, error: updErr } = await admin
-      .from("session_participants")
-      .update(patch)
-      .eq("session_id", data.session_id)
-      .eq("user_id", userId)
-      .eq("status", row.status)
-      .select("id")
-      .maybeSingle();
-    if (updErr) {
-      if (updErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
-      throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
+    let promotedUserId: string | null = null;
+    if (data.status === "out") {
+      const { data: releaseResult, error: releaseErr } = await admin.rpc(
+        "release_session_participant_and_promote_waitlist",
+        {
+          p_session_id: data.session_id,
+          p_user_id: userId,
+          p_rsvp_at: rsvpAt,
+          p_actor_id: userId,
+          p_action: "self_rsvp_out",
+        },
+      );
+      if (releaseErr) {
+        if (releaseErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
+        if (releaseErr.code === "42501" && releaseErr.message?.includes("PARTICIPANT_MODERATED")) {
+          return { ok: false, error: "MODERATED" as const };
+        }
+        throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
+      }
+      const result = releaseResult as { updated?: boolean; promoted_user_id?: unknown } | null;
+      if (!result?.updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
+      promotedUserId = typeof result.promoted_user_id === "string" ? result.promoted_user_id : null;
+    } else {
+      const { data: updated, error: updErr } = await admin
+        .from("session_participants")
+        .update(patch)
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .eq("status", row.status)
+        .select("id")
+        .maybeSingle();
+      if (updErr) {
+        if (updErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
+        throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
+      }
+      if (!updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
     }
-    if (!updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
 
     try {
       const newLabel =
@@ -79,44 +103,26 @@ export const setRsvp = createServerFn({ method: "POST" })
       /* best-effort audit; never block the RSVP */
     }
 
-    let promotedUserId: string | null = null;
-    if (data.status === "out") {
+    if (data.status === "out" && promotedUserId) {
       const { data: sess } = await admin
         .from("sessions")
         .select("title")
         .eq("id", data.session_id)
         .maybeSingle();
 
-      // SB-14 (022 T296 = 007 T039): promote through the atomic RPC
-      // (migration 20260823190500). It row-locks the session and recounts
-      // under the lock, so concurrent Out events can never fill one seat twice.
-      // Replaces the legacy JS count-then-update, which raced.
-      const { data: promotedId, error: promoErr } = await admin.rpc(
-        "promote_next_waitlist_player",
-        { p_session_id: data.session_id },
-      );
-      if (promoErr) {
-        // Graceful fallback for preview envs without the migration yet.
-        const code = (promoErr as { code?: string }).code ?? "";
-        if (!["PGRST202", "42883", "42704"].includes(code)) {
-          console.warn("[setRsvp] waitlist promotion failed:", promoErr.message);
-        }
-      } else if (typeof promotedId === "string") {
-        promotedUserId = promotedId;
-        try {
-          await admin.rpc("enqueue_notification", {
-            _user_id: promotedId,
-            _category: "session_reminder",
-            _type: "waitlist_promoted",
-            _title: `A spot opened in ${sess?.title ?? "your session"} — you're in!`,
-            _body: "Tap to confirm you're coming.",
-            _link: `/sessions/${data.session_id}`,
-            _dedup_key: `waitlist-promote:${data.session_id}:${promotedId}`,
-            _priority: 8,
-          });
-        } catch {
-          /* best-effort */
-        }
+      try {
+        await admin.rpc("enqueue_notification", {
+          _user_id: promotedUserId,
+          _category: "session_reminder",
+          _type: "waitlist_promoted",
+          _title: `A spot opened in ${sess?.title ?? "your session"} — you're in!`,
+          _body: "Tap to confirm you're coming.",
+          _link: `/sessions/${data.session_id}`,
+          _dedup_key: `waitlist-promote:${data.session_id}:${promotedUserId}`,
+          _priority: 8,
+        });
+      } catch {
+        /* best-effort */
       }
     }
 

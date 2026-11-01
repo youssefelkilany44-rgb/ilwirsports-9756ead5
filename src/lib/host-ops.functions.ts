@@ -878,12 +878,39 @@ export const removeParticipant = createServerFn({ method: "POST" })
     if ((p.status as string) === "kicked") {
       return { ok: true, alreadyRemoved: true, promoted: null };
     }
-    const prev = p.status;
-    const { error: uErr } = await supabase
-      .from("session_participants")
-      .update({ status: "kicked" })
-      .eq("id", p.id);
-    if (uErr) throw new Error(uErr.message);
+    if ((p.status as string) === "attended") {
+      throw new Error("This player has already checked in and cannot be removed.");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: transitionData, error: transitionErr } = await (supabaseAdmin as any).rpc(
+      "release_session_participant_and_promote_waitlist",
+      {
+        p_session_id: data.session_id,
+        p_user_id: p.user_id,
+        p_rsvp_at: new Date().toISOString(),
+        p_actor_id: userId,
+        p_action: "host_kick",
+      },
+    );
+    if (transitionErr) {
+      if (transitionErr.code === "55P03") {
+        throw new Error("[session_busy_retry] This session is being updated — retry the removal.");
+      }
+      throw new Error("Could not remove the player. Retry the action.");
+    }
+    const transition = transitionData as {
+      updated?: boolean;
+      status?: string | null;
+      previous_status?: string | null;
+      promoted_user_id?: unknown;
+    } | null;
+    if (!transition?.updated) {
+      if (transition?.status === "kicked" || transition?.status === "left") {
+        return { ok: true, alreadyRemoved: true, promoted: null };
+      }
+      throw new Error("The player's seat changed. Refresh the roster and retry.");
+    }
+    const prev = transition.previous_status ?? p.status;
     await supabase.from("attendance_audit_log").insert({
       session_id: data.session_id,
       participant_id: p.id,
@@ -896,48 +923,38 @@ export const removeParticipant = createServerFn({ method: "POST" })
     });
     // Auto-promote oldest waitlist.
     let promoted: { id: string; user_id: string } | null = null;
-    if (prev === "joined" || prev === "attended") {
-      // Promote through the same atomic RPC leaveSession uses (migration
-      // 20260823190500). It serializes on the session row, so two hosts
-      // kicking at once can't both fill the one freed seat.
-      const { data: promotedId, error: promoErr } = await supabase.rpc(
-        "promote_next_waitlist_player" as never,
-        { p_session_id: data.session_id } as never,
-      );
-      if (promoErr) {
-        console.warn("[removeParticipant] waitlist promotion failed:", promoErr.message);
-      } else if (typeof promotedId === "string") {
-        const { data: w } = await supabase
-          .from("session_participants")
-          .select("id, user_id")
-          .eq("session_id", data.session_id)
-          .eq("user_id", promotedId)
-          .maybeSingle();
-        if (w) {
-          promoted = { id: w.id, user_id: w.user_id };
-          await supabase.from("attendance_audit_log").insert({
-            session_id: data.session_id,
-            participant_id: w.id,
-            actor_id: userId,
-            action: "waitlist_promote",
-            previous_status: "waitlist",
-            new_status: "joined",
-            note: "Auto-promoted after removal",
-            source: "host_action",
-          });
-          // Notify the promoted player. Bell rows for another user go through the
-          // service-role create_notification RPC; the previous direct insert was
-          // refused by RLS and its `data` column does not exist.
-          const { createBellNotification } = await import("@/lib/bell-notification.server");
-          await createBellNotification({
-            userId: w.user_id as string,
-            type: "session_waitlist_promoted",
-            title: "You're in!",
-            body: "A spot opened up — you've been promoted from the waitlist.",
-            link: `/sessions/${data.session_id}`,
-            logTag: "removeParticipant.waitlistPromoted",
-          });
-        }
+    const promotedId = transition.promoted_user_id;
+    if (typeof promotedId === "string") {
+      const { data: w } = await supabase
+        .from("session_participants")
+        .select("id, user_id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", promotedId)
+        .maybeSingle();
+      if (w) {
+        promoted = { id: w.id, user_id: w.user_id };
+        await supabase.from("attendance_audit_log").insert({
+          session_id: data.session_id,
+          participant_id: w.id,
+          actor_id: userId,
+          action: "waitlist_promote",
+          previous_status: "waitlist",
+          new_status: "joined",
+          note: "Auto-promoted after removal",
+          source: "host_action",
+        });
+        // Notify the promoted player. Bell rows for another user go through the
+        // service-role create_notification RPC; the previous direct insert was
+        // refused by RLS and its `data` column does not exist.
+        const { createBellNotification } = await import("@/lib/bell-notification.server");
+        await createBellNotification({
+          userId: w.user_id as string,
+          type: "session_waitlist_promoted",
+          title: "You're in!",
+          body: "A spot opened up — you've been promoted from the waitlist.",
+          link: `/sessions/${data.session_id}`,
+          logTag: "removeParticipant.waitlistPromoted",
+        });
       }
     }
     return { ok: true, promoted };

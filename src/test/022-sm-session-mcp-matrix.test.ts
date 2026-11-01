@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   createSessionCore: vi.fn(),
   client: {} as Record<string, any>,
   tables: {} as Record<string, any[]>,
+  updates: [] as Array<{ table: string; values: Record<string, unknown> }>,
+  rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
   authorization: "",
   notifications: [] as Array<Record<string, any>>,
   emails: [] as Array<Record<string, any>>,
@@ -173,6 +175,7 @@ function statefulClient() {
           return { data: inserted, error: null, count: inserted.length };
         }
         if (operation === "update") {
+          h.updates.push({ table, values: payload });
           for (const row of matched) Object.assign(row, payload);
           return { data: matched, error: null, count: matched.length };
         }
@@ -188,11 +191,29 @@ function statefulClient() {
     },
     auth: { getUser: async () => ({ data: { user: { id: HOST } }, error: null }) },
     rpc: async (name: string, args: Record<string, any>) => {
+      h.rpcCalls.push({ name, args });
       if (name === "join_session") {
         const existing = (h.tables.session_participants ?? []).find((row) => row.session_id === args._session_id && row.user_id === HOST);
         if (existing) return { data: existing.status, error: null };
         h.tables.session_participants.push({ id: "host-seat", session_id: args._session_id, user_id: HOST, status: "joined" });
         return { data: "joined", error: null };
+      }
+      if (name === "set_session_include_host") {
+        h.tables.sessions[0].include_host = args.p_include_host;
+        return { data: [{ changed: true, seated: true }], error: null };
+      }
+      if (name === "release_session_participant_and_promote_waitlist") {
+        const participant = (h.tables.session_participants ?? []).find(
+          (row) => row.session_id === args.p_session_id && row.user_id === args.p_user_id,
+        );
+        if (!participant || participant.status !== "joined") {
+          return { data: { updated: false, status: participant?.status ?? null, promoted_user_id: null }, error: null };
+        }
+        participant.status = "kicked";
+        return {
+          data: { updated: true, previous_status: "joined", status: "kicked", promoted_user_id: null },
+          error: null,
+        };
       }
       if (name === "get_session_occupancy") {
         return {
@@ -293,6 +314,8 @@ beforeEach(() => {
     session_slug_aliases: [],
   };
   h.client = statefulClient();
+  h.updates = [];
+  h.rpcCalls = [];
   h.authorization = "Bearer qa-session-projection";
   h.notifications = [];
   h.emails = [];
@@ -600,6 +623,9 @@ describe("022 T162 session MCP contract matrix", () => {
     expect((seated as any).structuredContent.status).toBe("joined");
     expect(h.tables.session_participants).toContainEqual(expect.objectContaining({ user_id: HOST, status: "joined" }));
     expect(h.tables.sessions[0].include_host).toBe(true);
+    expect(h.rpcCalls.map((call) => call.name)).toEqual(["join_session", "set_session_include_host"]);
+    expect(h.rpcCalls[1].args).toMatchObject({ p_session_id: SESSION, p_include_host: true, p_actor_id: HOST });
+    expect(h.updates.some((write) => write.table === "sessions" && "include_host" in write.values)).toBe(false);
 
     const publicLink = await getShareLinks.handler({ session_id: SESSION } as never, ctx);
     expect((publicLink as any).structuredContent.join_url).toBe("https://ilwirsports.app/join/friday-futsal-qa");

@@ -16062,6 +16062,16 @@ export type Database = {
       release_discount_code: { Args: { _code_id: string }; Returns: undefined }
       release_expired_reservations: { Args: never; Returns: undefined }
       release_my_lineup_spot: { Args: { p_session_id: string }; Returns: Json }
+      release_session_participant_and_promote_waitlist: {
+        Args: {
+          p_action: string
+          p_actor_id: string | null
+          p_rsvp_at: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       remove_article_reaction: {
         Args: { _article_id: string }
         Returns: boolean

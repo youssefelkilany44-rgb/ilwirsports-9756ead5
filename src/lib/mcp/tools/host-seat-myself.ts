@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { errorResult, jsonResult, supabaseForUser } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "./_admin";
 import { classifyToolError } from "../_telemetry";
 
 function safeDatabaseError(operation: string, error: unknown) {
@@ -42,13 +42,20 @@ export default defineTool({
       .eq("user_id", userId)
       .maybeSingle();
     if (participantError) return safeDatabaseError("read your roster status", participantError);
+    const setHostFlag = async () => (supabaseServiceRole() as any).rpc("set_session_include_host", {
+      p_session_id: session_id,
+      p_include_host: true,
+      p_actor_id: userId,
+    });
     if (mine && ["joined", "attended"].includes(mine.status)) {
+      const { error: seatError } = await setHostFlag();
+      if (seatError) return safeDatabaseError("update the host roster flag", seatError);
       return jsonResult({ ok: true, already_on_roster: true, status: mine.status }, "host_seat");
     }
     const { data: status, error } = await sb.rpc("join_session", { _session_id: session_id });
     if (error) return safeDatabaseError("add you to the roster", error);
-    const { error: updateError } = await sb.from("sessions").update({ include_host: true }).eq("id", session_id).eq("host_id", userId);
-    if (updateError) return safeDatabaseError("update the host roster flag", updateError);
+    const { error: seatError } = await setHostFlag();
+    if (seatError) return safeDatabaseError("update the host roster flag", seatError);
     return jsonResult(
       {
         ok: true,

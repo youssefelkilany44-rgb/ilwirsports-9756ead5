@@ -424,27 +424,27 @@ async function releaseUnconfirmedSeats(sessionId: string, title: string, link: s
     .order("joined_at", { ascending: true, nullsFirst: false }).order("id", { ascending: true })
     .limit(userIds.length);
   if (error) return 1;
-  const waiters = (data ?? []) as Array<{ user_id: string }>;
+  const releaseLimit = (data ?? []).length;
   let failures = 0;
-  let wIdx = 0;
-  for (const uid of userIds) {
-    if (wIdx >= waiters.length) break;
-    const { data: released, error: releaseError } = await supabaseAdmin.from("session_participants")
-      .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "left" } as any)
-      .eq("session_id", sessionId).eq("user_id", uid).eq("status", "joined")
-      .select("id").maybeSingle();
+  for (const uid of userIds.slice(0, releaseLimit)) {
+    const { data: releaseData, error: releaseError } = await supabaseAdmin.rpc(
+      "release_session_participant_and_promote_waitlist",
+      {
+        p_session_id: sessionId,
+        p_user_id: uid,
+        p_rsvp_at: new Date().toISOString(),
+        p_actor_id: null,
+        p_action: "system_rsvp_out",
+      },
+    );
     if (releaseError) { failures += 1; continue; }
-    if (!released) continue;
-    const candidate = waiters[wIdx++];
-    const { data: promoted, error: readError } = await supabaseAdmin.from("session_participants")
-      .select("user_id,status").eq("session_id", sessionId).eq("user_id", candidate.user_id).maybeSingle();
-    if (readError) { failures += 1; continue; }
-    if (promoted?.status !== "joined") continue;
+    const result = releaseData as { updated?: boolean; promoted_user_id?: unknown } | null;
+    if (!result?.updated || typeof result.promoted_user_id !== "string") continue;
     try {
       await enqueueNotification({
-        userId: candidate.user_id, category: "session_reminder", type: "waitlist_promoted",
+        userId: result.promoted_user_id, category: "session_reminder", type: "waitlist_promoted",
         title: `A spot opened in ${title} — you're in!`, body: "Tap to confirm you're coming.",
-        link, dedupKey: `waitlist-promote:${sessionId}:${candidate.user_id}`, priority: 8,
+        link, dedupKey: `waitlist-promote:${sessionId}:${result.promoted_user_id}`, priority: 8,
       });
     } catch { /* best-effort */ }
   }

@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 /**
  * Lane C (+ integration hardening): reusable signed-action primitive
  * (server-minted expiring one-time token). No DB, no deploy: the admin
- * client is an in-memory fake injected through `SignedActionDb` + an atomic
- * `promote_next_waitlist_player` RPC seam. The waitlist-promotion
+ * client is an in-memory fake injected through `SignedActionDb` + the atomic
+ * release-and-promotion transition. The waitlist-promotion
  * notification is mocked — the unit under test is verify → claim → mutate →
  * audit. The public route pins: GET renders a confirm page and never
  * consumes; only POST consumes.
@@ -38,9 +38,11 @@ function makeFakeAdmin(seed: {
   waitlist?: Row[];
   missingTables?: string[];
   missingRpcs?: string[];
+  moderateAtRelease?: boolean;
 }) {
-  const rpcCalls: string[] = [];
+  const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const missingRpcs = new Set(seed.missingRpcs ?? []);
+  const moderateAtRelease = seed.moderateAtRelease ?? false;
   const state = {
     sessions: new Map<string, Row>(seed.session ? [[seed.session.id as string, { ...seed.session }]] : []),
     participants: new Map<string, Row>(),
@@ -211,25 +213,48 @@ function makeFakeAdmin(seed: {
     return chain;
   };
 
-  // Atomic waitlist-promotion RPC seam: mirrors
-  // promote_next_waitlist_player(p_session_id) — recounts joined under a
-  // lock, promotes the earliest waitlister only when a seat is free.
-  const rpc = async (fn: string, args: { p_session_id: string }) => {
-    if (fn !== "promote_next_waitlist_player" || missingRpcs.has(fn)) {
+  // Mirrors the service-only DB transition: release this participant and
+  // promote at most one earliest waiter, returning that exact user id.
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
+    rpcCalls.push({ fn, args });
+    if (fn !== "release_session_participant_and_promote_waitlist" || missingRpcs.has(fn)) {
       return { data: null, error: { message: `function ${fn} does not exist`, code: "42883" } };
     }
-    rpcCalls.push(args.p_session_id);
-    const joined = [...state.participants.values()].filter(
-      (r) => r.session_id === args.p_session_id && r.status === "joined",
+    if (moderateAtRelease) {
+      return { data: null, error: { message: "PARTICIPANT_MODERATED", code: "42501" } };
+    }
+    const sessionId = String(args.p_session_id);
+    const userId = String(args.p_user_id);
+    const participant = state.participants.get(`${sessionId}:${userId}`);
+    if (!participant || (participant.status !== "joined" && participant.status !== "attended")) {
+      return { data: { updated: false, status: participant?.status ?? null, promoted_user_id: null }, error: null };
+    }
+    const previousStatus = String(participant.status);
+    const releasesSeat = previousStatus === "joined";
+    Object.assign(participant, {
+      status: releasesSeat ? "left" : "attended",
+      rsvp_status: "out",
+      rsvp_eta_min: null,
+      rsvp_at: args.p_rsvp_at,
+    });
+    if (!releasesSeat) {
+      return { data: { updated: true, previous_status: previousStatus, status: "attended", promoted_user_id: null }, error: null };
+    }
+    const active = [...state.participants.values()].filter(
+      (r) => r.session_id === sessionId && (r.status === "joined" || r.status === "attended"),
     ).length;
-    const cap = Number(state.sessions.get(args.p_session_id)?.capacity ?? 0);
-    if (joined >= cap) return { data: null, error: null };
+    const cap = Number(state.sessions.get(sessionId)?.capacity ?? 0);
+    if (active >= cap) {
+      return { data: { updated: true, previous_status: previousStatus, status: "left", promoted_user_id: null }, error: null };
+    }
     const next = [...state.participants.values()]
-      .filter((r) => r.session_id === args.p_session_id && r.status === "waitlist")
+      .filter((r) => r.session_id === sessionId && r.status === "waitlist")
       .sort((a, b) => String(a.joined_at ?? "").localeCompare(String(b.joined_at ?? "")))[0];
-    if (!next) return { data: null, error: null };
+    if (!next) {
+      return { data: { updated: true, previous_status: previousStatus, status: "left", promoted_user_id: null }, error: null };
+    }
     next.status = "joined";
-    return { data: next.user_id, error: null };
+    return { data: { updated: true, previous_status: previousStatus, status: "left", promoted_user_id: next.user_id }, error: null };
   };
 
   return { admin: { from, rpc } as never, state, rpcCalls };
@@ -345,24 +370,65 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res).toEqual({ ok: true, action: "release_spot", userId: UID, sessionId: SID, deduped: false });
     expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "left", rsvp_status: "out" });
-    expect(rpcCalls).toEqual([SID]); // the atomic RPC, not a select+update race
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0]).toMatchObject({
+      fn: "release_session_participant_and_promote_waitlist",
+      args: {
+        p_session_id: SID,
+        p_user_id: UID,
+        p_actor_id: UID,
+        p_action: "self_rsvp_out",
+      },
+    });
     expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("joined");
     expect(state.changeLog.some((r) => r.new_value === "out")).toBe(true);
   });
 
-  it("still releases when the promotion RPC is absent (leave lands, no promotion)", async () => {
+  it("fails closed when the atomic transition is absent", async () => {
     const { admin, state, rpcCalls } = makeFakeAdmin({
       session: schedSession(),
       participant: { ...joinedPending(), rsvp_status: "in" },
       waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
-      missingRpcs: ["promote_next_waitlist_player"],
+      missingRpcs: ["release_session_participant_and_promote_waitlist"],
+    });
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" }))!;
+    const res = await consumeSignedAction(minted.token, { admin });
+    expect(res).toMatchObject({ ok: false, error: "DB_ERROR" });
+    expect(rpcCalls).toHaveLength(1);
+    expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "joined", rsvp_status: "in" });
+    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("waitlist");
+  });
+
+  it("preserves the database moderated denial when authorization changes before release", async () => {
+    const { admin, state } = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), rsvp_status: "in" },
+      waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
+      moderateAtRelease: true,
+    });
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" }))!;
+    const res = await consumeSignedAction(minted.token, { admin });
+
+    expect(res).toMatchObject({ ok: false, error: "MODERATED" });
+    expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "joined", rsvp_status: "in" });
+    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("waitlist");
+  });
+
+  it("promotes exactly one waiter when more than one seat is free", async () => {
+    const { admin, state, rpcCalls } = makeFakeAdmin({
+      session: { ...schedSession(), capacity: 3 },
+      participant: { ...joinedPending(), rsvp_status: "in" },
+      waitlist: [
+        { session_id: SID, user_id: WID, status: "waitlist", joined_at: "2026-01-01T00:00:00Z" },
+        { session_id: SID, user_id: "44444444-4444-4444-8444-444444444444", status: "waitlist", joined_at: "2026-01-02T00:00:00Z" },
+      ],
     });
     const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" }))!;
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res.ok).toBe(true);
-    expect(rpcCalls).toEqual([]);
-    expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "left", rsvp_status: "out" });
-    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("waitlist");
+    expect(rpcCalls).toHaveLength(1);
+    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("joined");
+    expect(state.participants.get(`${SID}:44444444-4444-4444-8444-444444444444`)?.status).toBe("waitlist");
   });
 
   it("rejects expired tokens without touching the DB", async () => {

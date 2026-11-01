@@ -7,8 +7,10 @@ const waiter = "33333333-3333-4333-8333-333333333333";
 const alternate = "44444444-4444-4444-8444-444444444444";
 const h = vi.hoisted(() => ({
   offset: 45, leaveError: null as null | { code: string; message: string },
-  waiterStatus: "waitlist", participantStatus: "joined", alternatePromoted: false,
+  waiterStatus: "waitlist", participantStatus: "joined", participantRsvpStatus: "pending", alternatePromoted: false,
   updates: [] as Array<{ table: string; value: Record<string, unknown> }>,
+  rpcCalls: [] as string[],
+  rpcArgs: [] as Array<Record<string, unknown>>,
   notifications: [] as Array<Record<string, unknown>>,
 }));
 
@@ -35,6 +37,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
           if (filters.status === "joined" && h.participantStatus !== "joined") return { data: null, error: null };
           // Simulate the already-attached database promotion trigger.
           h.participantStatus = "left";
+          h.participantRsvpStatus = "out";
           if (!h.alternatePromoted) h.waiterStatus = "joined";
           return { data: { id: player }, error: null };
         }
@@ -46,6 +49,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
       if (table === "session_participants" && selection.includes("moderation_status")) return { data: [
         { user_id: player, status: "joined", moderation_status: "active", rsvp_status: h.offset ? "in" : "pending", reconfirmed_at: null, promoted_at: null },
       ], error: null };
+      if (table === "session_participants" && selection === "status,rsvp_status") return { data: { status: h.participantStatus, rsvp_status: h.participantRsvpStatus }, error: null };
       if (table === "session_participants" && selection.includes("joined_at")) return { data: [{ user_id: waiter, id: waiter, joined_at: "2026-01-01" }], error: null };
       if (table === "session_participants" && filters.user_id === waiter) return { data: { user_id: waiter, status: h.waiterStatus }, error: null };
       if (table === "session_participants" && selection === "user_id") return { data: { user_id: waiter }, error: null };
@@ -63,10 +67,24 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
     };
     return q;
   },
+  async rpc(name: string, args: Record<string, unknown>) {
+    h.rpcCalls.push(name);
+    h.rpcArgs.push(args);
+    if (name !== "release_session_participant_and_promote_waitlist") return { data: null, error: null };
+    if (h.leaveError) return { data: null, error: h.leaveError };
+    if (h.participantStatus !== "joined") {
+      return { data: { updated: false, promoted_user_id: null }, error: null };
+    }
+    h.participantStatus = "left";
+    const promotedUserId = h.alternatePromoted ? alternate : waiter;
+    if (!h.alternatePromoted) h.waiterStatus = "joined";
+    h.participantRsvpStatus = "out";
+    return { data: { updated: true, previous_status: "joined", status: "left", promoted_user_id: promotedUserId }, error: null };
+  },
 } }));
 
 const originalSecret = process.env.BLAND_WEBHOOK_SECRET;
-beforeEach(() => { h.offset = 45; h.leaveError = null; h.waiterStatus = "waitlist"; h.participantStatus = "joined"; h.alternatePromoted = false; h.updates = []; h.notifications = []; process.env.BLAND_WEBHOOK_SECRET = "test-secret"; });
+beforeEach(() => { h.offset = 45; h.leaveError = null; h.waiterStatus = "waitlist"; h.participantStatus = "joined"; h.participantRsvpStatus = "pending"; h.alternatePromoted = false; h.updates = []; h.rpcCalls = []; h.rpcArgs = []; h.notifications = []; process.env.BLAND_WEBHOOK_SECRET = "test-secret"; });
 afterAll(() => { if (originalSecret === undefined) delete process.env.BLAND_WEBHOOK_SECRET; else process.env.BLAND_WEBHOOK_SECRET = originalSecret; });
 
 async function cron() {
@@ -93,12 +111,14 @@ describe("automatic seat-release failure boundaries", () => {
     expect(h.notifications.filter((x) => x.type === "waitlist_promoted")).toHaveLength(0);
   });
 
-  it.each([45, 0])("cron %s-minute release leaves promotion to the database trigger", async (offset) => {
+  it.each([45, 0])("cron %s-minute release uses the atomic DB promotion result", async (offset) => {
     h.offset = offset;
     const res = await cron();
     expect(res.status).toBe(200);
     expect(h.waiterStatus).toBe("joined");
     expect(directPromotionAttempts()).toHaveLength(0);
+    expect(h.rpcCalls).toContain("release_session_participant_and_promote_waitlist");
+    expect(h.rpcArgs.some((args) => args.p_action === "system_rsvp_out" && args.p_actor_id === null)).toBe(true);
   });
 
   it.each(["55P03", "08006"])("webhook rejects failed leave %s without promoting", async (code) => {
@@ -108,13 +128,20 @@ describe("automatic seat-release failure boundaries", () => {
     expect(await res.json()).toMatchObject({ ok: false });
     expect(h.waiterStatus).toBe("waitlist");
     expect(directPromotionAttempts()).toHaveLength(0);
+    expect(h.rpcCalls).toContain("release_session_participant_and_promote_waitlist");
+    expect(h.rpcArgs.some((args) => args.p_action === "system_rsvp_out" && args.p_actor_id === null)).toBe(true);
   });
 
-  it("webhook leaves a successful promotion to the database trigger", async () => {
+  it("webhook uses one system transition and notifies only its returned waiter", async () => {
     const res = await webhook();
     expect(res.status).toBe(200);
     expect(h.waiterStatus).toBe("joined");
     expect(directPromotionAttempts()).toHaveLength(0);
+    expect(h.rpcCalls.filter((name) => name === "release_session_participant_and_promote_waitlist")).toHaveLength(1);
+    expect(h.rpcArgs.some((args) => args.p_action === "system_rsvp_out" && args.p_actor_id === null)).toBe(true);
+    expect(h.notifications.filter((x) => x.type === "waitlist_promoted")).toEqual([
+      expect.objectContaining({ userId: waiter, dedupKey: `waitlist-promote:${sid}:${waiter}` }),
+    ]);
   });
 
   it("reports an idempotent success for a replayed webhook without promoting twice", async () => {
