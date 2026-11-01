@@ -289,6 +289,58 @@ describe("RV4 — a guest review is a guest record: no attendance, no XP", () =>
 });
 
 describe("RV4 — an eligible invited guest claims their review exactly once", () => {
+  it("allows an already attended player to claim without changing attendance or granting XP", async () => {
+    await db.exec("RESET ROLE;");
+    await db.query(
+      `UPDATE public.session_participants SET status = 'attended', attended_at = '2026-01-01T00:00:00Z'
+        WHERE session_id = $1::uuid AND user_id = $2::uuid`,
+      [SESSION_PUBLIC, MEMBER],
+    );
+    const { id, emailHash, tokenHash } = await createGuestReview(SESSION_PUBLIC);
+
+    await claim(id, MEMBER, emailHash, tokenHash);
+
+    expect(await readReview(id)).toMatchObject({ reviewer_id: MEMBER, reviewer_kind: "member", status: "pending", verified_attendance: false });
+    expect(await countRows(
+      `SELECT count(*)::integer AS count FROM public.session_participants
+        WHERE session_id = $1::uuid AND user_id = $2::uuid AND status = 'attended'
+          AND attended_at = '2026-01-01T00:00:00Z'::timestamptz`,
+      [SESSION_PUBLIC, MEMBER],
+    )).toBe(1);
+    expect(await countRows(`SELECT count(*)::integer AS count FROM public.xp_events`)).toBe(0);
+
+    await db.exec("RESET ROLE;");
+    await db.query(`UPDATE public.session_reviews SET status = 'visible' WHERE id = $1::uuid`, [id]);
+    expect(await countRows(
+      `SELECT count(*)::integer AS count FROM public.xp_events WHERE reason = 'review_attendance'`,
+    )).toBe(0);
+  });
+
+  it("still refuses an attended player who presents the wrong claim token", async () => {
+    await db.exec("RESET ROLE;");
+    await db.query(
+      `UPDATE public.session_participants SET status = 'attended', attended_at = now()
+        WHERE session_id = $1::uuid AND user_id = $2::uuid`,
+      [SESSION_PUBLIC, MEMBER],
+    );
+    const { id, emailHash } = await createGuestReview(SESSION_PUBLIC);
+
+    await expect(claim(id, MEMBER, emailHash, sha256("a-different-browser-token"))).rejects.toThrow(/claim_refused/);
+    expect(await readReview(id)).toMatchObject({ reviewer_id: null, reviewer_kind: "guest" });
+  });
+
+  it("refuses an attended status without a recorded check-in timestamp", async () => {
+    await db.exec("RESET ROLE;");
+    await db.query(
+      `UPDATE public.session_participants SET status = 'attended', attended_at = NULL
+        WHERE session_id = $1::uuid AND user_id = $2::uuid`,
+      [SESSION_PUBLIC, MEMBER],
+    );
+    const { id, emailHash, tokenHash } = await createGuestReview(SESSION_PUBLIC);
+    await expect(claim(id, MEMBER, emailHash, tokenHash)).rejects.toThrow(/claim_refused/);
+    expect(await readReview(id)).toMatchObject({ reviewer_id: null, reviewer_kind: "guest" });
+  });
+
   it("converts the guest row into a member review for the verified joined account and clears guest identity", async () => {
     const { id, emailHash, tokenHash } = await createGuestReview(SESSION_PUBLIC);
 
