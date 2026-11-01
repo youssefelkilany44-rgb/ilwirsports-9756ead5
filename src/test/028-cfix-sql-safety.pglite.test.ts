@@ -37,7 +37,9 @@ async function seedOrder(opts: { user?: string | null; expiry?: string | null; s
 async function seedEntitlement(opts: { orderUser?: string | null; entUser?: string | null; expiry?: string | null; status?: string; guestOrigin?: boolean } = {}) {
   const guestOrigin = opts.guestOrigin ?? (opts.orderUser == null && opts.entUser == null);
   const order = await seedOrder({ user: opts.orderUser, expiry: opts.expiry, guestEmail: guestOrigin ? GUEST_EMAIL : null });
-  const ent = id(next++), item = id(next++);
+  const ent = id(next++), item = id(next++), variant = id(next++);
+  await db.query("INSERT INTO public.product_variants(id,product_id) VALUES ($1,$2)", [variant, PRODUCT]);
+  await db.query("INSERT INTO public.order_items(id,order_id,variant_id,quantity) VALUES ($1,$2,$3,1)", [item, order, variant]);
   await db.query(
     "INSERT INTO public.product_entitlements(id,product_id,order_id,order_item_id,user_id,status,email_hash) VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7::boolean THEN encode(sha256(convert_to(lower(btrim($8::text)),'UTF8')),'hex') ELSE NULL END)",
     [ent, PRODUCT, order, item, opts.entUser ?? null, opts.status ?? "active", guestOrigin, GUEST_EMAIL],
@@ -75,7 +77,7 @@ async function grantGuestEntitlement(linkBeforeGrant = false) {
 }
 
 async function reveal(ent: string, caller: string | null, token: string | null, role: "service_role" | "authenticated" | "anon" = "service_role") {
-  return (await asRole<{ result: { ok: boolean; code_error?: string; status?: string; license_code?: string | null } }>(
+  return (await asRole<{ result: { ok: boolean; code_error?: string; status?: string; license_code?: string | null; license_codes?: string[]; required_count?: number; allocated_count?: number } }>(
     role, "SELECT public.reveal_product_license_code($1::uuid,$2::uuid,$3::text) AS result", [ent, caller, token],
   )).rows[0].result;
 }
@@ -117,18 +119,23 @@ beforeAll(async () => {
     "CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);",
     "INSERT INTO vault.decrypted_secrets VALUES ('product_license_codes_key','synthetic-test-vault-key');",
     "CREATE FUNCTION vault.create_secret(text,text,text) RETURNS uuid LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unexpected_vault_creation'; END $$;",
-    "CREATE TYPE public.order_status AS ENUM ('pending','paid','cancelled');",
+    "CREATE TYPE public.order_status AS ENUM ('pending','paid','cancelled','refunded');",
     "CREATE TABLE public.orders(id uuid PRIMARY KEY,user_id uuid,status public.order_status NOT NULL,guest_token uuid,guest_expires_at timestamptz,guest_email text,updated_at timestamptz DEFAULT now());",
     "CREATE TABLE public.products(id uuid PRIMARY KEY,metadata jsonb,delivery_method text,product_kind text);",
     "CREATE TABLE public.product_variants(id uuid PRIMARY KEY,product_id uuid REFERENCES public.products(id));",
-    "CREATE TABLE public.order_items(id uuid PRIMARY KEY,order_id uuid REFERENCES public.orders(id),variant_id uuid REFERENCES public.product_variants(id));",
-    "CREATE TABLE public.product_entitlements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid REFERENCES public.products(id),order_id uuid REFERENCES public.orders(id),order_item_id uuid UNIQUE,user_id uuid,email_hash text,status text,downloads_used int DEFAULT 0);",
+    "CREATE TABLE public.order_items(id uuid PRIMARY KEY,order_id uuid REFERENCES public.orders(id),variant_id uuid REFERENCES public.product_variants(id),quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0));",
+    "CREATE TABLE public.product_entitlements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid REFERENCES public.products(id),order_id uuid REFERENCES public.orders(id),order_item_id uuid UNIQUE,user_id uuid,email_hash text,status text,revoked_reason text,downloads_used int DEFAULT 0);",
     "CREATE TABLE public.admin_audit_log(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid NOT NULL,action text,resource_type text,resource_id text,metadata jsonb);",
     "CREATE FUNCTION public.is_staff(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;",
   ].join("\n"));
   await db.exec(migration("20261101091000_order_production_lock.sql"));
-  await db.exec(migration("20261101094000_product_license_codes.sql"));
   const entitlementMigration = migration("20261003101000_product_entitlements.sql");
+  const revokeStart = entitlementMigration.indexOf("CREATE OR REPLACE FUNCTION public.revoke_product_entitlements_for_order(");
+  const revokeMarker = "FOR EACH ROW EXECUTE FUNCTION public.orders_revoke_product_entitlements();";
+  const revokeEnd = entitlementMigration.indexOf(revokeMarker, revokeStart);
+  if (revokeStart < 0 || revokeEnd < 0) throw new Error("Refund entitlement trigger not found");
+  await db.exec(entitlementMigration.slice(revokeStart, revokeEnd + revokeMarker.length));
+  await db.exec(migration("20261101094000_product_license_codes.sql"));
   const triggerStart = entitlementMigration.indexOf("CREATE OR REPLACE FUNCTION public.orders_grant_product_entitlements()");
   const triggerMarker = "FOR EACH ROW EXECUTE FUNCTION public.orders_grant_product_entitlements();";
   const triggerEnd = entitlementMigration.indexOf(triggerMarker, triggerStart);
@@ -272,6 +279,174 @@ describe("R028-31 license code authorization", () => {
     )).rows[0];
     expect(acl).toEqual({ anon: false, authenticated: false, service: true });
     expect(await decryptCount()).toBe(0);
+  });
+});
+
+// The complete paid transition uses the original trigger and pending M5 grant.
+async function makeUnitOrder(quantity: number, codes: string[]) {
+  const order = await seedOrder({ guestEmail: GUEST_EMAIL, status: "pending" });
+  const variant = id(next++), item = id(next++);
+  await db.query("UPDATE public.products SET metadata=$1::jsonb WHERE id=$2", [JSON.stringify({ digital_type: "license_code" }), PRODUCT]);
+  await db.query("INSERT INTO public.product_variants(id,product_id) VALUES ($1,$2)", [variant, PRODUCT]);
+  await db.query("INSERT INTO public.order_items(id,order_id,variant_id,quantity) VALUES ($1,$2,$3,$4)", [item, order, variant, quantity]);
+  if (codes.length) await asRole("service_role", "SELECT public.admin_add_product_license_codes($1::uuid,$2::uuid,$3::text[])", [ACTOR, PRODUCT, codes]);
+  return { order, item };
+}
+
+async function paidEntitlement(order: string) {
+  await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [order]);
+  const row = (await db.query<{ id: string; status: string }>("SELECT id,status FROM public.product_entitlements WHERE order_id=$1", [order])).rows[0];
+  return row.id;
+}
+
+async function assigned(ent: string) {
+  return (await db.query<{ id: string; status: string }>(
+    "SELECT id,status FROM public.product_license_codes WHERE entitlement_id=$1 AND status='assigned' ORDER BY id", [ent],
+  )).rows;
+}
+
+async function entitlementStatus(ent: string) {
+  return (await db.query<{ status: string; revoked_reason: string | null }>(
+    "SELECT status,revoked_reason FROM public.product_entitlements WHERE id=$1", [ent],
+  )).rows[0];
+}
+
+async function replenish(codes: string[]) {
+  return asRole("service_role", "SELECT public.admin_add_product_license_codes($1::uuid,$2::uuid,$3::text[])", [ACTOR, PRODUCT, codes]);
+}
+
+async function regrant(order: string) {
+  return asRole<{ result: number }>("service_role", "SELECT public.grant_product_entitlements_for_order($1::uuid) AS result", [order]);
+}
+
+describe("R028-34 one license code per paid unit", () => {
+  it("retains the single-code scalar while returning a one-element code list", async () => {
+    const { order } = await makeUnitOrder(1, ["UNIT-A"]);
+    const ent = await paidEntitlement(order);
+    expect(await assigned(ent)).toHaveLength(1);
+    expect(await reveal(ent, null, TOKEN)).toMatchObject({
+      ok: true, status: "active", license_code: "UNIT-A", license_codes: ["UNIT-A"], required_count: 1, allocated_count: 1,
+    });
+    expect(await decryptCount()).toBe(1);
+  });
+
+  it("assigns and reveals exactly one distinct code for each paid unit", async () => {
+    const { order } = await makeUnitOrder(3, ["UNIT-A", "UNIT-B", "UNIT-C", "SPARE"]);
+    const ent = await paidEntitlement(order);
+    const rows = await assigned(ent);
+    expect(rows).toHaveLength(3);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(3);
+    await expectDenied(ent, OTHER, WRONG);
+    const result = await reveal(ent, null, TOKEN);
+    expect(result).toMatchObject({ ok: true, status: "active", required_count: 3, allocated_count: 3 });
+    expect(result.license_codes).toHaveLength(3);
+    expect(new Set(result.license_codes).size).toBe(3);
+    expect(result.license_codes?.every((code) => ["UNIT-A", "UNIT-B", "UNIT-C", "SPARE"].includes(code))).toBe(true);
+    expect(result.license_code).toBe(result.license_codes?.[0]);
+    expect(await decryptCount()).toBe(3);
+  });
+
+  it("keeps partial stock awaiting without decrypting, then fills only the deficit on explicit replay", async () => {
+    const { order } = await makeUnitOrder(3, ["UNIT-A", "UNIT-B"]);
+    const ent = await paidEntitlement(order);
+    expect(await assigned(ent)).toHaveLength(2);
+    expect((await entitlementStatus(ent)).status).toBe("awaiting_code");
+    expect(await reveal(ent, null, TOKEN)).toMatchObject({
+      ok: true, status: "awaiting_code", license_code: null, license_codes: [], required_count: 3, allocated_count: 2,
+    });
+    expect(await decryptCount()).toBe(0);
+    await replenish(["UNIT-C"]);
+    expect((await entitlementStatus(ent)).status).toBe("awaiting_code");
+    expect((await regrant(order)).rows[0].result).toBe(0);
+    expect(await assigned(ent)).toHaveLength(3);
+    expect((await entitlementStatus(ent)).status).toBe("active");
+    expect((await regrant(order)).rows[0].result).toBe(0);
+    expect(await assigned(ent)).toHaveLength(3);
+    const result = await reveal(ent, null, TOKEN);
+    expect(result).toMatchObject({ ok: true, status: "active", required_count: 3, allocated_count: 3 });
+    expect(new Set(result.license_codes)).toEqual(new Set(["UNIT-A", "UNIT-B", "UNIT-C"]));
+  });
+
+  it("records zero stock truthfully and remains awaiting until every unit can be filled", async () => {
+    const { order } = await makeUnitOrder(3, []);
+    const ent = await paidEntitlement(order);
+    expect((await entitlementStatus(ent)).status).toBe("awaiting_code");
+    expect(await reveal(ent, null, TOKEN)).toMatchObject({ status: "awaiting_code", allocated_count: 0, required_count: 3 });
+    await replenish(["UNIT-A"]);
+    await regrant(order);
+    expect(await assigned(ent)).toHaveLength(1);
+    expect(await reveal(ent, null, TOKEN)).toMatchObject({ status: "awaiting_code", allocated_count: 1, required_count: 3 });
+    expect(await decryptCount()).toBe(0);
+    await replenish(["UNIT-B", "UNIT-C"]);
+    await regrant(order);
+    expect((await entitlementStatus(ent)).status).toBe("active");
+    expect(await assigned(ent)).toHaveLength(3);
+  });
+
+  it.each([
+    ["active", 1, ["UNIT-A"]],
+    ["awaiting_code", 3, ["UNIT-A"]],
+  ])("revokes %s rights on refund and never decrypts afterward", async (label, quantity, codes) => {
+    const { order } = await makeUnitOrder(quantity, codes);
+    const ent = await paidEntitlement(order);
+    expect((await entitlementStatus(ent)).status).toBe(label);
+    await db.query("UPDATE public.orders SET status='refunded' WHERE id=$1", [order]);
+    expect(await entitlementStatus(ent)).toMatchObject({ status: "revoked", revoked_reason: "refunded" });
+    await expectDenied(ent, null, TOKEN, "entitlement_revoked");
+    expect((await regrant(order)).rows[0].result).toBe(0);
+  });
+
+  it("fails closed without the order item needed to verify purchased quantity", async () => {
+    const { order, item } = await makeUnitOrder(1, ["UNIT-A"]);
+    const ent = await paidEntitlement(order);
+    await db.query("DELETE FROM public.order_items WHERE id=$1", [item]);
+    await expectDenied(ent, null, TOKEN, "license_quantity_unavailable");
+  });
+
+  it("rejects non-READ-COMMITTED allocation so retries cannot use an old snapshot", async () => {
+    const { order } = await makeUnitOrder(2, ["UNIT-A", "UNIT-B"]);
+    await db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
+    try {
+      await expect(db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [order]))
+        .rejects.toThrow(/LICENSE_ALLOCATION_READ_COMMITTED_REQUIRED/);
+    } finally { await db.exec("ROLLBACK"); }
+    const rows = await db.query("SELECT id FROM public.product_entitlements WHERE order_id=$1", [order]);
+    expect(rows.rows).toHaveLength(0);
+  });
+
+  it("does not restrict non-license digital grants at higher isolation", async () => {
+    const { order } = await makeUnitOrder(1, []);
+    await db.query("UPDATE public.products SET metadata=$1::jsonb WHERE id=$2", [JSON.stringify({ digital_type: "pdf" }), PRODUCT]);
+    await db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
+    try {
+      await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [order]);
+      await db.exec("COMMIT");
+    } catch (error) { await db.exec("ROLLBACK"); throw error; }
+    const rows = await db.query<{ status: string }>("SELECT status FROM public.product_entitlements WHERE order_id=$1", [order]);
+    expect(rows.rows[0].status).toBe("active");
+  });
+
+  it("does not allocate codes or revive an explicitly revoked entitlement on replay", async () => {
+    const { order } = await makeUnitOrder(1, []);
+    const ent = await paidEntitlement(order);
+    await db.query("UPDATE public.product_entitlements SET status='revoked' WHERE id=$1", [ent]);
+    await replenish(["UNIT-A"]);
+    await regrant(order);
+    expect((await entitlementStatus(ent)).status).toBe("revoked");
+    expect(await assigned(ent)).toHaveLength(0);
+    await expectDenied(ent, null, TOKEN, "entitlement_revoked");
+  });
+
+  it("rolls back the paid transition and every reserved code on an injected lock failure", async () => {
+    const { order } = await makeUnitOrder(2, ["UNIT-A", "UNIT-B"]);
+    await db.exec("CREATE TABLE public.test_license_update_calls(id integer); CREATE FUNCTION public.test_license_lock_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF EXISTS (SELECT 1 FROM public.test_license_update_calls) THEN RAISE EXCEPTION 'simulated_lock_failure' USING ERRCODE='55P03'; END IF; INSERT INTO public.test_license_update_calls VALUES (1); RETURN NEW; END $$; CREATE TRIGGER test_license_lock_fault BEFORE UPDATE ON public.product_license_codes FOR EACH ROW EXECUTE FUNCTION public.test_license_lock_fault();");
+    try {
+      await expect(db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [order])).rejects.toMatchObject({ code: "55P03" });
+    } finally { await db.exec("DROP TRIGGER test_license_lock_fault ON public.product_license_codes; DROP FUNCTION public.test_license_lock_fault(); DROP TABLE public.test_license_update_calls;"); }
+    const state = (await db.query<{ status: string }>("SELECT status FROM public.orders WHERE id=$1", [order])).rows[0];
+    expect(state.status).toBe("pending");
+    expect((await db.query("SELECT id FROM public.product_entitlements WHERE order_id=$1", [order])).rows).toHaveLength(0);
+    expect((await db.query("SELECT id FROM public.product_license_codes WHERE status='available'")).rows).toHaveLength(2);
   });
 });
 

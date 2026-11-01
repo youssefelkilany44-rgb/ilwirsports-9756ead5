@@ -140,9 +140,33 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_add_product_license_codes(uuid, uuid, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_add_product_license_codes(uuid, uuid, text[]) TO service_role;
 
--- 5. Update grant_product_entitlements_for_order(_order_id) so license_code products
---    atomically claim one code via FOR UPDATE SKIP LOCKED inside the same transaction,
---    or mark the entitlement 'awaiting_code' if the pool is exhausted (T104).
+-- 5. A refund must revoke M5's new awaiting state as well as active rights.
+-- Keep the existing trigger, signature, reason and service-only boundary.
+CREATE OR REPLACE FUNCTION public.revoke_product_entitlements_for_order(_order_id uuid, _reason text)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  _revoked integer;
+BEGIN
+  UPDATE public.product_entitlements
+     SET status = 'revoked',
+         revoked_reason = COALESCE(NULLIF(btrim(_reason), ''), 'refund')
+   WHERE order_id = _order_id
+     AND status IN ('active', 'awaiting_code');
+  GET DIAGNOSTICS _revoked = ROW_COUNT;
+  RETURN _revoked;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.revoke_product_entitlements_for_order(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_product_entitlements_for_order(uuid, text) TO service_role;
+
+-- One entitlement remains bound to one order item; allocate one distinct code
+-- for each purchased unit. A shortage reserves what is available but remains
+-- awaiting until a later service retry fills the complete quantity.
 CREATE OR REPLACE FUNCTION public.grant_product_entitlements_for_order(_order_id uuid)
 RETURNS integer
 LANGUAGE plpgsql
@@ -154,9 +178,15 @@ DECLARE
   _email_hash text;
   _row RECORD;
   _ent_id uuid;
-  _code_id uuid;
+  _ent_status text;
+  _ent_order_id uuid;
+  _ent_product_id uuid;
+  _allocated integer;
+  _new_allocated integer;
   _granted integer := 0;
 BEGIN
+  -- The paid transition and refund paths already lock the order first. Lock it
+  -- before the entitlement and pool on retries too, then read the item quantity.
   SELECT o.user_id,
          CASE
            WHEN o.user_id IS NULL AND o.guest_email IS NOT NULL
@@ -166,14 +196,15 @@ BEGIN
     INTO _user_id, _email_hash
     FROM public.orders o
    WHERE o.id = _order_id
-     AND o.status = 'paid';
+     AND o.status = 'paid'
+   FOR UPDATE;
 
   IF NOT FOUND THEN
     RETURN 0;
   END IF;
 
   FOR _row IN
-    SELECT oi.id AS order_item_id,
+    SELECT oi.id AS order_item_id, oi.quantity,
            pv.product_id,
            coalesce(p.metadata->>'digital_type', '') AS digital_type
       FROM public.order_items oi
@@ -187,7 +218,18 @@ BEGIN
          ) = 'download'
          OR coalesce(p.metadata->>'digital_type', '') = 'license_code'
        )
+     ORDER BY oi.id
   LOOP
+    IF _row.digital_type = 'license_code' THEN
+      -- Recounting after a competing transaction needs a fresh snapshot.
+      IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'LICENSE_ALLOCATION_READ_COMMITTED_REQUIRED' USING ERRCODE = '25000';
+      END IF;
+      IF _row.quantity IS NULL OR _row.quantity <= 0 THEN
+        RAISE EXCEPTION 'LICENSE_QUANTITY_UNAVAILABLE' USING ERRCODE = '22023';
+      END IF;
+    END IF;
+
     _ent_id := NULL;
     INSERT INTO public.product_entitlements
       (product_id, order_id, order_item_id, user_id, email_hash, status, downloads_used)
@@ -198,43 +240,54 @@ BEGIN
 
     IF _ent_id IS NOT NULL THEN
       _granted := _granted + 1;
-    ELSE
-      SELECT pe.id INTO _ent_id
-        FROM public.product_entitlements pe
-       WHERE pe.order_item_id = _row.order_item_id;
     END IF;
 
-    IF _ent_id IS NOT NULL AND _row.digital_type = 'license_code' THEN
-      -- Idempotent: skip if already assigned a license code.
-      IF NOT EXISTS (
+    IF _row.digital_type = 'license_code' THEN
+      SELECT pe.id, pe.status, pe.order_id, pe.product_id
+        INTO _ent_id, _ent_status, _ent_order_id, _ent_product_id
+        FROM public.product_entitlements pe
+       WHERE pe.order_item_id = _row.order_item_id
+       FOR UPDATE;
+
+      IF NOT FOUND OR _ent_order_id IS DISTINCT FROM _order_id
+         OR _ent_product_id IS DISTINCT FROM _row.product_id THEN
+        RAISE EXCEPTION 'LICENSE_ENTITLEMENT_BINDING_INVALID' USING ERRCODE = '23514';
+      END IF;
+      IF _ent_status = 'revoked' THEN
+        CONTINUE;
+      END IF;
+
+      SELECT count(*)::integer INTO _allocated
+        FROM public.product_license_codes plc
+       WHERE plc.entitlement_id = _ent_id AND plc.status = 'assigned';
+
+      IF _allocated > _row.quantity OR EXISTS (
         SELECT 1 FROM public.product_license_codes plc
          WHERE plc.entitlement_id = _ent_id AND plc.status = 'assigned'
+           AND plc.product_id IS DISTINCT FROM _row.product_id
       ) THEN
-        _code_id := NULL;
-        SELECT plc.id INTO _code_id
-          FROM public.product_license_codes plc
-         WHERE plc.product_id = _row.product_id
-           AND plc.status = 'available'
-         ORDER BY plc.created_at ASC
-         FOR UPDATE SKIP LOCKED
-         LIMIT 1;
-
-        IF _code_id IS NOT NULL THEN
-          UPDATE public.product_license_codes
-             SET status = 'assigned',
-                 entitlement_id = _ent_id,
-                 assigned_at = now()
-           WHERE id = _code_id;
-
-          UPDATE public.product_entitlements
-             SET status = 'active'
-           WHERE id = _ent_id AND status = 'awaiting_code';
-        ELSE
-          UPDATE public.product_entitlements
-             SET status = 'awaiting_code'
-           WHERE id = _ent_id AND status = 'active';
-        END IF;
+        RAISE EXCEPTION 'LICENSE_ALLOCATION_CONFLICT' USING ERRCODE = '23514';
       END IF;
+
+      WITH available AS (
+        SELECT plc.id
+          FROM public.product_license_codes plc
+         WHERE plc.product_id = _row.product_id AND plc.status = 'available'
+         ORDER BY plc.created_at, plc.id
+         LIMIT (_row.quantity - _allocated)
+         FOR UPDATE SKIP LOCKED
+      )
+      UPDATE public.product_license_codes plc
+         SET status = 'assigned', entitlement_id = _ent_id, assigned_at = now()
+        FROM available
+       WHERE plc.id = available.id AND plc.status = 'available';
+      GET DIAGNOSTICS _new_allocated = ROW_COUNT;
+      _allocated := _allocated + _new_allocated;
+
+      UPDATE public.product_entitlements
+         SET status = CASE WHEN _allocated = _row.quantity THEN 'active' ELSE 'awaiting_code' END
+       WHERE id = _ent_id
+         AND status IS DISTINCT FROM CASE WHEN _allocated = _row.quantity THEN 'active' ELSE 'awaiting_code' END;
     END IF;
   END LOOP;
 
@@ -258,16 +311,20 @@ SET search_path = ''
 AS $$
 DECLARE
   v_ent RECORD;
-  v_cipher text;
-  v_plain text;
   v_key text;
+  v_codes text[];
+  v_allocated integer;
 BEGIN
-  SELECT pe.id, pe.user_id, pe.order_id, pe.status, pe.email_hash,
-         o.user_id AS order_user_id, o.guest_email, o.guest_token, o.guest_expires_at
+  SELECT pe.id, pe.user_id, pe.order_id, pe.product_id, pe.status, pe.email_hash,
+         o.user_id AS order_user_id, o.guest_email, o.guest_token, o.guest_expires_at,
+         oi.quantity, pv.product_id AS item_product_id
     INTO v_ent
     FROM public.product_entitlements pe
     LEFT JOIN public.orders o ON o.id = pe.order_id
-   WHERE pe.id = p_entitlement_id;
+    LEFT JOIN public.order_items oi ON oi.id = pe.order_item_id AND oi.order_id = pe.order_id
+    LEFT JOIN public.product_variants pv ON pv.id = oi.variant_id AND pv.product_id = pe.product_id
+   WHERE pe.id = p_entitlement_id
+   FOR SHARE OF pe;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code_error', 'entitlement_not_found');
@@ -296,24 +353,43 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code_error', 'forbidden');
   END IF;
 
-  IF v_ent.status = 'awaiting_code' THEN
-    RETURN jsonb_build_object('ok', true, 'status', 'awaiting_code', 'license_code', NULL);
+  -- Never invent a purchased quantity for an orphaned or mismatched item.
+  IF v_ent.quantity IS NULL OR v_ent.quantity <= 0 OR v_ent.item_product_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'license_quantity_unavailable');
   END IF;
 
-  SELECT plc.code_ciphertext INTO v_cipher
+  SELECT count(*)::integer INTO v_allocated
     FROM public.product_license_codes plc
-   WHERE plc.entitlement_id = v_ent.id
-     AND plc.status = 'assigned'
-   LIMIT 1;
+   WHERE plc.entitlement_id = v_ent.id AND plc.status = 'assigned';
 
-  IF v_cipher IS NULL THEN
-    RETURN jsonb_build_object('ok', true, 'status', 'awaiting_code', 'license_code', NULL);
+  IF v_allocated > v_ent.quantity OR EXISTS (
+    SELECT 1 FROM public.product_license_codes plc
+     WHERE plc.entitlement_id = v_ent.id AND plc.status = 'assigned'
+       AND plc.product_id IS DISTINCT FROM v_ent.product_id
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'code_error', 'license_allocation_conflict');
+  END IF;
+
+  IF v_ent.status = 'awaiting_code' OR v_allocated < v_ent.quantity THEN
+    RETURN jsonb_build_object(
+      'ok', true, 'status', 'awaiting_code', 'license_code', NULL,
+      'license_codes', '[]'::jsonb, 'required_count', v_ent.quantity, 'allocated_count', v_allocated
+    );
   END IF;
 
   v_key := public._license_codes_encryption_key();
-  v_plain := extensions.pgp_sym_decrypt(decode(v_cipher, 'base64'), v_key);
+  SELECT array_agg(
+           extensions.pgp_sym_decrypt(decode(plc.code_ciphertext, 'base64'), v_key)
+           ORDER BY plc.assigned_at, plc.id
+         )
+    INTO v_codes
+    FROM public.product_license_codes plc
+   WHERE plc.entitlement_id = v_ent.id AND plc.status = 'assigned';
 
-  RETURN jsonb_build_object('ok', true, 'status', 'active', 'license_code', v_plain);
+  RETURN jsonb_build_object(
+    'ok', true, 'status', 'active', 'license_code', v_codes[1],
+    'license_codes', to_jsonb(v_codes), 'required_count', v_ent.quantity, 'allocated_count', v_allocated
+  );
 END;
 $$;
 
