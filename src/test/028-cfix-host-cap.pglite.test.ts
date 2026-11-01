@@ -101,6 +101,16 @@ async function membership(tier: string, status: string, period: string | null, h
 }
 
 describe.sequential("authoritative Free host session limit", () => {
+  it("acquires host serialization before the session row is inserted, then validates before commit", async () => {
+    const triggers = await db.query<{ definition: string }>(`
+      SELECT pg_get_triggerdef(t.oid) AS definition
+      FROM pg_trigger t
+      WHERE t.tgrelid = 'public.sessions'::regclass AND NOT t.tgisinternal
+    `);
+    expect(triggers.rows.some(({ definition }) => /BEFORE INSERT OR UPDATE/i.test(definition))).toBe(true);
+    expect(triggers.rows.some(({ definition }) => /AFTER INSERT OR UPDATE/i.test(definition))).toBe(true);
+  });
+
   it("rejects the third direct authenticated future session and rolls back side effects", async () => {
     await seed();
     await expect(direct()).rejects.toThrow(/MEMBERSHIP_REQUIRED/i);
@@ -115,6 +125,18 @@ describe.sequential("authoritative Free host session limit", () => {
     expect(await count()).toBe(2);
     expect((await db.query("SELECT * FROM public.session_participants")).rows).toHaveLength(0);
     expect((await db.query("SELECT * FROM public.fixture_session_side_effect")).rows).toHaveLength(0);
+  });
+
+  it("keeps the authorized host create RPC working below the Free limit and seats the host atomically", async () => {
+    await seed(HOST, 1);
+    const created = await as<{ id: string }>("authenticated", HOST,
+      "SELECT (public.create_session_with_host_participant(_title=>'rpc',_start_at=>clock_timestamp()+interval '1 day')).id AS id");
+    expect(created).toHaveLength(1);
+    expect(await count()).toBe(2);
+    const participants = await db.query<{ user_id: string; status: string }>(
+      "SELECT user_id,status FROM public.session_participants WHERE session_id=$1", [created[0].id],
+    );
+    expect(participants.rows).toEqual([{ user_id: HOST, status: "joined" }]);
   });
 
   it.each(["plus", "pro", "elite"])("allows unlimited active %s hosts", async (tier) => {
@@ -273,7 +295,7 @@ describe.sequential("authoritative Free host session limit", () => {
     const hidden = await as("authenticated",HOST,"SELECT user_id,tier FROM public.memberships WHERE user_id=$1",[OTHER]);
     expect(hidden).toHaveLength(0);
     await expect(as("authenticated",HOST,"INSERT INTO public.sessions(host_id,title,start_at) VALUES ($1,'other',clock_timestamp()+interval '1 day')",[OTHER])).rejects.toThrow(/row.level security/i);
-    for (const signature of ["public.enforce_free_host_session_cap()", "public._try_host_session_cap_lock(uuid)"]) {
+    for (const signature of ["public.lock_free_host_session_cap()", "public.enforce_free_host_session_cap()", "public._try_host_session_cap_lock(uuid)"]) {
       for (const role of ["anon","authenticated","service_role"]) {
         const result = await db.query<{ allowed: boolean }>("SELECT has_function_privilege($1,$2,'EXECUTE') AS allowed",[role,signature]);
         expect(result.rows[0].allowed).toBe(false);
