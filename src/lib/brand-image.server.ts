@@ -17,58 +17,9 @@ import {
   crop,
   padding_uniform,
   watermark,
-  initPhoton,
 } from "@cf-wasm/photon/others";
+import { ensurePhotonRuntime } from "@/lib/photon-runtime.server";
 import { squareCropBox, thumbSide } from "@/lib/image-crop";
-// Spec 017 FR-017-11 (D-017). On Cloudflare Workers the old loader failed
-// twice over: the `?url` import is a RELATIVE path ("/assets/…wasm" → fetch
-// throws "Invalid URL"), and workerd forbids compiling wasm from bytes at
-// runtime even with an absolute URL — only build-time imported modules run.
-// Branding/thumbnails are therefore an ENHANCEMENT: every caller below keeps
-// the plain upload when photon cannot start, so publishing never depends on
-// it. The Workers path now loads `@cf-wasm/photon/workerd`, whose wasm import
-// resolves through the CompiledWasm rule in wrangler.jsonc; Node/Vite keeps the
-// emitted-asset fetch below.
-// @ts-ignore - vite ?url query
-import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
-
-let photonReady: Promise<void> | null = null;
-
-/**
- * workerd reports this exact user agent; no browser or Node runtime does.
- * (Cloudflare Workers Web Standards reference.)
- */
-function isWorkersRuntime(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-}
-
-async function ensurePhoton(): Promise<void> {
-  if (!photonReady) {
-    photonReady = (async () => {
-      if (isWorkersRuntime()) {
-        // The workerd entry imports the wasm as a build-time module (the
-        // CompiledWasm rule in wrangler.jsonc) and initialises it on import.
-        // workerd refuses to compile wasm from bytes, and a `?url` asset is a
-        // relative path it cannot fetch, so this is the only shape that works.
-        await import("@cf-wasm/photon/workerd");
-        return;
-      }
-      const base =
-        (globalThis as { location?: { origin?: string } }).location?.origin ??
-        process.env.PUBLIC_SITE_URL ??
-        "https://ilwirsports.app";
-      const res = await fetch(new URL(String(photonWasmUrl), base));
-      if (!res.ok) throw new Error(`photon wasm fetch ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      await initPhoton({ module: bytes } as never);
-    })().catch((e) => {
-      photonReady = null; // allow a later retry
-      throw e;
-    });
-  }
-  return photonReady;
-}
-
 const MAX_BYTES = 8 * 1024 * 1024;
 const TARGET_LONGEST = 1200;
 const OBSIDIAN: [number, number, number, number] = [10, 15, 13, 255];
@@ -215,7 +166,7 @@ export async function brandImageAssetForStore(url: string) {
   // Spec 017 FR-017-11: branding/thumbnail are enhancements. If photon is
   // unavailable, keep the plain upload instead of failing the whole persist.
   try {
-    await ensurePhoton();
+    await ensurePhotonRuntime();
   } catch (e) {
     await reportServerError({
       source: "brand-image",

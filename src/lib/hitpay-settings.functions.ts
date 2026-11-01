@@ -18,6 +18,7 @@ import {
   HITPAY_GO_LIVE_PHRASE,
   HITPAY_SETTINGS_SLOTS,
   HitpayAdminError,
+  type HitpayAdminSettingsView,
   setHitpayMode,
   setHitpaySecret,
   updateDomainRule,
@@ -40,6 +41,18 @@ const STORE_QR_BUCKET = "manual-payments";
 const STORE_QR_PREFIX = "store-duitnow-qr/";
 const MAX_QR_IMAGE_BYTES = 5 * 1024 * 1024;
 const FIVE_YEARS_SECONDS = 60 * 60 * 24 * 365 * 5;
+
+function assertVerifiedQrAccountNameUnchanged(
+  current: HitpayAdminSettingsView,
+  proposedName: string | null | undefined,
+): void {
+  if (!current.duitnow.qr_verified_at || proposedName === undefined) return;
+  const currentName = current.duitnowAccountName?.trim() || null;
+  const nextName = proposedName?.trim() || null;
+  if (nextName !== currentName) {
+    throw new Error("[duitnow_qr_use_studio] Change the verified QR account name through QR Studio confirmation.");
+  }
+}
 const qrMutations = supabaseAdmin as unknown as {
   rpc(name: string, params: Record<string, unknown>): Promise<{ data: { ok?: boolean } | null; error: unknown }>;
 };
@@ -244,6 +257,7 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
     if (data.duitnow_qr_image_url !== undefined && data.duitnow_qr_image_url !== current.duitnowQrImageUrl) {
       throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
     }
+    assertVerifiedQrAccountNameUnchanged(current, data.duitnow_account_name);
     const { data: rawSettings, error: settingsError } = await supabaseAdmin
       .from("hitpay_settings")
       .select("duitnow_account_number")
@@ -281,6 +295,7 @@ export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
     if (data.duitnowQrImageUrl !== current.duitnowQrImageUrl) {
       throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
     }
+    assertVerifiedQrAccountNameUnchanged(current, data.duitnowAccountName);
     const res = await updateWhatsAppDuitNowSettings(deps, {
       actorId: context.userId,
       ...data,

@@ -100,7 +100,6 @@ DECLARE
   v_audit_key text := 'product-rails:' || gen_random_uuid()::text;
 BEGIN
   IF p_actor IS NULL OR NOT coalesce((public.has_role(p_actor, 'admin'::public.app_role)
-    OR public.has_role(p_actor, 'super_admin'::public.app_role)
     OR public.has_role(p_actor, 'store_manager'::public.app_role)), false) THEN
     RAISE EXCEPTION 'PRODUCT_STAFF_REQUIRED' USING ERRCODE = '42501';
   END IF;

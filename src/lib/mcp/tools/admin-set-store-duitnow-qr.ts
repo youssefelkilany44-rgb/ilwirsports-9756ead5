@@ -3,6 +3,11 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+import {
+  cancelResponseBodyQuietly,
+  readCappedResponseBody,
+  ResponseBodyTooLargeError,
+} from "@/lib/capped-response-body.server";
 
 const TOOL_NAME = "admin_set_store_duitnow_qr";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -49,7 +54,6 @@ export default defineTool({
 
     // 2. Fetch image bytes with 5 MB cap
     let bytes: Uint8Array;
-    let contentType: string;
     try {
       const res = await fetch(val.image_url, {
         redirect: "error",
@@ -57,22 +61,17 @@ export default defineTool({
         headers: { Accept: "image/png,image/jpeg,image/webp" },
       });
       if (!res.ok) {
+        await cancelResponseBodyQuietly(res.body);
         return errorResult(
           `Image unreachable (HTTP ${res.status}) — check URL accessibility`,
           "fetch_failed",
         );
       }
-      const len = Number(res.headers.get("content-length") ?? 0);
-      if (Number.isFinite(len) && len > MAX_IMAGE_BYTES) {
-        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
-      }
-      const buf = await res.arrayBuffer();
-      if (buf.byteLength > MAX_IMAGE_BYTES) {
-        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
-      }
-      bytes = new Uint8Array(buf);
-      contentType = res.headers.get("content-type") || "image/png";
+      bytes = await readCappedResponseBody(res, MAX_IMAGE_BYTES);
     } catch (fetchErr: any) {
+      if (fetchErr instanceof ResponseBodyTooLargeError) {
+        return errorResult("Image exceeds maximum 5 MB size limit — upload a smaller image", "image_too_large");
+      }
       return errorResult(
         `Could not download QR image: ${fetchErr?.message || "network error"} — check URL`,
         "fetch_failed",
@@ -155,10 +154,10 @@ export default defineTool({
     }
 
     // Upload verified image to storage
-    const ext = /jpeg|jpg/i.test(contentType) ? "jpg" : /webp/i.test(contentType) ? "webp" : "png";
+    const ext = verifyResult.format === "jpeg" ? "jpg" : verifyResult.format;
     const storagePath = `store-duitnow/${Date.now()}-${diff_hash.slice(0, 12)}.${ext}`;
     const { error: upErr } = await sb.storage.from("manual-payments").upload(storagePath, bytes, {
-      contentType: `image/${ext}`,
+      contentType: verifyResult.format === "jpeg" ? "image/jpeg" : `image/${verifyResult.format}`,
       upsert: true,
     });
     if (upErr) {

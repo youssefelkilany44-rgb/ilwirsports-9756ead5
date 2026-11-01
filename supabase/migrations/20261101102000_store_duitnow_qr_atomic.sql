@@ -19,6 +19,8 @@ SET search_path = ''
 AS $$
 DECLARE
   v_current_qr text;
+  v_current_verified_at timestamptz;
+  v_current_account_name text;
 BEGIN
   IF p_actor IS NULL OR NOT public.has_role(p_actor, 'admin'::public.app_role) THEN
     RAISE EXCEPTION 'PAYMENT_ADMIN_REQUIRED' USING ERRCODE = '42501';
@@ -27,11 +29,24 @@ BEGIN
     RAISE EXCEPTION 'WHATSAPP_NUMBER_INVALID' USING ERRCODE = '22023';
   END IF;
 
-  SELECT duitnow_qr_image_url INTO v_current_qr FROM public.hitpay_settings WHERE id = 1 FOR UPDATE;
+  SELECT duitnow_qr_image_url, duitnow_qr_verified_at, duitnow_account_name
+    INTO v_current_qr, v_current_verified_at, v_current_account_name
+  FROM public.hitpay_settings WHERE id = 1 FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'PAYMENT_SETTINGS_MISSING';
   END IF;
   IF p_duitnow_qr_image_url IS DISTINCT FROM v_current_qr THEN
+    RAISE EXCEPTION 'DUITNOW_QR_USE_VERIFIED_STUDIO' USING ERRCODE = '22023';
+  END IF;
+  IF v_current_verified_at IS NOT NULL AND (
+       NULLIF(btrim(p_duitnow_account_name), '') IS DISTINCT FROM NULLIF(btrim(v_current_account_name), '')
+       OR NOT EXISTS (
+         SELECT 1 FROM public.store_duitnow_qr_history q
+         WHERE q.activated_at IS NOT NULL AND q.deactivated_at IS NULL
+           AND NULLIF(btrim(q.account_name), '') IS NOT NULL
+           AND NULLIF(btrim(q.account_name), '') IS NOT DISTINCT FROM NULLIF(btrim(v_current_account_name), '')
+       )
+     ) THEN
     RAISE EXCEPTION 'DUITNOW_QR_USE_VERIFIED_STUDIO' USING ERRCODE = '22023';
   END IF;
 

@@ -25,7 +25,7 @@ beforeAll(async () => {
     CREATE TYPE public.app_role AS ENUM ('admin','super_admin','store_manager','moderator','user');
     CREATE FUNCTION public.has_role(uuid, public.app_role) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
       SELECT ($1 = '${actor}'::uuid AND $2 = 'admin')
-        OR ($1 = '${superAdmin}'::uuid AND $2 = 'super_admin')
+        OR ($1 = '${superAdmin}'::uuid AND $2 IN ('admin', 'super_admin'))
         OR ($1 = '${manager}'::uuid AND $2 = 'store_manager')
         OR ($1 = '${stranger}'::uuid AND $2 = 'moderator')
     $$;

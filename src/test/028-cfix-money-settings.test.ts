@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   admin: vi.fn(async (_user: string) => {}),
   verify: vi.fn(async (_bytes: Uint8Array) => ({
     ok: true,
+    format: "png" as const,
     raw: "verified-payload",
     parsed: {
       kind: "emvco",
@@ -44,6 +45,7 @@ const h = vi.hoisted(() => ({
     whatsapp_number: "+60123456789",
     duitnowAccountName: "Merchant",
     duitnowQrImageUrl: "verified-url",
+    duitnow: { qr_verified_at: "2026-11-01T00:00:00Z" },
   },
   history: {
     id: "11111111-1111-4111-8111-111111111111",
@@ -129,6 +131,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.verify.mockReset().mockResolvedValue({
     ok: true,
+    format: "png",
     raw: "verified-payload",
     parsed: {
       kind: "emvco",
@@ -188,6 +191,27 @@ describe("direct manual settings and QR studio server functions", () => {
     );
   });
 
+  it("requires QR Studio confirmation to change a verified payee name on either settings endpoint", async () => {
+    await expect(
+      (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+        context,
+        data: { duitnow_account_name: "Different Merchant" },
+      }),
+    ).rejects.toThrow(/duitnow_qr_use_studio/i);
+    await expect(
+      (updateWhatsAppDuitNowFn as unknown as TestServerFn)({
+        context,
+        data: {
+          whatsappNumber: "+60123456789",
+          duitnowAccountName: "Different Merchant",
+          duitnowAccountNumber: "1234",
+          duitnowQrImageUrl: "verified-url",
+        },
+      }),
+    ).rejects.toThrow(/duitnow_qr_use_studio/i);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["foreign currency", "MY", "840"],
     ["empty currency tag", "MY", ""],
@@ -195,6 +219,7 @@ describe("direct manual settings and QR studio server functions", () => {
   ])("rejects %s in the QR studio", async (_name, country, currency) => {
     h.verify.mockResolvedValue({
       ok: true,
+      format: "png",
       raw: "verified-payload",
       parsed: {
         kind: "emvco",
@@ -215,6 +240,7 @@ describe("direct manual settings and QR studio server functions", () => {
   it("accepts a Malaysian QR without a currency tag in the studio", async () => {
     h.verify.mockResolvedValue({
       ok: true,
+      format: "png",
       raw: "verified-payload",
       parsed: {
         kind: "emvco",
@@ -235,6 +261,7 @@ describe("direct manual settings and QR studio server functions", () => {
   it.each(["preview", "confirm", "restore"])("rejects a non-DuitNow Malaysian EMV QR before %s", async (operation) => {
     h.verify.mockResolvedValue({
       ok: true,
+      format: "png",
       raw: "verified-payload",
       parsed: { kind: "emvco", countryCode: "MY", currencyNumeric: "458", isDuitNow: false, merchantName: "Merchant" },
     });
@@ -271,6 +298,7 @@ describe("direct manual settings and QR studio server functions", () => {
     h.history.account_name = "Account A";
     h.verify.mockResolvedValue({
       ok: true,
+      format: "png",
       raw: "verified-payload",
       parsed: {
         kind: "emvco",

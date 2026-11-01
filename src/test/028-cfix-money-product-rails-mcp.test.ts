@@ -5,7 +5,8 @@ const h = vi.hoisted(() => ({
   roles: ["admin"] as string[],
   userId: "11111111-1111-4111-8111-111111111111",
   roleRpc: vi.fn(async (_name: string, args: { _user_id: string; _role: string }) => ({
-    data: args._user_id === h.userId && h.roles.includes(args._role), error: null,
+    data: args._user_id === h.userId &&
+      (h.roles.includes(args._role) || (args._role === "admin" && h.roles.includes("super_admin"))), error: null,
   })),
   rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
   directError: null as { message: string } | null,
@@ -70,14 +71,16 @@ beforeEach(() => {
 
 describe("MCP product rail audit boundary", () => {
   it.each(["admin", "super_admin", "store_manager"])(
-    "uses the real exact-role staff guard for an authorized %s",
+    "uses the real has_role semantics for an authorized %s",
     async (role) => {
       h.roles = [role];
       const result = await (setRailsTool as unknown as Tool).handler({
         product_id: product, payment_rails: rails, confirm_token: "token",
       }, staffContext());
       expect(result.isError).not.toBe(true);
-      expect(h.roleRpc).toHaveBeenCalledWith("has_role", { _user_id: actor, _role: role });
+      expect(h.roleRpc).toHaveBeenCalledWith("has_role", {
+        _user_id: actor, _role: role === "super_admin" ? "admin" : role,
+      });
       expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
         p_actor: actor, p_product_id: product, p_rails: rails,
       });

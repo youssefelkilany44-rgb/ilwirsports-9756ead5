@@ -35,6 +35,20 @@ const h = vi.hoisted(() => ({
   ),
   redeem: vi.fn(async () => ({ ok: true })),
   issued: vi.fn(() => "preview-token"),
+  assertSafeUrl: vi.fn(async () => {}),
+  verify: vi.fn(async () => ({
+    ok: true,
+    format: "png" as const,
+    raw: "verified-payload",
+    label: "DuitNow",
+    parsed: {
+      kind: "emvco" as const,
+      isDuitNow: true,
+      merchantName: "Merchant",
+      countryCode: "MY",
+      currencyNumeric: "458",
+    },
+  })),
 }));
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (definition: unknown) => definition }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
@@ -55,21 +69,10 @@ vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
   issueConfirmToken: h.issued,
   redeemConfirmTokens: h.redeem,
 }));
-vi.mock("@/lib/ssrf-guard.server", () => ({ assertSafeUrl: vi.fn(async () => {}) }));
+vi.mock("@/lib/ssrf-guard.server", () => ({ assertSafeUrl: h.assertSafeUrl }));
 vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payment-qr-verify.server")>()),
-  verifyPaymentQrBytes: async () => ({
-    ok: true,
-    raw: "verified-payload",
-    label: "DuitNow",
-    parsed: {
-      kind: "emvco",
-      isDuitNow: h.isDuitNow,
-      merchantName: "Merchant",
-      countryCode: h.country,
-      currencyNumeric: h.currency,
-    },
-  }),
+  verifyPaymentQrBytes: h.verify,
 }));
 
 import tool from "@/lib/mcp/tools/admin-set-store-duitnow-qr";
@@ -88,6 +91,20 @@ beforeEach(() => {
   h.currency = "458";
   h.isDuitNow = true;
   h.rpc.mockResolvedValue({ data: { ok: true, verified_at: "2026-11-01T00:00:00Z" }, error: null });
+  h.assertSafeUrl.mockReset().mockResolvedValue(undefined);
+  h.verify.mockReset().mockImplementation(async () => ({
+    ok: true,
+    format: "png",
+    raw: "verified-payload",
+    label: "DuitNow",
+    parsed: {
+      kind: "emvco",
+      isDuitNow: h.isDuitNow,
+      merchantName: "Merchant",
+      countryCode: h.country,
+      currencyNumeric: h.currency,
+    },
+  }));
   h.sign.mockResolvedValue({
     data: { signedUrl: "https://verified.invalid/current" },
     error: null,
@@ -114,6 +131,36 @@ describe("MCP verified QR writer", () => {
     });
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.assertSafeUrl).toHaveBeenCalledWith("https://example.test/qr.png");
+    expect(fetch).toHaveBeenCalledWith("https://example.test/qr.png", expect.objectContaining({ redirect: "error" }));
+  });
+
+  it("cancels a chunked body as soon as the actual bytes exceed 5 MB", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(5 * 1024 * 1024 + 1));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 200 })));
+
+    const result = await invoke();
+    expect(result.structuredContent.error.code).toBe("image_too_large");
+    expect(cancelled).toBe(true);
+    expect(h.verify).not.toHaveBeenCalled();
+    expect(h.upload).not.toHaveBeenCalled();
+  });
+
+  it("fails before fetch when the URL fails the SSRF guard", async () => {
+    h.assertSafeUrl.mockRejectedValueOnce(new Error("private address"));
+
+    const result = await invoke();
+    expect(result.structuredContent.error.code).toBe("url_blocked");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(h.verify).not.toHaveBeenCalled();
   });
 
   it.each([

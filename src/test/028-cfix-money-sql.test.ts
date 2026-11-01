@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = join(process.cwd(), "supabase/migrations");
@@ -20,7 +20,7 @@ beforeAll(async () => {
     CREATE TYPE public.app_role AS ENUM ('admin', 'super_admin', 'user');
     CREATE FUNCTION public.has_role(uuid, public.app_role) RETURNS boolean LANGUAGE sql IMMUTABLE
       AS $$ SELECT ($1 = '${actor}'::uuid AND $2 = 'admin'::public.app_role)
-        OR ($1 = '${superAdmin}'::uuid AND $2 = 'super_admin'::public.app_role) $$;
+        OR ($1 = '${superAdmin}'::uuid AND $2 IN ('admin', 'super_admin')) $$;
     CREATE TABLE public.hitpay_settings (
       id integer primary key, whatsapp_number text, duitnow_account_name text CHECK (duitnow_account_name IS DISTINCT FROM 'FAIL'),
       duitnow_account_number text, duitnow_qr_image_url text, duitnow_qr_verified_at timestamptz,
@@ -63,16 +63,16 @@ beforeEach(async () => {
     DELETE FROM public.hitpay_settings;
     INSERT INTO public.hitpay_settings VALUES (1, '+60123456789', 'Old Merchant', '1234', 'old-verified-url',
       '2026-11-01T00:00:00Z', 'Old Merchant', now(), '${actor}');
-    INSERT INTO public.store_duitnow_qr_history (id, image_path, merchant_name, activated_at)
-      VALUES ('${oldId}', 'old.png', 'Old Merchant', now());
+    INSERT INTO public.store_duitnow_qr_history (id, image_path, merchant_name, account_name, activated_at)
+      VALUES ('${oldId}', 'old.png', 'Old Merchant', 'Old Merchant', now());
   `);
 });
 
-async function manual(url: string | null, user = actor) {
+async function manual(url: string | null, user = actor, accountName = "Old Merchant") {
   return db.query("SELECT public.admin_update_whatsapp_duitnow($1, $2, $3, $4, $5)", [
     user,
     "+60111111111",
-    "Old Merchant",
+    accountName,
     "5678",
     url,
   ]);
@@ -97,6 +97,8 @@ async function state() {
       await db.query<{
         duitnow_qr_image_url: string | null;
         duitnow_qr_verified_at: string | null;
+        duitnow_account_name: string | null;
+        whatsapp_number: string | null;
       }>("SELECT * FROM public.hitpay_settings WHERE id=1")
     ).rows[0],
     history: (
@@ -108,6 +110,19 @@ async function state() {
 }
 
 describe.sequential("DuitNow QR database boundary", () => {
+  it("keeps the QR repair migration after M4 and adds only M4-owned history schema", () => {
+    const migrationNames = readdirSync(dir).filter((name) => /^20261101\d+.*\.sql$/.test(name)).sort();
+    const m4Name = "20261101093000_rail_scoping_and_product_rails.sql";
+    const repairName = "20261101102000_store_duitnow_qr_atomic.sql";
+    expect(migrationNames.indexOf(m4Name)).toBeGreaterThanOrEqual(0);
+    expect(migrationNames.indexOf(m4Name)).toBeLessThan(migrationNames.indexOf(repairName));
+
+    const m4 = readFileSync(join(dir, m4Name), "utf8");
+    const repair = readFileSync(join(dir, repairName), "utf8");
+    expect(m4).toContain("CREATE TABLE IF NOT EXISTS public.store_duitnow_qr_history");
+    expect(repair).toContain("ALTER TABLE public.store_duitnow_qr_history ADD COLUMN IF NOT EXISTS account_name text");
+  });
+
   it("atomically records a URL-free store audit for a confirmed QR activation", async () => {
     await activate("new.png");
     const audit = await db.query<{ actor: string; action: string; entity: string; after: unknown }>(
@@ -144,6 +159,26 @@ describe.sequential("DuitNow QR database boundary", () => {
     });
   });
 
+  it("keeps a verified QR bound to its active history identity while allowing unchanged contact edits", async () => {
+    await expect(manual("old-verified-url", actor, "Different Merchant")).rejects.toThrow(
+      /DUITNOW_QR_USE_VERIFIED_STUDIO/i,
+    );
+    expect((await state()).settings).toMatchObject({
+      duitnow_qr_image_url: "old-verified-url",
+      duitnow_account_name: "Old Merchant",
+      whatsapp_number: "+60123456789",
+    });
+    expect((await db.query("SELECT * FROM public.admin_audit_log")).rows).toHaveLength(0);
+
+    await expect(manual("old-verified-url", actor, "Old Merchant")).resolves.toBeTruthy();
+    expect((await state()).settings).toMatchObject({
+      duitnow_qr_image_url: "old-verified-url",
+      duitnow_account_name: "Old Merchant",
+      whatsapp_number: "+60111111111",
+    });
+    expect((await db.query("SELECT * FROM public.admin_audit_log")).rows).toHaveLength(1);
+  });
+
   it("preserves the verified URL while allowing contact edits and rejects non-admin actors", async () => {
     await manual("old-verified-url");
     const s = (await state()).settings;
@@ -154,6 +189,14 @@ describe.sequential("DuitNow QR database boundary", () => {
     });
     expect(s.duitnow_qr_verified_at).toBeTruthy();
     await expect(manual("old-verified-url", stranger)).rejects.toThrow(/PAYMENT_ADMIN_REQUIRED/i);
+  });
+
+  it("accepts a super_admin through the real has_role(admin) implication", async () => {
+    await expect(manual("old-verified-url", superAdmin)).resolves.toBeTruthy();
+    expect((await state()).settings.whatsapp_number).toBe("+60111111111");
+    expect((await db.query<{ actor_id: string }>("SELECT actor_id FROM public.admin_audit_log")).rows).toEqual([
+      { actor_id: superAdmin },
+    ]);
   });
 
   it("atomically activates a verified upload and restores an existing history entry", async () => {
@@ -241,7 +284,7 @@ describe.sequential("DuitNow QR database boundary", () => {
   });
 
   it("refuses a legacy row with no confirmed account name instead of guessing", async () => {
-    await expect(activate("old.png", "Old Merchant", oldId)).rejects.toThrow(/account|identity/i);
+    await expect(activate("old.png", "Old Merchant", oldId)).rejects.toThrow(/history_changed/i);
     expect((await state()).settings.duitnow_qr_image_url).toBe("old-verified-url");
   });
 
