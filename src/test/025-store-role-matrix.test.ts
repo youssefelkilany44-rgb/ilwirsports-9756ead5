@@ -118,12 +118,18 @@ describe("S014 — the store role matrix", () => {
     expect(res.structuredContent.feed_status.counts).toEqual({ included: 1, skipped: 1 });
   });
 
-  it("a store manager still cannot import or retry an import", async () => {
+  it("a store manager still cannot read, import, or retry an import", async () => {
+    const statusTool = (await import("@/lib/mcp/tools/store-get-import-status")).default;
     const importTool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
     const retryTool = (await import("@/lib/mcp/tools/store-retry-import")).default;
-    const a: any = await (importTool as any).handler({ url: "https://x.test/p" }, ctx);
-    const b: any = await (retryTool as any).handler({ request_id: "r1" }, ctx);
+    const a: any = await (statusTool as any).handler(
+      { request_id: "00000000-0000-0000-0000-000000000001" },
+      ctx,
+    );
+    const b: any = await (importTool as any).handler({ url: "https://x.test/p" }, ctx);
+    const c: any = await (retryTool as any).handler({ request_id: "r1" }, ctx);
     expect(a.structuredContent.error.code).toBe("forbidden");
     expect(b.structuredContent.error.code).toBe("forbidden");
+    expect(c.structuredContent.error.code).toBe("forbidden");
   });
 });

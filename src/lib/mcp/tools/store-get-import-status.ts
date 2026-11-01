@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
-import { importStatusFor } from "./_import-status";
+import { importStatusFor } from "@/lib/mcp/import-status.server";
 
 export default defineTool({
   name: "store_get_import_status",

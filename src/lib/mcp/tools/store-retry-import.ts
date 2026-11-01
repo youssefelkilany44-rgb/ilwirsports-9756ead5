@@ -8,7 +8,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
-import { importStatusFor } from "./_import-status";
+import { importStatusFor } from "@/lib/mcp/import-status.server";
 import importMarketplaceProduct from "./store-import-marketplace-product";
 
 export default defineTool({

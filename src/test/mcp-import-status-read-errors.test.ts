@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { importStatusFor } from "@/lib/mcp/tools/_import-status";
+import { importStatusFor } from "@/lib/mcp/import-status.server";
 
 const adminMocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
@@ -58,6 +58,51 @@ describe("MCP import status read contract", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adminMocks.requireAdmin.mockResolvedValue({ ok: true, userId: "admin-user" });
+  });
+
+  it("refuses all import-status tools before constructing the service-role client", async () => {
+    adminMocks.requireAdmin.mockResolvedValue({
+      ok: false,
+      code: "forbidden",
+      error: "Admin access required.",
+    });
+    const statusTool = (await import("@/lib/mcp/tools/store-get-import-status")).default;
+    const importTool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const retryTool = (await import("@/lib/mcp/tools/store-retry-import")).default;
+
+    const responses = await Promise.all([
+      (statusTool as any).handler({ request_id: requestId }, ctx),
+      (importTool as any).handler(
+        {
+          url: "https://example.com/product",
+          preferred_extractor: null,
+          request_id: requestId,
+          confirm: true,
+        },
+        ctx,
+      ),
+      (retryTool as any).handler(
+        {
+          url: "https://example.com/product",
+          original_request_id: requestId,
+          retry_request_id: "00000000-0000-0000-0000-000000000002",
+          preferred_extractor: "apify_actor",
+          confirm: true,
+        },
+        ctx,
+      ),
+    ]);
+
+    expect(responses.map((response: any) => response.structuredContent?.error?.code)).toEqual([
+      "forbidden",
+      "forbidden",
+      "forbidden",
+    ]);
+    expect(adminMocks.requireAdmin).toHaveBeenCalledTimes(3);
+    expect(adminMocks.guardError).toHaveBeenCalledTimes(3);
+    expect(adminMocks.supabaseServiceRole).not.toHaveBeenCalled();
+    expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
+    expect(persistMocks.persistImportDraft).not.toHaveBeenCalled();
   });
 
   it("healthy row is a successful found result, not a read failure", async () => {

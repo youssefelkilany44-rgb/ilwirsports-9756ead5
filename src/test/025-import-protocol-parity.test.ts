@@ -29,7 +29,7 @@ vi.mock("@/lib/mcp/tools/_admin", async () => {
   };
 });
 
-vi.mock("@/lib/mcp/tools/_import-status", () => ({
+vi.mock("@/lib/mcp/import-status.server", () => ({
   importStatusFor: state.importStatus,
   recoveryLabels: (r: unknown) => r,
 }));

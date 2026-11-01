@@ -7,7 +7,7 @@
  */
 import type { RecoveryAction } from "@/lib/product-source-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { safeDatabaseError } from "../_telemetry";
+import { safeDatabaseError } from "./_telemetry";
 
 export type ImportStatus = {
   found: boolean;

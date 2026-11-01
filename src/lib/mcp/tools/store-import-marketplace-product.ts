@@ -17,7 +17,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
-import { importStatusFor, recoveryLabels } from "./_import-status";
+import { importStatusFor, recoveryLabels } from "@/lib/mcp/import-status.server";
 import { classifyToolError } from "../_telemetry";
 
 function safeDatabaseError(operation: string, error: unknown) {

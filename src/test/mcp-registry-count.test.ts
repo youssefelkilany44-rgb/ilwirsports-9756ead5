@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 /**
  * 005 capability matrix — registration + super_admin answers (code side).
  *
  *  - Registration is 103 tools (65 at 005; 015 T042 added five `store-*` tools and
- *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the nine underscore-prefixed helper
+ *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the eight underscore-prefixed helper
  *    modules (`_admin`, `_admin-audit`, `_admin-pulse`, `_mask`, `_prayer-context`, `_staff`,
- *    `_store-catalog-guard`, `_safe-store-error`, `_import-status`) must NEVER be registered as
+ *    `_store-catalog-guard`, `_safe-store-error`) must NEVER be registered as
  *    tools. Pinned here so adding/removing a tool is a conscious, reviewed act.
  *  - T032 (code half): `has_role` is EXACT match
  *    (`role = _role`, migration 20260510163628 lines 44-51), so
@@ -26,8 +26,15 @@ describe("005/015: MCP registry is 150 tools, helpers unregistered", () => {
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 
-  it("the nine helper modules exist and stay out of the registry", () => {
-    const helpers = ["_admin", "_admin-audit", "_admin-pulse", "_mask", "_prayer-context", "_import-status", "_safe-store-error", "_staff", "_store-catalog-guard"];
+  it("server-only import status helper exists outside the tool registry", () => {
+    const registry = readFileSync("src/lib/mcp/index.ts", "utf8");
+    expect(existsSync("src/lib/mcp/import-status.server.ts")).toBe(true);
+    expect(registry).not.toContain("./import-status.server");
+    expect(registry).not.toContain("./tools/_import-status");
+  });
+
+  it("the eight helper modules exist and stay out of the registry", () => {
+    const helpers = ["_admin", "_admin-audit", "_admin-pulse", "_mask", "_prayer-context", "_safe-store-error", "_staff", "_store-catalog-guard"];
     const onDisk = readdirSync("src/lib/mcp/tools");
     for (const h of helpers) {
       expect(onDisk).toContain(`${h}.ts`);
