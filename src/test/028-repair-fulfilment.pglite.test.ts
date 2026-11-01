@@ -13,7 +13,7 @@ import { calculateCommerceQuote, hashCommerceQuote, type HashedCommerceQuote } f
 
 const read = (file: string) => readFileSync(join(process.cwd(), "supabase/migrations", file), "utf8");
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const PAYER = uid(1), OTHER = uid(2), LEAGUE = uid(3), SEASON = uid(4), DIVISION = uid(5);
+const PAYER = uid(1), OTHER = uid(2), LEAGUE = uid(3), SEASON = uid(4), DIVISION = uid(5), TOURNAMENT = uid(6);
 let db: PGlite;
 let quote: HashedCommerceQuote;
 let nextId = 100;
@@ -82,8 +82,9 @@ beforeAll(async () => {
       rating_deviation numeric DEFAULT 350, status text DEFAULT 'active', UNIQUE(season_id,user_id));
     CREATE TABLE league_teams (id uuid PRIMARY KEY, season_id uuid REFERENCES league_seasons(id), captain_user_id uuid,
       amount_cents integer, currency text, status league_team_status, approved_by uuid, approved_at timestamptz);
-    CREATE TABLE tournament_registrations (id uuid PRIMARY KEY, user_id uuid, status tournament_registration_status,
-      amount_cents integer, cancelled_at timestamptz, approved_by uuid, approved_at timestamptz);
+    CREATE TABLE tournaments (id uuid PRIMARY KEY, max_teams integer, teams_joined integer NOT NULL DEFAULT 0);
+    CREATE TABLE tournament_registrations (id uuid PRIMARY KEY, tournament_id uuid NOT NULL REFERENCES tournaments(id),
+      user_id uuid, status tournament_registration_status, amount_cents integer, cancelled_at timestamptz, approved_by uuid, approved_at timestamptz);
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
     GRANT INSERT ON flex_players TO authenticated;
     INSERT INTO leagues VALUES ('${LEAGUE}','open',false);
@@ -97,6 +98,14 @@ beforeAll(async () => {
   const end = lifecycle.indexOf(endMarker, start);
   if (start < 0 || end < 0) throw new Error("Original Flex registration trigger not found");
   await db.exec(lifecycle.slice(start, end + endMarker.length));
+  // Install the actual capacity rewrite and tournament-count triggers.
+  const tournament = read("20260617195518_d0254603-dd7b-4d4c-8ff5-3c3724f1e8dd.sql");
+  const tournamentStart = tournament.indexOf("CREATE OR REPLACE FUNCTION public.tournament_registration_capacity()");
+  const tournamentEndMarker = "FOR EACH ROW EXECUTE FUNCTION public.tournament_registration_count_sync();";
+  const tournamentEnd = tournament.indexOf(tournamentEndMarker, tournamentStart);
+  if (tournamentStart < 0 || tournamentEnd < 0) throw new Error("Tournament capacity triggers not found");
+  await db.exec(tournament.slice(tournamentStart, tournamentEnd + tournamentEndMarker.length));
+  await db.query("INSERT INTO tournaments(id,max_teams) VALUES ($1,10)", [TOURNAMENT]);
 
   // Reproduce the pre-repair bug with actual SQL: a committed claim followed by
   // a failed target write leaves a retry falsely classified as already done.
@@ -216,8 +225,8 @@ describe("atomic competition fulfilment on real SQL", () => {
       await db.query(`INSERT INTO league_teams(id,season_id,captain_user_id,amount_cents,currency,status)
         VALUES ($1,$2,$3,3000,'MYR','pending_payment')`, [target, SEASON, payer]);
     } else {
-      await db.query(`INSERT INTO tournament_registrations(id,user_id,status,amount_cents)
-        VALUES ($1,$2,'pending_payment',3000)`, [target, payer]);
+      await db.query(`INSERT INTO tournament_registrations(id,tournament_id,user_id,status,amount_cents)
+        VALUES ($1,$2,$3,'pending_payment',3000)`, [target, TOURNAMENT, payer]);
     }
     await db.query(`INSERT INTO order_entitlements(order_id,kind,target_id,user_id,amount_cents,currency,competition_season_id,competition_league_id)
       VALUES ($1,$2,$3,$4,3000,'MYR',$5,$6)`, [order, kind, target, payer, SEASON, LEAGUE]);
@@ -225,6 +234,72 @@ describe("atomic competition fulfilment on real SQL", () => {
     expect(await call(order)).toMatchObject({ fulfilled: false, skipped: true });
     const table = kind === "league_entry" ? "league_teams" : "tournament_registrations";
     expect((await db.query<{ status: string }>(`SELECT status::text AS status FROM ${table} WHERE id='${target}'`)).rows[0].status).toBe("confirmed");
+  });
+});
+
+async function fullTournamentBinding(legacyFulfilled = false) {
+  const order = uid(nextId++), target = uid(nextId++), payer = uid(nextId++);
+  const tournament = uid(nextId++), occupant = uid(nextId++), payment = uid(nextId++);
+  await db.exec("SELECT set_config('request.jwt.claim.role','service_role',false)");
+  await db.query("INSERT INTO tournaments(id,max_teams) VALUES ($1,1)", [tournament]);
+  await db.query(
+    "INSERT INTO tournament_registrations(id,tournament_id,user_id,status,amount_cents) VALUES ($1,$2,$3,'confirmed',3000)",
+    [occupant, tournament, OTHER],
+  );
+  await db.query(
+    "INSERT INTO tournament_registrations(id,tournament_id,user_id,status,amount_cents) VALUES ($1,$2,$3,'pending_payment',3000)",
+    [target, tournament, payer],
+  );
+  await db.query("INSERT INTO orders(id,user_id,status,total_cents,currency) VALUES ($1,$2,'paid',3000,'MYR')", [order,payer]);
+  await db.query(
+    "INSERT INTO payments(id,order_id,user_id,provider,status,amount_cents,currency,provider_ref) VALUES ($1,$2,$3,'hitpay','succeeded',3000,'MYR',$4)",
+    [payment,order,payer,"test:" + order],
+  );
+  await db.query(
+    "INSERT INTO order_entitlements(order_id,kind,target_id,user_id,amount_cents,currency) VALUES ($1,'tournament_entry',$2,$3,3000,'MYR')",
+    [order,target,payer],
+  );
+  if (legacyFulfilled) {
+    await db.query("UPDATE order_entitlements SET state='fulfilled', fulfilled_at=now() WHERE order_id=$1", [order]);
+  }
+  return { order, target, payer, tournament, occupant, payment };
+}
+
+async function tournamentState(row: Awaited<ReturnType<typeof fullTournamentBinding>>) {
+  const order = (await db.query<{ status: string }>("SELECT status::text FROM orders WHERE id=$1", [row.order])).rows[0].status;
+  const binding = (await db.query<{ state: string }>("SELECT state FROM order_entitlements WHERE order_id=$1", [row.order])).rows[0].state;
+  const registration = (await db.query<{ status: string }>("SELECT status::text FROM tournament_registrations WHERE id=$1", [row.target])).rows[0].status;
+  const count = (await db.query<{ teams_joined: number }>("SELECT teams_joined FROM tournaments WHERE id=$1", [row.tournament])).rows[0].teams_joined;
+  const audits = (await db.query("SELECT id FROM store_audit_log WHERE action='tournament_entry_confirmed' AND entity_id=$1", [row.payment])).rows.length;
+  return { order, binding, registration, count, audits };
+}
+
+describe("M6 actual tournament capacity trigger", () => {
+  it.each([false,true])("keeps paid entry retryable when full (legacy fulfilled binding: %s)", async (legacyFulfilled) => {
+    const row = await fullTournamentBinding(legacyFulfilled);
+    await expect(call(row.order)).rejects.toThrow(/competition_tournament_capacity_unavailable.*retry/i);
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: legacyFulfilled ? "fulfilled" : "pending",
+      registration: "pending_payment", count: 1, audits: 0,
+    });
+    await db.query("DELETE FROM tournament_registrations WHERE id=$1", [row.occupant]);
+    expect(await call(row.order)).toEqual({ fulfilled: true, skipped: false });
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: "fulfilled", registration: "confirmed", count: 1, audits: 1,
+    });
+    expect(await call(row.order)).toEqual({ fulfilled: false, skipped: true });
+    expect((await tournamentState(row)).audits).toBe(1);
+  });
+
+  it("fulfils an already-confirmed target once without a second capacity transition", async () => {
+    const row = await fullTournamentBinding();
+    await db.query("DELETE FROM tournament_registrations WHERE id=$1", [row.occupant]);
+    await db.query("UPDATE tournament_registrations SET status='confirmed' WHERE id=$1", [row.target]);
+    expect(await call(row.order)).toEqual({ fulfilled: true, skipped: false });
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: "fulfilled", registration: "confirmed", count: 1, audits: 1,
+    });
+    expect(await call(row.order)).toEqual({ fulfilled: false, skipped: true });
   });
 });
 
