@@ -1,5 +1,13 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:01 MYT
+
+M5 `20261101094000_product_license_codes` is LIVE_DB_PROVEN and tracked exactly once as of 22:01 MYT. Its exact-source SHA256 is `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`; the fresh rollback rehearsal, lock preflight, atomic apply and independent privacy/readback passed. No license product, pool row or Vault key was present. Do not reapply.
+
+LOCAL_TESTED on disposable PostgreSQL 17.11: concurrent license allocation with shortage, same-order retry, refund versus retry, and free-claim holder/product locking across distinct keys with authorized replay. Reproducible local script/transcript: `qa-tools/pg17/verify-028-release-overlap.py` and `qa-tools/pg17/runs/028-license-tier-concurrency.txt`.
+
+The full guard on `c18e8412b` FAILED with three fixture-related TypeScript errors. Independent PostgreSQL reproduced a stale-preview league fixture child deletion; a scoped worker is repairing it. Live `get_active_membership_tier(uuid)` also remains anonymously callable and lacks an owner check; a separate scoped worker is repairing the public/private boundary without breaking internal sync/reward functions. Phase C and deployed journey proof remain open. Historical checkpoint entries below are superseded where they conflict with this section.
+
 updated: 2026-11-01 MYT
 coordinator: Codex gpt-6.1-sol
 phase: REOPENED / RELEASE_BLOCKED

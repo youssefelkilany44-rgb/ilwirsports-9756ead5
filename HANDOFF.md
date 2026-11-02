@@ -1,4 +1,12 @@
-## 2026-11-02 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 22:01 MYT — Spec 028 continuation checkpoint (latest)
+
+LIVE_DB_PROVEN: license migration `20261101094000_product_license_codes` and its exact-source tracking row committed atomically at 22:00:54 MYT after a live rollback rehearsal, Q16=0, and an 8-second lock timeout. Independent readback at 22:01:10 confirmed exactly one tracking row, source SHA256 `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`, RLS, anon/authenticated denied table SELECT and reveal RPC, and service-role access. At readback there were zero license products, pool rows and Vault keys. Do not reapply.
+
+LOCAL_TESTED: real PostgreSQL 17.11 two-connection tests proved competing multi-unit license orders, a shortage, same-order retries after restocking, and refund racing retry, as well as two free claims using distinct keys for one holder/product with one order and authorized replay. Script and transcript are `qa-tools/pg17/verify-028-release-overlap.py` and `qa-tools/pg17/runs/028-license-tier-concurrency.txt`, outside the repo. Product-tier migration `20261101104000` is still unapplied. Earlier statements below describe historical states.
+
+The full main push guard on `c18e8412b` FAILED due to three league TypeScript errors. An independent PostgreSQL proof confirmed a fourth league defect: fixture regeneration can cascade-delete squad, media, event or MVP-vote data added after preview. A separate worker is repairing both in `codex/028-league-preview-safety`. Production metadata confirmed `get_active_membership_tier(uuid)` grants anon execution and lacks an owner guard; a second worker is repairing this separately in `codex/028-tier-owner-guard`. Live main and Lovable remain at `9a387626e`; full guard must pass again after integration, and deployed/browser/provider evidence remains open.
+
+## 2026-11-02 MYT — Spec 028 earlier continuation checkpoint
 
 LIVE_DB_PROVEN 2026-11-02 19:01:09 MYT: `20261101100000_atomic_competition_fulfilment` committed once with exact-source tracking after successful disposable two-connection proof, live rollback rehearsal and Q16=0. Independent readback confirmed one tracking row with SHA256 `a857cfb49ba4682c855518bccda753ba7014828220c70dd065371d87d8db634b`, authenticated execution denied, service-role execution allowed, both tournament capacity/count triggers active and post-DDL Q16=1. Do not reapply. Old published main still uses the older fulfillment path until candidate is published; no historical order was repaired. Do not claim provider/browser proof.
 

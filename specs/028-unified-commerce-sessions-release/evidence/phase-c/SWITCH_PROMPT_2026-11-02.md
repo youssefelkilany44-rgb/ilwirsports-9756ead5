@@ -1,5 +1,12 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+# Latest continuation — 2026-11-02 22:01 MYT
+
+- LIVE_DB_PROVEN: M5 `20261101094000` and exact-source tracking committed together at 22:00:54 after Q16=0, a fresh exact-source rollback rehearsal and 8-second lock timeout. Readback verified SHA256 `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`, RLS, public denial, service-only reveal and exactly one tracking row. Zero license products, code rows or Vault keys existed. **Never reapply M5.**
+- PostgreSQL 17.11 two-connection proof passed for competing multi-unit orders, shortage, concurrent same-order retry, refund versus retry, and a distinct-key free-claim limit with replay. Local artifacts are `qa-tools/pg17/verify-028-release-overlap.py` and `qa-tools/pg17/runs/028-license-tier-concurrency.txt`. The tier migration `20261101104000` is still unapplied.
+- Main guard on `c18e8412b` failed on three league TypeScript errors. Independent PostgreSQL reproduced a fixture regeneration data-loss race; see `qa-tools/pg17/league-proof-20261102-821b4e62-report.md`. Repair in progress in `codex/028-league-preview-safety`.
+- Live membership-tier lookup grants anon and lacks owner checks. Repair in progress in `codex/028-tier-owner-guard` with attention to service-only reward and membership-sync callers. Re-run the complete main guard after all fixes. Main and Lovable remained at `9a387626e` at the last read. No deployment proof.
+
 ## Latest checkpoint — 2026-11-02 19:01 MYT (read before older entries)
 
 Continue from integration branch `codex/028-repair-integrate` in `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/w-028-repair-integrate`. Inspect `git status`/HEAD and remote, since a push and final guard may have started after this checkpoint. Main and Lovable were last verified at `9a387626e`; no owner Publish. The owner authorizes production migrations and main push, with no typed phrase; keep the normal lock/readback and pre-push guard. Do not call GPT-6.1 Sol again.
