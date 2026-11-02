@@ -1,5 +1,11 @@
 # Six carry-over branches: reviewed dispositions (2026-11-01)
 
+## 2026-11-02 update
+
+The safe fixture-stage subset of p2-03 is integrated at `8f690f11b`, `01b17dc3f`, `d3fbc0b08`, and `0ba8bbae9`. It rejects completed/archived season replacement, binds confirmation to a locked fixture snapshot, gives active fixtures-stage grantees a minimal scoped season projection, and wires the staff panel and MCP preview/confirm flow. Worker-focused backend tests passed 71/71; UI/MCP tests passed 34/34 in the final runs (17 MCP, 3 season picker, 4 fixture UI, 10 permissions). Root must still run combined-candidate checks, full TypeScript/guard, target SQL rehearsal and readback, and deployed staff/MCP journeys. New migration `20261102142902` is unapplied.
+
+The older p2-03 migration `20261026180000_league_staff_stage_rpcs.sql` is not on this candidate and is not tracked live. It also includes approval, rejection, results and close RPCs; it must not later be applied unchanged because it would replace the hardened fixture signature with an unsafe older writer. The fixture subset does not complete the other p2-03 stages or season-close race repair. Other rows below remain open as stated.
+
 Candidate excludes the unsafe source branches below. They are not treated as merged, repaired or runtime-proven. A scratch worktree was used to inspect merges; its p2-03 conflict was aborted. The completed Spec 028 lanes remain preserved in the candidate.
 
 | Branch | Disposition | Evidence and required next work |
