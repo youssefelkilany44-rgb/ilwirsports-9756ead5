@@ -1,3 +1,7 @@
+## 2026-11-02 23:24 MYT — Analytics short-page follow-up (latest)
+
+The local analytics helper now advances by actual page length, checks stable IDs and fails closed on repeated or missing rows. Worker tests passed 22/22 including a simulated three-row server cap. Out-of-range PostgREST HTTP 416 behavior, guest-conversion and event-read error handling are still being checked; do not mark R028-15 complete before those checks and the combined TypeScript/guard.
+
 ## 2026-11-02 23:20 MYT — Spec 028 production migration checkpoint (latest)
 
 LIVE_DB_PROVEN: product-launch migration `20261102160000` and compatible league-create migration `20261103040000` were applied together with exact-source tracking after individual live-schema rollback rehearsals, Q16=0 and an 8-second lock timeout. Independent readback verified SHA256 values `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63` and `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`, all three new RPCs service-only, and unchanged legacy league RPC body SHA `eb15f1f85b86cf44185ba93f97b340564c590da826421fdef59e81aa979158d3`. Never reapply. No campaign, product, league or user data was created or changed by the rollout. Post-DDL Q16 was 2; recheck before any further DDL. PostgREST HTTP schema-cache visibility remains UNVERIFIED.

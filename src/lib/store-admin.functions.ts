@@ -873,7 +873,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, to);
-      }),
+      }, (order) => order.id),
       previewOrdersQuery.limit(5000),
       supabaseAdmin
         .from("store_versions")

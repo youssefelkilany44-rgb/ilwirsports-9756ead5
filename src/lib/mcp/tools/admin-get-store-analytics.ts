@@ -100,7 +100,7 @@ export default defineTool({
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to);
-    });
+    }, (order) => order.id);
     if (allOrdersRead.error) {
       return errorResult(
         `Could not read orders: ${allOrdersRead.error.message} — retry once`,

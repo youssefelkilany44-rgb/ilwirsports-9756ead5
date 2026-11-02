@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateStoreAnalyticsRevenue,
   getStoreAnalyticsRefundUnknownMessage,
+  readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsOrder,
   type StoreAnalyticsPayment,
@@ -74,6 +75,68 @@ function capture(overrides: Partial<StoreAnalyticsPayment> = {}): StoreAnalytics
 }
 
 describe("store analytics revenue source reads", () => {
+  it("continues order pages by returned row count when the server cap is below the requested range", async () => {
+    const orders = Array.from({ length: 8 }, (_, index) => paidOrder({ id: `order-${index}` }));
+    const requestedOffsets: number[] = [];
+
+    const result = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      (from, to) => {
+        requestedOffsets.push(from);
+        return Promise.resolve({
+          data: orders.slice(from, Math.min(to + 1, from + 3)),
+          error: null,
+        });
+      },
+      (row) => row.id,
+    );
+
+    expect(result).toEqual({ data: orders, error: null });
+    expect(requestedOffsets).toEqual([0, 3, 6, 8]);
+  });
+
+  it("fails closed if the orders range returns the same row again", async () => {
+    const repeatedOrder = paidOrder({ id: "repeated-order" });
+
+    const result = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      () => Promise.resolve({ data: [repeatedOrder], error: null }),
+      (row) => row.id,
+    );
+
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toMatch(/duplicate.*id|repeated.*row/i);
+  });
+
+  it("continues batched ledger pages by returned row count under a three-row server cap", async () => {
+    const expectedRows = Array.from({ length: 8 }, (_, index) =>
+      refundRow("order-one", `refund-${index}`),
+    );
+    const requestedOffsets: number[] = [];
+    const client = makeRefundReadClient((_orderIds, from, to) => {
+      requestedOffsets.push(from);
+      return { data: expectedRows.slice(from, Math.min(to + 1, from + 3)), error: null };
+    });
+
+    const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
+
+    expect(result).toEqual({ data: expectedRows, error: null });
+    expect(requestedOffsets).toEqual([0, 3, 6, 8]);
+  });
+
+  it("fails closed if a batched ledger range returns the same row again", async () => {
+    const repeatedRefund = refundRow("order-one", "repeated-refund");
+    const requestedOffsets: number[] = [];
+    const client = makeRefundReadClient((_orderIds, from) => {
+      requestedOffsets.push(from);
+      return { data: [repeatedRefund], error: null };
+    });
+
+    const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
+
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toMatch(/duplicate.*id|repeated.*row/i);
+    expect(requestedOffsets).toEqual([0, 1]);
+  });
+
   it("reads 401 IDs in bounded batches, paginates, and merges every row in stable batch order", async () => {
     const orderIds = Array.from(
       { length: 401 },
@@ -114,8 +177,11 @@ describe("store analytics revenue source reads", () => {
     ).toEqual([
       [200, 0, 999],
       [200, 1000, 1999],
+      [200, 1001, 2000],
       [200, 0, 999],
+      [200, 200, 1199],
       [1, 0, 999],
+      [1, 1, 1000],
     ]);
   });
 
@@ -124,11 +190,15 @@ describe("store analytics revenue source reads", () => {
       { length: 401 },
       (_, index) => `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`,
     );
-    const client = makeRefundReadClient((batch, from) =>
-      batch[0] === orderIds[200]
-        ? { data: null, error: { message: "refund read failed" } }
-        : { data: [refundRow(batch[0], `row-${from}`)], error: null },
-    );
+    const client = makeRefundReadClient((batch, from) => {
+      if (batch[0] === orderIds[200]) {
+        return { data: null, error: { message: "refund read failed" } };
+      }
+      return {
+        data: from === 0 ? [refundRow(batch[0], "row-0")] : [],
+        error: null,
+      };
+    });
 
     const result = await readStoreAnalyticsRefundRows(client as never, orderIds);
 

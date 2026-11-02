@@ -13,6 +13,7 @@ type TestOrder = Record<string, unknown> & {
 };
 
 type TestRefund = Record<string, unknown> & {
+  id: string;
   order_id: string;
   amount_cents: number;
   status: string;
@@ -36,6 +37,8 @@ const state = vi.hoisted(() => ({
   orderReadErrorAtOffset: null as number | null,
   orderItemsReadError: null as { message: string } | null,
   lowStockReadError: null as { message: string } | null,
+  serverMaxRows: 1000,
+  repeatPageForTable: null as string | null,
   tableReads: [] as string[],
 }));
 const uiState = vi.hoisted(() => ({
@@ -131,9 +134,12 @@ function queryFor(table: string) {
                   ? state.lowStockReadError
                   : null;
       const rows = tableRows(table).filter((row) => filters.every((filter) => filter(row)));
-      const serverMaxRows = table === "orders" || table === "order_items" ? 1000 : Infinity;
+      const serverMaxRows = ["orders", "order_items", "payments", "refund_requests"].includes(table)
+        ? state.serverMaxRows
+        : Infinity;
+      const pageStart = page ? (table === state.repeatPageForTable ? 0 : page[0]) : 0;
       const data = page
-        ? rows.slice(page[0], Math.min(page[1] + 1, page[0] + serverMaxRows))
+        ? rows.slice(pageStart, Math.min(page[1] + 1, pageStart + serverMaxRows))
         : rows.slice(0, Math.min(limit, serverMaxRows));
       return Promise.resolve({ data: error ? null : data, error }).then(
         resolve ?? undefined,
@@ -331,6 +337,7 @@ function setRevenueFixture() {
     ] satisfies TestPayment[],
     refund_requests: [
       {
+        id: "refund-current-full-part-1",
         order_id: "current-full-refund",
         amount_cents: 1_500,
         status: "refunded",
@@ -338,6 +345,7 @@ function setRevenueFixture() {
         created_at: "2026-11-01T13:00:00.000Z",
       },
       {
+        id: "refund-current-full-part-2",
         order_id: "current-full-refund",
         amount_cents: 2_500,
         status: "refunded",
@@ -345,6 +353,7 @@ function setRevenueFixture() {
         created_at: "2026-11-01T13:00:00.000Z",
       },
       {
+        id: "refund-current-partial-part-1",
         order_id: "current-partial",
         amount_cents: 700,
         status: "refunded",
@@ -352,6 +361,7 @@ function setRevenueFixture() {
         created_at: "2026-10-30T13:00:00.000Z",
       },
       {
+        id: "refund-current-partial-part-2",
         order_id: "current-partial",
         amount_cents: 300,
         status: "refunded",
@@ -359,6 +369,7 @@ function setRevenueFixture() {
         created_at: "2026-10-30T13:00:00.000Z",
       },
       {
+        id: "refund-current-pending-processing",
         order_id: "current-pending",
         amount_cents: 2_000,
         status: "processing",
@@ -366,6 +377,7 @@ function setRevenueFixture() {
         created_at: "2026-10-29T13:00:00.000Z",
       },
       {
+        id: "refund-current-pending-failed",
         order_id: "current-pending",
         amount_cents: 500,
         status: "failed",
@@ -373,6 +385,7 @@ function setRevenueFixture() {
         created_at: "2026-10-29T14:00:00.000Z",
       },
       {
+        id: "refund-previous-partial",
         order_id: "previous-partial",
         amount_cents: 1_000,
         status: "refunded",
@@ -380,6 +393,7 @@ function setRevenueFixture() {
         created_at: "2026-11-02T11:00:00.000Z",
       },
       {
+        id: "refund-previous-full",
         order_id: "previous-full-refund",
         amount_cents: 7_000,
         status: "refunded",
@@ -400,6 +414,8 @@ function setRevenueFixture() {
   state.orderReadErrorAtOffset = null;
   state.orderItemsReadError = null;
   state.lowStockReadError = null;
+  state.serverMaxRows = 1000;
+  state.repeatPageForTable = null;
   state.tableReads.length = 0;
 }
 
@@ -445,6 +461,7 @@ describe("R028-15 store refund analytics", () => {
       })),
       refund_requests: [],
       order_items: orders.map((item) => ({
+        id: `item-${item.id}`,
         order_id: item.id,
         product_title: "Synthetic item",
         quantity: 1,
@@ -479,6 +496,82 @@ describe("R028-15 store refund analytics", () => {
       units_sold: 5_001,
       units_per_transaction: 1,
     });
+  });
+
+  it("reads every revenue source when the server caps each range at three rows", async () => {
+    const orders = Array.from({ length: 8 }, (_, index) =>
+      order(`small-cap-order-${index}`, 100, "2026-11-01T12:00:00.000Z"),
+    );
+    state.serverMaxRows = 3;
+    state.tables = {
+      orders,
+      payments: orders.map((item) => ({
+        id: `pay-${item.id}`,
+        order_id: item.id,
+        status: "succeeded",
+        amount_cents: 100,
+        created_at: "2026-11-01T12:01:00.000Z",
+      })),
+      refund_requests: [],
+      order_items: orders.map((item) => ({
+        id: `item-${item.id}`,
+        order_id: item.id,
+        product_title: "Three-row cap item",
+        quantity: 1,
+        unit_price_cents: 100,
+      })),
+      preview_orders: [],
+      store_versions: [],
+      product_variants: [],
+      store_events: [],
+      analytics_events: [],
+    };
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "all" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "all" }, MCP_CONTEXT);
+    const uiMetrics = (uiResult as { metrics: AnalyticsMetrics }).metrics;
+    const mcpMetrics = (mcpResult as { structuredContent: { metrics: AnalyticsMetrics } })
+      .structuredContent.metrics;
+
+    expect(uiMetrics).toMatchObject({ gmv_cents: 800, paid_revenue_orders: 8, units_sold: 8 });
+    expect(mcpMetrics).toMatchObject({ gmv_cents: 800, paid_orders_count: 8, units_sold: 8 });
+  });
+
+  it("fails closed when a later order-item page repeats the same row IDs in UI and MCP", async () => {
+    state.serverMaxRows = 3;
+    state.repeatPageForTable = "order_items";
+    state.tables.orders = [order("repeated-item-order", 100, "2026-11-01T12:00:00.000Z")];
+    state.tables.payments = [
+      {
+        id: "pay-repeated-item-order",
+        order_id: "repeated-item-order",
+        status: "succeeded",
+        amount_cents: 100,
+        created_at: "2026-11-01T12:01:00.000Z",
+      },
+    ];
+    state.tables.refund_requests = [];
+    state.tables.order_items = Array.from({ length: 4 }, (_, index) => ({
+      id: `repeated-item-${index}`,
+      order_id: "repeated-item-order",
+      product_title: "Synthetic item",
+      quantity: 1,
+      unit_price_cents: 25,
+    }));
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/duplicate row id/i);
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.message).toMatch(/duplicate row id/i);
   });
 
   it("returns unknown for a positive live paid order with no captured payment in UI and MCP", async () => {
@@ -664,6 +757,7 @@ describe("R028-15 store refund analytics", () => {
 
   it("returns unknown for an ambiguous provider outcome instead of treating it as no refund", async () => {
     state.tables.refund_requests.push({
+      id: "refund-current-pending-unverified",
       order_id: "current-pending",
       amount_cents: 700,
       status: "UNVERIFIED",
