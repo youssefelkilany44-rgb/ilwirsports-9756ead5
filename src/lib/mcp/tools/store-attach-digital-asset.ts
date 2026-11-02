@@ -5,6 +5,11 @@ import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 import {
+  cancelResponseBodyQuietly,
+  readCappedResponseBody,
+  ResponseBodyTooLargeError,
+} from "@/lib/capped-response-body.server";
+import {
   DIGITAL_BUCKET,
   MAX_DIGITAL_ASSET_BYTES,
   buildDigitalAssetPath,
@@ -95,14 +100,18 @@ export default defineTool({
     } catch (e) {
       return errorResult("store_attach_digital_asset: The file could not be fetched. — Check that the public HTTPS URL is reachable and retry once.", "fetch_failed");
     }
-    if (!res.ok) return errorResult(`File not reachable (HTTP ${res.status}).`, "fetch_failed");
-    const length = Number(res.headers.get("content-length") ?? "0");
-    if (Number.isFinite(length) && length > MAX_DIGITAL_ASSET_BYTES) {
-      return errorResult("File is larger than the 200 MB digital asset limit.", "too_large");
+    if (!res.ok) {
+      await cancelResponseBodyQuietly(res.body);
+      return errorResult(`File not reachable (HTTP ${res.status}).`, "fetch_failed");
     }
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.byteLength > MAX_DIGITAL_ASSET_BYTES) {
-      return errorResult("File is larger than the 200 MB digital asset limit.", "too_large");
+    let bytes: Uint8Array;
+    try {
+      bytes = await readCappedResponseBody(res, MAX_DIGITAL_ASSET_BYTES);
+    } catch (error) {
+      if (error instanceof ResponseBodyTooLargeError) {
+        return errorResult("File is larger than the 200 MB digital asset limit.", "too_large");
+      }
+      return errorResult("The file could not be read completely. Check the source and retry.", "fetch_failed");
     }
     const name =
       filename?.trim() ||

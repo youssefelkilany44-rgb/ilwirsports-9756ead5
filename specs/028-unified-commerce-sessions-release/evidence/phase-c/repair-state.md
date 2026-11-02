@@ -1,5 +1,11 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:34 MYT
+
+R028-23 source repair: the remote digital-asset MCP path previously called `response.arrayBuffer()` before enforcing the 200 MiB limit, even if the server omitted or misstated Content-Length. Focused tests first reproduced failure to cancel two oversized streams and an unhandled interrupted read. The path now uses the existing bounded response reader, cancels oversized/error responses and returns a retryable error for read failure. The new stream test and existing signed-upload/authority suites passed 12/12. This is local evidence; Cloudflare Worker memory/runtime proof remains open.
+
+R028-28's exact-source migration SHA256 `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21` passed a guarded live-schema rollback rehearsal with synthetic same-owner, cross-user denial and service-role controls. Independent readback confirmed its helper/tracking row were rolled back and old anon grant still existed. Do not apply it until the compatible app is deployed.
+
 ## Latest continuation — 2026-11-02 22:27 MYT
 
 LIVE_DB_PROVEN: `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 after a target rollback rehearsal, Q16=0, a fresh four-child FK preflight and an 8-second lock timeout. Independent readback confirmed one matching SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, linked-record protection and expected anon/authenticated grants. No fixture data was changed. Never reapply.
