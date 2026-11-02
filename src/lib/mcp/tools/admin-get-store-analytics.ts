@@ -86,21 +86,26 @@ export default defineTool({
     const querySince = prevSince ? prevSince.toISOString() : currentSince.toISOString();
 
     // 1. Query live orders
-    const allOrdersRead = await readStoreAnalyticsPages<StoreAnalyticsOrder>((from, to) => {
-      let query = sb
-        .from("orders")
-        .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
-        .or("payment_mode.is.null,payment_mode.neq.sandbox");
+    const allOrdersRead = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      (from, to) => {
+        let query = sb
+          .from("orders")
+          .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
+            count: "exact",
+          })
+          .or("payment_mode.is.null,payment_mode.neq.sandbox");
 
-      if (val.time_range !== "all") {
-        query = query.gte("created_at", querySince);
-      }
+        if (val.time_range !== "all") {
+          query = query.gte("created_at", querySince);
+        }
 
-      return query
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to);
-    }, (order) => order.id);
+        return query
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+      },
+      (order) => order.id,
+    );
     if (allOrdersRead.error) {
       return errorResult(
         `Could not read orders: ${allOrdersRead.error.message} — retry once`,

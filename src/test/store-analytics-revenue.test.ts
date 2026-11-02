@@ -9,9 +9,13 @@ import {
   type StoreAnalyticsRefund,
 } from "@/lib/store-analytics-revenue";
 
-type ReadResult = { data: StoreAnalyticsRefund[] | null; error: { message: string } | null };
+type ReadResult = {
+  data: StoreAnalyticsRefund[] | null;
+  error: { message: string; code?: string; status?: number } | null;
+  count: number | null;
+};
 type ReadQuery = PromiseLike<ReadResult> & {
-  select: (columns: string) => ReadQuery;
+  select: (columns: string, options?: { count: "exact" }) => ReadQuery;
   in: (column: string, values: string[]) => ReadQuery;
   order: (column: string, options: { ascending: boolean }) => ReadQuery;
   range: (from: number, to: number) => ReadQuery;
@@ -85,25 +89,103 @@ describe("store analytics revenue source reads", () => {
         return Promise.resolve({
           data: orders.slice(from, Math.min(to + 1, from + 3)),
           error: null,
+          count: orders.length,
         });
       },
       (row) => row.id,
     );
 
     expect(result).toEqual({ data: orders, error: null });
-    expect(requestedOffsets).toEqual([0, 3, 6, 8]);
+    expect(requestedOffsets).toEqual([0, 3, 6]);
   });
 
   it("fails closed if the orders range returns the same row again", async () => {
     const repeatedOrder = paidOrder({ id: "repeated-order" });
 
     const result = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
-      () => Promise.resolve({ data: [repeatedOrder], error: null }),
+      () => Promise.resolve({ data: [repeatedOrder], error: null, count: 2 }),
       (row) => row.id,
     );
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toMatch(/duplicate.*id|repeated.*row/i);
+  });
+
+  it("fails closed when an exact count is missing or changes between pages", async () => {
+    const firstOrder = paidOrder({ id: "first-order" });
+    const secondOrder = paidOrder({ id: "second-order" });
+    const missingCount = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      () => Promise.resolve({ data: [firstOrder], error: null, count: null }),
+      (row) => row.id,
+    );
+
+    expect(missingCount.data).toBeNull();
+    expect(missingCount.error?.message).toMatch(/exact row count/i);
+
+    const changedCount = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      (from) =>
+        Promise.resolve({
+          data: from === 0 ? [firstOrder] : [secondOrder],
+          error: null,
+          count: from === 0 ? 2 : 3,
+        }),
+      (row) => row.id,
+    );
+
+    expect(changedCount.data).toBeNull();
+    expect(changedCount.error?.message).toMatch(/count changed/i);
+  });
+
+  it("stops before an exact-count end 416 but preserves a genuine in-range 416 error", async () => {
+    const orders = Array.from({ length: 5 }, (_, index) => paidOrder({ id: `order-${index}` }));
+    const endRangeRequests: number[] = [];
+    const complete = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      (from, to) => {
+        endRangeRequests.push(from);
+        if (from >= orders.length) {
+          return Promise.resolve({
+            data: null,
+            error: { message: "HTTP Range error", code: "PGRST103", status: 416 },
+            count: null,
+            status: 416,
+          });
+        }
+        return Promise.resolve({
+          data: orders.slice(from, Math.min(to + 1, from + 3)),
+          error: null,
+          count: orders.length,
+        });
+      },
+      (row) => row.id,
+    );
+
+    expect(complete).toEqual({ data: orders, error: null });
+    expect(endRangeRequests).toEqual([0, 3]);
+
+    const invalidRangeRequests: number[] = [];
+    const invalidRange = await readStoreAnalyticsPages<StoreAnalyticsOrder>(
+      (from, to) => {
+        invalidRangeRequests.push(from);
+        if (from === 3) {
+          return Promise.resolve({
+            data: null,
+            error: { message: "HTTP Range error", code: "PGRST103", status: 416 },
+            count: null,
+            status: 416,
+          });
+        }
+        return Promise.resolve({
+          data: orders.slice(from, Math.min(to + 1, from + 3)),
+          error: null,
+          count: orders.length,
+        });
+      },
+      (row) => row.id,
+    );
+
+    expect(invalidRange.data).toBeNull();
+    expect(invalidRange.error?.message).toBe("HTTP Range error");
+    expect(invalidRangeRequests).toEqual([0, 3]);
   });
 
   it("continues batched ledger pages by returned row count under a three-row server cap", async () => {
@@ -113,13 +195,17 @@ describe("store analytics revenue source reads", () => {
     const requestedOffsets: number[] = [];
     const client = makeRefundReadClient((_orderIds, from, to) => {
       requestedOffsets.push(from);
-      return { data: expectedRows.slice(from, Math.min(to + 1, from + 3)), error: null };
+      return {
+        data: expectedRows.slice(from, Math.min(to + 1, from + 3)),
+        error: null,
+        count: expectedRows.length,
+      };
     });
 
     const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
 
     expect(result).toEqual({ data: expectedRows, error: null });
-    expect(requestedOffsets).toEqual([0, 3, 6, 8]);
+    expect(requestedOffsets).toEqual([0, 3, 6]);
   });
 
   it("fails closed if a batched ledger range returns the same row again", async () => {
@@ -127,7 +213,7 @@ describe("store analytics revenue source reads", () => {
     const requestedOffsets: number[] = [];
     const client = makeRefundReadClient((_orderIds, from) => {
       requestedOffsets.push(from);
-      return { data: [repeatedRefund], error: null };
+      return { data: [repeatedRefund], error: null, count: 2 };
     });
 
     const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
@@ -156,7 +242,11 @@ describe("store analytics revenue source reads", () => {
     const client = makeRefundReadClient((batch, from, to) => {
       calls.push({ orderIds: batch, from, to });
       const batchIndex = orderIds.indexOf(batch[0]) / 200;
-      return { data: rowsByBatch[batchIndex].slice(from, to + 1), error: null };
+      return {
+        data: rowsByBatch[batchIndex].slice(from, to + 1),
+        error: null,
+        count: rowsByBatch[batchIndex].length,
+      };
     });
 
     const result = await readStoreAnalyticsRefundRows(client, orderIds);
@@ -177,11 +267,8 @@ describe("store analytics revenue source reads", () => {
     ).toEqual([
       [200, 0, 999],
       [200, 1000, 1999],
-      [200, 1001, 2000],
       [200, 0, 999],
-      [200, 200, 1199],
       [1, 0, 999],
-      [1, 1, 1000],
     ]);
   });
 
@@ -192,11 +279,12 @@ describe("store analytics revenue source reads", () => {
     );
     const client = makeRefundReadClient((batch, from) => {
       if (batch[0] === orderIds[200]) {
-        return { data: null, error: { message: "refund read failed" } };
+        return { data: null, error: { message: "refund read failed" }, count: null };
       }
       return {
         data: from === 0 ? [refundRow(batch[0], "row-0")] : [],
         error: null,
+        count: 1,
       };
     });
 

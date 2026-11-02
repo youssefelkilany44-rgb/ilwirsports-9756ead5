@@ -56,10 +56,11 @@ const uiState = vi.hoisted(() => ({
 type TestQueryResult = {
   data: Array<Record<string, unknown>> | null;
   error: { message: string } | null;
+  count: number | null;
 };
 
 type TestQuery = PromiseLike<TestQueryResult> & {
-  select: (columns: string) => TestQuery;
+  select: (columns: string, options?: { count?: "exact" }) => TestQuery;
   eq: (column: string, value: unknown) => TestQuery;
   in: (column: string, values: unknown[]) => TestQuery;
   gte: (column: string, value: string) => TestQuery;
@@ -80,8 +81,12 @@ function queryFor(table: string) {
   const filters: Array<(row: Record<string, unknown>) => boolean> = [];
   let limit = Number.POSITIVE_INFINITY;
   let page: [number, number] | null = null;
+  let countRequested = false;
   const query = {
-    select: () => query,
+    select: (_columns: string, options?: { count?: "exact" }) => {
+      countRequested = options?.count === "exact";
+      return query;
+    },
     eq: (column: string, value: unknown) => {
       filters.push((row) => row[column] === value);
       return query;
@@ -141,10 +146,11 @@ function queryFor(table: string) {
       const data = page
         ? rows.slice(pageStart, Math.min(page[1] + 1, pageStart + serverMaxRows))
         : rows.slice(0, Math.min(limit, serverMaxRows));
-      return Promise.resolve({ data: error ? null : data, error }).then(
-        resolve ?? undefined,
-        reject ?? undefined,
-      );
+      return Promise.resolve({
+        data: error ? null : data,
+        error,
+        count: error || !countRequested ? null : rows.length,
+      }).then(resolve ?? undefined, reject ?? undefined);
     },
   } as unknown as TestQuery;
   return query;

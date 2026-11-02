@@ -66,25 +66,39 @@ export type StoreAnalyticsRead<T> = {
 type StoreAnalyticsQueryResult<T> = {
   data: T[] | null;
   error: { message: string } | null;
+  count: number | null;
+  status?: number;
 };
 
 type StoreAnalyticsPageResult<T> = {
   data: T[] | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string; status?: number } | null;
+  count: number | null;
+  status?: number;
 };
 
-type StoreAnalyticsFilterQuery = PromiseLike<StoreAnalyticsQueryResult<unknown>> & {
-  in: (column: string, values: string[]) => StoreAnalyticsFilterQuery;
-  order: (column: string, options: { ascending: boolean }) => StoreAnalyticsFilterQuery;
-  range: (from: number, to: number) => StoreAnalyticsFilterQuery;
+type StoreAnalyticsFilterQuery<T> = PromiseLike<StoreAnalyticsQueryResult<T>> & {
+  in: (column: string, values: string[]) => StoreAnalyticsFilterQuery<T>;
+  order: (column: string, options: { ascending: boolean }) => StoreAnalyticsFilterQuery<T>;
+  range: (from: number, to: number) => StoreAnalyticsFilterQuery<T>;
 };
 
-type StoreAnalyticsQuery = {
-  select: (columns: string) => StoreAnalyticsFilterQuery;
+type StoreAnalyticsRow<TTable extends "refund_requests" | "payments" | "order_items"> =
+  TTable extends "refund_requests"
+    ? StoreAnalyticsRefund
+    : TTable extends "payments"
+      ? StoreAnalyticsPayment
+      : StoreAnalyticsOrderItem;
+
+type StoreAnalyticsQuery<TTable extends "refund_requests" | "payments" | "order_items"> = {
+  select: (
+    columns: string,
+    options?: { count: "exact" },
+  ) => StoreAnalyticsFilterQuery<StoreAnalyticsRow<TTable>>;
 };
 
-type StoreAnalyticsClient = {
-  from: (table: "refund_requests" | "payments" | "order_items") => StoreAnalyticsQuery;
+type StoreAnalyticsClient<TTable extends "refund_requests" | "payments" | "order_items"> = {
+  from: (table: TTable) => StoreAnalyticsQuery<TTable>;
 };
 
 const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -117,6 +131,7 @@ export async function readStoreAnalyticsPages<T>(
 ): Promise<StoreAnalyticsRead<T>> {
   const rows: T[] = [];
   const seenIds = new Set<string>();
+  let expectedCount: number | null = null;
   for (let from = 0; ; ) {
     const result = await makeQuery(from, from + PAGE_SIZE - 1);
     if (result.error) return { data: null, error: result.error };
@@ -126,13 +141,34 @@ export async function readStoreAnalyticsPages<T>(
         error: { message: "Paginated query returned no data without an error." },
       };
     }
+    if (result.count === null) {
+      return {
+        data: null,
+        error: { message: "Paginated query did not return its exact row count." },
+      };
+    }
     if (result.data.length > PAGE_SIZE) {
       return {
         data: null,
         error: { message: "Paginated query returned more rows than the requested range." },
       };
     }
-    if (result.data.length === 0) break;
+    if (!Number.isSafeInteger(result.count) || result.count < 0) {
+      return { data: null, error: { message: "Paginated query returned an invalid exact count." } };
+    }
+    if (expectedCount !== null && result.count !== expectedCount) {
+      return { data: null, error: { message: "Paginated query count changed between pages." } };
+    }
+    expectedCount = result.count;
+    if (result.data.length === 0) {
+      if (expectedCount !== null && rows.length !== expectedCount) {
+        return {
+          data: null,
+          error: { message: "Paginated query ended before its exact row count." },
+        };
+      }
+      break;
+    }
 
     const duplicateOrMissingId = registerUniqueRowIds(result.data, seenIds, getRowId);
     if (duplicateOrMissingId) {
@@ -143,6 +179,12 @@ export async function readStoreAnalyticsPages<T>(
       return { data: null, error: { message: "Paginated query offset exceeded the safe range." } };
     }
     from += result.data.length;
+    if (expectedCount !== null) {
+      if (rows.length > expectedCount) {
+        return { data: null, error: { message: "Paginated query exceeded its exact row count." } };
+      }
+      if (rows.length === expectedCount) break;
+    }
   }
   return { data: rows, error: null };
 }
@@ -165,7 +207,7 @@ function registerUniqueRowIds<T>(
 
 async function readBatchedRows<T>(
   orderIds: string[],
-  makeQuery: (batch: string[], from: number, to: number) => StoreAnalyticsFilterQuery,
+  makeQuery: (batch: string[], from: number, to: number) => StoreAnalyticsFilterQuery<T>,
   getRowId: (row: T) => string | null | undefined,
 ): Promise<StoreAnalyticsRead<T>> {
   const uniqueOrderIds = [...new Set(orderIds)];
@@ -181,16 +223,20 @@ async function readBatchedRows<T>(
   const readBatch = async (batch: string[]): Promise<StoreAnalyticsRead<T>> => {
     const rows: T[] = [];
     const seenIds = new Set<string>();
+    let expectedCount: number | null = null;
     for (let from = 0; ; ) {
-      const result = (await makeQuery(batch, from, from + PAGE_SIZE - 1)) as {
-        data: T[] | null;
-        error: { message: string } | null;
-      };
+      const result = await makeQuery(batch, from, from + PAGE_SIZE - 1);
       if (result.error) return { data: null, error: result.error };
       if (result.data === null) {
         return {
           data: null,
           error: { message: "Batched query returned no data without an error." },
+        };
+      }
+      if (result.count === null) {
+        return {
+          data: null,
+          error: { message: "Batched query did not return its exact row count." },
         };
       }
       if (result.data.length > PAGE_SIZE) {
@@ -199,7 +245,22 @@ async function readBatchedRows<T>(
           error: { message: "Batched query returned more rows than the requested range." },
         };
       }
-      if (result.data.length === 0) break;
+      if (!Number.isSafeInteger(result.count) || result.count < 0) {
+        return { data: null, error: { message: "Batched query returned an invalid exact count." } };
+      }
+      if (expectedCount !== null && result.count !== expectedCount) {
+        return { data: null, error: { message: "Batched query count changed between pages." } };
+      }
+      expectedCount = result.count;
+      if (result.data.length === 0) {
+        if (expectedCount !== null && rows.length !== expectedCount) {
+          return {
+            data: null,
+            error: { message: "Batched query ended before its exact row count." },
+          };
+        }
+        break;
+      }
 
       const page = result.data;
       const duplicateOrMissingId = registerUniqueRowIds(page, seenIds, getRowId);
@@ -211,6 +272,12 @@ async function readBatchedRows<T>(
         return { data: null, error: { message: "Batched query offset exceeded the safe range." } };
       }
       from += page.length;
+      if (expectedCount !== null) {
+        if (rows.length > expectedCount) {
+          return { data: null, error: { message: "Batched query exceeded its exact row count." } };
+        }
+        if (rows.length === expectedCount) break;
+      }
     }
     return { data: rows, error: null };
   };
@@ -235,7 +302,7 @@ async function readBatchedRows<T>(
 
 /** Read every paid order item without clipping the cohort or a PostgREST page. */
 export function readStoreAnalyticsOrderItemRows(
-  supabase: StoreAnalyticsClient,
+  supabase: StoreAnalyticsClient<"order_items">,
   orderIds: string[],
 ): Promise<StoreAnalyticsRead<StoreAnalyticsOrderItem>> {
   return readBatchedRows<StoreAnalyticsOrderItem>(
@@ -243,7 +310,7 @@ export function readStoreAnalyticsOrderItemRows(
     (batch, from, to) =>
       supabase
         .from("order_items")
-        .select("id, order_id, product_title, quantity, unit_price_cents")
+        .select("id, order_id, product_title, quantity, unit_price_cents", { count: "exact" })
         .in("order_id", batch)
         .order("order_id", { ascending: true })
         .order("id", { ascending: true })
@@ -254,7 +321,7 @@ export function readStoreAnalyticsOrderItemRows(
 
 /** Read all refund rows for the bounded order cohort with stable pagination. */
 export function readStoreAnalyticsRefundRows(
-  supabase: StoreAnalyticsClient,
+  supabase: StoreAnalyticsClient<"refund_requests">,
   orderIds: string[],
 ): Promise<StoreAnalyticsRead<StoreAnalyticsRefund>> {
   return readBatchedRows<StoreAnalyticsRefund>(
@@ -262,7 +329,7 @@ export function readStoreAnalyticsRefundRows(
     (batch, from, to) =>
       supabase
         .from("refund_requests")
-        .select("id, order_id, status, amount_cents, provider_ref")
+        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
         .in("order_id", batch)
         .order("id", { ascending: true })
         .range(from, to),
@@ -272,7 +339,7 @@ export function readStoreAnalyticsRefundRows(
 
 /** Read captured payments used to reconstruct refunded-order gross sales. */
 export function readStoreAnalyticsPaymentRows(
-  supabase: StoreAnalyticsClient,
+  supabase: StoreAnalyticsClient<"payments">,
   orderIds: string[],
 ): Promise<StoreAnalyticsRead<StoreAnalyticsPayment>> {
   return readBatchedRows<StoreAnalyticsPayment>(
@@ -280,7 +347,7 @@ export function readStoreAnalyticsPaymentRows(
     (batch, from, to) =>
       supabase
         .from("payments")
-        .select("id, order_id, status, amount_cents, created_at")
+        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
         .in("order_id", batch)
         .in("status", ["succeeded", "refunded"])
         .order("created_at", { ascending: false })

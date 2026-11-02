@@ -6967,3 +6967,14 @@ Session detail no longer presents a participant-read error as an empty roster: t
 Fresh candidate migration version recount for 2026-10-26 through 2026-11-02: 38 files, 27 versions tracked live, 11 untracked, no duplicate versions. Exact untracked versions and limitations are in `specs/028-unified-commerce-sessions-release/evidence/phase-c/repair-state.md`; tracked version alone does not establish source parity.
 
 The candidate `/admin/qr` now links to verified payment settings, retaining the branded QR generator; the scope guard passed 26/26 after two stale league read markers were corrected. Isolated fixture branch `9748d95c7` passed 75/75 focused tests but remains unintegrated/unapplied pending target history and compatibility review.
+
+## R028-15 follow-up — exact-count analytics pagination (2026-11-02)
+The UI and MCP store analytics reads now request exact row counts for live orders, order items,
+refund requests, and captured payments. Readers validate a stable count across bounded pages,
+stop before requesting beyond the known final row (so an out-of-range 416 is not treated as an
+empty page), and fail closed for missing, changing, or incomplete counts. The store analytics
+client boundary is table-specific and no longer needs a data cast. Local evidence: the focused
+store analytics/copy/transaction-mode suite passed 24 tests; ESLint passed for the revenue helper
+and its focused tests. A broader ESLint run on the two large owner files reports existing file-wide
+`any`/format issues. No full TypeScript run, live DB read, deployment, or production proof was done.
+Guest-conversion auth pagination and its unreadable-state handling remain the next follow-up.

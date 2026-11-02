@@ -859,21 +859,26 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     }
 
     const [allLiveOrdersRes, previewOrdersRes, liveVersionsRes] = await Promise.all([
-      readStoreAnalyticsPages<StoreAnalyticsOrder>((from, to) => {
-        let query = supabaseAdmin
-          .from("orders")
-          .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
-          .or("payment_mode.is.null,payment_mode.neq.sandbox");
-        if (prevSince) {
-          query = query.gte("created_at", prevSince.toISOString());
-        } else if (range !== "all") {
-          query = query.gte("created_at", currentSince.toISOString());
-        }
-        return query
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to);
-      }, (order) => order.id),
+      readStoreAnalyticsPages<StoreAnalyticsOrder>(
+        (from, to) => {
+          let query = supabaseAdmin
+            .from("orders")
+            .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
+              count: "exact",
+            })
+            .or("payment_mode.is.null,payment_mode.neq.sandbox");
+          if (prevSince) {
+            query = query.gte("created_at", prevSince.toISOString());
+          } else if (range !== "all") {
+            query = query.gte("created_at", currentSince.toISOString());
+          }
+          return query
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+        },
+        (order) => order.id,
+      ),
       previewOrdersQuery.limit(5000),
       supabaseAdmin
         .from("store_versions")
