@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const leagues = read("src/lib/leagues.functions.ts");
 const console_ = read("src/routes/leagues.$leagueId.console.tsx");
+const fixtureControl = read("src/components/leagues/admin/FixtureGenerationControl.tsx");
 
 function fnBody(src: string, name: string): string {
   const start = src.indexOf(`export const ${name} =`);
@@ -83,22 +84,25 @@ describe("generateFixtures", () => {
 
 describe("the console", () => {
   it("counts the results the organizer is about to lose", () => {
-    expect(console_).toContain(
-      'const playedCount = (fixtures ?? []).filter((f: any) => f.status === "played").length;',
-    );
+    expect(console_).toContain("<FixtureGenerationControl");
+    expect(fixtureControl).toContain("played_count: latest.data.played_count");
+    expect(fixtureControl).toContain("preview.played_count");
   });
 
   it("asks before erasing, naming the number and saying it cannot be undone", () => {
-    expect(console_).toContain("window.confirm(");
-    expect(console_).toContain("resets the standings. This cannot be undone");
+    expect(fixtureControl).toContain('aria-label="Fixture schedule preview"');
+    expect(fixtureControl).toContain("This cannot be undone.");
+    expect(fixtureControl).toContain("resets the standings.");
+    expect(fixtureControl).toContain("Confirm replacement");
   });
 
   it("does not send the confirmation flag when there is nothing to lose", () => {
-    expect(console_).toContain("replace_played: playedCount > 0");
+    expect(fixtureControl).toContain("replace_played: snapshot.played_count > 0");
   });
 
-  it("the button changes its name and colour once results exist", () => {
-    expect(console_).toContain("Regenerate — erases ${playedCount} result");
-    expect(console_).toContain("border-destructive/40");
+  it("visibly warns and counts recorded results before confirmation", () => {
+    expect(fixtureControl).toContain("preview.played_count");
+    expect(fixtureControl).toContain("recorded result");
+    expect(fixtureControl).toContain("border-amber-400/30");
   });
 });

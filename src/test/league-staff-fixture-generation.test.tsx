@@ -56,6 +56,31 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("staff fixture generation control", () => {
+  it("warns of the exact result count and cancellation makes no write", async () => {
+    mocks.fixtureInputs.played_count = 2;
+    mount();
+    await clickPreview();
+    const preview = await screen.findByRole("region", { name: /fixture schedule preview/i });
+    expect(preview).toHaveTextContent("removes 2 recorded results and resets the standings");
+    expect(preview).toHaveTextContent("This cannot be undone");
+    expect(preview).toHaveClass("border-amber-400/30");
+    expect(mocks.generateFixtures).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(mocks.generateFixtures).not.toHaveBeenCalled();
+  });
+
+  it("sends no played-result override when there are no recorded results", async () => {
+    mocks.fixtureInputs.played_count = 0;
+    mount();
+    await clickPreview();
+    await screen.findByRole("region", { name: /fixture schedule preview/i });
+    expect(mocks.generateFixtures).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /confirm replacement/i }));
+    await waitFor(() => expect(mocks.generateFixtures).toHaveBeenCalledWith({
+      data: expect.objectContaining({ replace_played: false }),
+    }));
+  });
+
   it("requires a readable snapshot, previews replacement, and sends that exact version on confirm", async () => {
     mocks.rpcError = { message: "fixture projection unavailable" };
     mount();
