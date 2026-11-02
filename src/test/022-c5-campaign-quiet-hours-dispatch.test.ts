@@ -124,6 +124,13 @@ afterEach(() => vi.useRealTimers());
 
 describe("push campaign preference enforcement", () => {
   it("limits an immediate dispatch ping to the campaign it names", async () => {
+    state.preferenceRows = [
+      {
+        id: state.userId,
+        notif_promos: true,
+        notif_minimal_mode: false,
+      },
+    ];
     const response = await dispatch({
       request: new Request(`https://ilwirsports.app/api/public/push-dispatch?campaign_id=${state.campaign.id}`),
     });
@@ -171,6 +178,16 @@ describe("push campaign preference enforcement", () => {
 
   it("does not send when the user's opt-out preference is false", async () => {
     state.preferenceRows = [{ id: state.userId, notif_promos: false, notif_minimal_mode: false }];
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ results: [{ sent: 0, skipped: 1 }] });
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not send a promo when the preference row is missing", async () => {
+    state.preferenceRows = [];
 
     const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
 

@@ -14,6 +14,8 @@
  *  2. `notifyUsers` — direct, fire-and-forget dispatch that writes one
  *     `notification_history` row per user and sends FCM via `sendFcmMessage`,
  *     filtering by `profiles_private.notif_<category>` + `notif_minimal_mode`.
+ *     Promotional pushes require an explicit `notif_promos=true` row; missing
+ *     preference rows fail closed for that category.
  *     Use this for transactional/event notifications (request approved,
  *     payment status change, MVP awarded, order shipped, etc.) where the
  *     existing engagement ladder is overkill but per-user prefs still apply.
@@ -349,6 +351,7 @@ type Prefs = {
 };
 
 export function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
+  if (category === "promos" && p?.notif_promos !== true) return false;
   if (!p) return true; // no row → defaults allow
   if (p.notif_minimal_mode && !CRITICAL_CATEGORIES.has(category)) return false;
   const key = `notif_${category}` as keyof Prefs;
@@ -403,7 +406,8 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     const msg = (e as Error)?.message ?? String(e);
     result.steps.push({ step: "load_prefs", ok: false, detail: msg });
     await logNotifyFailure(source, `load_prefs: ${msg}`, { args });
-    // Continue without prefs — default-allow
+    // Missing preferences keep the legacy default for other categories;
+    // allowsCategory fails closed for promos, which require explicit opt-in.
     prefsByUser = new Map();
   }
 

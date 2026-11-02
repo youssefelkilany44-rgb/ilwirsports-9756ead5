@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   email: vi.fn(),
   user: vi.fn(),
+  preferences: [] as Array<Record<string, unknown>>,
+  consentReadCount: 0,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -11,8 +13,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: (table: string) => {
       if (table === "profiles_private") {
         return {
-          select: () => ({ in: async () => ({ data: [], error: null }) }),
+          select: () => ({ in: async () => ({ data: state.preferences, error: null }) }),
         };
+      }
+      if (table === "marketing_email_consent") {
+        state.consentReadCount += 1;
+        return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
       }
       if (table === "notification_history") {
         return {
@@ -58,6 +64,8 @@ const event = {
 
 beforeEach(() => {
   state.email.mockReset().mockResolvedValue({ sent: true });
+  state.preferences = [];
+  state.consentReadCount = 0;
   state.user.mockReset().mockImplementation(async (uid: string) => ({
     data: { user: { email: `${uid}@ilwir.test` } },
   }));
@@ -77,5 +85,30 @@ describe("paid-sale admin email ownership", () => {
     expect(result.emailed).toBe(0);
     expect(state.email).not.toHaveBeenCalled();
     expect(state.user).not.toHaveBeenCalled();
+  });
+
+  it("suppresses store-launch email for promo-opted-in users without email consent", async () => {
+    state.preferences = [
+      { id: "a1", notif_promos: true },
+      { id: "a2", notif_promos: true },
+    ];
+
+    const result = await notifyUsers({
+      userIds: ["a1", "a2"],
+      category: "promos",
+      title: "New store arrival",
+      body: "Fresh on ILWIR Sports",
+      source: "store.launch",
+      dedupeKey: "store_launch:product-1",
+      event: "store_launch",
+      suppressEmailFallback: true,
+    });
+
+    expect(result.history).toBe(2);
+    expect(result.tokens).toBe(0);
+    expect(result.emailed).toBe(0);
+    expect(state.user).not.toHaveBeenCalled();
+    expect(state.email).not.toHaveBeenCalled();
+    expect(state.consentReadCount).toBe(0);
   });
 });

@@ -5131,18 +5131,21 @@ export type Database = {
       mcp_confirm_token_uses: {
         Row: {
           actor_id: string
+          campaign_id: string | null
           nonce: string
           tool: string
           used_at: string
         }
         Insert: {
           actor_id: string
+          campaign_id?: string | null
           nonce: string
           tool: string
           used_at?: string
         }
         Update: {
           actor_id?: string
+          campaign_id?: string | null
           nonce?: string
           tool?: string
           used_at?: string
@@ -14644,6 +14647,27 @@ export type Database = {
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
+      }
+      admin_queue_product_launch_campaign: {
+        Args: {
+          p_actor_id: string
+          p_audience: Json
+          p_body: string
+          p_channels_not_queued: Json
+          p_channels_queued: Json
+          p_confirm_nonce: string
+          p_product_id: string
+          p_reason: string
+          p_scheduled_at: string | null
+          p_target_segment: string
+          p_title: string
+          p_url: string
+        }
+        Returns: Json
+      }
+      admin_reconcile_product_launch_campaign_confirmation: {
+        Args: { p_actor_id: string; p_confirm_nonce: string }
+        Returns: Json
       }
       admin_grant_membership: {
         Args: {

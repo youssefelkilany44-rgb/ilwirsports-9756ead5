@@ -168,6 +168,14 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
     expect(preview.structuredContent?.mode).toBe("preview");
     expect(preview.structuredContent?.confirm_token).toEqual(expect.any(String));
+    expect(preview.structuredContent?.compliance).toMatchObject({
+      per_user_daily_cap_enforced: false,
+      per_user_daily_cap_note: "Not enforced by the push-campaign dispatcher.",
+      opt_in_required: true,
+    });
+    expect(
+      (preview.structuredContent?.compliance as Record<string, unknown>)?.quiet_hours_myt,
+    ).toContain("skipped, not deferred");
     expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
     expect(mocks.inserted.filter((entry) => entry.table === "store_audit_log")).toHaveLength(0);
 

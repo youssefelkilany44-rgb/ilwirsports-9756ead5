@@ -5,7 +5,8 @@
  * succeeded. Every step is best-effort: a failure is logged and audited and is
  * NEVER rethrown, because a broken article must not roll back a live product.
  *
- * Each step is independently retryable and idempotent:
+ * Steps use idempotency guards; launch delivery is at-most-once and reports
+ * no-retry outcomes after its durable claim:
  *   - SEO fills only empty, unlocked fields.
  *   - The article upserts on `product_id`; an owner-edited article (auto=false)
  *     is never touched.
@@ -25,13 +26,15 @@ async function audit(
   productId: string,
   actor: string | null,
   after: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("store_audit_log")
       .insert({ actor, action, entity: AUDIT_ENTITY, entity_id: productId, after: after as never });
+    return !error;
   } catch {
     // Auditing must never break the caller.
+    return false;
   }
 }
 
@@ -130,62 +133,234 @@ async function upsertProductArticle(
   return "created";
 }
 
-/** Step (c): queue the one-time launch announcement (T206). */
-async function queueLaunchAnnouncement(product: Record<string, unknown>): Promise<boolean> {
+type LaunchAnnouncementOutcome = {
+  status:
+    | "already_attempted"
+    | "already_claimed"
+    | "claim_unknown"
+    | "audience_read_failed"
+    | "no_opted_in_members"
+    | "preference_read_failed"
+    | "no_eligible_recipients"
+    | "already_processed"
+    | "no_push_tokens"
+    | "push_failed"
+    | "partial_push_failure"
+    | "dispatch_outcome_unknown"
+    | "sent_to_fcm";
+  audience_count: number | null;
+  attempted: number | null;
+  tokens: number | null;
+  pushed: number | null;
+  push_failed: number | null;
+  emailed: number | null;
+  email_fallback_suppressed: boolean;
+  retry_suppressed: true;
+  audit_recorded: boolean;
+};
+
+type NotifyDispatchSummary = {
+  attempted?: number;
+  history?: number;
+  tokens?: number;
+  pushed?: number;
+  emailed?: number;
+  skipped?: number;
+  failed?: number;
+  steps?: Array<{ step?: string; ok?: boolean }>;
+};
+
+function validCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/** Step (c): make one at-most-once store-launch push attempt (T206). */
+async function queueLaunchAnnouncement(
+  product: Record<string, unknown>,
+): Promise<LaunchAnnouncementOutcome> {
   const productId = String(product.id);
   const meta = asRecord(product.metadata);
-  if (typeof meta.launched_at === "string" && meta.launched_at) return false;
+  const emptyOutcome = (
+    status: LaunchAnnouncementOutcome["status"],
+    extra: Partial<LaunchAnnouncementOutcome> = {},
+  ): LaunchAnnouncementOutcome => ({
+    status,
+    audience_count: null,
+    attempted: null,
+    tokens: null,
+    pushed: null,
+    push_failed: null,
+    emailed: null,
+    email_fallback_suppressed: true,
+    retry_suppressed: true,
+    audit_recorded: false,
+    ...extra,
+  });
+  if (typeof meta.launched_at === "string" && meta.launched_at) {
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "already_attempted",
+      retry_suppressed: true,
+    });
+    return emptyOutcome("already_attempted", { audit_recorded: auditRecorded });
+  }
 
-  // Claim the first-publish slot BEFORE notifying, so a crash cannot double-send.
+  // Claim the first-publish slot before notifying. Only the caller whose
+  // conditional UPDATE returned a row may send; a lost response is fail-closed.
   const nowIso = new Date().toISOString();
-  const { error: stampError } = await supabaseAdmin
-    .from("products")
-    .update({ metadata: { ...meta, launched_at: nowIso } } as never)
-    .eq("id", productId)
-    .is("metadata->>launched_at", null);
-  if (stampError) throw new Error(stampError.message);
+  let claim: { id?: string } | null = null;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .update({ metadata: { ...meta, launched_at: nowIso } } as never)
+      .eq("id", productId)
+      .is("metadata->>launched_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+        status: "claim_unknown",
+        retry_suppressed: true,
+      });
+      return emptyOutcome("claim_unknown", { audit_recorded: auditRecorded });
+    }
+    claim = data as { id?: string } | null;
+  } catch {
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "claim_unknown",
+      retry_suppressed: true,
+    });
+    return emptyOutcome("claim_unknown", { audit_recorded: auditRecorded });
+  }
+  if (!claim?.id) {
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "already_claimed",
+      retry_suppressed: true,
+    });
+    return emptyOutcome("already_claimed", { audit_recorded: auditRecorded });
+  }
 
-  // Opted-in members only; notifyUsers itself enforces quiet hours, daily caps,
-  // cooldowns and the dedupe key. We do not reimplement any of that here.
-  const { data: audience, error: audError } = await supabaseAdmin
-    .from("profiles_private")
-    .select("id")
-    .eq("notif_promos", true)
-    .limit(5000);
-  if (audError) throw new Error(audError.message);
-  const userIds = (audience ?? []).map((r) => (r as { id: string }).id);
+  // Opted-in members only. notifyUsers rechecks the explicit promo preference
+  // and applies this launch's dedupe key. The direct path has no per-recipient
+  // cap or quiet-hour deferral, and its generic email fallback lacks the
+  // marketing email consent gate, so suppress email until it uses the
+  // compliant marketing dispatcher.
+  let audience: Array<{ id: string }> = [];
+  try {
+    const { data, error: audError } = await supabaseAdmin
+      .from("profiles_private")
+      .select("id")
+      .eq("notif_promos", true)
+      .limit(5000);
+    if (audError) {
+      const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+        status: "audience_read_failed",
+        retry_suppressed: true,
+      });
+      return emptyOutcome("audience_read_failed", { audit_recorded: auditRecorded });
+    }
+    audience = (data ?? []) as Array<{ id: string }>;
+  } catch {
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "audience_read_failed",
+      retry_suppressed: true,
+    });
+    return emptyOutcome("audience_read_failed", { audit_recorded: auditRecorded });
+  }
+  const userIds = audience.map((r) => r.id);
   if (!userIds.length) {
-    await audit("store.launch_queued", productId, null, { audience: 0, skipped: "no_opted_in_members" });
-    return false;
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "no_opted_in_members",
+      audience_count: 0,
+      retry_suppressed: true,
+    });
+    return emptyOutcome("no_opted_in_members", {
+      audience_count: 0,
+      audit_recorded: auditRecorded,
+    });
   }
 
   const productUrl = `/product/${String(product.slug)}`;
-  const summary =
-    typeof product.description === "string" && product.description.trim()
-      ? product.description.trim().replace(/\s+/g, " ").slice(0, 200)
-      : "";
 
-  const { notifyUsers } = await import("@/lib/notify.server");
-  await notifyUsers({
-    userIds,
-    category: "promos",
-    title: `New in the ILWIR store: ${String(product.title)}`,
-    body: "Fresh on ILWIR Sports — take a look.",
-    url: productUrl,
-    source: "store.launch",
-    dedupeKey: `store_launch:${productId}`,
-    // Registry event → the 'new-arrival' email template for members who end up
-    // on the email leg (no push token). notifyUsers still owns prefs and caps.
-    event: "store_launch",
-    emailDataBuilder: () => ({
-      productTitle: String(product.title),
-      productUrl: `https://ilwirsports.app${productUrl}`,
-      productSummary: summary,
-      unsubscribeUrl: "https://ilwirsports.app/settings/notifications",
-    }),
+  let delivery: NotifyDispatchSummary;
+  try {
+    const { notifyUsers } = await import("@/lib/notify.server");
+    delivery = (await notifyUsers({
+      userIds,
+      category: "promos",
+      title: `New in the ILWIR store: ${String(product.title)}`,
+      body: "Fresh on ILWIR Sports — take a look.",
+      url: productUrl,
+      source: "store.launch",
+      dedupeKey: `store_launch:${productId}`,
+      event: "store_launch",
+      suppressEmailFallback: true,
+    })) as NotifyDispatchSummary;
+  } catch {
+    const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+      status: "dispatch_outcome_unknown",
+      audience_count: userIds.length,
+      retry_suppressed: true,
+    });
+    return emptyOutcome("dispatch_outcome_unknown", {
+      audience_count: userIds.length,
+      audit_recorded: auditRecorded,
+    });
+  }
+
+  const attempted = validCount(delivery?.attempted) ? delivery.attempted : null;
+  const history = validCount(delivery?.history) ? delivery.history : null;
+  const tokens = validCount(delivery?.tokens) ? delivery.tokens : null;
+  const pushed = validCount(delivery?.pushed) ? delivery.pushed : null;
+  const emailed = validCount(delivery?.emailed) ? delivery.emailed : null;
+  const skipped = validCount(delivery?.skipped) ? delivery.skipped : null;
+  const pushFailed = validCount(delivery?.failed) ? delivery.failed : null;
+  const historyCount = history ?? -1;
+  const tokenCount = tokens ?? -1;
+  const pushedCount = pushed ?? -1;
+  const emailedCount = emailed ?? -1;
+  const skippedCount = skipped ?? -1;
+  const pushFailedCount = pushFailed ?? -1;
+  const countsValid = [attempted, history, tokens, pushed, emailed, skipped, pushFailed].every(
+    (value) => value !== null,
+  );
+  const stepFailed = delivery?.steps?.some((step) => step.ok === false) ?? false;
+  const preferenceReadFailed =
+    delivery?.steps?.some((step) => step.step === "load_prefs" && step.ok === false) ?? false;
+  let status: LaunchAnnouncementOutcome["status"];
+  if (!countsValid || emailedCount !== 0) status = "dispatch_outcome_unknown";
+  else if (preferenceReadFailed) status = "preference_read_failed";
+  else if (pushFailedCount > 0 && pushedCount > 0) status = "partial_push_failure";
+  else if (pushFailedCount > 0) status = "push_failed";
+  else if (stepFailed) status = "dispatch_outcome_unknown";
+  else if (pushedCount > 0) status = "sent_to_fcm";
+  else if (tokenCount === 0 && historyCount > 0) status = "no_push_tokens";
+  else if (historyCount === 0 && skippedCount > 0) status = "no_eligible_recipients";
+  else if (historyCount === 0 && skippedCount === 0) status = "already_processed";
+  else status = "dispatch_outcome_unknown";
+
+  const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
+    status,
+    audience_count: userIds.length,
+    attempted,
+    history,
+    tokens,
+    pushed,
+    push_failed: pushFailed,
+    emailed,
+    email_fallback_suppressed: emailed === 0,
+    retry_suppressed: true,
   });
-  await audit("store.launch_queued", productId, null, { audience: userIds.length });
-  return true;
+
+  return emptyOutcome(status, {
+    audience_count: userIds.length,
+    attempted,
+    tokens,
+    pushed,
+    push_failed: pushFailed,
+    emailed,
+    email_fallback_suppressed: emailed === 0,
+    audit_recorded: auditRecorded,
+  });
 }
 
 /**
@@ -248,7 +423,25 @@ export async function onProductPublished(
   }
 
   try {
-    steps.launch = await queueLaunchAnnouncement(product);
+    const launchOutcome = await queueLaunchAnnouncement(product);
+    steps.launch = launchOutcome;
+    if (
+      !launchOutcome.audit_recorded ||
+      [
+        "already_attempted",
+        "already_claimed",
+        "claim_unknown",
+        "audience_read_failed",
+        "preference_read_failed",
+        "already_processed",
+        "no_push_tokens",
+        "push_failed",
+        "partial_push_failure",
+        "dispatch_outcome_unknown",
+      ].includes(launchOutcome.status)
+    ) {
+      failed.push("launch");
+    }
   } catch (e) {
     failed.push("launch");
     await audit("store.publish_effects_failed", productId, null, {

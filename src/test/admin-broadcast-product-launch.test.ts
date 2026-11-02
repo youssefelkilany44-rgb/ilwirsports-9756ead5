@@ -33,6 +33,12 @@ const h = vi.hoisted(() => {
     membershipError: { message: string } | null;
     campaignWrites: Array<Record<string, unknown>>;
     auditWrites: Array<Record<string, unknown>>;
+    auditError: { message: string } | null;
+    rpcCalls: Array<{ name: string; args: Record<string, unknown> }>;
+    confirmCampaigns: Map<
+      string,
+      { actorId: string; campaign_id: string; status: string; scheduled_at: string | null }
+    >;
     usedNonces: Set<string>;
   } = {
     product: {
@@ -79,10 +85,126 @@ const h = vi.hoisted(() => {
     membershipError: null,
     campaignWrites: [],
     auditWrites: [],
+    auditError: null,
+    rpcCalls: [],
+    confirmCampaigns: new Map(),
     usedNonces: new Set<string>(),
   };
 
+  let atomicQueue: Promise<void> = Promise.resolve();
+  const rpc = (name: string, args: Record<string, unknown>) => {
+    state.rpcCalls.push({ name, args });
+    const operation = atomicQueue.then(() => {
+      if (name === "admin_reconcile_product_launch_campaign_confirmation") {
+        const prior = state.confirmCampaigns.get(String(args.p_confirm_nonce));
+        if (!prior) return { data: { found: false }, error: null };
+        if (prior.actorId !== String(args.p_actor_id)) {
+          return { data: null, error: { message: "PRODUCT_LAUNCH_CONFIRM_TOKEN_USED" } };
+        }
+        const audit = state.auditWrites.find(
+          (row) =>
+            (row.after as Record<string, unknown> | undefined)?.campaign_id === prior.campaign_id,
+        );
+        if (!audit) {
+          return {
+            data: { found: true, ok: false, code: "campaign_reconciliation_required" },
+            error: null,
+          };
+        }
+        const after = audit.after as Record<string, unknown>;
+        return {
+          data: {
+            found: true,
+            ok: true,
+            campaign_id: prior.campaign_id,
+            status: prior.status,
+            scheduled_at: prior.scheduled_at,
+            channels_queued: after.channels_queued,
+            channels_not_queued: after.channels_not_queued,
+            target_segment: after.target_segment,
+            already_queued: true,
+          },
+          error: null,
+        };
+      }
+      if (name !== "admin_queue_product_launch_campaign") {
+        return { data: null, error: { message: "unexpected RPC" } };
+      }
+      const nonce = String(args.p_confirm_nonce);
+      const actorId = String(args.p_actor_id);
+      const previous = state.confirmCampaigns.get(nonce);
+      if (previous) {
+        if (previous.actorId !== actorId) {
+          return { data: null, error: { message: "PRODUCT_LAUNCH_CONFIRM_TOKEN_USED" } };
+        }
+        return { data: { ok: true, ...previous, already_queued: true }, error: null };
+      }
+      if (state.capError || state.capCount === null) {
+        return { data: null, error: { message: "PROMO_DAILY_CAP_UNAVAILABLE" } };
+      }
+      if (state.capCount + state.campaignWrites.length >= 1) {
+        return { data: null, error: { message: "PROMO_DAILY_CAP_REACHED" } };
+      }
+      if (
+        !state.product ||
+        state.product.status !== "published" ||
+        state.product.is_active !== true ||
+        state.product.catalog_visible !== true ||
+        state.product.archived_at ||
+        state.product.draft_of
+      ) {
+        return { data: null, error: { message: "PRODUCT_LAUNCH_PRODUCT_NOT_PUBLISHED" } };
+      }
+      if (state.auditError) {
+        return { data: null, error: { message: "PRODUCT_LAUNCH_AUDIT_WRITE_FAILED" } };
+      }
+
+      const queued = {
+        ok: true,
+        actorId,
+        campaign_id: "77777777-7777-4777-8777-777777777777",
+        status: args.p_scheduled_at ? "scheduled" : "queued",
+        scheduled_at: (args.p_scheduled_at as string | null) ?? null,
+        already_queued: false,
+      };
+      state.campaignWrites.push({
+        title: args.p_title,
+        body: args.p_body,
+        url: args.p_url,
+        category: "promos",
+        status: queued.status,
+        scheduled_at: queued.scheduled_at,
+        audience: args.p_audience,
+        created_by: actorId,
+        is_test: false,
+      });
+      state.auditWrites.push({
+        actor: actorId,
+        action: "store.broadcast_product_launch",
+        entity: "products",
+        entity_id: args.p_product_id,
+        after: {
+          campaign_id: queued.campaign_id,
+          status: queued.status,
+          channels_queued: args.p_channels_queued,
+          channels_not_queued: args.p_channels_not_queued,
+          target_segment: args.p_target_segment,
+        },
+      });
+      state.confirmCampaigns.set(nonce, queued);
+      state.usedNonces.add(nonce);
+      const { actorId: _actorId, ...result } = queued;
+      return { data: result, error: null };
+    });
+    atomicQueue = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    return operation;
+  };
+
   const makeClient = () => ({
+    rpc,
     from(table: string) {
       let page = { from: 0, to: 999 };
       let isHead = false;
@@ -146,7 +268,7 @@ const h = vi.hoisted(() => {
           }
           if (table === "store_audit_log") {
             state.auditWrites.push(payload);
-            return Promise.resolve({ error: null });
+            return Promise.resolve({ error: state.auditError });
           }
           if (table === "push_campaigns") {
             inserted = payload;
@@ -285,6 +407,9 @@ beforeEach(() => {
   h.state.membershipError = null;
   h.state.campaignWrites = [];
   h.state.auditWrites = [];
+  h.state.auditError = null;
+  h.state.rpcCalls = [];
+  h.state.confirmCampaigns.clear();
   h.state.usedNonces.clear();
 });
 
@@ -360,7 +485,7 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
         { ...input, confirm_token: String(confirmToken) },
         actorContext,
       );
-      expect(confirmed.isError).not.toBe(true);
+      expect(confirmed.isError, JSON.stringify(confirmed.structuredContent)).not.toBe(true);
       expect(h.state.campaignWrites).toHaveLength(1);
 
       const persistedAudience = h.state.campaignWrites[0].audience;
@@ -446,7 +571,26 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect(h.state.campaignWrites).toHaveLength(1);
   });
 
-  it("does not spend confirmation when intent changed and preserves single-use confirmation", async () => {
+  it("rolls back campaign and nonce when the required atomic audit insert fails", async () => {
+    h.state.auditError = { message: "audit insert unavailable" };
+    const input = baseInput("all_athletes");
+    const preview = await tool.handler(input, actorContext);
+    const confirmed = await tool.handler(
+      { ...input, confirm_token: String(preview.structuredContent?.confirm_token) },
+      actorContext,
+    );
+
+    expect(confirmed.isError).toBe(true);
+    expect(confirmed.structuredContent?.error).toMatchObject({
+      code: "audit_write_failed",
+      message: expect.stringContaining("No campaign was created"),
+    });
+    expect(h.state.campaignWrites).toHaveLength(0);
+    expect(h.state.auditWrites).toHaveLength(0);
+    expect(h.state.usedNonces.size).toBe(0);
+  });
+
+  it("rejects changed intent and reconciles an expired exact-token replay without duplication", async () => {
     const input = baseInput("all_athletes", ["push", "email"]);
     const preview = await tool.handler(input, actorContext);
     const token = String(preview.structuredContent?.confirm_token);
@@ -464,10 +608,37 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect(confirmed.isError).not.toBe(true);
     expect(h.state.campaignWrites).toHaveLength(1);
 
+    vi.advanceTimersByTime(16 * 60 * 1000);
     const replay = await tool.handler({ ...input, confirm_token: token }, actorContext);
-    expect(replay.isError).toBe(true);
-    expect(replay.structuredContent?.error).toMatchObject({ code: "confirm_token_used" });
+    expect(replay.isError).not.toBe(true);
+    expect(replay.structuredContent).toMatchObject({
+      broadcast_id: "77777777-7777-4777-8777-777777777777",
+      already_queued: true,
+    });
     expect(h.state.campaignWrites).toHaveLength(1);
+  });
+
+  it("serializes concurrent confirmations when both prechecks observe zero promos", async () => {
+    h.state.capCount = 0;
+    const input = baseInput("all_athletes");
+    const previewA = await tool.handler(input, actorContext);
+    const previewB = await tool.handler(input, actorContext);
+    const [confirmA, confirmB] = await Promise.all([
+      tool.handler(
+        { ...input, confirm_token: String(previewA.structuredContent?.confirm_token) },
+        actorContext,
+      ),
+      tool.handler(
+        { ...input, confirm_token: String(previewB.structuredContent?.confirm_token) },
+        actorContext,
+      ),
+    ]);
+
+    expect(h.state.campaignWrites).toHaveLength(1);
+    expect([confirmA, confirmB].filter((result) => result.isError !== true)).toHaveLength(1);
+    expect([confirmA, confirmB].filter((result) => result.isError === true)).toHaveLength(1);
+    const failed = [confirmA, confirmB].find((result) => result.isError === true);
+    expect(failed?.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_reached" });
   });
 
   it("fails closed when the daily promo cap lookup errors", async () => {
@@ -485,6 +656,24 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_unavailable" });
     expect(h.state.campaignWrites).toHaveLength(0);
+  });
+
+  it("fails closed when the atomic confirmation cap check is unavailable", async () => {
+    const input = baseInput("all_athletes");
+    const preview = await tool.handler(input, actorContext);
+    h.state.capError = { message: "cap read unavailable at confirmation" };
+    h.state.capCount = null;
+
+    const confirmed = await tool.handler(
+      { ...input, confirm_token: String(preview.structuredContent?.confirm_token) },
+      actorContext,
+    );
+    expect(confirmed.isError).toBe(true);
+    expect(confirmed.structuredContent?.error).toMatchObject({
+      code: "promo_daily_cap_unavailable",
+    });
+    expect(h.state.campaignWrites).toHaveLength(0);
+    expect(h.state.usedNonces.size).toBe(0);
   });
 
   it("blocks preview when the daily promo cap is already reached", async () => {

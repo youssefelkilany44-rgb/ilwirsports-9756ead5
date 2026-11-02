@@ -23,7 +23,7 @@ const fullPrefs = (over: Partial<NonNullable<P>> = {}): NonNullable<P> => ({
 });
 
 describe("notification preferences defaults", () => {
-  it("allows every category when prefs row is missing (defaults)", () => {
+  it("requires explicit promo opt-in when prefs are missing but preserves other defaults", () => {
     const cats: NotifyCategory[] = [
       "sessions",
       "clubs",
@@ -39,7 +39,18 @@ describe("notification preferences defaults", () => {
       "referrals",
       "general",
     ];
-    for (const c of cats) expect(allowsCategory(undefined, c)).toBe(true);
+    for (const c of cats) {
+      expect(allowsCategory(undefined, c)).toBe(c !== "promos");
+    }
+  });
+
+  it("requires notif_promos to be explicitly true", () => {
+    expect(allowsCategory(fullPrefs({ notif_promos: true }), "promos")).toBe(true);
+    expect(allowsCategory(fullPrefs({ notif_promos: false }), "promos")).toBe(false);
+    expect(allowsCategory(fullPrefs({ notif_promos: null }), "promos")).toBe(false);
+    expect(
+      allowsCategory({ id: "u1", notif_minimal_mode: false } as NonNullable<P>, "promos"),
+    ).toBe(false);
   });
 
   it("respects explicit false per category", () => {

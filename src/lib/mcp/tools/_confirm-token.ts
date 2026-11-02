@@ -102,15 +102,53 @@ export function verifyConfirmToken(args: {
   fingerprint: string;
   nowMs?: number;
 }): { ok: true; nonce: string } | { ok: false; code: ConfirmTokenCode } {
+  const envelope = verifyConfirmTokenEnvelope(args);
+  if (!envelope.ok) return envelope;
+  if (envelope.fingerprint !== args.fingerprint) {
+    return { ok: false, code: "confirm_token_stale" };
+  }
+  if (envelope.expired) return { ok: false, code: "confirm_token_expired" };
+  return { ok: true, nonce: envelope.nonce };
+}
+
+/**
+ * Verify the actor/tool/target signature without asserting that the caller's
+ * current input still matches the signed fingerprint. Use only for read-only
+ * reconciliation; an expired token may read its existing result but any new
+ * mutation must still pass verifyConfirmToken with the current fingerprint.
+ */
+export function verifyConfirmTokenEnvelope(args: {
+  token: string;
+  actorId: string;
+  tool: string;
+  target: string;
+  nowMs?: number;
+}):
+  | { ok: true; nonce: string; fingerprint: string; expired: boolean }
+  | { ok: false; code: ConfirmTokenCode } {
   const parts = args.token.split(".");
   if (parts.length !== TOKEN_FIELD_COUNT || parts[0] !== TOKEN_VERSION) {
     return { ok: false, code: "confirm_token_invalid" };
   }
-  const [, nonce, exp, targetDigest, fingerprint, sig] = parts as [string, string, string, string, string, string];
+  const [, nonce, exp, targetDigest, fingerprint, sig] = parts as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
 
   // The signature covers the token's own fields and the bound actor/tool, so a
   // forged or cross-actor token is "invalid" before any state is disclosed.
-  const expected = macFor({ actorId: args.actorId, tool: args.tool, nonce, exp, targetDigest, fingerprint });
+  const expected = macFor({
+    actorId: args.actorId,
+    tool: args.tool,
+    nonce,
+    exp,
+    targetDigest,
+    fingerprint,
+  });
   const sigBuf = Buffer.from(sig, "hex");
   const expectedBuf = Buffer.from(expected, "hex");
   if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
@@ -119,14 +157,11 @@ export function verifyConfirmToken(args: {
   if (targetDigest !== digestTarget(args.target)) {
     return { ok: false, code: "confirm_token_invalid" };
   }
-  if (fingerprint !== args.fingerprint) {
-    return { ok: false, code: "confirm_token_stale" };
-  }
   const expMs = Number(exp);
-  if (!Number.isFinite(expMs) || expMs <= (args.nowMs ?? Date.now())) {
+  if (!Number.isFinite(expMs)) {
     return { ok: false, code: "confirm_token_expired" };
   }
-  return { ok: true, nonce };
+  return { ok: true, nonce, fingerprint, expired: expMs <= (args.nowMs ?? Date.now()) };
 }
 
 /**

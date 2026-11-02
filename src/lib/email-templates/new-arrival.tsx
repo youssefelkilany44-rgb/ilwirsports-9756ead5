@@ -1,9 +1,9 @@
 /**
  * Spec 019 FR-019-09 / T206 — the one-time store launch announcement.
  *
- * Sent (as the email leg) the first time a product is published. `notifyUsers`
- * owns the audience, the per-category preference, quiet hours, the daily cap and
- * the `store_launch:<product_id>` dedupe key; this file is only the copy.
+ * Copy for a product-publish marketing email. The current `store_launch`
+ * notification suppresses generic email fallback until it uses the compliant
+ * marketing dispatcher; this template does not enforce email consent itself.
  */
 import * as React from "react";
 import {

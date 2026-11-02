@@ -8,7 +8,12 @@ import {
   type AudienceInput,
 } from "@/lib/campaigns.functions";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
-import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+import {
+  fingerprintConfirmState,
+  issueConfirmToken,
+  verifyConfirmToken,
+  verifyConfirmTokenEnvelope,
+} from "./_confirm-token";
 
 const TOOL_NAME = "admin_broadcast_product_launch";
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -73,7 +78,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: broadcast product launch (preview & confirm)",
   description:
-    "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Push dispatch applies each recipient's notification preferences and quiet hours. No independent email, in-app, or WhatsApp queue is created by this tool. Enforces PII guard, MYT quiet-hours scheduling, a one-campaign-per-24-hours promo cap, and preview -> confirm_token; the tool attempts a store_audit_log insert after queueing.",
+    "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Push dispatch filters category preferences, minimal mode, and quiet hours, but has no per-recipient promo daily cap; marketing email consent is not used by this push-only tool. A service-role RPC atomically serializes this tool's confirms, checks the 24-hour promo cap, creates the push campaign, and records its audit and confirm nonce. Other promo campaign creators do not use that lock, so there is no cross-path global cap guarantee. Also enforces the PII guard and MYT quiet-hours scheduling.",
   inputSchema: rawInputShape,
   annotations: {
     readOnlyHint: false,
@@ -102,14 +107,98 @@ export default defineTool({
     const channelsNotQueued = requestedChannels.filter(
       (channel) => !SUPPORTED_LAUNCH_CHANNELS.has(channel),
     );
+    const sb = supabaseServiceRole();
+
+    // Reconcile a previous success before re-reading mutable product, cap, or
+    // audience state. This RPC is read-only; any new write still requires the
+    // current inputs to pass verifyConfirmToken below.
+    if (val.confirm_token) {
+      const envelope = verifyConfirmTokenEnvelope({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: val.product_id,
+        token: val.confirm_token,
+      });
+      if (!envelope.ok) {
+        return errorResult(
+          `Token expired or invalid — request a new plan (${envelope.code})`,
+          envelope.code,
+        );
+      }
+
+      let reconciliation: {
+        found?: boolean;
+        ok?: boolean;
+        code?: string;
+        campaign_id?: string;
+        status?: string;
+        scheduled_at?: string | null;
+        channels_queued?: string[] | null;
+        channels_not_queued?: string[] | null;
+        target_segment?: string;
+        already_queued?: boolean;
+      } | null = null;
+      try {
+        const { data, error } = await sb.rpc(
+          "admin_reconcile_product_launch_campaign_confirmation",
+          { p_actor_id: guard.userId, p_confirm_nonce: envelope.nonce },
+        );
+        if (error) {
+          return errorResult(
+            "Could not reconcile the prior confirmation. Repeat the same token later; do not start a new campaign until its result is known.",
+            "campaign_reconciliation_unavailable",
+          );
+        }
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          reconciliation = data as typeof reconciliation;
+        }
+      } catch {
+        return errorResult(
+          "Could not reconcile the prior confirmation. Repeat the same token later; do not start a new campaign until its result is known.",
+          "campaign_reconciliation_unavailable",
+        );
+      }
+
+      if (!reconciliation || typeof reconciliation.found !== "boolean") {
+        return errorResult(
+          "Could not verify the prior confirmation state. Repeat the same token later; do not start a new campaign until its result is known.",
+          "campaign_reconciliation_unavailable",
+        );
+      }
+      if (reconciliation.found) {
+        if (reconciliation.ok !== true || !reconciliation.campaign_id || !reconciliation.status) {
+          const message = `The confirmation was previously recorded${reconciliation.campaign_id ? ` for campaign ${reconciliation.campaign_id}` : ""}, but its campaign or audit result could not be verified. Do not retry; inspect the campaign and audit logs.`;
+          return errorResult(message, "campaign_reconciliation_required");
+        }
+        return jsonResult(
+          {
+            ok: true,
+            broadcast_id: reconciliation.campaign_id,
+            status: reconciliation.status,
+            scheduled_at: reconciliation.scheduled_at ?? null,
+            already_queued: true,
+            channels_queued: reconciliation.channels_queued ?? ["push"],
+            ...(reconciliation.channels_not_queued?.length
+              ? { channels_not_queued: reconciliation.channels_not_queued }
+              : {}),
+            target_segment: reconciliation.target_segment ?? "unknown",
+            campaign_cap_scope:
+              "Product-launch confirmations are serialized against one another. Other promo campaign creators do not share this lock.",
+            estimated_recipients: null,
+            estimated_audience_users: null,
+            recipient_estimate_unavailable: true,
+          },
+          "broadcast_result",
+        );
+      }
+    }
+
     if (channelsToQueue.length === 0) {
       return errorResult(
         `No campaign was created. Product-launch broadcasts currently queue push only; requested channels (${channelsNotQueued.join(", ")}) were not queued. Include push to create a campaign.`,
         "unsupported_channels",
       );
     }
-
-    const sb = supabaseServiceRole();
 
     const { data: product, error: prodError } = await sb
       .from("products")
@@ -147,36 +236,36 @@ export default defineTool({
       );
     }
 
-    // 1/day promo broadcast cap check
-    const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    let recentPromosCount: number | null = null;
-    try {
-      const cap = await sb
-        .from("push_campaigns")
-        .select("id", { count: "exact", head: true })
-        .eq("category", "promos")
-        .eq("is_test", false)
-        .in("status", ["queued", "sending", "sent", "scheduled"])
-        .gte("created_at", dayAgoIso);
-      if (cap.error || cap.count === null || cap.count === undefined) {
+    // Preview precheck only. Confirmation runs the authoritative cap count
+    // under the RPC transaction lock so overlapping confirms cannot both pass.
+    if (!val.confirm_token) {
+      const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      try {
+        const cap = await sb
+          .from("push_campaigns")
+          .select("id", { count: "exact", head: true })
+          .eq("category", "promos")
+          .eq("is_test", false)
+          .in("status", ["queued", "sending", "sent", "scheduled"])
+          .gte("created_at", dayAgoIso);
+        if (cap.error || cap.count === null || cap.count === undefined) {
+          return errorResult(
+            "Could not verify the daily promo cap. No campaign was queued; retry after campaign data is available.",
+            "promo_daily_cap_unavailable",
+          );
+        }
+        if (cap.count >= 1) {
+          return errorResult(
+            "Daily promo cap (1/day) already reached in the last 24 hours — wait before broadcasting another launch",
+            "promo_daily_cap_reached",
+          );
+        }
+      } catch {
         return errorResult(
           "Could not verify the daily promo cap. No campaign was queued; retry after campaign data is available.",
           "promo_daily_cap_unavailable",
         );
       }
-      recentPromosCount = cap.count;
-    } catch {
-      return errorResult(
-        "Could not verify the daily promo cap. No campaign was queued; retry after campaign data is available.",
-        "promo_daily_cap_unavailable",
-      );
-    }
-
-    if (recentPromosCount >= 1) {
-      return errorResult(
-        "Daily promo cap (1/day) already reached in the last 24 hours — wait before broadcasting another launch",
-        "promo_daily_cap_reached",
-      );
     }
 
     const title = `${product.title} — New Drop`;
@@ -248,6 +337,8 @@ export default defineTool({
           channels_to_queue: channelsToQueue,
           ...(channelsNotQueued.length > 0 ? { channels_not_queued: channelsNotQueued } : {}),
           target_segment: val.target_segment,
+          campaign_cap_scope:
+            "Product-launch confirmations are serialized against one another. Other promo campaign creators do not share this lock.",
           recipient_estimates: {
             estimated_reach: recipientEstimate,
             estimated_audience_users: recipientEstimate,
@@ -267,86 +358,120 @@ export default defineTool({
       );
     }
 
-    const redeemed = await redeemConfirmTokens(sb, {
+    const verified = verifyConfirmToken({
       actorId: guard.userId,
       tool: TOOL_NAME,
-      entries: [{ token: val.confirm_token, target: val.product_id, fingerprint }],
+      target: val.product_id,
+      fingerprint,
+      token: val.confirm_token,
     });
-    if (!redeemed.ok) {
+    if (!verified.ok) {
       return errorResult(
-        `Token expired or used — request a new plan (${redeemed.code})`,
-        redeemed.code,
+        `Token expired or does not match this plan — request a new plan (${verified.code})`,
+        verified.code,
       );
     }
 
-    let campaignRow: { id: string; status: string; scheduled_at: string | null } | null = null;
+    let queued: {
+      ok?: boolean;
+      code?: string;
+      message?: string;
+      campaign_id?: string;
+      status?: string;
+      scheduled_at?: string | null;
+      already_queued?: boolean;
+    } | null = null;
     try {
-      const { data, error } = await sb
-        .from("push_campaigns")
-        .insert({
-          title,
-          body,
-          url,
-          category: "promos",
-          status: inQuietHours ? "scheduled" : "queued",
-          scheduled_at: inQuietHours ? nextMytEightAmIso : null,
-          audience,
-          deep_link_target: { type: "store", id: product.id } as Json,
-          created_by: guard.userId,
-          is_test: false,
-        })
-        .select("id, status, scheduled_at")
-        .single();
-
-      if (error) throw new Error(error.message);
-      if (!data) throw new Error("Campaign insert returned no row.");
-      campaignRow = data;
-    } catch (insertErr: unknown) {
-      return errorResult(
-        `Failed to create broadcast campaign: ${insertErr instanceof Error ? insertErr.message : "insert error"} — check campaign permissions`,
-        "campaign_insert_failed",
-      );
-    }
-
-    if (!campaignRow) {
-      return errorResult(
-        "Campaign insert returned no row — no launch campaign was queued",
-        "campaign_insert_failed",
-      );
-    }
-
-    try {
-      await sb.from("store_audit_log").insert({
-        actor: guard.userId,
-        action: "store.broadcast_product_launch",
-        entity: "products",
-        entity_id: val.product_id,
-        after: {
-          campaign_id: campaignRow?.id,
-          channels_queued: channelsToQueue,
-          channels_not_queued: channelsNotQueued,
-          target_segment: val.target_segment,
-          scheduled_at: campaignRow?.scheduled_at,
-          status: campaignRow?.status,
-          reason: previewState.reason,
-        },
+      const { data, error } = await sb.rpc("admin_queue_product_launch_campaign", {
+        p_actor_id: guard.userId,
+        p_confirm_nonce: verified.nonce,
+        p_product_id: product.id,
+        p_title: title,
+        p_body: body,
+        p_url: url,
+        p_audience: audience as Json,
+        p_target_segment: val.target_segment,
+        p_scheduled_at: inQuietHours ? nextMytEightAmIso : null,
+        p_reason: previewState.reason,
+        p_channels_queued: channelsToQueue as Json,
+        p_channels_not_queued: channelsNotQueued as Json,
       });
-    } catch (auditErr: unknown) {
-      console.warn(
-        "[admin_broadcast_product_launch] audit log write skipped:",
-        auditErr instanceof Error ? auditErr.message : String(auditErr),
+      if (error) {
+        const databaseMessage = error.message ?? "campaign queue RPC failed";
+        if (databaseMessage.includes("PROMO_DAILY_CAP_REACHED")) {
+          return errorResult(
+            "Product-launch confirmation cap reached; no campaign was created. Other promo creation paths do not share this RPC lock.",
+            "promo_daily_cap_reached",
+          );
+        }
+        if (databaseMessage.includes("PROMO_DAILY_CAP_UNAVAILABLE")) {
+          return errorResult(
+            "Could not verify the daily promo cap atomically. No campaign was created; retry after campaign data is available.",
+            "promo_daily_cap_unavailable",
+          );
+        }
+        if (databaseMessage.includes("PRODUCT_LAUNCH_ADMIN_REQUIRED")) {
+          return errorResult(
+            "The actor supplied for campaign confirmation is not an admin.",
+            "forbidden",
+          );
+        }
+        if (databaseMessage.includes("PRODUCT_LAUNCH_PRODUCT_NOT_PUBLISHED")) {
+          return errorResult(
+            "The product changed before confirmation; it must remain published, active, visible, and not a draft.",
+            "product_not_published",
+          );
+        }
+        if (databaseMessage.includes("PRODUCT_LAUNCH_AUDIT_WRITE_FAILED")) {
+          return errorResult(
+            "No campaign was created because the required audit insert failed in the same transaction. Retry this same confirmation token after audit storage is available.",
+            "audit_write_failed",
+          );
+        }
+        if (databaseMessage.includes("PRODUCT_LAUNCH_CONFIRM_TOKEN_USED")) {
+          return errorResult(
+            "This confirmation token has already been used without a recoverable campaign result; inspect the campaign and audit logs before requesting another plan.",
+            "confirm_token_used",
+          );
+        }
+        return errorResult(
+          "The queue result could not be verified. Repeat the identical confirmation with the same token to reconcile; do not start a new campaign until its result is known.",
+          "campaign_queue_outcome_unknown",
+        );
+      }
+      if (data && typeof data === "object" && !Array.isArray(data)) {
+        queued = data as typeof queued;
+      }
+    } catch {
+      return errorResult(
+        "The queue result could not be verified. Repeat the identical confirmation with the same token to reconcile; do not start a new campaign until its result is known.",
+        "campaign_queue_outcome_unknown",
+      );
+    }
+
+    if (queued?.code === "campaign_reconciliation_required") {
+      const message = `The confirmation was previously recorded for campaign ${queued.campaign_id ?? "unknown"}, but that campaign row is missing. Do not retry; inspect the campaign and audit logs.`;
+      return errorResult(message, "campaign_reconciliation_required");
+    }
+    if (queued?.ok !== true || !queued.campaign_id || !queued.status) {
+      return errorResult(
+        "The queue result could not be verified. Repeat the identical confirmation with the same token to reconcile; do not start a new campaign until its result is known.",
+        "campaign_queue_outcome_unknown",
       );
     }
 
     return jsonResult(
       {
         ok: true,
-        broadcast_id: campaignRow?.id,
-        status: campaignRow?.status,
-        scheduled_at: campaignRow?.scheduled_at,
+        broadcast_id: queued.campaign_id,
+        status: queued.status,
+        scheduled_at: queued.scheduled_at ?? null,
+        already_queued: queued.already_queued === true,
         channels_queued: channelsToQueue,
         ...(channelsNotQueued.length > 0 ? { channels_not_queued: channelsNotQueued } : {}),
         target_segment: val.target_segment,
+        campaign_cap_scope:
+          "Product-launch confirmations are serialized against one another. Other promo campaign creators do not share this lock.",
         estimated_recipients: recipientEstimate,
         estimated_audience_users: recipientEstimate,
         ...(estimateUnavailable ? { recipient_estimate_unavailable: true } : {}),

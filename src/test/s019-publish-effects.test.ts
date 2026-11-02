@@ -176,6 +176,16 @@ describe("T106 wiring — publish runs the effects and can never fail on them", 
     expect(effects).not.toContain("ilike");
   });
 
+  it("suppresses the non-compliant store-launch email fallback", () => {
+    const effects = readFileSync("src/lib/store/publish-effects.server.ts", "utf8");
+    const start = effects.indexOf("async function queueLaunchAnnouncement");
+    const end = effects.indexOf("/**\n * Publish side effects", start);
+    const launch = effects.slice(start, end);
+    expect(launch).toContain('event: "store_launch"');
+    expect(launch).toContain("suppressEmailFallback: true");
+    expect(launch).not.toContain("emailDataBuilder");
+  });
+
   it("onProductPublished resolves (never throws) when the product read fails", async () => {
     const { onProductPublished } = await import("@/lib/store/publish-effects.server");
     const result = await onProductPublished("00000000-0000-0000-0000-0000000000ff");

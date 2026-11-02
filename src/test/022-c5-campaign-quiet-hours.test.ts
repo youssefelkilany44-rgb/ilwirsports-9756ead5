@@ -9,6 +9,7 @@ describe("push campaign recipient policy", () => {
     expect(
       evaluatePushCampaignRecipient(
         {
+          notif_promos: true,
           notif_quiet_start: "22:00",
           notif_quiet_end: "07:00",
           reminder_timezone: "Asia/Kuala_Lumpur",
@@ -25,6 +26,32 @@ describe("push campaign recipient policy", () => {
     ).toEqual({ allowed: false, reason: "preference_disabled" });
   });
 
+  it.each([
+    ["missing preference row", undefined],
+    ["missing preference field", {}],
+    ["null", { notif_promos: null }],
+    ["false", { notif_promos: false }],
+  ] as const)("requires explicit promo opt-in for %s", (_label, preferences) => {
+    expect(evaluatePushCampaignRecipient(preferences, "promos", dayNow)).toEqual({
+      allowed: false,
+      reason: "preference_disabled",
+    });
+  });
+
+  it("allows a promo campaign when the recipient explicitly opted in", () => {
+    expect(evaluatePushCampaignRecipient({ notif_promos: true }, "promos", dayNow)).toEqual({
+      allowed: true,
+      reason: "allowed",
+    });
+  });
+
+  it("preserves allow-by-default for missing non-promo preference rows", () => {
+    expect(evaluatePushCampaignRecipient(undefined, "messages", dayNow)).toEqual({
+      allowed: true,
+      reason: "allowed",
+    });
+  });
+
   it("suppresses a one-user messages push when that user disabled messages", () => {
     expect(
       evaluatePushCampaignRecipient({ notif_messages: false }, "messages", dayNow),
@@ -36,7 +63,11 @@ describe("push campaign recipient policy", () => {
       evaluatePushCampaignRecipient({ notif_minimal_mode: true }, "messages", dayNow),
     ).toEqual({ allowed: true, reason: "allowed" });
     expect(
-      evaluatePushCampaignRecipient({ notif_minimal_mode: true }, "promos", dayNow),
+      evaluatePushCampaignRecipient(
+        { notif_promos: true, notif_minimal_mode: true },
+        "promos",
+        dayNow,
+      ),
     ).toEqual({ allowed: false, reason: "minimal_mode" });
   });
 
@@ -44,6 +75,7 @@ describe("push campaign recipient policy", () => {
     expect(
       evaluatePushCampaignRecipient(
         {
+          notif_promos: true,
           notif_quiet_start: "22:00",
           notif_quiet_end: "07:00",
           reminder_timezone: "Not/A_Real_Zone",
@@ -55,7 +87,7 @@ describe("push campaign recipient policy", () => {
   });
 
   it("allows defaults when no preference row or quiet window exists", () => {
-    expect(evaluatePushCampaignRecipient(null, "promos", quietNow)).toEqual({
+    expect(evaluatePushCampaignRecipient(null, "messages", quietNow)).toEqual({
       allowed: true,
       reason: "allowed",
     });
