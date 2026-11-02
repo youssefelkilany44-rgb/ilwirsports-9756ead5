@@ -1,4 +1,10 @@
-## 2026-11-01 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 MYT — Spec 028 continuation checkpoint (latest)
+
+Remote review branch verified at `d6009a301`; GitHub main and Lovable both still report `9a387626e`. No main merge or Publish. The resumed compiler completed with two errors in `028-cfix-money-mcp.test.ts`: the typed QR mock omitted decoder fields. Those fixtures are being corrected without changing assertions; the full guard remains required. Two read-only Luna reviews cover the isolated p2 fixture slice, and a tooling worker is investigating a disposable PostgreSQL 17 fixture for the required independent-connection proofs.
+
+LIVE_DB_PROVEN at 2026-11-02 18:10:57 MYT: new forward mirror `20261102150000_mirror_drizzle_league_standings_snapshot_admin_read.sql` records the already-live Drizzle admin-only standings policy. After Q16=0, exact policy/RLS checks and a rolled-back tracking rehearsal, only its tracking row was inserted. Independent readback verified source SHA256 `d7efcf1344c842d60809d872b03290529c0a28c0547fdab19d5d6ad81c696e13`, unchanged authenticated/admin SELECT policy, and Q16=0. No policy or customer data was modified. Never reapply. Candidate recent-file count is now 39, with 28 tracked versions and 11 untracked; version presence is not definition parity. Release remains NO-GO pending the recorded checks and repairs.
+
+## 2026-11-01 MYT — historical checkpoint
 
 Continuation in progress: Lovable and GitHub main were independently rechecked at `9a387626e`. Email-index migration `20261029120000` was applied once after its exact-source rollback rehearsal and a fresh Q16=0; coordinator read-back at 2026-11-01T12:04:47Z confirmed the valid unique index and exact matching tracking statement. **Do not reapply.** Q16 was 2 after commit. See `MIGRATION_INVENTORY_2026-11-01.md`. Scoped money and session repairs remain open; do not infer release completion from this checkpoint.
 
