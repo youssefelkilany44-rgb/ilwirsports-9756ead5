@@ -45,6 +45,7 @@ export const AudienceSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("store_buyers") }),
   z.object({ type: z.literal("club"), club_id: z.string().uuid() }),
+  z.object({ type: z.literal("club_members") }),
   z.object({ type: z.literal("tournament_participants"), tournament_id: z.string().uuid() }),
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
 ]);
@@ -347,6 +348,19 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
         .select("user_id")
         .eq("club_id", audience.club_id);
       return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+    }
+    case "club_members": {
+      const members = await readCampaignAudienceRows(
+        (from, to) =>
+          supabaseAdmin
+            .from("club_members")
+            .select("id,user_id", { count: "exact" })
+            .order("user_id")
+            .order("id")
+            .range(from, to),
+        "Could not resolve the club-members audience.",
+      );
+      return [...new Set(members.map((row) => (row as { user_id: string }).user_id))];
     }
     case "tournament_participants": {
       // tournament_teams -> roster JSON or session_participants link.

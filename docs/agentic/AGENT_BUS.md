@@ -329,3 +329,6 @@ EVIDENCE: LIVE SELECT confirmed visibility enum and 22P02 for uncast coalesce; 1
 
 ## CHECK-OUT 2026-11-01 MYT — Codex scoped Spec 028 repair integration
 DID: Terra6.1maxworkerimplementation,rootreviewandverifiedsource63815cc46,R02801-07. EVIDENCE:124PASS5DockerSKIP;finalsnapshot5/5;sessionSQL39;TSC0;newmoduleESLint0;static0;fullwhitespaceclean. NOT DONE: productionSQL,push/publish,unsafeP2carry-over,target/provider/browserandseparateconnectionproof. NEXT: specs/028-unified-commerce-sessions-release/evidence/phase-c/PHASE_C_HANDOFF.md. File-basedasyncstate,no live sync claim.
+### CHECK-IN 2026-11-02 — Codex child executor — Spec 028 R028-13
+TASK: Repair product-launch audience mapping and truthful channel reporting in `codex/028-product-launch-audience`.
+BOUNDARIES: Source and focused tests only. No production reads/writes, real messages, Lovable agent, builds, pushes, or unrelated worktree edits. File-based asynchronous coordination only.

@@ -1,6 +1,12 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 import { checkNoPii } from "@/lib/notification-matrix";
+import {
+  AudienceSchema,
+  resolveAudienceUserIds,
+  type AudienceInput,
+} from "@/lib/campaigns.functions";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 
@@ -9,7 +15,10 @@ const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 const rawInputShape = {
   product_id: z.string().uuid(),
-  channels: z.array(z.enum(["email", "push", "in_app", "whatsapp"])).min(1).default(["push"]),
+  channels: z
+    .array(z.enum(["email", "push", "in_app", "whatsapp"]))
+    .min(1)
+    .default(["push"]),
   target_segment: z
     .enum(["all_athletes", "club_members", "tier_pro", "tier_elite"])
     .default("all_athletes"),
@@ -17,6 +26,27 @@ const rawInputShape = {
   reason: z.string().trim().min(8).max(500).optional(),
   confirm_token: z.string().max(512).optional(),
 };
+
+type ProductLaunchSegment = "all_athletes" | "club_members" | "tier_pro" | "tier_elite";
+
+function resolveProductLaunchAudience(segment: ProductLaunchSegment): AudienceInput {
+  const candidate = (() => {
+    switch (segment) {
+      case "all_athletes":
+        return { type: "all" as const };
+      case "club_members":
+        return { type: "club_members" as const };
+      case "tier_pro":
+        return { type: "tiers" as const, tiers: ["pro", "elite"] as const };
+      case "tier_elite":
+        return { type: "tiers" as const, tiers: ["elite"] as const };
+    }
+  })();
+
+  return AudienceSchema.parse(candidate);
+}
+
+const SUPPORTED_LAUNCH_CHANNELS: ReadonlySet<string> = new Set(["push"]);
 
 /**
  * Malaysia (`Asia/Kuala_Lumpur`) is permanently UTC+8 with no DST.
@@ -43,7 +73,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: broadcast product launch (preview & confirm)",
   description:
-    "Admin only. Previews and executes a multi-channel launch broadcast (push, email, in_app) for a published product. Enforces PII guard, Asia/Kuala_Lumpur quiet hours (22:00–08:00 MYT deferral), 1/day promo cap, and preview -> confirm_token with store_audit_log.",
+    "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Push dispatch applies each recipient's notification preferences and quiet hours. No independent email, in-app, or WhatsApp queue is created by this tool. Enforces PII guard, MYT quiet-hours scheduling, a one-campaign-per-24-hours promo cap, and preview -> confirm_token; the tool attempts a store_audit_log insert after queueing.",
   inputSchema: rawInputShape,
   annotations: {
     readOnlyHint: false,
@@ -65,16 +95,35 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
+    const requestedChannels = [...new Set(val.channels)];
+    const channelsToQueue = requestedChannels.filter((channel) =>
+      SUPPORTED_LAUNCH_CHANNELS.has(channel),
+    );
+    const channelsNotQueued = requestedChannels.filter(
+      (channel) => !SUPPORTED_LAUNCH_CHANNELS.has(channel),
+    );
+    if (channelsToQueue.length === 0) {
+      return errorResult(
+        `No campaign was created. Product-launch broadcasts currently queue push only; requested channels (${channelsNotQueued.join(", ")}) were not queued. Include push to create a campaign.`,
+        "unsupported_channels",
+      );
+    }
+
     const sb = supabaseServiceRole();
 
     const { data: product, error: prodError } = await sb
       .from("products")
-      .select("id, title, slug, price_cents, currency, status, is_active, catalog_visible")
+      .select(
+        "id, title, slug, price_cents, currency, status, is_active, catalog_visible, archived_at, draft_of",
+      )
       .eq("id", val.product_id)
       .maybeSingle();
 
     if (prodError) {
-      return errorResult(`Database query failed: ${prodError.message} — retry once`, "query_failed");
+      return errorResult(
+        `Database query failed: ${prodError.message} — retry once`,
+        "query_failed",
+      );
     }
     if (!product) {
       return errorResult("Product not found — verify the product_id", "not_found");
@@ -85,24 +134,45 @@ export default defineTool({
         "missing_slug",
       );
     }
-    if (!product.is_active && product.status !== "published") {
+    if (
+      !product.is_active ||
+      product.status !== "published" ||
+      !product.catalog_visible ||
+      product.archived_at ||
+      product.draft_of
+    ) {
       return errorResult(
-        "Product must be published and active before broadcast — publish the product first",
+        "Product must be published, active, catalog-visible, not archived, and not a draft before broadcast.",
         "product_not_published",
       );
     }
 
     // 1/day promo broadcast cap check
     const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const { count: recentPromosCount, error: capErr } = await sb
-      .from("push_campaigns")
-      .select("id", { count: "exact", head: true })
-      .eq("category", "promos")
-      .eq("is_test", false)
-      .in("status", ["queued", "sending", "sent", "scheduled"])
-      .gte("created_at", dayAgoIso);
+    let recentPromosCount: number | null = null;
+    try {
+      const cap = await sb
+        .from("push_campaigns")
+        .select("id", { count: "exact", head: true })
+        .eq("category", "promos")
+        .eq("is_test", false)
+        .in("status", ["queued", "sending", "sent", "scheduled"])
+        .gte("created_at", dayAgoIso);
+      if (cap.error || cap.count === null || cap.count === undefined) {
+        return errorResult(
+          "Could not verify the daily promo cap. No campaign was queued; retry after campaign data is available.",
+          "promo_daily_cap_unavailable",
+        );
+      }
+      recentPromosCount = cap.count;
+    } catch {
+      return errorResult(
+        "Could not verify the daily promo cap. No campaign was queued; retry after campaign data is available.",
+        "promo_daily_cap_unavailable",
+      );
+    }
 
-    if (!capErr && (recentPromosCount ?? 0) >= 1) {
+    if (recentPromosCount >= 1) {
       return errorResult(
         "Daily promo cap (1/day) already reached in the last 24 hours — wait before broadcasting another launch",
         "promo_daily_cap_reached",
@@ -124,51 +194,32 @@ export default defineTool({
       );
     }
 
-    // Real DB count for target_segment (never invent fallback numbers)
-    let recipientEstimate = 0;
-    let estimateUnavailable = false;
+    const audience = resolveProductLaunchAudience(val.target_segment);
+    let recipientEstimate: number | null = null;
     try {
-      if (val.target_segment === "club_members") {
-        const { count, error } = await sb
-          .from("club_members")
-          .select("user_id", { count: "exact", head: true });
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
-      } else if (val.target_segment === "tier_pro") {
-        const { count, error } = await sb
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .in("display_tier", ["pro", "elite"]);
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
-      } else if (val.target_segment === "tier_elite") {
-        const { count, error } = await sb
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("display_tier", "elite");
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
+      const audienceUserIds = await resolveAudienceUserIds(audience);
+      if (audienceUserIds !== null) {
+        recipientEstimate = audienceUserIds.length;
       } else {
         const { count, error } = await sb
           .from("profiles")
           .select("id", { count: "exact", head: true });
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
+        if (!error && count !== null && count !== undefined) recipientEstimate = count;
       }
     } catch {
-      estimateUnavailable = true;
-      recipientEstimate = 0;
+      return errorResult(
+        "Could not verify the selected product-launch audience. No campaign was queued; retry after audience data is available.",
+        "audience_resolution_failed",
+      );
     }
+    const estimateUnavailable = recipientEstimate === null;
 
     const { inQuietHours, nextMytEightAmIso } = getMytQuietHoursStatus();
-    const wiredChannels = val.channels.filter((c) => c === "push" || c === "in_app" || c === "email");
-    const unwiredChannels = val.channels.filter((c) => c === "whatsapp");
-
     // Deterministic intent fingerprint (excludes wall-clock quiet-hours flags so confirming across 22:00 MYT never mismatches)
     const previewState = {
       action: "broadcast_product_launch" as const,
       product_id: val.product_id,
-      channels: val.channels,
+      channels: requestedChannels,
       target_segment: val.target_segment,
       title,
       body,
@@ -193,23 +244,24 @@ export default defineTool({
             slug: product.slug,
             price_cents: product.price_cents,
           },
-          channels: val.channels,
-          channels_wired: wiredChannels,
-          ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
+          channels: requestedChannels,
+          channels_to_queue: channelsToQueue,
+          ...(channelsNotQueued.length > 0 ? { channels_not_queued: channelsNotQueued } : {}),
           target_segment: val.target_segment,
           recipient_estimates: {
             estimated_reach: recipientEstimate,
+            estimated_audience_users: recipientEstimate,
+            estimate_scope:
+              "Selected audience accounts only; registered push tokens, notification preferences, quiet-hour filtering, and delivery outcomes are applied by the dispatcher.",
             ...(estimateUnavailable ? { estimate_unavailable: true } : {}),
-            email_consented_only: val.channels.includes("email"),
-            push_active_only: val.channels.includes("push"),
           },
           quiet_hours_enforced: inQuietHours,
           scheduled_timing: inQuietHours
             ? `Quiet hours active in Asia/Kuala_Lumpur (22:00–08:00 MYT). Deferring until ${nextMytEightAmIso}`
-            : "Immediate dispatch upon confirmation",
+            : "Push campaign will be queued for the next dispatcher run after confirmation; delivery is not confirmed.",
           message_preview: { title, body, url },
           confirm_token,
-          next: `Review launch broadcast. Call ${TOOL_NAME} again with identical inputs and confirm_token to dispatch.`,
+          next: `Review launch broadcast. Call ${TOOL_NAME} again with identical inputs and confirm_token to queue it.`,
         },
         "broadcast_preview",
       );
@@ -227,7 +279,7 @@ export default defineTool({
       );
     }
 
-    let campaignRow: any = null;
+    let campaignRow: { id: string; status: string; scheduled_at: string | null } | null = null;
     try {
       const { data, error } = await sb
         .from("push_campaigns")
@@ -238,8 +290,8 @@ export default defineTool({
           category: "promos",
           status: inQuietHours ? "scheduled" : "queued",
           scheduled_at: inQuietHours ? nextMytEightAmIso : null,
-          audience: { type: val.target_segment } as any,
-          deep_link_target: { type: "store", id: product.id } as any,
+          audience,
+          deep_link_target: { type: "store", id: product.id } as Json,
           created_by: guard.userId,
           is_test: false,
         })
@@ -247,10 +299,18 @@ export default defineTool({
         .single();
 
       if (error) throw new Error(error.message);
+      if (!data) throw new Error("Campaign insert returned no row.");
       campaignRow = data;
-    } catch (insertErr: any) {
+    } catch (insertErr: unknown) {
       return errorResult(
-        `Failed to create broadcast campaign: ${insertErr?.message || "insert error"} — check campaign permissions`,
+        `Failed to create broadcast campaign: ${insertErr instanceof Error ? insertErr.message : "insert error"} — check campaign permissions`,
+        "campaign_insert_failed",
+      );
+    }
+
+    if (!campaignRow) {
+      return errorResult(
+        "Campaign insert returned no row — no launch campaign was queued",
         "campaign_insert_failed",
       );
     }
@@ -263,16 +323,19 @@ export default defineTool({
         entity_id: val.product_id,
         after: {
           campaign_id: campaignRow?.id,
-          channels_queued: wiredChannels,
-          channels_not_sent: unwiredChannels,
+          channels_queued: channelsToQueue,
+          channels_not_queued: channelsNotQueued,
           target_segment: val.target_segment,
           scheduled_at: campaignRow?.scheduled_at,
           status: campaignRow?.status,
           reason: previewState.reason,
         },
       });
-    } catch (auditErr: any) {
-      console.warn("[admin_broadcast_product_launch] audit log write skipped:", auditErr?.message);
+    } catch (auditErr: unknown) {
+      console.warn(
+        "[admin_broadcast_product_launch] audit log write skipped:",
+        auditErr instanceof Error ? auditErr.message : String(auditErr),
+      );
     }
 
     return jsonResult(
@@ -281,10 +344,14 @@ export default defineTool({
         broadcast_id: campaignRow?.id,
         status: campaignRow?.status,
         scheduled_at: campaignRow?.scheduled_at,
-        channels_queued: wiredChannels,
-        ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
+        channels_queued: channelsToQueue,
+        ...(channelsNotQueued.length > 0 ? { channels_not_queued: channelsNotQueued } : {}),
         target_segment: val.target_segment,
         estimated_recipients: recipientEstimate,
+        estimated_audience_users: recipientEstimate,
+        ...(estimateUnavailable ? { recipient_estimate_unavailable: true } : {}),
+        recipient_estimate_scope:
+          "Selected audience accounts only; registered push tokens, notification preferences, quiet-hour filtering, and delivery outcomes are applied by the dispatcher.",
         quiet_hours_deferred: inQuietHours,
       },
       "broadcast_result",
