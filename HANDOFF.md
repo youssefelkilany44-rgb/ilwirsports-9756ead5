@@ -8,6 +8,8 @@ R028-40 promo source exists at `924db0168`, with 110 worker-focused tests. That 
 
 UPDATE 2026-11-03: the coordinator independently passed the real PostgreSQL 17 R028-40 concurrency harness and rehearsed worker SQL on the target with rollback. No SQL was applied. Independent review subsequently found direct store-drop consent bypass, store-targeted general-campaign bypass, potentially truncated SETOF results, and an active duplicate notification-campaign queue. The worker is repairing all four; rerun local proof and target rehearsal on the final SQL. Live read-only aggregate found zero queued/scheduled/sending notification-campaign rows at this check.
 
+R028-16 temporary isolation: integrated worker `ff9f32c33` as `1c32fe8e1`. The admin panel and MCP report team-league close as paused, and the server stops before close/audit/seeding writes while preserving prior tie-ordering source and completed-season replay. Worker reported 166/166 focused tests on the committed revision. Team close still needs an atomic database implementation with concurrency proof; Flex close is separate. No production SQL was applied for this isolation.
+
 Fresh live migration reconciliation for candidate `14c73d2df`: 23 changed migration files, 21 exact tracked source hashes, one tracked legacy row `20261031000000` without a single-source hash, and one intentionally pending post-Publish membership migration `20261103030000`. No mismatched hashes. The live public payment projection has all five expected domain-rule objects.
 
 ## 2026-11-02 23:38 MYT — Public payment projection privacy

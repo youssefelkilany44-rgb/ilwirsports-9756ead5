@@ -2,7 +2,7 @@
 
 ## 2026-11-03 reconciliation
 
-- `work/p2-03`: the safe fixture subset including migration `20261102142902` is LIVE_DB_PROVEN. The unsafe historical writer remains excluded. The non-atomic team season-close path is being isolated before release; an atomic replacement and concurrent-writer proof remain open. The older "unapplied" note below is historical.
+- `work/p2-03`: the safe fixture subset including migration `20261102142902` is LIVE_DB_PROVEN. The unsafe historical writer remains excluded. Team season-close writes are temporarily paused in `1c32fe8e1` while preserving tie-ordering source. An atomic replacement and concurrent-writer proof remain open. The older "unapplied" note below is historical.
 - `work/p2-07`: the compatible replacement is integrated and migration `20261103040000` is LIVE_DB_PROVEN. The older "blocked until compatible rollout" table entry below is historical; PostgREST cache and deployed evidence remain open.
 - `work/p2-01`: test-only delta; current Flex tests follow the included lifecycle and no missing production code was identified.
 - `work/p2-06` and `work/p2-08`: retain broader current tests and reconcile genuinely missing assertions only; no production blocker identified.
