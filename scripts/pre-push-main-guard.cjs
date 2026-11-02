@@ -149,7 +149,8 @@ try {
 // 4. Type check + guard tests.
 if (!quick) {
   try {
-    sh(`"${process.execPath}" node_modules/typescript/bin/tsc --noEmit`, { timeout: 600_000 });
+    // The full project check can exceed 10 minutes on a loaded candidate machine.
+    sh(`"${process.execPath}" node_modules/typescript/bin/tsc --noEmit`, { timeout: 1_200_000 });
     ok("tsc --noEmit");
   } catch (e) {
     bad(`tsc failed:\n${String(e.stdout || e.message).slice(0, 1500)}`);

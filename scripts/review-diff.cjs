@@ -23,6 +23,7 @@ const { execSync } = require("node:child_process");
 const { readFileSync, existsSync } = require("node:fs");
 const path = require("node:path");
 const { builtinModules } = require("node:module");
+const { collectAddedLines } = require("./review-diff-added-lines.cjs");
 
 const root = path.resolve(__dirname, "..");
 const args = process.argv.slice(2);
@@ -55,36 +56,22 @@ const findings = [];
 const add = (severity, category, file, line, rule, message, fix) =>
   findings.push({ severity, category, file, line, rule, message, fix });
 
-/** Added lines per file (so pre-existing debt is not re-flagged). */
-function addedLines(file) {
-  let diff = "";
-  try {
-    diff = sh(`git diff -U0 ${base} -- "${file}"`);
-  } catch {
-    return [];
-  }
-  const out = [];
-  let ln = 0;
-  for (const l of diff.split("\n")) {
-    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
-    if (h) {
-      ln = Number(h[1]);
-      continue;
-    }
-    if (l.startsWith("+") && !l.startsWith("+++")) out.push({ n: ln++, text: l.slice(1) });
-    else if (!l.startsWith("-")) ln++;
-  }
-  return out;
-}
-
 const pkgName = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
 const isBare = (s) => !s.startsWith(".") && !s.startsWith("/") && !s.startsWith("@/") && !s.startsWith("~") && !s.startsWith("virtual:") && !/^[a-z]+:\/\//i.test(s);
 const { isClientReachable, isServerOnlyRoute } = require("./review-diff-paths.cjs");
 const code = files.filter((f) => /\.(c|m)?(t|j)sx?$/.test(f) && existsSync(path.join(root, f)));
 
+let addedLinesByFile;
+try {
+  addedLinesByFile = collectAddedLines({ base, files: code, cwd: root });
+} catch (e) {
+  console.error(`review-diff: cannot collect added lines: ${String(e.message).split("\n")[0]}`);
+  process.exit(2);
+}
+
 for (const f of code) {
   const src = readFileSync(path.join(root, f), "utf8");
-  const added = addedLines(f);
+  const added = addedLinesByFile.get(f) ?? [];
   const addedText = added.map((a) => a.text).join("\n");
 
   // R1 (2026-10-07 build break): every bare import must be a declared dependency.

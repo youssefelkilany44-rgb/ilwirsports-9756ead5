@@ -18,6 +18,12 @@ describe("pre-push gate (Spec 017 FR-017-50)", () => {
   it("checks bun.lock with --frozen-lockfile like Lovable's install", () => {
     expect(guard).toContain("bun install --frozen-lockfile --dry-run");
   });
+  it("keeps the full TypeScript invocation and allows 20 minutes for slow compiler runs", () => {
+    expect(guard).toMatch(
+      /sh\(`"\$\{process\.execPath\}" node_modules\/typescript\/bin\/tsc --noEmit`, \{ timeout: 1_200_000 \}\);/,
+    );
+    expect(guard).toContain('ok("tsc --noEmit")');
+  });
   it("runs a production vite build when build boundaries change", () => {
     expect(guard).toContain("node_modules/vite/bin/vite.js build");
     expect(guard).toContain("--max-old-space-size=8192");
