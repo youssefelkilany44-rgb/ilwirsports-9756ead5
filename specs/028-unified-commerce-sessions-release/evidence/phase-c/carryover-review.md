@@ -1,5 +1,13 @@
 # Six carry-over branches: reviewed dispositions (2026-11-01)
 
+## 2026-11-03 reconciliation
+
+- `work/p2-03`: the safe fixture subset including migration `20261102142902` is LIVE_DB_PROVEN. The unsafe historical writer remains excluded. The non-atomic team season-close path is being isolated before release; an atomic replacement and concurrent-writer proof remain open. The older "unapplied" note below is historical.
+- `work/p2-07`: the compatible replacement is integrated and migration `20261103040000` is LIVE_DB_PROVEN. The older "blocked until compatible rollout" table entry below is historical; PostgREST cache and deployed evidence remain open.
+- `work/p2-01`: test-only delta; current Flex tests follow the included lifecycle and no missing production code was identified.
+- `work/p2-06` and `work/p2-08`: retain broader current tests and reconcile genuinely missing assertions only; no production blocker identified.
+- `work/p2-02`: award projection and tie concerns remain open for their own scoped repair; do not merge the unsafe branch mechanically.
+
 ## 2026-11-02 23:20 MYT update
 
 The p2-07 compatible subset is integrated at `b5a8aa506`: an additional, distinctly named service-role RPC writes review status atomically while preserving the legacy 11-argument function. Root focused tests passed 61/61 and a synthetic PostgreSQL 17 proof covered legacy named/positional calls, new review states, audit rollback and grants. Migration `20261103040000` was applied with exact-source tracking and independently read back (SHA256 `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`); the old function definition and ACL remain intact. PostgREST schema-cache HTTP behavior and deployed paths are still unverified. Never apply the old p2-07 migration `20261026181000`.
