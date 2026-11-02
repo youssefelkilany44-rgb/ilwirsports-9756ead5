@@ -1,5 +1,15 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 23:00 MYT
+
+- Main was freshly fetched and remains `9a387626e0cecc3aaf64097164b745bd8097e255`; the candidate contains it. Nothing has been pushed to main or published in this continuation.
+- The changed-migration inventory found all 19 candidate versions tracked live at the last read; 18 had matching exact single-source hashes. `20261031000000` has an older tracking entry without such a hash, so source equivalence is not established. Membership migration `20261103030000` is a newer, deliberately pending cutover as described below. Never reapply the migrations recorded as live-proven.
+- The four client-boundary findings were repaired in `aff337c30`; the integrated boundary/payment/slug suite passed 30/30. The scanner still reports 62 older documented exceptions. Session-core disposable contract passed 39 assertions.
+- Store refund analytics/copy commits `15bb78109` and `dd72c1bc6` are integrated; root ran 11/11 focused tests. A further order/item pagination and read-error repair is still in progress in `codex/028-store-analytics-truth`; do not mark R028-15 done yet.
+- The capped-buffer digital asset change is not sufficient for 200 MiB in a 128 MB Worker. Streaming repair `6910cc5cc` exists in `codex/028-digital-streaming` with 142 worker-focused tests but is not yet integrated or proven in target Storage/Worker. R028-23 remains open.
+- Product-launch consent, truthful outcomes and concurrent campaign creation are under repair in `codex/028-product-launch-audience`; cross-path per-recipient promotion caps and quiet hours remain open R028-40. The p2 league-create compatibility repair is starting in an isolated worktree.
+- Full TypeScript had two league-test input errors, corrected in integrated `af91f6478` with 18 focused worker tests; another serialized check is running. `review-diff` currently fails on five false positives for `orders.status = 'paid'` in a file that also reads payments; a boundary split is required without weakening the rule. Run the complete main guard again after all source integration.
+
 ## Latest continuation — 2026-11-02 22:38 MYT
 
 - Membership/Arena source `aa1ea4828`, `2f7a9924b`, `b430fc71f` is integrated; root combined focused tests passed 65/65. It restricts Arena to the participant/controller policy, exposes unavailable/read-error states and avoids false 0–0 scores. Nonparticipant staff remain restricted by the live policies, and authorization plus reads are not one atomic snapshot.

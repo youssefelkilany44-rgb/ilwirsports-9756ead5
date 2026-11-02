@@ -1,4 +1,12 @@
-## 2026-11-02 22:38 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 23:00 MYT — Spec 028 continuation checkpoint (latest)
+
+Fresh main remains `9a387626e0cecc3aaf64097164b745bd8097e255` and is contained in the integration branch; no main push or Publish has happened. The latest complete inventory found 19 candidate migration versions tracked live, 18 with exact source hashes and one legacy row lacking a single-source hash. New owner-only membership migration `20261103030000` remains pending until after compatible app Publish. Previously applied migrations must not be reapplied.
+
+The new client-boundary repairs are integrated and passed 30 focused checks; session-core passed 39 disposable PostgreSQL assertions. Analytics commits `15bb78109` and `dd72c1bc6` passed 11 focused tests, with order/item pagination and read-error work still in progress. Digital streaming worker commit `6910cc5cc` reports 142 local tests but is not yet integrated and lacks target Storage/Worker proof. Product-launch consent/cap work and compatible p2 league-create repair are in progress in isolated worktrees. See the latest Spec 028 switch prompt for exact branch and evidence details.
+
+The final release is blocked on remaining repairs, migrations/cutover, the complete main push guard, and Lovable SHA sync. A preliminary scanner reported five false positives on order status in a file that also reads payments; separate the owning modules and rerun it without weakening the rule. The owner controls Publish; Phase D has not run.
+
+## 2026-11-02 22:38 MYT — Spec 028 earlier continuation checkpoint
 
 Membership privacy and Arena recovery source commits `aa1ea4828`, `2f7a9924b` and `b430fc71f` are integrated. Root ran five focused SQL/handler/UI/session suites on the combined candidate: 65/65 passed. The Arena checks caller-scoped participant/controller access, surfaces collection/read failures and avoids presenting an unavailable score as 0–0. Controllers can initialize an unstarted clock and receive an error if the update returns no visible row. Staff who are neither participants nor controllers remain restricted by the inspected live policies. Separate authorization/data reads are not an atomic snapshot.
 
