@@ -52,6 +52,8 @@ import {
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
 import { DigitalAssetPanel } from "./-digital-asset-panel";
+import { LicenseCodePanel } from "./-license-code-panel";
+import { mergeLicenseCodeProductMetadata } from "./-license-code-metadata";
 import { PublishReadinessPanel } from "./-publish-readiness-panel";
 import { evaluatePublishReadiness } from "@/lib/store-product-truth";
 import type { SingleImportPreview } from "./-import-sources-panel";
@@ -186,6 +188,10 @@ export function ProductDialog({
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
     product_kind: (editing.product_kind as string) || "physical",
+    // License-code delivery must be selected before the first save. Saved
+    // products keep the subtype from their persisted metadata so existing
+    // orders never silently switch delivery paths.
+    digital_type: meta.digital_type === "license_code" ? "license_code" : "",
     // T040 — free is a price policy (billing_model), not a kind. Off by
     // default; the server still enforces free_price_not_zero.
     billing_free: (editing.billing_model as string) === "free",
@@ -232,6 +238,12 @@ export function ProductDialog({
     video_poster_url: (editing.video_poster_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
+
+  const savedDigitalType =
+    typeof meta.digital_type === "string" && meta.digital_type.trim() ? meta.digital_type : null;
+  const digitalType = editing.id ? savedDigitalType : v.digital_type || null;
+  const isLicenseCodeProduct =
+    v.product_kind === "digital_download" && digitalType === "license_code";
 
   // T-014-052 — field visibility comes from the shared capability resolver, not a
   // hand-written `product_kind === "power_up"` switch. Adding a kind is a data
@@ -286,7 +298,7 @@ export function ProductDialog({
       editing.id
         ? listAssets({ data: { productId: editing.id } })
         : Promise.resolve([]),
-    enabled: !!editing.id && v.product_kind === "digital_download",
+    enabled: !!editing.id && v.product_kind === "digital_download" && !isLicenseCodeProduct,
   });
 
   // T040 — capabilities-driven publish readiness: the same
@@ -300,6 +312,10 @@ export function ProductDialog({
       price_cents: v.price_cents,
       product_kind: v.product_kind,
       billing_model: v.billing_free ? "free" : "one_time",
+      metadata: {
+        ...(editing.metadata ?? {}),
+        ...(isLicenseCodeProduct ? { digital_type: "license_code" } : {}),
+      },
       external_url: v.external_url?.trim() ? v.external_url.trim() : null,
       product_images: [
         ...((editing.product_images ?? []) as any[]).map((img: any) => ({
@@ -330,12 +346,16 @@ export function ProductDialog({
       v.description,
       v.price_cents,
       v.product_kind,
+      v.digital_type,
       v.billing_free,
       v.external_url,
       editing.product_images,
       editing.product_variants,
       importedImages,
       digitalAssets,
+      editing.id,
+      editing.metadata,
+      isLicenseCodeProduct,
     ],
   );
   const readiness = useMemo(() => evaluatePublishReadiness(readinessTruth), [readinessTruth]);
@@ -1138,6 +1158,40 @@ export function ProductDialog({
                 </button>
               ))}
             </div>
+            {v.product_kind === "digital_download" && (
+              <div className="mt-3">
+                <span
+                  id="digital-delivery-type-label"
+                  className="mb-1 block text-[11px] uppercase tracking-widest text-amber-300/70"
+                >
+                  Digital delivery type
+                </span>
+                {editing.id ? (
+                  <div
+                    className="rounded-lg border border-border/50 bg-card/50 p-3 text-sm"
+                    role="status"
+                    aria-labelledby="digital-delivery-type-label"
+                  >
+                    <p className="font-medium text-foreground">
+                      {savedDigitalType ?? "Not set"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Fixed after the first save to protect existing purchases.
+                    </p>
+                  </div>
+                ) : (
+                  <select
+                    aria-labelledby="digital-delivery-type-label"
+                    value={v.digital_type}
+                    onChange={(e) => setV({ ...v, digital_type: e.target.value })}
+                    className={inputCls}
+                  >
+                    <option value="">File download — infer type from uploaded file</option>
+                    <option value="license_code">License code pool — no file</option>
+                  </select>
+                )}
+              </div>
+            )}
             <label className="mt-3 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80">
               <input
                 type="checkbox"
@@ -1405,11 +1459,13 @@ export function ProductDialog({
         {/* T040 — capabilities-driven checklist: the same reasons the server
             publish path enforces. Draft saves stay untouched. */}
         <PublishReadinessPanel truth={readinessTruth} assetsLoading={assetsLoading} />
-        {/* T021 — digital_download products attach their downloadable file here;
-            other kinds never see this panel. */}
-        {v.product_kind === "digital_download" && (
+        {/* A1 §5: license-code products deliver from the code pool and need no
+            downloadable file. File-based downloads keep the existing uploader. */}
+        {isLicenseCodeProduct ? (
+          <LicenseCodePanel key={editing.id ?? "new-license-product"} productId={editing.id ?? null} />
+        ) : v.product_kind === "digital_download" ? (
           <DigitalAssetPanel productId={v.id ?? null} />
-        )}
+        ) : null}
         {/* Save validation: block Save until Draft → Polish → FAQ + required
              fields are ready, and run a client-side JSON-LD validator so
              admins see honesty warnings before shipping to the storefront. */}
@@ -1707,7 +1763,11 @@ export function ProductDialog({
                 }
                 const hasAnyPillar = Object.values(cleanPillars).some((x) => !!x);
                 const metadata: any = {
-                  ...(editing.metadata ?? {}),
+                  ...mergeLicenseCodeProductMetadata(editing.metadata, {
+                    isNewProduct: !editing.id,
+                    productKind: rest.product_kind,
+                    digitalType: v.digital_type,
+                  }),
                   benefits,
                   limited,
                   seo_title: seo_title || null,

@@ -212,7 +212,7 @@ function isHttpsUrl(value: string): boolean {
 /**
  * FR-A03 publish truth, derived from the product's capabilities:
  *  - physical          → ≥1 variant with a price and a stock policy
- *  - digital_download  → a current asset attached
+ *  - digital_download  → a current asset attached unless it delivers license codes
  *  - external_link     → a valid https URL
  *  - free (any kind)   → price 0 AND billing_model='free'
  *  - every kind        → title, slug, ≥1 image with alt text, description
@@ -277,7 +277,9 @@ export function evaluatePublishReadiness(product: ProductCatalogTruth): PublishR
     const hasCurrentAsset = assets.some(
       (asset) => (asset.is_current ?? true) && cleanText(asset.storage_path),
     );
-    if (!hasCurrentAsset) reasons.push("missing_asset");
+    if (!hasCurrentAsset && cleanText(product.metadata?.digital_type) !== "license_code") {
+      reasons.push("missing_asset");
+    }
     if (!isFree && !(Number(product.price_cents) > 0)) reasons.push("missing_price");
   } else if (kind === "external_link") {
     const url = cleanText(product.external_url);

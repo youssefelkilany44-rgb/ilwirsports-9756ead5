@@ -15,13 +15,22 @@ import { classifyToolError } from "../_telemetry";
 const TOOL_NAME = "store_publish_product_with_confirmation";
 
 const READINESS_SELECT =
-  "id, title, slug, description, price_cents, currency, billing_model, product_kind, external_url, is_active, status, archived_at, draft_of, product_images(url, alt), product_variants(size, color, stock, price_cents), product_digital_assets(storage_path, is_current)";
+  "id, title, slug, description, price_cents, currency, billing_model, product_kind, external_url, is_active, status, archived_at, draft_of, metadata, product_images(url, alt), product_variants(size, color, stock, price_cents), product_digital_assets(storage_path, is_current)";
 
 function safeDatabaseError(operation: string, error: unknown) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
   const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
   const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
   return errorResult(`store_publish_product_with_confirmation: ${mapped.message} — ${hint}`, mapped.code);
+}
+
+function normalizedDigitalType(product: Record<string, unknown>): string | null {
+  const metadata = product.metadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const value = (metadata as Record<string, unknown>).digital_type;
+  // Readiness and delivery treat subtype values as case-sensitive; normalize
+  // whitespace only so case-only changes still stale a preview token.
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
 async function readForReadiness(sb: ReturnType<typeof supabaseServiceRole>, productId: string) {
@@ -43,6 +52,7 @@ function fingerprintOf(product: Record<string, unknown>): string {
     title: product.title,
     price_cents: product.price_cents,
     product_kind: product.product_kind,
+    digital_type: normalizedDigitalType(product),
     asset_count: ((product.product_digital_assets ?? []) as unknown[]).length,
     variant_count: ((product.product_variants ?? []) as unknown[]).length,
     readiness_ok: readiness.ok,
