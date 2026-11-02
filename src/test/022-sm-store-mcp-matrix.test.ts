@@ -84,6 +84,7 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
       storage: {
         from: () => ({
           list: async () => ({ data: [{ name: "lesson.pdf", metadata: { size: 1024, mimetype: "application/pdf" } }], error: null }),
+          createSignedUrl: async () => ({ data: { signedUrl: "https://storage.example.test/signed" }, error: null }),
         }),
       },
     }),
@@ -1028,6 +1029,11 @@ describe("022 T160 store handler propagation matrix", () => {
   });
 
   it("attaching an uploaded digital file leaves exactly the authority's audit row", async () => {
+    const header = new Uint8Array(512).fill(65);
+    header.set(new TextEncoder().encode("%PDF-1.7"));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(header, {
+      status: 206, headers: { "content-range": "bytes 0-511/1024" },
+    })));
     const result = await attachDigitalAsset.handler(
       { product_id: PRODUCT, storage_path: `digital/${PRODUCT}/lesson.pdf`, filename: "lesson.pdf", trace_id: "qa-digital-asset" } as never,
       ctx,
@@ -1035,5 +1041,6 @@ describe("022 T160 store handler propagation matrix", () => {
 
     expect((result as any).isError).toBeUndefined();
     expect(h.auditRows.filter((row) => row.action === "store.product_asset_attach")).toHaveLength(1);
+    vi.unstubAllGlobals();
   });
 });

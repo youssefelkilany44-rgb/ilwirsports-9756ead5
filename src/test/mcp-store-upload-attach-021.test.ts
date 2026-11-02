@@ -1,7 +1,7 @@
 // 021 T043 / FR-027 — store_attach_digital_asset accepts storage_path, the object the signed upload wrote. The tool
 // must check the object exists at the bound path before it attaches. A merchant's own upload is never deleted by the
 // attach path. The file_url path is unchanged and is covered by its existing suites.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import tool from "@/lib/mcp/tools/store-attach-digital-asset";
 
@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   attach: vi.fn(),
   audit: vi.fn(),
   list: vi.fn(),
+  sign: vi.fn(),
   remove: vi.fn(),
 }));
 
@@ -23,7 +24,7 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
   jsonResult: (value: unknown) => ({ structuredContent: value }),
   supabaseServiceRole: () => ({
-    storage: { from: () => ({ list: h.list, remove: h.remove }) },
+    storage: { from: () => ({ list: h.list, remove: h.remove, createSignedUrl: h.sign }) },
   }),
 }));
 
@@ -41,7 +42,15 @@ beforeEach(() => {
   h.audit.mockReset().mockResolvedValue(undefined);
   h.list.mockReset().mockResolvedValue({ data: [{ name: OBJECT_NAME, metadata: { size: 1024, mimetype: "application/pdf" } }], error: null });
   h.remove.mockReset().mockResolvedValue({});
+  h.sign.mockReset().mockResolvedValue({ data: { signedUrl: "https://storage.example.test/signed" }, error: null });
+  const header = new Uint8Array(512).fill(65);
+  header.set(new TextEncoder().encode("%PDF-1.7"));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(header, {
+    status: 206, headers: { "content-range": "bytes 0-511/1024" },
+  })));
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("021 T043 attach by storage_path requires the object to exist at the bound path", () => {
   it("attaches the uploaded object with its real size and MIME, through the authority as the staff user", async () => {
