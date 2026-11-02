@@ -1,5 +1,15 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:18 MYT
+
+LIVE_DB_PROVEN: `20261028110000`, `20261028120000`, `20261101113000`, `20261101114000` and exact-source tracking committed in one transaction at 22:18:10 after a successful target rollback rehearsal, fresh Q16=0 and at most an 8-second lock timeout. Independent readback verified all four source hashes, three enabled session triggers, service-only host-seat access and authenticated recurrence access. No session records were altered. Do not reapply. The previous 22:16 unapplied statement is historical.
+
+## Latest continuation — 2026-11-02 22:16 MYT
+
+The ordered session migration bundle `20261028110000`, `20261028120000`, `20261101113000`, `20261101114000` passed an exact-source, live-schema rollback rehearsal with transaction tracking and in-transaction ACL/trigger checks. Independent readback confirmed rollback. Production apply remains pending fresh Q16=0.
+
+Fixture child-data protection integrated at `58e72a1d1` after the reproduced loss. Root focused tests passed 116/116, and independent PostgreSQL 17 positive, stale-child and overlapping insert/update controls passed for SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`. Migration remains unapplied; see the local `qa-tools/pg17/league-proof-20261102-821b4e62-fixed-report.md`.
+
 ## Latest continuation — 2026-11-02 22:09 MYT
 
 LIVE_DB_PROVEN: `20261101104000_product_tier_claim_guard` and its exact-source tracking row were committed atomically at 22:09:10 MYT after fresh rollback rehearsal, Q16=0 and an 8-second lock timeout. The original BEGIN/COMMIT were safely represented by the wrapper, while tracking retains the exact original bytes. Independent readback at 22:09:31 confirmed SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, the holder/product lock and correct grants. Never reapply.

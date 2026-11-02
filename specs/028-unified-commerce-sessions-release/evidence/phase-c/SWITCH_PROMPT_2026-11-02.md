@@ -1,5 +1,16 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 22:18 MYT
+
+- LIVE_DB_PROVEN: `20261028110000`, `20261028120000`, `20261101113000` and `20261101114000` committed together with exact-source tracking at 22:18:10 after rollback rehearsal and Q16=0. Readback confirmed all four hashes, three enabled triggers, service-only host-seat access and authenticated recurrence access. No customer sessions were changed. **Never reapply these migrations.**
+- Earlier 22:16 notes about these four session migrations being unapplied are historical. The fixture migration remains unapplied pending target rehearsal and refreshed lock/inbound-FK checks. Main and Lovable remain at the last verified `9a387626e`; a full final main guard is still required.
+
+## Latest continuation — 2026-11-02 22:16 MYT
+
+- The four pending session migrations `20261028110000`, `20261028120000`, `20261101113000` and `20261101114000` passed a single production-schema rollback rehearsal. Their objects and tracking rows were independently confirmed absent afterward. Q16 was still nonzero after the rehearsal; recheck and apply the ordered bundle atomically only after it returns to zero. The original unsafe seat helper is superseded inside the same transaction.
+- Fixture safety integrated at `58e72a1d1`; root combined tests passed 116/116 and independent PostgreSQL 17 insert/update race proof passed for exact migration SHA `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`. See `qa-tools/pg17/league-proof-20261102-821b4e62-fixed-report.md`. This migration remains unapplied until its target rehearsal and inbound-FK inventory check.
+- After M5 and tier rollout, 19 changed migration files versus main comprise 16 tracked and three untracked versions; two additional older session prerequisites already exist on main but are not tracked live. Main guard failed earlier on three fixture types, now repaired in source; rerun on the final combined candidate.
+
 ## Latest continuation — 2026-11-02 22:09 MYT
 
 - LIVE_DB_PROVEN: `20261101104000_product_tier_claim_guard` and exact-source tracking committed at 22:09:10 after rollback rehearsal and Q16=0, with its source transaction envelope safely represented by the guarded outer transaction. Readback verified SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, one tracking row, holder/product lock, anon denial and authenticated/service-role grants. Do not reapply.

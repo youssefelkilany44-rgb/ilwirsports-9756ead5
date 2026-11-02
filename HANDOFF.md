@@ -1,4 +1,14 @@
-## 2026-11-02 22:09 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 22:18 MYT — Spec 028 continuation checkpoint (latest)
+
+LIVE_DB_PROVEN: the four session migrations `20261028110000`, `20261028120000`, `20261101113000`, `20261101114000` and exact-source tracking committed in one transaction at 22:18:10 MYT, after the guarded rollback rehearsal, Q16=0 and a maximum 8-second lock timeout. Independent readback at 22:18:21 verified all four original source hashes, the three enabled host-seat/cap triggers, authenticated recurrence access and service-only seat access. The unsafe intermediate seat function was replaced before the transaction committed. No customer session was changed. Never reapply these four migrations.
+
+## 2026-11-02 22:16 MYT — Spec 028 earlier continuation checkpoint
+
+The four pending session migrations `20261028110000`, `20261028120000`, `20261101113000` and `20261101114000` passed one guarded, exact-source production-schema rollback rehearsal in order. Independent readback confirmed their objects and four tracking rows were rolled back. They remain unapplied; wait for Q16=0 before the guarded atomic apply. The old unsafe host-seat helper is superseded inside that same transaction before it becomes visible.
+
+Fixture safety repair is integrated at `58e72a1d1`. Root reran 116/116 focused PGlite/UI/MCP tests. Independent PostgreSQL 17 proof against migration SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce` passed empty-fixture replacement and negative controls for all four linked-record types; concurrent pre-lock insert, post-lock insert and child-update races preserved records or refused unsafe writes. See `qa-tools/pg17/league-proof-20261102-821b4e62-fixed-report.md`. The migration remains unapplied, pending target rehearsal and fresh FK inventory. The latest candidate has 19 changed migration files versus main, 16 tracked and three untracked versions, plus the two older untracked session prerequisites already present on main.
+
+## 2026-11-02 22:09 MYT — Spec 028 earlier continuation checkpoint
 
 LIVE_DB_PROVEN: product-tier/free-claim migration `20261101104000_product_tier_claim_guard` and its exact-source tracking row committed atomically at 22:09:10 MYT after a rollback rehearsal, Q16=0, and an 8-second lock timeout. Its original BEGIN/COMMIT were represented by the guarded outer transaction; the tracking row retains the exact original bytes. Independent readback at 22:09:31 confirmed one tracking row, source SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, the holder/product lock, authenticated/service-role execute and anon denial. Do not reapply. Tier claim tests passed 34/34, quote tests 24/24, money-server tests 19/19, and separate PostgreSQL connections proved distinct-key limit and authorized replay.
 
