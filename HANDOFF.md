@@ -12,6 +12,8 @@ R028-40 LIVE_DB_PROVEN: `20261102170000_s040_atomic_promo_reservations_and_produ
 
 The coordinator independently reran the final SQL concurrency harness on the verified stopped task-owned PostgreSQL 17 cluster. Consent, cross-path cap/deduplication, legacy enqueue and metadata races all passed; the harness exited 0 and stopped its own server.
 
+Coordinator integration checks: 75/75 combined promo/league focused tests and 11/11 final promo PGlite tests passed. Session-core disposable SQL passed 39 assertions and its focused suite passed 9/9. The candidate now has 24 changed migration files: 22 exact tracked source hashes, one legacy tracked row without a single-source hash and one intentionally pending post-Publish membership migration. Full final TypeScript/push guard and deployed proof remain open.
+
 R028-16 temporary isolation: integrated worker `ff9f32c33` as `1c32fe8e1`. The admin panel and MCP report team-league close as paused, and the server stops before close/audit/seeding writes while preserving prior tie-ordering source and completed-season replay. Worker reported 166/166 focused tests on the committed revision. Team close still needs an atomic database implementation with concurrency proof; Flex close is separate. No production SQL was applied for this isolation.
 
 Fresh live migration reconciliation for candidate `14c73d2df`: 23 changed migration files, 21 exact tracked source hashes, one tracked legacy row `20261031000000` without a single-source hash, and one intentionally pending post-Publish membership migration `20261103030000`. No mismatched hashes. The live public payment projection has all five expected domain-rule objects.
