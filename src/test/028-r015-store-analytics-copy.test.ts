@@ -38,6 +38,9 @@ const state = vi.hoisted(() => ({
   orderItemsReadError: null as { message: string } | null,
   lowStockReadError: null as { message: string } | null,
   analyticsEventsReadError: null as { message: string } | null,
+  analyticsEventsReadErrorAtOffset: null as number | null,
+  analyticsEventsOffsets: [] as number[],
+  analyticsEventOrderBy: [] as string[],
   authUsers: [] as Array<{ id: string; email?: string | null }>,
   authReadError: null as { message: string } | null,
   authPageCalls: [] as number[],
@@ -114,13 +117,17 @@ function queryFor(table: string) {
       }
       return query;
     },
-    order: () => query,
+    order: (column: string) => {
+      if (table === "analytics_events") state.analyticsEventOrderBy.push(column);
+      return query;
+    },
     limit: (count: number) => {
       limit = count;
       return query;
     },
     range: (from: number, to: number) => {
       page = [from, to];
+      if (table === "analytics_events") state.analyticsEventsOffsets.push(from);
       return query;
     },
     then: (
@@ -142,10 +149,20 @@ function queryFor(table: string) {
                 : table === "product_variants"
                   ? state.lowStockReadError
                   : table === "analytics_events"
-                    ? state.analyticsEventsReadError
+                    ? state.analyticsEventsReadError &&
+                      (state.analyticsEventsReadErrorAtOffset === null ||
+                        (page?.[0] ?? 0) >= state.analyticsEventsReadErrorAtOffset)
+                      ? state.analyticsEventsReadError
+                      : null
                     : null;
       const rows = tableRows(table).filter((row) => filters.every((filter) => filter(row)));
-      const serverMaxRows = ["orders", "order_items", "payments", "refund_requests"].includes(table)
+      const serverMaxRows = [
+        "orders",
+        "order_items",
+        "payments",
+        "refund_requests",
+        "analytics_events",
+      ].includes(table)
         ? state.serverMaxRows
         : Infinity;
       const pageStart = page ? (table === state.repeatPageForTable ? 0 : page[0]) : 0;
@@ -448,6 +465,9 @@ function setRevenueFixture() {
   state.orderItemsReadError = null;
   state.lowStockReadError = null;
   state.analyticsEventsReadError = null;
+  state.analyticsEventsReadErrorAtOffset = null;
+  state.analyticsEventsOffsets.length = 0;
+  state.analyticsEventOrderBy.length = 0;
   state.authUsers = [];
   state.authReadError = null;
   state.authPageCalls.length = 0;
@@ -757,6 +777,64 @@ describe("R028-15 store refund analytics", () => {
     expect(state.tableReads).toContain("payments");
   });
 
+  it("paginates exact-count funnel events beyond a three-row server cap in UI and MCP", async () => {
+    const counts = {
+      store_view: 5,
+      cart_add: 3,
+      checkout_start: 2,
+      payment_success: 1,
+      payment_failure: 1,
+    };
+    state.tables.analytics_events = Object.entries(counts).flatMap(([name, count]) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `${name}-${index}`,
+        name,
+        created_at: "2026-11-01T12:00:00.000Z",
+        props: { mode: "live" },
+      })),
+    );
+    state.tables.store_events = ["checkout_start", "payment_success", "payment_failure"].flatMap(
+      (event) =>
+        Array.from({ length: counts[event as keyof typeof counts] }, () => ({
+          event,
+          mode: "live",
+          version_id: null,
+          user_id: null,
+          amount_cents: null,
+          created_at: "2026-11-01T12:00:00.000Z",
+        })),
+    );
+    state.serverMaxRows = 3;
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "all" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "all" }, MCP_CONTEXT);
+    const uiFunnel = (uiResult as { funnel: { live: Record<string, number> } }).funnel.live;
+    const mcpFunnel = (mcpResult as { structuredContent: { funnel: Record<string, number> } })
+      .structuredContent.funnel;
+
+    expect(uiFunnel).toMatchObject({
+      views: 5,
+      cart_add: 3,
+      checkout_start: 2,
+      payment_success: 1,
+      payment_failure: 1,
+    });
+    expect(mcpFunnel).toMatchObject({
+      store_view: 5,
+      cart_add: 3,
+      checkout_start: 2,
+      payment_success: 1,
+      payment_failure: 1,
+    });
+    expect(state.analyticsEventsOffsets).toEqual([0, 3, 6, 9, 0, 3, 6, 9]);
+    expect(state.analyticsEventOrderBy).toEqual(
+      Array.from({ length: 8 }, () => ["created_at", "id"]).flat(),
+    );
+  });
+
   it("paginates auth users past the first thousand and keeps UI/MCP guest conversion in parity", async () => {
     setGuestConversionFixture();
     state.authUsers = Array.from({ length: 1001 }, (_, index) => ({
@@ -863,8 +941,16 @@ describe("R028-15 store refund analytics", () => {
     expect(JSON.stringify(mcpResult)).not.toContain("private-user@example.test");
   });
 
-  it("fails closed in UI and MCP instead of zeroing unreadable funnel events", async () => {
+  it("fails closed in UI and MCP when a later funnel-event page is unreadable", async () => {
     state.analyticsEventsReadError = { message: "private-user@example.test event read failed" };
+    state.analyticsEventsReadErrorAtOffset = 3;
+    state.serverMaxRows = 3;
+    state.tables.analytics_events = Array.from({ length: 6 }, (_, index) => ({
+      id: `event-${index}`,
+      name: "store_view",
+      created_at: "2026-11-01T12:00:00.000Z",
+      props: { mode: "live" },
+    }));
 
     const uiError = await callServerFn(getStoreAnalytics, {
       data: { time_range: "7d" },
@@ -884,6 +970,7 @@ describe("R028-15 store refund analytics", () => {
     expect(mcp.structuredContent.error.code).toBe("analytics_read_failed");
     expect(mcp.structuredContent.error.message).toMatch(/store funnel events.*retry/i);
     expect(mcp.structuredContent.error.message).not.toContain("private-user@example.test");
+    expect(state.analyticsEventsOffsets).toEqual([0, 3, 0, 3]);
   });
 
   it("surfaces an unreadable refund ledger through both admin boundaries", async () => {

@@ -1,5 +1,7 @@
 ## 2026-11-03 00:03 MYT — Payment availability repair (latest)
 
+LOCAL_TESTED: funnel analytics pagination from worker `47eb0776e` has been integrated into the UI and MCP sources. It reads exact counts across capped pages, orders stably and fails closed on later-page errors; the coordinator reran 18/18 focused tests. Final TypeScript and deployed evidence remain open.
+
 LOCAL_TESTED: the public payment projection no longer invents HitPay readiness after a failed/missing read or missing readiness flags. The realtime hook hides cached methods while offline, loading or after an error and can retry. Paid Flex and Team League paths enforce the available rail, including platform leagues and Elite; free registration remains separate. Membership and league screens expose retry on read errors. Initial regression reproduced 3 failures; the repaired group passed 48/48 focused checks. Independent source review identified membership loading and SSR connectivity display issues, both repaired, with SSR covered. Final TypeScript and deployed evidence remain open.
 
 R028-40 promo source exists at `924db0168`, with 110 worker-focused tests and PostgreSQL concurrency proof still blocked. It is not integrated or applied. R028-16 league-close transactional race and analytics funnel pagination remain under review in isolated worktrees. No main push or Publish has occurred.

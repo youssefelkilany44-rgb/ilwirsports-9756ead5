@@ -284,20 +284,34 @@ export default defineTool({
       "payment_success",
       "payment_failure",
     ];
-    let funnelQ = sb
-      .from("analytics_events")
-      .select("name, created_at")
-      .in("name", eventNames);
-    if (val.time_range !== "all") {
-      funnelQ = funnelQ.gte("created_at", currentSince.toISOString());
-    }
-    const { data: rawEvents, error: funnelReadError } = await funnelQ.limit(10000);
-    if (funnelReadError || !rawEvents) {
+    type StoreAnalyticsFunnelEvent = {
+      id: string;
+      name: string;
+      created_at: string;
+    };
+    const eventsRead = await readStoreAnalyticsPages<StoreAnalyticsFunnelEvent>(
+      (from, to) => {
+        let query = sb
+          .from("analytics_events")
+          .select("id, name, created_at", { count: "exact" })
+          .in("name", eventNames);
+        if (val.time_range !== "all") {
+          query = query.gte("created_at", currentSince.toISOString());
+        }
+        return query
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+      },
+      (event) => event.id,
+    );
+    if (eventsRead.error) {
       return errorResult(
         "Could not read store funnel events — retry once",
         "analytics_read_failed",
       );
     }
+    const rawEvents = eventsRead.data ?? [];
     const funnelCounts: Record<string, number> = {};
     for (const n of eventNames) funnelCounts[n] = 0;
     for (const ev of rawEvents ?? []) {

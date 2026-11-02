@@ -756,19 +756,35 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       "payment_failure",
     ];
 
-    let q = supabaseAdmin
-      .from("analytics_events")
-      .select("name, props, created_at")
-      .in("name", eventNames);
-    if (range !== "all") {
-      q = q.gte("created_at", querySince);
-    }
-    const { data: rawEvents, error: eventsError } = await q.limit(10000);
-    if (eventsError || !rawEvents) {
+    type StoreAnalyticsFunnelEvent = {
+      id: string;
+      name: string;
+      props: unknown;
+      created_at: string;
+    };
+    const eventsRead = await readStoreAnalyticsPages<StoreAnalyticsFunnelEvent>(
+      (from, to) => {
+        let query = supabaseAdmin
+          .from("analytics_events")
+          .select("id, name, props, created_at", { count: "exact" })
+          .in("name", eventNames);
+        if (range !== "all") {
+          query = query.gte("created_at", querySince);
+        }
+        return query
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+      },
+      (event) => event.id,
+    );
+    if (eventsRead.error) {
       throw new Error("Could not read store funnel events — retry once");
     }
 
-    const events = (rawEvents ?? []).filter((e: any) => new Date(e.created_at) >= currentSince);
+    const events = (eventsRead.data ?? []).filter(
+      (event) => new Date(event.created_at) >= currentSince,
+    );
 
     const buckets: Record<string, { live: number; preview: number }> = {};
     for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
