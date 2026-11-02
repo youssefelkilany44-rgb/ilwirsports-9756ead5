@@ -111,7 +111,10 @@ export default defineTool({
       if (error instanceof ResponseBodyTooLargeError) {
         return errorResult("File is larger than the 200 MB digital asset limit.", "too_large");
       }
-      return errorResult("The file could not be read completely. Check the source and retry.", "fetch_failed");
+      return errorResult(
+        "The file could not be read completely. Check the source and retry.",
+        "fetch_failed",
+      );
     }
     const name =
       filename?.trim() ||
