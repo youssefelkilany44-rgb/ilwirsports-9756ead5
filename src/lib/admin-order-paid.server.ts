@@ -118,4 +118,3 @@ export async function finishManualPaymentApproval(
     console.warn("[updatePaymentStatus] admin alert failed", (e as Error).message);
   }
 }
-
