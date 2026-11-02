@@ -1,5 +1,11 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 22:09 MYT
+
+- LIVE_DB_PROVEN: `20261101104000_product_tier_claim_guard` and exact-source tracking committed at 22:09:10 after rollback rehearsal and Q16=0, with its source transaction envelope safely represented by the guarded outer transaction. Readback verified SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, one tracking row, holder/product lock, anon denial and authenticated/service-role grants. Do not reapply.
+- LOCAL_TESTED: tier-claim tests 34/34, tier-quote tests 24/24, money-server tests 19/19, and two-connection PostgreSQL distinct-key claim limit/replay passed. Session PostgreSQL 17 proof covered cap contention and retry, QR-attended host-seat preservation, single oldest-waiter promotion and recurring-series insertion/replay. Evidence `qa-tools/pg17/session-proof-20261102-summary.md`; four session migrations remain unapplied and require exact target-schema rehearsal.
+- League fixture safety worker committed `bdd4e282c` on `codex/028-league-preview-safety`, with PGlite 79/79 and UI/MCP 37/37. Independent PostgreSQL race proof against that exact new hash is in progress. Membership privacy worker remains active in `codex/028-tier-owner-guard`. Main guard on the earlier candidate failed; merge and rerun after fixes.
+
 # Latest continuation — 2026-11-02 22:01 MYT
 
 - LIVE_DB_PROVEN: M5 `20261101094000` and exact-source tracking committed together at 22:00:54 after Q16=0, a fresh exact-source rollback rehearsal and 8-second lock timeout. Readback verified SHA256 `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`, RLS, public denial, service-only reveal and exactly one tracking row. Zero license products, code rows or Vault keys existed. **Never reapply M5.**

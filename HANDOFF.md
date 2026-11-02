@@ -1,4 +1,10 @@
-## 2026-11-02 22:01 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 22:09 MYT — Spec 028 continuation checkpoint (latest)
+
+LIVE_DB_PROVEN: product-tier/free-claim migration `20261101104000_product_tier_claim_guard` and its exact-source tracking row committed atomically at 22:09:10 MYT after a rollback rehearsal, Q16=0, and an 8-second lock timeout. Its original BEGIN/COMMIT were represented by the guarded outer transaction; the tracking row retains the exact original bytes. Independent readback at 22:09:31 confirmed one tracking row, source SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, the holder/product lock, authenticated/service-role execute and anon denial. Do not reapply. Tier claim tests passed 34/34, quote tests 24/24, money-server tests 19/19, and separate PostgreSQL connections proved distinct-key limit and authorized replay.
+
+LOCAL_RUNTIME_PROVEN: a separate disposable PostgreSQL 17 fixture exercised host cap contention and retry, QR-attended host-seat preservation, one oldest-waiter promotion, and a recurring-series insertion/retry using exact source hashes for `20261028110000`, `20261028120000`, `20261101113000` and `20261101114000`. The minimal fixture does not prove the real join RPC or production compatibility. Evidence: `qa-tools/pg17/session-proof-20261102-summary.md` and `session-proof-20261102_07-run.log`. Those four migrations remain unapplied, pending exact target-schema rehearsal and fresh preflight.
+
+## 2026-11-02 22:01 MYT — Spec 028 earlier continuation checkpoint
 
 LIVE_DB_PROVEN: license migration `20261101094000_product_license_codes` and its exact-source tracking row committed atomically at 22:00:54 MYT after a live rollback rehearsal, Q16=0, and an 8-second lock timeout. Independent readback at 22:01:10 confirmed exactly one tracking row, source SHA256 `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`, RLS, anon/authenticated denied table SELECT and reveal RPC, and service-role access. At readback there were zero license products, pool rows and Vault keys. Do not reapply.
 

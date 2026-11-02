@@ -1,5 +1,11 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:09 MYT
+
+LIVE_DB_PROVEN: `20261101104000_product_tier_claim_guard` and its exact-source tracking row were committed atomically at 22:09:10 MYT after fresh rollback rehearsal, Q16=0 and an 8-second lock timeout. The original BEGIN/COMMIT were safely represented by the wrapper, while tracking retains the exact original bytes. Independent readback at 22:09:31 confirmed SHA256 `c323cc9417e55f107a3217fe84e07ee600da47b8912269ed695477cba42e0abd`, the holder/product lock and correct grants. Never reapply.
+
+LOCAL_TESTED: tier-claim 34/34, tier-quote 24/24 and money-server 19/19. The separate PostgreSQL session proof covers cap contention and retry, QR-attended seat preservation, oldest-waiter promotion and recurring-series insertion/replay. Its fixture is synthetic and does not prove the real join RPC or target schema. See `qa-tools/pg17/session-proof-20261102-summary.md`. Four session migrations remain unapplied.
+
 ## Latest continuation — 2026-11-02 22:01 MYT
 
 M5 `20261101094000_product_license_codes` is LIVE_DB_PROVEN and tracked exactly once as of 22:01 MYT. Its exact-source SHA256 is `d48328aa74ad0cb6c4699fede5085f49a66519a422e4eccd2d76b5becf0723ae`; the fresh rollback rehearsal, lock preflight, atomic apply and independent privacy/readback passed. No license product, pool row or Vault key was present. Do not reapply.
