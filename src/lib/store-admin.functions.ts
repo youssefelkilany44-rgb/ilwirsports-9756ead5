@@ -10,6 +10,7 @@ import {
   readStoreAnalyticsPaymentRows,
   readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
+  type StoreAnalyticsBatchPageReader,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
@@ -914,9 +915,25 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
           .filter((id): id is string => Boolean(id)),
       ),
     );
+    const readRefundPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await supabaseAdmin
+        .from("refund_requests")
+        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
+        .in("order_id", batch)
+        .order("id", { ascending: true })
+        .range(from, to);
+    const readPaymentPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await supabaseAdmin
+        .from("payments")
+        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
+        .in("order_id", batch)
+        .in("status", ["succeeded", "refunded"])
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
     const [refundLedgerRes, capturedPaymentsRes] = await Promise.all([
-      readStoreAnalyticsRefundRows(supabaseAdmin, refundOrderIds),
-      readStoreAnalyticsPaymentRows(supabaseAdmin, refundOrderIds),
+      readStoreAnalyticsRefundRows(refundOrderIds, readRefundPage),
+      readStoreAnalyticsPaymentRows(refundOrderIds, readPaymentPage),
     ]);
     throwIfStoreReadFailed(refundLedgerRes, "Store refund ledger read failed");
     throwIfStoreReadFailed(capturedPaymentsRes, "Store captured-payments read failed");
@@ -973,8 +990,16 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const prevPaidOrderIds = prevRevenueOrders.map((o: any) => o.id).filter(Boolean);
     const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
 
+    const readOrderItemPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await supabaseAdmin
+        .from("order_items")
+        .select("id, order_id, product_title, quantity, unit_price_cents", { count: "exact" })
+        .in("order_id", batch)
+        .order("order_id", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
     const [paidItems, lowStock] = await Promise.all([
-      readStoreAnalyticsOrderItemRows(supabaseAdmin, allPaidOrderIds),
+      readStoreAnalyticsOrderItemRows(allPaidOrderIds, readOrderItemPage),
       supabaseAdmin
         .from("product_variants")
         .select("sku, stock, products(title)")

@@ -4,6 +4,7 @@ import {
   getStoreAnalyticsRefundUnknownMessage,
   readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
+  type StoreAnalyticsBatchPageReader,
   type StoreAnalyticsOrder,
   type StoreAnalyticsPayment,
   type StoreAnalyticsRefund,
@@ -14,36 +15,10 @@ type ReadResult = {
   error: { message: string; code?: string; status?: number } | null;
   count: number | null;
 };
-type ReadQuery = PromiseLike<ReadResult> & {
-  select: (columns: string, options?: { count: "exact" }) => ReadQuery;
-  in: (column: string, values: string[]) => ReadQuery;
-  order: (column: string, options: { ascending: boolean }) => ReadQuery;
-  range: (from: number, to: number) => ReadQuery;
-};
-
-function makeRefundReadClient(read: (orderIds: string[], from: number, to: number) => ReadResult) {
-  return {
-    from: () => {
-      let orderIds: string[] = [];
-      let from = 0;
-      let to = 0;
-      const query: ReadQuery = {
-        select: () => query,
-        in: (_column, values) => {
-          orderIds = values;
-          return query;
-        },
-        order: () => query,
-        range: (start, end) => {
-          from = start;
-          to = end;
-          return query;
-        },
-        then: (resolve, reject) => Promise.resolve(read(orderIds, from, to)).then(resolve, reject),
-      };
-      return query;
-    },
-  };
+function makeRefundReadPage(
+  read: (orderIds: string[], from: number, to: number) => ReadResult,
+): StoreAnalyticsBatchPageReader {
+  return (orderIds, from, to) => Promise.resolve(read(orderIds, from, to));
 }
 
 function refundRow(order_id: string, id: string): StoreAnalyticsRefund {
@@ -193,7 +168,7 @@ describe("store analytics revenue source reads", () => {
       refundRow("order-one", `refund-${index}`),
     );
     const requestedOffsets: number[] = [];
-    const client = makeRefundReadClient((_orderIds, from, to) => {
+    const readPage = makeRefundReadPage((_orderIds, from, to) => {
       requestedOffsets.push(from);
       return {
         data: expectedRows.slice(from, Math.min(to + 1, from + 3)),
@@ -202,21 +177,40 @@ describe("store analytics revenue source reads", () => {
       };
     });
 
-    const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
+    const result = await readStoreAnalyticsRefundRows(["order-one"], readPage);
 
     expect(result).toEqual({ data: expectedRows, error: null });
     expect(requestedOffsets).toEqual([0, 3, 6]);
   });
 
+  it("rejects malformed rows returned through the bounded page adapter", async () => {
+    const result = await readStoreAnalyticsRefundRows(["order-one"], async () => ({
+      data: [
+        {
+          id: "refund-one",
+          order_id: "order-one",
+          amount_cents: "1500",
+          status: "refunded",
+          provider_ref: null,
+        },
+      ],
+      error: null,
+      count: 1,
+    }));
+
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toMatch(/invalid row shape/i);
+  });
+
   it("fails closed if a batched ledger range returns the same row again", async () => {
     const repeatedRefund = refundRow("order-one", "repeated-refund");
     const requestedOffsets: number[] = [];
-    const client = makeRefundReadClient((_orderIds, from) => {
+    const readPage = makeRefundReadPage((_orderIds, from) => {
       requestedOffsets.push(from);
       return { data: [repeatedRefund], error: null, count: 2 };
     });
 
-    const result = await readStoreAnalyticsRefundRows(client, ["order-one"]);
+    const result = await readStoreAnalyticsRefundRows(["order-one"], readPage);
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toMatch(/duplicate.*id|repeated.*row/i);
@@ -239,7 +233,7 @@ describe("store analytics revenue source reads", () => {
       [refundRow(orderIds[400], "batch-3-0")],
     ];
     const calls: Array<{ orderIds: string[]; from: number; to: number }> = [];
-    const client = makeRefundReadClient((batch, from, to) => {
+    const readPage = makeRefundReadPage((batch, from, to) => {
       calls.push({ orderIds: batch, from, to });
       const batchIndex = orderIds.indexOf(batch[0]) / 200;
       return {
@@ -249,7 +243,7 @@ describe("store analytics revenue source reads", () => {
       };
     });
 
-    const result = await readStoreAnalyticsRefundRows(client, orderIds);
+    const result = await readStoreAnalyticsRefundRows(orderIds, readPage);
 
     const expectedRows = rowsByBatch.flat();
     expect(result.error).toBeNull();
@@ -277,7 +271,7 @@ describe("store analytics revenue source reads", () => {
       { length: 401 },
       (_, index) => `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`,
     );
-    const client = makeRefundReadClient((batch, from) => {
+    const readPage = makeRefundReadPage((batch, from) => {
       if (batch[0] === orderIds[200]) {
         return { data: null, error: { message: "refund read failed" }, count: null };
       }
@@ -288,7 +282,7 @@ describe("store analytics revenue source reads", () => {
       };
     });
 
-    const result = await readStoreAnalyticsRefundRows(client as never, orderIds);
+    const result = await readStoreAnalyticsRefundRows(orderIds, readPage);
 
     expect(result).toEqual({ data: null, error: { message: "refund read failed" } });
   });

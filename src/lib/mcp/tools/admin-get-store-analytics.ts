@@ -8,6 +8,7 @@ import {
   readStoreAnalyticsPaymentRows,
   readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
+  type StoreAnalyticsBatchPageReader,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
@@ -133,9 +134,25 @@ export default defineTool({
           .filter((id): id is string => Boolean(id)),
       ),
     );
+    const readRefundPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await sb
+        .from("refund_requests")
+        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
+        .in("order_id", batch)
+        .order("id", { ascending: true })
+        .range(from, to);
+    const readPaymentPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await sb
+        .from("payments")
+        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
+        .in("order_id", batch)
+        .in("status", ["succeeded", "refunded"])
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
     const [refundLedgerRes, capturedPaymentsRes] = await Promise.all([
-      readStoreAnalyticsRefundRows(sb, refundOrderIds),
-      readStoreAnalyticsPaymentRows(sb, refundOrderIds),
+      readStoreAnalyticsRefundRows(refundOrderIds, readRefundPage),
+      readStoreAnalyticsPaymentRows(refundOrderIds, readPaymentPage),
     ]);
     if (refundLedgerRes.error) {
       return errorResult(
@@ -186,8 +203,16 @@ export default defineTool({
     const prevPaidOrderIds = prevRevenueOrders.map((o: any) => o.id).filter(Boolean);
     const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
 
+    const readOrderItemPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
+      await sb
+        .from("order_items")
+        .select("id, order_id, product_title, quantity, unit_price_cents", { count: "exact" })
+        .in("order_id", batch)
+        .order("order_id", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
     const [paidItemsRes, lowStockRes] = await Promise.all([
-      readStoreAnalyticsOrderItemRows(sb, allPaidOrderIds),
+      readStoreAnalyticsOrderItemRows(allPaidOrderIds, readOrderItemPage),
       sb
         .from("product_variants")
         .select("sku, stock, products(title)")

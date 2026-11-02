@@ -6978,8 +6978,10 @@ The candidate `/admin/qr` now links to verified payment settings, retaining the 
 The UI and MCP store analytics reads now request exact row counts for live orders, order items,
 refund requests, and captured payments. Readers validate a stable count across bounded pages,
 stop before requesting beyond the known final row (so an out-of-range 416 is not treated as an
-empty page), and fail closed for missing, changing, or incomplete counts. The store analytics
-client boundary is table-specific and no longer needs a data cast. Local evidence: the focused
+empty page), and fail closed for missing, changing, or incomplete counts. Batched ledger/item
+helpers take a narrow owner-side page callback returning `unknown`; the helper validates the
+response envelope and each row before aggregation, avoiding a recursive comparison against the
+full Supabase client type. Local evidence: the focused
 store analytics/copy/transaction-mode suite passed 24 tests; ESLint passed for the revenue helper
 and its focused tests. A broader ESLint run on the two large owner files reports existing file-wide
 `any`/format issues. No full TypeScript run, live DB read, deployment, or production proof was done.
@@ -6988,6 +6990,6 @@ explicit unavailable state when any auth page fails, and fails closed on unreada
 without passing provider error text to the caller. The installed `auth-js` source confirms the
 page/perPage API; since it reports total=0 when pagination links are absent, the reader continues
 until an empty page in that case. Local evidence for the follow-up: the focused
-store analytics/auth/copy/transaction-mode suite passed 32 tests; ESLint passed for the revenue/auth
+store analytics/auth/copy/transaction-mode suite passed 33 tests; ESLint passed for the revenue/auth
 helpers and focused tests. No full TypeScript run, live DB read, deployment, or production proof was
 done.

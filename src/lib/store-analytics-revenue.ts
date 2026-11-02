@@ -67,7 +67,6 @@ type StoreAnalyticsQueryResult<T> = {
   data: T[] | null;
   error: { message: string } | null;
   count: number | null;
-  status?: number;
 };
 
 type StoreAnalyticsPageResult<T> = {
@@ -77,29 +76,12 @@ type StoreAnalyticsPageResult<T> = {
   status?: number;
 };
 
-type StoreAnalyticsFilterQuery<T> = PromiseLike<StoreAnalyticsQueryResult<T>> & {
-  in: (column: string, values: string[]) => StoreAnalyticsFilterQuery<T>;
-  order: (column: string, options: { ascending: boolean }) => StoreAnalyticsFilterQuery<T>;
-  range: (from: number, to: number) => StoreAnalyticsFilterQuery<T>;
-};
-
-type StoreAnalyticsRow<TTable extends "refund_requests" | "payments" | "order_items"> =
-  TTable extends "refund_requests"
-    ? StoreAnalyticsRefund
-    : TTable extends "payments"
-      ? StoreAnalyticsPayment
-      : StoreAnalyticsOrderItem;
-
-type StoreAnalyticsQuery<TTable extends "refund_requests" | "payments" | "order_items"> = {
-  select: (
-    columns: string,
-    options?: { count: "exact" },
-  ) => StoreAnalyticsFilterQuery<StoreAnalyticsRow<TTable>>;
-};
-
-type StoreAnalyticsClient<TTable extends "refund_requests" | "payments" | "order_items"> = {
-  from: (table: TTable) => StoreAnalyticsQuery<TTable>;
-};
+/** A bounded owner-side adapter; row shapes are validated before use below. */
+export type StoreAnalyticsBatchPageReader = (
+  orderIds: string[],
+  from: number,
+  to: number,
+) => PromiseLike<unknown>;
 
 const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 const CAPTURED_PAYMENT_STATUSES = new Set(["succeeded", "refunded"]);
@@ -205,9 +187,92 @@ function registerUniqueRowIds<T>(
   return null;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+function isStoreAnalyticsRefundRow(value: unknown): value is StoreAnalyticsRefund {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.order_id === "string" &&
+    isNullableFiniteNumber(value.amount_cents) &&
+    typeof value.status === "string" &&
+    (value.provider_ref === null || typeof value.provider_ref === "string")
+  );
+}
+
+function isStoreAnalyticsPaymentRow(value: unknown): value is StoreAnalyticsPayment {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.order_id === "string" &&
+    typeof value.status === "string" &&
+    isNullableFiniteNumber(value.amount_cents) &&
+    typeof value.created_at === "string" &&
+    Number.isFinite(Date.parse(value.created_at))
+  );
+}
+
+function isStoreAnalyticsOrderItemRow(value: unknown): value is StoreAnalyticsOrderItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.order_id === "string" &&
+    (value.product_title === null || typeof value.product_title === "string") &&
+    isNullableFiniteNumber(value.quantity) &&
+    isNullableFiniteNumber(value.unit_price_cents)
+  );
+}
+
+function parseBatchedQueryResult<T>(
+  value: unknown,
+  isRow: (row: unknown) => row is T,
+): StoreAnalyticsQueryResult<T> {
+  if (!isRecord(value)) {
+    return {
+      data: null,
+      error: { message: "Batched query returned a malformed response." },
+      count: null,
+    };
+  }
+
+  if (value.error !== null) {
+    const message =
+      isRecord(value.error) && typeof value.error.message === "string"
+        ? value.error.message
+        : "Batched query failed with a malformed error.";
+    return { data: null, error: { message }, count: null };
+  }
+
+  const count = typeof value.count === "number" || value.count === null ? value.count : null;
+  if (value.data === null) return { data: null, error: null, count };
+  if (!Array.isArray(value.data)) {
+    return { data: null, error: { message: "Batched query returned malformed rows." }, count };
+  }
+
+  const rows: T[] = [];
+  for (const row of value.data) {
+    if (!isRow(row)) {
+      return {
+        data: null,
+        error: { message: "Batched query returned an invalid row shape." },
+        count,
+      };
+    }
+    rows.push(row);
+  }
+  return { data: rows, error: null, count };
+}
+
 async function readBatchedRows<T>(
   orderIds: string[],
-  makeQuery: (batch: string[], from: number, to: number) => StoreAnalyticsFilterQuery<T>,
+  makeQuery: StoreAnalyticsBatchPageReader,
+  isRow: (row: unknown) => row is T,
   getRowId: (row: T) => string | null | undefined,
 ): Promise<StoreAnalyticsRead<T>> {
   const uniqueOrderIds = [...new Set(orderIds)];
@@ -225,7 +290,10 @@ async function readBatchedRows<T>(
     const seenIds = new Set<string>();
     let expectedCount: number | null = null;
     for (let from = 0; ; ) {
-      const result = await makeQuery(batch, from, from + PAGE_SIZE - 1);
+      const result = parseBatchedQueryResult(
+        await makeQuery(batch, from, from + PAGE_SIZE - 1),
+        isRow,
+      );
       if (result.error) return { data: null, error: result.error };
       if (result.data === null) {
         return {
@@ -302,57 +370,39 @@ async function readBatchedRows<T>(
 
 /** Read every paid order item without clipping the cohort or a PostgREST page. */
 export function readStoreAnalyticsOrderItemRows(
-  supabase: StoreAnalyticsClient<"order_items">,
   orderIds: string[],
+  readPage: StoreAnalyticsBatchPageReader,
 ): Promise<StoreAnalyticsRead<StoreAnalyticsOrderItem>> {
   return readBatchedRows<StoreAnalyticsOrderItem>(
     orderIds,
-    (batch, from, to) =>
-      supabase
-        .from("order_items")
-        .select("id, order_id, product_title, quantity, unit_price_cents", { count: "exact" })
-        .in("order_id", batch)
-        .order("order_id", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to),
+    readPage,
+    isStoreAnalyticsOrderItemRow,
     (row) => row.id,
   );
 }
 
 /** Read all refund rows for the bounded order cohort with stable pagination. */
 export function readStoreAnalyticsRefundRows(
-  supabase: StoreAnalyticsClient<"refund_requests">,
   orderIds: string[],
+  readPage: StoreAnalyticsBatchPageReader,
 ): Promise<StoreAnalyticsRead<StoreAnalyticsRefund>> {
   return readBatchedRows<StoreAnalyticsRefund>(
     orderIds,
-    (batch, from, to) =>
-      supabase
-        .from("refund_requests")
-        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
-        .in("order_id", batch)
-        .order("id", { ascending: true })
-        .range(from, to),
+    readPage,
+    isStoreAnalyticsRefundRow,
     (row) => row.id,
   );
 }
 
 /** Read captured payments used to reconstruct refunded-order gross sales. */
 export function readStoreAnalyticsPaymentRows(
-  supabase: StoreAnalyticsClient<"payments">,
   orderIds: string[],
+  readPage: StoreAnalyticsBatchPageReader,
 ): Promise<StoreAnalyticsRead<StoreAnalyticsPayment>> {
   return readBatchedRows<StoreAnalyticsPayment>(
     orderIds,
-    (batch, from, to) =>
-      supabase
-        .from("payments")
-        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
-        .in("order_id", batch)
-        .in("status", ["succeeded", "refunded"])
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to),
+    readPage,
+    isStoreAnalyticsPaymentRow,
     (row) => row.id,
   );
 }
