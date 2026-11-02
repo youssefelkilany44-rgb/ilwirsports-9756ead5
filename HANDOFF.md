@@ -6875,3 +6875,5 @@ The combined 6 GiB TypeScript check completed with six errors; exact files and l
 The QR-attended self-leave repair is now integrated at `14b7d6088`: it refuses before changing attendance or promoting, with a recoverable error in both callers. Coordinator evidence: 53/53 focused tests and 39 disposable session-core assertions passed. The seat migration remains unapplied and independent PostgreSQL concurrency/deployed proof remains open.
 
 Session detail no longer presents a participant-read error as an empty roster: the reproduced failure now reaches the existing retry/stale-detail state. Coordinator evidence: 35 focused tests and 39 disposable session-core assertions passed; deployed behavior remains unverified.
+
+Fresh candidate migration version recount for 2026-10-26 through 2026-11-02: 38 files, 27 versions tracked live, 11 untracked, no duplicate versions. Exact untracked versions and limitations are in `specs/028-unified-commerce-sessions-release/evidence/phase-c/repair-state.md`; tracked version alone does not establish source parity.
