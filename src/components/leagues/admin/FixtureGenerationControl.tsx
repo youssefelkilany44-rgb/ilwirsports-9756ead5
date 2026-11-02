@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Calendar, Loader2 } from "lucide-react";
 import { generateFixtures } from "@/lib/leagues.functions";
+import { LINKED_FIXTURE_DATA_ERROR } from "@/lib/league-fixture-safety";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -99,12 +100,15 @@ export function FixtureGenerationControl({
       // The request may have committed before its response was lost. Never retry from this snapshot.
       setPreview(null);
       const detail = error instanceof Error ? error.message : "";
-      const stale = /stale|snapshot|fixture.*changed|version/i.test(detail);
+      const stale = /stale|snapshot|(?:fixture|schedule).*changed|version/i.test(detail);
       setNotice({
         kind: "error",
-        text: stale
-          ? "The fixture state changed after the preview. Refresh it, then review a new preview before retrying."
-          : "The fixture update could not be confirmed. Refresh the state, then review a new preview before retrying.",
+        text:
+          detail === LINKED_FIXTURE_DATA_ERROR
+            ? LINKED_FIXTURE_DATA_ERROR
+            : stale
+              ? "The fixture state changed after the preview. Refresh it, then review a new preview before retrying."
+              : "The fixture update could not be confirmed. Refresh the state, then review a new preview before retrying.",
       });
     },
   });
@@ -276,7 +280,9 @@ export function FixtureGenerationControl({
             {preview.teams.length} confirmed teams · {preview.teams.length * (preview.teams.length - 1)} new fixtures
           </p>
           <p className="text-sm text-amber-100">
-            This replaces every fixture in the season and removes all data attached to those fixtures. This cannot be undone.
+            This replaces every fixture in the season. This cannot be undone. Fixtures with linked
+            squad, media, match event or MVP records cannot be replaced until those records are
+            reviewed and removed.
             {preview.played_count > 0 && ` It removes ${preview.played_count} recorded result${preview.played_count === 1 ? "" : "s"} and resets the standings.`}
           </p>
           <div className="flex flex-wrap gap-2">

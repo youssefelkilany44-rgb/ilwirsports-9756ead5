@@ -393,7 +393,7 @@ function Console() {
             {/* C3-E slice 1 — the organizer owns this season's playoff size. Hidden on a closed
                 season, because its playoff already exists and the server refuses the change;
                 showing a control that always refuses is worse than not showing it. */}
-            {activeSeason && activeSeason.status !== "completed" && (
+            {activeSeason && (
               <div className="mt-3">
                 {!playoffEditing ? (
                   <button

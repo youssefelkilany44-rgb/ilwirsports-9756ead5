@@ -112,6 +112,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import { wrapTool } from "@/lib/mcp/_telemetry";
 import staffTeamLeagueActionTool from "@/lib/mcp/tools/staff-team-league-action";
+import { LINKED_FIXTURE_DATA_ERROR } from "@/lib/league-fixture-safety";
 
 const SEASON_ID = "66666666-6666-4666-8666-666666666666";
 const TEAM_ID = "77777777-7777-4777-8777-777777777777";
@@ -279,6 +280,7 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     const genToken = genPreviewBody.confirm_token;
     expect(genPreviewBody.fixture_version).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     expect(genPreviewBody.next_action).toContain("identical parameters");
+    expect(genPreviewBody.next_action).toContain("linked squad, media, match event or MVP records");
     expect(state.generateFixturesMock).not.toHaveBeenCalled();
 
     const genConfirm: any = await wrapped.handler(
@@ -505,6 +507,30 @@ describe("022 MCP T056 — staff_team_league_action", () => {
 
     expect(res.content[0].text).toContain("[operation_uncertain] staff_team_league_action:");
     expect(res.content[0].text).toContain("request a fresh preview before retrying");
+    expect(state.generateFixturesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the linked-record protection instead of an uncertain write", async () => {
+    const input = {
+      action: "generate_fixtures" as const,
+      season_id: SEASON_ID,
+      reason: "Generate the first schedule",
+    };
+    const wrapped = wrapTool(staffTeamLeagueActionTool);
+    const preview = await wrapped.handler(input, makeCtx());
+    const previewContent = preview.content?.[0];
+    if (!previewContent || previewContent.type !== "text")
+      throw new Error("Expected a text preview");
+    const token = JSON.parse(previewContent.text).confirm_token as string;
+    state.generateFixturesMock.mockRejectedValueOnce(new Error(LINKED_FIXTURE_DATA_ERROR));
+
+    const res = await wrapped.handler({ ...input, confirm_token: token }, makeCtx());
+    const responseContent = res.content?.[0];
+    if (!responseContent || responseContent.type !== "text")
+      throw new Error("Expected a text response");
+
+    expect(responseContent.text).toContain("[fixture_linked_data]");
+    expect(responseContent.text).toContain(LINKED_FIXTURE_DATA_ERROR);
     expect(state.generateFixturesMock).toHaveBeenCalledTimes(1);
   });
 

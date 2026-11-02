@@ -98,6 +98,18 @@ const schema = `
     away_team_id uuid NOT NULL REFERENCES public.league_teams(id), status public.league_fixture_status NOT NULL,
     home_score integer, away_score integer
   );
+  CREATE TABLE public.league_fixture_squads (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fixture_id uuid NOT NULL REFERENCES public.league_fixtures(id) ON DELETE CASCADE, value text NOT NULL
+  );
+  CREATE TABLE public.league_fixture_media (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fixture_id uuid NOT NULL REFERENCES public.league_fixtures(id) ON DELETE CASCADE, value text NOT NULL
+  );
+  CREATE TABLE public.league_match_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fixture_id uuid NOT NULL REFERENCES public.league_fixtures(id) ON DELETE CASCADE, value text NOT NULL
+  );
+  CREATE TABLE public.league_mvp_votes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fixture_id uuid NOT NULL REFERENCES public.league_fixtures(id) ON DELETE CASCADE, value text NOT NULL
+  );
   CREATE TABLE public.league_standings (
     season_id uuid NOT NULL, team_id uuid NOT NULL, points integer NOT NULL
   );
@@ -155,7 +167,7 @@ async function writeFixture(
 ) {
   const version = expectedVersion ?? (await fixtureVersion(user));
   return asUser(user, () =>
-    db.query<{ result: { ok: boolean; count: number } }>(
+    db.query<{ result: { ok: boolean; count: number; replaced_results: number } }>(
       "SELECT public.league_staff_write_fixtures($1, $2::jsonb, $3, $4) AS result",
       [
         season,
@@ -415,6 +427,159 @@ describe("fixture-stage writes under the caller's identity", () => {
       { home_team_id: home, away_team_id: away },
       { home_team_id: away, away_team_id: home },
     ]);
+  });
+
+  const linkedTables = [
+    "league_fixture_squads",
+    "league_fixture_media",
+    "league_match_events",
+    "league_mvp_votes",
+  ] as const;
+
+  it.each(linkedTables)(
+    "fails closed if the %s fixture foreign key becomes deferrable",
+    async (table) => {
+      const constraint = `${table}_fixture_id_fkey`;
+      await db.exec(
+        `ALTER TABLE public.${table} ALTER CONSTRAINT ${constraint} DEFERRABLE INITIALLY IMMEDIATE`,
+      );
+      try {
+        await expect(writeFixture(fixturesStaff, home, away)).rejects.toThrow(
+          "Fixture data protection could not be verified",
+        );
+        const fixture = await db.query<{ id: string }>(
+          "SELECT id FROM public.league_fixtures WHERE id = $1",
+          [oldFixture],
+        );
+        expect(fixture.rows).toEqual([{ id: oldFixture }]);
+      } finally {
+        await db.exec(`ALTER TABLE public.${table} ALTER CONSTRAINT ${constraint} NOT DEFERRABLE`);
+      }
+    },
+  );
+
+  it.each(linkedTables)(
+    "fails closed if the %s fixture foreign key stops cascading",
+    async (table) => {
+      const constraint = `${table}_fixture_id_fkey`;
+      await db.exec(
+        `ALTER TABLE public.${table} DROP CONSTRAINT ${constraint}; ALTER TABLE public.${table} ADD CONSTRAINT ${constraint} FOREIGN KEY (fixture_id) REFERENCES public.league_fixtures(id) ON DELETE RESTRICT`,
+      );
+      try {
+        await expect(writeFixture(fixturesStaff, home, away)).rejects.toThrow(
+          "Fixture data protection could not be verified",
+        );
+      } finally {
+        await db.exec(
+          `ALTER TABLE public.${table} DROP CONSTRAINT ${constraint}; ALTER TABLE public.${table} ADD CONSTRAINT ${constraint} FOREIGN KEY (fixture_id) REFERENCES public.league_fixtures(id) ON DELETE CASCADE`,
+        );
+      }
+    },
+  );
+
+  it("rejects the migration preflight when fixture FK metadata has drifted", async () => {
+    const start = currentMigration.indexOf("DO $$");
+    const end = currentMigration.indexOf("-- End fixture FK preflight.");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const preflight = currentMigration.slice(start, end);
+    await db.exec("BEGIN");
+    try {
+      await db.exec(
+        "ALTER TABLE public.league_fixture_media ALTER CONSTRAINT league_fixture_media_fixture_id_fkey DEFERRABLE INITIALLY IMMEDIATE",
+      );
+      await expect(db.exec(preflight)).rejects.toThrow(
+        "Fixture data protection could not be verified",
+      );
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  });
+
+  it.each(linkedTables)(
+    "protects pre-existing %s records even with played-result override",
+    async (table) => {
+      await db.query(
+        `INSERT INTO public.${table}(fixture_id, value) VALUES ($1, 'before preview')`,
+        [oldFixture],
+      );
+      const version = await fixtureVersion(fixturesStaff);
+      await expect(writeFixture(fixturesStaff, home, away, true, version)).rejects.toThrow(
+        "Existing fixtures contain linked squad, media, match event or MVP records",
+      );
+      const linked = await db.query<{ fixture_id: string; value: string }>(
+        `SELECT fixture_id, value FROM public.${table}`,
+      );
+      expect(linked.rows).toEqual([{ fixture_id: oldFixture, value: "before preview" }]);
+      const audit = await db.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM public.admin_audit_log",
+      );
+      expect(audit.rows[0].count).toBe(0);
+    },
+  );
+
+  it.each(linkedTables)("protects %s inserted after preview", async (table) => {
+    const version = await fixtureVersion(fixturesStaff);
+    await db.query(`INSERT INTO public.${table}(fixture_id, value) VALUES ($1, 'after preview')`, [
+      oldFixture,
+    ]);
+    await expect(writeFixture(fixturesStaff, home, away, false, version)).rejects.toThrow(
+      "Existing fixtures contain linked squad, media, match event or MVP records",
+    );
+    const linked = await db.query<{ fixture_id: string; value: string }>(
+      `SELECT fixture_id, value FROM public.${table}`,
+    );
+    expect(linked.rows).toEqual([{ fixture_id: oldFixture, value: "after preview" }]);
+  });
+
+  it.each(linkedTables)("protects %s changed after preview", async (table) => {
+    await db.query(`INSERT INTO public.${table}(fixture_id, value) VALUES ($1, 'before')`, [
+      oldFixture,
+    ]);
+    const version = await fixtureVersion(fixturesStaff);
+    await db.query(`UPDATE public.${table} SET value = 'after' WHERE fixture_id = $1`, [
+      oldFixture,
+    ]);
+    await expect(writeFixture(fixturesStaff, home, away, true, version)).rejects.toThrow(
+      "Existing fixtures contain linked squad, media, match event or MVP records",
+    );
+    const linked = await db.query<{ value: string }>(`SELECT value FROM public.${table}`);
+    expect(linked.rows).toEqual([{ value: "after" }]);
+  });
+
+  it.each(linkedTables)(
+    "allows replacement after the %s record was separately removed",
+    async (table) => {
+      await db.query(
+        `INSERT INTO public.${table}(fixture_id, value) VALUES ($1, 'removed intentionally')`,
+        [oldFixture],
+      );
+      const version = await fixtureVersion(fixturesStaff);
+      await db.query(`DELETE FROM public.${table} WHERE fixture_id = $1`, [oldFixture]);
+      const written = await writeFixture(fixturesStaff, home, away, false, version);
+      expect(written.rows[0].result).toMatchObject({ ok: true, count: 2 });
+    },
+  );
+
+  it("does not block on linked records belonging to another season", async () => {
+    const otherFixture = id(41);
+    await db.query(
+      "INSERT INTO public.league_fixtures(id,season_id,round,home_team_id,away_team_id,status) VALUES ($1,$2,1,$3,$4,'scheduled')",
+      [otherFixture, otherSeason, foreignTeam, away],
+    );
+    for (const table of linkedTables) {
+      await db.query(`INSERT INTO public.${table}(fixture_id, value) VALUES ($1, 'other season')`, [
+        otherFixture,
+      ]);
+    }
+    const written = await writeFixture(fixturesStaff, home, away);
+    expect(written.rows[0].result).toMatchObject({ ok: true, count: 2 });
+    for (const table of linkedTables) {
+      const linked = await db.query<{ fixture_id: string; value: string }>(
+        `SELECT fixture_id, value FROM public.${table}`,
+      );
+      expect(linked.rows).toEqual([{ fixture_id: otherFixture, value: "other season" }]);
+    }
   });
 
   it.each([foreignTeam, pendingTeam])(

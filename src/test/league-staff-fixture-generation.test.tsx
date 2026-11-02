@@ -26,11 +26,15 @@ vi.mock("@/lib/leagues.functions", () => ({
   generateFixtures: (...args: unknown[]) => mocks.generateFixtures(...args),
 }));
 
-import { FixtureGenerationControl } from "@/components/leagues/admin/FixtureGenerationControl";
+import {
+  FixtureGenerationControl,
+  type FixtureSeasonOption,
+} from "@/components/leagues/admin/FixtureGenerationControl";
+import { LINKED_FIXTURE_DATA_ERROR } from "@/lib/league-fixture-safety";
 
 const season = { id: "33333333-3333-4333-8333-333333333333", name: "2026 Season", status: "active" as const };
 
-function mount(status: typeof season.status = "active") {
+function mount(status: FixtureSeasonOption["status"] = "active") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -135,6 +139,20 @@ describe("staff fixture generation control", () => {
     expect(mocks.generateFixtures.mock.calls[1][0]).toMatchObject({
       data: { expected_fixture_version: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
     });
+  });
+
+  it("warns that linked records block replacement and shows the actionable refusal", async () => {
+    mocks.fixtureInputs.played_count = 0;
+    mocks.generateFixtures.mockRejectedValueOnce(new Error(LINKED_FIXTURE_DATA_ERROR));
+    mount();
+    await clickPreview();
+    const preview = await screen.findByRole("region", { name: /fixture schedule preview/i });
+    expect(preview).toHaveTextContent(
+      "linked squad, media, match event or MVP records cannot be replaced",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /confirm replacement/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(LINKED_FIXTURE_DATA_ERROR);
+    expect(mocks.generateFixtures).toHaveBeenCalledTimes(1);
   });
 
   it.each(["completed", "archived"] as const)("keeps %s seasons read-only", async (status) => {

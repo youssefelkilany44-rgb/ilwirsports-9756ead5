@@ -17,6 +17,7 @@ import {
   rejectRegistration,
 } from "@/lib/leagues.functions";
 import { reopenMatchSheet } from "@/lib/league-sheet-confirm.functions";
+import { LINKED_FIXTURE_DATA_ERROR } from "@/lib/league-fixture-safety";
 
 const TOOL_NAME = "staff_team_league_action";
 
@@ -57,7 +58,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Staff: team league action (preview & confirm)",
   description:
-    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. Fixture generation requires a successful organizer/admin/fixtures-stage scope check and binds confirmation to the full current fixture snapshot. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Other actions retain their competition staff role guard. All actions require a matching authenticated MCP request, an audit reason (>=8 chars), and a confirm_token on execution.",
+    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. Fixture generation requires a successful organizer/admin/fixtures-stage scope check and binds confirmation to the full current fixture snapshot. Fixtures with linked squad, media, match event or MVP records cannot be replaced until those records are reviewed and removed. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Other actions retain their competition staff role guard. All actions require a matching authenticated MCP request, an audit reason (>=8 chars), and a confirm_token on execution.",
   inputSchema: {
     action: z
       .enum([
@@ -226,7 +227,9 @@ export default defineTool({
         ...previewState,
         confirm_token,
         next_action:
-          "Re-call staff_team_league_action with the identical parameters and confirm_token to execute this action.",
+          input.action === "generate_fixtures"
+            ? "Fixtures with linked squad, media, match event or MVP records cannot be replaced until those records are reviewed and removed. Re-call staff_team_league_action with the identical parameters and confirm_token to execute this action."
+            : "Re-call staff_team_league_action with the identical parameters and confirm_token to execute this action.",
       });
     }
 
@@ -310,6 +313,9 @@ export default defineTool({
     } catch (err: any) {
       const msg = err?.message || "Could not complete team league action.";
       if (input.action === "generate_fixtures") {
+        if (msg === LINKED_FIXTURE_DATA_ERROR) {
+          return errorResult(LINKED_FIXTURE_DATA_ERROR, "fixture_linked_data");
+        }
         if (/schedule changed|fixture snapshot|stale/i.test(msg)) {
           return errorResult(
             "The fixture snapshot changed after preview. Request a fresh preview before confirming again.",

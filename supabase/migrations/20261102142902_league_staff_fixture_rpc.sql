@@ -8,6 +8,35 @@
 
 SET lock_timeout = '8s';
 
+-- Preflight: fixture_id must have an immediate, non-deferrable cascading FK
+-- to league_fixtures(id) on all four tables. The writer rechecks this catalog
+-- state after acquiring relation locks so later schema drift also fails closed.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM (VALUES
+      ('public.league_fixture_squads'::regclass),
+      ('public.league_fixture_media'::regclass),
+      ('public.league_match_events'::regclass),
+      ('public.league_mvp_votes'::regclass)
+    ) expected(relid)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_constraint c
+       WHERE c.contype = 'f' AND c.conrelid = expected.relid
+         AND c.confrelid = 'public.league_fixtures'::regclass
+         AND c.confdeltype = 'c' AND NOT c.condeferrable AND NOT c.condeferred
+         AND c.conkey = ARRAY[(SELECT a.attnum FROM pg_catalog.pg_attribute a
+           WHERE a.attrelid = expected.relid AND a.attname = 'fixture_id' AND NOT a.attisdropped)]
+         AND c.confkey = ARRAY[(SELECT a.attnum FROM pg_catalog.pg_attribute a
+           WHERE a.attrelid = c.confrelid AND a.attname = 'id' AND NOT a.attisdropped)]
+    )
+  ) THEN
+    RAISE EXCEPTION 'Fixture data protection could not be verified. Contact an administrator before regenerating.' USING ERRCODE = '55000';
+  END IF;
+END
+$$;
+-- End fixture FK preflight.
+
 -- Stage holders may need to select the league's seasons even when public RLS
 -- hides a draft or hidden league. Return only the fields needed by the fixture
 -- panel, after checking the caller's grant for the requested league.
@@ -169,13 +198,54 @@ BEGIN
   PERFORM t.id FROM public.league_teams t WHERE t.season_id = p_season_id ORDER BY t.id FOR UPDATE;
   PERFORM p.id FROM public.league_team_players p JOIN public.league_teams t ON t.id = p.team_id
    WHERE t.season_id = p_season_id ORDER BY p.id FOR UPDATE OF p;
+  -- The fixture FOR UPDATE locks also conflict with FK key-share checks for
+  -- new or reassigned children. Lock existing children to serialize their
+  -- updates and deletes until validation and replacement finish.
   PERFORM f.id FROM public.league_fixtures f WHERE f.season_id = p_season_id ORDER BY f.id FOR UPDATE;
+  PERFORM c.id FROM public.league_fixture_squads c JOIN public.league_fixtures f ON f.id = c.fixture_id
+   WHERE f.season_id = p_season_id ORDER BY c.id FOR UPDATE OF c;
+  PERFORM c.id FROM public.league_fixture_media c JOIN public.league_fixtures f ON f.id = c.fixture_id
+   WHERE f.season_id = p_season_id ORDER BY c.id FOR UPDATE OF c;
+  PERFORM c.id FROM public.league_match_events c JOIN public.league_fixtures f ON f.id = c.fixture_id
+   WHERE f.season_id = p_season_id ORDER BY c.id FOR UPDATE OF c;
+  PERFORM c.id FROM public.league_mvp_votes c JOIN public.league_fixtures f ON f.id = c.fixture_id
+   WHERE f.season_id = p_season_id ORDER BY c.id FOR UPDATE OF c;
+  IF EXISTS (
+    SELECT 1 FROM (VALUES
+      ('public.league_fixture_squads'::regclass),
+      ('public.league_fixture_media'::regclass),
+      ('public.league_match_events'::regclass),
+      ('public.league_mvp_votes'::regclass)
+    ) expected(relid)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_constraint c
+       WHERE c.contype = 'f' AND c.conrelid = expected.relid
+         AND c.confrelid = 'public.league_fixtures'::regclass
+         AND c.confdeltype = 'c' AND NOT c.condeferrable AND NOT c.condeferred
+         AND c.conkey = ARRAY[(SELECT a.attnum FROM pg_catalog.pg_attribute a
+           WHERE a.attrelid = expected.relid AND a.attname = 'fixture_id' AND NOT a.attisdropped)]
+         AND c.confkey = ARRAY[(SELECT a.attnum FROM pg_catalog.pg_attribute a
+           WHERE a.attrelid = c.confrelid AND a.attname = 'id' AND NOT a.attisdropped)]
+    )
+  ) THEN
+    RAISE EXCEPTION 'Fixture data protection could not be verified. Contact an administrator before regenerating.' USING ERRCODE = '55000';
+  END IF;
   SELECT md5(coalesce(jsonb_agg(to_jsonb(f) ORDER BY f.id)::text, '[]'))
     INTO v_fixture_version
     FROM public.league_fixtures f
    WHERE f.season_id = p_season_id;
   IF v_fixture_version IS DISTINCT FROM p_expected_fixture_version THEN
     RAISE EXCEPTION 'Schedule changed. Refresh and confirm again' USING ERRCODE = '40001';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.league_fixtures f WHERE f.season_id = p_season_id AND (
+      EXISTS (SELECT 1 FROM public.league_fixture_squads c WHERE c.fixture_id = f.id)
+      OR EXISTS (SELECT 1 FROM public.league_fixture_media c WHERE c.fixture_id = f.id)
+      OR EXISTS (SELECT 1 FROM public.league_match_events c WHERE c.fixture_id = f.id)
+      OR EXISTS (SELECT 1 FROM public.league_mvp_votes c WHERE c.fixture_id = f.id)
+    )
+  ) THEN
+    RAISE EXCEPTION 'Existing fixtures contain linked squad, media, match event or MVP records. Review and remove them before regenerating.' USING ERRCODE = '55000';
   END IF;
   SELECT count(*)::integer INTO v_team_count FROM public.league_teams
    WHERE season_id = p_season_id AND status = 'confirmed';
