@@ -58,12 +58,23 @@ BEGIN
    LIMIT 1;
 
   IF nullif(btrim(coalesce(v_key, '')), '') IS NULL THEN
-    v_key := encode(extensions.gen_random_bytes(32), 'hex');
-    PERFORM vault.create_secret(
-      v_key,
-      'product_license_codes_key',
-      'Symmetric encryption key for public.product_license_codes'
+    -- First-time uploads can arrive together. Serialize only initialization,
+    -- then re-read after the previous creator commits before making a key.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('ilwir.product_license_codes_key', 0)
     );
+    SELECT d.decrypted_secret INTO v_key
+      FROM vault.decrypted_secrets d
+     WHERE d.name = 'product_license_codes_key'
+     LIMIT 1;
+    IF nullif(btrim(coalesce(v_key, '')), '') IS NULL THEN
+      v_key := encode(extensions.gen_random_bytes(32), 'hex');
+      PERFORM vault.create_secret(
+        v_key,
+        'product_license_codes_key',
+        'Symmetric encryption key for public.product_license_codes'
+      );
+    END IF;
   END IF;
 
   RETURN v_key;
