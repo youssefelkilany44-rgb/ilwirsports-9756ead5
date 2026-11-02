@@ -1,5 +1,17 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:43 MYT
+
+Independent PostgreSQL 17 product-rail proof used the exact applied `20261101102500` SHA256 `841cc96afa66eb9ca41cfe03860df4aeebaa3864019def9ed31861d4786bee21` and the real product-audit trigger. Parent-first and variant-first overlapping writes prevented a paid variant from ending with all rails disabled, while the successful rail mutation retained one audit and rejected changes retained none. Local transcript: `qa-tools/pg17/runs/028-product-rails-concurrency.txt`. No live product was changed.
+
+## Latest continuation — 2026-11-02 22:41 MYT
+
+Root reran integrated review-attendance, M2 lock, product-rail SQL and parcel-export suites: 113/113 passed. The guest-review claim suite separately passed 20/20, including attended claim without duplicate XP. M2 and the parcel migration were already applied and independently read back. The product-rail suite proves audit-failure rollback locally; separate-connection product/variant contention remains open.
+
+## Latest continuation — 2026-11-02 22:40 MYT
+
+Root reran five integrated session creation, MCP, lineup and guest-review suites: 107/107 passed. They cover host-limit/unknown outcomes, recurring-series parent recovery, private approval confirmation, free/paid lineup and waitlist cases, and guest claim ownership. The session-core disposable contract also passed 39 assertions after the Arena changes. These checks are local; deployed two-device, payment and review journeys remain open.
+
 ## Latest continuation — 2026-11-02 22:34 MYT
 
 R028-23 source repair: the remote digital-asset MCP path previously called `response.arrayBuffer()` before enforcing the 200 MiB limit, even if the server omitted or misstated Content-Length. Focused tests first reproduced failure to cancel two oversized streams and an unhandled interrupted read. The path now uses the existing bounded response reader, cancels oversized/error responses and returns a retryable error for read failure. The new stream test and existing signed-upload/authority suites passed 12/12. This is local evidence; Cloudflare Worker memory/runtime proof remains open.
