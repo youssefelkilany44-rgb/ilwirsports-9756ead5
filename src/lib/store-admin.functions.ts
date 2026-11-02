@@ -6,7 +6,9 @@ import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 import {
   calculateStoreAnalyticsRevenue,
   getStoreAnalyticsRefundUnknownMessage,
+  readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
+  readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
@@ -849,16 +851,6 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     }
 
     // Live and preview orders
-    let liveOrdersQuery = supabaseAdmin
-      .from("orders")
-      .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
-      .or("payment_mode.is.null,payment_mode.neq.sandbox");
-    if (prevSince) {
-      liveOrdersQuery = liveOrdersQuery.gte("created_at", prevSince.toISOString());
-    } else if (range !== "all") {
-      liveOrdersQuery = liveOrdersQuery.gte("created_at", currentSince.toISOString());
-    }
-
     let previewOrdersQuery = supabaseAdmin
       .from("preview_orders")
       .select("status, total_cents, payment_outcome, created_at");
@@ -867,7 +859,21 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     }
 
     const [allLiveOrdersRes, previewOrdersRes, liveVersionsRes] = await Promise.all([
-      liveOrdersQuery.limit(10000),
+      readStoreAnalyticsPages<StoreAnalyticsOrder>((from, to) => {
+        let query = supabaseAdmin
+          .from("orders")
+          .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
+          .or("payment_mode.is.null,payment_mode.neq.sandbox");
+        if (prevSince) {
+          query = query.gte("created_at", prevSince.toISOString());
+        } else if (range !== "all") {
+          query = query.gte("created_at", currentSince.toISOString());
+        }
+        return query
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+      }),
       previewOrdersQuery.limit(5000),
       supabaseAdmin
         .from("store_versions")
@@ -960,13 +966,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
 
     const [paidItems, lowStock] = await Promise.all([
-      allPaidOrderIds.length
-        ? supabaseAdmin
-            .from("order_items")
-            .select("order_id, product_title, quantity, unit_price_cents")
-            .in("order_id", allPaidOrderIds.slice(0, 5000))
-            .limit(20000)
-        : Promise.resolve({ data: [], error: null } as any),
+      readStoreAnalyticsOrderItemRows(supabaseAdmin, allPaidOrderIds),
       supabaseAdmin
         .from("product_variants")
         .select("sku, stock, products(title)")

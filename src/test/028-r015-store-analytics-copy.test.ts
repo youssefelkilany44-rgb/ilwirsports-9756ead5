@@ -32,6 +32,10 @@ const state = vi.hoisted(() => ({
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   refundReadError: null as { message: string } | null,
   paymentReadError: null as { message: string } | null,
+  orderReadError: null as { message: string } | null,
+  orderReadErrorAtOffset: null as number | null,
+  orderItemsReadError: null as { message: string } | null,
+  lowStockReadError: null as { message: string } | null,
   tableReads: [] as string[],
 }));
 const uiState = vi.hoisted(() => ({
@@ -116,9 +120,21 @@ function queryFor(table: string) {
           ? state.refundReadError
           : table === "payments"
             ? state.paymentReadError
-            : null;
+            : table === "orders" && state.orderReadError
+              ? state.orderReadErrorAtOffset === null ||
+                (page !== null && page[0] >= state.orderReadErrorAtOffset)
+                ? state.orderReadError
+                : null
+              : table === "order_items"
+                ? state.orderItemsReadError
+                : table === "product_variants"
+                  ? state.lowStockReadError
+                  : null;
       const rows = tableRows(table).filter((row) => filters.every((filter) => filter(row)));
-      const data = page ? rows.slice(page[0], page[1] + 1) : rows.slice(0, limit);
+      const serverMaxRows = table === "orders" || table === "order_items" ? 1000 : Infinity;
+      const data = page
+        ? rows.slice(page[0], Math.min(page[1] + 1, page[0] + serverMaxRows))
+        : rows.slice(0, Math.min(limit, serverMaxRows));
       return Promise.resolve({ data: error ? null : data, error }).then(
         resolve ?? undefined,
         reject ?? undefined,
@@ -380,6 +396,10 @@ function setRevenueFixture() {
   };
   state.refundReadError = null;
   state.paymentReadError = null;
+  state.orderReadError = null;
+  state.orderReadErrorAtOffset = null;
+  state.orderItemsReadError = null;
+  state.lowStockReadError = null;
   state.tableReads.length = 0;
 }
 
@@ -410,6 +430,125 @@ afterEach(() => {
 });
 
 describe("R028-15 store refund analytics", () => {
+  it("paginates beyond the server row cap and reads items for every paid order in UI and MCP", async () => {
+    const orders = Array.from({ length: 5_001 }, (_, index) =>
+      order(`large-order-${String(index).padStart(5, "0")}`, 100, "2026-11-01T12:00:00.000Z"),
+    );
+    state.tables = {
+      orders,
+      payments: orders.map((item) => ({
+        id: `pay-${item.id}`,
+        order_id: item.id,
+        status: "succeeded",
+        amount_cents: 100,
+        created_at: "2026-11-01T12:01:00.000Z",
+      })),
+      refund_requests: [],
+      order_items: orders.map((item) => ({
+        order_id: item.id,
+        product_title: "Synthetic item",
+        quantity: 1,
+        unit_price_cents: 100,
+      })),
+      preview_orders: [],
+      store_versions: [],
+      product_variants: [],
+      store_events: [],
+      analytics_events: [],
+    };
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "all" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "all" }, MCP_CONTEXT);
+    const uiMetrics = (uiResult as { metrics: AnalyticsMetrics }).metrics;
+    const mcpMetrics = (mcpResult as { structuredContent: { metrics: AnalyticsMetrics } })
+      .structuredContent.metrics;
+
+    expect(uiMetrics).toMatchObject({
+      gmv_cents: 500_100,
+      paid_revenue_orders: 5_001,
+      units_sold: 5_001,
+      units_per_transaction: 1,
+      top_products: [{ title: "Synthetic item", units: 5_001, revenue_cents: 500_100 }],
+    });
+    expect(mcpMetrics).toMatchObject({
+      gmv_cents: 500_100,
+      paid_orders_count: 5_001,
+      units_sold: 5_001,
+      units_per_transaction: 1,
+    });
+  });
+
+  it("returns unknown for a positive live paid order with no captured payment in UI and MCP", async () => {
+    state.tables.orders = [order("paid-without-capture", 2_500, "2026-11-01T12:00:00.000Z")];
+    state.tables.payments = [];
+    state.tables.refund_requests = [];
+    state.tables.order_items = [];
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/active paid order.*missing.*captured amount/i);
+
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.code).toBe("analytics_unverified_refunds");
+    expect(mcp.structuredContent.error.message).toMatch(
+      /active paid order.*missing.*captured amount/i,
+    );
+  });
+
+  it("fails closed when a later live-order page cannot be read in UI and MCP", async () => {
+    state.tables.orders = Array.from({ length: 1_001 }, (_, index) =>
+      order(`paged-order-${index}`, 100, "2026-11-01T12:00:00.000Z"),
+    );
+    state.orderReadError = { message: "second order page unavailable" };
+    state.orderReadErrorAtOffset = 1_000;
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "all" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/second order page unavailable/i);
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "all" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.message).toMatch(/second order page unavailable/i);
+  });
+
+  it("surfaces paid-item and low-stock read failures through UI and MCP", async () => {
+    state.orderItemsReadError = { message: "paid item read failed" };
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/paid item read failed/i);
+    const paidItemsFailure = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(paidItemsFailure.isError).toBe(true);
+    expect(paidItemsFailure.structuredContent.error.message).toMatch(/paid item read failed/i);
+
+    setRevenueFixture();
+    state.lowStockReadError = { message: "low stock read failed" };
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/low stock read failed/i);
+    const lowStockFailure = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(lowStockFailure.isError).toBe(true);
+    expect(lowStockFailure.structuredContent.error.message).toMatch(/low stock read failed/i);
+  });
+
   it("uses confirmed ledger amounts once and keeps UI/MCP current and prior periods in parity", async () => {
     const uiResult = await callServerFn(getStoreAnalytics, {
       data: { time_range: "7d" },
@@ -455,7 +594,7 @@ describe("R028-15 store refund analytics", () => {
       orders_pct: 50,
       aov_pct: 16.7,
     });
-    expect(uiMetrics.sparkline.reduce((sum, amount) => sum + amount, 0)).toBe(25_000);
+    expect(uiMetrics.sparkline?.reduce((sum, amount) => sum + amount, 0)).toBe(25_000);
     expect(state.tableReads).toContain("refund_requests");
     expect(state.tableReads).toContain("payments");
   });
@@ -545,7 +684,7 @@ describe("R028-15 store refund analytics", () => {
     expect(mcp.structuredContent.error.code).toBe("analytics_unverified_refunds");
   });
 
-  it("renders financial metrics unavailable after a failed refresh, even with older data cached", () => {
+  it("renders capture-reconciliation failure as unavailable, even with older data cached", () => {
     uiState.query = {
       data: {
         metrics: {
@@ -568,7 +707,9 @@ describe("R028-15 store refund analytics", () => {
         versions: [],
       },
       isLoading: false,
-      error: new Error("Refund analytics are unknown: legacy settlement evidence is missing."),
+      error: new Error(
+        "Refund analytics are unknown: 1 active paid order has a missing captured amount versus order total.",
+      ),
       refetch: vi.fn(),
       dataUpdatedAt: NOW.getTime() - 60_000,
       isFetching: false,
@@ -583,6 +724,9 @@ describe("R028-15 store refund analytics", () => {
 
     expect(screen.getByTestId("store-analytics-unavailable")).toBeInTheDocument();
     expect(screen.getByText("Store analytics unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("GMV (Gross)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Net GMV")).not.toBeInTheDocument();
+    expect(screen.queryByText(/vs prev/i)).not.toBeInTheDocument();
     expect(screen.queryByText("RM 100.00")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   });

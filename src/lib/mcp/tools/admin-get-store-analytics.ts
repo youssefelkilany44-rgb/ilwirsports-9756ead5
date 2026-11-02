@@ -4,7 +4,9 @@ import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole 
 import {
   calculateStoreAnalyticsRevenue,
   getStoreAnalyticsRefundUnknownMessage,
+  readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
+  readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
@@ -84,24 +86,29 @@ export default defineTool({
     const querySince = prevSince ? prevSince.toISOString() : currentSince.toISOString();
 
     // 1. Query live orders
-    let orderQuery = sb
-      .from("orders")
-      .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
-      .or("payment_mode.is.null,payment_mode.neq.sandbox");
+    const allOrdersRead = await readStoreAnalyticsPages<StoreAnalyticsOrder>((from, to) => {
+      let query = sb
+        .from("orders")
+        .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id")
+        .or("payment_mode.is.null,payment_mode.neq.sandbox");
 
-    if (val.time_range !== "all") {
-      orderQuery = orderQuery.gte("created_at", querySince);
-    }
+      if (val.time_range !== "all") {
+        query = query.gte("created_at", querySince);
+      }
 
-    const { data: rawOrders, error: orderError } = await orderQuery.limit(10000);
-    if (orderError) {
+      return query
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
+    });
+    if (allOrdersRead.error) {
       return errorResult(
-        `Could not read orders: ${orderError.message} — retry once`,
+        `Could not read orders: ${allOrdersRead.error.message} — retry once`,
         "analytics_read_failed",
       );
     }
 
-    const allOrders = (rawOrders ?? []) as StoreAnalyticsOrder[];
+    const allOrders = allOrdersRead.data ?? [];
     const currentOrders = allOrders.filter(
       (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
     );
@@ -176,13 +183,7 @@ export default defineTool({
     const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
 
     const [paidItemsRes, lowStockRes] = await Promise.all([
-      allPaidOrderIds.length
-        ? sb
-            .from("order_items")
-            .select("order_id, product_title, quantity, unit_price_cents")
-            .in("order_id", allPaidOrderIds.slice(0, 5000))
-            .limit(20000)
-        : Promise.resolve({ data: [] as any[], error: null }),
+      readStoreAnalyticsOrderItemRows(sb, allPaidOrderIds),
       sb
         .from("product_variants")
         .select("sku, stock, products(title)")
@@ -190,6 +191,18 @@ export default defineTool({
         .order("stock", { ascending: true })
         .limit(20),
     ]);
+    if (paidItemsRes.error) {
+      return errorResult(
+        `Could not read paid order items: ${paidItemsRes.error.message} — retry once`,
+        "analytics_read_failed",
+      );
+    }
+    if (lowStockRes.error) {
+      return errorResult(
+        `Could not read low-stock products: ${lowStockRes.error.message} — retry once`,
+        "analytics_read_failed",
+      );
+    }
 
     const currentOrderIdsSet = new Set(currentPaidOrderIds);
     const prevOrderIdsSet = new Set(prevPaidOrderIds);

@@ -48,7 +48,7 @@ function refundRow(order_id: string, id: string): StoreAnalyticsRefund {
     status: "processing",
     amount_cents: null,
     provider_ref: null,
-  } as StoreAnalyticsRefund;
+  };
 }
 
 function paidOrder(overrides: Partial<StoreAnalyticsOrder> = {}): StoreAnalyticsOrder {
@@ -96,7 +96,7 @@ describe("store analytics revenue source reads", () => {
       return { data: rowsByBatch[batchIndex].slice(from, to + 1), error: null };
     });
 
-    const result = await readStoreAnalyticsRefundRows(client as never, orderIds);
+    const result = await readStoreAnalyticsRefundRows(client, orderIds);
 
     const expectedRows = rowsByBatch.flat();
     expect(result.error).toBeNull();

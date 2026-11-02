@@ -9,6 +9,7 @@ export type StoreAnalyticsOrder = {
 };
 
 export type StoreAnalyticsRefund = {
+  id?: string | null;
   order_id: string;
   amount_cents: number | null;
   status: string;
@@ -21,6 +22,13 @@ export type StoreAnalyticsPayment = {
   status: string;
   amount_cents: number | null;
   created_at: string;
+};
+
+export type StoreAnalyticsOrderItem = {
+  order_id: string;
+  product_title: string | null;
+  quantity: number | null;
+  unit_price_cents: number | null;
 };
 
 export type StoreAnalyticsGrossOrder = {
@@ -59,21 +67,31 @@ type StoreAnalyticsQueryResult<T> = {
   error: { message: string } | null;
 };
 
-type StoreAnalyticsQuery = PromiseLike<StoreAnalyticsQueryResult<unknown>> & {
-  select: (columns: string) => StoreAnalyticsQuery;
-  in: (column: string, values: string[]) => StoreAnalyticsQuery;
-  order: (column: string, options: { ascending: boolean }) => StoreAnalyticsQuery;
-  range: (from: number, to: number) => StoreAnalyticsQuery;
+type StoreAnalyticsPageResult<T> = {
+  data: T[] | null;
+  error: { message: string } | null;
+};
+
+type StoreAnalyticsFilterQuery = PromiseLike<StoreAnalyticsQueryResult<unknown>> & {
+  in: (column: string, values: string[]) => StoreAnalyticsFilterQuery;
+  order: (column: string, options: { ascending: boolean }) => StoreAnalyticsFilterQuery;
+  range: (from: number, to: number) => StoreAnalyticsFilterQuery;
+};
+
+type StoreAnalyticsQuery = {
+  select: (columns: string) => StoreAnalyticsFilterQuery;
 };
 
 type StoreAnalyticsClient = {
-  from: (table: "refund_requests" | "payments") => StoreAnalyticsQuery;
+  from: (table: "refund_requests" | "payments" | "order_items") => StoreAnalyticsQuery;
 };
 
 const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 const CAPTURED_PAYMENT_STATUSES = new Set(["succeeded", "refunded"]);
 const CONFIRMED_REFUND_STATUS = "refunded";
 const ORDER_ID_BATCH_SIZE = 200;
+const PAGE_SIZE = 1000;
+const MAX_CONCURRENT_BATCHES = 5;
 
 function isLiveOrder(order: StoreAnalyticsOrder): boolean {
   return order.payment_mode !== "free" && order.payment_mode !== "sandbox";
@@ -91,9 +109,30 @@ function sumOrders(orders: StoreAnalyticsOrder[]): number {
   return orders.reduce((sum, order) => sum + (order.total_cents ?? 0), 0);
 }
 
+/** Read a complete query in stable, bounded PostgREST pages. */
+export async function readStoreAnalyticsPages<T>(
+  makeQuery: (from: number, to: number) => PromiseLike<StoreAnalyticsPageResult<T>>,
+): Promise<StoreAnalyticsRead<T>> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const result = await makeQuery(from, from + PAGE_SIZE - 1);
+    if (result.error) return { data: null, error: result.error };
+    if (result.data === null) {
+      return {
+        data: null,
+        error: { message: "Paginated query returned no data without an error." },
+      };
+    }
+
+    rows.push(...result.data);
+    if (result.data.length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
 async function readBatchedRows<T>(
   orderIds: string[],
-  makeQuery: (batch: string[], from: number, to: number) => StoreAnalyticsQuery,
+  makeQuery: (batch: string[], from: number, to: number) => StoreAnalyticsFilterQuery,
 ): Promise<StoreAnalyticsRead<T>> {
   const uniqueOrderIds = [...new Set(orderIds)];
   if (uniqueOrderIds.length === 0) return { data: [], error: null };
@@ -105,28 +144,54 @@ async function readBatchedRows<T>(
     orderIdBatches.push(uniqueOrderIds.slice(i, i + ORDER_ID_BATCH_SIZE));
   }
 
-  const batchResults = await Promise.all(
-    orderIdBatches.map(async (batch) => {
-      const rows: T[] = [];
-      const pageSize = 1000;
-      for (let from = 0; ; from += pageSize) {
-        const result = (await makeQuery(batch, from, from + pageSize - 1)) as {
-          data: T[] | null;
-          error: { message: string } | null;
+  const readBatch = async (batch: string[]): Promise<StoreAnalyticsRead<T>> => {
+    const rows: T[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const result = (await makeQuery(batch, from, from + PAGE_SIZE - 1)) as {
+        data: T[] | null;
+        error: { message: string } | null;
+      };
+      if (result.error) return { data: null, error: result.error };
+      if (result.data === null) {
+        return {
+          data: null,
+          error: { message: "Batched query returned no data without an error." },
         };
-        if (result.error) return { data: null, error: result.error };
-
-        const page = result.data ?? [];
-        rows.push(...page);
-        if (page.length < pageSize) break;
       }
-      return { data: rows, error: null };
-    }),
-  );
 
-  const failedRead = batchResults.find((result) => result.error);
-  if (failedRead?.error) return { data: null, error: failedRead.error };
+      const page = result.data;
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+    return { data: rows, error: null };
+  };
+  const batchResults: StoreAnalyticsRead<T>[] = [];
+  for (let i = 0; i < orderIdBatches.length; i += MAX_CONCURRENT_BATCHES) {
+    const pageResults = await Promise.all(
+      orderIdBatches.slice(i, i + MAX_CONCURRENT_BATCHES).map(readBatch),
+    );
+    const failedRead = pageResults.find((result) => result.error);
+    if (failedRead?.error) return { data: null, error: failedRead.error };
+    batchResults.push(...pageResults);
+  }
+
   return { data: batchResults.flatMap((result) => result.data ?? []), error: null };
+}
+
+/** Read every paid order item without clipping the cohort or a PostgREST page. */
+export function readStoreAnalyticsOrderItemRows(
+  supabase: StoreAnalyticsClient,
+  orderIds: string[],
+): Promise<StoreAnalyticsRead<StoreAnalyticsOrderItem>> {
+  return readBatchedRows<StoreAnalyticsOrderItem>(orderIds, (batch, from, to) =>
+    supabase
+      .from("order_items")
+      .select("order_id, product_title, quantity, unit_price_cents")
+      .in("order_id", batch)
+      .order("order_id", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 /** Read all refund rows for the bounded order cohort with stable pagination. */
@@ -191,7 +256,9 @@ function latestCapturedPayment(
 
 /**
  * Keep cohort membership on order.created_at. Active paid orders retain the
- * existing order-total GMV/AOV basis. A fully refunded order leaves that
+ * existing order-total GMV/AOV basis only when one verified captured payment
+ * has the same amount; missing or inconsistent capture evidence is unknown.
+ * A fully refunded order leaves that
  * active-paid cohort, so its original gross is restored only from the latest
  * captured payment and only when the confirmed refund ledger reconciles to it.
  * Confirmed partial/full refunds reduce net once; in-flight and failed rows do
@@ -260,7 +327,6 @@ export function calculateStoreAnalyticsRevenue(
     if (payments.length > 1) multipleCapturedPayments++;
     if (
       isRevenueOrder(order) &&
-      payments.length > 0 &&
       (!isValidCents(order.total_cents) ||
         !payment ||
         !isValidCents(payment.amount_cents) ||

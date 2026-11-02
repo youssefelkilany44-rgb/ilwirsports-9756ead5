@@ -1,3 +1,11 @@
+## 2026-11-02 23:11 MYT — Spec 028 integration checkpoint (latest)
+
+Candidate progress through `3b7802316` was pushed to `codex/028-repair-integrate`; GitHub main remains `9a387626e`. The diff scanner reported zero findings after `53aa97e5c` separated order and payment server boundaries; 36 focused tests passed. The integrated streaming asset repair passed 86 focused tests but target Storage/Worker behavior remains unverified.
+
+The product-launch audience and atomic queue source are integrated. Root ran 47 focused tests and a disposable PostgreSQL 17 two-connection proof of distinct and same-token confirmation, atomic audit failure rollback and authenticated denial. Migration `20261102160000`, SHA256 `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63`, passed live-schema rollback rehearsal and remains unapplied pending fresh Q16=0. Promotion frequency/quiet-hour safety and metadata-write races remain active work.
+
+The analytics missing-capture and pagination follow-up is being integrated. Its worker reports 16 focused tests; a further low PostgREST row-cap case is under repair. The membership privacy migration remains staged until the compatible app is published. Do not claim Phase C complete or main deployed until the final combined guard, release blockers and Lovable SHA verification are complete.
+
 ## 2026-11-02 23:00 MYT — Spec 028 continuation checkpoint (latest)
 
 Fresh main remains `9a387626e0cecc3aaf64097164b745bd8097e255` and is contained in the integration branch; no main push or Publish has happened. The latest complete inventory found 19 candidate migration versions tracked live, 18 with exact source hashes and one legacy row lacking a single-source hash. New owner-only membership migration `20261103030000` remains pending until after compatible app Publish. Previously applied migrations must not be reapplied.
