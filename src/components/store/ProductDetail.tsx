@@ -975,8 +975,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (kind === "power_up" ||
       (effectiveQuote.isError && parseQuoteRefusal(effectiveQuote.error) === "QUOTE_SIGN_IN_REQUIRED"));
   // Only the server quote may decide whether this account has the required tier.
-  const quoteErrorMessage = effectiveQuote.error instanceof Error ? effectiveQuote.error.message :
-    typeof effectiveQuote.error === "string" ? effectiveQuote.error : "";
+  const quoteError: unknown = effectiveQuote.error;
+  const quoteErrorMessage = quoteError instanceof Error ? quoteError.message :
+    typeof quoteError === "string" ? quoteError : "";
   const membershipRequired = source === "live" && authConfirmed && effectiveQuote.isError &&
     quoteErrorMessage.includes("QUOTE_MEMBERSHIP_REQUIRED");
   const goToMemberships = () => navigate({ to: "/memberships" });

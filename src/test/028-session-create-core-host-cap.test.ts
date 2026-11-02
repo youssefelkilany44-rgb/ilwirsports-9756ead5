@@ -202,6 +202,7 @@ describe("028 free-host create preflight", () => {
     h.series = {
       data: Array.from({ length: 7 }, (_, i) => ({ created_session_id: `occurrence-${i + 1}` })),
       error: null,
+      status: 200,
     };
     const sb = supabase();
 

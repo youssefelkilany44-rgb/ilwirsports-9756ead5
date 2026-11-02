@@ -78,7 +78,7 @@ async function manual(url: string | null, user = actor, accountName = "Old Merch
   ]);
 }
 async function activate(path: string, account = "New Merchant", historyId: string | null = null) {
-  return db.query(
+  return db.query<{ admin_activate_store_duitnow_qr: { history_id: string } }>(
     "SELECT public.admin_activate_store_duitnow_qr($1, $2, $3, $4, $5, $6::jsonb, $7)",
     [
       actor,
@@ -201,8 +201,7 @@ describe.sequential("DuitNow QR database boundary", () => {
 
   it("atomically activates a verified upload and restores an existing history entry", async () => {
     const first = await activate("new.png");
-    const historyId = (first.rows[0].admin_activate_store_duitnow_qr as { history_id: string })
-      .history_id;
+    const historyId = first.rows[0].admin_activate_store_duitnow_qr.history_id;
     let s = await state();
     expect(s.settings).toMatchObject({
       duitnow_qr_image_url: "new-verified-url",

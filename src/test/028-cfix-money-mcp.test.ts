@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
+
+type VerifiedQr = Extract<Awaited<ReturnType<typeof verifyPaymentQrBytes>>, { ok: true }>;
 
 type RpcResult = {
   data: { ok: boolean; verified_at: string } | null;
@@ -36,7 +39,7 @@ const h = vi.hoisted(() => ({
   redeem: vi.fn(async () => ({ ok: true })),
   issued: vi.fn(() => "preview-token"),
   assertSafeUrl: vi.fn(async () => {}),
-  verify: vi.fn(async () => ({
+  verify: vi.fn(async (): Promise<VerifiedQr> => ({
     ok: true,
     format: "png" as const,
     raw: "verified-payload",

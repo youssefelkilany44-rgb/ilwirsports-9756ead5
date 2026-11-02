@@ -168,9 +168,11 @@ describe("payment QR image decoding", () => {
     const createSignedUrl = vi.fn(async () => ({ data: { signedUrl: "https://storage.example.org/qr" } }));
     const bucket = { upload, createSignedUrl };
     const supabaseAdmin = { storage: { from: vi.fn(() => bucket) } };
+    const pngResponseBody = new ArrayBuffer(imageBytes.png.byteLength);
+    new Uint8Array(pngResponseBody).set(imageBytes.png);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: redirectedUrl } }))
-      .mockResolvedValueOnce(new Response(imageBytes.png, {
+      .mockResolvedValueOnce(new Response(pngResponseBody, {
         headers: { "content-type": "image/webp" },
       }));
     vi.stubGlobal("fetch", fetchMock);
