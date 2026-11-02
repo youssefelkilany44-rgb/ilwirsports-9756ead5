@@ -1,5 +1,11 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:27 MYT
+
+LIVE_DB_PROVEN: `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 after a target rollback rehearsal, Q16=0, a fresh four-child FK preflight and an 8-second lock timeout. Independent readback confirmed one matching SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, linked-record protection and expected anon/authenticated grants. No fixture data was changed. Never reapply.
+
+The client-boundary regression currently fails on four candidate findings in `admin.functions.ts`, `admin-set-store-duitnow-qr.ts` and `slug.functions.ts`; they need repair. R028-28's compatible application must deploy before its owner-only getter migration, since existing non-host Arena and AI-call paths otherwise break. Membership privacy remains open until that staged cutover is applied and independently read back.
+
 ## Latest continuation — 2026-11-02 22:18 MYT
 
 LIVE_DB_PROVEN: `20261028110000`, `20261028120000`, `20261101113000`, `20261101114000` and exact-source tracking committed in one transaction at 22:18:10 after a successful target rollback rehearsal, fresh Q16=0 and at most an 8-second lock timeout. Independent readback verified all four source hashes, three enabled session triggers, service-only host-seat access and authenticated recurrence access. No session records were altered. Do not reapply. The previous 22:16 unapplied statement is historical.

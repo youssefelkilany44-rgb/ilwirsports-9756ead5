@@ -1,5 +1,11 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 22:27 MYT
+
+- LIVE_DB_PROVEN: `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 after target rollback rehearsal, Q16=0 and fresh four-child FK preflight. Independent readback verified SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, the linked-data guard and anon/authenticated grants. No fixture data was changed. **Never reapply.**
+- `src/test/guardrail-no-node-builtins-in-client-reachable.test.ts` currently fails on four candidate findings in `admin.functions.ts`, `admin-set-store-duitnow-qr.ts` and `slug.functions.ts`; repair and rerun before the final guard.
+- The R028-28 owner-only membership SQL must follow deployment of the compatible app, since old non-host Arena and AI-call paths would otherwise break. Review its isolated branch and tests, merge compatible source, and coordinate its guarded rollout immediately after owner Publish. Do not claim privacy fixed live before readback.
+
 ## Latest continuation — 2026-11-02 22:18 MYT
 
 - LIVE_DB_PROVEN: `20261028110000`, `20261028120000`, `20261101113000` and `20261101114000` committed together with exact-source tracking at 22:18:10 after rollback rehearsal and Q16=0. Readback confirmed all four hashes, three enabled triggers, service-only host-seat access and authenticated recurrence access. No customer sessions were changed. **Never reapply these migrations.**

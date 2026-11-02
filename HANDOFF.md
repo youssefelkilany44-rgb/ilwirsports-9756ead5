@@ -1,4 +1,10 @@
-## 2026-11-02 22:18 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 22:27 MYT — Spec 028 continuation checkpoint (latest)
+
+LIVE_DB_PROVEN: the repaired fixture migration `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 MYT after target-schema rollback rehearsal, Q16=0, an 8-second lock timeout, and a fresh four-child cascading-FK inventory. Independent readback confirmed one tracking row, SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, the linked-data guard and correct anon/authenticated grants. No league fixture or child record was changed. Do not reapply.
+
+The broad client-boundary test currently FAILS on four new candidate findings in `admin.functions.ts`, `admin-set-store-duitnow-qr.ts` and `slug.functions.ts`; these are not waived merely because an earlier candidate already contained them. Membership privacy repair remains isolated until review. Its owner-only SQL must be applied after the compatible app is deployed: the old deployed app otherwise breaks non-host Arena and AI-call scorekeeper paths. The code works with the currently deployed getter, making a staged cutover necessary.
+
+## 2026-11-02 22:18 MYT — Spec 028 earlier continuation checkpoint
 
 LIVE_DB_PROVEN: the four session migrations `20261028110000`, `20261028120000`, `20261101113000`, `20261101114000` and exact-source tracking committed in one transaction at 22:18:10 MYT, after the guarded rollback rehearsal, Q16=0 and a maximum 8-second lock timeout. Independent readback at 22:18:21 verified all four original source hashes, the three enabled host-seat/cap triggers, authenticated recurrence access and service-only seat access. The unsafe intermediate seat function was replaced before the transaction committed. No customer session was changed. Never reapply these four migrations.
 
