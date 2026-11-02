@@ -1,5 +1,12 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 23:20 MYT
+
+- LIVE_DB_PROVEN: `20261102160000_product_launch_campaign_atomic_queue` and `20261103040000_league_create_review_status_compat` were committed together with exact-source tracking after independent rollback rehearsals and Q16=0. Readback verified respective SHA256 `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63` and `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`, service-only RPC grants, and unchanged legacy league-create body SHA `eb15f1f85b86cf44185ba93f97b340564c590da826421fdef59e81aa979158d3`. **Do not reapply.** No customer data was written. Post-DDL Q16=2; recheck before more DDL. PostgREST HTTP schema-cache visibility is not yet proven.
+- Integrated launch checks passed 47/47, separate-connection local PostgreSQL confirmed one campaign for concurrent confirmations and atomic rollback on audit failure, and league-create checks passed 61/61. Compatible p2-07 source is integrated at `b5a8aa506`; older unsafe `20261026181000` must never be applied. Remaining p2-03 work, promotional cross-path caps/quiet hours and metadata races remain active in isolated worktrees.
+- Analytics reconciliation and pagination source is integrated at `810cbfe44`, passing 16 focused tests. A low PostgREST row-cap/repeated-page follow-up and guest-conversion error review remain in progress. Serialized candidate TypeScript is running; the final main guard must run after all source and migrations are integrated.
+- The reviewed candidate was pushed to `codex/028-repair-integrate` at `3b7802316`; the newer commits are local until pushed. GitHub main remained `9a387626e` on the last fetch. Owner Publish and all Phase D deployed proof remain open. Membership privacy migration `20261103030000` stays pending until compatible application Publish to protect the currently deployed Arena paths.
+
 ## Latest continuation — 2026-11-02 23:00 MYT
 
 - Main was freshly fetched and remains `9a387626e0cecc3aaf64097164b745bd8097e255`; the candidate contains it. Nothing has been pushed to main or published in this continuation.

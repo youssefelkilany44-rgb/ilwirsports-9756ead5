@@ -1,5 +1,9 @@
 # Six carry-over branches: reviewed dispositions (2026-11-01)
 
+## 2026-11-02 23:20 MYT update
+
+The p2-07 compatible subset is integrated at `b5a8aa506`: an additional, distinctly named service-role RPC writes review status atomically while preserving the legacy 11-argument function. Root focused tests passed 61/61 and a synthetic PostgreSQL 17 proof covered legacy named/positional calls, new review states, audit rollback and grants. Migration `20261103040000` was applied with exact-source tracking and independently read back (SHA256 `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`); the old function definition and ACL remain intact. PostgREST schema-cache HTTP behavior and deployed paths are still unverified. Never apply the old p2-07 migration `20261026181000`.
+
 ## 2026-11-02 update
 
 The safe fixture-stage subset of p2-03 is integrated at `8f690f11b`, `01b17dc3f`, `d3fbc0b08`, and `0ba8bbae9`. It rejects completed/archived season replacement, binds confirmation to a locked fixture snapshot, gives active fixtures-stage grantees a minimal scoped season projection, and wires the staff panel and MCP preview/confirm flow. Worker-focused backend tests passed 71/71; UI/MCP tests passed 34/34 in the final runs (17 MCP, 3 season picker, 4 fixture UI, 10 permissions). Root must still run combined-candidate checks, full TypeScript/guard, target SQL rehearsal and readback, and deployed staff/MCP journeys. New migration `20261102142902` is unapplied.

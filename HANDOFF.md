@@ -1,4 +1,10 @@
-## 2026-11-02 23:11 MYT — Spec 028 integration checkpoint (latest)
+## 2026-11-02 23:20 MYT — Spec 028 production migration checkpoint (latest)
+
+LIVE_DB_PROVEN: product-launch migration `20261102160000` and compatible league-create migration `20261103040000` were applied together with exact-source tracking after individual live-schema rollback rehearsals, Q16=0 and an 8-second lock timeout. Independent readback verified SHA256 values `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63` and `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`, all three new RPCs service-only, and unchanged legacy league RPC body SHA `eb15f1f85b86cf44185ba93f97b340564c590da826421fdef59e81aa979158d3`. Never reapply. No campaign, product, league or user data was created or changed by the rollout. Post-DDL Q16 was 2; recheck before any further DDL. PostgREST HTTP schema-cache visibility remains UNVERIFIED.
+
+Root ran the integrated launch tests 47/47, a separate two-connection PostgreSQL product-launch proof, and league-create tests 61/61. The p2-07 source is integrated at `b5a8aa506`; broader p2 carry-over remains open. The 23:11 and older checkpoints below are historical where they say these migrations are unapplied. Marketing delivery caps, metadata races, analytics pagination, full guard, Lovable sync, owner Publish and Phase D remain open.
+
+## 2026-11-02 23:11 MYT — Spec 028 integration checkpoint
 
 Candidate progress through `3b7802316` was pushed to `codex/028-repair-integrate`; GitHub main remains `9a387626e`. The diff scanner reported zero findings after `53aa97e5c` separated order and payment server boundaries; 36 focused tests passed. The integrated streaming asset repair passed 86 focused tests but target Storage/Worker behavior remains unverified.
 

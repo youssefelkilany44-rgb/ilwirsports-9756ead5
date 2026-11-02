@@ -332,3 +332,6 @@ DID: Terra6.1maxworkerimplementation,rootreviewandverifiedsource63815cc46,R02801
 ### CHECK-IN 2026-11-02 — Codex child executor — Spec 028 R028-13
 TASK: Repair product-launch audience mapping and truthful channel reporting in `codex/028-product-launch-audience`.
 BOUNDARIES: Source and focused tests only. No production reads/writes, real messages, Lovable agent, builds, pushes, or unrelated worktree edits. File-based asynchronous coordination only.
+
+### CHECKPOINT 2026-11-02 23:20 MYT — Spec 028 coordinator
+DID: integrated launch, analytics and p2-07 compatibility repairs; applied production migrations `20261102160000` and `20261103040000` with exact-source tracking after rollback rehearsals and Q16=0. EVIDENCE: independent source-hash/grant/legacy-function readback; launch tests 47/47, league tests 61/61 and separate-connection launch concurrency proof. NOT DONE: marketing cap/quiet-hour and metadata races, final analytics pagination, remaining p2 review, final guard, membership cutover, main push, owner Publish and Phase D. NEXT: latest `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-02.md`; do not reapply the two tracked migrations. Agent coordination is file-based and asynchronous.
