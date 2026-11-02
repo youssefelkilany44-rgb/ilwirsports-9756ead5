@@ -1,5 +1,11 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 22:38 MYT
+
+- Membership/Arena source `aa1ea4828`, `2f7a9924b`, `b430fc71f` is integrated; root combined focused tests passed 65/65. It restricts Arena to the participant/controller policy, exposes unavailable/read-error states and avoids false 0–0 scores. Nonparticipant staff remain restricted by the live policies, and authorization plus reads are not one atomic snapshot.
+- Membership getter migration `20261103030000` (SHA `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21`) passed a live-schema rollback rehearsal with own-user, denied cross-user and service-role controls. It is deliberately **not applied** until the compatible app is published. Check lock state and source again after Publish.
+- R028-23 bounded remote digital-file reads are fixed in `7feb4946e` and focused stream/authority tests passed 12/12. Final TypeScript/guard, client-boundary repair and deployed Worker verification remain open.
+
 ## Latest continuation — 2026-11-02 22:27 MYT
 
 - LIVE_DB_PROVEN: `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 after target rollback rehearsal, Q16=0 and fresh four-child FK preflight. Independent readback verified SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, the linked-data guard and anon/authenticated grants. No fixture data was changed. **Never reapply.**

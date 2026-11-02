@@ -1,4 +1,12 @@
-## 2026-11-02 22:27 MYT — Spec 028 continuation checkpoint (latest)
+## 2026-11-02 22:38 MYT — Spec 028 continuation checkpoint (latest)
+
+Membership privacy and Arena recovery source commits `aa1ea4828`, `2f7a9924b` and `b430fc71f` are integrated. Root ran five focused SQL/handler/UI/session suites on the combined candidate: 65/65 passed. The Arena checks caller-scoped participant/controller access, surfaces collection/read failures and avoids presenting an unavailable score as 0–0. Controllers can initialize an unstarted clock and receive an error if the update returns no visible row. Staff who are neither participants nor controllers remain restricted by the inspected live policies. Separate authorization/data reads are not an atomic snapshot.
+
+The owner-only getter migration `20261103030000_membership_tier_owner_boundary`, exact SHA256 `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21`, passed a live-schema rollback rehearsal with synthetic own-user, denied cross-user and service-role controls. Independent readback confirmed rollback. It is not applied: the compatible app must first be deployed to avoid breaking old non-host Arena and AI-call scorekeeper paths. After owner Publish, recheck source/roles/Q16 and apply with atomic tracking before claiming the privacy fix live.
+
+R028-23 `7feb4946e` bounds remote digital-file reads using the existing capped stream reader and handles failed streams. Three tests reproduced the old failures; then 12 focused stream/asset-authority tests passed. Worker runtime proof remains open. The client-boundary guard still has four findings under repair in isolated `codex/028-client-boundary`. Product-launch audience/cap and store analytics repairs are in progress in separate isolated branches.
+
+## 2026-11-02 22:27 MYT — Spec 028 earlier continuation checkpoint
 
 LIVE_DB_PROVEN: the repaired fixture migration `20261102142902_league_staff_fixture_rpc` and exact-source tracking committed at 22:27:39 MYT after target-schema rollback rehearsal, Q16=0, an 8-second lock timeout, and a fresh four-child cascading-FK inventory. Independent readback confirmed one tracking row, SHA256 `3727d87039f605cfb79fc7b64a6d039229a5f4edb1fc6abe73df8f3f494c49ce`, the linked-data guard and correct anon/authenticated grants. No league fixture or child record was changed. Do not reapply.
 
