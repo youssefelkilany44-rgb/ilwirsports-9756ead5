@@ -6871,3 +6871,5 @@ Candidate `305956bb0` integrates the license, payment/QR, host-cap and seat-prom
 Release blocker from independent session review: the pending seat-promotion RPC's `self_leave` changes a QR-attended participant to `left` and may promote another player, breaking the existing attended-status review gate. A worker is fixing it in `w-028-cfix-tier`. Preserve attended status and do not free/promote that seat, verify caller errors and session-core, then integrate before any production application or main merge.
 
 The combined 6 GiB TypeScript check completed with six errors; exact files and lines are in `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-02.md`. Fix those errors and rerun before the full main push guard. No main merge or Publish.
+
+The QR-attended self-leave repair is now integrated at `14b7d6088`: it refuses before changing attendance or promoting, with a recoverable error in both callers. Coordinator evidence: 53/53 focused tests and 39 disposable session-core assertions passed. The seat migration remains unapplied and independent PostgreSQL concurrency/deployed proof remains open.
