@@ -514,7 +514,13 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     const input = {
       action: "generate_fixtures" as const,
       season_id: SEASON_ID,
+      replace_played: undefined,
+      team_id: undefined,
+      fixture_id: undefined,
+      home_score: undefined,
+      away_score: undefined,
       reason: "Generate the first schedule",
+      confirm_token: undefined,
     };
     const wrapped = wrapTool(staffTeamLeagueActionTool);
     const preview = await wrapped.handler(input, makeCtx());
