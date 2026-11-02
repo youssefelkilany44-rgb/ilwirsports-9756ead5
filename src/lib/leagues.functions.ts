@@ -1132,7 +1132,9 @@ export async function runLeagueSeasonClose(
 ) {
   const { data: season } = await supabase
     .from("league_seasons")
-    .select("id, name, league_id, status, tiebreak_version, leagues!inner(name, club_id, organizer_id)")
+    .select(
+      "id, name, league_id, status, tiebreak_version, leagues!inner(name, club_id, organizer_id)",
+    )
     .eq("id", data.season_id)
     .maybeSingle();
   if (!season) throw new Error("Season not found");
