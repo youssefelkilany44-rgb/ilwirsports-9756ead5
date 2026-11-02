@@ -78,16 +78,15 @@ export class LifecycleAuditFailure extends Error {
 /**
  * All league variants insert, seed flex divisions, and audit through one SQL transaction.
  *
- * The grant is not a formality: `leagues.review_status` defaults to 'approved', so a club create that skipped
- * the pending step would be public the moment it existed. A caller that reaches here without a grant is a
- * bypass, and it fails loudly rather than writing an approved league.
+ * The grant is not a formality: the RPC writes its review status with the draft league. A caller that
+ * reaches here without a grant fails loudly instead of creating an approved league without the gate.
  */
 export async function createLeagueWithLifecycleAudit(input: GatedLifecycleLeagueCreate) {
   if (!isLeagueCreateGrant(input.grant) || input.grant.actorId !== input.actorId) {
     throw new LeagueCreateGateMissingError();
   }
   const row = await rpcCreate(
-    "create_league_with_lifecycle_audit",
+    "create_league_with_lifecycle_audit_v2",
     {
       p_name: input.name,
       p_slug: input.slug,
@@ -100,31 +99,11 @@ export async function createLeagueWithLifecycleAudit(input: GatedLifecycleLeague
       p_actor_id: input.actorId,
       p_sport_config: input.sportConfig ?? null,
       p_play_format: input.playFormat ?? null,
+      p_review_status: input.grant.reviewStatus,
     },
     "league",
   );
-  if (input.grant.reviewStatus === "pending_review") await markPendingReview(row.id);
   return row;
-}
-
-/**
- * FR-030: a club-created league is saved pending_review, not approved.
- *
- * Draft-only on purpose: this can never publish, re-approve or touch a league the caller did not just create.
- * If it does not apply, the draft is removed so the caller is never told a league was saved when it was not.
- * The residual window (create, then this update) is two statements, not one transaction; see the lane report.
- */
-async function markPendingReview(leagueId: string) {
-  const { data, error } = await supabaseAdmin
-    .from("leagues")
-    .update({ review_status: "pending_review" })
-    .eq("id", leagueId)
-    .eq("status", "draft")
-    .select("id");
-  if (error || !Array.isArray(data) || data.length === 0) {
-    await supabaseAdmin.from("leagues").delete().eq("id", leagueId).eq("status", "draft");
-    throw new Error("Could not send the league for review. Nothing was saved.");
-  }
 }
 
 /** All season variants insert registration state and audit through one SQL transaction. */

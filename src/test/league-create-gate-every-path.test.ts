@@ -38,8 +38,8 @@ const env = vi.hoisted(() => {
     leagues: [] as Array<Record<string, any>>,
     writes: [] as Array<{ table: string; op: string; values?: any }>,
     rpcCalls: [] as Array<{ name: string; args: any }>,
-    /** Simulates the draft-only pending write failing. */
-    pendingFails: false,
+    /** Simulates the atomic create RPC failing before commit. */
+    rpcFails: false,
     seq: 0,
     /** The MCP staff guard result, toggled per test. */
     mcpStaff: true,
@@ -54,7 +54,7 @@ const env = vi.hoisted(() => {
     h.leagues = [];
     h.writes = [];
     h.rpcCalls = [];
-    h.pendingFails = false;
+    h.rpcFails = false;
     h.seq = 0;
     h.mcpStaff = true;
     h.mcpTokens.clear();
@@ -139,7 +139,6 @@ const env = vi.hoisted(() => {
       }
       if (table === "leagues" && op === "update") {
         if (values?.review_status === "pending_review") {
-          if (h.pendingFails) return { data: null, error: { message: "pending write failed" } };
           const rows = matched();
           for (const row of rows) row.review_status = "pending_review";
           return { data: rows.map((row) => ({ id: row.id })), error: null };
@@ -168,14 +167,15 @@ const env = vi.hoisted(() => {
           error: null,
         };
       }
-      if (name === "create_league_with_lifecycle_audit") {
+      if (name === "create_league_with_lifecycle_audit_v2") {
+        if (h.rpcFails) return { data: null, error: { message: "create failed" } };
         h.seq += 1;
         const row = {
           id: `league-${h.seq}`,
           name: args.p_name,
           slug: args.p_slug,
           status: "draft",
-          review_status: "approved",
+          review_status: args.p_review_status,
         };
         h.leagues.push(row);
         return { data: { ok: true, league: row }, error: null };
@@ -211,7 +211,7 @@ const callerClient = env.callerClient;
 beforeEach(env.reset);
 
 const createRpcCalls = () =>
-  h.rpcCalls.filter((call) => call.name === "create_league_with_lifecycle_audit");
+  h.rpcCalls.filter((call) => call.name === "create_league_with_lifecycle_audit_v2");
 
 vi.mock("@tanstack/react-start", () => {
   const chain = (): any => {
@@ -370,6 +370,13 @@ describe("FR-029 · switch OFF: a club cannot create a league on ANY path", () =
 });
 
 describe("FR-030 · switch ON: a club-created league is saved pending_review", () => {
+  it("sends the required pending status in the atomic create instead of a later update", async () => {
+    h.flag = { enabled: true };
+    await call(createLeague, teamInput, CLUB);
+    expect(createRpcCalls()[0]?.args.p_review_status).toBe("pending_review");
+    expect(h.writes.some((w) => w.table === "leagues" && w.values?.review_status === "pending_review")).toBe(false);
+  });
+
   it("createLeague saves the league pending_review", async () => {
     h.flag = { enabled: true };
     const row = await call(createLeague, teamInput, CLUB);
@@ -378,7 +385,7 @@ describe("FR-030 · switch ON: a club-created league is saved pending_review", (
     expect(h.leagues[0].review_status).toBe("pending_review");
     expect(
       h.writes.some((w) => w.table === "leagues" && w.values?.review_status === "pending_review"),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("createFlexLeague saves the league pending_review", async () => {
@@ -487,12 +494,12 @@ describe("the shared seam cannot be skipped", () => {
     expect(createRpcCalls()).toHaveLength(0);
   });
 
-  it("when the pending step fails the draft is discarded and nothing is reported saved", async () => {
+  it("when the atomic create fails no league is saved and no later write runs", async () => {
     h.flag = { enabled: true };
-    h.pendingFails = true;
-    await expect(call(createLeague, teamInput, CLUB)).rejects.toThrow(/Nothing was saved/);
+    h.rpcFails = true;
+    await expect(call(createLeague, teamInput, CLUB)).rejects.toThrow(/Could not create the competition/);
     expect(h.leagues).toHaveLength(0);
-    expect(h.writes.some((w) => w.table === "leagues" && w.op === "delete")).toBe(true);
+    expect(h.writes.some((w) => w.table === "leagues")).toBe(false);
   });
 
   it("every module that calls the create engine also goes through the gate (source sweep)", () => {

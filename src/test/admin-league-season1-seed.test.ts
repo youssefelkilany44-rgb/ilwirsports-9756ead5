@@ -17,7 +17,6 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const SEED_FN = "src/lib/admin-leagues.functions.ts";
 const ADMIN_LIST = "src/routes/admin.leagues.index.tsx";
 const SEASONS_MIGRATION = "supabase/migrations/20260617211958_eb330809-d3ed-41fe-87b9-cdebddbacb66.sql";
-const LIFECYCLE_MIGRATION = "supabase/migrations/20261026090100_league_lifecycle_guarded_delete.sql";
 
 const EXPECTED_LEAGUES = [
   { name: "KL Tennis Singles Flex League", sport: "tennis", format: "flex_singles", city: "Kuala Lumpur" },
@@ -135,9 +134,9 @@ describe("SEED-3 · idempotency + admin gating", () => {
       expect(seedDivs).toContain(`code: "${code}", name: "${name}", min_rating: ${min}, max_rating: ${max}, sort: ${sort}`);
     }
     const sharedCreate = read("src/lib/leagues/lifecycle-create.server.ts");
-    expect(sharedCreate).toContain('rpcCreate("create_league_with_lifecycle_audit"');
-    const migration = read(LIFECYCLE_MIGRATION);
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.create_league_with_lifecycle_audit");
+    expect(sharedCreate).toMatch(/rpcCreate\(\s*"create_league_with_lifecycle_audit_v2"/);
+    const migration = read("supabase/migrations/20261103040000_league_create_review_status_compat.sql");
+    expect(migration).toContain("CREATE FUNCTION public.create_league_with_lifecycle_audit_v2");
     const flexInsertStart = migration.indexOf("IF p_format IN ('flex_singles', 'flex_doubles') THEN");
     const flexInsertEnd = migration.indexOf("END IF;", flexInsertStart);
     expect(flexInsertStart).toBeGreaterThan(-1);

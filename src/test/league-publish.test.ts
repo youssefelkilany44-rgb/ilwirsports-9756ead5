@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const leagues = read("src/lib/leagues.functions.ts");
 const createEngine = read("src/lib/leagues/lifecycle-create.server.ts");
-const createRpc = read("supabase/migrations/20261026090100_league_lifecycle_guarded_delete.sql");
+const createRpc = read("supabase/migrations/20261103040000_league_create_review_status_compat.sql");
 const console_ = read("src/routes/leagues.$leagueId.console.tsx");
 
 /** The body of one exported server fn, from its name to the next banner. */
@@ -62,7 +62,7 @@ describe("createLeague", () => {
   // for are still asserted — against the layer that now owns them.
   it("still creates a draft", () => {
     expect(createBody).toContain("createLeagueWithLifecycleAudit(");
-    expect(createEngine).toContain('"create_league_with_lifecycle_audit"');
+    expect(createEngine).toContain('"create_league_with_lifecycle_audit_v2"');
     expect(createRpc).toContain("'draft'::public.league_status");
   });
 

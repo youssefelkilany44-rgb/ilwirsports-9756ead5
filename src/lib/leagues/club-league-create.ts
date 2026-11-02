@@ -4,9 +4,8 @@
  * Pure on purpose. Every database touch arrives through ClubCreateDeps, so the gate is tested without a database,
  * and club-league-create.functions.ts wires the real clients.
  *
- * Why the explicit pending step: the create RPC leaves leagues.review_status at its column default, which is
- * 'approved' (migration 20260620224824). A club league that skipped this step would be approved the moment it was
- * created. Staff approve a submitted league in admin.competitions-queue (decideCompetitionReview).
+ * Club grants carry pending_review to the shared create RPC so the initial insert cannot use the approved
+ * column default. Staff approve submitted leagues in admin.competitions-queue (decideCompetitionReview).
  */
 
 export const CLUB_CREATE_FLAG_KEY = "clubs_may_create_leagues";
@@ -113,7 +112,7 @@ export interface ClubCreateDeps {
   mayOrganize(): Promise<void>;
   /** The shared create gate: refuses a non-staff caller while the switch is OFF, else returns the grant. */
   authorize(): Promise<LeagueCreateGrant>;
-  /** The shared create engine. Applies pending_review for a club grant; discards the draft if that fails. */
+  /** The shared create engine writes the grant's review status atomically with the league. */
   createLeague(
     input: ClubLeagueInput,
     grant: LeagueCreateGrant,

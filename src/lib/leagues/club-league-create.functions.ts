@@ -2,8 +2,7 @@
  * Spec 024 US7 (T048, FR-029, FR-030): the server functions behind /leagues/new.
  *
  * The gate itself lives in club-league-create.ts. This file wires it to the real clients: the caller's session
- * for role checks, and the service role for the feature flag and the pending step. The pending step uses a
- * draft-only update, so it can never publish or re-approve anything.
+ * for role checks, and the service role for the feature flag and atomic league creation.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
