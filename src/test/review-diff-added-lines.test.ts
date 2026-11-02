@@ -181,8 +181,10 @@ describe("review-diff added-line batching", () => {
     ]);
     writeRepoFile("src/lib/ssr-error-sanitizer.ts", ["if (response.status < 500) {"]);
     writeRepoFile("src/positive.ts", ["export const candidate = true;"]);
+    const legacyImport = ["import legacy", "from", '"release-scan-preexisting-missing-package";'].join(" ");
+    const missingImport = ["import missing", "from", '"release-scan-positive-missing-package";'].join(" ");
     writeRepoFile("src/negative.ts", [
-      'import legacy from "release-scan-preexisting-missing-package";',
+      legacyImport,
       "export const legacyImportIsBaseline = Boolean(legacy);",
     ]);
     git(["add", "--all"]);
@@ -190,11 +192,11 @@ describe("review-diff added-line batching", () => {
     const base = git(["rev-parse", "HEAD"]).trim();
 
     writeRepoFile("src/positive.ts", [
-      'import missing from "release-scan-positive-missing-package";',
+      missingImport,
       "export const candidate = Boolean(missing);",
     ]);
     writeRepoFile("src/negative.ts", [
-      'import legacy from "release-scan-preexisting-missing-package";',
+      legacyImport,
       "export const legacyImportIsBaseline = Boolean(legacy);",
       "// Existing import remains unchanged and is not re-reported.",
     ]);
