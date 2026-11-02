@@ -1,5 +1,9 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:44 MYT
+
+R028-23 reopened: the initial bounded reader enforces the 200 MiB ceiling but buffers the allowed body and allocates a second copy. Cloudflare's current official limit is 128 MB per Worker isolate, so valid large files can still exhaust memory. The existing signed-upload path also downloads the entire object to inspect 512 header bytes. A separate worker is implementing bounded streaming and safe header reads; no deployed Worker proof is claimed. Source: https://developers.cloudflare.com/workers/platform/limits/.
+
 ## Latest continuation — 2026-11-02 22:43 MYT
 
 Independent PostgreSQL 17 product-rail proof used the exact applied `20261101102500` SHA256 `841cc96afa66eb9ca41cfe03860df4aeebaa3864019def9ed31861d4786bee21` and the real product-audit trigger. Parent-first and variant-first overlapping writes prevented a paid variant from ending with all rails disabled, while the successful rail mutation retained one audit and rejected changes retained none. Local transcript: `qa-tools/pg17/runs/028-product-rails-concurrency.txt`. No live product was changed.
