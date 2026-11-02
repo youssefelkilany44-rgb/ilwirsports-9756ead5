@@ -370,7 +370,12 @@ describe.sequential("host seat and safe waitlist transition", () => {
 
     await expect(transitionParticipant(player, "self_rsvp_out", player)).rejects.toThrow(/PARTICIPANT_MODERATED/i);
     expect((await rows()).find((r) => r.user_id === player)?.status).toBe("joined");
-    expect((await db.query("SELECT rsvp_status FROM public.session_participants WHERE session_id=$1 AND user_id=$2", [session, player])).rows[0].rsvp_status).toBeNull();
+    expect(
+      (await db.query<{ rsvp_status: string | null }>(
+        "SELECT rsvp_status FROM public.session_participants WHERE session_id=$1 AND user_id=$2",
+        [session, player],
+      )).rows[0].rsvp_status,
+    ).toBeNull();
   });
 
   it("requires a null actor for the service-initiated RSVP release", async () => {
