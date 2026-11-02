@@ -12,6 +12,10 @@ import { rosterRule } from "@/lib/roster-rules";
 const migrationPath =
   process.env.P203_SQL ?? "supabase/migrations/20261102142902_league_staff_fixture_rpc.sql";
 const migration = readFileSync(resolve(process.cwd(), migrationPath), "utf8");
+const currentMigration = readFileSync(
+  "supabase/migrations/20261102142902_league_staff_fixture_rpc.sql",
+  "utf8",
+);
 const foundation = readFileSync(
   "supabase/migrations/20261026140000_league_phase_a_foundation.sql",
   "utf8",
@@ -46,6 +50,7 @@ const [
 const [league, otherLeague, season, otherSeason, home, away, foreignTeam, pendingTeam] = [
   10, 11, 20, 21, 30, 31, 32, 33,
 ].map(id);
+const emptyLeague = id(14);
 const oldFixture = id(40);
 const unauthorizedActors = [
   ["stranger", stranger],
@@ -64,13 +69,19 @@ const schema = `
     SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
   $$;
   CREATE TYPE public.app_role AS ENUM ('admin', 'super_admin', 'tournament_manager');
+  CREATE TYPE public.league_status AS ENUM ('draft', 'open', 'active', 'completed', 'archived');
   CREATE TYPE public.league_season_status AS ENUM ('draft', 'open', 'active', 'completed', 'archived');
   CREATE TYPE public.league_fixture_status AS ENUM ('scheduled', 'played', 'postponed', 'void');
   CREATE TABLE public.user_roles (user_id uuid NOT NULL, role public.app_role NOT NULL);
-  CREATE TABLE public.leagues (id uuid PRIMARY KEY, organizer_id uuid NOT NULL, sport text);
+  CREATE TABLE public.leagues (
+    id uuid PRIMARY KEY, name text NOT NULL, organizer_id uuid NOT NULL, sport text,
+    status public.league_status NOT NULL DEFAULT 'draft', review_status text NOT NULL DEFAULT 'approved',
+    is_hidden boolean NOT NULL DEFAULT false
+  );
   CREATE TABLE public.league_seasons (
-    id uuid PRIMARY KEY, league_id uuid NOT NULL REFERENCES public.leagues(id),
-    status public.league_season_status NOT NULL DEFAULT 'open'
+    id uuid PRIMARY KEY, league_id uuid NOT NULL REFERENCES public.leagues(id), name text NOT NULL,
+    status public.league_season_status NOT NULL DEFAULT 'open', is_hidden boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE TABLE public.league_teams (
     id uuid PRIMARY KEY, season_id uuid NOT NULL REFERENCES public.league_seasons(id),
@@ -97,8 +108,20 @@ const schema = `
   ALTER TABLE public.league_teams ENABLE ROW LEVEL SECURITY;
   CREATE POLICY captain_reads_own ON public.league_teams FOR SELECT TO authenticated
     USING (captain_user_id = auth.uid());
+  ALTER TABLE public.leagues ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY leagues_public_read ON public.leagues FOR SELECT TO authenticated
+    USING (review_status = 'approved' AND status NOT IN ('draft', 'archived') AND is_hidden = false);
+  ALTER TABLE public.league_seasons ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY seasons_public_read ON public.league_seasons FOR SELECT TO authenticated
+    USING (
+      status NOT IN ('draft', 'archived') AND is_hidden = false AND EXISTS (
+        SELECT 1 FROM public.leagues l WHERE l.id = league_id
+          AND l.review_status = 'approved' AND l.status NOT IN ('draft', 'archived') AND l.is_hidden = false
+      )
+    );
   GRANT USAGE ON SCHEMA auth, public TO authenticated;
   GRANT SELECT ON public.league_teams TO authenticated;
+  GRANT SELECT ON public.leagues, public.league_seasons TO authenticated;
 `;
 
 let db: PGlite;
@@ -152,7 +175,11 @@ beforeAll(async () => {
   await db.exec(schema);
   await db.exec(functionDefinition(roleSecurity, "has_role"));
   await db.exec(functionDefinition(foundation, "is_league_staff"));
+  await db.exec(functionDefinition(currentMigration, "league_staff_fixture_seasons"));
   if (process.env.P203_SQL) {
+    await db.exec(
+      "REVOKE ALL ON FUNCTION public.league_staff_fixture_seasons(uuid) FROM PUBLIC, anon, authenticated; GRANT EXECUTE ON FUNCTION public.league_staff_fixture_seasons(uuid) TO authenticated;",
+    );
     await db.exec(functionDefinition(migration, "league_staff_write_fixtures"));
     await db.exec(
       "REVOKE ALL ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) TO authenticated;",
@@ -160,17 +187,23 @@ beforeAll(async () => {
   } else {
     await db.exec(migration);
   }
-  await db.query("INSERT INTO public.leagues VALUES ($1,$3,'padel'),($2,$3,'padel')", [
-    league,
-    otherLeague,
-    organizer,
-  ]);
-  await db.query("INSERT INTO public.league_seasons (id, league_id) VALUES ($1,$3),($2,$4)", [
-    season,
-    otherSeason,
-    league,
-    otherLeague,
-  ]);
+  await db.query(
+    "INSERT INTO public.leagues (id,name,organizer_id,sport,status,review_status,is_hidden) VALUES ($1,'Fixture League',$3,'padel','open','approved',false),($2,'Other League',$3,'padel','open','approved',false)",
+    [
+      league,
+      otherLeague,
+      organizer,
+    ],
+  );
+  await db.query(
+    "INSERT INTO public.league_seasons (id,league_id,name,status) VALUES ($1,$3,'Season 1','open'),($2,$4,'Season 2','open')",
+    [
+      season,
+      otherSeason,
+      league,
+      otherLeague,
+    ],
+  );
   await db.query(
     `INSERT INTO public.league_teams (id,season_id,captain_user_id,status) VALUES
     ($1,$5,$7,'confirmed'),($2,$5,$7,'confirmed'),($3,$6,$7,'confirmed'),($4,$5,$7,'pending_payment')`,
@@ -195,7 +228,8 @@ beforeEach(async () => {
   await db.exec(
     "RESET ROLE; DELETE FROM public.admin_audit_log; DELETE FROM public.league_fixtures; DELETE FROM public.league_team_players; DELETE FROM public.league_standings;",
   );
-  await db.query("UPDATE public.league_seasons SET status='open' WHERE id=$1", [season]);
+  await db.query("UPDATE public.leagues SET status='open', is_hidden=false WHERE id=$1", [league]);
+  await db.query("UPDATE public.league_seasons SET status='open', is_hidden=false WHERE id=$1", [season]);
   await db.query("UPDATE public.leagues SET sport='padel' WHERE id=$1", [league]);
   await db.query("INSERT INTO public.league_team_players (team_id) VALUES ($1),($1),($2),($2)", [
     home,
@@ -216,6 +250,120 @@ afterAll(async () => {
 });
 
 describe("fixture-stage writes under the caller's identity", () => {
+  it("lets a fixtures grantee list only minimal fields for a draft season in a hidden league", async () => {
+    await db.query("UPDATE public.leagues SET status='draft', is_hidden=true WHERE id=$1", [league]);
+    await db.query("UPDATE public.league_seasons SET status='draft', is_hidden=true WHERE id=$1", [season]);
+
+    const directRead = await asUser(fixturesStaff, () =>
+      db.query("SELECT id FROM public.league_seasons WHERE league_id=$1", [league]),
+    );
+    expect(directRead.rows).toEqual([]);
+
+    const expected = await db.query<{ seasons: unknown }>(
+      "SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'status',s.status,'created_at',s.created_at) ORDER BY s.created_at,s.id),'[]'::jsonb) AS seasons FROM public.league_seasons s WHERE s.league_id=$1",
+      [league],
+    );
+    const result = await asUser(fixturesStaff, () =>
+      db.query<{ seasons: unknown }>(
+        "SELECT public.league_staff_fixture_seasons($1) AS seasons",
+        [league],
+      ),
+    );
+    expect(result.rows[0].seasons).toEqual(expected.rows[0].seasons);
+    expect(result.rows[0].seasons).toEqual([
+      expect.objectContaining({ id: season, name: "Season 1", status: "draft" }),
+    ]);
+    expect(Object.keys((result.rows[0].seasons as Array<Record<string, unknown>>)[0]).sort()).toEqual([
+      "created_at",
+      "id",
+      "name",
+      "status",
+    ]);
+  });
+
+  it.each([
+    ["organizer", organizer],
+    ["fixtures-stage grantee", fixturesStaff],
+    ["ILWIR admin", admin],
+    ["ILWIR super admin", superAdmin],
+  ])("allows %s to list league seasons", async (_label, user) => {
+    const result = await asUser(user, () =>
+      db.query<{ seasons: Array<{ id: string }> }>(
+        "SELECT public.league_staff_fixture_seasons($1) AS seasons",
+        [league],
+      ),
+    );
+    expect(result.rows[0].seasons.map((entry) => entry.id)).toEqual([season]);
+  });
+
+  it("returns an empty array for an authorized league with no seasons", async () => {
+    await db.query(
+      "INSERT INTO public.leagues (id,name,organizer_id,sport,status,review_status,is_hidden) VALUES ($1,'Empty League',$2,'padel','draft','approved',true)",
+      [emptyLeague, organizer],
+    );
+    await db.query(
+      "INSERT INTO public.league_staff_grants (league_id,user_id,stages) VALUES ($1,$2,ARRAY['fixtures'])",
+      [emptyLeague, fixturesStaff],
+    );
+    const result = await asUser(fixturesStaff, () =>
+      db.query<{ seasons: unknown }>(
+        "SELECT public.league_staff_fixture_seasons($1) AS seasons",
+        [emptyLeague],
+      ),
+    );
+    expect(result.rows[0].seasons).toEqual([]);
+  });
+
+  it("does not let a fixtures grantee read a different league's seasons", async () => {
+    await expect(
+      asUser(fixturesStaff, () =>
+        db.query("SELECT public.league_staff_fixture_seasons($1)", [otherLeague]),
+      ),
+    ).rejects.toThrow("You do not hold the fixtures stage for this league");
+  });
+
+  it.each(unauthorizedActors)("denies %s access to another league's fixture seasons", async (_label, user) => {
+    await expect(
+      asUser(user, () =>
+        db.query("SELECT public.league_staff_fixture_seasons($1)", [league]),
+      ),
+    ).rejects.toThrow("You do not hold the fixtures stage for this league");
+  });
+
+  it("does not reveal whether an inaccessible or missing league has seasons", async () => {
+    await expect(
+      asUser(fixturesStaff, () =>
+        db.query("SELECT public.league_staff_fixture_seasons($1)", [id(999)]),
+      ),
+    ).rejects.toThrow("You do not hold the fixtures stage for this league");
+  });
+
+  it("requires a signed-in caller and keeps the seasons projection unavailable to anon", async () => {
+    await db.query("SELECT set_config('request.jwt.claim.sub', '', false)");
+    await db.exec("SET ROLE authenticated");
+    try {
+      await expect(
+        db.query("SELECT public.league_staff_fixture_seasons($1)", [league]),
+      ).rejects.toThrow("Sign in to view fixture seasons");
+    } finally {
+      await db.exec("RESET ROLE");
+    }
+    const grants = await db.query<{
+      anon_allowed: boolean;
+      authenticated_allowed: boolean;
+      security_definer: boolean;
+      search_path: string[];
+    }>(
+      "SELECT has_function_privilege('anon','public.league_staff_fixture_seasons(uuid)','EXECUTE') AS anon_allowed, has_function_privilege('authenticated','public.league_staff_fixture_seasons(uuid)','EXECUTE') AS authenticated_allowed, p.prosecdef AS security_definer, p.proconfig AS search_path FROM pg_proc p WHERE p.oid='public.league_staff_fixture_seasons(uuid)'::regprocedure",
+    );
+    expect(grants.rows[0]).toMatchObject({
+      anon_allowed: false,
+      authenticated_allowed: true,
+      security_definer: true,
+    });
+    expect(grants.rows[0].search_path).toContain("search_path=pg_catalog, public");
+  });
+
   it.each([
     ["organizer", organizer],
     ["fixtures-stage grantee", fixturesStaff],

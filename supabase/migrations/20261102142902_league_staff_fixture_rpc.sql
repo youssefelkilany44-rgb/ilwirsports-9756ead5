@@ -8,6 +8,48 @@
 
 SET lock_timeout = '8s';
 
+-- Stage holders may need to select the league's seasons even when public RLS
+-- hides a draft or hidden league. Return only the fields needed by the fixture
+-- panel, after checking the caller's grant for the requested league.
+CREATE OR REPLACE FUNCTION public.league_staff_fixture_seasons(p_league_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor uuid := (SELECT auth.uid());
+  v_authorized boolean;
+  v_seasons jsonb;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Sign in to view fixture seasons' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT (l.organizer_id = v_actor
+    OR public.has_role(v_actor, 'admin'::public.app_role)
+    OR public.is_league_staff(l.id, 'fixtures'))
+    INTO v_authorized
+    FROM public.leagues l
+   WHERE l.id = p_league_id;
+  IF NOT FOUND OR NOT coalesce(v_authorized, false) THEN
+    RAISE EXCEPTION 'You do not hold the fixtures stage for this league' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', s.id,
+      'name', s.name,
+      'status', s.status,
+      'created_at', s.created_at
+    ) ORDER BY s.created_at, s.id), '[]'::jsonb)
+    INTO v_seasons
+    FROM public.league_seasons s
+   WHERE s.league_id = p_league_id;
+  RETURN v_seasons;
+END
+$$;
+
 -- The fixture panel needs team identifiers and roster sizes, not financial or
 -- captain data. Check the league and stage inside the projection itself.
 CREATE OR REPLACE FUNCTION public.league_staff_fixture_inputs(p_season_id uuid)
@@ -222,7 +264,9 @@ BEGIN
 END
 $$;
 
+REVOKE ALL ON FUNCTION public.league_staff_fixture_seasons(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.league_staff_fixture_inputs(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.league_staff_fixture_seasons(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.league_staff_fixture_inputs(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean, text) TO authenticated;
