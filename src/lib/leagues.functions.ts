@@ -636,6 +636,7 @@ export const generateFixtures = createServerFn({ method: "POST" })
         // Regenerating deletes the whole schedule. Once results exist that is
         // destroying the season, so it takes a second, deliberate answer.
         replace_played: z.boolean().default(false),
+        expected_fixture_version: z.string().regex(/^[0-9a-f]{32}$/),
       })
       .parse(d),
   )
@@ -648,7 +649,7 @@ export const generateFixtures = createServerFn({ method: "POST" })
         params: Record<string, unknown>,
       ) => PromiseLike<{
         data: unknown;
-        error: { message: string } | null;
+        error: { code?: string; message: string } | null;
       }>;
     };
     const { data: rawInputs, error: inputError } = await db.rpc("league_staff_fixture_inputs", {
@@ -659,12 +660,16 @@ export const generateFixtures = createServerFn({ method: "POST" })
       .object({
         sport: z.string().nullable(),
         played_count: z.number().int().nonnegative(),
+        fixture_version: z.string().regex(/^[0-9a-f]{32}$/),
         teams: z.array(
           z.object({ id: z.string().uuid(), roster_count: z.number().int().nonnegative() }),
         ),
       })
       .safeParse(rawInputs);
     if (!inputs.success) throw new Error("Could not read fixture inputs. Refresh and try again.");
+    if (inputs.data.fixture_version !== data.expected_fixture_version) {
+      throw new Error("Schedule changed. Refresh and confirm again");
+    }
     const played = inputs.data.played_count;
     if (played > 0 && !data.replace_played) {
       throw new Error(
@@ -733,7 +738,14 @@ export const generateFixtures = createServerFn({ method: "POST" })
       p_season_id: data.season_id,
       p_fixtures: rows,
       p_replace_played: data.replace_played,
+      p_expected_fixture_version: data.expected_fixture_version,
     });
+    if (error?.code === "40001") {
+      throw new Error("Schedule changed. Refresh and confirm again");
+    }
+    if (error && !error.code) {
+      throw new Error("Could not confirm whether the schedule was saved. Refresh before retrying.");
+    }
     if (error) throw new Error(error.message);
     const written = z
       .object({

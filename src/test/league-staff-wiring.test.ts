@@ -141,6 +141,7 @@ const LEAGUE = "1e000000-0000-4000-8000-000000000001";
 const OTHER_LEAGUE = "1e000000-0000-4000-8000-000000000002";
 const TEAM = "7e000000-0000-4000-8000-000000000001";
 const FIXTURE = "f1000000-0000-4000-8000-000000000001";
+const FIXTURE_VERSION = "a".repeat(32);
 const ORGANIZER = "00000000-0000-4000-8000-0000000000a1";
 const STAFF = "00000000-0000-4000-8000-0000000000b1";
 const STRANGER = "00000000-0000-4000-8000-0000000000e1";
@@ -244,6 +245,7 @@ function callerFor(who: string) {
             played_count: (world.tables.league_fixtures ?? []).filter(
               (f) => f.status === "played",
             ).length,
+            fixture_version: FIXTURE_VERSION,
             teams: (world.tables.league_teams ?? [])
               .filter((t) => t.season_id === SEASON && t.status === "confirmed")
               .map((t) => ({
@@ -341,7 +343,11 @@ describe("generateFixtures — stage fixtures", () => {
     ];
     await expect(
       generateFixtures({
-        data: { season_id: SEASON, replace_played: false },
+        data: {
+          season_id: SEASON,
+          replace_played: false,
+          expected_fixture_version: FIXTURE_VERSION,
+        },
         context: ctxFor(STAFF),
       } as any),
     ).rejects.toThrow("Need at least 2 confirmed teams");
@@ -352,17 +358,51 @@ describe("generateFixtures — stage fixtures", () => {
     world.grants[STAFF] = { [LEAGUE]: ["results"] };
     await expect(
       generateFixtures({
-        data: { season_id: SEASON, replace_played: false },
+        data: {
+          season_id: SEASON,
+          replace_played: false,
+          expected_fixture_version: FIXTURE_VERSION,
+        },
         context: ctxFor(STAFF),
       } as any),
     ).rejects.toThrow("Forbidden");
     expect(kit.writes).toEqual([]);
   });
 
+  it("requires the caller's fixture snapshot to match before preparing a replacement", async () => {
+    const secondTeam = "7e000000-0000-4000-8000-000000000002";
+    world.grants[STAFF] = { [LEAGUE]: ["fixtures"] };
+    world.tables.league_teams = [
+      { id: TEAM, season_id: SEASON, status: "confirmed" },
+      { id: secondTeam, season_id: SEASON, status: "confirmed" },
+    ];
+    world.tables.league_team_players = [
+      { team_id: TEAM }, { team_id: TEAM }, { team_id: secondTeam }, { team_id: secondTeam },
+    ];
+
+    await expect(
+      generateFixtures({
+        data: {
+          season_id: SEASON,
+          replace_played: false,
+          expected_fixture_version: "b".repeat(32),
+        },
+        context: ctxFor(STAFF),
+      } as any),
+    ).rejects.toThrow("Schedule changed. Refresh and confirm again");
+    expect(reads).toContain("rpc:league_staff_fixture_inputs");
+    expect(reads).not.toContain("rpc:league_staff_write_fixtures");
+    expect(writesTo("league_fixtures")).toHaveLength(0);
+  });
+
   it("refuses a stranger before the schedule is read or deleted", async () => {
     await expect(
       generateFixtures({
-        data: { season_id: SEASON, replace_played: false },
+        data: {
+          season_id: SEASON,
+          replace_played: false,
+          expected_fixture_version: FIXTURE_VERSION,
+        },
         context: ctxFor(STRANGER),
       } as any),
     ).rejects.toThrow("Forbidden");
@@ -381,7 +421,12 @@ describe("generateFixtures — stage fixtures", () => {
       { team_id: TEAM }, { team_id: TEAM }, { team_id: secondTeam }, { team_id: secondTeam },
     ];
     await expect(generateFixtures({
-      data: { season_id: SEASON, replace_played: false }, context: ctxFor(STAFF),
+      data: {
+        season_id: SEASON,
+        replace_played: false,
+        expected_fixture_version: FIXTURE_VERSION,
+      },
+      context: ctxFor(STAFF),
     } as any)).resolves.toEqual({ count: 2, replacedResults: 0 });
     expect(reads).toContain("rpc:league_staff_fixture_inputs");
     expect(reads).toContain("rpc:league_staff_write_fixtures");

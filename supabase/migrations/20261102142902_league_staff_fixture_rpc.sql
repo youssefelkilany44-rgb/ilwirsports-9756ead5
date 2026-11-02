@@ -24,6 +24,7 @@ DECLARE
   v_sport text;
   v_teams jsonb;
   v_played integer;
+  v_fixture_version text;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'Sign in to build a schedule' USING ERRCODE = '42501';
@@ -49,14 +50,28 @@ BEGIN
    WHERE t.season_id = p_season_id AND t.status = 'confirmed';
   SELECT count(*)::integer INTO v_played FROM public.league_fixtures
    WHERE season_id = p_season_id AND status = 'played';
-  RETURN jsonb_build_object('sport', v_sport, 'teams', v_teams, 'played_count', v_played);
+  SELECT md5(coalesce(jsonb_agg(to_jsonb(f) ORDER BY f.id)::text, '[]'))
+    INTO v_fixture_version
+    FROM public.league_fixtures f
+   WHERE f.season_id = p_season_id;
+  RETURN jsonb_build_object(
+    'sport', v_sport,
+    'teams', v_teams,
+    'played_count', v_played,
+    'fixture_version', v_fixture_version
+  );
 END
 $$;
+
+-- Replace the unsafe three-argument RPC if it exists. Do not use CASCADE: any
+-- unexpected SQL dependency must stop the migration for review.
+DROP FUNCTION IF EXISTS public.league_staff_write_fixtures(uuid, jsonb, boolean);
 
 CREATE OR REPLACE FUNCTION public.league_staff_write_fixtures(
   p_season_id uuid,
   p_fixtures jsonb,
-  p_replace_played boolean DEFAULT false
+  p_replace_played boolean,
+  p_expected_fixture_version text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -76,12 +91,14 @@ DECLARE
   v_elem jsonb;
   v_home uuid;
   v_away uuid;
+  v_season_status public.league_season_status;
+  v_fixture_version text;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'Sign in to build a schedule' USING ERRCODE = '42501';
   END IF;
-  SELECT s.league_id, l.organizer_id, lower(coalesce(l.sport, ''))
-    INTO v_league, v_organizer, v_sport
+  SELECT s.league_id, s.status, l.organizer_id, lower(coalesce(l.sport, ''))
+    INTO v_league, v_season_status, v_organizer, v_sport
     FROM public.league_seasons s JOIN public.leagues l ON l.id = s.league_id
    WHERE s.id = p_season_id FOR UPDATE OF s;
   IF v_league IS NULL THEN
@@ -91,6 +108,15 @@ BEGIN
     OR public.has_role(v_actor, 'admin'::public.app_role)
     OR public.is_league_staff(v_league, 'fixtures')), false) THEN
     RAISE EXCEPTION 'You do not hold the fixtures stage for this league' USING ERRCODE = '42501';
+  END IF;
+  IF v_season_status IN (
+    'completed'::public.league_season_status,
+    'archived'::public.league_season_status
+  ) THEN
+    RAISE EXCEPTION 'Fixtures cannot be regenerated for a completed or archived season' USING ERRCODE = '55000';
+  END IF;
+  IF p_expected_fixture_version IS NULL OR p_expected_fixture_version !~ '^[0-9a-f]{32}$' THEN
+    RAISE EXCEPTION 'A current fixture snapshot is required' USING ERRCODE = '22023';
   END IF;
   IF p_fixtures IS NULL OR jsonb_typeof(p_fixtures) <> 'array' OR jsonb_array_length(p_fixtures) = 0 THEN
     RAISE EXCEPTION 'The schedule must be a non-empty list of fixtures' USING ERRCODE = '22023';
@@ -102,6 +128,13 @@ BEGIN
   PERFORM p.id FROM public.league_team_players p JOIN public.league_teams t ON t.id = p.team_id
    WHERE t.season_id = p_season_id ORDER BY p.id FOR UPDATE OF p;
   PERFORM f.id FROM public.league_fixtures f WHERE f.season_id = p_season_id ORDER BY f.id FOR UPDATE;
+  SELECT md5(coalesce(jsonb_agg(to_jsonb(f) ORDER BY f.id)::text, '[]'))
+    INTO v_fixture_version
+    FROM public.league_fixtures f
+   WHERE f.season_id = p_season_id;
+  IF v_fixture_version IS DISTINCT FROM p_expected_fixture_version THEN
+    RAISE EXCEPTION 'Schedule changed. Refresh and confirm again' USING ERRCODE = '40001';
+  END IF;
   SELECT count(*)::integer INTO v_team_count FROM public.league_teams
    WHERE season_id = p_season_id AND status = 'confirmed';
   IF v_team_count < 2 OR jsonb_array_length(p_fixtures) <> v_team_count * (v_team_count - 1) THEN
@@ -190,6 +223,6 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION public.league_staff_fixture_inputs(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.league_staff_fixture_inputs(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.league_staff_write_fixtures(uuid, jsonb, boolean, text) TO authenticated;
