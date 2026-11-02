@@ -640,28 +640,32 @@ export const generateFixtures = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { leagueId, organizerId } = await organizerOfSeason(supabase, data.season_id);
-    if (organizerId !== userId && !(await holdsLeagueStage(supabase, leagueId, "fixtures"))) {
-      throw new Error("Forbidden");
-    }
-    if (!leagueId) throw new Error("League not found");
-
-    const { data: league } = await supabase
-      .from("leagues")
-      .select("sport")
-      .eq("id", leagueId)
-      .maybeSingle();
-
-    // The delete below is unscoped, and recompute_league_standings counts only
-    // fixtures with status='played' — so wiping the schedule silently zeroes
-    // the table. One tap, no undo, every recorded score gone. Count first.
-    const { count: playedCount } = await supabase
-      .from("league_fixtures")
-      .select("id", { count: "exact", head: true })
-      .eq("season_id", data.season_id)
-      .eq("status", "played");
-    const played = playedCount ?? 0;
+    // This projection is stage-scoped and contains no registration finances or captain details.
+    // The SQL write repeats authorization and checks because the inputs can change before the write.
+    const db = context.supabase as unknown as {
+      rpc: (
+        name: string,
+        params: Record<string, unknown>,
+      ) => PromiseLike<{
+        data: unknown;
+        error: { message: string } | null;
+      }>;
+    };
+    const { data: rawInputs, error: inputError } = await db.rpc("league_staff_fixture_inputs", {
+      p_season_id: data.season_id,
+    });
+    if (inputError) throw new Error(inputError.message);
+    const inputs = z
+      .object({
+        sport: z.string().nullable(),
+        played_count: z.number().int().nonnegative(),
+        teams: z.array(
+          z.object({ id: z.string().uuid(), roster_count: z.number().int().nonnegative() }),
+        ),
+      })
+      .safeParse(rawInputs);
+    if (!inputs.success) throw new Error("Could not read fixture inputs. Refresh and try again.");
+    const played = inputs.data.played_count;
     if (played > 0 && !data.replace_played) {
       throw new Error(
         `${played} result${played === 1 ? " has" : "s have"} already been recorded in this season. ` +
@@ -669,33 +673,15 @@ export const generateFixtures = createServerFn({ method: "POST" })
       );
     }
 
-    const { data: teams } = await supabase
-      .from("league_teams")
-      .select("id, created_at")
-      .eq("season_id", data.season_id)
-      .eq("status", "confirmed")
-      // Circle-method fixtures are pure functions of input ORDER: an unordered
-      // select shuffles home/away on every regenerate. Registration order is
-      // the honest draw order (id breaks created_at ties deterministically).
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true });
-    const ids = (teams ?? []).map((t: any) => t.id);
+    // The projection orders by registration time and id for a stable draw.
+    const ids = inputs.data.teams.map((team) => team.id);
     if (ids.length < 2) throw new Error("Need at least 2 confirmed teams");
 
     // A team can lose players after registration. Do not generate a season
     // that includes a side which can no longer field the sport's minimum.
-    const { data: rosterRows, error: rosterError } = await (supabase as any)
-      .from("league_team_players")
-      .select("team_id")
-      .in("team_id", ids);
-    if (rosterError) throw new Error(rosterError.message);
-    const rosterCounts = new Map<string, number>();
-    for (const row of rosterRows ?? []) {
-      rosterCounts.set(row.team_id, (rosterCounts.get(row.team_id) ?? 0) + 1);
-    }
-    for (const teamId of ids) {
-      const rosterErrorMessage = validateRosterSize(league?.sport, rosterCounts.get(teamId) ?? 0);
-      if (rosterErrorMessage) throw new Error(`Team ${teamId}: ${rosterErrorMessage}`);
+    for (const team of inputs.data.teams) {
+      const rosterErrorMessage = validateRosterSize(inputs.data.sport, team.roster_count);
+      if (rosterErrorMessage) throw new Error(`Team ${team.id}: ${rosterErrorMessage}`);
     }
 
     // Circle method. Append a BYE for odd counts.
@@ -703,7 +689,13 @@ export const generateFixtures = createServerFn({ method: "POST" })
     if (arr.length % 2 === 1) arr.push("__BYE__");
     const n = arr.length;
     const rounds = n - 1;
-    const rows: any[] = [];
+    const rows: Array<{
+      season_id: string;
+      round: number;
+      home_team_id: string;
+      away_team_id: string;
+      status: "scheduled";
+    }> = [];
 
     // First leg
     let order = [...arr];
@@ -736,15 +728,27 @@ export const generateFixtures = createServerFn({ method: "POST" })
       });
     }
 
-    // Idempotent regenerate. Reached only when the season has no results, or
-    // when the organizer explicitly confirmed replacing them.
-    await supabase.from("league_fixtures").delete().eq("season_id", data.season_id);
-    const { error } = await supabase.from("league_fixtures").insert(rows);
+    // The database validates eligibility and atomically replaces the schedule.
+    const { data: rawWritten, error } = await db.rpc("league_staff_write_fixtures", {
+      p_season_id: data.season_id,
+      p_fixtures: rows,
+      p_replace_played: data.replace_played,
+    });
     if (error) throw new Error(error.message);
+    const written = z
+      .object({
+        ok: z.literal(true),
+        count: z.number().int().nonnegative(),
+        replaced_results: z.number().int().nonnegative(),
+      })
+      .safeParse(rawWritten);
+    if (!written.success) {
+      throw new Error("Could not confirm whether the schedule was saved. Refresh before retrying.");
+    }
     // Standings need no touch here: the `league_fixtures_recompute` trigger
     // (20260618005400) fires recompute_league_standings on every insert,
     // update and delete of a fixture.
-    return { count: rows.length, replacedResults: played };
+    return { count: written.data.count, replacedResults: written.data.replaced_results };
   });
 
 // ─── enterResult ────────────────────────────────────────────────────────────

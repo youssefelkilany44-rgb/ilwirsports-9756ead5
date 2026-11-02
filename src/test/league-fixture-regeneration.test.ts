@@ -30,6 +30,8 @@ function fnBody(src: string, name: string): string {
 }
 
 const body = fnBody(leagues, "generateFixtures");
+const sql = read("supabase/migrations/20261102142902_league_staff_fixture_rpc.sql");
+const writeRpcBody = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION public.league_staff_write_fixtures"));
 
 describe("why this matters", () => {
   it("standings are derived only from played fixtures, so deleting them zeroes the table", () => {
@@ -39,14 +41,15 @@ describe("why this matters", () => {
   });
 
   it("the delete is still unscoped — the guard is what makes it safe", () => {
-    expect(body).toContain('.delete().eq("season_id", data.season_id)');
+    expect(writeRpcBody).toContain("DELETE FROM public.league_fixtures WHERE season_id = p_season_id;");
+    expect(body).toContain("p_replace_played: data.replace_played");
   });
 });
 
 describe("generateFixtures", () => {
   it("counts recorded results before touching anything", () => {
-    const count = body.indexOf('.eq("status", "played")');
-    const del = body.indexOf(".delete()");
+    const count = writeRpcBody.indexOf("SELECT count(*)::integer INTO v_played");
+    const del = writeRpcBody.indexOf("DELETE FROM public.league_fixtures");
     expect(count).toBeGreaterThan(-1);
     expect(count).toBeLessThan(del);
   });
@@ -67,13 +70,14 @@ describe("generateFixtures", () => {
   });
 
   it("reports how many results it replaced", () => {
-    expect(body).toContain("replacedResults: played");
+    expect(body).toContain("replacedResults: written.data.replaced_results");
   });
 
   it("rechecks every confirmed team's roster before creating fixtures", () => {
-    expect(body).toContain('from("league_team_players")');
-    expect(body).toContain("validateRosterSize(league?.sport");
-    expect(body.indexOf("validateRosterSize(league?.sport")).toBeLessThan(body.indexOf(".delete()"));
+    expect(writeRpcBody).toContain("public.league_team_players");
+    expect(body).toContain("validateRosterSize(inputs.data.sport");
+    expect(body.indexOf("validateRosterSize(inputs.data.sport")).toBeLessThan(body.indexOf('db.rpc("league_staff_write_fixtures"'));
+    expect(writeRpcBody.indexOf("invalid roster size")).toBeLessThan(writeRpcBody.indexOf("DELETE FROM public.league_fixtures"));
   });
 });
 

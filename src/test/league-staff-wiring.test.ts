@@ -6,9 +6,9 @@
  * the database says is_league_staff(league, stage) is true, checked with the CALLER's
  * client. The organizer keeps the path they had. Anyone else is refused before any write.
  *
- * Honest limit: this proves the server guard. The league_teams and league_fixtures
- * write policies are still organizer/admin-only, so a staff write is refused by RLS in the
- * database. That is why WIRED_STAGES is not extended by this lane. See the report.
+ * Honest limit: these mocks prove the server wiring, not SQL authorization. Fixture-stage
+ * SQL and RLS are exercised separately in league-staff-fixtures-rpc.pglite.test.ts.
+ * Other stage writes still require their own database-level repair.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -219,6 +219,43 @@ function callerFor(who: string) {
         const stages = world.grants[who]?.[String(args.p_league_id)] ?? [];
         return { data: stages.includes(String(args.p_stage)), error: null };
       }
+      if (
+        name === "league_staff_fixture_inputs" ||
+        name === "league_staff_write_fixtures"
+      ) {
+        const permitted =
+          who === ORGANIZER || (world.grants[who]?.[LEAGUE] ?? []).includes("fixtures");
+        if (!permitted || args.p_season_id !== SEASON) {
+          return { data: null, error: { message: "Forbidden" } };
+        }
+        if (name === "league_staff_write_fixtures") {
+          return {
+            data: {
+              ok: true,
+              count: (args.p_fixtures as unknown[]).length,
+              replaced_results: 0,
+            },
+            error: null,
+          };
+        }
+        return {
+          data: {
+            sport: world.tables.leagues[0]?.sport ?? null,
+            played_count: (world.tables.league_fixtures ?? []).filter(
+              (f) => f.status === "played",
+            ).length,
+            teams: (world.tables.league_teams ?? [])
+              .filter((t) => t.season_id === SEASON && t.status === "confirmed")
+              .map((t) => ({
+                id: t.id,
+                roster_count: (world.tables.league_team_players ?? []).filter(
+                  (p) => p.team_id === t.id,
+                ).length,
+              })),
+          },
+          error: null,
+        };
+      }
       return { data: null, error: { message: `unexpected rpc ${name}` } };
     },
   };
@@ -331,6 +368,24 @@ describe("generateFixtures — stage fixtures", () => {
     ).rejects.toThrow("Forbidden");
     expect(reads.filter((r) => r === "league_fixtures")).toEqual([]);
     expect(kit.writes).toEqual([]);
+  });
+  it("uses the scoped inputs and atomic write for an authorized fixture grant", async () => {
+    const secondTeam = "7e000000-0000-4000-8000-000000000002";
+    world.grants[STAFF] = { [LEAGUE]: ["fixtures"] };
+    world.tables.leagues[0].sport = "padel";
+    world.tables.league_teams = [
+      { id: TEAM, season_id: SEASON, status: "confirmed" },
+      { id: secondTeam, season_id: SEASON, status: "confirmed" },
+    ];
+    world.tables.league_team_players = [
+      { team_id: TEAM }, { team_id: TEAM }, { team_id: secondTeam }, { team_id: secondTeam },
+    ];
+    await expect(generateFixtures({
+      data: { season_id: SEASON, replace_played: false }, context: ctxFor(STAFF),
+    } as any)).resolves.toEqual({ count: 2, replacedResults: 0 });
+    expect(reads).toContain("rpc:league_staff_fixture_inputs");
+    expect(reads).toContain("rpc:league_staff_write_fixtures");
+    expect(writesTo("league_fixtures")).toHaveLength(0);
   });
 });
 
