@@ -175,11 +175,14 @@ export const startClock = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
     if (fromIdle) patch.accumulated_paused_ms = 0;
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("session_match_state")
       .update(patch)
-      .eq("session_id", data.session_id);
+      .eq("session_id", data.session_id)
+      .select("session_id")
+      .maybeSingle();
     if (error) throw error;
+    if (!updated) throw new Error("ARENA_STATE_UNAVAILABLE");
     // Flip session to live if scheduled.
     try {
       await supabase
@@ -538,26 +541,30 @@ export const getArenaState = createServerFn({ method: "POST" })
       .maybeSingle();
     if (stateError) throw new Error("ARENA_STATE_UNAVAILABLE");
 
-    const { data: teams } = await supabase
+    const { data: teams, error: teamsError } = await supabase
       .from("session_teams")
       .select("id,team_index,team_name,team_color,captain_user_id")
       .eq("session_id", data.session_id)
       .order("team_index", { ascending: true });
+    if (teamsError) throw new Error("ARENA_TEAMS_UNAVAILABLE");
 
-    const { data: scorekeepers } = await supabase
+    const { data: scorekeepers, error: scorekeepersError } = await supabase
       .from("session_scorekeepers")
       .select("user_id,granted_by,created_at")
       .eq("session_id", data.session_id);
+    if (scorekeepersError) throw new Error("ARENA_SCOREKEEPERS_UNAVAILABLE");
 
-    const { data: recent } = await supabase
+    const { data: recent, error: recentError } = await supabase
       .from("session_game_log")
       .select("*")
       .eq("session_id", data.session_id)
       .order("ended_at", { ascending: false })
       .limit(8);
+    if (recentError) throw new Error("ARENA_RECENT_UNAVAILABLE");
 
-    const skIds = new Set(((scorekeepers as any[]) ?? []).map((s) => s.user_id));
-    const canControl = isHost || skIds.has(userId);
+    // The scorekeeper list can itself be hidden by RLS even when the caller's
+    // can_control_arena check permits control of this session.
+    const canControl = meta.caller_can_control;
 
     // Staff bypass — reuses the canonical `has_role` RPC used by
     // getMyStaffStatus (src/lib/staff-lens.functions.ts:78-79). Authorized

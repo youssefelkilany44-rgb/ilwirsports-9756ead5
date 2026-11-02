@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   calls: 0,
   allowed: true,
+  arenaAvailable: false,
+  isHost: true,
+  canControl: true,
+  startCalls: [] as unknown[],
+  startFailure: false,
   resolveFirst: null as null | (() => void),
   firstRead: null as null | Promise<void>,
 }));
@@ -50,12 +55,17 @@ vi.mock("@/lib/session-arena.functions", () => ({
     const meta = await loadSessionMeta(userClient as any, data.session_id, hostId, "view");
     return {
       session: { sport: meta.sport }, state: null, scorekeepers: [], teams: [], recent: [],
-      arenaAvailable: false, isHost: true, isStaff: false, arenaOpensAtMs: Date.now() + 60000,
+      arenaAvailable: state.arenaAvailable, isHost: state.isHost, canControl: state.canControl,
+      isStaff: false, arenaOpensAtMs: Date.now() + 60000,
       arenaLockReason: "not_open_yet", hasProArena: meta.host_tier === "pro", trialAvailable: false,
       arenaConfig: { engine: "clock_goal", scoreUnitLabel: "Goal" },
     };
   },
-  startClock: vi.fn(), pauseClock: vi.fn(), resumeClock: vi.fn(), resetClock: vi.fn(),
+  startClock: (args: unknown) => {
+    state.startCalls.push(args);
+    return state.startFailure ? Promise.reject(new Error("unavailable")) : new Promise(() => {});
+  },
+  pauseClock: vi.fn(), resumeClock: vi.fn(), resetClock: vi.fn(),
   adjustScore: vi.fn(), endGameAndRotate: vi.fn(), setArenaConfig: vi.fn(), recordGoal: vi.fn(),
   undoLastGoal: vi.fn(), setGameMvp: vi.fn(), finalizeSessionArena: vi.fn(), getArenaMatchRecords: vi.fn(),
   editGameRecord: vi.fn(), reopenGame: vi.fn(), appointScorekeeper: vi.fn(), removeScorekeeper: vi.fn(),
@@ -87,6 +97,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
   state.calls = 0;
   state.allowed = true;
+  state.arenaAvailable = false; state.isHost = true; state.canControl = true;
+  state.startCalls = []; state.startFailure = false;
   state.firstRead = new Promise<void>((resolve) => { state.resolveFirst = resolve; });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -138,5 +150,35 @@ describe("Arena membership-read failures", () => {
     await act(async () => { await client.invalidateQueries({ queryKey: ["arena-state", sessionId] }); });
     expect(await screen.findByRole("alert")).toHaveTextContent("participants and scorekeepers");
     expect(screen.queryByText("Arena opens 30 minutes before kickoff")).not.toBeInTheDocument();
+  });
+
+  it("shows no score for an initial no-row host while preserving the start control", async () => {
+    state.calls = 1; state.arenaAvailable = true;
+    await mount("screen");
+    expect(await screen.findByText("Live score unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("0 - 0")).not.toBeInTheDocument();
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start clock" }));
+    await waitFor(() => expect(state.startCalls).toEqual([expect.objectContaining({ data: expect.objectContaining({ session_id: sessionId, clientNowMs: expect.any(Number) }) })]));
+  });
+
+  it("never fabricates a score if access is lost between authorization and the state read", async () => {
+    // The checked session stays visible to the earlier auth request, but the
+    // later RLS-scoped state read is null after membership is revoked.
+    state.calls = 1; state.arenaAvailable = true; state.isHost = false; state.canControl = false;
+    await mount("screen");
+    expect(await screen.findByText("Live score unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("0 - 0")).not.toBeInTheDocument();
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start clock" })).not.toBeInTheDocument();
+  });
+
+  it("reports a failed attempt to initialize the clock without showing a score", async () => {
+    state.calls = 1; state.arenaAvailable = true; state.startFailure = true;
+    await mount("screen");
+    await screen.findByText("Live score unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Start clock" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not start the clock");
+    expect(screen.queryByText("0 - 0")).not.toBeInTheDocument();
   });
 });

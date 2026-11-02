@@ -5,10 +5,15 @@ const h = vi.hoisted(() => ({
   visible: true,
   sessionError: false,
   scorekeeper: true,
+  scorekeeperRowsVisible: true,
   participant: true,
   controlError: false,
   participantError: false,
   stateError: false,
+  stateMissing: false,
+  revokeDuringStateRead: false,
+  updateEmpty: false,
+  failedRead: "",
   captain: true,
   hostTier: "elite" as "free" | "plus" | "pro" | "elite",
   tierFailure: false,
@@ -54,7 +59,7 @@ function query(table: string, admin = false) {
   let wrote = false;
   const filters: Record<string, unknown> = {};
   const finish = async () => {
-    if (wrote) return { data: [{ id: request }], error: null };
+    if (wrote) return { data: table === "session_match_state" && h.updateEmpty ? null : [{ id: request }], error: null };
     if (table === "sessions") {
       h.events.push("session:user");
       if (!h.visible || filters.id !== session || h.sessionError) {
@@ -64,8 +69,9 @@ function query(table: string, admin = false) {
         sport: null, is_golden: false, start_at: null, end_at: null, sports: null }, error: null };
     }
     if (table === "session_scorekeepers") {
+      if (h.failedRead === table) return { data: null, error: { message: "unavailable" } };
       if (selected === "user_id") return { data: h.scorekeeper ? { user_id: caller } : null, error: null };
-      return { data: h.scorekeeper ? [{ user_id: caller }] : [], error: null };
+      return { data: h.scorekeeper && h.scorekeeperRowsVisible ? [{ user_id: caller }] : [], error: null };
     }
     if (table === "session_participants") return { data: { user_id: caller }, error: null };
     if (table === "session_team_switch_requests") return { data: {
@@ -75,9 +81,17 @@ function query(table: string, admin = false) {
     if (table === "session_teams" && selected === "captain_user_id") {
       return { data: { captain_user_id: h.captain ? caller : host }, error: null };
     }
+    if ((table === "session_teams" || table === "session_game_log") && h.failedRead === table) {
+      return { data: null, error: { message: "unavailable" } };
+    }
     if (table === "profiles") return { data: admin ? null : { display_name: "Player" }, error: null };
     if (table === "session_match_state") {
       if (h.stateError) return { data: null, error: { message: "unavailable" } };
+      if (h.revokeDuringStateRead && selected === "*") {
+        h.scorekeeper = false; h.participant = false; h.stateMissing = true; h.updateEmpty = true;
+        return { data: null, error: null };
+      }
+      if (h.stateMissing) return { data: null, error: null };
       return { data: selected.includes("game_number") ? {
         game_number: 1, left_team_id: null, right_team_id: null, left_score: 0, right_score: 0,
       } : { session_id: session }, error: null };
@@ -88,10 +102,14 @@ function query(table: string, admin = false) {
     select: (s: string) => { selected = s; return q; },
     eq: (k: string, v: unknown) => { filters[k] = v; return q; },
     in: () => q, order: () => q, limit: () => q,
-    insert: (value: Record<string, unknown>) => { wrote = true; h.writes.push(table); h.inserts.push({ table, value }); return q; },
+    insert: (value: Record<string, unknown>) => { wrote = true; h.writes.push(table); h.inserts.push({ table, value }); if (table === "session_match_state") h.stateMissing = false; return q; },
     update: () => { wrote = true; h.writes.push(table); return q; },
     delete: () => { wrote = true; h.writes.push(table); return q; },
-    maybeSingle: finish, single: finish,
+    maybeSingle: async () => {
+      const result = await finish();
+      return { ...result, data: Array.isArray(result.data) ? (result.data[0] ?? null) : result.data };
+    },
+    single: finish,
     then: (resolve: (result: unknown) => unknown, reject: (error: unknown) => unknown) => finish().then(resolve, reject),
   };
   return q;
@@ -118,8 +136,9 @@ const call = (handler: unknown, data: Record<string, unknown>, userId = caller) 
 };
 
 beforeEach(() => {
-  h.visible = true; h.sessionError = false; h.scorekeeper = true; h.participant = true;
-  h.controlError = false; h.participantError = false; h.stateError = false; h.captain = true;
+  h.visible = true; h.sessionError = false; h.scorekeeper = true; h.scorekeeperRowsVisible = true; h.participant = true;
+  h.controlError = false; h.participantError = false; h.stateError = false;
+  h.stateMissing = false; h.revokeDuringStateRead = false; h.updateEmpty = false; h.failedRead = ""; h.captain = true;
   h.hostTier = "elite"; h.tierFailure = false; h.userId = caller; h.events = []; h.writes = []; h.inserts = [];
 });
 
@@ -167,6 +186,14 @@ describe("session-bound host perks", () => {
     expect(await call(getArenaState, { session_id: session })).toMatchObject({ hasProArena: true });
   });
 
+  it("retains controller access when the scorekeeper list itself is hidden by RLS", async () => {
+    h.participant = false; h.scorekeeperRowsVisible = false;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    const result = await call(getArenaState, { session_id: session });
+    expect(result.canControl).toBe(true);
+    expect(result.scorekeepers).toEqual([]);
+  });
+
   it("rejects a public-session nonparticipant before tier reads or fabricated scores", async () => {
     h.scorekeeper = false; h.participant = false;
     const { getArenaState } = await import("@/lib/session-arena.functions");
@@ -199,6 +226,46 @@ describe("session-bound host perks", () => {
     h.stateError = true;
     const { getArenaState } = await import("@/lib/session-arena.functions");
     await expect(call(getArenaState, { session_id: session })).rejects.toThrow("ARENA_STATE_UNAVAILABLE");
+  });
+
+  it.each([
+    ["session_teams", "ARENA_TEAMS_UNAVAILABLE"],
+    ["session_scorekeepers", "ARENA_SCOREKEEPERS_UNAVAILABLE"],
+    ["session_game_log", "ARENA_RECENT_UNAVAILABLE"],
+  ])("propagates %s read errors instead of returning an empty collection", async (table, expected) => {
+    h.failedRead = table;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    await expect(call(getArenaState, { session_id: session })).rejects.toThrow(expected);
+  });
+
+  it("keeps a missing or newly RLS-hidden state explicitly null", async () => {
+    h.stateMissing = true;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    const result = await call(getArenaState, { session_id: session });
+    expect(result.state).toBeNull();
+  });
+
+  it("keeps state null and rejects a clock start when access is revoked after authorization", async () => {
+    h.revokeDuringStateRead = true;
+    const { getArenaState, startClock } = await import("@/lib/session-arena.functions");
+    const result = await call(getArenaState, { session_id: session });
+    expect(result.state).toBeNull();
+    expect(result.canControl).toBe(true); // The earlier authorization was valid.
+    await expect(call(startClock, { session_id: session, clientNowMs: Date.now() })).rejects.toThrow("ARENA_STATE_UNAVAILABLE");
+  });
+
+  it("lets the host initialize a missing state and start its clock", async () => {
+    h.stateMissing = true;
+    const { startClock } = await import("@/lib/session-arena.functions");
+    expect(await call(startClock, { session_id: session, clientNowMs: Date.now() }, host)).toEqual({ ok: true });
+    expect(h.inserts).toContainEqual(expect.objectContaining({ table: "session_match_state" }));
+    expect(h.writes.filter((table) => table === "session_match_state")).toHaveLength(2);
+  });
+
+  it("does not report a clock start when the update reaches no visible state row", async () => {
+    h.updateEmpty = true;
+    const { startClock } = await import("@/lib/session-arena.functions");
+    await expect(call(startClock, { session_id: session, clientNowMs: Date.now() }, host)).rejects.toThrow("ARENA_STATE_UNAVAILABLE");
   });
 
   it("stops a scorekeeper goal and rotation before writes if membership cannot be resolved", async () => {

@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft, Flag, AlertTriangle, Pencil, Bell, Zap, Users } from "lucide-react";
 import { TeamSheetDrawer } from "@/components/sessions/TeamSheetDrawer";
 import { ArenaLoadError } from "@/components/sessions/ArenaLoadError";
+import { ArenaScoreUnavailable } from "@/components/sessions/ArenaScoreUnavailable";
 import {
   useArenaAnnouncer,
   announcerScoreWord,
@@ -184,6 +185,19 @@ function ArenaPage() {
         sessionId={sessionId}
         opensAtMs={d.arenaOpensAtMs ?? null}
         reason={d.arenaLockReason ?? "not_open_yet"}
+      />
+    );
+  }
+
+  if (data.state === null) {
+    return (
+      <ArenaScoreUnavailable
+        sessionId={sessionId}
+        canControl={data.canControl}
+        isHost={data.isHost}
+        onStart={() => fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } })}
+        onStarted={() => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] })}
+        onRetry={() => { void refetch(); }}
       />
     );
   }

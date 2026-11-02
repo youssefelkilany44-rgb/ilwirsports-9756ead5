@@ -17,6 +17,7 @@ export async function loadSessionMeta(
   is_golden: boolean;
   host_tier: MembershipTier | null;
   host_trial_session: string | null;
+  caller_can_control: boolean;
   sport: string | null;
   sport_id: string | null;
   flex_match_id: string | null;
@@ -32,6 +33,7 @@ export async function loadSessionMeta(
   if ((scope === "host" || scope === "host_metadata") && s.host_id !== callerId) {
     throw new Error("HOST_ONLY");
   }
+  let callerCanControl = false;
   if (scope === "view") {
     // Session visibility is broader than the Arena state/log SELECT policies.
     // Do not turn an RLS-hidden state into an apparent 0-0 live score.
@@ -45,6 +47,7 @@ export async function loadSessionMeta(
       if (control.error || participant.error) throw new Error("ARENA_ACCESS_UNAVAILABLE");
       throw new Error("ARENA_VIEW_RESTRICTED");
     }
+    callerCanControl = controllerAllowed;
   }
   if (scope === "control") {
     const { data: canControl, error: controlError } = await supabase.rpc("can_control_arena", {
@@ -98,6 +101,7 @@ export async function loadSessionMeta(
     is_golden: !!s.is_golden,
     host_tier: hostTier,
     host_trial_session: hostTrialSession,
+    caller_can_control: callerCanControl,
     sport,
     sport_id: s.sport_id ?? null,
     flex_match_id: s.flex_match_id ?? null,
