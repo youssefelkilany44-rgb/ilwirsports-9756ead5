@@ -16,6 +16,74 @@ import {
 } from "./_confirm-token";
 
 const TOOL_NAME = "admin_broadcast_product_launch";
+
+type CampaignReconciliationResult = {
+  found?: boolean;
+  ok?: boolean;
+  code?: string;
+  campaign_id?: string;
+  status?: string;
+  scheduled_at?: string | null;
+  channels_queued?: string[];
+  channels_not_queued?: string[];
+  target_segment?: string;
+  already_queued?: boolean;
+};
+
+type CampaignQueueResult = {
+  ok?: boolean;
+  code?: string;
+  message?: string;
+  campaign_id?: string;
+  status?: string;
+  scheduled_at?: string | null;
+  already_queued?: boolean;
+};
+
+function parseRpcRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function parseCampaignReconciliationResult(value: unknown): CampaignReconciliationResult | null {
+  const raw = parseRpcRecord(value);
+  if (!raw) return null;
+  return {
+    found: typeof raw.found === "boolean" ? raw.found : undefined,
+    ok: typeof raw.ok === "boolean" ? raw.ok : undefined,
+    code: typeof raw.code === "string" ? raw.code : undefined,
+    campaign_id: typeof raw.campaign_id === "string" ? raw.campaign_id : undefined,
+    status: typeof raw.status === "string" ? raw.status : undefined,
+    scheduled_at: typeof raw.scheduled_at === "string" || raw.scheduled_at === null
+      ? raw.scheduled_at
+      : undefined,
+    channels_queued: Array.isArray(raw.channels_queued)
+      ? raw.channels_queued.filter((channel): channel is string => typeof channel === "string")
+      : undefined,
+    channels_not_queued: Array.isArray(raw.channels_not_queued)
+      ? raw.channels_not_queued.filter((channel): channel is string => typeof channel === "string")
+      : undefined,
+    target_segment: typeof raw.target_segment === "string" ? raw.target_segment : undefined,
+    already_queued: typeof raw.already_queued === "boolean" ? raw.already_queued : undefined,
+  };
+}
+
+function parseCampaignQueueResult(value: unknown): CampaignQueueResult | null {
+  const raw = parseRpcRecord(value);
+  if (!raw) return null;
+  return {
+    ok: typeof raw.ok === "boolean" ? raw.ok : undefined,
+    code: typeof raw.code === "string" ? raw.code : undefined,
+    message: typeof raw.message === "string" ? raw.message : undefined,
+    campaign_id: typeof raw.campaign_id === "string" ? raw.campaign_id : undefined,
+    status: typeof raw.status === "string" ? raw.status : undefined,
+    scheduled_at: typeof raw.scheduled_at === "string" || raw.scheduled_at === null
+      ? raw.scheduled_at
+      : undefined,
+    already_queued: typeof raw.already_queued === "boolean" ? raw.already_queued : undefined,
+  };
+}
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 const rawInputShape = {
@@ -126,18 +194,7 @@ export default defineTool({
         );
       }
 
-      let reconciliation: {
-        found?: boolean;
-        ok?: boolean;
-        code?: string;
-        campaign_id?: string;
-        status?: string;
-        scheduled_at?: string | null;
-        channels_queued?: string[] | null;
-        channels_not_queued?: string[] | null;
-        target_segment?: string;
-        already_queued?: boolean;
-      } | null = null;
+      let reconciliation: CampaignReconciliationResult | null = null;
       try {
         const { data, error } = await sb.rpc(
           "admin_reconcile_product_launch_campaign_confirmation",
@@ -149,9 +206,7 @@ export default defineTool({
             "campaign_reconciliation_unavailable",
           );
         }
-        if (data && typeof data === "object" && !Array.isArray(data)) {
-          reconciliation = data as typeof reconciliation;
-        }
+        reconciliation = parseCampaignReconciliationResult(data);
       } catch {
         return errorResult(
           "Could not reconcile the prior confirmation. Repeat the same token later; do not start a new campaign until its result is known.",
@@ -372,15 +427,7 @@ export default defineTool({
       );
     }
 
-    let queued: {
-      ok?: boolean;
-      code?: string;
-      message?: string;
-      campaign_id?: string;
-      status?: string;
-      scheduled_at?: string | null;
-      already_queued?: boolean;
-    } | null = null;
+    let queued: CampaignQueueResult | null = null;
     try {
       const { data, error } = await sb.rpc("admin_queue_product_launch_campaign", {
         p_actor_id: guard.userId,
@@ -439,9 +486,7 @@ export default defineTool({
           "campaign_queue_outcome_unknown",
         );
       }
-      if (data && typeof data === "object" && !Array.isArray(data)) {
-        queued = data as typeof queued;
-      }
+      queued = parseCampaignQueueResult(data);
     } catch {
       return errorResult(
         "The queue result could not be verified. Repeat the identical confirmation with the same token to reconcile; do not start a new campaign until its result is known.",

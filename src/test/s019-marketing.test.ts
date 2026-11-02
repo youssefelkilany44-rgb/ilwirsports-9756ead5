@@ -78,6 +78,7 @@ type ToolResult = {
     trace_id?: string;
     audit_failed?: boolean;
     error?: { code?: string; message?: string };
+    compliance?: Record<string, unknown>;
   };
 };
 

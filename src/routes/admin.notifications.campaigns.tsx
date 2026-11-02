@@ -68,6 +68,7 @@ const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
   { value: "tiers", label: "Membership tiers" },
   { value: "store_buyers", label: "Store buyers" },
   { value: "club", label: "Club members" },
+  { value: "club_members", label: "All club members" },
   { value: "tournament_participants", label: "Tournament participants" },
   { value: "session", label: "Session participants" },
   { value: "tokens", label: "Specific user IDs" },
@@ -213,6 +214,7 @@ function buildAudience(
     case "tiers":
       return raw.tiers.length > 0 ? { type, tiers: [...new Set(raw.tiers)] } : null;
     case "store_buyers":
+    case "club_members":
       return { type };
     case "club":
       return raw.clubId.trim() ? { type, club_id: raw.clubId.trim() } : null;
@@ -237,6 +239,12 @@ function audienceToRaw(a: AudienceInput | null): {
   const raw = initialRaw();
   if (!a) return { type: "all", raw };
   switch (a.type) {
+    case "all":
+    case "members":
+    case "admins":
+    case "store_buyers":
+    case "club_members":
+      break;
     case "topic":
       raw.topic = a.topic;
       break;

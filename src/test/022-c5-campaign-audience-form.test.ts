@@ -11,6 +11,7 @@ describe("campaign form audience support", () => {
     ["sports", "Sport IDs"],
     ["tiers", "Membership tiers"],
     ["store_buyers", "Store buyers"],
+    ["club_members", "All club members"],
   ])("offers and builds the %s audience", (type, label) => {
     expect(route).toContain(`value: "${type}"`);
     expect(route).toContain(label);
