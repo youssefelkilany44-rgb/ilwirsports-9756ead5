@@ -1,0 +1,621 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import React from "react";
+import { cleanup, render, screen } from "@testing-library/react";
+
+type TestOrder = Record<string, unknown> & {
+  id: string;
+  status: string;
+  total_cents: number;
+  created_at: string;
+  payment_mode?: string | null;
+  guest_email?: string | null;
+  user_id?: string | null;
+};
+
+type TestRefund = Record<string, unknown> & {
+  order_id: string;
+  amount_cents: number;
+  status: string;
+  provider_ref: string | null;
+  created_at?: string;
+};
+
+type TestPayment = Record<string, unknown> & {
+  id: string;
+  order_id: string;
+  status: "succeeded" | "refunded";
+  amount_cents: number;
+  created_at: string;
+};
+
+const state = vi.hoisted(() => ({
+  tables: {} as Record<string, Array<Record<string, unknown>>>,
+  refundReadError: null as { message: string } | null,
+  paymentReadError: null as { message: string } | null,
+  tableReads: [] as string[],
+}));
+const uiState = vi.hoisted(() => ({
+  search: { range: "7d", mode: "live", version_id: "" },
+  query: {
+    data: null as unknown,
+    isLoading: true,
+    error: null as unknown,
+    refetch: vi.fn(),
+    dataUpdatedAt: 0,
+    isFetching: false,
+  },
+}));
+
+type TestQueryResult = {
+  data: Array<Record<string, unknown>> | null;
+  error: { message: string } | null;
+};
+
+type TestQuery = PromiseLike<TestQueryResult> & {
+  select: (columns: string) => TestQuery;
+  eq: (column: string, value: unknown) => TestQuery;
+  in: (column: string, values: unknown[]) => TestQuery;
+  gte: (column: string, value: string) => TestQuery;
+  lte: (column: string, value: number) => TestQuery;
+  or: (expression: string) => TestQuery;
+  order: (column: string, options?: { ascending: boolean }) => TestQuery;
+  limit: (count: number) => TestQuery;
+  range: (from: number, to: number) => TestQuery;
+};
+
+function tableRows(table: string): Array<Record<string, unknown>> {
+  state.tableReads.push(table);
+  if (table === "user_roles") return [{ role: "admin" }];
+  return state.tables[table] ?? [];
+}
+
+function queryFor(table: string) {
+  const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+  let limit = Number.POSITIVE_INFINITY;
+  let page: [number, number] | null = null;
+  const query = {
+    select: () => query,
+    eq: (column: string, value: unknown) => {
+      filters.push((row) => row[column] === value);
+      return query;
+    },
+    in: (column: string, values: unknown[]) => {
+      filters.push((row) => values.includes(row[column]));
+      return query;
+    },
+    gte: (column: string, value: string) => {
+      const min = new Date(value).getTime();
+      filters.push((row) => new Date(String(row[column])).getTime() >= min);
+      return query;
+    },
+    lte: (column: string, value: number) => {
+      filters.push((row) => Number(row[column]) <= value);
+      return query;
+    },
+    or: (expression: string) => {
+      if (table === "orders" && expression.includes("payment_mode.neq.sandbox")) {
+        filters.push((row) => row.payment_mode == null || row.payment_mode !== "sandbox");
+      }
+      return query;
+    },
+    order: () => query,
+    limit: (count: number) => {
+      limit = count;
+      return query;
+    },
+    range: (from: number, to: number) => {
+      page = [from, to];
+      return query;
+    },
+    then: (
+      resolve?: ((value: TestQueryResult) => unknown) | null,
+      reject?: ((reason: unknown) => unknown) | null,
+    ) => {
+      const error =
+        table === "refund_requests"
+          ? state.refundReadError
+          : table === "payments"
+            ? state.paymentReadError
+            : null;
+      const rows = tableRows(table).filter((row) => filters.every((filter) => filter(row)));
+      const data = page ? rows.slice(page[0], page[1] + 1) : rows.slice(0, limit);
+      return Promise.resolve({ data: error ? null : data, error }).then(
+        resolve ?? undefined,
+        reject ?? undefined,
+      );
+    },
+  } as unknown as TestQuery;
+  return query;
+}
+
+type FakeServerFnBuilder = {
+  middleware: () => FakeServerFnBuilder;
+  inputValidator: () => FakeServerFnBuilder;
+  handler: (handler: unknown) => { handler: unknown };
+};
+
+function fakeServerFnBuilder(): FakeServerFnBuilder {
+  const builder: FakeServerFnBuilder = {
+    middleware: () => builder,
+    inputValidator: () => builder,
+    handler: (handler) => ({ handler }),
+  };
+  return builder;
+}
+
+function callServerFn(tool: unknown, input: unknown): Promise<unknown> {
+  return (tool as { handler: (args: unknown) => Promise<unknown> }).handler(input);
+}
+
+function callMcpTool(tool: unknown, input: unknown, context: unknown): Promise<unknown> {
+  return (tool as { handler: (args: unknown, ctx: unknown) => Promise<unknown> }).handler(
+    input,
+    context,
+  );
+}
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => fakeServerFnBuilder(),
+  useServerFn: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => uiState.query }));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    ...options,
+    useSearch: () => uiState.search,
+  }),
+  useNavigate: () => vi.fn(),
+}));
+
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { from: (table: string) => queryFor(table) },
+}));
+vi.mock("@/lib/store-admin-permissions", () => ({
+  storePermissionsForRoles: () => ({ view: true, edit: true, deploy: true, rollback: true }),
+}));
+vi.mock("@/lib/store-read-errors", () => ({
+  throwIfStoreReadFailed: (result: { error?: { message: string } | null }, label: string) => {
+    if (result.error) throw new Error(`${label}: ${result.error.message}`);
+  },
+}));
+vi.mock("@/lib/store/product-payment-rails.server", () => ({ saveProductPaymentRails: vi.fn() }));
+vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (tool: unknown) => tool }));
+vi.mock("@/lib/mcp/tools/_admin", () => ({
+  requireAdmin: async () => ({ ok: true, userId: "admin-user" }),
+  guardError: (guard: unknown) => guard,
+  errorResult: (message: string, code: string) => ({
+    isError: true,
+    structuredContent: { error: { message, code } },
+  }),
+  jsonResult: (payload: unknown, resultType: string) => ({
+    isError: false,
+    resultType,
+    structuredContent: payload,
+  }),
+  supabaseServiceRole: () => ({ from: (table: string) => queryFor(table) }),
+}));
+vi.mock("@/lib/mcp/tools/_staff", () => ({
+  requireStaff: async () => ({ ok: true, userId: "staff-user", role: "store_manager" }),
+  guardStaffError: (guard: unknown) => guard,
+  STORE_ROLES: ["admin", "super_admin", "store_manager"],
+}));
+
+import { getStoreAnalytics } from "@/lib/store-admin.functions";
+import getStoreAnalyticsTool from "@/lib/mcp/tools/admin-get-store-analytics";
+import generatePillarCopyTool from "@/lib/mcp/tools/admin-generate-pillar-copy";
+import { Route as AdminStoreAnalyticsRoute } from "@/routes/admin.store.analytics";
+
+const NOW = new Date("2026-11-02T12:00:00.000Z");
+const ADMIN_CONTEXT = {
+  context: {
+    supabase: { from: (table: string) => queryFor(table) },
+    userId: "admin-user",
+  },
+};
+const MCP_CONTEXT = {
+  isAuthenticated: () => true,
+  getToken: () => "admin-token",
+  getUserId: () => "admin-user",
+};
+
+type AnalyticsMetrics = {
+  gmv_cents: number;
+  refund_cents: number;
+  net_gmv_cents: number;
+  aov_cents?: number;
+  paid_orders_count?: number;
+  sparkline?: number[];
+  deltas?: {
+    gmv_pct: number | null;
+    net_gmv_pct: number | null;
+    orders_pct?: number | null;
+    aov_pct?: number | null;
+  };
+};
+
+type McpErrorResult = {
+  isError: boolean;
+  structuredContent: { error: { code: string; message: string } };
+};
+
+function order(
+  id: string,
+  total_cents: number,
+  created_at: string,
+  status = "paid",
+  payment_mode: string | null = "live",
+): TestOrder {
+  return { id, status, total_cents, created_at, payment_mode, guest_email: null, user_id: "buyer" };
+}
+
+function setRevenueFixture() {
+  state.tables = {
+    orders: [
+      order("current-paid", 10_000, "2026-10-31T12:00:00.000Z"),
+      order("current-full-refund", 5_000, "2026-11-01T12:00:00.000Z", "refunded"),
+      order("current-partial", 6_000, "2026-10-30T12:00:00.000Z"),
+      order("current-pending", 5_000, "2026-10-29T12:00:00.000Z"),
+      order("current-free", 99_000, "2026-10-29T12:00:00.000Z", "paid", "free"),
+      order("current-sandbox", 199_000, "2026-10-28T12:00:00.000Z", "paid", "sandbox"),
+      order("previous-paid", 8_000, "2026-10-23T12:00:00.000Z"),
+      order("previous-partial", 4_000, "2026-10-22T12:00:00.000Z"),
+      order("previous-full-refund", 7_000, "2026-10-20T12:00:00.000Z", "refunded"),
+    ] satisfies TestOrder[],
+    payments: [
+      {
+        id: "pay-current-paid",
+        order_id: "current-paid",
+        status: "succeeded",
+        amount_cents: 10_000,
+        created_at: "2026-10-31T12:01:00.000Z",
+      },
+      {
+        id: "pay-current-full",
+        order_id: "current-full-refund",
+        status: "refunded",
+        amount_cents: 4_000,
+        created_at: "2026-11-01T12:01:00.000Z",
+      },
+      {
+        id: "pay-current-partial",
+        order_id: "current-partial",
+        status: "succeeded",
+        amount_cents: 6_000,
+        created_at: "2026-10-30T12:01:00.000Z",
+      },
+      {
+        id: "pay-current-pending",
+        order_id: "current-pending",
+        status: "succeeded",
+        amount_cents: 5_000,
+        created_at: "2026-10-29T12:01:00.000Z",
+      },
+      {
+        id: "pay-previous-paid",
+        order_id: "previous-paid",
+        status: "succeeded",
+        amount_cents: 8_000,
+        created_at: "2026-10-23T12:01:00.000Z",
+      },
+      {
+        id: "pay-previous-partial",
+        order_id: "previous-partial",
+        status: "succeeded",
+        amount_cents: 4_000,
+        created_at: "2026-10-22T12:01:00.000Z",
+      },
+      {
+        id: "pay-previous-full",
+        order_id: "previous-full-refund",
+        status: "refunded",
+        amount_cents: 7_000,
+        created_at: "2026-10-20T12:01:00.000Z",
+      },
+    ] satisfies TestPayment[],
+    refund_requests: [
+      {
+        order_id: "current-full-refund",
+        amount_cents: 1_500,
+        status: "refunded",
+        provider_ref: "refund-current-full-part-1",
+        created_at: "2026-11-01T13:00:00.000Z",
+      },
+      {
+        order_id: "current-full-refund",
+        amount_cents: 2_500,
+        status: "refunded",
+        provider_ref: "refund-current-full-part-2",
+        created_at: "2026-11-01T13:00:00.000Z",
+      },
+      {
+        order_id: "current-partial",
+        amount_cents: 700,
+        status: "refunded",
+        provider_ref: "refund-current-partial-part-1",
+        created_at: "2026-10-30T13:00:00.000Z",
+      },
+      {
+        order_id: "current-partial",
+        amount_cents: 300,
+        status: "refunded",
+        provider_ref: "refund-current-partial-part-2",
+        created_at: "2026-10-30T13:00:00.000Z",
+      },
+      {
+        order_id: "current-pending",
+        amount_cents: 2_000,
+        status: "processing",
+        provider_ref: null,
+        created_at: "2026-10-29T13:00:00.000Z",
+      },
+      {
+        order_id: "current-pending",
+        amount_cents: 500,
+        status: "failed",
+        provider_ref: null,
+        created_at: "2026-10-29T14:00:00.000Z",
+      },
+      {
+        order_id: "previous-partial",
+        amount_cents: 1_000,
+        status: "refunded",
+        provider_ref: "refund-previous-partial",
+        created_at: "2026-11-02T11:00:00.000Z",
+      },
+      {
+        order_id: "previous-full-refund",
+        amount_cents: 7_000,
+        status: "refunded",
+        provider_ref: "refund-previous-full",
+        created_at: "2026-10-21T13:00:00.000Z",
+      },
+    ] satisfies TestRefund[],
+    preview_orders: [],
+    store_versions: [],
+    order_items: [],
+    product_variants: [],
+    store_events: [],
+    analytics_events: [],
+  };
+  state.refundReadError = null;
+  state.paymentReadError = null;
+  state.tableReads.length = 0;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubGlobal("fetch", vi.fn());
+  uiState.search = { range: "7d", mode: "live", version_id: "" };
+  uiState.query = {
+    data: null,
+    isLoading: true,
+    error: null,
+    refetch: vi.fn(),
+    dataUpdatedAt: 0,
+    isFetching: false,
+  };
+  setRevenueFixture();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("R028-15 store refund analytics", () => {
+  it("uses confirmed ledger amounts once and keeps UI/MCP current and prior periods in parity", async () => {
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "7d" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "7d" }, MCP_CONTEXT);
+    const uiMetrics = (uiResult as { metrics: AnalyticsMetrics }).metrics;
+    const mcpPayload = (
+      mcpResult as {
+        structuredContent: { metrics: AnalyticsMetrics; deltas: AnalyticsMetrics["deltas"] };
+      }
+    ).structuredContent;
+    const mcpMetrics = mcpPayload.metrics;
+
+    expect(uiMetrics).toMatchObject({
+      gmv_cents: 25_000,
+      refund_cents: 5_000,
+      net_gmv_cents: 20_000,
+      paid_revenue_orders: 3,
+      aov_cents: 7_000,
+    });
+    expect(mcpMetrics).toMatchObject({
+      gmv_cents: 25_000,
+      refund_cents: 5_000,
+      net_gmv_cents: 20_000,
+      paid_orders_count: 3,
+      aov_cents: 7_000,
+    });
+    expect(mcpMetrics).toMatchObject({
+      gmv_cents: uiMetrics.gmv_cents,
+      refund_cents: uiMetrics.refund_cents,
+      net_gmv_cents: uiMetrics.net_gmv_cents,
+    });
+    expect(uiMetrics.deltas).toMatchObject({
+      gmv_pct: 31.6,
+      net_gmv_pct: 81.8,
+      orders_pct: 50,
+      aov_pct: 16.7,
+    });
+    expect(mcpPayload.deltas).toMatchObject({
+      gmv_pct: 31.6,
+      net_gmv_pct: 81.8,
+      orders_pct: 50,
+      aov_pct: 16.7,
+    });
+    expect(uiMetrics.sparkline.reduce((sum, amount) => sum + amount, 0)).toBe(25_000);
+    expect(state.tableReads).toContain("refund_requests");
+    expect(state.tableReads).toContain("payments");
+  });
+
+  it("surfaces an unreadable refund ledger through both admin boundaries", async () => {
+    state.refundReadError = { message: "refund ledger unavailable" };
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/refund ledger unavailable/i);
+
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.code).toMatch(/analytics_read_failed|refund/i);
+    expect(mcp.structuredContent.error.message).toMatch(/refund ledger unavailable/i);
+  });
+
+  it("surfaces captured-payment read errors through both admin boundaries", async () => {
+    state.paymentReadError = { message: "captured payments unavailable" };
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/captured payments unavailable/i);
+
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.code).toBe("analytics_read_failed");
+    expect(mcp.structuredContent.error.message).toMatch(/captured payments unavailable/i);
+  });
+
+  it("does not infer refund cents for a legacy refunded order with no confirmed ledger record", async () => {
+    state.tables.orders = [
+      order("legacy-refunded", 12_345, "2026-11-01T12:00:00.000Z", "refunded"),
+      order("legacy-payment-only", 5_000, "2026-11-01T11:00:00.000Z"),
+    ];
+    state.tables.payments = [
+      {
+        id: "pay-legacy-only",
+        order_id: "legacy-payment-only",
+        status: "refunded",
+        amount_cents: 5_000,
+        created_at: "2026-11-01T11:01:00.000Z",
+      },
+    ];
+    state.tables.refund_requests = [];
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/refund.*unknown|legacy|confirmed ledger/i);
+
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.message).toMatch(/refund.*unknown|legacy|confirmed ledger/i);
+  });
+
+  it("returns unknown for an ambiguous provider outcome instead of treating it as no refund", async () => {
+    state.tables.refund_requests.push({
+      order_id: "current-pending",
+      amount_cents: 700,
+      status: "UNVERIFIED",
+      provider_ref: "provider-outcome-unknown",
+      created_at: "2026-10-29T15:00:00.000Z",
+    });
+
+    await expect(
+      callServerFn(getStoreAnalytics, { data: { time_range: "7d" }, ...ADMIN_CONTEXT }),
+    ).rejects.toThrow(/refund analytics are unknown|unverified/i);
+
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.code).toBe("analytics_unverified_refunds");
+  });
+
+  it("renders financial metrics unavailable after a failed refresh, even with older data cached", () => {
+    uiState.query = {
+      data: {
+        metrics: {
+          gmv_cents: 10_000,
+          net_gmv_cents: 9_000,
+          refund_cents: 1_000,
+          aov_cents: 10_000,
+          units_per_transaction: 1,
+          paid_revenue_orders: 1,
+          units_sold: 1,
+          sparkline: [10_000, 0],
+          top_products: [],
+          low_stock: [],
+          guest_registered: {},
+          deltas: {},
+        },
+        funnel: { live: {}, preview: {} },
+        orders: { live: {}, preview: {} },
+        version_funnel: [],
+        versions: [],
+      },
+      isLoading: false,
+      error: new Error("Refund analytics are unknown: legacy settlement evidence is missing."),
+      refetch: vi.fn(),
+      dataUpdatedAt: NOW.getTime() - 60_000,
+      isFetching: false,
+    };
+
+    const AnalyticsPage = (
+      AdminStoreAnalyticsRoute as unknown as {
+        component: React.ComponentType;
+      }
+    ).component;
+    render(React.createElement(AnalyticsPage));
+
+    expect(screen.getByTestId("store-analytics-unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Store analytics unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("RM 100.00")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  });
+});
+
+describe("R028-15 deterministic pillar-copy fallback", () => {
+  it("uses only supplied details, avoids invented product properties, and still requires owner approval", async () => {
+    const result = (await callMcpTool(
+      generatePillarCopyTool,
+      {
+        product_title: "Training Top",
+        category: "training apparel",
+        raw_specs: { color: "graphite", fit: "regular" },
+      },
+      MCP_CONTEXT,
+    )) as {
+      structuredContent: {
+        copy: { headline: string; short_summary: string; bullet_highlights: string[] };
+        requires_owner_approval: boolean;
+        persisted: boolean;
+        note: string;
+      };
+    };
+    const copy = result.structuredContent.copy;
+    const productClaims = [copy.headline, copy.short_summary, ...copy.bullet_highlights].join(" ");
+
+    expect(result.structuredContent.requires_owner_approval).toBe(true);
+    expect(result.structuredContent.persisted).toBe(false);
+    expect(productClaims).toContain("graphite");
+    expect(productClaims).toContain("regular");
+    expect(productClaims).not.toMatch(
+      /engineered|breathab|reinforced|seam integrity|withstand|durability|prayer-ready|compression|manufacturer measurements|synthetic/i,
+    );
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+});

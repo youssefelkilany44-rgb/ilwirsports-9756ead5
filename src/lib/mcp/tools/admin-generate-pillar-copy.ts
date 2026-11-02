@@ -8,28 +8,49 @@ const TOOL_NAME = "admin_generate_pillar_copy";
 const rawInputShape = {
   product_title: z.string().trim().min(1).max(150),
   category: z.string().trim().max(80).optional(),
-  raw_specs: z.union([
-    z.string().trim().min(1).max(8000),
-    z.record(z.unknown()),
-  ]),
+  raw_specs: z.union([z.string().trim().min(1).max(8000), z.record(z.unknown())]),
 };
 
+function suppliedSpecLines(specsStr: string): string[] {
+  try {
+    const parsed = JSON.parse(specsStr);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const entries = Object.entries(parsed as Record<string, unknown>)
+        .filter(([, value]) => value !== null && value !== undefined && value !== "")
+        .map(
+          ([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
+        )
+        .filter((entry) => entry.length > 0);
+      if (entries.length > 0) return entries.slice(0, 4).map((entry) => entry.slice(0, 180));
+    }
+  } catch {
+    // Free-form specifications are shown as supplied, without adding claims.
+  }
+
+  return specsStr
+    .split(/[\r\n;]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((line) => line.slice(0, 180));
+}
+
 function buildDeterministicPillarCopy(title: string, category: string, specsStr: string) {
+  const suppliedSpecs = suppliedSpecLines(specsStr);
   return {
-    headline: `${title} — Disciplined Athletic Craft`,
-    short_summary: `Engineered specifically for ${category || "athletes"}. Grounded in uncompromising durability, pure materials, and purposeful performance for training and match day.`,
-    bullet_highlights: [
-      `Pure athletic performance: designed for active agility and functional breathability`,
-      `Resilient construction: reinforced seam integrity withstands intensive training sessions`,
-      `Restrained aesthetic: obsidian and metallic foundation free of unnecessary synthetic clutter`,
-      `Specifications verified: built directly according to genuine manufacturer measurements`,
-    ],
+    headline: title,
+    short_summary: `Draft for ${category || "this product"}, based only on staff-supplied details. Verify each detail before publication.`,
+    bullet_highlights: suppliedSpecs.length
+      ? suppliedSpecs.map((spec) => `Supplied detail to verify: ${spec}`)
+      : ["No product specifications supplied. Add confirmed details before publication."],
     pillar_alignment: {
-      iman: "Honors modesty and dignified athletic presence; compression and coverage respect prayer-ready boundaries.",
-      leadership: "Exemplifies high standards on and off the pitch through disciplined focus and restraint.",
-      workrate: "Engineered to endure grueling training sessions without premature breakdown or seam separation.",
-      ikhlas: "Zero artificial hype, fake scarcity, or fabricated claims — pure authenticity in materials and purpose.",
-      respect: "Respects opponents, teammates, and the sport itself through modest, honorable sportsmanship.",
+      iman: "Review modesty or faith-related wording against verified product details; no product claim is made.",
+      leadership: "Use confirmed product and campaign facts; this draft does not infer a use case.",
+      workrate:
+        "Add performance, durability, or construction statements only when supported by supplied specifications.",
+      ikhlas:
+        "Keep product descriptions within the supplied details and confirm them before release.",
+      respect: "Check product details and audience wording for accuracy before publication.",
     },
     raw_specs_grounding: specsStr.slice(0, 500),
   };
@@ -39,7 +60,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: generate pillar copy (read-only draft)",
   description:
-    "Staff only (admin/super_admin/store_manager). Generates athlete-focused draft product copy and pillar alignment grounded strictly in the five ILWIR pillars (Iman, Leadership, Workrate, Ikhlas, Respect) and real specifications. Strictly read-only; never writes to the database, never invents reviews or scarcity, and always flags requires_owner_approval: true.",
+    "Staff only (admin/super_admin/store_manager). Drafts product copy from supplied details and aligns review guidance with the five ILWIR pillars (Iman, Leadership, Workrate, Ikhlas, Respect). Strictly read-only; never writes to the database, never invents reviews or scarcity, and always flags requires_owner_approval: true.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {
@@ -124,7 +145,7 @@ export default defineTool({
         copy: draftCopy,
         requires_owner_approval: true,
         persisted: false,
-        note: "This copy is a proposed draft grounded in specs. It requires owner/admin review before applying to a product.",
+        note: "This copy is a proposed draft limited to supplied details. Verify every product claim during owner/admin review before applying it to a product.",
       },
       "pillar_copy",
     );

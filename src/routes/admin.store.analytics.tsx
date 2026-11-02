@@ -139,8 +139,9 @@ function AnalyticsPage() {
     return () => clearInterval(timer);
   }, [dataUpdatedAt]);
 
-  const errMsg = (error as any)?.message ?? "";
+  const errMsg = error instanceof Error ? error.message : String(error ?? "");
   const unauthorized = /not authorized|unauth/i.test(errMsg);
+  const analyticsUnavailable = Boolean(error);
 
   const funnel = data?.funnel?.[mode];
   const orders = data?.orders?.[mode];
@@ -160,7 +161,7 @@ function AnalyticsPage() {
   const filteredRows = versionId ? versionRows.filter((r) => r.id === versionId) : versionRows;
 
   const exportCsv = async () => {
-    if (!data) return;
+    if (!data || analyticsUnavailable) return;
     setExporting(true);
     try {
       const header = [
@@ -304,7 +305,7 @@ function AnalyticsPage() {
           {/* Export CSV */}
           <button
             onClick={exportCsv}
-            disabled={!data || exporting}
+            disabled={!data || analyticsUnavailable || exporting}
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
           >
             {exporting ? (
@@ -317,7 +318,21 @@ function AnalyticsPage() {
         </div>
       </div>
 
-      {metrics && (
+      {analyticsUnavailable && !unauthorized && (
+        <div
+          role="alert"
+          data-testid="store-analytics-unavailable"
+          className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100"
+        >
+          <p className="font-semibold">Store analytics unavailable</p>
+          <p className="mt-1 text-xs text-amber-100/80">
+            Financial and conversion figures are hidden until every source read succeeds. Refresh to
+            retry.
+          </p>
+        </div>
+      )}
+
+      {metrics && !analyticsUnavailable && (
         <>
           {/* Main KPI cards with number tick, sparkline, and previous-period deltas */}
           <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

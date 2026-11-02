@@ -3,6 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
+import {
+  calculateStoreAnalyticsRevenue,
+  getStoreAnalyticsRefundUnknownMessage,
+  readStoreAnalyticsPaymentRows,
+  readStoreAnalyticsRefundRows,
+  type StoreAnalyticsOrder,
+} from "@/lib/store-analytics-revenue";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
@@ -872,41 +879,62 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     throwIfStoreReadFailed(previewOrdersRes, "Store preview-orders read failed");
     throwIfStoreReadFailed(liveVersionsRes, "Store versions read failed");
 
-    const allLiveOrders = (allLiveOrdersRes.data ?? []) as any[];
-    const currentOrders = allLiveOrders.filter((o: any) => new Date(o.created_at) >= currentSince);
+    const allLiveOrders = (allLiveOrdersRes.data ?? []) as StoreAnalyticsOrder[];
+    const currentOrders = allLiveOrders.filter(
+      (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
+    );
     const prevOrders =
       prevSince && prevUntil
         ? allLiveOrders.filter(
-            (o: any) =>
-              new Date(o.created_at) >= prevSince && new Date(o.created_at) < prevUntil,
+            (order) =>
+              new Date(order.created_at).getTime() >= prevSince.getTime() &&
+              new Date(order.created_at).getTime() < prevUntil.getTime(),
           )
         : [];
 
-    const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
-    const isQualified = (o: any) => QUALIFIED_STATUSES.has(o.status) && o.payment_mode !== "free";
-    const isRefunded = (o: any) => o.status === "refunded";
+    const refundOrderIds = Array.from(
+      new Set(
+        [...currentOrders, ...prevOrders]
+          .filter((order) => order.payment_mode !== "free" && order.payment_mode !== "sandbox")
+          .map((order) => order.id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const [refundLedgerRes, capturedPaymentsRes] = await Promise.all([
+      readStoreAnalyticsRefundRows(supabaseAdmin, refundOrderIds),
+      readStoreAnalyticsPaymentRows(supabaseAdmin, refundOrderIds),
+    ]);
+    throwIfStoreReadFailed(refundLedgerRes, "Store refund ledger read failed");
+    throwIfStoreReadFailed(capturedPaymentsRes, "Store captured-payments read failed");
 
-    const currentRevenueOrders = currentOrders.filter(isQualified);
-    const prevRevenueOrders = prevOrders.filter(isQualified);
+    const revenue = calculateStoreAnalyticsRevenue(
+      currentOrders,
+      prevOrders,
+      refundLedgerRes.data ?? [],
+      capturedPaymentsRes.data ?? [],
+    );
+    const refundUnknownMessage = getStoreAnalyticsRefundUnknownMessage(revenue);
+    if (refundUnknownMessage) throw new Error(refundUnknownMessage);
 
-    const currentGmv = currentRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-    const prevGmv = prevRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-
-    const currentRefundCents = currentOrders
-      .filter(isRefunded)
-      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-    const prevRefundCents = prevOrders
-      .filter(isRefunded)
-      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-
-    const currentNetGmv = Math.max(0, currentGmv - currentRefundCents);
-    const prevNetGmv = Math.max(0, prevGmv - prevRefundCents);
+    const {
+      currentRevenueOrders,
+      prevRevenueOrders,
+      currentGrossOrders,
+      currentGmv,
+      prevGmv,
+      currentPaidGmv,
+      prevPaidGmv,
+      currentRefundCents,
+      prevRefundCents,
+      currentNetGmv,
+      prevNetGmv,
+    } = revenue;
 
     const currentAov = currentRevenueOrders.length
-      ? Math.round(currentGmv / currentRevenueOrders.length)
+      ? Math.round(currentPaidGmv / currentRevenueOrders.length)
       : 0;
     const prevAov = prevRevenueOrders.length
-      ? Math.round(prevGmv / prevRevenueOrders.length)
+      ? Math.round(prevPaidGmv / prevRevenueOrders.length)
       : 0;
 
     const live = {
@@ -994,13 +1022,13 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const bucketSize = duration / sparklineBucketsCount;
 
     const sparkline: number[] = new Array(sparklineBucketsCount).fill(0);
-    for (const order of currentRevenueOrders) {
-      const orderTime = new Date(order.created_at).getTime();
+    for (const row of currentGrossOrders) {
+      const orderTime = new Date(row.order.created_at).getTime();
       const idx = Math.min(
         sparklineBucketsCount - 1,
         Math.max(0, Math.floor((orderTime - startTime) / bucketSize)),
       );
-      sparkline[idx] += order.total_cents ?? 0;
+      sparkline[idx] += row.amountCents;
     }
 
     // Guest -> Registered conversion (5-min TTL cache avoids GoTrue listUsers load during 60s polling)

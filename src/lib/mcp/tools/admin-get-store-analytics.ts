@@ -1,6 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import {
+  calculateStoreAnalyticsRevenue,
+  getStoreAnalyticsRefundUnknownMessage,
+  readStoreAnalyticsPaymentRows,
+  readStoreAnalyticsRefundRows,
+  type StoreAnalyticsOrder,
+} from "@/lib/store-analytics-revenue";
 
 const TOOL_NAME = "admin_get_store_analytics";
 
@@ -33,7 +40,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: store analytics (read-only live SQL)",
   description:
-    "Admin only. Computes live SQL analytics metrics matching getStoreAnalytics: GMV, net GMV (subtracting refunds), AOV, UPT from order_items, previous-period deltas, funnel counts from analytics_events, top 10 products, low stock <= 3, and guest-to-registered count for 24h/7d/30d/all. Strictly read-only; no confirm_token required.",
+    "Admin only. Computes live SQL analytics matching getStoreAnalytics. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Strictly read-only; no confirm_token required.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {
@@ -94,39 +101,74 @@ export default defineTool({
       );
     }
 
-    const allOrders = (rawOrders ?? []) as any[];
-    const currentOrders = allOrders.filter((o: any) => new Date(o.created_at) >= currentSince);
+    const allOrders = (rawOrders ?? []) as StoreAnalyticsOrder[];
+    const currentOrders = allOrders.filter(
+      (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
+    );
     const prevOrders =
       prevSince && prevUntil
         ? allOrders.filter(
-            (o: any) => new Date(o.created_at) >= prevSince! && new Date(o.created_at) < prevUntil!,
+            (order) =>
+              new Date(order.created_at).getTime() >= prevSince!.getTime() &&
+              new Date(order.created_at).getTime() < prevUntil!.getTime(),
           )
         : [];
 
-    const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
-    const isQualified = (o: any) => QUALIFIED_STATUSES.has(o.status) && o.payment_mode !== "free";
-    const isRefunded = (o: any) => o.status === "refunded";
+    const refundOrderIds = Array.from(
+      new Set(
+        [...currentOrders, ...prevOrders]
+          .filter((order) => order.payment_mode !== "free" && order.payment_mode !== "sandbox")
+          .map((order) => order.id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const [refundLedgerRes, capturedPaymentsRes] = await Promise.all([
+      readStoreAnalyticsRefundRows(sb, refundOrderIds),
+      readStoreAnalyticsPaymentRows(sb, refundOrderIds),
+    ]);
+    if (refundLedgerRes.error) {
+      return errorResult(
+        `Could not read refund ledger: ${refundLedgerRes.error.message} — retry once`,
+        "analytics_read_failed",
+      );
+    }
+    if (capturedPaymentsRes.error) {
+      return errorResult(
+        `Could not read captured payments: ${capturedPaymentsRes.error.message} — retry once`,
+        "analytics_read_failed",
+      );
+    }
 
-    const currentRevenueOrders = currentOrders.filter(isQualified);
-    const prevRevenueOrders = prevOrders.filter(isQualified);
+    const revenue = calculateStoreAnalyticsRevenue(
+      currentOrders,
+      prevOrders,
+      refundLedgerRes.data ?? [],
+      capturedPaymentsRes.data ?? [],
+    );
+    const refundUnknownMessage = getStoreAnalyticsRefundUnknownMessage(revenue);
+    if (refundUnknownMessage) {
+      return errorResult(refundUnknownMessage, "analytics_unverified_refunds");
+    }
 
-    const currentGmv = currentRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-    const prevGmv = prevRevenueOrders.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-
-    const currentRefundCents = currentOrders
-      .filter(isRefunded)
-      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-    const prevRefundCents = prevOrders
-      .filter(isRefunded)
-      .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-
-    const currentNetGmv = Math.max(0, currentGmv - currentRefundCents);
-    const prevNetGmv = Math.max(0, prevGmv - prevRefundCents);
+    const {
+      currentRevenueOrders,
+      prevRevenueOrders,
+      currentPaidGmv,
+      prevPaidGmv,
+      currentGmv,
+      prevGmv,
+      currentRefundCents,
+      prevRefundCents,
+      currentNetGmv,
+      prevNetGmv,
+    } = revenue;
 
     const currentAov = currentRevenueOrders.length
-      ? Math.round(currentGmv / currentRevenueOrders.length)
+      ? Math.round(currentPaidGmv / currentRevenueOrders.length)
       : 0;
-    const prevAov = prevRevenueOrders.length ? Math.round(prevGmv / prevRevenueOrders.length) : 0;
+    const prevAov = prevRevenueOrders.length
+      ? Math.round(prevPaidGmv / prevRevenueOrders.length)
+      : 0;
 
     // 2. Query order_items for UPT and Top Products
     const currentPaidOrderIds = currentRevenueOrders.map((o: any) => o.id).filter(Boolean);
