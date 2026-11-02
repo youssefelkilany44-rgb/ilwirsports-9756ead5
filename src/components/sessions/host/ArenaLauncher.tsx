@@ -6,6 +6,7 @@
  * - Free-tier "Try Pro Arena free for this session" trial button
  */
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { ArenaLoadError } from "@/components/sessions/ArenaLoadError";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,9 +31,10 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   const fnRm = useServerFn(removeScorekeeper);
   const fnTrial = useServerFn(startProArenaTrial);
 
-  const { data, isLoading } = useQuery({
+  const { data, error, isError, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["arena-state", sessionId],
     queryFn: () => fnGet({ data: { session_id: sessionId } }),
+    throwOnError: false,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
@@ -89,8 +91,12 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
     onError: (e: any) => toast.error(e?.message ?? "Could not start trial"),
   });
 
-  if (isLoading || !data) {
-    return <div className="grid place-items-center py-16 text-mist">Loading Arena…</div>;
+  if (!data || isError) {
+    return isLoading || isFetching ? (
+      <div className="grid place-items-center py-16 text-mist">Loading Arena…</div>
+    ) : (
+      <ArenaLoadError error={error} onRetry={() => { void refetch(); }} />
+    );
   }
 
   const isPro = !!data.hasProArena;

@@ -32,6 +32,20 @@ export async function loadSessionMeta(
   if ((scope === "host" || scope === "host_metadata") && s.host_id !== callerId) {
     throw new Error("HOST_ONLY");
   }
+  if (scope === "view") {
+    // Session visibility is broader than the Arena state/log SELECT policies.
+    // Do not turn an RLS-hidden state into an apparent 0-0 live score.
+    const [control, participant] = await Promise.all([
+      supabase.rpc("can_control_arena", { p_session: sessionId }),
+      supabase.rpc("is_session_participant", { p_session: sessionId }),
+    ]);
+    const controllerAllowed = !control.error && control.data === true;
+    const participantAllowed = !participant.error && participant.data === true;
+    if (!controllerAllowed && !participantAllowed) {
+      if (control.error || participant.error) throw new Error("ARENA_ACCESS_UNAVAILABLE");
+      throw new Error("ARENA_VIEW_RESTRICTED");
+    }
+  }
   if (scope === "control") {
     const { data: canControl, error: controlError } = await supabase.rpc("can_control_arena", {
       p_session: sessionId,

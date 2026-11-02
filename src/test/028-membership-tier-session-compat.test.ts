@@ -5,7 +5,10 @@ const h = vi.hoisted(() => ({
   visible: true,
   sessionError: false,
   scorekeeper: true,
+  participant: true,
   controlError: false,
+  participantError: false,
+  stateError: false,
   captain: true,
   hostTier: "elite" as "free" | "plus" | "pro" | "elite",
   tierFailure: false,
@@ -74,6 +77,7 @@ function query(table: string, admin = false) {
     }
     if (table === "profiles") return { data: admin ? null : { display_name: "Player" }, error: null };
     if (table === "session_match_state") {
+      if (h.stateError) return { data: null, error: { message: "unavailable" } };
       return { data: selected.includes("game_number") ? {
         game_number: 1, left_team_id: null, right_team_id: null, left_score: 0, right_score: 0,
       } : { session_id: session }, error: null };
@@ -101,6 +105,10 @@ const userClient = {
       h.events.push("control:user");
       return { data: args.p_session === session && (h.userId === host || h.scorekeeper), error: h.controlError ? { message: "unavailable" } : null };
     }
+    if (name === "is_session_participant") {
+      h.events.push("participant:user");
+      return { data: args.p_session === session && h.participant, error: h.participantError ? { message: "unavailable" } : null };
+    }
     return { data: false, error: null };
   },
 };
@@ -110,7 +118,8 @@ const call = (handler: unknown, data: Record<string, unknown>, userId = caller) 
 };
 
 beforeEach(() => {
-  h.visible = true; h.sessionError = false; h.scorekeeper = true; h.controlError = false; h.captain = true;
+  h.visible = true; h.sessionError = false; h.scorekeeper = true; h.participant = true;
+  h.controlError = false; h.participantError = false; h.stateError = false; h.captain = true;
   h.hostTier = "elite"; h.tierFailure = false; h.userId = caller; h.events = []; h.writes = []; h.inserts = [];
 });
 
@@ -120,7 +129,7 @@ describe("session-bound host perks", () => {
     const result = await call(getArenaState, { session_id: session });
     expect(result).toMatchObject({ hasProArena: true, hostIsElite: true });
     expect(result).not.toHaveProperty("hostTier");
-    expect(h.events.slice(0, 2)).toEqual(["session:user", `tier:admin:${host}`]);
+    expect(h.events.slice(0, 4)).toEqual(["session:user", "control:user", "participant:user", `tier:admin:${host}`]);
   });
 
   it("binds the privileged lookup to the visible session host, ignoring requested owner IDs", async () => {
@@ -147,6 +156,49 @@ describe("session-bound host perks", () => {
     const { getArenaState } = await import("@/lib/session-arena.functions");
     await expect(call(getArenaState, { session_id: session })).rejects.toThrow("SESSION_NOT_FOUND");
     expect(h.events).toEqual(["session:user"]);
+  });
+
+  it("permits participant and scorekeeper mirrors under the Arena state policies", async () => {
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    h.scorekeeper = false;
+    expect(await call(getArenaState, { session_id: session })).toMatchObject({ hasProArena: true });
+    h.participant = false;
+    h.scorekeeper = true;
+    expect(await call(getArenaState, { session_id: session })).toMatchObject({ hasProArena: true });
+  });
+
+  it("rejects a public-session nonparticipant before tier reads or fabricated scores", async () => {
+    h.scorekeeper = false; h.participant = false;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    await expect(call(getArenaState, { session_id: session })).rejects.toThrow("ARENA_VIEW_RESTRICTED");
+    expect(h.events).not.toContain(`tier:admin:${host}`);
+    expect(h.writes).toEqual([]);
+  });
+
+  it("treats an inconclusive participant check as unavailable, not as an empty Arena", async () => {
+    h.scorekeeper = false; h.participant = false; h.participantError = true;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    await expect(call(getArenaState, { session_id: session })).rejects.toThrow("ARENA_ACCESS_UNAVAILABLE");
+    expect(h.events).not.toContain(`tier:admin:${host}`);
+  });
+
+  it("fails closed on a controller-check error without a successful participant check", async () => {
+    h.scorekeeper = true; h.participant = false; h.controlError = true;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    await expect(call(getArenaState, { session_id: session })).rejects.toThrow("ARENA_ACCESS_UNAVAILABLE");
+    expect(h.events).not.toContain(`tier:admin:${host}`);
+  });
+
+  it("accepts a confirmed participant even when the unrelated controller check errors", async () => {
+    h.scorekeeper = false; h.participant = true; h.controlError = true;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    expect(await call(getArenaState, { session_id: session })).toMatchObject({ hasProArena: true });
+  });
+
+  it("does not turn a failed Arena state query into a zero score", async () => {
+    h.stateError = true;
+    const { getArenaState } = await import("@/lib/session-arena.functions");
+    await expect(call(getArenaState, { session_id: session })).rejects.toThrow("ARENA_STATE_UNAVAILABLE");
   });
 
   it("stops a scorekeeper goal and rotation before writes if membership cannot be resolved", async () => {

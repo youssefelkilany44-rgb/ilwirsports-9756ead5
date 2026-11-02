@@ -15,6 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft, Flag, AlertTriangle, Pencil, Bell, Zap, Users } from "lucide-react";
 import { TeamSheetDrawer } from "@/components/sessions/TeamSheetDrawer";
+import { ArenaLoadError } from "@/components/sessions/ArenaLoadError";
 import {
   useArenaAnnouncer,
   announcerScoreWord,
@@ -148,23 +149,28 @@ function ArenaPage() {
   const fnEnd = useServerFn(endGameAndRotate);
   const fnCfg = useServerFn(setArenaConfig);
 
-  const { data } = useQuery({
+  const { data, error, isError, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["arena-state", sessionId],
     queryFn: () => fnGet({ data: { session_id: sessionId } }),
+    throwOnError: false,
   });
 
-  if (!data) {
+  if (!data || isError) {
     return (
       <div className="grid min-h-dvh place-items-center bg-background text-pearl">
-        Loading Arena…
+        {isLoading || isFetching ? (
+          "Loading Arena…"
+        ) : (
+          <ArenaLoadError error={error} onRetry={() => { void refetch(); }} />
+        )}
       </div>
     );
   }
 
   // Availability gate — hosts can only open Arena from 30 min before start_at
-  // through session end. Staff bypass entirely (enforced server-side in
-  // getArenaState via has_role). Non-host viewers (scorekeepers, mirror
-  // audience) also always see it.
+  // through session end. Authorized staff bypass the time gate via has_role.
+  // Authorized non-host viewers can see the
+  // participant/scorekeeper mirror.
   const d = data as ArenaState & {
     arenaAvailable?: boolean;
     arenaOpensAtMs?: number | null;

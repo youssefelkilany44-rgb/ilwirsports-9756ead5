@@ -531,11 +531,12 @@ export const getArenaState = createServerFn({ method: "POST" })
     const meta = await (await import("@/lib/session-arena-meta.server")).loadSessionMeta(supabase, data.session_id, userId, "view");
     const isHost = meta.host_id === userId;
 
-    const { data: stateRow } = await supabase
+    const { data: stateRow, error: stateError } = await supabase
       .from("session_match_state")
       .select("*")
       .eq("session_id", data.session_id)
       .maybeSingle();
+    if (stateError) throw new Error("ARENA_STATE_UNAVAILABLE");
 
     const { data: teams } = await supabase
       .from("session_teams")
@@ -559,8 +560,8 @@ export const getArenaState = createServerFn({ method: "POST" })
     const canControl = isHost || skIds.has(userId);
 
     // Staff bypass — reuses the canonical `has_role` RPC used by
-    // getMyStaffStatus (src/lib/staff-lens.functions.ts:78-79). Staff can open
-    // Arena anytime, no 30-min gate. Fail-closed on RPC error.
+    // getMyStaffStatus (src/lib/staff-lens.functions.ts:78-79). Authorized
+    // staff bypass the 30-min gate. Fail-closed on RPC error.
     let isStaff = false;
     try {
       const [adminRes, modRes] = await Promise.all([
