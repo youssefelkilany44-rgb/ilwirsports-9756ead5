@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
  *
  * Schema truth (migration 20260617211958):
  *   - leagues.slug is UNIQUE → the seed's natural idempotency key.
- *   - league_season_status enum = draft|open|active|completed — there is NO
- *     'open_for_registration' value; "open" IS open-for-registration.
+ *   - league_season_status starts with draft|open|active|completed; the lifecycle migration adds archived.
+ *     There is NO 'open_for_registration' value; "open" IS open-for-registration.
  *   - entry_fee_cents is an integer NOT NULL DEFAULT 0 (RM 30.00 = 3000).
  */
 
@@ -82,7 +82,16 @@ describe("SEED-2 · schema-conformant season status", () => {
 
   it("generated Supabase types agree with the migration enum (drift detector)", () => {
     const types = read("src/integrations/supabase/types.ts");
-    expect(types).toContain('league_season_status: "draft" | "open" | "active" | "completed"');
+    const union = types.match(/^[ \t]{6}league_season_status:\s*((?:(?:\|[ \t]*)?"[^"]+"[ \t]*\n?[ \t]*)+)/m)?.[1];
+    expect(union).toBeDefined();
+    const actual = [...union!.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    const initial = read(SEASONS_MIGRATION).match(/CREATE TYPE public\.league_season_status AS ENUM\s*\(([^)]+)\)/)?.[1];
+    expect(initial).toBeDefined();
+    const initialValues = [...initial!.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    const archiveMigration = read("supabase/migrations/20261026090000_league_lifecycle_archive_status.sql");
+    const addedValues = [...archiveMigration.matchAll(/ALTER TYPE public\.league_season_status ADD VALUE IF NOT EXISTS '([^']+)'/g)].map((match) => match[1]);
+    expect(addedValues).toEqual(["archived"]);
+    expect(actual).toEqual([...initialValues, ...addedValues]);
   });
 });
 
