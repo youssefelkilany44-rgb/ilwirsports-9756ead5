@@ -42,6 +42,8 @@ export type StoreAnalyticsRevenue = {
   prevNetGmv: number;
   ordersWithoutReconciledRefund: number;
   refundOrdersWithoutCapture: number;
+  multipleCapturedPayments: number;
+  paidCaptureAmountMismatches: number;
   refundsExceedGrossBasis: number;
   invalidConfirmedRefundRows: number;
   unverifiedRefundRows: number;
@@ -71,6 +73,7 @@ type StoreAnalyticsClient = {
 const QUALIFIED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 const CAPTURED_PAYMENT_STATUSES = new Set(["succeeded", "refunded"]);
 const CONFIRMED_REFUND_STATUS = "refunded";
+const ORDER_ID_BATCH_SIZE = 200;
 
 function isLiveOrder(order: StoreAnalyticsOrder): boolean {
   return order.payment_mode !== "free" && order.payment_mode !== "sandbox";
@@ -96,8 +99,10 @@ async function readBatchedRows<T>(
   if (uniqueOrderIds.length === 0) return { data: [], error: null };
 
   const orderIdBatches: string[][] = [];
-  for (let i = 0; i < uniqueOrderIds.length; i += 1000) {
-    orderIdBatches.push(uniqueOrderIds.slice(i, i + 1000));
+  for (let i = 0; i < uniqueOrderIds.length; i += ORDER_ID_BATCH_SIZE) {
+    // Keep PostgREST GET URLs bounded; encoded UUID IN lists can exceed the
+    // Cloudflare Worker URL limit when the batch grows too large.
+    orderIdBatches.push(uniqueOrderIds.slice(i, i + ORDER_ID_BATCH_SIZE));
   }
 
   const batchResults = await Promise.all(
@@ -156,22 +161,32 @@ export function readStoreAnalyticsPaymentRows(
   );
 }
 
-function latestCapturedPayments(
+function capturedPaymentsByOrder(
   paymentRows: StoreAnalyticsPayment[],
-): Map<string, StoreAnalyticsPayment> {
-  const latestByOrder = new Map<string, StoreAnalyticsPayment>();
+): Map<string, StoreAnalyticsPayment[]> {
+  const paymentsByOrder = new Map<string, StoreAnalyticsPayment[]>();
   for (const payment of paymentRows) {
     if (!CAPTURED_PAYMENT_STATUSES.has(payment.status) || !payment.order_id) continue;
-    const current = latestByOrder.get(payment.order_id);
-    if (
-      !current ||
-      payment.created_at > current.created_at ||
-      (payment.created_at === current.created_at && payment.id > current.id)
-    ) {
-      latestByOrder.set(payment.order_id, payment);
-    }
+    const payments = paymentsByOrder.get(payment.order_id) ?? [];
+    payments.push(payment);
+    paymentsByOrder.set(payment.order_id, payments);
   }
-  return latestByOrder;
+  return paymentsByOrder;
+}
+
+function latestCapturedPayment(
+  payments: StoreAnalyticsPayment[],
+): StoreAnalyticsPayment | undefined {
+  return payments.reduce<StoreAnalyticsPayment | undefined>((latest, payment) => {
+    if (
+      !latest ||
+      payment.created_at > latest.created_at ||
+      (payment.created_at === latest.created_at && payment.id > latest.id)
+    ) {
+      return payment;
+    }
+    return latest;
+  }, undefined);
 }
 
 /**
@@ -196,7 +211,12 @@ export function calculateStoreAnalyticsRevenue(
     (order) => isLiveOrder(order) && (isRevenueOrder(order) || order.status === "refunded"),
   );
   const ordersById = new Map(orders.filter((order) => order.id).map((order) => [order.id!, order]));
-  const capturesByOrder = latestCapturedPayments(paymentRows);
+  const capturedPayments = capturedPaymentsByOrder(paymentRows);
+  const capturesByOrder = new Map<string, StoreAnalyticsPayment>();
+  for (const [orderId, payments] of capturedPayments) {
+    const latestPayment = latestCapturedPayment(payments);
+    if (latestPayment) capturesByOrder.set(orderId, latestPayment);
+  }
   const refundCentsByOrder = new Map<string, number>();
   const hasConfirmedRefundByOrder = new Set<string>();
   const processingRefundOrderIds = new Set<string>();
@@ -227,12 +247,27 @@ export function calculateStoreAnalyticsRevenue(
 
   let ordersWithoutReconciledRefund = 0;
   let refundOrdersWithoutCapture = 0;
+  let multipleCapturedPayments = 0;
+  let paidCaptureAmountMismatches = 0;
   let refundsExceedGrossBasis = 0;
   for (const order of orders) {
     if (!order.id) continue;
     const refundCents = refundCentsByOrder.get(order.id) ?? 0;
     const hasRefundEvidence = hasConfirmedRefundByOrder.has(order.id);
+    const payments = capturedPayments.get(order.id) ?? [];
     const payment = capturesByOrder.get(order.id);
+
+    if (payments.length > 1) multipleCapturedPayments++;
+    if (
+      isRevenueOrder(order) &&
+      payments.length > 0 &&
+      (!isValidCents(order.total_cents) ||
+        !payment ||
+        !isValidCents(payment.amount_cents) ||
+        payment.amount_cents !== order.total_cents)
+    ) {
+      paidCaptureAmountMismatches++;
+    }
 
     if (order.status === "refunded" && processingRefundOrderIds.has(order.id)) {
       ordersWithoutReconciledRefund++;
@@ -324,6 +359,8 @@ export function calculateStoreAnalyticsRevenue(
     prevNetGmv: prevGmv - prevRefundCents,
     ordersWithoutReconciledRefund,
     refundOrdersWithoutCapture,
+    multipleCapturedPayments,
+    paidCaptureAmountMismatches,
     refundsExceedGrossBasis,
     invalidConfirmedRefundRows,
     unverifiedRefundRows,
@@ -336,6 +373,8 @@ export function getStoreAnalyticsRefundUnknownMessage(
   if (
     result.ordersWithoutReconciledRefund === 0 &&
     result.refundOrdersWithoutCapture === 0 &&
+    result.multipleCapturedPayments === 0 &&
+    result.paidCaptureAmountMismatches === 0 &&
     result.refundsExceedGrossBasis === 0 &&
     result.invalidConfirmedRefundRows === 0 &&
     result.unverifiedRefundRows === 0
@@ -343,5 +382,5 @@ export function getStoreAnalyticsRefundUnknownMessage(
     return null;
   }
 
-  return `Refund analytics are unknown: ${result.ordersWithoutReconciledRefund} order(s) have a refunded payment/order state without a matching captured amount and confirmed refund total, ${result.refundOrdersWithoutCapture} order(s) have confirmed refund rows without a captured payment, ${result.refundsExceedGrossBasis} active order(s) have confirmed refunds above the GMV basis, ${result.invalidConfirmedRefundRows} confirmed refund row(s) lack a provider reference or valid amount, and ${result.unverifiedRefundRows} refund row(s) have an unverified or unsupported status. Reconcile these records before reporting GMV; order status and order totals are not used to infer refunded amounts.`;
+  return `Refund analytics are unknown: ${result.ordersWithoutReconciledRefund} order(s) have a refunded payment/order state without a matching captured amount and confirmed refund total, ${result.refundOrdersWithoutCapture} order(s) have confirmed refund rows without a captured payment, ${result.multipleCapturedPayments} order(s) have multiple succeeded/refunded payment rows, ${result.paidCaptureAmountMismatches} active paid order(s) have a missing, invalid, or mismatched captured amount versus order total, ${result.refundsExceedGrossBasis} active order(s) have confirmed refunds above the GMV basis, ${result.invalidConfirmedRefundRows} confirmed refund row(s) lack a provider reference or valid amount, and ${result.unverifiedRefundRows} refund row(s) have an unverified or unsupported status. Reconcile these records before reporting GMV; order status and order totals are not used to infer refunded amounts.`;
 }
