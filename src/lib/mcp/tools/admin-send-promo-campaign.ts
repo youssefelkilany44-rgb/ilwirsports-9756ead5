@@ -34,7 +34,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: create promo campaign (preview & confirm)",
   description:
-    "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Push dispatch requires notif_promos=true and applies minimal mode and quiet-hour filters, but does not enforce a per-recipient promo daily cap and skips quiet-hour recipients rather than deferring them. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
+    "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Dispatch requires notif_promos=true, minimal-mode eligibility, and quiet-hour eligibility, and shares a maximum of two promo events per recipient per rolling 24 hours with product-launch and legacy enqueue sends. Quiet-hour recipients are skipped rather than deferred. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
   inputSchema: {
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().min(1).max(500),
@@ -106,8 +106,10 @@ export default defineTool({
         compliance: {
           quiet_hours_myt:
             "22:00-08:00 Asia/Kuala_Lumpur; push recipients in quiet hours are skipped, not deferred",
-          per_user_daily_cap_enforced: false,
-          per_user_daily_cap_note: "Not enforced by the push-campaign dispatcher.",
+          per_user_daily_cap_enforced: true,
+          per_user_daily_cap: 2,
+          per_user_daily_cap_window: "rolling_24_hours",
+          per_user_daily_cap_note: "A shared durable reservation caps promo sends across campaign and direct enqueue paths.",
           opt_in_required: true,
         },
         confirm_token,
@@ -137,22 +139,6 @@ export default defineTool({
         .single();
       if (error || !data) {
         return errorResult(`Insert failed: ${error?.message ?? "no campaign row returned"}`, "campaign_insert_failed");
-      }
-
-      try {
-        const campaignLog: TablesInsert<"notification_campaigns"> = {
-          title: input.title,
-          body: input.body,
-          link: url,
-          category: "promos",
-          audience: audience as Json,
-          scheduled_for: payload.scheduled_at ?? null,
-          status: "queued",
-          created_by: guard.userId,
-        };
-        await sb.from("notification_campaigns").insert(campaignLog);
-      } catch {
-        /* best-effort mirror to notification_campaigns */
       }
 
       let auditFailed = false;

@@ -170,8 +170,10 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     expect(preview.structuredContent?.mode).toBe("preview");
     expect(preview.structuredContent?.confirm_token).toEqual(expect.any(String));
     expect(preview.structuredContent?.compliance).toMatchObject({
-      per_user_daily_cap_enforced: false,
-      per_user_daily_cap_note: "Not enforced by the push-campaign dispatcher.",
+      per_user_daily_cap_enforced: true,
+      per_user_daily_cap: 2,
+      per_user_daily_cap_window: "rolling_24_hours",
+      per_user_daily_cap_note: "A shared durable reservation caps promo sends across campaign and direct enqueue paths.",
       opt_in_required: true,
     });
     expect(
@@ -188,6 +190,7 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     expect(confirmed.structuredContent?.mode).toBe("confirmed");
     expect(confirmed.structuredContent?.audit_failed).toBe(false);
     expect(confirmed.structuredContent?.campaign?.id).toBe("camp-1");
+    expect(mocks.inserted.filter((entry) => entry.table === "notification_campaigns")).toHaveLength(0);
 
     const campaignInsert = mocks.inserted.find((entry) => entry.table === "push_campaigns");
     expect(campaignInsert).toBeDefined();
@@ -302,6 +305,7 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     expect(src).toContain("issueConfirmToken");
     expect(src).toContain("redeemConfirmTokens");
     expect(src).toContain("logAdminMutation");
+    expect(src).not.toContain('from("notification_campaigns")');
     // The `as never` cast on the insert is what hid the bad column from tsc.
     expect(src).not.toMatch(/\.insert\([^)]*as never/);
   });

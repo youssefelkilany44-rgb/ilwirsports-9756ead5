@@ -8,16 +8,22 @@ const state = vi.hoisted(() => ({
     url: "/store",
     icon_url: null,
     image_url: null,
-    audience: { type: "tokens", user_ids: ["00000000-0000-4000-8000-000000000201"] },
+    audience: { type: "tokens", user_ids: ["00000000-0000-4000-8000-000000000201"] } as Record<string, unknown>,
     scheduled_at: null,
     status: "queued",
     category: "promos",
+    deep_link_target: null as Record<string, unknown> | null,
   },
   userId: "00000000-0000-4000-8000-000000000201",
   tokenRows: [{ user_id: "00000000-0000-4000-8000-000000000201", token: "device-token" }],
   preferenceRows: [] as Array<Record<string, unknown>>,
   preferenceError: null as { message: string } | null,
   campaignUpdates: [] as Array<Record<string, unknown>>,
+  historyInsertInputs: [] as Array<Array<Record<string, unknown>>>,
+  historyInsertError: null as { message: string } | null,
+  reservationError: null as { message: string } | null,
+  reservationReason: "reserved",
+  reservationCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
   selectedColumns: [] as string[],
   dueCampaignId: null as string | null,
   dueCampaignLimit: null as number | null,
@@ -41,10 +47,29 @@ vi.mock("@/lib/fcm.server", () => ({
 }));
 vi.mock("@/lib/campaigns.functions", () => ({
   resolveAudienceUserIds: state.resolveAudience,
-  isTopicAudience: () => false,
+  isTopicAudience: (audience: unknown) =>
+    Boolean(audience && typeof audience === "object" && (audience as { type?: unknown }).type === "topic"),
   AudienceSchema: { safeParse: (value: unknown) => ({ success: true, data: value }) },
 }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: state.from } }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: state.from,
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name !== "reserve_promo_delivery_slots") return { data: null, error: null };
+      state.reservationCalls.push({ name, args });
+      if (state.reservationError) return { data: null, error: state.reservationError };
+      const userIds = args.p_user_ids as string[];
+      return {
+        data: userIds.map((user_id) => ({
+          user_id,
+          allowed: state.reservationReason === "reserved",
+          reason: state.reservationReason,
+        })),
+        error: null,
+      };
+    },
+  },
+}));
 
 import { Route } from "@/routes/api.public.push-dispatch";
 
@@ -55,12 +80,15 @@ const dispatch = (Route as unknown as {
 function makeQuery(table: string) {
   const context: { update?: Record<string, unknown> } = {};
   const query: Record<string, any> = {};
-  query.insert = (rows: Array<Record<string, unknown>>) => ({
-    select: async () => ({
-      data: rows.map((row, index) => ({ id: `history-${index}`, user_id: row.user_id })),
-      error: null,
-    }),
-  });
+  query.insert = (rows: Array<Record<string, unknown>>) => {
+    if (table === "notification_history") state.historyInsertInputs.push(rows);
+    return {
+      select: async () => ({
+        data: rows.map((row, index) => ({ id: `history-${index}`, user_id: row.user_id })),
+        error: table === "notification_history" ? state.historyInsertError : null,
+      }),
+    };
+  };
   query.select = (columns: string) => {
     state.selectedColumns.push(`${table}:${columns}`);
     return query;
@@ -99,9 +127,17 @@ function makeQuery(table: string) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-25T15:30:00.000Z"));
+  state.campaign.category = "promos";
+  state.campaign.deep_link_target = null;
+  state.campaign.audience = { type: "tokens", user_ids: [state.userId] };
   state.preferenceRows = [];
   state.preferenceError = null;
   state.campaignUpdates = [];
+  state.historyInsertInputs = [];
+  state.historyInsertError = null;
+  state.reservationError = null;
+  state.reservationReason = "reserved";
+  state.reservationCalls = [];
   state.selectedColumns = [];
   state.dueCampaignId = null;
   state.dueCampaignLimit = null;
@@ -196,6 +232,113 @@ describe("push campaign preference enforcement", () => {
     expect(state.sendFcmMessage).not.toHaveBeenCalled();
   });
 
+  it("requires both opt-ins and reserves the per-user cap for store-drop campaigns", async () => {
+    state.campaign.category = "store";
+    state.preferenceRows = [{
+      id: state.userId,
+      notif_promos: true,
+      notif_drops: false,
+      notif_minimal_mode: false,
+    }];
+
+    const optedOut = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+    expect(optedOut.status).toBe(200);
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
+    expect(state.reservationCalls).toHaveLength(0);
+
+    state.campaignUpdates = [];
+    state.historyInsertInputs = [];
+    state.preferenceRows = [{
+      id: state.userId,
+      notif_promos: true,
+      notif_drops: true,
+      notif_minimal_mode: false,
+    }];
+    const optedIn = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(optedIn.status).toBe(200);
+    expect(state.reservationCalls).toHaveLength(1);
+    expect(state.reservationCalls[0]).toMatchObject({
+      name: "reserve_promo_delivery_slots",
+      args: {
+        p_source: "campaign_dispatch",
+        p_campaign_id: state.campaign.id,
+        p_require_store_drops: true,
+      },
+    });
+    expect(state.sendFcmMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires both promo and drops consent for a general campaign with a store deep link", async () => {
+    state.campaign.category = "general";
+    state.campaign.deep_link_target = { type: "store", id: "product-123" };
+    state.preferenceRows = [{
+      id: state.userId,
+      notif_promos: true,
+      notif_drops: false,
+      notif_minimal_mode: false,
+    }];
+    state.reservationReason = "preference_disabled";
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(200);
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
+    expect(state.historyInsertInputs).toHaveLength(0);
+  });
+
+  it("uses the promo reservation authority for a store deep link even when category is general", async () => {
+    state.campaign.category = "general";
+    state.campaign.deep_link_target = { type: "store", id: "product-123" };
+    state.preferenceRows = [{
+      id: state.userId,
+      notif_promos: true,
+      notif_drops: true,
+      notif_minimal_mode: false,
+    }];
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(200);
+    expect(state.reservationCalls).toHaveLength(1);
+    expect(state.reservationCalls[0]).toMatchObject({
+      name: "reserve_promo_delivery_slots",
+      args: {
+        p_event_key: "store_launch:product-123",
+        p_source: "campaign_dispatch",
+        p_require_store_drops: true,
+      },
+    });
+    expect(state.historyInsertInputs[0][0]).toMatchObject({ category: "store" });
+    expect(state.sendFcmMessage.mock.calls[0][0]).toMatchObject({ category: "store" });
+  });
+
+  it("rejects a topic campaign with a store deep link regardless of its supplied category", async () => {
+    state.campaign.category = "general";
+    state.campaign.audience = { type: "topic", topic: "all-athletes" };
+    state.campaign.deep_link_target = { type: "store", id: "product-123" };
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ reason: "promo_topic_audience_unsupported" });
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
+    expect(state.reservationCalls).toHaveLength(0);
+  });
+
+  it("keeps general campaigns without a store target transactional", async () => {
+    state.campaign.category = "general";
+    state.campaign.deep_link_target = null;
+    state.preferenceRows = [{ id: state.userId, notif_minimal_mode: false }];
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(200);
+    expect(state.reservationCalls).toHaveLength(0);
+    expect(state.sendFcmMessage).toHaveBeenCalledTimes(1);
+    expect(state.sendFcmMessage.mock.calls[0][0]).toMatchObject({ category: "general" });
+  });
+
   it("requeues without sending if recipient preferences cannot be read", async () => {
     state.preferenceError = { message: "database unavailable" };
 
@@ -213,5 +356,57 @@ describe("push campaign preference enforcement", () => {
       sent_at: null,
       error: "recipient_preferences_unavailable",
     });
+  });
+
+  it("does not call FCM after a notification history insert fails", async () => {
+    state.preferenceRows = [{ id: state.userId, notif_promos: true, notif_minimal_mode: false }];
+    state.historyInsertError = { message: "history unavailable" };
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ reason: "notification_history_insert_failed" });
+    expect(state.historyInsertInputs).toHaveLength(1);
+    expect(state.historyInsertInputs[0]).toHaveLength(1);
+    expect(state.historyInsertInputs[0][0]).toMatchObject({
+      user_id: state.userId,
+      dedupe_key: `campaign:${state.campaign.id}`,
+    });
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
+    expect(state.campaignUpdates.at(-1)).toMatchObject({
+      status: "failed",
+      error: "notification_history_insert_failed",
+    });
+  });
+
+  it("reserves once per recipient and writes one history row for multiple device tokens", async () => {
+    state.preferenceRows = [{ id: state.userId, notif_promos: true, notif_minimal_mode: false }];
+    state.tokenRows = [
+      { user_id: state.userId, token: "device-token-a" },
+      { user_id: state.userId, token: "device-token-b" },
+    ];
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(200);
+    expect(state.historyInsertInputs).toHaveLength(1);
+    expect(state.historyInsertInputs[0]).toHaveLength(1);
+    expect(state.sendFcmMessage).toHaveBeenCalledTimes(2);
+    expect(state.sendFcmMessage.mock.calls.map((call) => call[0].notificationId)).toEqual([
+      "history-0",
+      "history-0",
+    ]);
+  });
+
+  it("does not send if the durable promo reservation is unavailable", async () => {
+    state.preferenceRows = [{ id: state.userId, notif_promos: true, notif_minimal_mode: false }];
+    state.reservationError = { message: "reservation unavailable" };
+
+    const response = await dispatch({ request: new Request("https://ilwirsports.app/api/public/push-dispatch") });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ reason: "promo_reservation_unavailable" });
+    expect(state.historyInsertInputs).toHaveLength(0);
+    expect(state.sendFcmMessage).not.toHaveBeenCalled();
   });
 });

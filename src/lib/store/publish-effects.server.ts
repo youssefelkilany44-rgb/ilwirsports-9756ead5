@@ -63,19 +63,21 @@ async function applySeo(product: Record<string, unknown>): Promise<string[]> {
   const fill = fillProductSeo(product as unknown as ProductSeoProduct);
   if (!fill.filled.length) return [];
 
-  const metadata = { ...asRecord(product.metadata), ...fill.metadata };
-  const patch: Record<string, unknown> = { metadata };
-  if (fill.faq) patch.faq = fill.faq;
-  if (fill.pillars) patch.pillars = fill.pillars;
-
-  const { error } = await supabaseAdmin
-    .from("products")
-    .update(patch as never)
-    .eq("id", productId);
+  const { data, error } = await supabaseAdmin.rpc("apply_product_seo_patch", {
+    p_product_id: productId,
+    p_metadata_patch: fill.metadata as never,
+    p_faq: (fill.faq ?? null) as never,
+    p_pillars: (fill.pillars ?? null) as never,
+  });
   if (error) throw new Error(error.message);
+  const result = data as { ok?: boolean; applied?: unknown } | null;
+  if (!result?.ok) throw new Error("product_seo_patch_not_applied");
+  const applied = Array.isArray(result.applied)
+    ? result.applied.filter((field): field is string => typeof field === "string")
+    : [];
 
-  await audit("store.seo_filled", productId, null, { fields: fill.filled });
-  return fill.filled;
+  if (applied.length > 0) await audit("store.seo_filled", productId, null, { fields: applied });
+  return applied;
 }
 
 /** Step (b): upsert the auto article on `product_id`. */
@@ -204,18 +206,14 @@ async function queueLaunchAnnouncement(
     return emptyOutcome("already_attempted", { audit_recorded: auditRecorded });
   }
 
-  // Claim the first-publish slot before notifying. Only the caller whose
-  // conditional UPDATE returned a row may send; a lost response is fail-closed.
-  const nowIso = new Date().toISOString();
-  let claim: { id?: string } | null = null;
+  // Claim the first-publish slot through an atomic JSONB field update. It merges
+  // launched_at into the latest row value and cannot replace concurrent owner
+  // metadata edits. A lost response is fail-closed; this invocation does not send.
+  let claim: { claimed?: boolean; reason?: string; launched_at?: string } | null = null;
   try {
-    const { data, error } = await supabaseAdmin
-      .from("products")
-      .update({ metadata: { ...meta, launched_at: nowIso } } as never)
-      .eq("id", productId)
-      .is("metadata->>launched_at", null)
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await supabaseAdmin.rpc("claim_product_launch_announcement", {
+      p_product_id: productId,
+    });
     if (error) {
       const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
         status: "claim_unknown",
@@ -223,7 +221,7 @@ async function queueLaunchAnnouncement(
       });
       return emptyOutcome("claim_unknown", { audit_recorded: auditRecorded });
     }
-    claim = data as { id?: string } | null;
+    claim = data as { claimed?: boolean; reason?: string; launched_at?: string } | null;
   } catch {
     const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
       status: "claim_unknown",
@@ -231,25 +229,27 @@ async function queueLaunchAnnouncement(
     });
     return emptyOutcome("claim_unknown", { audit_recorded: auditRecorded });
   }
-  if (!claim?.id) {
+  if (claim?.claimed !== true) {
+    const status = claim?.reason === "product_not_found" ? "claim_unknown" : "already_claimed";
     const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
-      status: "already_claimed",
+      status,
       retry_suppressed: true,
     });
-    return emptyOutcome("already_claimed", { audit_recorded: auditRecorded });
+    return emptyOutcome(status, { audit_recorded: auditRecorded });
   }
 
-  // Opted-in members only. notifyUsers rechecks the explicit promo preference
-  // and applies this launch's dedupe key. The direct path has no per-recipient
-  // cap or quiet-hour deferral, and its generic email fallback lacks the
-  // marketing email consent gate, so suppress email until it uses the
-  // compliant marketing dispatcher.
+  // Opted-in members only. notifyUsers rechecks explicit promo consent,
+  // reserves the shared recipient cap, and applies this launch's dedupe key.
+  // Quiet-hour recipients are skipped without deferral. The generic email
+  // fallback lacks marketing consent, so suppress it until a compliant
+  // marketing dispatcher is available.
   let audience: Array<{ id: string }> = [];
   try {
     const { data, error: audError } = await supabaseAdmin
       .from("profiles_private")
       .select("id")
       .eq("notif_promos", true)
+      .eq("notif_drops", true)
       .limit(5000);
     if (audError) {
       const auditRecorded = await audit("store.launch_delivery_result", productId, null, {
@@ -395,10 +395,9 @@ export async function onProductPublished(
     });
   }
 
-  // Re-read after the SEO write. The launch step stamps metadata.launched_at by
-  // writing the WHOLE metadata object, so building it from the pre-SEO copy
-  // erased every field applySeo had just filled (Phase C review). If the
-  // re-read fails, fall back to the copy we have rather than skipping steps.
+  // Re-read after the SEO patch so article generation sees the latest fields.
+  // Both SQL writes merge under a row lock; if this read fails, the SEO patch
+  // and launch claim still preserve unrelated metadata and fail closed on send.
   if (Array.isArray(steps.seo) && steps.seo.length > 0) {
     try {
       product = (await readProductForEffects(productId)) ?? product;

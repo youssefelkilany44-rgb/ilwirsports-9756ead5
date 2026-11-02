@@ -13,6 +13,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isPromotionalPushCategory } from "@/lib/campaign-delivery-policy";
 
 async function assertAdmin(ctx: unknown) {
   const c = ctx as {
@@ -315,9 +316,22 @@ export const retryDispatchAttempts = createServerFn({ method: "POST" })
       }>;
 
       let missing = 0;
+      let retried = 0;
       const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
       const attemptLogs: Array<Record<string, unknown>> = [];
       for (const a of rows) {
+        // Attempt rows do not retain the original campaign/event id, so an
+        // admin retry cannot safely reuse the durable recipient reservation.
+        // Never let diagnostics replay promotional traffic around that cap.
+        if (isPromotionalPushCategory(a.category)) {
+          results.push({
+            id: a.id,
+            ok: false,
+            error: "Promotional retry is blocked here; use the original campaign dispatch so recipient caps can be checked.",
+          });
+          continue;
+        }
+
         const { data: tks } = await supabaseAdmin
           .from("fcm_tokens")
           .select("token,platform")
@@ -336,6 +350,7 @@ export const retryDispatchAttempts = createServerFn({ method: "POST" })
           body: "Retry from admin diagnostics.",
           category: a.category ?? "system",
         });
+        retried++;
         results.push({ id: a.id, ok: res.ok, error: res.error ?? null });
         attemptLogs.push({
           user_id: a.user_id,
@@ -363,7 +378,7 @@ export const retryDispatchAttempts = createServerFn({ method: "POST" })
           );
       }
       return {
-        retried: rows.length,
+        retried,
         ok: results.filter((r) => r.ok).length,
         failed: results.filter((r) => !r.ok).length,
         missingToken: missing,

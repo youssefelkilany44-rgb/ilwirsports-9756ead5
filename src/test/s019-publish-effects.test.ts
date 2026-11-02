@@ -183,6 +183,8 @@ describe("T106 wiring — publish runs the effects and can never fail on them", 
     const launch = effects.slice(start, end);
     expect(launch).toContain('event: "store_launch"');
     expect(launch).toContain("suppressEmailFallback: true");
+    expect(launch).toContain('.eq("notif_promos", true)');
+    expect(launch).toContain('.eq("notif_drops", true)');
     expect(launch).not.toContain("emailDataBuilder");
   });
 

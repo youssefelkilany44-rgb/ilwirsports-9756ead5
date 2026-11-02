@@ -14648,6 +14648,19 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      apply_product_seo_patch: {
+        Args: {
+          p_faq?: Json | null
+          p_metadata_patch: Json
+          p_pillars?: Json | null
+          p_product_id: string
+        }
+        Returns: Json
+      }
+      claim_product_launch_announcement: {
+        Args: { p_product_id: string }
+        Returns: Json
+      }
       admin_queue_product_launch_campaign: {
         Args: {
           p_actor_id: string
@@ -14667,6 +14680,16 @@ export type Database = {
       }
       admin_reconcile_product_launch_campaign_confirmation: {
         Args: { p_actor_id: string; p_confirm_nonce: string }
+        Returns: Json
+      }
+      reserve_promo_delivery_slots: {
+        Args: {
+          p_campaign_id?: string | null
+          p_require_store_drops?: boolean
+          p_event_key: string
+          p_source: string
+          p_user_ids: string[]
+        }
         Returns: Json
       }
       admin_grant_membership: {

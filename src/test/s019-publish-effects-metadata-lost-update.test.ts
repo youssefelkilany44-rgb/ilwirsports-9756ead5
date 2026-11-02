@@ -1,12 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * Phase C review (Kim, blocker): onProductPublished read the product ONCE, then
- *   1. applySeo wrote   metadata = { ...original, ...seoFill }
- *   2. queueLaunchAnnouncement wrote metadata = { ...original, launched_at }
- * Step 2 was built from the PRE-SEO copy, so it erased every SEO field step 1
- * had just filled, on every product's first publish. Each step was only ever
- * tested alone, so nothing caught the interaction.
+ * Publish effects must merge generated fields into the latest product row so
+ * a concurrent owner edit cannot be erased by a stale metadata snapshot.
  */
 
 const db = vi.hoisted(() => ({
@@ -19,6 +15,9 @@ const db = vi.hoisted(() => ({
   notifyThrows: false,
   notifyCalls: 0,
   auditFails: false,
+  productReadCount: 0,
+  ownerEditBeforeSeoWrite: false,
+  ownerEditAfterSecondRead: false,
 }));
 
 vi.mock("@/lib/notify.server", () => ({
@@ -38,6 +37,14 @@ vi.mock("@/integrations/supabase/client.server", () => {
     const resolve = () => {
       if (table === "products") {
         if (op === "update" && patch && db.product && !selected) {
+          if (db.ownerEditBeforeSeoWrite && patch.metadata) {
+            const currentMetadata = db.product.metadata as Record<string, unknown>;
+            db.product = {
+              ...db.product,
+              metadata: { ...currentMetadata, owner_concurrent_edit: "keep this" },
+            };
+            db.ownerEditBeforeSeoWrite = false;
+          }
           db.productUpdates.push(patch);
           db.product = { ...db.product, ...patch };
           return { data: [{ id: db.product.id }], error: null };
@@ -90,6 +97,19 @@ vi.mock("@/integrations/supabase/client.server", () => {
           db.product = { ...db.product, ...patch };
           return { data: { id: db.product.id }, error: null };
         }
+        if (table === "products" && op === "select") {
+          db.productReadCount += 1;
+          const snapshot = resolve();
+          if (db.productReadCount === 2 && db.ownerEditAfterSecondRead && db.product) {
+            const currentMetadata = db.product.metadata as Record<string, unknown>;
+            db.product = {
+              ...db.product,
+              metadata: { ...currentMetadata, owner_concurrent_edit: "keep this too" },
+            };
+            db.ownerEditAfterSecondRead = false;
+          }
+          return snapshot;
+        }
         return resolve();
       },
       single: async () =>
@@ -102,7 +122,45 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: {
       from: (t: string) => chain(t),
-      rpc: async () => ({ data: null, error: null }),
+      rpc: async (name: string, args: Record<string, unknown>) => {
+        if (name === "apply_product_seo_patch") {
+          if (!db.product) return { data: { ok: false, applied: [] }, error: null };
+          let current = db.product.metadata as Record<string, unknown>;
+          if (db.ownerEditBeforeSeoWrite) {
+            current = { ...current, owner_concurrent_edit: "keep this" };
+            db.ownerEditBeforeSeoWrite = false;
+          }
+          const metadataPatch = args.p_metadata_patch as Record<string, unknown>;
+          const applied = Object.keys(metadataPatch);
+          const next: Record<string, unknown> = { ...current };
+          for (const [key, value] of Object.entries(metadataPatch)) {
+            const old = next[key];
+            if (old === null || old === undefined || (typeof old === "string" && !old.trim())) {
+              next[key] = value;
+            }
+          }
+          const faq = args.p_faq ?? db.product.faq;
+          const pillars = args.p_pillars ?? db.product.pillars;
+          if (args.p_faq != null && db.product.faq == null) applied.push("faq");
+          if (args.p_pillars != null && db.product.pillars == null) applied.push("pillars");
+          db.product = { ...db.product, metadata: next, faq, pillars };
+          db.productUpdates.push({ metadata: next });
+          return { data: { ok: true, applied }, error: null };
+        }
+        if (name === "claim_product_launch_announcement") {
+          if (!db.product) return { data: { claimed: false, reason: "product_not_found" }, error: null };
+          const forced = db.claimResults.shift();
+          const current = db.product.metadata as Record<string, unknown>;
+          if (forced === false || (typeof current.launched_at === "string" && current.launched_at)) {
+            return { data: { claimed: false, reason: "already_claimed" }, error: null };
+          }
+          const next = { ...current, launched_at: "2026-11-02T00:00:00.000Z" };
+          db.product = { ...db.product, metadata: next };
+          db.productUpdates.push({ metadata: next });
+          return { data: { claimed: true, launched_at: next.launched_at }, error: null };
+        }
+        return { data: null, error: null };
+      },
     },
   };
 });
@@ -126,6 +184,9 @@ describe("S-019 Phase C: publish effects must not erase the SEO metadata they ju
     db.notifyThrows = false;
     db.notifyCalls = 0;
     db.auditFails = false;
+    db.productReadCount = 0;
+    db.ownerEditBeforeSeoWrite = false;
+    db.ownerEditAfterSecondRead = false;
     db.product = {
       id: "11111111-1111-1111-1111-111111111111",
       slug: "obsidian-jersey",
@@ -159,9 +220,26 @@ describe("S-019 Phase C: publish effects must not erase the SEO metadata they ju
     const finalMeta = db.product!.metadata as Record<string, unknown>;
     expect(typeof finalMeta.launched_at).toBe("string");
     expect(finalMeta.owner_note).toBe("keep me");
-    // NEGATIVE CONTROL: on the old code the launch stamp is built from the
-    // pre-SEO copy and every seo_* key below is gone.
+    // Atomic launch stamping must preserve the SEO fields written by the patch.
     for (const k of seoKeys) expect(finalMeta[k], `metadata.${k} was erased`).toBeDefined();
+  });
+
+  it("preserves concurrent owner metadata edits made after the SEO snapshot", async () => {
+    db.ownerEditBeforeSeoWrite = true;
+
+    const { onProductPublished } = await import("@/lib/store/publish-effects.server");
+    await onProductPublished(String(db.product!.id));
+
+    expect((db.product!.metadata as Record<string, unknown>).owner_concurrent_edit).toBe("keep this");
+  });
+
+  it("preserves concurrent owner metadata edits made after the launch snapshot", async () => {
+    db.ownerEditAfterSecondRead = true;
+
+    const { onProductPublished } = await import("@/lib/store/publish-effects.server");
+    await onProductPublished(String(db.product!.id));
+
+    expect((db.product!.metadata as Record<string, unknown>).owner_concurrent_edit).toBe("keep this too");
   });
 
   it("reports zero tokens without claiming a queued launch and suppresses retry", async () => {

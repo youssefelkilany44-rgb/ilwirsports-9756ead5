@@ -9,8 +9,10 @@ import {
 } from "@/lib/campaigns.functions";
 import {
   evaluatePushCampaignRecipient,
+  isPromotionalPushCategory,
   type PushCampaignPreferences,
 } from "@/lib/campaign-delivery-policy";
+import { reservePromoDeliverySlots } from "@/lib/promo-reservations.server";
 type FcmModule = typeof import("@/lib/fcm.server");
 let _fcm: FcmModule | null = null;
 async function fcm(): Promise<FcmModule> {
@@ -98,7 +100,7 @@ async function handler(campaignId: string | null = null) {
   const nowIso = new Date().toISOString();
   let dueQuery = supabaseAdmin
     .from("push_campaigns")
-    .select("id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category")
+    .select("id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category,deep_link_target")
     .in("status", ["queued", "scheduled"])
     .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`);
   if (campaignId) dueQuery = dueQuery.eq("id", campaignId);
@@ -122,7 +124,18 @@ async function handler(campaignId: string | null = null) {
       .maybeSingle();
     if (claim.error || !claim.data) continue;
 
-    const category = (campaign as { category?: string | null }).category ?? null;
+    const requestedCategory = (campaign as { category?: string | null }).category ?? null;
+    const deepLink = (campaign as { deep_link_target?: unknown }).deep_link_target;
+    const target = deepLink && typeof deepLink === "object"
+      ? deepLink as { type?: unknown; id?: unknown }
+      : null;
+    const hasStoreDeepLink = target?.type === "store";
+    // A store target is promotional even if persisted campaign data labels it
+    // general. Use the store category so recipient policy and history agree.
+    const category = hasStoreDeepLink && !isPromotionalPushCategory(requestedCategory)
+      ? "store"
+      : requestedCategory;
+    const promoCampaign = hasStoreDeepLink || isPromotionalPushCategory(requestedCategory);
     const rawAudience = campaign.audience as unknown;
 
     // Canonical runtime parser: the DB JSON is untrusted. A missing, null,
@@ -139,6 +152,27 @@ async function handler(campaignId: string | null = null) {
 
     // === Topic broadcast — one FCM call, no per-user filtering possible ===
     if (audience && isTopicAudience(audience)) {
+      if (promoCampaign) {
+        await supabaseAdmin
+          .from("push_campaigns")
+          .update({
+            status: "failed",
+            sent_count: 0,
+            failed_count: 1,
+            delivered_count: 0,
+            error: "promo_topic_audience_unsupported",
+          } as never)
+          .eq("id", campaign.id);
+        return Response.json(
+          {
+            ok: false,
+            reason: "promo_topic_audience_unsupported",
+            campaign_id: campaign.id,
+            message: "Promotional delivery requires per-recipient consent and cap checks.",
+          },
+          { status: 503 },
+        );
+      }
       const topicAud = audience as { type: "topic"; topic: string };
       const r = await sendFcmMessage({
         topic: topicAud.topic,
@@ -210,7 +244,7 @@ async function handler(campaignId: string | null = null) {
 
     // Filter by category, minimal mode, and each recipient's local quiet hours.
     const policyNow = new Date();
-    const eligibleTokens = tokens.filter((row) => {
+    const policyEligibleTokens = tokens.filter((row) => {
       return evaluatePushCampaignRecipient(
         prefsByUser.get(row.user_id),
         category,
@@ -218,20 +252,69 @@ async function handler(campaignId: string | null = null) {
       ).allowed;
     });
 
+    let eligibleTokens = policyEligibleTokens;
+    let promoEventKey: string | null = null;
+    if (promoCampaign) {
+      promoEventKey = hasStoreDeepLink && typeof target?.id === "string" && target.id.trim().length > 0
+        ? `store_launch:${target.id}`
+        : `campaign:${campaign.id}`;
+      const candidateIds = Array.from(new Set(policyEligibleTokens.map((row) => row.user_id)));
+      if (candidateIds.length > 0) {
+        try {
+          const reservations = await reservePromoDeliverySlots({
+            p_user_ids: candidateIds,
+            p_event_key: promoEventKey,
+            p_source: "campaign_dispatch",
+            p_campaign_id: campaign.id,
+            p_require_store_drops: hasStoreDeepLink || category === "store" || category === "drops",
+          });
+          const reservedIds = new Set(
+            reservations
+              .filter((row) => row.allowed === true && row.reason === "reserved")
+              .map((row) => row.user_id)
+              .filter((id): id is string => typeof id === "string"),
+          );
+          eligibleTokens = policyEligibleTokens.filter((row) => reservedIds.has(row.user_id));
+        } catch {
+          const update = await supabaseAdmin
+            .from("push_campaigns")
+            .update({
+              status: "failed",
+              sent_count: 0,
+              failed_count: 1,
+              delivered_count: 0,
+              error: "promo_reservation_unavailable",
+            } as never)
+            .eq("id", campaign.id);
+          return Response.json(
+            {
+              ok: false,
+              reason: update.error ? "promo_reservation_and_status_update_unavailable" : "promo_reservation_unavailable",
+              campaign_id: campaign.id,
+              message: "No promotional messages were sent. Reconcile the campaign status before retrying.",
+            },
+            { status: 503 },
+          );
+        }
+      }
+    }
+
     const skipped = tokens.length - eligibleTokens.length;
     let sent = 0;
     let failed = 0;
     const dropTokens: string[] = [];
     const historyRows: Array<Record<string, unknown>> = [];
 
-    const batchSize = 20;
-    for (let i = 0; i < eligibleTokens.length; i += batchSize) {
-      const slice = eligibleTokens.slice(i, i + batchSize);
-
-      // Pre-create history rows so each FCM payload can carry its
-      // notification_history.id for click tracking.
-      const inserts = slice.map((row) => ({
-        user_id: row.user_id,
+    // Insert exactly one click-tracking/history row per recipient, regardless
+    // of device-token count. Complete every insert batch before sending any
+    // device payload so an insert error can never be followed by an FCM send.
+    const eligibleUserIds = Array.from(new Set(eligibleTokens.map((row) => row.user_id)));
+    const idByUser = new Map<string, string>();
+    const historyBatchSize = 200;
+    for (let i = 0; i < eligibleUserIds.length; i += historyBatchSize) {
+      const userSlice = eligibleUserIds.slice(i, i + historyBatchSize);
+      const inserts = userSlice.map((user_id) => ({
+        user_id,
         campaign_id: campaign.id,
         title: campaign.title,
         body: campaign.body,
@@ -240,15 +323,50 @@ async function handler(campaignId: string | null = null) {
         icon_url: campaign.icon_url,
         category,
         status: "delivered",
+        ...(promoEventKey ? { dedupe_key: promoEventKey } : {}),
       }));
-      const { data: inserted } = await supabaseAdmin
+      const { data: inserted, error: historyError } = await supabaseAdmin
         .from("notification_history")
         .insert(inserts as never)
         .select("id,user_id");
-      const idByUser = new Map<string, string>();
-      for (const row of (inserted ?? []) as Array<{ id: string; user_id: string }>) {
-        idByUser.set(row.user_id, row.id);
+      const rows = (inserted ?? []) as Array<{ id: string; user_id: string }>;
+      if (historyError || rows.length !== userSlice.length || rows.some((row) => !row.id || !userSlice.includes(row.user_id))) {
+        if (idByUser.size > 0) {
+          await supabaseAdmin
+            .from("notification_history")
+            .update({ status: "failed" } as never)
+            .in("id", Array.from(idByUser.values()));
+        }
+        const campaignStatusUpdate = await supabaseAdmin
+          .from("push_campaigns")
+          .update({
+            status: "failed",
+            sent_count: 0,
+            failed_count: userSlice.length,
+            delivered_count: 0,
+            error: "notification_history_insert_failed",
+          } as never)
+          .eq("id", campaign.id);
+        return Response.json(
+          {
+            ok: false,
+            reason: "notification_history_insert_failed",
+            campaign_id: campaign.id,
+            campaign_status: campaignStatusUpdate.error ? "unknown_sending" : "failed",
+            retry_suppressed: true,
+            message: campaignStatusUpdate.error
+              ? "No FCM sends were started. Campaign status could not be updated; reconcile it before any retry."
+              : "No FCM sends were started. Reconcile the failed campaign before any retry.",
+          },
+          { status: 503 },
+        );
       }
+      for (const row of rows) idByUser.set(row.user_id, row.id);
+    }
+
+    const batchSize = 20;
+    for (let i = 0; i < eligibleTokens.length; i += batchSize) {
+      const slice = eligibleTokens.slice(i, i + batchSize);
 
       const batchResults = await Promise.all(
         slice.map((row) =>
@@ -262,7 +380,12 @@ async function handler(campaignId: string | null = null) {
             campaignId: campaign.id,
             notificationId: idByUser.get(row.user_id) ?? null,
             category,
-          }).then((r) => ({ row, r })),
+          })
+            .then((r) => ({ row, r }))
+            .catch(() => ({
+              row,
+              r: { ok: false, status: 0, error: "provider_outcome_unknown" } as const,
+            })),
         ),
       );
       for (const { row, r } of batchResults) {
@@ -293,7 +416,7 @@ async function handler(campaignId: string | null = null) {
       await supabaseAdmin.from("fcm_topic_subscriptions").delete().in("token", dropTokens);
     }
 
-    await supabaseAdmin
+    const campaignUpdate = await supabaseAdmin
       .from("push_campaigns")
       .update({
         status: failed > 0 && sent === 0 ? "failed" : "sent",
@@ -303,6 +426,10 @@ async function handler(campaignId: string | null = null) {
         error: failed > 0 && sent === 0 ? "push_delivery_failed" : null,
       } as never)
       .eq("id", campaign.id);
+
+    if (campaignUpdate.error) {
+      deliveryFailure ??= "campaign_status_update_unavailable";
+    }
 
     results.push({ id: campaign.id, sent, failed, skipped });
   }

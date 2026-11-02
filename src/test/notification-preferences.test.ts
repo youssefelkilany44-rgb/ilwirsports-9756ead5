@@ -40,7 +40,7 @@ describe("notification preferences defaults", () => {
       "general",
     ];
     for (const c of cats) {
-      expect(allowsCategory(undefined, c)).toBe(c !== "promos");
+      expect(allowsCategory(undefined, c)).toBe(c !== "promos" && c !== "drops");
     }
   });
 
@@ -51,6 +51,13 @@ describe("notification preferences defaults", () => {
     expect(
       allowsCategory({ id: "u1", notif_minimal_mode: false } as NonNullable<P>, "promos"),
     ).toBe(false);
+  });
+
+  it("requires both general promo consent and store-drop preference for direct drops", () => {
+    expect(allowsCategory(fullPrefs(), "drops")).toBe(true);
+    expect(allowsCategory(fullPrefs({ notif_promos: false }), "drops")).toBe(false);
+    expect(allowsCategory(fullPrefs({ notif_drops: false }), "drops")).toBe(false);
+    expect(allowsCategory({ id: "u1", notif_minimal_mode: false } as NonNullable<P>, "drops")).toBe(false);
   });
 
   it("respects explicit false per category", () => {

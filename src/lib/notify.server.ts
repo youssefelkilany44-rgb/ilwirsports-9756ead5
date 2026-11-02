@@ -14,8 +14,8 @@
  *  2. `notifyUsers` — direct, fire-and-forget dispatch that writes one
  *     `notification_history` row per user and sends FCM via `sendFcmMessage`,
  *     filtering by `profiles_private.notif_<category>` + `notif_minimal_mode`.
- *     Promotional pushes require an explicit `notif_promos=true` row; missing
- *     preference rows fail closed for that category.
+ *     Promo and store-drop pushes require explicit consent rows; missing
+ *     preference rows fail closed for those categories.
  *     Use this for transactional/event notifications (request approved,
  *     payment status change, MVP awarded, order shipped, etc.) where the
  *     existing engagement ladder is overkill but per-user prefs still apply.
@@ -25,6 +25,7 @@
  * order update, etc.) is never blocked by FCM downtime.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { reservePromoDeliverySlots } from "@/lib/promo-reservations.server";
 import { sendFcmMessage, fcmConfigStatus } from "@/lib/fcm.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { getEventByName } from "@/lib/notification-events";
@@ -351,7 +352,8 @@ type Prefs = {
 };
 
 export function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
-  if (category === "promos" && p?.notif_promos !== true) return false;
+  if ((category === "promos" || category === "drops") && p?.notif_promos !== true) return false;
+  if (category === "drops" && p?.notif_drops !== true) return false;
   if (!p) return true; // no row → defaults allow
   if (p.notif_minimal_mode && !CRITICAL_CATEGORIES.has(category)) return false;
   const key = `notif_${category}` as keyof Prefs;
@@ -411,12 +413,75 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     prefsByUser = new Map();
   }
 
-  const eligibleIds = uniqueIds.filter((id) => allowsCategory(prefsByUser.get(id), args.category));
+  const dedupeKey = args.dedupeKey?.trim() ?? "";
+  const isStoreLaunch =
+    args.event === "store_launch" || source === "store.launch" || dedupeKey.startsWith("store_launch:");
+  let eligibleIds = uniqueIds.filter((id) => {
+    const preferences = prefsByUser.get(id);
+    if (!allowsCategory(preferences, args.category)) return false;
+    return !isStoreLaunch || (preferences?.notif_promos === true && preferences.notif_drops === true);
+  });
   result.skipped = uniqueIds.length - eligibleIds.length;
   if (eligibleIds.length === 0) {
     result.ok = true;
     result.steps.push({ step: "filter_prefs", ok: true, detail: "all filtered" });
     return result;
+  }
+
+  // All promo sends use the same serialized recipient cap and durable event
+  // reservation as the campaign dispatcher and enqueue_notification RPC.
+  // A reservation is retained after any later history/provider uncertainty.
+  if (args.category === "promos" || args.category === "drops" || isStoreLaunch) {
+    const eventKey = dedupeKey.startsWith("store_launch:")
+      ? dedupeKey
+      : dedupeKey.length > 0
+        ? `enqueue:${dedupeKey}`
+        : null;
+    if (!eventKey) {
+      result.steps.push({ step: "reserve_promo", ok: false, detail: "idempotency_key_required" });
+      await logNotifyFailure(source, "promo reservation requires a stable event key", { args });
+      result.failed = eligibleIds.length;
+      result.skipped += eligibleIds.length;
+      return result;
+    }
+
+    try {
+      const reservations = await reservePromoDeliverySlots({
+        p_user_ids: eligibleIds,
+        p_event_key: eventKey,
+        p_source: source === "store.launch" ? "store_launch_direct" : "enqueue_notification",
+        p_campaign_id: null,
+        p_require_store_drops: args.category === "drops" || isStoreLaunch,
+      });
+      const allowedIds = new Set(
+        reservations
+          .filter((row) => row.allowed === true && row.reason === "reserved")
+          .map((row) => row.user_id)
+          .filter((id): id is string => typeof id === "string"),
+      );
+      const missingIds = eligibleIds.filter(
+        (id) => !reservations.some((row) => row.user_id === id),
+      );
+      if (missingIds.length > 0) throw new Error("promo_reservation_result_incomplete");
+      result.skipped += eligibleIds.length - allowedIds.size;
+      eligibleIds = eligibleIds.filter((id) => allowedIds.has(id));
+      result.steps.push({
+        step: "reserve_promo",
+        ok: true,
+        detail: `${allowedIds.size} reserved, ${reservations.length - allowedIds.size} skipped`,
+      });
+    } catch (e) {
+      const msg = (e as Error)?.message ?? String(e);
+      result.steps.push({ step: "reserve_promo", ok: false, detail: msg });
+      await logNotifyFailure(source, `reserve_promo: ${msg}`, { args });
+      result.failed = eligibleIds.length;
+      result.skipped += eligibleIds.length;
+      return result;
+    }
+    if (eligibleIds.length === 0) {
+      result.ok = true;
+      return result;
+    }
   }
 
   // -------- Step 2: history rows (idempotent on dedupe_key) --------------
@@ -511,7 +576,13 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   const eventDef = args.event ? getEventByName(args.event) : undefined;
   const emailTemplate = eventDef?.emailTemplate ?? null;
 
-  if (emailFallbackUserIds.length > 0 && emailTemplate && !args.suppressEmailFallback) {
+  if (
+    emailFallbackUserIds.length > 0 &&
+    emailTemplate &&
+    !args.suppressEmailFallback &&
+    args.category !== "promos" &&
+    args.category !== "drops"
+  ) {
     try {
       const emailByUser = new Map<string, string>();
       for (const uid of emailFallbackUserIds) {
@@ -549,7 +620,9 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       ok: true,
       detail: args.suppressEmailFallback
         ? `${emailFallbackUserIds.length} user(s) handled by caller email leg`
-        : `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
+        : (args.category === "promos" || args.category === "drops")
+          ? `${emailFallbackUserIds.length} user(s) require the compliant marketing dispatcher`
+          : `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
     });
   }
 

@@ -45,6 +45,20 @@ describe("push campaign recipient policy", () => {
     });
   });
 
+  it.each(["store", "drops"])("requires promo and store-drop opt-in for %s campaigns", (category) => {
+    expect(evaluatePushCampaignRecipient({ notif_promos: true }, category, dayNow)).toEqual({
+      allowed: false,
+      reason: "preference_disabled",
+    });
+    expect(evaluatePushCampaignRecipient({ notif_drops: true }, category, dayNow)).toEqual({
+      allowed: false,
+      reason: "preference_disabled",
+    });
+    expect(
+      evaluatePushCampaignRecipient({ notif_promos: true, notif_drops: true }, category, dayNow),
+    ).toEqual({ allowed: true, reason: "allowed" });
+  });
+
   it("preserves allow-by-default for missing non-promo preference rows", () => {
     expect(evaluatePushCampaignRecipient(undefined, "messages", dayNow)).toEqual({
       allowed: true,

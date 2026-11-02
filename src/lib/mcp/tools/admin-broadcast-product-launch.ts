@@ -146,7 +146,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: broadcast product launch (preview & confirm)",
   description:
-    "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Push dispatch filters category preferences, minimal mode, and quiet hours, but has no per-recipient promo daily cap; marketing email consent is not used by this push-only tool. A service-role RPC atomically serializes this tool's confirms, checks the 24-hour promo cap, creates the push campaign, and records its audit and confirm nonce. Other promo campaign creators do not use that lock, so there is no cross-path global cap guarantee. Also enforces the PII guard and MYT quiet-hours scheduling.",
+    "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Dispatch requires explicit promo consent, minimal-mode eligibility, and quiet-hour eligibility, and shares a maximum of two promo events per recipient per rolling 24 hours; quiet-hour recipients are skipped rather than deferred. Marketing email consent is not used because this tool queues push only. A service-role RPC atomically serializes this tool's confirms, checks its once-per-day admin campaign cap, creates the push campaign, and records its audit and confirm nonce. Other campaign creators do not use that admin cap lock, so no cross-path one-campaign-per-day guarantee is claimed. Also enforces the PII guard and MYT quiet-hours scheduling.",
   inputSchema: rawInputShape,
   annotations: {
     readOnlyHint: false,
