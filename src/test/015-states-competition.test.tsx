@@ -70,6 +70,12 @@ describe("T085 PendingEntryResume — every terminal state renders", () => {
     expect(screen.getByText(/closes in/i)).toBeDefined();
   });
 
+  it("keeps unavailable payment disabled without pretending a request is running", () => {
+    render(<PendingEntryResume {...base} registration={freshPending(5)} disabled />);
+    expect(screen.getByRole("button", { name: /resume payment/i })).toBeDisabled();
+    expect(screen.queryByText(/starting payment/i)).toBeNull();
+  });
+
   it("stale: an expired-but-unswept entry stays honest about the odds", () => {
     render(<PendingEntryResume {...base} registration={freshPending(61)} />);
     expect(screen.getByText(/already be released/i)).toBeDefined();

@@ -93,9 +93,17 @@ describe("FlexWalkoverCard — in-app confirm, no window.confirm, no raw codes",
 });
 
 describe("join and register submit wait for the conduct hash", () => {
+  it("checks an available payment rail before paid flex and team registration", () => {
+    expect(joinSheet).toContain('!allowedRails.includes(method)');
+    expect(joinSheet).toContain('isPlatformLeague && allowedRails.includes("hitpay")');
+    expect(joinSheet).toContain('!allowedRails.includes(isPlatformLeague ? "hitpay" : rail)');
+    expect(register).toContain('!allowedRails.includes(activeRail)');
+    expect(register).toContain('(!isFree && allowedRails.length === 0)');
+    expect(joinSheet).toContain('doJoin("free")');
+  });
   it("FlexJoinSheet disables the paid submit and the free join until conductHash is set", () => {
     expect(joinSheet).toMatch(
-      /doJoin\(isPlatformLeague \? "hitpay" : rail\)\}[\s\S]{0,200}disabled=\{busy \|\| !conductHash\}/,
+      /doJoin\(isPlatformLeague \? "hitpay" : rail\)\}[\s\S]{0,200}disabled=\{\s*busy \|\| !conductHash \|\| !allowedRails\.includes/,
     );
     expect(joinSheet).toMatch(/doJoin\("free"\)\} disabled=\{busy \|\| !conductHash\}/);
     // Negative control: the old buttons were disabled only while busy.
@@ -104,7 +112,7 @@ describe("join and register submit wait for the conduct hash", () => {
 
   it("the register route disables submit until conductHash is set", () => {
     expect(register).toMatch(
-      /onClick=\{handleSubmit\}\s*\n\s*\/\/ W4[^\n]*\n\s*disabled=\{busy \|\| !conductHash\}/,
+      /onClick=\{handleSubmit\}\s*\n\s*\/\/ W4[^\n]*\n\s*disabled=\{busy \|\| !conductHash \|\| \(!isFree && allowedRails\.length === 0\)\}/,
     );
   });
 });

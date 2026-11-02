@@ -178,7 +178,7 @@ export function FlexJoinSheet({
   );
 
   async function doJoin(method: "free" | "hitpay" | "duitnow_receipt" | "whatsapp") {
-    if (method !== "free" && !isPlatformLeague && !allowedRails.includes(method)) {
+    if (method !== "free" && !allowedRails.includes(method)) {
       toast.error("Payments are paused — try again shortly.");
       return;
     }
@@ -584,7 +584,7 @@ export function FlexJoinSheet({
 
             {isPaid ? (
               <>
-                {isPlatformLeague ? (
+                {isPlatformLeague && allowedRails.includes("hitpay") ? (
                   /* PLATFORM LEAGUE → HitPay ONLY (DuitNow QR is a method inside HitPay). */
                   <div className="rounded-xl border border-primary/40 bg-primary/[0.06] p-3">
                     <div className="font-semibold text-pearl flex items-center gap-1.5 text-sm">
@@ -598,9 +598,24 @@ export function FlexJoinSheet({
                   </div>
                 ) : (
                   <>
-                    {allowedRails.length === 0 ? (
+                    {allowedRails.length === 0 || isPlatformLeague ? (
                       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
-                        Payments are paused — try again shortly.
+                        {paymentMethods.isError ? (
+                          <>
+                            <p>Could not check payment options.</p>
+                            <button
+                              type="button"
+                              className="mt-1 min-h-11 underline"
+                              onClick={() => void paymentMethods.refetch()}
+                            >
+                              Retry payment options
+                            </button>
+                          </>
+                        ) : paymentMethods.isLoading ? (
+                          "Checking payment options…"
+                        ) : (
+                          "Payments are paused — try again shortly."
+                        )}
                       </div>
                     ) : (
                       <div
@@ -689,7 +704,9 @@ export function FlexJoinSheet({
                   <PrimaryBtn
                     onClick={() => doJoin(isPlatformLeague ? "hitpay" : rail)}
                     // W4: no submit until the conduct hash the server checks is computed.
-                    disabled={busy || !conductHash}
+                    disabled={
+                      busy || !conductHash || !allowedRails.includes(isPlatformLeague ? "hitpay" : rail)
+                    }
                     icon={
                       busy ? (
                         <Loader2 className="size-4 animate-spin" />

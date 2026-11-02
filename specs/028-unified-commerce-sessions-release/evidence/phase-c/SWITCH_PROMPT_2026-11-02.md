@@ -1,5 +1,12 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-03 00:03 MYT
+
+- R028-42 payment availability source is in the integration worktree. Initial regression reproduced 3 failures and the repaired payment, checkout, WhatsApp, product-rail and league-route group passed 48/48. Independent source review identified membership loading and SSR connectivity display issues, both repaired; final TypeScript and deployed evidence remain open.
+- Promo R028-40 worker committed `924db0168` in its isolated worktree with 110 focused tests. PostgreSQL concurrency proof remains blocked; do not integrate or apply the migration without independent review and required proof or safe isolation.
+- League-close R028-16 and analytics funnel work remain active in their own worktrees. Do not overwrite their work. No main push or Publish occurred.
+- Fresh candidate/live migration check: 23 changed SQL files, 21 exact tracked hashes, one legacy tracked row without a single-source hash (`20261031000000`), and one intentionally pending post-Publish file (`20261103030000`). No hash mismatches. Live payment projection has the five expected domain-rule objects.
+
 ## Latest continuation — 2026-11-02 23:38 MYT
 
 - LIVE_DB_PROVEN: `20261103050000_public_payment_account_mask` and exact-source tracking were applied after an 8-second-lock guarded target rehearsal, Q16=0, and synthetic anonymous table/RPC checks. Independent readback verified SHA256 `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af`, one enabled mask trigger, a validated exact-mask constraint, zero unsafe public rows, default replica identity and unchanged M4 sync function. The live public account field was null before the change, so no real account value was changed. Private settings remain admin-RLS protected; a synthetic non-admin live SELECT returned zero rows. **Do not reapply.** Runtime Realtime/browser proof remains open.

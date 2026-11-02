@@ -41,16 +41,16 @@ function networkOnline() {
 }
 
 const FALLBACK: PublicPaymentMethods = {
-  hitpayEnabled: true,
+  hitpayEnabled: false,
   whatsappEnabled: false,
   duitnowEnabled: false,
-  hitpayReady: true,
+  hitpayReady: false,
   whatsappReady: false,
   duitnowReady: false,
-  hitpay_ready: true,
+  hitpay_ready: false,
   whatsapp_ready: false,
   duitnow_ready: false,
-  allowed_for_domain: ["hitpay"],
+  allowed_for_domain: [],
   whatsappNumber: null,
   duitnowQrImageUrl: null,
   duitnowAccountName: null,
@@ -80,6 +80,7 @@ export interface RealtimePaymentMethodsState extends PublicPaymentMethods {
   methods: PublicPaymentMethods;
   data: PublicPaymentMethods;
   isLoading: boolean;
+  isError: boolean;
   refetch: () => Promise<unknown>;
 }
 
@@ -100,7 +101,9 @@ export function useRealtimePaymentMethods(
 
   const [isLive, setIsLive] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
-  const isOnline = useSyncExternalStore(subscribeToNetwork, networkOnline, () => false);
+  // Server rendering has no browser network status. The query still has to
+  // succeed before any method is available, but unknown is not an offline error.
+  const isOnline = useSyncExternalStore(subscribeToNetwork, networkOnline, () => true);
 
   const query = useQuery<PublicPaymentMethods>({
     queryKey,
@@ -196,8 +199,13 @@ export function useRealtimePaymentMethods(
     };
   }, [qc, domain, productId]);
 
+  const currentData =
+    isOnline && !query.isError && !query.isFetching && !query.isPlaceholderData
+      ? (query.data ?? FALLBACK)
+      : FALLBACK;
+
   const rails = useMemo(() => {
-    const methods = query.data ?? FALLBACK;
+    const methods = currentData;
     const hitpayReady = Boolean(
       methods.hitpayReady &&
         methods.hitpayEnabled &&
@@ -221,9 +229,8 @@ export function useRealtimePaymentMethods(
       { id: "duitnow" as const, ready: duitnowReady, label: "DuitNow QR" },
       { id: "whatsapp" as const, ready: whatsappReady, label: "WhatsApp Order" },
     ];
-  }, [query.data, domain]);
+  }, [currentData, domain]);
 
-  const currentData = query.data ?? FALLBACK;
   return {
     ...currentData,
     rails,
@@ -232,7 +239,8 @@ export function useRealtimePaymentMethods(
     isOnline,
     methods: currentData,
     data: currentData,
-    isLoading: query.isLoading,
+    isLoading: query.isLoading || query.isFetching,
+    isError: query.isError || !isOnline,
     refetch: query.refetch,
   };
 }
@@ -243,11 +251,15 @@ export function railAllowed(
   rail: PaymentRail,
 ): boolean {
   if (isHitpayOnlyDomain(domain)) {
-    return rail === "hitpay" && Boolean(methods.hitpayReady ?? methods.hitpay_ready);
+    return (
+      rail === "hitpay" &&
+      methods.hitpayEnabled === true &&
+      Boolean(methods.hitpayReady ?? methods.hitpay_ready)
+    );
   }
   const global =
     rail === "hitpay"
-      ? (methods.hitpayEnabled ?? true)
+      ? (methods.hitpayEnabled ?? false)
       : rail === "whatsapp"
         ? (methods.whatsappEnabled ?? false)
         : (methods.duitnowEnabled ?? false);

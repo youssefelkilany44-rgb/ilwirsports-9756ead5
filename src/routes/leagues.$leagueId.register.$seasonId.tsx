@@ -163,6 +163,10 @@ function RegisterSeason() {
 
   async function handleResume() {
     if (!pending || pending.status !== "pending_payment") return;
+    if (!allowedRails.includes(activeRail)) {
+      toast.error("Payment options are unavailable. Please try again.");
+      return;
+    }
     setResumeBusy(true);
     try {
       if (activeRail === "hitpay") {
@@ -243,6 +247,10 @@ function RegisterSeason() {
   );
 
   async function handleSubmit() {
+    if (!isFree && !allowedRails.includes(activeRail)) {
+      toast.error("Payment options are unavailable. Please try again.");
+      return;
+    }
     if (!rosterReady) {
       toast.error(`${roster.sport} requires ${roster.min}–${roster.max} registered players.`);
       return;
@@ -376,9 +384,30 @@ function RegisterSeason() {
             amountLabel={`RM ${(pending.amount_cents / 100).toFixed(2)}`}
             onResume={() => void handleResume()}
             busy={resumeBusy}
+            disabled={allowedRails.length === 0}
             dashboardHref={`/leagues/${leagueId}`}
             dashboardLabel="Back to league"
           />
+          {allowedRails.length === 0 && (
+            <div role="status" className="mt-2 text-sm text-amber-200">
+              {paymentMethods.isError ? (
+                <>
+                  Could not check payment options.{" "}
+                  <button
+                    type="button"
+                    className="min-h-11 underline"
+                    onClick={() => void paymentMethods.refetch()}
+                  >
+                    Retry payment options
+                  </button>
+                </>
+              ) : paymentMethods.isLoading ? (
+                "Checking payment options…"
+              ) : (
+                "Payments are paused — try again shortly."
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -599,7 +628,22 @@ function RegisterSeason() {
                 </div>
                 {allowedRails.length === 0 ? (
                   <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
-                    Payments are paused — try again shortly.
+                    {paymentMethods.isError ? (
+                      <>
+                        <p>Could not check payment options.</p>
+                        <button
+                          type="button"
+                          className="mt-1 min-h-11 underline"
+                          onClick={() => void paymentMethods.refetch()}
+                        >
+                          Retry payment options
+                        </button>
+                      </>
+                    ) : paymentMethods.isLoading ? (
+                      "Checking payment options…"
+                    ) : (
+                      "Payments are paused — try again shortly."
+                    )}
                   </div>
                 ) : allowedRails.length === 1 ? (
                   <div className="rounded-xl border border-primary bg-primary/10 p-3 text-sm">
@@ -701,7 +745,7 @@ function RegisterSeason() {
           <button
             onClick={handleSubmit}
             // W4: no submit until conductHash is computed, so the registration never goes out with an empty hash.
-            disabled={busy || !conductHash || (!isFree && !isElite && allowedRails.length === 0)}
+            disabled={busy || !conductHash || (!isFree && allowedRails.length === 0)}
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

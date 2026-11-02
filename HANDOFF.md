@@ -1,4 +1,12 @@
-## 2026-11-02 23:38 MYT — Public payment projection privacy (latest)
+## 2026-11-03 00:03 MYT — Payment availability repair (latest)
+
+LOCAL_TESTED: the public payment projection no longer invents HitPay readiness after a failed/missing read or missing readiness flags. The realtime hook hides cached methods while offline, loading or after an error and can retry. Paid Flex and Team League paths enforce the available rail, including platform leagues and Elite; free registration remains separate. Membership and league screens expose retry on read errors. Initial regression reproduced 3 failures; the repaired group passed 48/48 focused checks. Independent source review identified membership loading and SSR connectivity display issues, both repaired, with SSR covered. Final TypeScript and deployed evidence remain open.
+
+R028-40 promo source exists at `924db0168`, with 110 worker-focused tests and PostgreSQL concurrency proof still blocked. It is not integrated or applied. R028-16 league-close transactional race and analytics funnel pagination remain under review in isolated worktrees. No main push or Publish has occurred.
+
+Fresh live migration reconciliation for candidate `14c73d2df`: 23 changed migration files, 21 exact tracked source hashes, one tracked legacy row `20261031000000` without a single-source hash, and one intentionally pending post-Publish membership migration `20261103030000`. No mismatched hashes. The live public payment projection has all five expected domain-rule objects.
+
+## 2026-11-02 23:38 MYT — Public payment projection privacy
 
 LIVE_DB_PROVEN: `20261103050000_public_payment_account_mask` applied with exact-source tracking after Q16=0, an 8-second lock timeout, a locked target rollback rehearsal and anonymous table/RPC synthetic checks. Independent readback verified SHA256 `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af`, one active mask trigger, one validated exact-mask constraint, zero unsafe projection rows, default replica identity and unchanged original sync function. The live public account field was null before the rollout; no real account value was changed. The anonymous projection now stores only `****` or null, including for short values. The private setting remains admin-RLS protected; a synthetic non-admin live read returned zero rows. Deployed Realtime/browser proof remains open. Do not reapply.
 

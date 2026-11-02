@@ -338,3 +338,6 @@ DID: integrated launch, analytics and p2-07 compatibility repairs; applied produ
 
 ### CHECKPOINT 2026-11-02 23:38 MYT — Spec 028 coordinator
 DID: applied `20261103050000` to prevent account digits entering the public payment projection. EVIDENCE: target rollback and anonymous checks, 49 local payment tests, source hash `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af`, active mask trigger, validated constraint and zero unsafe public rows. NOT DONE: deployed Realtime/browser proof, promotion/analytics follow-ups, mixed-version league close, final guard, main push, owner Publish and Phase D. NEXT: current Spec 028 switch prompt; never reapply the tracked migration.
+
+### CHECKPOINT 2026-11-03 00:03 MYT — Spec 028 coordinator
+DID: repaired unverified public payment availability and guarded paid league submit/resume while retaining free joins. EVIDENCE: 3 pre-fix failures; 48/48 focused tests and independent source review after repair. NOT DONE: final TypeScript and deployed proof; promo PostgreSQL concurrency, league-close race and analytics remain open in isolated worktrees. NEXT: integrate reviewed worker changes, verify database state and run full final push guard.

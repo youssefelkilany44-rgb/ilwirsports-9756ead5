@@ -21,6 +21,7 @@ export function PendingEntryResume({
   amountLabel,
   onResume,
   busy,
+  disabled = false,
   dashboardHref,
   dashboardLabel,
 }: {
@@ -28,6 +29,7 @@ export function PendingEntryResume({
   amountLabel: string;
   onResume: () => void;
   busy: boolean;
+  disabled?: boolean;
   dashboardHref: string;
   dashboardLabel: string;
 }) {
@@ -79,7 +81,7 @@ export function PendingEntryResume({
       <button
         type="button"
         onClick={onResume}
-        disabled={busy}
+        disabled={busy || disabled}
         className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black disabled:opacity-50"
       >
         {busy ? "Starting payment…" : "Resume payment"}

@@ -360,6 +360,11 @@ function MembershipLanding() {
   // Memberships are HitPay-only (owner rule A2). If the rail is off or not
   // ready, say so instead of starting a checkout that cannot succeed.
   const hitpayAvailable = railAllowed(paymentMethods, "memberships", "hitpay");
+  const paymentStatus = paymentMethods.isError
+    ? "Checkout unavailable"
+    : paymentMethods.isLoading
+      ? "Checking payment options…"
+      : "Checkout is paused";
 
   if (!flag.enabled) {
     return (
@@ -392,6 +397,18 @@ function MembershipLanding() {
         <BackButton fallbackTo="/profile" />
         <p className="font-display text-sm font-bold text-pearl">Membership</p>
       </div>
+      {paymentMethods.isError && (
+        <div role="status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
+          Could not check payment options.{" "}
+          <button
+            type="button"
+            className="min-h-11 underline"
+            onClick={() => void paymentMethods.refetch()}
+          >
+            Retry payment options
+          </button>
+        </div>
+      )}
       {handoff && (
         <SecureCheckoutHandoff
           tierLabel={TIER_LABEL[handoff.tier]}
@@ -717,7 +734,7 @@ function MembershipLanding() {
                       )}
                     >
                       {!hitpayAvailable
-                        ? "Checkout is paused"
+                        ? paymentStatus
                         : busy === `${tier}-${cycle}`
                           ? "Redirecting…"
                           : ctaLabel}
@@ -726,7 +743,9 @@ function MembershipLanding() {
                     {!isCurrent && (
                       <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{hitpayAvailable ? "Secure checkout by HitPay" : "Payments are paused — try again shortly"}</span>
+                        <span>
+                          {hitpayAvailable ? "Secure checkout by HitPay" : paymentStatus}
+                        </span>
                       </div>
                     )}
                   </div>

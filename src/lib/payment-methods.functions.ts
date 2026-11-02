@@ -32,25 +32,6 @@ function computeAllowedForDomain(
   return PAYMENT_RAILS.filter((rail) => ready[rail] && rules[rail] === true);
 }
 
-const FALLBACK: PublicPaymentMethods = {
-  hitpayEnabled: true,
-  whatsappEnabled: false,
-  duitnowEnabled: false,
-  hitpayReady: true,
-  whatsappReady: false,
-  duitnowReady: false,
-  hitpay_ready: true,
-  whatsapp_ready: false,
-  duitnow_ready: false,
-  allowed_for_domain: ["hitpay"],
-  whatsappNumber: null,
-  duitnowQrImageUrl: null,
-  duitnowAccountName: null,
-  duitnowAccountNumber: null,
-  domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
-  updatedAt: null,
-};
-
 function parseDomainRules(raw: unknown): PaymentDomainRules {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const out = {} as PaymentDomainRules;
@@ -60,12 +41,11 @@ function parseDomainRules(raw: unknown): PaymentDomainRules {
       continue;
     }
     const row = source[domain];
-    const defaults = DEFAULT_PAYMENT_DOMAIN_RULES[domain];
     const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
     out[domain] = {
-      hitpay: typeof rails.hitpay === "boolean" ? rails.hitpay : defaults.hitpay,
-      whatsapp: typeof rails.whatsapp === "boolean" ? rails.whatsapp : defaults.whatsapp,
-      duitnow: typeof rails.duitnow === "boolean" ? rails.duitnow : defaults.duitnow,
+      hitpay: rails.hitpay === true,
+      whatsapp: rails.whatsapp === true,
+      duitnow: rails.duitnow === true,
     };
   }
   return out;
@@ -84,9 +64,9 @@ export function normalizePublicPaymentMethods(
   domain: PaymentDomain = "store",
 ): PublicPaymentMethods {
   const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const hitpayEnabled = row.hitpay_enabled !== false;
+  const hitpayEnabled = row.hitpay_enabled === true;
   const whatsappEnabled = row.whatsapp_enabled === true;
-  const duitnowEnabled = row.duitnow_enabled !== false;
+  const duitnowEnabled = row.duitnow_enabled === true;
 
   const whatsappNumber = typeof row.whatsapp_number === "string" && row.whatsapp_number.trim() ? row.whatsapp_number.trim() : null;
   const duitnowQrImageUrl =
@@ -98,17 +78,9 @@ export function normalizePublicPaymentMethods(
       ? row.duitnow_account_name.trim()
       : null;
 
-  const hitpayReady =
-    typeof row.hitpay_ready === "boolean" ? row.hitpay_ready : hitpayEnabled;
-  const whatsappDigits = (whatsappNumber ?? "").replace(/\D/g, "");
-  const whatsappReady =
-    typeof row.whatsapp_ready === "boolean"
-      ? row.whatsapp_ready
-      : whatsappEnabled && whatsappDigits.length >= 10 && whatsappDigits.length <= 15;
-  const duitnowReady =
-    typeof row.duitnow_ready === "boolean"
-      ? row.duitnow_ready
-      : duitnowEnabled && Boolean(duitnowQrImageUrl) && Boolean(duitnowAccountName);
+  const hitpayReady = hitpayEnabled && row.hitpay_ready === true;
+  const whatsappReady = whatsappEnabled && row.whatsapp_ready === true;
+  const duitnowReady = duitnowEnabled && row.duitnow_ready === true;
 
   const domainRules = parseDomainRules(row.domain_rules);
   const allowedForDomain = computeAllowedForDomain(
@@ -162,19 +134,8 @@ export const getPublicPaymentMethods = createServerFn({ method: "GET" })
     }
     const domain = data?.domain ?? "store";
     const { data: rpcData, error } = await supabase.rpc("get_public_payment_methods" as never);
-    if (error || !rpcData) {
-      return normalizePublicPaymentMethods(
-        {
-          hitpay_enabled: FALLBACK.hitpayEnabled,
-          whatsapp_enabled: FALLBACK.whatsappEnabled,
-          duitnow_enabled: FALLBACK.duitnowEnabled,
-          hitpay_ready: FALLBACK.hitpayReady,
-          whatsapp_ready: FALLBACK.whatsappReady,
-          duitnow_ready: FALLBACK.duitnowReady,
-          domain_rules: DEFAULT_PAYMENT_DOMAIN_RULES,
-        },
-        domain,
-      );
+    if (error || !rpcData || typeof rpcData !== "object" || Array.isArray(rpcData)) {
+      throw new Error("[payment_unavailable] Could not check payment methods. Please try again.");
     }
     return normalizePublicPaymentMethods(rpcData, domain);
   });
