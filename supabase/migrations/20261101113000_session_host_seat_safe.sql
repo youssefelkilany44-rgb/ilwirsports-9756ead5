@@ -158,11 +158,15 @@ BEGIN
     v_next_status := 'kicked'::public.participant_status;
     v_releases_seat := v_status = 'joined'::public.participant_status;
   ELSIF p_action = 'self_leave' THEN
+    IF v_status = 'attended'::public.participant_status THEN
+      RAISE EXCEPTION 'ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE: Attendance is preserved. Use RSVP out to update RSVP status without removing attendance.'
+        USING ERRCODE = 'P0001';
+    END IF;
     IF v_status IN ('left', 'kicked') THEN
       RETURN jsonb_build_object('updated', false, 'status', v_status::text, 'promoted_user_id', NULL);
     END IF;
     v_next_status := 'left'::public.participant_status;
-    v_releases_seat := v_status IN ('joined', 'attended');
+    v_releases_seat := v_status = 'joined'::public.participant_status;
   ELSE
     IF v_status NOT IN ('joined', 'attended') THEN
       RETURN jsonb_build_object('updated', false, 'status', v_status::text, 'promoted_user_id', NULL);

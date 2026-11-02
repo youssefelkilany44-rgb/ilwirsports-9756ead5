@@ -28,6 +28,16 @@ describe("waitlist wiring — both leave paths use the atomic transition", () =>
     expect(body).not.toContain('rpc("promote_next_waitlist_player"');
   });
 
+  it.each([
+    ["cancelParticipation", "export const cancelParticipation", "export const joinSession"],
+    ["leaveSession", "export const leaveSession", "export const checkInWithQr"],
+  ])("%s reports the attended self-leave refusal with a safe RSVP-out recovery", (_name, start, end) => {
+    const body = src.slice(src.indexOf(start), src.indexOf(end));
+    expect(body).toContain("ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE");
+    expect(body).toContain("[attendance_preserved]");
+    expect(body).toContain("use RSVP out");
+  });
+
   it("leaveSession no longer contains legacy JS count-then-update promotion", () => {
     const fnStart = src.indexOf("export const leaveSession");
     const fnEnd = src.indexOf("export const checkInWithQr");
@@ -85,6 +95,7 @@ describe("migration contract still holds", () => {
     expect(sql).toContain("v_promoted := public.promote_next_waitlist_player(p_session_id)");
     expect(sql).toContain("'promoted_user_id', v_promoted");
     expect(sql).toContain("SESSION_BUSY_RETRY");
+    expect(sql).toContain("ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE");
   });
 });
 

@@ -661,6 +661,9 @@ export const cancelParticipation = createServerFn({ method: "POST" })
       if (transitionErr.code === "55P03") {
         throw new Error("[session_busy_retry] This session is being updated — retry your leave.");
       }
+      if (String(transitionErr.message ?? "").includes("ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE")) {
+        throw new Error("[attendance_preserved] Your attendance is already recorded, so you can't leave this session. Your seat and attendance remain; use RSVP out if you only need to update your RSVP status.");
+      }
       throw new Error("[session_release_failed] Your seat could not be released — retry your leave.");
     }
     const transition = transitionData as { updated?: boolean; status?: string | null; promoted_user_id?: unknown } | null;
@@ -1115,6 +1118,9 @@ export const leaveSession = createServerFn({ method: "POST" })
     if (transitionErr) {
       if (transitionErr.code === "55P03") {
         throw new Error("[session_busy_retry] This session is being updated — retry your leave.");
+      }
+      if (String(transitionErr.message ?? "").includes("ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE")) {
+        throw new Error("[attendance_preserved] Your attendance is already recorded, so you can't leave this session. Your seat and attendance remain; use RSVP out if you only need to update your RSVP status.");
       }
       throw new Error("[session_release_failed] Your seat could not be released — retry your leave.");
     }

@@ -266,21 +266,28 @@ describe.sequential("host seat and safe waitlist transition", () => {
     expect((await rows()).find((r) => r.user_id === player)?.status).toBe("left");
   });
 
-  it("self leave preserves QR attendance records while releasing an attended seat", async () => {
+  it("refuses self leave for an attended player and preserves attendance records without promoting", async () => {
     await seat(player, "attended", hostRow);
+    await db.query("UPDATE public.session_participants SET attended_at=$1::timestamptz WHERE id=$2", ["2026-10-31T12:34:56Z", hostRow]);
     await seat(first, "waitlist", firstRow);
     await db.query("INSERT INTO public.attendance_audit_log(participant_id) VALUES ($1)", [hostRow]);
     await db.query("INSERT INTO public.attendance_qr_challenges(participant_id) VALUES ($1)", [hostRow]);
 
-    const { rows: resultRows } = await transitionParticipant(player, "self_leave", player);
+    const before = (await db.query<{ status: string; attended_at: string | null }>(
+      "SELECT status::text, attended_at::text FROM public.session_participants WHERE id=$1", [hostRow],
+    )).rows[0];
+    expect(before.status).toBe("attended");
+    expect(before.attended_at).toBeTruthy();
 
-    expect(resultRows[0].result).toMatchObject({
-      updated: true,
-      previous_status: "attended",
-      status: "left",
-      promoted_user_id: first,
-    });
-    expect((await rows()).find((r) => r.user_id === first)?.status).toBe("joined");
+    await expect(transitionParticipant(player, "self_leave", player))
+      .rejects.toThrow(/ATTENDED_PARTICIPANT_CANNOT_SELF_LEAVE/);
+
+    const after = (await db.query<{ status: string; attended_at: string | null }>(
+      "SELECT status::text, attended_at::text FROM public.session_participants WHERE id=$1", [hostRow],
+    )).rows[0];
+    expect(after).toEqual(before);
+    expect((await rows()).find((r) => r.user_id === first)).toMatchObject({ status: "waitlist", promoted_at: null });
+    expect(await countSeats()).toBe(1);
     expect((await db.query("SELECT * FROM public.attendance_audit_log WHERE participant_id=$1", [hostRow])).rows).toHaveLength(1);
     expect((await db.query("SELECT * FROM public.attendance_qr_challenges WHERE participant_id=$1", [hostRow])).rows).toHaveLength(1);
   });
