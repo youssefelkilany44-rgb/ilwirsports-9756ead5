@@ -1,4 +1,10 @@
-## 2026-11-02 23:24 MYT — Analytics short-page follow-up (latest)
+## 2026-11-02 23:38 MYT — Public payment projection privacy (latest)
+
+LIVE_DB_PROVEN: `20261103050000_public_payment_account_mask` applied with exact-source tracking after Q16=0, an 8-second lock timeout, a locked target rollback rehearsal and anonymous table/RPC synthetic checks. Independent readback verified SHA256 `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af`, one active mask trigger, one validated exact-mask constraint, zero unsafe projection rows, default replica identity and unchanged original sync function. The live public account field was null before the rollout; no real account value was changed. The anonymous projection now stores only `****` or null, including for short values. The private setting remains admin-RLS protected; a synthetic non-admin live read returned zero rows. Deployed Realtime/browser proof remains open. Do not reapply.
+
+LOCAL_TESTED: 49 combined payment tests passed, including 13 privacy cases; an independent reviewer found the original last-four edge case and the final fixed-mask version addresses it. League close guard `83d9ec9ed` rejects cyclic/unknown playoff rankings and passed 28 coordinator-focused tests; mixed-version close concurrency and broader p2-03 work remain unresolved. Exact-count analytics pagination `36bdc4c0a` is integrated; final compiler and guest-conversion follow-up remain open.
+
+## 2026-11-02 23:24 MYT — Analytics short-page follow-up
 
 The local analytics helper now advances by actual page length, checks stable IDs and fails closed on repeated or missing rows. Worker tests passed 22/22 including a simulated three-row server cap. Out-of-range PostgREST HTTP 416 behavior, guest-conversion and event-read error handling are still being checked; do not mark R028-15 complete before those checks and the combined TypeScript/guard.
 

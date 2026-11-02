@@ -1,5 +1,11 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-02 23:38 MYT
+
+- LIVE_DB_PROVEN: `20261103050000_public_payment_account_mask` and exact-source tracking were applied after an 8-second-lock guarded target rehearsal, Q16=0, and synthetic anonymous table/RPC checks. Independent readback verified SHA256 `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af`, one enabled mask trigger, a validated exact-mask constraint, zero unsafe public rows, default replica identity and unchanged M4 sync function. The live public account field was null before the change, so no real account value was changed. Private settings remain admin-RLS protected; a synthetic non-admin live SELECT returned zero rows. **Do not reapply.** Runtime Realtime/browser proof remains open.
+- Payment privacy plus QR/settings regression passed 49/49; the final projection uses `****` with no digits, including one-to-four-digit inputs. League close guard `83d9ec9ed` passed 28 coordinator-focused tests and refuses cyclic or unresolved playoff order, but does not close mixed-version/direct-writer concurrency. Source commits after `3b7802316` remain local until the next push.
+- Exact-count analytics pagination is integrated at `36bdc4c0a`; auth-conversion follow-up and an integration TypeScript check remain in progress. Promotion reservation/metadata repairs and p2-02/p2-03 review are still active. A guard-passing main push, Lovable sync, owner Publish and Phase D remain open. Membership migration `20261103030000` is intentionally deferred until compatible Publish.
+
 ## Latest continuation — 2026-11-02 23:20 MYT
 
 - LIVE_DB_PROVEN: `20261102160000_product_launch_campaign_atomic_queue` and `20261103040000_league_create_review_status_compat` were committed together with exact-source tracking after independent rollback rehearsals and Q16=0. Readback verified respective SHA256 `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63` and `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7`, service-only RPC grants, and unchanged legacy league-create body SHA `eb15f1f85b86cf44185ba93f97b340564c590da826421fdef59e81aa979158d3`. **Do not reapply.** No customer data was written. Post-DDL Q16=2; recheck before more DDL. PostgREST HTTP schema-cache visibility is not yet proven.
