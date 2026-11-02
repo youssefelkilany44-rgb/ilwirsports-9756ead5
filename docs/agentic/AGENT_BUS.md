@@ -341,3 +341,6 @@ DID: applied `20261103050000` to prevent account digits entering the public paym
 
 ### CHECKPOINT 2026-11-03 00:03 MYT — Spec 028 coordinator
 DID: repaired unverified public payment availability and guarded paid league submit/resume while retaining free joins. EVIDENCE: 3 pre-fix failures; 48/48 focused tests and independent source review after repair. NOT DONE: final TypeScript and deployed proof; promo PostgreSQL concurrency, league-close race and analytics remain open in isolated worktrees. NEXT: integrate reviewed worker changes, verify database state and run full final push guard.
+
+### CHECKPOINT 2026-11-03 — Spec 028 promo migration
+DID: integrated R028-40 source as `51f3527ae` and applied production migration `20261102170000`. EVIDENCE: 72 worker-focused tests, final-SQL two-connection PG17 proof, rollback rehearsal, fresh Q16=0, empty queues, and independent exact-hash/RLS/grant readback; hash `38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32`. Post-DDL Q16=2. NOT DONE: final guard, main push, Publish and deployed/provider proof. Old app promo bypass persists until Publish; owner was asked to avoid promotional sends. NEXT: integrate final harness, run final combined gate, push and verify Lovable SHA.

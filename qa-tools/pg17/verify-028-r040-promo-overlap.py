@@ -182,8 +182,8 @@ def service_call(statement):
 def reservation_row_query(user_ids, event, source="campaign_dispatch", campaign="null", require_drops="false"):
     ids = ",".join("'" + user_id + "'::uuid" for user_id in user_ids)
     return (
-        "select item->>'user_id'||'|'||"
-        "(case when (item->>'allowed')::boolean then 't' else 'f' end)||'|'||item->>'reason' "
+        "select (item->>'user_id')||'|'||"
+        "(case when (item->>'allowed')::boolean then 't' else 'f' end)||'|'||(item->>'reason') "
         "from jsonb_array_elements(public.reserve_promo_delivery_slots(ARRAY[" + ids + "],'" + event + "','" + source + "'," +
         campaign + "," + require_drops + ")) item"
     )
@@ -193,29 +193,55 @@ def main():
     global port
     runs_dir = (external_pg / "runs").resolve()
     create_new = requested_data is not None
+    reuse_initialized = os.environ.get("ILWIR_QA_PGDATA_REUSE_INITIALIZED") == "1"
+    if reuse_initialized and not create_new:
+        raise RuntimeError("initialized-directory reuse requires an explicit ILWIR_QA_PGDATA path")
     if create_new:
         if not expected_data.is_relative_to(runs_dir):
             raise RuntimeError("new PostgreSQL data directory must be under qa-tools/pg17/runs")
-        if expected_data.exists():
+        if reuse_initialized:
+            if not expected_data.name.startswith("r040_storelaunch_consent_"):
+                raise RuntimeError("refusing reuse outside the explicitly named R040 consent proof directory")
+            if not expected_data.is_dir():
+                raise RuntimeError("initialized data directory is missing: " + str(expected_data))
+            version_file = expected_data / "PG_VERSION"
+            if not version_file.is_file() or version_file.read_text(encoding="ascii").strip() != "17":
+                raise RuntimeError("refusing initialized-directory reuse unless PG_VERSION is exactly 17")
+            if (expected_data / "postmaster.pid").exists():
+                raise RuntimeError("refusing initialized-directory reuse while postmaster.pid exists")
+        elif expected_data.exists():
             raise RuntimeError("refusing to reuse an existing disposable PostgreSQL data directory: " + str(expected_data))
     elif expected_data != default_data:
         raise RuntimeError("refusing an unexpected PostgreSQL data directory: " + str(expected_data))
     if not psql.exists() or not pg_ctl.exists() or not initdb.exists() or not pg_isready.exists():
         raise RuntimeError("local qa-tools/pg17 binaries or checked data directory are missing")
 
-    if create_new:
+    if create_new and not reuse_initialized:
         expected_data.parent.mkdir(parents=True, exist_ok=True)
         print(f"LOCAL_QA_PG_INITDB: data_directory={expected_data}", flush=True)
-        initialized = subprocess.run(
-            [str(initdb), "-D", str(expected_data), "-U", "postgres", "--no-locale", "-E", "UTF8", "-A", "trust"],
-            text=True,
-            encoding="utf-8",
-            capture_output=True,
-            env=env,
-            timeout=60,
-        )
+        init_log_path = expected_data.with_name(expected_data.name + ".initdb.log")
+        with init_log_path.open("w", encoding="utf-8") as init_log:
+            try:
+                initialized = subprocess.run(
+                    [str(initdb), "-D", str(expected_data), "-U", "postgres", "--no-locale", "-E", "UTF8", "-A", "trust"],
+                    text=True,
+                    encoding="utf-8",
+                    stdout=init_log,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                    timeout=60,
+                )
+            except subprocess.TimeoutExpired as exc:
+                init_log.flush()
+                output_tail = init_log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+                raise RuntimeError(
+                    f"initdb timed out after 60 seconds; log={init_log_path}; output tail:\n{output_tail}"
+                ) from exc
         if initialized.returncode:
-            raise RuntimeError("could not initialize the new disposable cluster: " + initialized.stderr)
+            output_tail = init_log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+            raise RuntimeError(
+                f"could not initialize the new disposable cluster; log={init_log_path}; output tail:\n{output_tail}"
+            )
     if not expected_data.is_dir():
         raise RuntimeError("PostgreSQL data directory is missing: " + str(expected_data))
 
@@ -228,15 +254,22 @@ def main():
         timeout=10,
     )
     if before.returncode == 0:
-        raise RuntimeError("qa-tools/pg17/data already has a running postmaster; will not start or stop it")
+        raise RuntimeError("the selected PostgreSQL data directory already has a running postmaster; will not start or stop it")
     if "no server running" not in (before.stdout + before.stderr).lower():
-        raise RuntimeError("could not establish that the checked data directory is stopped: " + before.stderr)
+        raise RuntimeError("could not establish that the selected data directory is stopped: " + before.stderr)
+    if reuse_initialized:
+        print(
+            f"LOCAL_QA_PG_REUSE_VERIFIED: data_directory={expected_data} "
+            f"PG_VERSION=17 postmaster_pid_absent pg_ctl_status=no_server_running",
+            flush=True,
+        )
 
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    log_path = runs_dir / f"{expected_data.name}.postgres.log"
-    pgctl_log_path = runs_dir / f"{expected_data.name}.pgctl.log"
+    attempt = uuid.uuid4().hex[:10]
+    log_path = runs_dir / f"{expected_data.name}.{attempt}.postgres.log"
+    pgctl_log_path = runs_dir / f"{expected_data.name}.{attempt}.pgctl.log"
     if log_path.exists() or pgctl_log_path.exists():
         raise RuntimeError("refusing to overwrite existing PostgreSQL proof logs")
     started_pid = None
