@@ -26,14 +26,6 @@ describe("admin manual-paid paths emit payment_success (funnel parity)", () => {
     expect(body).toContain('status: "succeeded"');
   });
 
-  it("updatePaymentStatus records the revenue event when a payment is marked succeeded", () => {
-    const helper = admin.slice(admin.indexOf("async function finishManualPaymentApproval"), admin.indexOf("export const listOrderPayments"));
-    const body = admin.slice(admin.indexOf("export async function updatePaymentStatusCore"), admin.indexOf("// ============ INVENTORY ADJUST"));
-    expect(body).toContain('data.status === "succeeded"');
-    expect(body).toContain("finishManualPaymentApproval(payment)");
-    expect(helper).toContain('event: "payment_success"');
-    expect(helper).toContain("event_id: payment.order_id");
-    expect(helper).toContain("alsoEmail: true");
-    expect(body).toContain("amount_cents, currency");
-  });
+  // Revenue event, amount/currency and admin alert behavior are exercised by
+  // admin-payment-server-boundary.test.ts through the real payment core.
 });

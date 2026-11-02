@@ -22,20 +22,8 @@ describe("moderation + refund invariants", () => {
     );
   });
 
-  it("admin payment status update is a compare-and-set with an audit trail", () => {
-    const src = read("src/lib/admin.functions.ts");
-    const start = src.indexOf("export async function updatePaymentStatusCore(");
-    expect(start).toBeGreaterThanOrEqual(0);
-    const nextExport = src.indexOf("\nexport ", start + 1);
-    const body = src.slice(start, nextExport === -1 ? undefined : nextExport);
-    // Compare-and-set: the update is scoped to the previously-read status.
-    expect(body).toMatch(/\.eq\("status", previousStatus\)/);
-    // A lost race must fail loudly rather than silently re-running refunds.
-    expect(body).toMatch(/changed by someone else/i);
-    // Every staff-driven money transition is recorded with an actor.
-    expect(body).toMatch(/logPaymentAudit/);
-    expect(body).toMatch(/actor_id: userId/);
-  });
+  // The payment CAS, lost-race refusal and actor audit are exercised against
+  // the real core in admin-payment-server-boundary.test.ts.
 
   it("host removal promotes the waitlist through the atomic RPC", () => {
     const src = read("src/lib/host-ops.functions.ts");

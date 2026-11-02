@@ -1,5 +1,4 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
@@ -11,6 +10,11 @@ import {
 
 const TOOL_NAME = "admin_set_store_duitnow_qr";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const rawInputShape = {
   image_url: z.string().url().max(2048).refine((u) => /^https:\/\//i.test(u), "Use an https URL"),
@@ -104,7 +108,7 @@ export default defineTool({
         "missing_account_name",
       );
     }
-    const diff_hash = createHash("sha256").update(bytes).digest("hex");
+    const diff_hash = await sha256Hex(bytes);
     const checks = {
       is_duitnow: emvcoPayload.isDuitNow,
       is_emvco: true,
@@ -177,7 +181,7 @@ export default defineTool({
       );
     }
     const finalQrUrl = signedData.signedUrl;
-    const rawHash = createHash("sha256").update(verifyResult.raw).digest("hex");
+    const rawHash = await sha256Hex(new TextEncoder().encode(verifyResult.raw));
     const qrMutations = sb as unknown as {
       rpc(name: string, params: Record<string, unknown>): Promise<{
         data: { ok?: boolean; verified_at?: string } | null;

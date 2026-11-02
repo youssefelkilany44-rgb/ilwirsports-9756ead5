@@ -58,7 +58,7 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn };
 });
 
-import { markOrderPaidWithFallback } from "@/lib/admin.functions";
+import { markOrderPaidWithFallback } from "@/lib/admin-payment-status.server";
 
 const MIGRATIONS = [
   "supabase/migrations/20260912090000_admin_public_schema_metadata.sql",
@@ -127,18 +127,8 @@ describe("pending migrations safety (Packet D0)", () => {
     expect(sql).toMatch(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+paid_at/i);
   });
 
-  it("manual receipt approval uses a pending-review CAS and retains paid_at fallback", () => {
-    const src = readFileSync("src/lib/admin.functions.ts", "utf8");
-    expect(src).toMatch(/export\s+async\s+function\s+markOrderPaidWithFallback/);
-    const approval = src.slice(
-      src.indexOf("async function finishManualPaymentApproval"),
-      src.indexOf("export const listOrderPayments"),
-    );
-    expect(approval).toContain('.eq("status", "pending_review")');
-    expect(approval).toContain('status: "paid", paid_at: new Date().toISOString()');
-    expect(approval).toContain('updatePaidOrder({ status: "paid" })');
-    expect(approval).toContain('if (!changed) throw new Error("ORDER_STATUS_CONFLICT');
-  });
+  // The approval CAS, cancellation race and paid_at fallback are exercised
+  // through the real core in admin-payment-server-boundary.test.ts.
 });
 
 describe("markOrderPaidWithFallback resilience", () => {

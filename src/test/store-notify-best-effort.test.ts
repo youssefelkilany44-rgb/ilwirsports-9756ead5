@@ -137,7 +137,7 @@ describe("notifyCustomerBestEffort: notify degrades to a log, never a throw", ()
     const manual = src.slice(src.indexOf("export const approveManualPayment"), src.indexOf("export const rejectManualPayment"));
     expect(manual).toContain("updatePaymentStatusCore(");
     expect(manual).not.toContain("notifyCustomerBestEffort(");
-    const paymentCore = src.slice(src.indexOf("export async function updatePaymentStatusCore"), src.indexOf("// ============ INVENTORY ADJUST"));
-    expect(paymentCore).toContain("notifyCustomerBestEffort(");
+    // The payment core's best-effort notification behavior is exercised in
+    // admin-payment-server-boundary.test.ts after a successful approval.
   });
 });

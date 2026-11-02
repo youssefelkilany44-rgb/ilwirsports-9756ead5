@@ -1962,7 +1962,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     // updatePaymentStatusCore revalidates the manual payment and order before
     // the canonical fulfilment RPC; it never creates another charge.
     if (payment.status === "succeeded") {
-      const { updatePaymentStatusCore } = await import("@/lib/admin.functions");
+      const { updatePaymentStatusCore } = await import("@/lib/admin-payment-status.server");
       await updatePaymentStatusCore({ id: payment.id, status: "succeeded" }, { userId, supabase });
       const { data: reloaded, error: reloadError } = await supabaseAdmin
         .from("orders").select("*").eq("id", payment.order_id).single();
@@ -1994,7 +1994,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       throw new Error(`[${tokenRes.code}] Approval confirmation token expired, stale, or already used — reload the review queue for a fresh token`);
     }
 
-    const { updatePaymentStatusCore } = await import("@/lib/admin.functions");
+    const { updatePaymentStatusCore } = await import("@/lib/admin-payment-status.server");
     await updatePaymentStatusCore(
       { id: payment.id, status: "succeeded" },
       { userId, supabase },

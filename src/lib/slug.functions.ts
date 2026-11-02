@@ -14,6 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SLUG_REGEX, RESERVED_SLUGS, uniqueSlugFrom } from "@/lib/slug";
+import type { PublicReadClient } from "@/lib/slug-public-client.server";
 
 const SlugInput = z
   .object({
@@ -33,40 +34,12 @@ const HandleInput = z
   })
   .strict();
 
-function hasServiceRoleEnv(): boolean {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
-}
-
-/**
- * Spec 028 FR-028-040 (T060): public vanity lookups must never crash when
- * `SUPABASE_SERVICE_ROLE_KEY` is unset. Prefer `supabaseAdmin` when configured
- * (so `session_slug_aliases` also resolves cleanly), and fall back to a
- * publishable-key read client otherwise.
- */
-async function getPublicReadClient() {
-  if (hasServiceRoleEnv()) {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return supabaseAdmin;
-  }
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) {
-    throw new Error("[config_missing] Public Supabase URL or publishable key is unavailable — check environment configuration");
-  }
-  const { createClient } = await import("@supabase/supabase-js");
-  return createClient(url, key, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
-}
-
 /**
  * Spec 017 FR-017-70 — find a public session by its CURRENT slug, or by any
  * slug it had before (session_slug_aliases). Old shared links never break:
  * callers get `canonicalSlug` so pages can point canonical/OG at the new URL.
  */
-async function findPublicSessionBySlug<T extends string>(slug: string, columns: T) {
-  const db = await getPublicReadClient();
+async function findPublicSessionBySlug<T extends string>(db: PublicReadClient, slug: string, columns: T) {
   const cols = `${columns}, slug` as const;
   const { data: direct } = await db
     .from("sessions")
@@ -93,7 +66,9 @@ async function findPublicSessionBySlug<T extends string>(slug: string, columns: 
 export const resolveSessionSlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
-    const { row, viaAlias } = await findPublicSessionBySlug(data.slug, "id, title");
+    const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
+    const db = await getPublicReadClient();
+    const { row, viaAlias } = await findPublicSessionBySlug(db, data.slug, "id, title");
     if (!row) return { id: null as string | null, slug: data.slug, title: null as string | null, viaAlias: false };
     return { id: row.id as string, slug: row.slug as string, title: row.title as string | null, viaAlias };
   });
@@ -107,13 +82,15 @@ export const resolveSessionSlug = createServerFn({ method: "GET" })
 export const previewSessionBySlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
+    const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
+    const db = await getPublicReadClient();
     const { row, viaAlias } = await findPublicSessionBySlug(
+      db,
       data.slug,
       "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id",
     );
     if (!row) return { found: false as const };
 
-    const db = await getPublicReadClient();
     const [hostRes, sportRes] = await Promise.all([
       db
         .from("profiles")
@@ -157,6 +134,7 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
 export const resolveUserHandle = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => HandleInput.parse(d))
   .handler(async ({ data }) => {
+    const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
     const db = await getPublicReadClient();
     const { data: row } = await db
       .from("profiles")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertManualPaymentApproval } from "@/lib/admin.functions";
+import { assertManualPaymentApproval } from "@/lib/admin-payment-status.server";
 
 const payment = {
   provider: "duitnow",

@@ -130,7 +130,7 @@ vi.mock("@/lib/refund/adapters", () => ({
   }),
 }));
 
-vi.mock("@/lib/admin.functions", () => ({
+vi.mock("@/lib/admin-payment-status.server", () => ({
   updatePaymentStatusCore: (...args: any[]) => (st.updateHandler as any)(...args),
 }));
 
