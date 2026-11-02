@@ -1,17 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
-import { getDuitnowQrUrl, getDuitnowQrUploadUrl } from "@/lib/admin.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/qr")({
-  head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Admin · QR tools — ILWIR" }] }),
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.qr.beforeLoad", location.pathname);
   },
@@ -19,82 +14,37 @@ export const Route = createFileRoute("/admin/qr")({
 });
 
 function AdminQrPage() {
-  const getUrl = useServerFn(getDuitnowQrUrl);
-  const getUpload = useServerFn(getDuitnowQrUploadUrl);
-  const [uploading, setUploading] = useState(false);
-
-  const qr = useQuery({ queryKey: ["admin-qr"], queryFn: () => getUrl() });
-
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      setUploading(true);
-      const { signedUrl } = await getUpload();
-      const res = await fetch(signedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "image/png" },
-        body: file,
-      });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-    },
-    onSuccess: () => {
-      toast.success("QR replaced");
-      qr.refetch();
-    },
-    onError: (e: any) => toast.error(e.message ?? "Upload failed"),
-    onSettled: () => setUploading(false),
-  });
-
   return (
     <div className="mx-auto max-w-xl p-5 pb-24">
-      <h1 className="font-display text-3xl font-bold text-pearl">DuitNow QR</h1>
+      <h1 className="font-display text-3xl font-bold text-pearl">QR tools</h1>
       <p className="mt-1 text-sm text-mist">
-        Customers see this on the manual payment step. Replace it any time.
+        Create branded QR codes for public ILWIR links. The DuitNow QR used for
+        store payments is managed in payment settings.
       </p>
 
       <AdminSurfaceGuide entryId="qr" className="mt-4" />
 
-      <div className="mt-6 rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs uppercase tracking-[0.2em] text-mist">Current QR</p>
-        <div className="mt-3 grid place-items-center rounded-xl bg-white p-4">
-          {qr.data?.url ? (
-            <img src={qr.data.url} alt="DuitNow QR" className="max-w-[260px]" />
-          ) : (
-            <p className="py-12 text-sm text-onyx/60">No QR uploaded yet</p>
-          )}
-        </div>
-      </div>
-
-      <label className="mt-5 flex cursor-pointer items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4">
-        <div className="flex items-center gap-3">
-          <Upload className="h-5 w-5 text-mist" />
-          <span className="text-sm text-pearl">
-            {uploading ? "Uploading…" : "Tap to replace QR (PNG/JPG, max 5 MB)"}
-          </span>
-        </div>
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            if (f.size > 5 * 1024 * 1024) {
-              toast.error("File must be under 5 MB");
-              return;
-            }
-            upload.mutate(f);
-          }}
-        />
-      </label>
-
-      <Button
-        variant="outline"
-        className="mt-4 w-full"
-        onClick={() => qr.refetch()}
-        disabled={qr.isFetching}
+      <section
+        aria-labelledby="verified-qr-settings-heading"
+        className="mt-6 rounded-2xl border border-border bg-card p-4"
       >
-        Refresh preview
-      </Button>
+        <h2
+          id="verified-qr-settings-heading"
+          className="font-display text-lg font-semibold text-pearl"
+        >
+          Verified DuitNow QR settings
+        </h2>
+        <p className="mt-2 text-sm text-mist">
+          Store checkout uses the verified QR configured in store payment settings.
+          Review, replace, verify, or restore it there.
+        </p>
+        <Link
+          to="/admin/store/settings"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-400/40 px-4 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          Open verified DuitNow QR settings
+        </Link>
+      </section>
 
       <JerseyQrSection />
     </div>

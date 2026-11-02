@@ -6,9 +6,10 @@
  * restyle that strips or breaks a tab's reads is a regression this test
  * must catch.
  *
- * Method: the 27 class-B route files (W0 inventory/README.md @ 6ba3ff3db)
- * each keep at least one data-read wiring marker (server fn, query, direct
- * client read, or fetch). Four files whose read path could not be resolved
+ * Method: 22 of the 27 class-B route files (W0 inventory/README.md @ 6ba3ff3db)
+ * keep at least one data-read wiring marker (server fn, query, direct client
+ * read, or fetch). The /admin/qr route is pinned to its authoritative payment
+ * settings link after removal of the obsolete storage uploader. Four files whose read path could not be resolved
  * from the route source are pinned as existence-only with their T035 row as
  * the tracking reference — resolving them is admin-lane work, not a reason
  * to weaken this guard.
@@ -19,7 +20,8 @@ import { join } from "node:path";
 
 const ROUTES_DIR = join(__dirname, "..", "routes");
 
-// 23 files with a traced data read: file -> marker that must survive restyles.
+// 22 files with a traced data read plus /admin/qr's settings link, which must
+// survive restyles and keep directing admins to the verified payment settings.
 const WIRED_TABS: Array<[string, RegExp[]]> = [
   ["admin.auth-emails.tsx", [/listAuthEmailSendLog/]],
   ["admin.authorization-outcomes.tsx", [/listAuthorizationOutcomes/]],
@@ -28,8 +30,8 @@ const WIRED_TABS: Array<[string, RegExp[]]> = [
   ["admin.errors.tsx", [/getErrorOccurrences|getErrorPipelineHealth|client_errors/]],
   ["admin.flex-disputes.$matchId.tsx", [/getFlexMatchDisputeTimeline/]],
   ["admin.import-audit.tsx", [/supabase/]],
-  ["admin.leagues.$leagueId.tsx", [/adminGetLeague/]],
-  ["admin.leagues.index.tsx", [/adminListLeagues/]],
+  ["admin.leagues.$leagueId.tsx", [/staffGetLeague/]],
+  ["admin.leagues.index.tsx", [/staffListLeagues/]],
   ["admin.login.tsx", [/getStaffRole/]],
   ["admin.mosque-metrics.tsx", [/getMosqueMetrics/]],
   ["admin.notifications.audit.tsx", [/mcp_tool_calls/]],
@@ -41,7 +43,7 @@ const WIRED_TABS: Array<[string, RegExp[]]> = [
   ["admin.orders_.$id.slip.tsx", [/getOrderDetailAdmin/]],
   ["admin.permissions-test.tsx", [/\.from\(/]],
   ["admin.push-diagnostics.tsx", [/listUserFcmTokens|listPushDispatchAttempts/]],
-  ["admin.qr.tsx", [/getDuitnowQrUrl/]],
+  ["admin.qr.tsx", [/to="\/admin\/store\/settings"/]],
   ["admin.seo-findings.tsx", [/listSeoFindings/]],
   ["admin.venue-signals.tsx", [/listVenueSignalsRunsFn/]],
 ];
@@ -65,12 +67,25 @@ describe("admin presentation scope guard (009 T018-T021)", () => {
     }
   });
 
-  it.each(WIRED_TABS)("%s keeps its data-read wiring", (file, markers) => {
+  it.each(WIRED_TABS)("%s keeps its pinned operational wiring", (file, markers) => {
     const src = readFileSync(join(ROUTES_DIR, file), "utf-8");
     expect(
       markers.some((m) => m.test(src)),
       `${file} lost its data read — a presentation pass must not strip reads from a class-B tab`,
     ).toBe(true);
+  });
+
+  it("admin QR directs DuitNow setup to the verified settings route and preserves branded QR access", () => {
+    const qrRoute = readFileSync(join(ROUTES_DIR, "admin.qr.tsx"), "utf-8");
+    const settingsRoute = readFileSync(join(ROUTES_DIR, "admin.store.settings.tsx"), "utf-8");
+
+    expect(qrRoute).toMatch(/requireAdminSession\("admin\.qr\.beforeLoad"/);
+    expect(qrRoute).toMatch(/to="\/admin\/store\/settings"/);
+    expect(qrRoute).toMatch(/Verified DuitNow QR settings/);
+    expect(qrRoute).toMatch(/<JerseyQrSection\s*\/>/);
+    expect(qrRoute).not.toMatch(/getDuitnowQr(?:Url|UploadUrl)/);
+    expect(settingsRoute).toMatch(/createFileRoute\("\/admin\/store\/settings"\)/);
+    expect(settingsRoute).toMatch(/<PaymentCommandCenter\s*\/>/);
   });
 
   it("unresolved-read set stays exactly the 4 T035 rows (shrinks only by a traced fix)", () => {

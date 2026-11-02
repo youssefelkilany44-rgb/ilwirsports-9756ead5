@@ -2776,7 +2776,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
   entry({
     id: "qr",
     routePattern: "/admin/qr",
-    title: "DuitNow QR & Branded QR",
+    title: "Branded QR Generator",
     category: "Payments",
     classification: "primary_operational",
     visibility: {
@@ -2788,40 +2788,37 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       authOnly: false,
     },
     founderPurpose:
-      "Manage the DuitNow payment QR image shown on manual-payment checkout, and generate branded jersey/event/club/invite/store marketing QRs. This surface does NOT record attendance and does NOT rotate any auth/session token.",
+      "Generate branded jersey/event/club/invite/store marketing QRs. Store checkout's DuitNow QR is managed and verified in /admin/store/settings; this surface only links to those settings and does NOT record attendance or rotate any auth/session token.",
     sourceCategory: "manually_entered",
     exactInputSources: [
-      "Storage: admin/duitnow-qr.png via getDuitnowQrUrl / getDuitnowQrUploadUrl (admin.functions.ts)",
-      "Client-generated branded QR (QR_VARIANTS in admin.qr.tsx) — static marketing URLs",
+      "Client-generated branded QR (QR_VARIANTS in admin.qr.tsx) — static public marketing URLs",
+      "Store DuitNow settings are linked at /admin/store/settings → PaymentCommandCenter → getPaymentOrchestrationSettings (hitpay_settings); QR upload, verification, activation, and history recovery run through ManualRailsCard and hitpay-settings.functions.ts",
     ],
     outputs: [
-      "Current DuitNow QR preview",
-      "Signed upload URL",
       "Downloadable branded QR variants (jersey/event/club/invite/store)",
     ],
     actions: [
-      "Upload/replace DuitNow QR image",
-      "Refresh preview",
       "Generate/download branded QR variants (client-side)",
+      "Open /admin/store/settings to review or configure the verified Store DuitNow QR",
     ],
     actionTrace: "traced",
     auditDestination:
-      "Storage object replace (admin bucket). Branded-QR generation is client-only, no audit row.",
+      "Branded-QR generation is client-only and creates no persisted payment configuration. Store QR changes are handled by hitpay-settings.functions.ts through admin_activate_store_duitnow_qr.",
     freshnessModel: "manual",
     emptyMeaning:
-      "No DuitNow QR uploaded yet — the manual-payment checkout will show 'No QR uploaded'. This is a payment-configuration gap, not an attendance state.",
+      "This generator has no saved QR state; branded previews are generated from the public URLs in QR_VARIANTS. Store payment QR status is shown in /admin/store/settings.",
     warningMeaning:
-      "Upload failure (413/415/permission) — the previous QR remains active. Never claim scans/attendance from this surface.",
+      "A branded QR render or export failure affects only the local generated artifact. For store payment QR upload or verification problems, use /admin/store/settings. Never claim scans/attendance from this surface.",
     failureMeaning:
-      "Signed-URL fetch or storage PUT rejected. Payment page keeps prior QR; investigate storage bucket policy.",
+      "Branded QR render/export failed. Store QR configuration and recovery are available in /admin/store/settings.",
     firstFounderAction:
-      "Confirm the current preview matches the intended DuitNow merchant, then upload a replacement only if it is stale.",
-    safeNextDrilldown: "/admin/payments-health",
+      "Choose a branded QR variant and generate/download it. Open store payment settings to manage the verified DuitNow QR used at checkout.",
+    safeNextDrilldown: "/admin/store/settings",
     dangerousActions: [
-      "Uploading the wrong merchant QR routes real customer payments to a wrong account until replaced.",
+      "Do not treat generated branded QRs as merchant payment configuration; only the verified QR configured in store payment settings is used for checkout.",
     ],
     rollbackOrRecovery:
-      "Re-upload the previous QR image (keep an offline copy of the current QR before replacing).",
+      "Branded QR downloads are not persisted. To restore a prior Store DuitNow QR, use QR Version History in /admin/store/settings, which re-verifies the stored QR before activation.",
     privacyBoundary:
       "Admin-only route. The generated branded QRs contain public marketing URLs only.",
     guideStatus: "full_guide",
