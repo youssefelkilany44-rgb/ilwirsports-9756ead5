@@ -29,13 +29,14 @@ describe("T041 a stage action needs its own bit", () => {
 });
 
 describe("T041 a granted stage is still read-only until its write path is league-scoped", () => {
-  it("only the media stage is wired (its RPCs check is_league_staff media); a grant alone never opens another stage", () => {
-    expect(WIRED_STAGES).toEqual(["media"]);
+  it("fixture and media are wired; a grant alone never opens a stage whose write path is pending", () => {
+    expect(WIRED_STAGES).toEqual(["fixtures", "media"]);
     const result = stageAccess("setup", [grant(["setup"])], L1, NOW);
     expect(result).toEqual({ access: "read_only", reason: "wiring_pending" });
   });
 
   it("a granted and wired stage becomes editable", () => {
+    expect(stageAccess("fixtures", [grant(["fixtures"])], L1, NOW)).toEqual({ access: "editable" });
     expect(stageAccess("teams", [grant(["teams"])], L1, NOW, ["teams"])).toEqual({ access: "editable" });
   });
 });

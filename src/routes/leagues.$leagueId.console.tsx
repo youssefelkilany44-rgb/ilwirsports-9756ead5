@@ -14,7 +14,6 @@ import {
   Crown,
   Check,
   Plus,
-  Calendar,
   CalendarPlus,
   ExternalLink,
   AlertTriangle,
@@ -32,7 +31,6 @@ import {
   listRegistrations,
   approveRegistration,
   rejectRegistration,
-  generateFixtures,
   enterResult,
   scheduleFixtureAsSession,
   closeLeagueSeason,
@@ -53,6 +51,8 @@ import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
 import { PostponeRequest } from "@/components/leagues/PostponeRequest";
+import { FixtureGenerationControl, type FixtureSeasonOption } from "@/components/leagues/admin/FixtureGenerationControl";
+import type { Database } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
@@ -111,7 +111,7 @@ function Console() {
   const seasons = (league?.league_seasons ?? []) as Array<{
     id: string;
     name: string;
-    status: string;
+    status: Database["public"]["Enums"]["league_season_status"];
     entry_fee_cents: number;
     max_teams: number;
   }>;
@@ -515,7 +515,14 @@ function Console() {
           </div>
 
           {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} leagueId={leagueId} />}
-          {tab === "fixtures" && <FixturesTab seasonId={activeSeason.id} />}
+          {tab === "fixtures" && (
+            <FixturesTab
+              leagueId={leagueId}
+              seasonId={activeSeason.id}
+              seasonName={activeSeason.name}
+              seasonStatus={activeSeason.status}
+            />
+          )}
           {tab === "disputes" && <DisputesTab seasonId={activeSeason.id} />}
           {tab === "earnings" && <EarningsTab />}
         </>
@@ -618,9 +625,18 @@ function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: 
   );
 }
 
-function FixturesTab({ seasonId }: { seasonId: string }) {
+function FixturesTab({
+  leagueId,
+  seasonId,
+  seasonName,
+  seasonStatus,
+}: {
+  leagueId: string;
+  seasonId: string;
+  seasonName: string;
+  seasonStatus: Database["public"]["Enums"]["league_season_status"];
+}) {
   const qc = useQueryClient();
-  const generateFn = useServerFn(generateFixtures);
   const enterFn = useServerFn(enterResult);
   const scheduleFn = useServerFn(scheduleFixtureAsSession);
   // 022 / LG / T034 — the one reopenMatchSheet, mounted for the organizer.
@@ -640,30 +656,6 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       return data ?? [];
     },
   });
-
-  const playedCount = (fixtures ?? []).filter((f: any) => f.status === "played").length;
-
-  async function generate() {
-    // Generating replaces the whole schedule. When results exist that erases
-    // them and resets the table, so it is never a single tap.
-    if (playedCount > 0) {
-      const ok = window.confirm(
-        `${playedCount} result${playedCount === 1 ? "" : "s"} already recorded. ` +
-          "Regenerating erases them and resets the standings. This cannot be undone. Continue?",
-      );
-      if (!ok) return;
-    }
-    try {
-      const r = await generateFn({
-        data: { season_id: seasonId, replace_played: playedCount > 0 },
-      });
-      toast.success(`Generated ${r.count} fixtures`);
-      qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
-      qc.invalidateQueries({ queryKey: ["league-standings", seasonId] });
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
 
   async function recordResult(fixtureId: string) {
     const hs = Number(prompt("Home score?") ?? "");
@@ -714,19 +706,11 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
 
   return (
     <div className="px-4 mt-4 space-y-3">
-      <button
-        onClick={generate}
-        className={`w-full rounded-xl border py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2 ${
-          playedCount > 0
-            ? "border-destructive/40 bg-destructive/10 text-destructive"
-            : "border-primary/40 bg-primary/10 text-primary"
-        }`}
-      >
-        <Calendar className="size-4" />
-        {playedCount > 0
-          ? `Regenerate — erases ${playedCount} result${playedCount === 1 ? "" : "s"}`
-          : "Generate fixtures (double round-robin)"}
-      </button>
+      <FixtureGenerationControl
+        key={seasonId}
+        leagueId={leagueId}
+        season={{ id: seasonId, name: seasonName, status: seasonStatus } satisfies FixtureSeasonOption}
+      />
       {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
       {!isLoading && !fixtures?.length && (
         <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">

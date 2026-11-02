@@ -6,9 +6,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LeagueAdminShell, type ShellStage } from "@/components/leagues/admin/LeagueAdminShell";
+import { FixtureGenerationControl, type FixtureSeasonOption } from "@/components/leagues/admin/FixtureGenerationControl";
 import { CloseStagePanel } from "@/components/leagues/admin/CloseStagePanel";
 import { STAGE_ORDER, stageAccess } from "@/components/leagues/admin/stage-model";
 import { canAct, STAFF_STAGE_KEYS, type LeagueStaffGrant } from "@/lib/leagues/staff-stages";
@@ -31,6 +34,29 @@ interface Overview {
   seasonIds: string[];
   leagueName: string | null;
   counts: { setup: number; teams: number; fixtures: number; results: number };
+}
+
+const fixtureSeasonStatuses = ["draft", "open", "active", "completed", "archived"] as const satisfies readonly FixtureSeasonOption["status"][];
+const fixtureSeasonsSchema = z.array(
+  z.object({
+    id: z.string().uuid(),
+    name: z.string().min(1),
+    status: z.enum(fixtureSeasonStatuses),
+    created_at: z.string().min(1),
+  }),
+);
+
+/** Staff may see draft/hidden seasons through the scoped projection even when ordinary RLS hides them. */
+async function loadFixtureSeasons(leagueId: string): Promise<FixtureSeasonOption[]> {
+  const { data, error } = await (supabase as any).rpc("league_staff_fixture_seasons", {
+    p_league_id: leagueId,
+  });
+  if (error) throw new Error("Could not read the available fixture seasons.");
+  const parsed = fixtureSeasonsSchema.safeParse(data);
+  if (!parsed.success) throw new Error("Could not verify the available fixture seasons.");
+  return parsed.data
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+    .map(({ id, name, status }) => ({ id, name, status }));
 }
 
 /** Counts for the seven stages. Reads go through the viewer's RLS; staff-only rows may not be visible here (see report). */
@@ -78,6 +104,7 @@ async function loadOverview(leagueId: string): Promise<Overview> {
 function LeagueStaffAdminPage() {
   const { leagueId } = Route.useParams();
   const { t } = useI18n();
+  const [fixtureSeasonId, setFixtureSeasonId] = useState<string | null>(null);
   const readinessFn = useServerFn(getSeasonCloseReadiness);
 
   const grantsQuery = useQuery({
@@ -94,11 +121,20 @@ function LeagueStaffAdminPage() {
   const hasAccess = grants.some(
     (g) => g.league_id === leagueId && STAFF_STAGE_KEYS.some((s) => canAct(s, g, leagueId, now)),
   );
+  const fixtureAccess = stageAccess("fixtures", grants, leagueId, now);
 
   const overviewQuery = useQuery({
     queryKey: ["league-staff", "overview", leagueId],
     queryFn: () => loadOverview(leagueId),
     enabled: hasAccess,
+  });
+
+  const fixtureSeasonsQuery = useQuery({
+    queryKey: ["league-staff", "fixture-seasons", leagueId],
+    queryFn: () => loadFixtureSeasons(leagueId),
+    enabled: fixtureAccess.access === "editable",
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const firstSeasonId = overviewQuery.data?.seasonIds[0] ?? null;
@@ -110,6 +146,14 @@ function LeagueStaffAdminPage() {
 
   const blockerCount = readinessQuery.data ? closeBlockers(readinessQuery.data).length : null;
   const counts = overviewQuery.data?.counts;
+  const fixtureSeasons = fixtureSeasonsQuery.isSuccess ? fixtureSeasonsQuery.data : [];
+  const defaultFixtureSeason = fixtureSeasons.find((season) => season.status === "active") ?? fixtureSeasons[0] ?? null;
+  const fixtureSeason = fixtureSeasons.find((season) => season.id === fixtureSeasonId) ?? defaultFixtureSeason;
+  const fixtureSeasonListState = fixtureSeasonsQuery.isError
+    ? "error"
+    : fixtureSeasonsQuery.isPending
+      ? "loading"
+      : "ready";
 
   const countFor = (key: (typeof STAGE_ORDER)[number]): number | null => {
     if (!counts) return null;
@@ -122,7 +166,7 @@ function LeagueStaffAdminPage() {
   };
 
   const stages: ShellStage[] = STAGE_ORDER.map((key) => {
-    const access = stageAccess(key, grants, leagueId, now);
+    const access = key === "fixtures" ? fixtureAccess : stageAccess(key, grants, leagueId, now);
     return {
       key,
       count: countFor(key),
@@ -137,12 +181,24 @@ function LeagueStaffAdminPage() {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
       <LeagueAdminShell
+        leagueId={leagueId}
         leagueName={overviewQuery.data?.leagueName ?? null}
         hasAccess={hasAccess}
         stages={stages}
         loading={loading}
         error={error}
         details={{
+          fixtures: (
+            <FixtureGenerationControl
+              key={fixtureSeason?.id ?? "no-fixture-season"}
+              leagueId={leagueId}
+              season={fixtureSeason}
+              seasons={fixtureSeasons}
+              onSeasonChange={setFixtureSeasonId}
+              seasonListState={fixtureSeasonListState}
+              onRetrySeasons={() => void fixtureSeasonsQuery.refetch()}
+            />
+          ),
           close: (
             <CloseStagePanel
               readiness={readinessQuery.data ?? null}

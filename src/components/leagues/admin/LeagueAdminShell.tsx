@@ -44,6 +44,9 @@ function stageDetail(
   if (stage.key === "media" && stage.access === "editable" && mediaFixtures) {
     return <MediaLinks fixtures={mediaFixtures} />;
   }
+  if (stage.key === "fixtures") {
+    return stage.access === "editable" ? details?.fixtures : undefined;
+  }
   if (stage.access === "editable" && leagueId) {
     if (stage.key === "results") return <ResultsReview leagueId={leagueId} />;
     if (stage.key === "disputes") return <Disputes leagueId={leagueId} />;

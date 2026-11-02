@@ -3,6 +3,13 @@ import { z } from "zod";
 
 const state = vi.hoisted(() => ({
   fixtureRows: [] as Array<Record<string, unknown>>,
+  fixtureCount: 0 as number | null,
+  fixtureOrderCalls: [] as Array<{ column: string; ascending: boolean }>,
+  fixtureVersion: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  fixtureRpcError: null as { code: string; message: string } | null,
+  fixtureRpcCallCount: 0,
+  revokeFixtureScopeAfterPreview: false,
+  roleChecks: 0,
   usedNonces: new Set<string>(),
   auditFails: false,
   contextMatches: true,
@@ -34,11 +41,22 @@ vi.mock("@/lib/mcp/tools/_admin-pulse", async (importOriginal) => ({
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
-    rpc: (fn: string, params: { _role?: string }) => {
+    rpc: (fn: string, params: { _role?: string; p_season_id?: string }) => {
       if (fn === "has_role") {
+        state.roleChecks += 1;
         return Promise.resolve({
           data: Boolean(params?._role && state.roles.includes(params._role)),
           error: null,
+        });
+      }
+      if (fn === "league_staff_fixture_inputs") {
+        state.fixtureRpcCallCount += 1;
+        const error = state.revokeFixtureScopeAfterPreview && state.fixtureRpcCallCount > 1
+          ? { code: "42501", message: "fixtures stage required" }
+          : state.fixtureRpcError;
+        return Promise.resolve({
+          data: error ? null : { fixture_version: state.fixtureVersion },
+          error,
         });
       }
       throw new Error(`Unexpected rpc: ${fn}`);
@@ -48,10 +66,13 @@ vi.mock("@supabase/supabase-js", () => ({
         const chain: any = {
           select: () => chain,
           eq: () => chain,
-          order: () => chain,
+          order: (column: string, options: { ascending: boolean }) => {
+            state.fixtureOrderCalls.push({ column, ascending: options.ascending });
+            return chain;
+          },
           limit: () => chain,
           then: (resolve: (val: unknown) => void) =>
-            resolve({ data: state.fixtureRows, error: null, count: state.fixtureRows.length }),
+            resolve({ data: state.fixtureRows, error: null, count: state.fixtureCount }),
         };
         return chain;
       }
@@ -110,6 +131,13 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "anon-key-022");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret-key-022");
     state.roles = ["tournament_manager"];
+    state.fixtureVersion = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    state.fixtureRpcError = null;
+    state.fixtureRpcCallCount = 0;
+    state.revokeFixtureScopeAfterPreview = false;
+    state.roleChecks = 0;
+    state.fixtureCount = 2;
+    state.fixtureOrderCalls = [];
     state.fixtureRows = [
       { id: FIXTURE_ID, round: 1, status: "played", home_team_id: TEAM_ID, away_team_id: "99999999-9999-4999-8999-999999999999", home_score: 2, away_score: 1 },
       { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", round: 2, status: "scheduled", home_team_id: TEAM_ID, away_team_id: "99999999-9999-4999-8999-999999999999", home_score: null, away_score: null },
@@ -150,6 +178,90 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     expect(res.content[0].text).toContain("[forbidden] staff_team_league_action:");
   });
 
+  it("allows an ordinary authenticated fixtures-stage caller through the scoped projection", async () => {
+    state.roles = ["user"];
+    const input = {
+      action: "generate_fixtures",
+      season_id: SEASON_ID,
+      reason: "Generate the schedule for this active league season",
+    };
+    const wrapped = wrapTool(staffTeamLeagueActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx(true, "fixture-stage-user"));
+    expect(preview.isError).toBeUndefined();
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+
+    const confirmed: any = await wrapped.handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "fixture-stage-user"),
+    );
+
+    expect(confirmed.isError).toBeUndefined();
+    expect(state.roleChecks).toBe(0);
+    expect(state.generateFixturesMock).toHaveBeenCalledWith({
+      data: {
+        season_id: SEASON_ID,
+        replace_played: false,
+        expected_fixture_version: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+    });
+  });
+
+  it("denies a wrong-stage fixture grant before preview or execution", async () => {
+    state.roles = ["user"];
+    state.fixtureRpcError = { code: "42501", message: "fixtures stage required" };
+    const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      {
+        action: "generate_fixtures",
+        season_id: SEASON_ID,
+        reason: "Generate the schedule for this active league season",
+      },
+      makeCtx(true, "teams-stage-user"),
+    );
+
+    expect(res.content[0].text).toContain("[forbidden] staff_team_league_action:");
+    expect(state.generateFixturesMock).not.toHaveBeenCalled();
+    expect(state.usedNonces.size).toBe(0);
+  });
+
+  it("rechecks fixture-stage authority on confirm after a grant is revoked", async () => {
+    state.roles = ["user"];
+    state.revokeFixtureScopeAfterPreview = true;
+    const input = {
+      action: "generate_fixtures",
+      season_id: SEASON_ID,
+      reason: "Generate the schedule for this active league season",
+    };
+    const wrapped = wrapTool(staffTeamLeagueActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx(true, "fixture-stage-user"));
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+
+    const confirm: any = await wrapped.handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "fixture-stage-user"),
+    );
+
+    expect(confirm.content[0].text).toContain("[forbidden] staff_team_league_action:");
+    expect(state.generateFixturesMock).not.toHaveBeenCalled();
+    expect(state.usedNonces.size).toBe(0);
+  });
+
+  it("fails closed on a database error while verifying fixture-stage authority", async () => {
+    state.roles = ["user"];
+    state.fixtureRpcError = { code: "XX000", message: "database unavailable" };
+    const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      {
+        action: "generate_fixtures",
+        season_id: SEASON_ID,
+        reason: "Generate the schedule for this active league season",
+      },
+      makeCtx(true, "fixture-stage-user"),
+    );
+
+    expect(res.content[0].text).toContain("[fixture_snapshot_unavailable] staff_team_league_action:");
+    expect(res.content[0].text).not.toContain("database unavailable");
+    expect(state.generateFixturesMock).not.toHaveBeenCalled();
+  });
+
   it("executes all 5 team league actions through preview -> confirm_token and logs audit rows", async () => {
     const wrapped = wrapTool(staffTeamLeagueActionTool as any);
 
@@ -163,7 +275,10 @@ describe("022 MCP T056 — staff_team_league_action", () => {
       },
       makeCtx(),
     );
-    const genToken = JSON.parse(genPreview.content[0].text).confirm_token;
+    const genPreviewBody = JSON.parse(genPreview.content[0].text);
+    const genToken = genPreviewBody.confirm_token;
+    expect(genPreviewBody.fixture_version).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(genPreviewBody.next_action).toContain("identical parameters");
     expect(state.generateFixturesMock).not.toHaveBeenCalled();
 
     const genConfirm: any = await wrapped.handler(
@@ -178,7 +293,11 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     );
     expect(genConfirm.isError).toBeUndefined();
     expect(state.generateFixturesMock).toHaveBeenCalledWith({
-      data: { season_id: SEASON_ID, replace_played: false },
+      data: {
+        season_id: SEASON_ID,
+        replace_played: false,
+        expected_fixture_version: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
     });
 
     // 2. approve_registration
@@ -313,6 +432,37 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     expect(body.fixtures_to_replace.fixtures.map((f: any) => f.status)).toEqual(["played", "scheduled"]);
   });
 
+  it("orders same-round fixture rows by id to keep the confirmation fingerprint deterministic", async () => {
+    state.fixtureRows = [
+      { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", round: 1, status: "scheduled" },
+      { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", round: 1, status: "scheduled" },
+    ];
+    state.fixtureCount = 2;
+    const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      { action: "generate_fixtures", season_id: SEASON_ID, replace_played: true, reason: "Regenerate after roster change" },
+      makeCtx(),
+    );
+
+    expect(JSON.parse(res.content[0].text).mode).toBe("preview");
+    expect(state.fixtureOrderCalls).toEqual([
+      { column: "round", ascending: true },
+      { column: "id", ascending: true },
+    ]);
+  });
+
+  it("refuses a replacement preview when the exact fixture count is unavailable", async () => {
+    state.fixtureCount = null;
+    const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      { action: "generate_fixtures", season_id: SEASON_ID, replace_played: true, reason: "Regenerate after roster change" },
+      makeCtx(),
+    );
+
+    expect(res.content[0].text).toContain("[fixtures_read_failed] staff_team_league_action:");
+    expect(res.content[0].text).not.toContain('"mode":"preview"');
+    expect(res.content[0].text).not.toContain('"total":');
+    expect(state.generateFixturesMock).not.toHaveBeenCalled();
+  });
+
   it("does not list fixtures when replace_played is false", async () => {
     const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
       { action: "generate_fixtures", season_id: SEASON_ID, reason: "Generate the first schedule" },
@@ -327,9 +477,35 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     const preview: any = await wrapped.handler(input, makeCtx());
     const token = JSON.parse(preview.content[0].text).confirm_token;
     state.fixtureRows = state.fixtureRows.slice(0, 1);
+    state.fixtureVersion = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     const res: any = await wrapped.handler({ ...input, confirm_token: token }, makeCtx());
     expect(res.content[0].text).toContain("[confirm_token_stale]");
     expect(state.generateFixturesMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a fixture preview when the authorized snapshot version is invalid", async () => {
+    state.fixtureVersion = "not-a-version";
+    const res: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      { action: "generate_fixtures", season_id: SEASON_ID, reason: "Generate the first schedule" },
+      makeCtx(),
+    );
+
+    expect(res.content[0].text).toContain("[fixture_snapshot_unavailable] staff_team_league_action:");
+    expect(state.generateFixturesMock).not.toHaveBeenCalled();
+  });
+
+  it("reports an uncertain fixture write without retrying it", async () => {
+    const input = { action: "generate_fixtures", season_id: SEASON_ID, reason: "Generate the first schedule" };
+    const wrapped = wrapTool(staffTeamLeagueActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+    state.generateFixturesMock.mockRejectedValueOnce(new Error("Could not confirm whether the schedule was saved."));
+
+    const res: any = await wrapped.handler({ ...input, confirm_token: token }, makeCtx());
+
+    expect(res.content[0].text).toContain("[operation_uncertain] staff_team_league_action:");
+    expect(res.content[0].text).toContain("request a fresh preview before retrying");
+    expect(state.generateFixturesMock).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a replayed confirm_token for a team league action", async () => {
@@ -361,6 +537,17 @@ describe("022 MCP T056 — staff_team_league_action", () => {
     );
     expect(res.content[0].text).toContain("[auth_context_mismatch]");
     expect(state.approveRegistrationMock).not.toHaveBeenCalled();
+
+    const fixtureRes: any = await wrapTool(staffTeamLeagueActionTool as any).handler(
+      {
+        action: "generate_fixtures",
+        season_id: SEASON_ID,
+        reason: "Generate the schedule for this active league season",
+      },
+      makeCtx(true, "fixture-stage-user"),
+    );
+    expect(fixtureRes.content[0].text).toContain("[auth_context_mismatch]");
+    expect(state.fixtureRpcCallCount).toBe(0);
   });
 
   it("throws when the service signing secret is missing", async () => {

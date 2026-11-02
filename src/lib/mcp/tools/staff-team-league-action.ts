@@ -21,6 +21,22 @@ import { reopenMatchSheet } from "@/lib/league-sheet-confirm.functions";
 const TOOL_NAME = "staff_team_league_action";
 
 const FIXTURE_PREVIEW_LIMIT = 200;
+const FIXTURE_VERSION = z.string().regex(/^[0-9a-f]{32}$/);
+
+class FixtureScopeDeniedError extends Error {}
+class FixtureSeasonNotFoundError extends Error {}
+
+async function loadFixtureVersion(sb: ReturnType<typeof supabaseForUser>, seasonId: string): Promise<string> {
+  const { data, error } = await (sb as any).rpc("league_staff_fixture_inputs", {
+    p_season_id: seasonId,
+  });
+  if (error?.code === "42501") throw new FixtureScopeDeniedError();
+  if (error?.code === "P0002") throw new FixtureSeasonNotFoundError();
+  if (error) throw new Error("Could not read the authorized fixture snapshot.");
+  const version = FIXTURE_VERSION.safeParse((data as Record<string, unknown> | null)?.fixture_version);
+  if (!version.success) throw new Error("Could not verify the fixture snapshot.");
+  return version.data;
+}
 
 /** Regenerating fixtures deletes every fixture in the season; list them so the preview shows what goes. */
 async function loadFixturesToReplace(sb: ReturnType<typeof supabaseForUser>, seasonId: string) {
@@ -29,17 +45,19 @@ async function loadFixturesToReplace(sb: ReturnType<typeof supabaseForUser>, sea
     .select("id, round, status, home_team_id, away_team_id, home_score, away_score", { count: "exact" })
     .eq("season_id", seasonId)
     .order("round", { ascending: true })
+    .order("id", { ascending: true })
     .limit(FIXTURE_PREVIEW_LIMIT);
   if (error) throw new Error("Could not load the fixtures that would be replaced.");
+  if (count == null) throw new Error("Could not verify the full fixture list to be replaced. Retry the preview.");
   const fixtures = (data ?? []) as Array<Record<string, unknown>>;
-  return { total: count ?? fixtures.length, listed: fixtures.length, fixtures };
+  return { total: count, listed: fixtures.length, fixtures };
 }
 
 export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Staff: team league action (preview & confirm)",
   description:
-    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Acts only on leagues the caller organizes (the league server functions enforce organizer ownership). Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. Fixture generation requires a successful organizer/admin/fixtures-stage scope check and binds confirmation to the full current fixture snapshot. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Other actions retain their competition staff role guard. All actions require a matching authenticated MCP request, an audit reason (>=8 chars), and a confirm_token on execution.",
   inputSchema: {
     action: z
       .enum([
@@ -108,8 +126,19 @@ export default defineTool({
         "auth_context_mismatch",
       );
     }
-    const guard = await requireStaff(ctx, COMPETITION_ROLES);
-    if ("error" in guard) return guardStaffError(guard);
+    let guard: { ok: true; userId: string; role: string };
+    if (input.action === "generate_fixtures") {
+      const userId = ctx.getUserId();
+      if (!ctx.isAuthenticated() || !ctx.getToken() || !userId) {
+        return errorResult("Sign in again to generate fixtures.", "unauthenticated");
+      }
+      // The later user-scoped projection proves organizer/admin/active fixtures-stage authority.
+      guard = { ok: true, userId, role: "fixture_scope" };
+    } else {
+      const staffGuard = await requireStaff(ctx, COMPETITION_ROLES);
+      if ("error" in staffGuard) return guardStaffError(staffGuard);
+      guard = staffGuard;
+    }
 
     let targetId: string | undefined;
     let targetTable = "league_seasons";
@@ -148,6 +177,20 @@ export default defineTool({
     }
 
     let fixturesToReplace: Awaited<ReturnType<typeof loadFixturesToReplace>> | null = null;
+    let fixtureVersion: string | null = null;
+    if (input.action === "generate_fixtures") {
+      try {
+        fixtureVersion = await loadFixtureVersion(supabaseForUser(ctx), input.season_id!);
+      } catch (err: any) {
+        if (err instanceof FixtureScopeDeniedError) {
+          return errorResult("You do not have active fixtures-stage access to this league.", "forbidden");
+        }
+        if (err instanceof FixtureSeasonNotFoundError) {
+          return errorResult("Season not found.", "not_found");
+        }
+        return errorResult("The fixture snapshot could not be verified. Retry before requesting confirmation.", "fixture_snapshot_unavailable");
+      }
+    }
     if (input.action === "generate_fixtures" && input.replace_played === true) {
       try {
         fixturesToReplace = await loadFixturesToReplace(supabaseForUser(ctx), input.season_id!);
@@ -156,11 +199,12 @@ export default defineTool({
       }
     }
 
-    // The fixture list is part of the fingerprint: if the season changes after preview, the token is stale.
+    // Bind confirmation to the full ordered fixture version (and the disclosed list, when present).
     const previewState = {
       action: input.action,
       season_id: input.season_id ?? null,
       replace_played: input.replace_played ?? false,
+      fixture_version: fixtureVersion,
       fixtures_to_replace: fixturesToReplace,
       team_id: input.team_id ?? null,
       fixture_id: input.fixture_id ?? null,
@@ -207,6 +251,7 @@ export default defineTool({
           data: {
             season_id: input.season_id!,
             replace_played: input.replace_played ?? false,
+            expected_fixture_version: fixtureVersion!,
           },
         });
       } else if (input.action === "approve_registration") {
@@ -264,6 +309,18 @@ export default defineTool({
       });
     } catch (err: any) {
       const msg = err?.message || "Could not complete team league action.";
+      if (input.action === "generate_fixtures") {
+        if (/schedule changed|fixture snapshot|stale/i.test(msg)) {
+          return errorResult(
+            "The fixture snapshot changed after preview. Request a fresh preview before confirming again.",
+            "confirm_token_stale",
+          );
+        }
+        return errorResult(
+          "Fixture generation failed or its result could not be confirmed. Refresh the season and request a fresh preview before retrying.",
+          "operation_uncertain",
+        );
+      }
       if (/not found/i.test(msg)) {
         return errorResult(msg, "not_found");
       }
