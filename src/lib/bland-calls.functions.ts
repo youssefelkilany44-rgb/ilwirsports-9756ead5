@@ -175,6 +175,8 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
       isScorekeeper = !!sk;
     }
     if (!isHost && !isScorekeeper) throw new Error("Forbidden");
+    const hostId = (session as any).host_id as string | null;
+    if (!hostId) throw new Error("Session host unavailable");
 
     // Target must be on this session's roster.
     const { data: rosterRow } = await supabase
@@ -187,14 +189,17 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
     if (!rosterRow) throw new Error("Player is not on this session");
 
     // Perk / trial gate.
-    const hostTier = await tierFor(supabase, (session as any).host_id);
+    const tierClient = isHost
+      ? supabase
+      : (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const hostTier = await tierFor(tierClient, hostId);
     if (!hasPerk(hostTier, "calls.aiConfirm")) {
       // free trial check (server-authoritative, RLS-independent)
       const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
       const { data: hostProf, error: hostProfErr } = await sbAdmin
         .from("profiles")
         .select("ai_call_trial_session_id")
-        .eq("id", (session as any).host_id)
+        .eq("id", hostId)
         .maybeSingle();
       if (hostProfErr) throw hostProfErr;
       const trialSession = (hostProf as any)?.ai_call_trial_session_id ?? null;
@@ -206,7 +211,7 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
         await sbAdmin
           .from("profiles")
           .update({ ai_call_trial_session_id: data.session_id })
-          .eq("id", (session as any).host_id);
+          .eq("id", hostId);
       }
     }
 
@@ -494,13 +499,14 @@ export const getCallReport = createServerFn({ method: "GET" })
     const sessionTotal = rows?.length ?? 0;
     const sessionRemaining = Math.max(0, MAX_CALLS_PER_SESSION - sessionTotal);
 
-    const { data: sessForHost } = await supabase
-      .from("sessions")
-      .select("host_id")
-      .eq("id", data.session_id)
-      .maybeSingle();
-    const hostId = (sessForHost as any)?.host_id ?? userId;
-    const hostTier = await tierFor(supabase, hostId);
+    const hostId = (session as any).host_id as string | null;
+    if (!hostId) throw new Error("Session host unavailable");
+    // The session and host/scorekeeper checks above use the caller's client.
+    // A scorekeeper gets only the capabilities needed for this session.
+    const tierClient = hostId === userId
+      ? supabase
+      : (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const hostTier = await tierFor(tierClient, hostId);
     const hasPro = hasPerk(hostTier, "calls.aiConfirm");
     let trialAvailable = false;
     let trialClaimedHere = false;
@@ -521,7 +527,7 @@ export const getCallReport = createServerFn({ method: "GET" })
       players,
       total_attempts: sessionTotal,
       allowance: {
-        tier: hostTier,
+        tier: hostId === userId ? hostTier : null,
         has_pro: hasPro,
         trial_available: trialAvailable,
         trial_claimed_here: trialClaimedHere,

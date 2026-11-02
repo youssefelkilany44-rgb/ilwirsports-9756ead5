@@ -26,7 +26,12 @@ function latestDefinition(): { file: string; sql: string } {
     const m = /create or replace function public\.get_active_membership_tier\([\s\S]*?\$\$;/i.exec(
       src,
     );
-    if (m) found = { file, sql: m[0] };
+    if (m) {
+      // The owner boundary delegates selection to a non-public helper. Execute
+      // both real definitions so these checks still cover the shipped ranking.
+      const helper = /create function public\._internal_membership_tier\([\s\S]*?\$\$;/i.exec(src);
+      found = { file, sql: `${helper?.[0] ?? ""}\n${m[0]}` };
+    }
   }
   if (!found) throw new Error("get_active_membership_tier definition not found in migrations");
   return found;
@@ -39,7 +44,7 @@ beforeAll(async () => {
   await db.exec(`
     create schema if not exists auth;
     create or replace function auth.uid() returns uuid
-      language sql stable as $$ select null::uuid $$;
+      language sql stable as $$ select '${USER_ID}'::uuid $$;
     do $$ begin
       create type membership_tier as enum ('free','plus','pro','elite');
     exception when duplicate_object then null; end $$;

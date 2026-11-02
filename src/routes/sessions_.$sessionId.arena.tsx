@@ -1445,7 +1445,7 @@ function ArenaInner({
           >
             ILWIR ARENA
           </span>
-          {data.hostTier === "elite" && (
+          {data.hostIsElite && (
             <Crown className="h-4 w-4 text-yellow-400" aria-label="Elite host" />
           )}
           {isGolden && (
@@ -2819,8 +2819,8 @@ function ArenaInner({
       {finalSummary && (
         <FinalizeSummary
           summary={finalSummary}
-          accent={data.hostTier === "elite" ? "#facc15" : themeTokens.accent}
-          isElite={data.hostTier === "elite"}
+          accent={data.hostIsElite ? "#facc15" : themeTokens.accent}
+          isElite={data.hostIsElite}
           onClose={() => setFinalSummary(null)}
         />
       )}

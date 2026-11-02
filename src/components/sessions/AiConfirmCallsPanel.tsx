@@ -289,7 +289,7 @@ export function AiConfirmCallsPanel({
             </span>
             <span className="rounded-full border border-pearl/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em]">
               {allowance.has_pro
-                ? `${allowance.tier} · unlimited sessions`
+                ? `${allowance.tier ?? "Pro access"} · unlimited sessions`
                 : allowance.trial_available
                   ? allowance.trial_claimed_here
                     ? "Free trial — this session"

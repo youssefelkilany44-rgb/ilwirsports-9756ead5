@@ -198,7 +198,6 @@ const EXISTING_OFFENDERS = new Set<string>([
   "src/lib/product-import.functions.ts::dynamic-server:@/lib/ssrf-guard.server",
   "src/lib/profile.functions.ts::dynamic-server:@/integrations/supabase/client.server",
   "src/lib/season-close-readiness.functions.ts::dynamic-server:@/integrations/supabase/client.server",
-  "src/lib/session-arena.functions.ts::dynamic-server:@/integrations/supabase/client.server",
   "src/lib/session-fixtures.functions.ts::dynamic-server:@/integrations/supabase/client.server",
   "src/lib/session-fixtures.functions.ts::dynamic-server:@/lib/notify.server",
   "src/lib/session-manage.functions.ts::dynamic-server:@/integrations/supabase/client.server",

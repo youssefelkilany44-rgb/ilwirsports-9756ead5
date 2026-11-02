@@ -21,6 +21,7 @@ type Sb = any;
 async function loadSessionMeta(
   supabase: Sb,
   sessionId: string,
+  callerId: string,
 ): Promise<{
   title: string | null;
   host_id: string | null;
@@ -37,7 +38,9 @@ async function loadSessionMeta(
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
   let host_tier: MembershipTier | null = null;
-  if ((s as any).host_id) {
+  // Only the host-only fixture creation path uses the tier. Captains and
+  // players need the session metadata, not a cross-user membership lookup.
+  if ((s as any).host_id && (s as any).host_id === callerId) {
     const tierResult = await resolveActiveMembershipTier(supabase, (s as any).host_id);
     if (tierResult.ok) host_tier = tierResult.tier;
   }
@@ -142,7 +145,7 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const meta = await loadSessionMeta(supabase, data.session_id);
+    const meta = await loadSessionMeta(supabase, data.session_id, userId);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     if (meta.sport_slug && SOLO_SPORT_SLUGS.has(meta.sport_slug.toLowerCase())) {
       throw new Error("FIXTURES_NOT_APPLICABLE");
@@ -296,7 +299,7 @@ export const reassignPlayerToTeam = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const meta = await loadSessionMeta(supabase, data.session_id);
+    const meta = await loadSessionMeta(supabase, data.session_id, userId);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
 
     let teamName = "bench";
@@ -359,7 +362,7 @@ export const appointTeamCaptain = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const meta = await loadSessionMeta(supabase, data.session_id);
+    const meta = await loadSessionMeta(supabase, data.session_id, userId);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
 
     const { data: t } = await supabase
@@ -481,7 +484,7 @@ export const requestTeamSwitch = createServerFn({ method: "POST" })
 
     const requesterName = await getDisplayName(supabase, userId);
     // Notify captain if present, else host.
-    const meta = await loadSessionMeta(supabase, data.session_id);
+    const meta = await loadSessionMeta(supabase, data.session_id, userId);
     const recipient = (target as any).captain_user_id ?? meta.host_id ?? null;
     if (recipient) {
       await safeNotify({
@@ -524,7 +527,7 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
     if ((req as any).status !== "pending") throw new Error("ALREADY_DECIDED");
 
     // Authorization — host or target captain.
-    const meta = await loadSessionMeta(supabase, (req as any).session_id);
+    const meta = await loadSessionMeta(supabase, (req as any).session_id, userId);
     let allowed = meta.host_id === userId;
     if (!allowed) {
       const { data: t } = await supabase
