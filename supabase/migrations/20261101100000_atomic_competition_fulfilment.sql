@@ -107,7 +107,7 @@ BEGIN
     SELECT * INTO v_reg FROM public.tournament_registrations WHERE id = v_binding.target_id FOR UPDATE;
     IF NOT FOUND OR v_reg.user_id IS DISTINCT FROM v_binding.user_id
        OR v_reg.amount_cents IS DISTINCT FROM v_binding.amount_cents OR v_reg.cancelled_at IS NOT NULL
-       OR v_reg.status::text NOT IN ('pending_payment','confirmed') THEN
+       OR v_reg.status::text NOT IN ('pending_payment','waitlist','confirmed') THEN
       RAISE EXCEPTION 'competition_target_mismatch';
     END IF;
   ELSE RAISE EXCEPTION 'competition_kind_invalid';
@@ -146,7 +146,7 @@ BEGIN
         WHERE id = v_team.id;
       v_changed := true;
     END IF;
-  ELSIF v_binding.kind = 'tournament_entry' AND v_reg.status::text = 'pending_payment' THEN
+  ELSIF v_binding.kind = 'tournament_entry' AND v_reg.status::text IN ('pending_payment','waitlist') THEN
     UPDATE public.tournament_registrations SET status = 'confirmed', approved_by = coalesce(_actor_id, v_binding.user_id), approved_at = now()
       WHERE id = v_reg.id
       RETURNING * INTO v_reg;

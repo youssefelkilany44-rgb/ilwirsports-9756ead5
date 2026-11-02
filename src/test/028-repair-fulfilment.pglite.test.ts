@@ -275,6 +275,30 @@ async function tournamentState(row: Awaited<ReturnType<typeof fullTournamentBind
 }
 
 describe("M6 actual tournament capacity trigger", () => {
+  it("recovers an already-paid legacy waitlist only when a place is available", async () => {
+    const row = await fullTournamentBinding(true);
+    await db.query("UPDATE tournament_registrations SET status='waitlist' WHERE id=$1", [row.target]);
+    await expect(call(row.order)).rejects.toThrow(/competition_tournament_capacity_unavailable.*retry/i);
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: "fulfilled", registration: "waitlist", count: 1, audits: 0,
+    });
+    await db.query("DELETE FROM tournament_registrations WHERE id=$1", [row.occupant]);
+    expect(await call(row.order)).toEqual({ fulfilled: true, skipped: false });
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: "fulfilled", registration: "confirmed", count: 1, audits: 1,
+    });
+    expect(await call(row.order)).toEqual({ fulfilled: false, skipped: true });
+  });
+
+  it("does not recover a waitlisted entry with a mismatched payer", async () => {
+    const row = await fullTournamentBinding(true);
+    await db.query("UPDATE tournament_registrations SET status='waitlist', user_id=$2 WHERE id=$1", [row.target, OTHER]);
+    await expect(call(row.order)).rejects.toThrow(/competition_target_mismatch/i);
+    expect(await tournamentState(row)).toEqual({
+      order: "paid", binding: "fulfilled", registration: "waitlist", count: 1, audits: 0,
+    });
+  });
+
   it.each([false,true])("keeps paid entry retryable when full (legacy fulfilled binding: %s)", async (legacyFulfilled) => {
     const row = await fullTournamentBinding(legacyFulfilled);
     await expect(call(row.order)).rejects.toThrow(/competition_tournament_capacity_unavailable.*retry/i);
