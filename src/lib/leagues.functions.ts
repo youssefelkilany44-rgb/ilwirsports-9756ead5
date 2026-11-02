@@ -26,7 +26,13 @@ import {
   defaultTeamLeagueSportConfig,
 } from "@/lib/leagues/lifecycle-create.server";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
-import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
+import {
+  compareStandings,
+  buildHeadToHeadIndex,
+  orderStandings,
+  ORDERING_VERSION,
+  ORDERING_VERSION_V2,
+} from "@/lib/leagues/standings-order";
 import {
   evaluateSeasonCloseGate,
   seasonCloseOverrideSchema,
@@ -1126,7 +1132,7 @@ export async function runLeagueSeasonClose(
 ) {
   const { data: season } = await supabase
     .from("league_seasons")
-    .select("id, name, league_id, status, leagues!inner(name, club_id, organizer_id)")
+    .select("id, name, league_id, status, tiebreak_version, leagues!inner(name, club_id, organizer_id)")
     .eq("id", data.season_id)
     .maybeSingle();
   if (!season) throw new Error("Season not found");
@@ -1156,6 +1162,92 @@ export async function runLeagueSeasonClose(
   const readiness = await computeSeasonCloseReadiness(data.season_id);
   const gate = evaluateSeasonCloseGate(readiness, data.override);
   if (!gate.ok) throw new Error(gate.message);
+  const [{ data: standings, error: standingsError }, { data: fixtures, error: fixturesError }] =
+    await Promise.all([
+      supabase
+        .from("league_standings")
+        .select("team_id, points, goals_for, goals_against")
+        .eq("season_id", data.season_id),
+      supabase
+        .from("league_fixtures")
+        .select("home_team_id, away_team_id, home_score, away_score, status, sheet_status")
+        .eq("season_id", data.season_id)
+        .eq("status", "played"),
+    ]);
+  if (standingsError || !standings)
+    throw new Error("Could not read the season standings. Try the close again.");
+  if (fixturesError || !fixtures)
+    throw new Error("Could not read the season fixtures. Try the close again.");
+  if (!standings.length) throw new Error("No standings yet — play some fixtures first");
+  const h2h = buildHeadToHeadIndex(fixtures);
+
+  // Only teams that actually took part in the season.
+  const { data: teams, error: teamsError } = await supabase
+    .from("league_teams")
+    .select("id, name, captain_user_id, status")
+    .eq("season_id", data.season_id)
+    .eq("status", "confirmed");
+  if (teamsError || !teams)
+    throw new Error("Could not read the season teams. Try the close again.");
+  const teamById = new Map<string, any>(teams.map((t: any) => [t.id, t]));
+
+  const candidates = (standings as any[])
+    .filter((row) => teamById.has(row.team_id))
+    .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }));
+
+  if (
+    new Set(candidates.map((row) => row.team_id)).size !== candidates.length ||
+    candidates.some((row) =>
+      [row.points, row.goals_for, row.goals_against].some(
+        (value) => typeof value !== "number" || !Number.isFinite(value),
+      ),
+    )
+  )
+    throw new Error(
+      "The season standings cannot be ranked safely. Review the standings before closing.",
+    );
+
+  const version = season.tiebreak_version;
+  let ordered: typeof candidates;
+  if (version === ORDERING_VERSION) {
+    ordered = [...candidates].sort((a, b) => compareStandings(a, b, h2h));
+    // Pairwise head-to-head can form A > B > C > A. A valid sorted result
+    // must agree with every pair, not just the pairs Array.sort happened to compare.
+    for (let i = 0; i < ordered.length; i++) {
+      for (let j = i + 1; j < ordered.length; j++) {
+        if (compareStandings(ordered[i], ordered[j], h2h) >= 0) {
+          throw new Error(
+            "The season tie-break does not give a consistent ranking. Resolve the tie before closing.",
+          );
+        }
+      }
+    }
+  } else if (version === ORDERING_VERSION_V2) {
+    // The public table uses only confirmed sheets. Avoid silently using a
+    // different head-to-head record when an override leaves a dispute open.
+    if (
+      fixtures.some(
+        (fixture: { sheet_status?: string | null }) => fixture.sheet_status !== "confirmed",
+      )
+    ) {
+      throw new Error("Confirm the season fixtures before applying this tie-break to the playoff.");
+    }
+    const v2 = orderStandings(candidates, { h2h, tiebreak_version: ORDERING_VERSION_V2 });
+    // This close path has no verified card totals or staff decisions. The v2
+    // orderer flags equal mini-league points when its card inputs are absent.
+    if (v2.some((row) => row.staff_decision_required)) {
+      throw new Error(
+        "The season tie-break needs fair-play information or a staff decision before closing.",
+      );
+    }
+    ordered = v2;
+  } else {
+    throw new Error("Could not verify the season tie-break rule. Try the close again.");
+  }
+  const ranked = ordered.slice(0, topN);
+
+  if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
+
   if (gate.overriddenDisputes > 0 && data.override) {
     if (!userId) throw new Error("Only ILWIR staff can close a season over a disputed result.");
     await assertSeasonCloseOverrideStaff(userId);
@@ -1168,38 +1260,6 @@ export async function runLeagueSeasonClose(
       overriddenDisputes: gate.overriddenDisputes,
     });
   }
-
-  const [{ data: standings }, { data: fixtures }] = await Promise.all([
-    supabase
-      .from("league_standings")
-      .select("team_id, points, goals_for, goals_against")
-      .eq("season_id", data.season_id),
-    supabase
-      .from("league_fixtures")
-      .select("home_team_id, away_team_id, home_score, away_score, status")
-      .eq("season_id", data.season_id)
-      .eq("status", "played"),
-  ]);
-  if (!standings?.length) throw new Error("No standings yet — play some fixtures first");
-  const h2h = buildHeadToHeadIndex(fixtures);
-
-  // Only teams that actually took part in the season.
-  const { data: teams } = await supabase
-    .from("league_teams")
-    .select("id, name, captain_user_id, status")
-    .eq("season_id", data.season_id)
-    .eq("status", "confirmed");
-  const teamById = new Map<string, any>((teams ?? []).map((t: any) => [t.id, t]));
-
-  // Same order the standings table renders — by construction, not by
-  // coincidence: both this seeding and the render call compareStandings (C3).
-  const ranked = (standings as any[])
-    .filter((row) => teamById.has(row.team_id))
-    .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
-    .sort((a, b) => compareStandings(a, b, h2h))
-    .slice(0, topN);
-
-  if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
 
   // A resumed close reuses the playoff the earlier attempt already created.
   const { data: tournament, error: tErr } = resumeTournamentId
