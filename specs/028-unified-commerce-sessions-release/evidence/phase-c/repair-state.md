@@ -1,5 +1,13 @@
 # Spec 028 scoped repair state
 
+## Latest continuation — 2026-11-02 22:50 MYT
+
+R028-40: the product-launch review found that direct promotional push and campaign dispatch bypass the documented per-recipient frequency cap; the direct path also lacks quiet-hour deferral. The product-publish `store_launch` email fallback uses the transactional email sender without checking marketing-email consent or the compliant unsubscribe flow. The current worker is preventing the unconsented fallback and making push opt-in explicit; durable cross-path frequency/quiet-hour enforcement remains open. No real campaign or email was sent.
+
+## Latest continuation — 2026-11-02 22:48 MYT
+
+Root integrated the payment/slug server-boundary repair `aff337c30`, removed five obsolete guard exceptions and reran the client-boundary/QR/payment/slug/session suite: 30/30 passed. The boundary guard still lists 62 pre-existing exceptions and does not establish a clean build. A separate six-file QR, settings, MCP and UI suite passed 63/63. HitPay remains sandbox and live DuitNow readiness remained false at the last read.
+
 ## Latest continuation — 2026-11-02 22:44 MYT
 
 R028-23 reopened: the initial bounded reader enforces the 200 MiB ceiling but buffers the allowed body and allocates a second copy. Cloudflare's current official limit is 128 MB per Worker isolate, so valid large files can still exhaust memory. The existing signed-upload path also downloads the entire object to inspect 512 header bytes. A separate worker is implementing bounded streaming and safe header reads; no deployed Worker proof is claimed. Source: https://developers.cloudflare.com/workers/platform/limits/.
