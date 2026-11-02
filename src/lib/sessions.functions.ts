@@ -1752,18 +1752,22 @@ export const getSessionDetail = createServerFn({ method: "POST" })
             .eq("id", session.host_id)
             .maybeSingle(),
         ]);
-      if (partsError)
+      if (partsError) {
         log("warn", "participants query failed", {
           code: (partsError as any).code,
           message: partsError.message,
         });
+        // A failed roster read is not an empty roster. Reuse the existing
+        // retry/stale-detail state instead of showing false participation.
+        return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
+      }
       if (hostError)
         log("warn", "host query failed", {
           code: (hostError as any).code,
           message: hostError.message,
         });
 
-      let participants: any[] = partsError ? [] : (parts ?? []);
+      let participants: any[] = parts ?? [];
 
       // STD-01: the host's receiving QR encodes bank/phone identity. Never
       // include it in the public/caller-scoped projection: RLS only filters

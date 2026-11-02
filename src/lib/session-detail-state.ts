@@ -27,7 +27,7 @@
  * success (no `error` field), and on failure returns `{ session: null, ... }`
  * with `error` set to exactly one of this CLOSED set:
  *   - "CONFIG_MISSING"  -> backend env missing (server misconfig; retry is futile)
- *   - "QUERY_FAILED"    -> the sessions SELECT errored (transient RLS/db blip)
+ *   - "QUERY_FAILED"    -> an essential session or participant SELECT failed
  *   - "NOT_FOUND"       -> maybeSingle returned no row (also how RLS hides a
  *                          private/no-access session from a viewer)
  *   - "SERVICE_FAILED"  -> unhandled exception in the handler (likely transient)

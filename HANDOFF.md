@@ -6873,3 +6873,5 @@ Release blocker from independent session review: the pending seat-promotion RPC'
 The combined 6 GiB TypeScript check completed with six errors; exact files and lines are in `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-02.md`. Fix those errors and rerun before the full main push guard. No main merge or Publish.
 
 The QR-attended self-leave repair is now integrated at `14b7d6088`: it refuses before changing attendance or promoting, with a recoverable error in both callers. Coordinator evidence: 53/53 focused tests and 39 disposable session-core assertions passed. The seat migration remains unapplied and independent PostgreSQL concurrency/deployed proof remains open.
+
+Session detail no longer presents a participant-read error as an empty roster: the reproduced failure now reaches the existing retry/stale-detail state. Coordinator evidence: 35 focused tests and 39 disposable session-core assertions passed; deployed behavior remains unverified.

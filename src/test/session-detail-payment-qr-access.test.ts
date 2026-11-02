@@ -13,6 +13,7 @@ let participantRows: Array<{ user_id: string; status: string }> = [];
 let adminReads = 0;
 let callerSessionProjection = "";
 let adminQrReadFails = false;
+let participantsReadFails = false;
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -67,7 +68,9 @@ function builder(table: string, admin = false) {
     then: (resolve: any) =>
       Promise.resolve(
         table === "session_participants"
-          ? { data: participantRows.map((p, i) => ({ id: `p${i}`, ...p })), error: null }
+          ? participantsReadFails
+            ? { data: null, error: { code: "ROSTER_READ_FAILED", message: "roster unavailable" } }
+            : { data: participantRows.map((p, i) => ({ id: `p${i}`, ...p })), error: null }
           : { data: [], error: null },
       ).then(resolve),
   };
@@ -94,15 +97,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 beforeEach(() => {
   process.env.SUPABASE_URL = "https://sb.test";
   process.env.SUPABASE_PUBLISHABLE_KEY = "pk";
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
   authHeader = "";
   viewerId = null;
   participantRows = [];
   adminReads = 0;
   callerSessionProjection = "";
   adminQrReadFails = false;
+  participantsReadFails = false;
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 async function detail() {
   const mod = await import("@/lib/sessions.functions");
@@ -110,6 +118,15 @@ async function detail() {
 }
 
 describe("getSessionDetail payment_qr_url access (STD-01)", () => {
+  it("returns a recoverable detail error instead of a false empty roster when the participant read fails", async () => {
+    authHeader = "Bearer x";
+    viewerId = HOST;
+    participantsReadFails = true;
+    const r = await detail();
+    expect(r).toMatchObject({ session: null, error: "QUERY_FAILED" });
+    expect(adminReads).toBe(0);
+  });
+
   it("anonymous caller gets null", async () => {
     const r = await detail();
     expect(r.session).not.toBeNull();
