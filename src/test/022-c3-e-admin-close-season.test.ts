@@ -55,7 +55,7 @@ vi.mock("@/lib/season-close-readiness.functions", () => ({
 vi.mock("@/lib/leagues.functions", () => ({
   runLeagueSeasonClose: async (_sb: unknown, data: Record<string, unknown>) => {
     h.closeCalls.push(data);
-    return { tournamentId: "t-1", seeded: h.playoffTopN, alreadyClosed: false };
+    throw new Error("Team-league season close is temporarily paused.");
   },
 }));
 vi.mock("@/lib/leagues/playoff-size", () => ({
@@ -78,31 +78,35 @@ beforeEach(() => {
 });
 
 describe("admin_close_season — preview and confirm through the canonical engine", () => {
-  it("previews a disputed season as blocked, returns a token, and closes nothing", async () => {
+  it("previews readiness but clearly reports the global close pause", async () => {
     h.readiness = DISPUTED;
     const p = payload(await run({}));
     expect(p.mode).toBe("preview");
     expect(p.would_close).toBe(false);
-    expect(p.gate_message).toContain("2 disputed result(s)");
+    expect(p.gate_message).toContain("temporarily paused");
+    expect(p.readiness_gate_message).toContain("2 disputed result(s)");
     expect(p.confirm_token).toBe("tok-1");
     expect(h.closeCalls).toHaveLength(0);
   });
 
-  it("previews a disputed season with an override and a reason as closable", async () => {
+  it("does not advertise a disputed season as closable even when its override is valid", async () => {
     h.readiness = DISPUTED;
     const p = payload(await run({ override_disputes: true, reason: "Captain disputed the score" }));
-    expect(p.would_close).toBe(true);
-    expect(p.gate_message).toBeNull();
+    expect(p.would_close).toBe(false);
+    expect(p.gate_message).toContain("temporarily paused");
+    expect(p.readiness_gate_message).toBeNull();
     expect(h.closeCalls).toHaveLength(0);
   });
 
-  it("confirm closes through the engine, passing the override reason, and reports the playoff", async () => {
+  it("confirmation returns the actionable isolation error and performs no close audit", async () => {
     h.readiness = DISPUTED;
-    const p = payload(
-      await run({ override_disputes: true, reason: "Captain disputed the score", confirm_token: "tok-1" }),
-    );
-    expect(p).toMatchObject({ ok: true, mode: "confirmed", playoff_tournament_id: "t-1", seeded: 8 });
-    // C3-E re-pin: the engine is called without a size; it reads the season's qualifier rule itself.
+    const res = await run({
+      override_disputes: true,
+      reason: "Captain disputed the score",
+      confirm_token: "tok-1",
+    });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain("temporarily paused");
     expect(h.closeCalls).toEqual([
       { season_id: SEASON, override: { reason: "Captain disputed the score" } },
     ]);
@@ -112,8 +116,9 @@ describe("admin_close_season — preview and confirm through the canonical engin
     h.playoffTopN = 4;
     const preview = payload(await run({}));
     expect(preview.playoff_top_n).toBe(4);
-    const confirmed = payload(await run({ confirm_token: "tok-1" }));
-    expect(confirmed).toMatchObject({ ok: true, mode: "confirmed", seeded: 4 });
+    const confirmed = await run({ confirm_token: "tok-1" });
+    expect(confirmed.isError).toBe(true);
+    expect(confirmed.content[0].text).toContain("temporarily paused");
     expect(h.closeCalls).toEqual([{ season_id: SEASON, override: null }]);
   });
 

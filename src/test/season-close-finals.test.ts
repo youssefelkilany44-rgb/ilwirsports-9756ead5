@@ -1,7 +1,7 @@
 /**
  * Closing a season must produce a Finals the players can actually open.
  *
- * Both close paths seeded the qualifiers into a tournament created with
+ * The Flex close previously seeded qualifiers into a tournament created with
  * `status: "draft"`. The RLS policy on `tournaments` is
  *
  *   USING (review_status = 'approved' AND status <> 'draft')
@@ -21,6 +21,9 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const flex = read("src/lib/flex-leagues.functions.ts");
 const team = read("src/lib/leagues.functions.ts");
+const teamEngineStart = team.indexOf("export async function runLeagueSeasonClose(");
+const teamEngineEnd = team.indexOf("/* --- getMyLeagueRegistration", teamEngineStart);
+const teamEngine = team.slice(teamEngineStart, teamEngineEnd);
 
 /** The body of one exported server fn, from its name to the next banner. */
 function fnBody(src: string, name: string): string {
@@ -32,7 +35,6 @@ function fnBody(src: string, name: string): string {
 }
 
 const closeFlex = fnBody(flex, "closeFlexSeason");
-const closeTeam = fnBody(team, "closeLeagueSeason");
 
 describe("the Finals is visible to the players who qualified", () => {
   it("the RLS rule that makes this matter is still in place", () => {
@@ -42,12 +44,17 @@ describe("the Finals is visible to the players who qualified", () => {
     expect(policy).toContain("status <> 'draft'::tournament_status");
   });
 
-  it.each([
-    ["closeFlexSeason", closeFlex],
-    ["closeLeagueSeason", closeTeam],
-  ])("%s creates the tournament open, not draft", (_name, body) => {
+  it("closeFlexSeason creates the tournament open, not draft", () => {
+    const body = closeFlex;
     expect(body).toContain('status: "open"');
     expect(body).not.toContain('status: "draft"');
+  });
+
+  it("team-league close is isolated before any playoff or season mutation", () => {
+    const pauseAt = teamEngine.indexOf("throwTeamClosePaused();");
+    expect(pauseAt).toBeGreaterThan(teamEngine.indexOf("alreadyClosed: true"));
+    expect(teamEngine.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(teamEngine.indexOf(".update(", pauseAt)).toBeGreaterThan(pauseAt);
   });
 
   it("matches how every other tournament is created", () => {
@@ -72,11 +79,10 @@ describe("closeFlexSeason is safe to press twice", () => {
     expect(closeAt).toBeGreaterThan(insertAt);
   });
 
-  it("still matches the sibling that already guarded both", () => {
-    expect(closeTeam).toContain("alreadyClosed: true");
-    const insertAt = closeTeam.indexOf('.from("tournaments")\n      .insert(');
-    const closeAt = closeTeam.indexOf('.update({ status: "completed" })');
-    expect(closeAt).toBeGreaterThan(insertAt);
+  it("team close replay only returns an existing completed playoff", () => {
+    expect(teamEngine).toContain('.eq("league_season_id", data.season_id)');
+    expect(teamEngine).toContain('status === "completed"');
+    expect(teamEngine).toContain("alreadyClosed: true");
   });
 });
 
@@ -86,23 +92,21 @@ describe("closing a season tells the people it affects", () => {
     expect(closeFlex).toContain("userIds: seededIds");
   });
 
-  it("team league notifies the qualifying captains", () => {
-    expect(closeTeam).toContain("league_season_closed");
-    expect(closeTeam).toContain("userIds: captainIds");
+  it("team-league close pauses before sending playoff notifications", () => {
+    const pauseAt = teamEngine.indexOf("throwTeamClosePaused();");
+    const notificationAt = teamEngine.indexOf('event: "league_season_closed"');
+    expect(pauseAt).toBeGreaterThan(-1);
+    expect(notificationAt).toBeGreaterThan(pauseAt);
   });
 
-  it.each([
-    ["closeFlexSeason", closeFlex],
-    ["closeLeagueSeason", closeTeam],
-  ])("%s deep-links to a route that exists", (_name, body) => {
+  it("closeFlexSeason deep-links to a route that exists", () => {
     // Built by a helper, never hand-written -- see flex-links.test.ts.
-    expect(body).toContain("url: seasonFinalsPath(tournament.id as string)");
+    expect(closeFlex).toContain("url: seasonFinalsPath(tournament.id as string)");
     expect(read("src/routeTree.gen.ts")).toContain("'/tournaments/$tournamentId'");
   });
 
-  it("is deduped per season, so a re-close does not page everyone again", () => {
+  it("Flex close is deduped per season, so a re-close does not page everyone again", () => {
     expect(closeFlex).toContain("dedupeKey: `flex_season_closed:${data.season_id}`");
-    expect(closeTeam).toContain("dedupeKey: `league_season_closed:${data.season_id}`");
   });
 });
 

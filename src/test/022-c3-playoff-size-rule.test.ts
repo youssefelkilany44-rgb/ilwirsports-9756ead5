@@ -91,19 +91,20 @@ describe("readSeasonPlayoffTopN: the one reader every close path uses", () => {
   });
 });
 
-describe("source pins: every close path takes its size from the rule, never from a caller or a constant", () => {
-  it("the team engine reads the rule before the override audit and slices by that value", () => {
+describe("source pins: active playoff close reads size from the rule; paused team close stays isolated", () => {
+  it("team close remains isolated and does not advertise a seed size as executable", () => {
     const src = read("src/lib/leagues.functions.ts");
-    const engine = src.slice(src.indexOf("export async function runLeagueSeasonClose"));
-    const readAt = engine.indexOf("readSeasonPlayoffTopN(supabase, data.season_id)");
-    const auditAt = engine.indexOf("writeSeasonCloseOverrideAudit({");
-    expect(readAt).toBeGreaterThan(0);
-    expect(auditAt).toBeGreaterThan(readAt);
+    const start = src.indexOf("export async function runLeagueSeasonClose");
+    const end = src.indexOf("/* --- getMyLeagueRegistration", start);
+    const engine = src.slice(start, end);
+    const pauseAt = engine.indexOf("throwTeamClosePaused();");
+    expect(pauseAt).toBeGreaterThan(-1);
+    expect(engine).toContain("readSeasonPlayoffTopN(supabase, data.season_id)");
     expect(engine).toContain(".slice(0, topN);");
+    expect(engine.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf(".update(", pauseAt)).toBeGreaterThan(pauseAt);
     expect(src).not.toContain("top_n: z.number().int().min(2).max(64).default(8)");
-    expect(engine.slice(0, engine.indexOf(") {"))).not.toContain("top_n");
   });
-
   it("the flex engine reads the rule before the override audit and takes no caller size", () => {
     const src = read("src/lib/flex-leagues.functions.ts");
     const engine = src.slice(src.indexOf("export async function runFlexSeasonClose"));

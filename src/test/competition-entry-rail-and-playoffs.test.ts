@@ -55,9 +55,12 @@ describe("the manual receipt rail is closed on competition entry", () => {
   });
 });
 
-describe("closeLeagueSeason generates the team-league playoff", () => {
+describe("team-league season-close isolation", () => {
   const src = read("src/lib/leagues.functions.ts");
   const fn = src.slice(src.indexOf("export const closeLeagueSeason"));
+  const engineStart = src.indexOf("export async function runLeagueSeasonClose(");
+  const engineEnd = src.indexOf("/* --- getMyLeagueRegistration", engineStart);
+  const engine = src.slice(engineStart, engineEnd);
 
   it("exists and is exported", () => {
     expect(src).toContain("export const closeLeagueSeason");
@@ -70,45 +73,31 @@ describe("closeLeagueSeason generates the team-league playoff", () => {
   });
 
   it("returns the existing playoff instead of forking the season into two finals", () => {
-    expect(fn).toMatch(/alreadyClosed: true/);
-    expect(fn).toMatch(/\.eq\("league_season_id", data\.season_id\)/);
+    expect(engine).toMatch(/alreadyClosed: true/);
+    expect(engine).toMatch(/\.eq\("league_season_id", data\.season_id\)/);
   });
 
-  it("seeds only confirmed teams — a pending_payment team never played", () => {
-    expect(fn).toMatch(/\.eq\("status", "confirmed"\)/);
+  it("keeps organizer, administrator, and close-stage authorization", () => {
+    expect(fn).toMatch(/organizer_id !== userId/);
+    expect(fn).toMatch(/has_role/);
+    expect(fn).toMatch(/holdsLeagueStage\(supabase, \(season as any\)\.league_id, "close"\)/);
+    expect(fn).toMatch(/Forbidden/);
   });
 
-  it("seeds in the order the standings table renders — via the ONE comparator (C3)", () => {
-    // T061 replaced the inline PTS→GD→GS sort with compareStandings, so the
-    // table a captain sees and the seeds a playoff builds from cannot drift.
-    // The inline pattern is now a DEFECT here, not a guarantee.
-    // S-Z29 wired the head-to-head index, so the import now also pulls
-    // buildHeadToHeadIndex and the comparator takes an optional third argument.
-    // Assert the comparator is the one in use, not the exact arity or import list -
-    // pinning those made a strictly better implementation look like a regression.
-    expect(src).toMatch(/import \{[^}]*compareStandings[^}]*\} from "@\/lib\/leagues\/standings-order"/);
-    expect(fn).toMatch(/\.sort\(\(a, b\) => compareStandings\(a, b(, [A-Za-z0-9_]+)?\)\)/);
-    expect(fn).not.toMatch(/b\.points - a\.points/);
-    expect(fn).not.toMatch(/goals_for - a?\.?goals_against/);
+  it("isolates team-league close before any tournament or season write", () => {
+    const pauseAt = engine.indexOf("throwTeamClosePaused();");
+    expect(pauseAt).toBeGreaterThan(-1);
+    expect(engine.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf(".update(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf("tournament_teams", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf("tournament_registrations", pauseAt)).toBeGreaterThan(pauseAt);
   });
 
-  it("refuses a playoff that cannot be played", () => {
-    expect(fn).toMatch(/at least 2 confirmed teams/);
-    expect(fn).toMatch(/No standings yet/);
+  it("keeps completed playoff replay read-only", () => {
+    expect(engine).toContain("alreadyClosed: true");
+    expect(engine).toContain('.eq("league_season_id", data.season_id)');
+    expect(engine).toContain('status === "completed"');
   });
-
-  it("creates the tournament before closing the season, so a failure is re-runnable", () => {
-    const insertAt = fn.indexOf('.from("tournaments")');
-    const closeAt = fn.indexOf('status: "completed"');
-    expect(insertAt).toBeGreaterThan(-1);
-    expect(closeAt).toBeGreaterThan(insertAt);
-  });
-
-  it("links the playoff back to the season, the same way flex does", () => {
-    expect(fn).toMatch(/league_season_id: data\.season_id/);
-    expect(read("src/lib/flex-leagues.functions.ts")).toMatch(/league_season_id: data\.season_id/);
-  });
-
   it("has a door — an organizer can actually reach it", () => {
     // A server function with no UI is the same problem as /compete having no
     // tab: the capability exists and nobody can use it.

@@ -6,7 +6,10 @@ import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 import { runLeagueSeasonClose } from "@/lib/leagues.functions";
-import { evaluateSeasonCloseGate } from "@/lib/leagues/season-close-gate";
+import {
+  evaluateSeasonCloseGate,
+  LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE,
+} from "@/lib/leagues/season-close-gate";
 import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 
@@ -22,7 +25,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Competition Staff: Close Season (preview & confirm)",
   description:
-    "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings, sized by the season's qualifier rule (the preview reports playoff_top_n; default top 8). Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
+    "Team-league season close is temporarily paused while database locking and playoff seeding are repaired. Preview reports current readiness only; no close writes are available. Restricted to competition staff.",
   annotations: {
     destructiveHint: true,
   },
@@ -101,8 +104,9 @@ export default defineTool({
       return jsonResult({
         mode: "preview",
         ...previewState,
-        would_close: gate.ok,
-        gate_message: gate.ok ? null : gate.message,
+        would_close: false,
+        gate_message: LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE,
+        readiness_gate_message: gate.ok ? null : gate.message,
         outstanding: {
           unplayed_fixtures: readiness.unplayedFixtures,
           flex_unplayed: readiness.flexUnplayed,
@@ -114,9 +118,7 @@ export default defineTool({
           end_date_passed: readiness.endDatePassed,
         },
         confirm_token,
-        next_action: gate.ok
-          ? "Re-call admin_close_season with the same season_id, confirm, override_disputes, reason and confirm_token to close the season."
-          : "The close is blocked: see gate_message. Resolve the blocker, or set override_disputes=true with a reason when only disputed results remain, then preview again.",
+        next_action: LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE,
       });
     }
 
@@ -175,6 +177,7 @@ export default defineTool({
       const msg = err?.message || "Could not close the season.";
       if (/not found/i.test(msg)) return errorResult(msg, "not_found");
       if (/Only ILWIR staff/i.test(msg)) return errorResult(msg, "forbidden");
+      if (/temporarily paused/i.test(msg)) return errorResult(msg, "season_close_unavailable");
       if (/cannot close yet|disputed result\(s\)|reason of at least|No standings/i.test(msg)) {
         return errorResult(msg, "season_not_ready");
       }

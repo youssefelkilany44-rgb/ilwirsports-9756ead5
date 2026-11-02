@@ -38,6 +38,7 @@ import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { LeagueStaffAccessSection } from "@/components/leagues/admin/LeagueStaffAccessSection";
 import { CompetitionSeasonStaffActions } from "@/components/admin/CompetitionSeasonStaffActions";
 import { leagueFormatLabel, leagueTier } from "@/lib/competition-format";
+import { LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE } from "@/lib/leagues/season-close-gate";
 import { useI18n } from "@/lib/i18n";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert, Eye, EyeOff, Trash2, Loader2 } from "lucide-react";
 
@@ -711,7 +712,8 @@ function SeasonDisputePanel({ seasonId, seasonName, leagueId, t }: { seasonId: s
 function SeasonClosePanel({ season, format, leagueId, onChanged, t }: { season: any; format?: string; leagueId: string; onChanged: () => void; t: Translate }) {
   const closeFlex = useServerFn(closeFlexSeason);
   const closeTeam = useServerFn(closeLeagueSeason);
-  const close = leagueTier(format) === "flex" ? closeFlex : closeTeam;
+  const teamCloseUnavailable = leagueTier(format) === "team";
+  const close = teamCloseUnavailable ? closeTeam : closeFlex;
   const readiness = useSeasonReadiness(season.id);
   const closeMut = useMutation({
     mutationFn: async () => {
@@ -743,11 +745,16 @@ function SeasonClosePanel({ season, format, leagueId, onChanged, t }: { season: 
               <button type="button" onClick={() => readiness.refetch()} className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs">{t("league.admin.issues.retry")}</button>
             </div>
           )}
+          {teamCloseUnavailable && (
+            <p role="status" className="text-sm text-amber-100">
+              {LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE}
+            </p>
+          )}
           {readiness.data && <SeasonCloseReadiness readiness={readiness.data} seasonName={season.name} leagueId={leagueId} />}
           <button
             type="button"
             onClick={() => closeMut.mutate()}
-            disabled={closeMut.isPending || readiness.isLoading || readiness.isError || !readiness.data}
+            disabled={teamCloseUnavailable || closeMut.isPending || readiness.isLoading || readiness.isError || !readiness.data}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-amber-400/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50"
           >
             {closeMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -1043,10 +1050,9 @@ function SeasonStaffControls({ seasonId, onChanged }: { seasonId: string; onChan
 }
 
 /**
- * The close checklist: one row per blocker, green tick at zero. Rendered
- * directly above the Close control. The control stays enabled either way —
- * the organiser may override, and the override path (typed season name +
- * audited counts) lives in closeMut, not here.
+ * The close checklist: one row per blocker, green tick at zero. Team close stays
+ * disabled while its database transaction is being repaired; Flex close keeps
+ * its existing confirmation and dispute-override flow.
  */
 function SeasonCloseReadiness({
   readiness,

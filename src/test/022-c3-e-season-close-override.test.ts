@@ -113,29 +113,37 @@ describe("C3-E season-close gate: table-changing blockers are never overridable"
   });
 });
 
-describe("C3-E season-close gate: the engines call the gate on the canonical path", () => {
+describe("C3-E season-close gate: Flex keeps its gate and team close stays isolated", () => {
   const read = (rel: string) => readFileSync(path.resolve(process.cwd(), rel), "utf8");
 
-  it("runLeagueSeasonClose and runFlexSeasonClose both evaluate the gate before closing", () => {
-    for (const [file, engine] of [
-      ["src/lib/leagues.functions.ts", "runLeagueSeasonClose"],
-      ["src/lib/flex-leagues.functions.ts", "runFlexSeasonClose"],
-    ] as const) {
-      const src = read(file);
-      const start = src.indexOf(`export async function ${engine}(`);
-      expect(start, `${engine} exists`).toBeGreaterThan(-1);
-      const body = src.slice(start, src.indexOf("\n}\n", start));
-      expect(body, `${engine} gates the close`).toContain("evaluateSeasonCloseGate(");
-      expect(body, `${engine} audits an override before it closes`).toContain("writeSeasonCloseOverrideAudit(");
-      const gateAt = body.indexOf("evaluateSeasonCloseGate(");
-      const auditAt = body.indexOf("writeSeasonCloseOverrideAudit(");
-      const firstWriteAt = [".insert(", ".update("]
-        .map((needle) => body.indexOf(needle))
-        .filter((at) => at > -1)
-        .reduce((min, at) => Math.min(min, at), Number.POSITIVE_INFINITY);
-      expect(gateAt, `${engine} gate runs before the audit`).toBeLessThan(auditAt);
-      expect(auditAt, `${engine} audit runs before any close write`).toBeLessThan(firstWriteAt);
-    }
+  it("runFlexSeasonClose gates and audits before writing", () => {
+    const src = read("src/lib/flex-leagues.functions.ts");
+    const start = src.indexOf("export async function runFlexSeasonClose(");
+    const body = src.slice(start, src.indexOf("\n}\n", start));
+    expect(body).toContain("evaluateSeasonCloseGate(");
+    expect(body).toContain("writeSeasonCloseOverrideAudit(");
+    const gateAt = body.indexOf("evaluateSeasonCloseGate(");
+    const auditAt = body.indexOf("writeSeasonCloseOverrideAudit(");
+    const firstWriteAt = [".insert(", ".update("]
+      .map((needle) => body.indexOf(needle))
+      .filter((at) => at > -1)
+      .reduce((min, at) => Math.min(min, at), Number.POSITIVE_INFINITY);
+    expect(gateAt).toBeLessThan(auditAt);
+    expect(auditAt).toBeLessThan(firstWriteAt);
+  });
+
+  it("team close refuses before any non-idempotent write until its atomic RPC exists", () => {
+    const src = read("src/lib/leagues.functions.ts");
+    const start = src.indexOf("export async function runLeagueSeasonClose(");
+    const end = src.indexOf("/* --- getMyLeagueRegistration", start);
+    const body = src.slice(start, end);
+    expect(body).toContain("alreadyClosed: true");
+    const pauseAt = body.indexOf("throwTeamClosePaused();");
+    const auditAt = body.indexOf("await writeSeasonCloseOverrideAudit");
+    expect(pauseAt).toBeGreaterThan(body.indexOf("alreadyClosed: true"));
+    expect(auditAt).toBeGreaterThan(pauseAt);
+    expect(body.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(body.indexOf(".update(", pauseAt)).toBeGreaterThan(pauseAt);
   });
 
   it("the audit writer throws when the audit row cannot be written, so the close never runs unaudited", () => {

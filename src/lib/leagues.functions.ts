@@ -34,6 +34,7 @@ import {
   ORDERING_VERSION_V2,
 } from "@/lib/leagues/standings-order";
 import {
+  LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE,
   evaluateSeasonCloseGate,
   seasonCloseOverrideSchema,
   type SeasonCloseOverride,
@@ -1130,23 +1131,31 @@ export async function runLeagueSeasonClose(
   data: { season_id: string; override?: SeasonCloseOverride | null },
   userId: string | null,
 ) {
-  const { data: season } = await supabase
+  // Explicit void return keeps TypeScript control flow reachable after this always-throwing pause.
+  const throwTeamClosePaused = (): void => {
+    throw new Error(LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE);
+  };
+
+  const { data: season, error: seasonError } = await supabase
     .from("league_seasons")
     .select(
       "id, name, league_id, status, tiebreak_version, leagues!inner(name, club_id, organizer_id)",
     )
     .eq("id", data.season_id)
     .maybeSingle();
+  if (seasonError) throw new Error("Could not verify the season before close. No changes were made.");
   if (!season) throw new Error("Season not found");
   const leagueRow = (season as any).leagues;
 
   // Already closed? Hand back the playoff that exists rather than making a
   // second one. A double-tap must not fork the season into two finals.
-  const { data: existing } = await supabase
+  const { data: existing, error: playoffError } = await supabase
     .from("tournaments")
     .select("id")
     .eq("league_season_id", data.season_id)
     .maybeSingle();
+  if (playoffError)
+    throw new Error("Could not verify whether the season playoff exists. No changes were made.");
   if (existing?.id && (season as any).status === "completed") {
     return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };
   }
@@ -1155,15 +1164,14 @@ export async function runLeagueSeasonClose(
   const resumeTournamentId =
     existing?.id && (season as any).status !== "completed" ? (existing.id as string) : null;
 
-  // The playoff size is the season's qualifier rule (default top 8), read before the override
-  // audit so a failed read cannot leave an audit row for a close that never ran.
-  const topN = await readSeasonPlayoffTopN(supabase, data.season_id);
-
   // C3-E: one close rule for every caller. The scheduler passes no override and closes only a ready season.
-  // A staff override is audited before the first write, and a failed audit stops the close.
+  // Preview retains the detailed readiness result; this close endpoint is paused regardless.
   const readiness = await computeSeasonCloseReadiness(data.season_id);
   const gate = evaluateSeasonCloseGate(readiness, data.override);
-  if (!gate.ok) throw new Error(gate.message);
+  if (!gate.ok) throw new Error(LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE);
+
+  // The playoff size is the season's qualifier rule (default top 8), read before any write.
+  const topN = await readSeasonPlayoffTopN(supabase, data.season_id);
   const [{ data: standings, error: standingsError }, { data: fixtures, error: fixturesError }] =
     await Promise.all([
       supabase
@@ -1249,6 +1257,10 @@ export async function runLeagueSeasonClose(
   const ranked = ordered.slice(0, topN);
 
   if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
+
+  // Keep readiness and the selected tie-break checks active, but stop before the first audit,
+  // playoff, season-status, or seed write until these operations are atomic in the database.
+  throwTeamClosePaused();
 
   if (gate.overriddenDisputes > 0 && data.override) {
     if (!userId) throw new Error("Only ILWIR staff can close a season over a disputed result.");

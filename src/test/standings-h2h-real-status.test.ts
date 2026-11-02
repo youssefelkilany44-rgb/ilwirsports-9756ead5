@@ -66,18 +66,32 @@ describe("S-Z29: head-to-head uses the status the database really stores", () =>
   });
 
   it("the admin team close delegates its standings to the canonical engine", () => {
-    // C3-E: admin_close_season no longer ranks standings itself. It calls runLeagueSeasonClose,
-    // which reads played fixtures through the same comparator, so the ranking stays one authority.
+    // C3-E: admin_close_season delegates to runLeagueSeasonClose. R028-16 keeps that engine
+    // read-only until it can rank and seed inside one database transaction.
     const src = readFileSync("src/lib/mcp/tools/admin-close-season.ts", "utf8");
     expect(src).toContain("runLeagueSeasonClose(");
     expect(src).not.toMatch(/compareStandings\(|buildHeadToHeadIndex\(/);
+  });
+
+  it("team close retains versioned fixture ranking and stops before all writes", () => {
+    const src = readFileSync("src/lib/leagues.functions.ts", "utf8");
+    const start = src.indexOf("export async function runLeagueSeasonClose(");
+    const end = src.indexOf("/* --- getMyLeagueRegistration", start);
+    const engine = src.slice(start, end);
+    const pauseAt = engine.indexOf("throwTeamClosePaused();");
+    expect(engine).toContain('.from("league_fixtures")');
+    expect(engine).toContain("buildHeadToHeadIndex(fixtures)");
+    expect(engine).toContain("ORDERING_VERSION_V2");
+    expect(engine).toContain("The season tie-break does not give a consistent ranking");
+    expect(engine.indexOf("const version = season.tiebreak_version")).toBeLessThan(pauseAt);
+    expect(engine.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf(".update(", pauseAt)).toBeGreaterThan(pauseAt);
   });
 
   it("every caller's query status is one this helper accepts", () => {
     // season-close.ts is only the organizer notification since the engines were consolidated (C3-E1),
     // so it no longer reads fixtures. The engine that does is leagues.functions.ts.
     const callers = [
-      "src/lib/leagues.functions.ts",
       "src/lib/mcp/tools/admin-standings-review.ts",
       "src/routes/leagues.$leagueId.tsx",
     ];

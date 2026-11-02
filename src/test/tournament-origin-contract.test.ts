@@ -19,9 +19,14 @@ describe("T003-011: tournament origin contract and wiring", () => {
     expect(tournamentFns).toMatch(/origin_type:.*default\(["']direct["']\)/);
   });
 
-  it("closeLeagueSeason wires tournament origin_type to league_playoff", () => {
-    expect(leagueFns).toContain('origin_type: "league_playoff"');
-    expect(leagueFns).toContain("league_season_id: data.season_id");
+  it("team close has no tournament writer until the atomic database path is available", () => {
+    const start = leagueFns.indexOf("export async function runLeagueSeasonClose(");
+    const end = leagueFns.indexOf("/* --- getMyLeagueRegistration", start);
+    const engine = leagueFns.slice(start, end);
+    const pauseAt = engine.indexOf("throwTeamClosePaused();");
+    expect(pauseAt).toBeGreaterThan(-1);
+    expect(engine.indexOf('origin_type: "league_playoff"', pauseAt)).toBeGreaterThan(pauseAt);
+    expect(engine.indexOf(".insert(", pauseAt)).toBeGreaterThan(pauseAt);
   });
 
   it("closeFlexSeason wires tournament origin_type to league_playoff", () => {

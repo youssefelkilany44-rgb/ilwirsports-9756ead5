@@ -4,6 +4,10 @@ import type { SeasonCloseReadiness } from "@/lib/season-close-readiness.function
 /** A staff override must say why, in at least this many characters once trimmed. */
 export const SEASON_CLOSE_OVERRIDE_MIN_REASON = 8;
 
+/** Team-league close writes remain paused until the database-owned atomic close is available. */
+export const LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE =
+  "Team-league season close is temporarily paused while database locking and playoff seeding are repaired. No new changes were made. Contact ILWIR staff for an update.";
+
 /** Wire shape for `override` on both close server functions. */
 export const seasonCloseOverrideSchema = z.object({
   reason: z.string().trim().min(SEASON_CLOSE_OVERRIDE_MIN_REASON).max(500),

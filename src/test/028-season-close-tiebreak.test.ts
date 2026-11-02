@@ -181,20 +181,18 @@ describe("team season close tie-break safety", () => {
     expect(f.writes).toEqual([]);
   });
 
-  it("keeps v1 head-to-head order when it is unambiguous", async () => {
+  it("validates an unambiguous v1 head-to-head order, then pauses before writes", async () => {
     const f = fixture({
       order: ["C", "B", "A"],
       fixtures: [win("A", "B"), win("A", "C"), win("B", "C")],
     });
     await expect(
       runLeagueSeasonClose(f.supabase, { season_id: seasonId }, "organizer"),
-    ).resolves.toMatchObject({ seeded: 2 });
-    expect(
-      f.writes.filter((w) => w.table === "tournament_teams").map((w) => w.values.name),
-    ).toEqual(["A", "B"]);
+    ).rejects.toThrow(/temporarily paused/i);
+    expect(f.writes).toEqual([]);
   });
 
-  it("uses the selected v2 mini-league rather than the cyclic v1 pairwise rule", async () => {
+  it("validates selected v2 mini-league ordering, then pauses before writes", async () => {
     const f = fixture({
       version: ORDERING_VERSION_V2,
       order: ["A", "B", "C"],
@@ -209,10 +207,8 @@ describe("team season close tie-break safety", () => {
     });
     await expect(
       runLeagueSeasonClose(f.supabase, { season_id: seasonId }, "organizer"),
-    ).resolves.toMatchObject({ seeded: 2 });
-    expect(
-      f.writes.filter((w) => w.table === "tournament_teams").map((w) => w.values.name),
-    ).toEqual(["C", "B"]);
+    ).rejects.toThrow(/temporarily paused/i);
+    expect(f.writes).toEqual([]);
     expect(
       f.selections.some(
         (s) => s.table === "league_seasons" && s.columns.includes("tiebreak_version"),

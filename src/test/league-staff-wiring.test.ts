@@ -286,6 +286,26 @@ function readyAdminWorld() {
   kit.adminWorld.rpcs = {};
 }
 
+function prepareReadableCloseSource() {
+  world.tables.league_seasons[0] = {
+    ...world.tables.league_seasons[0],
+    status: "active",
+    tiebreak_version: "v1-pts-gd-gs-h2h",
+  };
+  const secondTeam = "7e000000-0000-4000-8000-000000000002";
+  world.tables.league_teams = [
+    { id: TEAM, season_id: SEASON, captain_user_id: CAPTAIN, status: "confirmed", name: "Team A" },
+    { id: secondTeam, season_id: SEASON, captain_user_id: "00000000-0000-4000-8000-0000000000d2", status: "confirmed", name: "Team B" },
+  ];
+  world.tables.league_standings = [
+    { team_id: TEAM, season_id: SEASON, points: 6, goals_for: 2, goals_against: 0 },
+    { team_id: secondTeam, season_id: SEASON, points: 3, goals_for: 1, goals_against: 1 },
+  ];
+  world.tables.league_fixtures = [
+    { id: FIXTURE, season_id: SEASON, home_team_id: TEAM, away_team_id: secondTeam, home_score: 2, away_score: 1, status: "played", sheet_status: "confirmed" },
+  ];
+}
+
 beforeEach(() => {
   world = baseWorld();
   reads = [];
@@ -497,14 +517,24 @@ describe("enterResult — stage results", () => {
 });
 
 describe("closeLeagueSeason — stage close", () => {
-  it("lets league staff holding close reach the close engine", async () => {
+  it("lets league staff holding close reach the read-only isolation boundary", async () => {
+    prepareReadableCloseSource();
     world.grants[STAFF] = { [LEAGUE]: ["close"] };
-    // The engine's next read is the standings. An empty table is its own sentence, so this proves the
-    // guard passed and the engine ran, without a close being written.
     await expect(
       closeLeagueSeason({ data: { season_id: SEASON }, context: ctxFor(STAFF) } as any),
-    ).rejects.toThrow("No standings yet");
+    ).rejects.toThrow("No new changes were made");
+    expect(reads).toContain("tournaments");
     expect(reads).toContain("league_standings");
+    expect(reads).toContain("league_fixtures");
+    expect(kit.writes).toEqual([]);
+  });
+
+  it("reports the pause when the readiness gate would block a close", async () => {
+    world.grants[STAFF] = { [LEAGUE]: ["close"] };
+    kit.adminWorld.tables.league_fixtures = [];
+    await expect(
+      closeLeagueSeason({ data: { season_id: SEASON }, context: ctxFor(STAFF) } as any),
+    ).rejects.toThrow("No new changes were made");
     expect(kit.writes).toEqual([]);
   });
 
@@ -526,9 +556,12 @@ describe("closeLeagueSeason — stage close", () => {
   });
 
   it("keeps the ILWIR admin path it already had", async () => {
+    prepareReadableCloseSource();
     world.roles[ADMIN] = ["admin"];
     await expect(
       closeLeagueSeason({ data: { season_id: SEASON }, context: ctxFor(ADMIN) } as any),
-    ).rejects.toThrow("No standings yet");
+    ).rejects.toThrow("No new changes were made");
+    expect(reads).toContain("league_standings");
+    expect(kit.writes).toEqual([]);
   });
 });

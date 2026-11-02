@@ -76,15 +76,17 @@ describe("getSeasonCloseReadiness — the function", () => {
 describe("the admin checklist", () => {
   it("renders the readiness checklist above the close control", () => {
     const checkIdx = route.indexOf("SeasonCloseReadiness");
-    const closeIdx = route.indexOf("Close → playoffs");
+    const closeIdx = route.indexOf('t("league.admin.lifecycle.closeToPlayoffs")');
     expect(checkIdx).toBeGreaterThan(-1);
     expect(closeIdx).toBeGreaterThan(-1);
     expect(checkIdx).toBeLessThan(closeIdx);
   });
 
-  it("keeps the close control enabled — the organiser may override", () => {
-    expect(route).not.toContain("disabled={closeMut.isPending || !readiness?.isReady");
-    expect(route).toContain("Close → playoffs");
+  it("isolates team close with an actionable message and keeps Flex close available", () => {
+    expect(route).toContain("teamCloseUnavailable = leagueTier(format) === \"team\"");
+    expect(route).toContain("LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE");
+    expect(route).toContain("disabled={teamCloseUnavailable || closeMut.isPending");
+    expect(route).toContain("const close = teamCloseUnavailable ? closeTeam : closeFlex");
   });
 
   it("asks for a reason when closing over disputes, and the route no longer types the season name", () => {
