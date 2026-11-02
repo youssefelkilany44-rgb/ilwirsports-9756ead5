@@ -10,6 +10,7 @@ import {
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
+import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
 
 const TOOL_NAME = "admin_get_store_analytics";
 
@@ -19,11 +20,9 @@ async function getCachedRegisteredEmails(sb: any): Promise<Set<string>> {
   if (mcpAuthEmailCache && mcpAuthEmailCache.expiresAt > now) {
     return mcpAuthEmailCache.emails;
   }
-  const emails = new Set<string>();
-  const { data: usersData } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  for (const u of usersData?.users ?? []) {
-    if (u?.email) emails.add(String(u.email).trim().toLowerCase());
-  }
+  const emails = await readStoreAnalyticsRegisteredEmails((page, perPage) =>
+    sb.auth.admin.listUsers({ page, perPage }),
+  );
   mcpAuthEmailCache = { expiresAt: now + 5 * 60_000, emails };
   return emails;
 }
@@ -267,7 +266,13 @@ export default defineTool({
     if (val.time_range !== "all") {
       funnelQ = funnelQ.gte("created_at", currentSince.toISOString());
     }
-    const { data: rawEvents } = await funnelQ.limit(10000);
+    const { data: rawEvents, error: funnelReadError } = await funnelQ.limit(10000);
+    if (funnelReadError || !rawEvents) {
+      return errorResult(
+        "Could not read store funnel events — retry once",
+        "analytics_read_failed",
+      );
+    }
     const funnelCounts: Record<string, number> = {};
     for (const n of eventNames) funnelCounts[n] = 0;
     for (const ev of rawEvents ?? []) {
@@ -281,21 +286,27 @@ export default defineTool({
     const uniqueGuestEmails = new Set(
       guestOrders.map((o: any) => String(o.guest_email).trim().toLowerCase()).filter(Boolean),
     );
-    let registeredCount = 0;
+    let registeredCount: number | null = 0;
+    let guestRegistrationState: "available" | "unavailable" = "available";
     if (uniqueGuestEmails.size > 0) {
       try {
         const regEmails = await getCachedRegisteredEmails(sb);
+        let count = 0;
         for (const ge of uniqueGuestEmails) {
-          if (regEmails.has(ge)) registeredCount++;
+          if (regEmails.has(ge)) count++;
         }
+        registeredCount = count;
       } catch {
-        registeredCount = 0;
+        guestRegistrationState = "unavailable";
+        registeredCount = null;
       }
     }
     const conversionPct =
-      uniqueGuestEmails.size > 0
+      registeredCount !== null && uniqueGuestEmails.size > 0
         ? Math.round((registeredCount / uniqueGuestEmails.size) * 1000) / 10
-        : 0;
+        : registeredCount === null
+          ? null
+          : 0;
     const abandonedCount = currentOrders.filter(
       (o: any) => o.status === "abandoned" || o.status === "failed",
     ).length;
@@ -337,6 +348,7 @@ export default defineTool({
           product_title: v.products?.title ?? "Unknown Product",
         })),
         guest_registered: {
+          state: guestRegistrationState,
           unique_guest_emails: uniqueGuestEmails.size,
           registered_count: registeredCount,
           conversion_pct: conversionPct,

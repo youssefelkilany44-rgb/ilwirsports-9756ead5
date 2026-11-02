@@ -146,6 +146,7 @@ function AnalyticsPage() {
   const funnel = data?.funnel?.[mode];
   const orders = data?.orders?.[mode];
   const metrics = data?.metrics;
+  const guestRegistration = metrics?.guest_registered;
   const deltas = metrics?.deltas;
 
   const versionRows: any[] = (data?.version_funnel ?? []).map((v: any) => {
@@ -409,18 +410,28 @@ function AnalyticsPage() {
             </div>
 
             {/* Guest -> Registered Conversion */}
-            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between">
+            <div
+              data-testid="guest-registration-kpi"
+              className="rounded-2xl border border-border bg-card p-4 flex flex-col justify-between"
+            >
               <div>
                 <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                   <UserCheck className="h-3.5 w-3.5 text-amber-300" />
                   <span>Guest &rarr; Account</span>
                 </div>
                 <p className="mt-1 font-display text-2xl font-bold text-amber-300 tabular-nums font-mono">
-                  {metrics.guest_registered?.conversion_pct ?? 0}%
+                  {guestRegistration?.state === "unavailable" ||
+                  typeof guestRegistration?.conversion_pct !== "number"
+                    ? "Unavailable"
+                    : `${guestRegistration.conversion_pct}%`}
                 </p>
               </div>
               <div className="mt-3 text-[10px] text-muted-foreground tabular-nums font-mono">
-                {metrics.guest_registered?.registered_count ?? 0} of {metrics.guest_registered?.total_guest_emails ?? 0} converted
+                {guestRegistration?.state === "unavailable" ||
+                typeof guestRegistration?.registered_count !== "number" ||
+                typeof guestRegistration?.total_guest_emails !== "number"
+                  ? "Auth directory unavailable"
+                  : `${guestRegistration.registered_count} of ${guestRegistration.total_guest_emails} converted`}
               </div>
             </div>
           </div>

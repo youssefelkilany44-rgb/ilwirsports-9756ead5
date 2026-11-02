@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 
 type TestOrder = Record<string, unknown> & {
   id: string;
@@ -37,6 +37,10 @@ const state = vi.hoisted(() => ({
   orderReadErrorAtOffset: null as number | null,
   orderItemsReadError: null as { message: string } | null,
   lowStockReadError: null as { message: string } | null,
+  analyticsEventsReadError: null as { message: string } | null,
+  authUsers: [] as Array<{ id: string; email?: string | null }>,
+  authReadError: null as { message: string } | null,
+  authPageCalls: [] as number[],
   serverMaxRows: 1000,
   repeatPageForTable: null as string | null,
   tableReads: [] as string[],
@@ -137,7 +141,9 @@ function queryFor(table: string) {
                 ? state.orderItemsReadError
                 : table === "product_variants"
                   ? state.lowStockReadError
-                  : null;
+                  : table === "analytics_events"
+                    ? state.analyticsEventsReadError
+                    : null;
       const rows = tableRows(table).filter((row) => filters.every((filter) => filter(row)));
       const serverMaxRows = ["orders", "order_items", "payments", "refund_requests"].includes(table)
         ? state.serverMaxRows
@@ -182,6 +188,21 @@ function callMcpTool(tool: unknown, input: unknown, context: unknown): Promise<u
   );
 }
 
+function listAuthUsersPage({ page = 1, perPage = 50 }: { page?: number; perPage?: number } = {}) {
+  state.authPageCalls.push(page);
+  if (state.authReadError) {
+    return Promise.resolve({ data: { users: [] }, error: state.authReadError });
+  }
+  const from = (page - 1) * perPage;
+  return Promise.resolve({
+    data: {
+      users: state.authUsers.slice(from, from + perPage),
+      total: state.authUsers.length,
+    },
+    error: null,
+  });
+}
+
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => fakeServerFnBuilder(),
   useServerFn: () => vi.fn(),
@@ -197,7 +218,10 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { from: (table: string) => queryFor(table) },
+  supabaseAdmin: {
+    from: (table: string) => queryFor(table),
+    auth: { admin: { listUsers: listAuthUsersPage } },
+  },
 }));
 vi.mock("@/lib/store-admin-permissions", () => ({
   storePermissionsForRoles: () => ({ view: true, edit: true, deploy: true, rollback: true }),
@@ -221,7 +245,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
     resultType,
     structuredContent: payload,
   }),
-  supabaseServiceRole: () => ({ from: (table: string) => queryFor(table) }),
+  supabaseServiceRole: () => ({
+    from: (table: string) => queryFor(table),
+    auth: { admin: { listUsers: listAuthUsersPage } },
+  }),
 }));
 vi.mock("@/lib/mcp/tools/_staff", () => ({
   requireStaff: async () => ({ ok: true, userId: "staff-user", role: "store_manager" }),
@@ -420,9 +447,41 @@ function setRevenueFixture() {
   state.orderReadErrorAtOffset = null;
   state.orderItemsReadError = null;
   state.lowStockReadError = null;
+  state.analyticsEventsReadError = null;
+  state.authUsers = [];
+  state.authReadError = null;
+  state.authPageCalls.length = 0;
   state.serverMaxRows = 1000;
   state.repeatPageForTable = null;
   state.tableReads.length = 0;
+}
+
+function setGuestConversionFixture() {
+  state.tables = {
+    orders: [
+      {
+        ...order("guest-order", 3_000, "2026-11-01T12:00:00.000Z"),
+        user_id: null,
+        guest_email: "guest@example.test",
+      },
+    ],
+    payments: [
+      {
+        id: "guest-order-payment",
+        order_id: "guest-order",
+        status: "succeeded",
+        amount_cents: 3_000,
+        created_at: "2026-11-01T12:01:00.000Z",
+      },
+    ],
+    refund_requests: [],
+    preview_orders: [],
+    store_versions: [],
+    order_items: [],
+    product_variants: [],
+    store_events: [],
+    analytics_events: [],
+  };
 }
 
 beforeEach(() => {
@@ -698,6 +757,135 @@ describe("R028-15 store refund analytics", () => {
     expect(state.tableReads).toContain("payments");
   });
 
+  it("paginates auth users past the first thousand and keeps UI/MCP guest conversion in parity", async () => {
+    setGuestConversionFixture();
+    state.authUsers = Array.from({ length: 1001 }, (_, index) => ({
+      id: `auth-user-${index}`,
+      email: `user-${index}@example.test`,
+    }));
+    state.authUsers[1000].email = " GUEST@example.test ";
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "7d" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "7d" }, MCP_CONTEXT);
+    const uiGuestRegistration = (
+      uiResult as {
+        metrics: {
+          guest_registered: {
+            state: string;
+            total_guest_emails: number;
+            registered_count: number | null;
+            conversion_pct: number | null;
+          };
+        };
+      }
+    ).metrics.guest_registered;
+    const mcpGuestRegistration = (
+      mcpResult as {
+        structuredContent: {
+          guest_registered: {
+            state: string;
+            unique_guest_emails: number;
+            registered_count: number | null;
+            conversion_pct: number | null;
+          };
+        };
+      }
+    ).structuredContent.guest_registered;
+
+    expect(uiGuestRegistration).toMatchObject({
+      state: "available",
+      total_guest_emails: 1,
+      registered_count: 1,
+      conversion_pct: 100,
+    });
+    expect(mcpGuestRegistration).toMatchObject({
+      state: "available",
+      unique_guest_emails: 1,
+      registered_count: 1,
+      conversion_pct: 100,
+    });
+    expect(state.authPageCalls).toEqual([1, 2, 1, 2]);
+    expect(JSON.stringify(uiResult)).not.toContain("guest@example.test");
+    expect(JSON.stringify(mcpResult)).not.toContain("guest@example.test");
+  });
+
+  it("marks guest conversion unavailable in both APIs when the auth directory read fails", async () => {
+    vi.setSystemTime(new Date(NOW.getTime() + 5 * 60_000 + 1));
+    setGuestConversionFixture();
+    state.authReadError = { message: "private-user@example.test auth request failed" };
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "7d" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "7d" }, MCP_CONTEXT);
+    const uiGuestRegistration = (
+      uiResult as {
+        metrics: {
+          guest_registered: {
+            state: string;
+            total_guest_emails: number;
+            registered_count: number | null;
+            conversion_pct: number | null;
+          };
+        };
+      }
+    ).metrics.guest_registered;
+    const mcpGuestRegistration = (
+      mcpResult as {
+        structuredContent: {
+          guest_registered: {
+            state: string;
+            unique_guest_emails: number;
+            registered_count: number | null;
+            conversion_pct: number | null;
+          };
+        };
+      }
+    ).structuredContent.guest_registered;
+
+    expect(uiGuestRegistration).toEqual({
+      state: "unavailable",
+      total_guest_emails: 1,
+      registered_count: null,
+      conversion_pct: null,
+    });
+    expect(mcpGuestRegistration).toEqual({
+      state: "unavailable",
+      unique_guest_emails: 1,
+      registered_count: null,
+      conversion_pct: null,
+    });
+    expect(JSON.stringify(uiResult)).not.toContain("private-user@example.test");
+    expect(JSON.stringify(mcpResult)).not.toContain("private-user@example.test");
+  });
+
+  it("fails closed in UI and MCP instead of zeroing unreadable funnel events", async () => {
+    state.analyticsEventsReadError = { message: "private-user@example.test event read failed" };
+
+    const uiError = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "7d" },
+      ...ADMIN_CONTEXT,
+    }).catch((error: unknown) => error);
+    const mcp = (await callMcpTool(
+      getStoreAnalyticsTool,
+      { time_range: "7d" },
+      MCP_CONTEXT,
+    )) as McpErrorResult;
+
+    expect(uiError).toBeInstanceOf(Error);
+    const uiErrorMessage = uiError instanceof Error ? uiError.message : String(uiError);
+    expect(uiErrorMessage).toMatch(/could not read store funnel events.*retry/i);
+    expect(uiErrorMessage).not.toContain("private-user@example.test");
+    expect(mcp.isError).toBe(true);
+    expect(mcp.structuredContent.error.code).toBe("analytics_read_failed");
+    expect(mcp.structuredContent.error.message).toMatch(/store funnel events.*retry/i);
+    expect(mcp.structuredContent.error.message).not.toContain("private-user@example.test");
+  });
+
   it("surfaces an unreadable refund ledger through both admin boundaries", async () => {
     state.refundReadError = { message: "refund ledger unavailable" };
 
@@ -829,6 +1017,70 @@ describe("R028-15 store refund analytics", () => {
     expect(screen.queryByText(/vs prev/i)).not.toBeInTheDocument();
     expect(screen.queryByText("RM 100.00")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  });
+
+  it("renders an unavailable guest conversion without coercing null values to zero", () => {
+    const emptyFunnel = {
+      views: 0,
+      cart_add: 0,
+      checkout_start: 0,
+      payment_success: 0,
+      payment_failure: 0,
+      conversion_pct: 0,
+      checkout_completion_pct: 0,
+    };
+    const emptyOrders = { orders: 1, revenue_cents: 0, paid_orders: 0, units_sold: 0 };
+    uiState.query = {
+      data: {
+        metrics: {
+          gmv_cents: 0,
+          net_gmv_cents: 0,
+          refund_cents: 0,
+          aov_cents: 0,
+          units_per_transaction: 0,
+          paid_revenue_orders: 0,
+          units_sold: 0,
+          sparkline: [0, 0],
+          top_products: [],
+          low_stock: [],
+          guest_registered: {
+            state: "unavailable",
+            total_guest_emails: 1,
+            registered_count: null,
+            conversion_pct: null,
+          },
+          deltas: {},
+        },
+        funnel: { live: emptyFunnel, preview: emptyFunnel },
+        orders: { live: emptyOrders, preview: emptyOrders },
+        guest_vs_authed: {
+          guest: { checkout_start: 0, payment_success: 0 },
+          authed: { checkout_start: 0, payment_success: 0 },
+          guest_conversion_pct: 0,
+          authed_conversion_pct: 0,
+        },
+        version_funnel: [],
+        versions: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      dataUpdatedAt: NOW.getTime(),
+      isFetching: false,
+    };
+
+    const AnalyticsPage = (
+      AdminStoreAnalyticsRoute as unknown as {
+        component: React.ComponentType;
+      }
+    ).component;
+    render(React.createElement(AnalyticsPage));
+
+    const guestCard = screen.getByTestId("guest-registration-kpi");
+    expect(within(guestCard).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(guestCard).getByText(/auth directory unavailable/i)).toBeInTheDocument();
+    expect(within(guestCard).queryByText("0%")).not.toBeInTheDocument();
+    expect(within(guestCard).queryByText(/0 of 1 converted/i)).not.toBeInTheDocument();
   });
 });
 

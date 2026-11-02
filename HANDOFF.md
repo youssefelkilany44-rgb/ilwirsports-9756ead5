@@ -6983,4 +6983,11 @@ client boundary is table-specific and no longer needs a data cast. Local evidenc
 store analytics/copy/transaction-mode suite passed 24 tests; ESLint passed for the revenue helper
 and its focused tests. A broader ESLint run on the two large owner files reports existing file-wide
 `any`/format issues. No full TypeScript run, live DB read, deployment, or production proof was done.
-Guest-conversion auth pagination and its unreadable-state handling remain the next follow-up.
+Guest conversion now paginates the server-side Auth Admin directory in UI and MCP, returns an
+explicit unavailable state when any auth page fails, and fails closed on unreadable funnel events
+without passing provider error text to the caller. The installed `auth-js` source confirms the
+page/perPage API; since it reports total=0 when pagination links are absent, the reader continues
+until an empty page in that case. Local evidence for the follow-up: the focused
+store analytics/auth/copy/transaction-mode suite passed 32 tests; ESLint passed for the revenue/auth
+helpers and focused tests. No full TypeScript run, live DB read, deployment, or production proof was
+done.

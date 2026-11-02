@@ -12,6 +12,7 @@ import {
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
+import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
@@ -762,7 +763,9 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       q = q.gte("created_at", querySince);
     }
     const { data: rawEvents, error: eventsError } = await q.limit(10000);
-    if (eventsError) throw new Error(eventsError.message);
+    if (eventsError || !rawEvents) {
+      throw new Error("Could not read store funnel events — retry once");
+    }
 
     const events = (rawEvents ?? []).filter((e: any) => new Date(e.created_at) >= currentSince);
 
@@ -1043,23 +1046,29 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         .map((o: any) => (o.guest_email as string)?.trim().toLowerCase())
         .filter(Boolean),
     );
-    let registeredGuestCount = 0;
+    let registeredGuestCount: number | null = 0;
+    let guestRegistrationState: "available" | "unavailable" = "available";
     if (uniqueGuestEmails.size > 0) {
       try {
         const registeredEmails = await getCachedRegisteredEmails();
+        let count = 0;
         for (const em of uniqueGuestEmails) {
           if (registeredEmails.has(em)) {
-            registeredGuestCount++;
+            count++;
           }
         }
+        registeredGuestCount = count;
       } catch {
-        // Fail-safe if auth.admin.listUsers is restricted
+        guestRegistrationState = "unavailable";
+        registeredGuestCount = null;
       }
     }
     const guestConversionPct =
-      uniqueGuestEmails.size > 0
+      registeredGuestCount !== null && uniqueGuestEmails.size > 0
         ? Math.round((registeredGuestCount / uniqueGuestEmails.size) * 1000) / 10
-        : 0;
+        : registeredGuestCount === null
+          ? null
+          : 0;
 
     function calcDeltaPct(curr: number, prev: number | null): number | null {
       if (prev === null) return null;
@@ -1088,6 +1097,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       deltas,
       sparkline,
       guest_registered: {
+        state: guestRegistrationState,
         total_guest_emails: uniqueGuestEmails.size,
         registered_count: registeredGuestCount,
         conversion_pct: guestConversionPct,
@@ -1593,9 +1603,8 @@ async function getCachedRegisteredEmails(): Promise<Set<string>> {
   if (cachedRegisteredEmails && cachedRegisteredEmails.expiresAt > nowMs) {
     return cachedRegisteredEmails.emails;
   }
-  const { data: userList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
-  const emails = new Set(
-    (userList?.users ?? []).map((u) => (u.email ?? "").trim().toLowerCase()).filter(Boolean),
+  const emails = await readStoreAnalyticsRegisteredEmails((page, perPage) =>
+    supabaseAdmin.auth.admin.listUsers({ page, perPage }),
   );
   cachedRegisteredEmails = { emails, expiresAt: nowMs + 5 * 60_000 };
   return emails;
