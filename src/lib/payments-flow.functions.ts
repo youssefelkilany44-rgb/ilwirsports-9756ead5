@@ -1903,6 +1903,20 @@ export const listManualReviewQueue = createServerFn({ method: "GET" })
     return enriched;
   });
 
+const RetryOrderCompetitionFulfilmentInput = z.object({
+  order_id: z.string().uuid(),
+  reason: z.string().trim().min(8).max(500),
+  confirm_token: z.string().trim().min(16).max(512).optional(),
+}).strict();
+
+export const retryOrderCompetitionFulfilment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof RetryOrderCompetitionFulfilmentInput>) => RetryOrderCompetitionFulfilmentInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { retryCompetitionFulfilmentForAdmin } = await import("@/lib/order-recovery.server");
+    return retryCompetitionFulfilmentForAdmin(data, context.userId);
+  });
+
 const ApproveManualPaymentSchema = z
   .object({
     payment_id: z.string().uuid(),
@@ -1944,9 +1958,19 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       throw new Error("[order_not_found] Linked order could not be found — refresh the review queue");
     }
 
-    // Negative control (T015): approving twice returns [already_paid] with zero duplicate fulfilment.
-    if (payment.status === "succeeded" || existingOrder.status === "paid") {
-      throw new Error("[already_paid] Payment has already been approved and fulfilled — refresh the review queue");
+    // Resume an already-authorised manual approval after a partial failure.
+    // updatePaymentStatusCore revalidates the manual payment and order before
+    // the canonical fulfilment RPC; it never creates another charge.
+    if (payment.status === "succeeded") {
+      const { updatePaymentStatusCore } = await import("@/lib/admin.functions");
+      await updatePaymentStatusCore({ id: payment.id, status: "succeeded" }, { userId, supabase });
+      const { data: reloaded, error: reloadError } = await supabaseAdmin
+        .from("orders").select("*").eq("id", payment.order_id).single();
+      if (reloadError || !reloaded) throw new Error("[order_reload_failed] Check this order before retrying");
+      return reloaded;
+    }
+    if (existingOrder.status === "paid") {
+      throw new Error("[payment_state_conflict] Paid order has no matching succeeded manual payment — reconcile the payment");
     }
 
     const { fingerprintConfirmState, redeemConfirmTokens } = await import("@/lib/mcp/tools/_confirm-token");

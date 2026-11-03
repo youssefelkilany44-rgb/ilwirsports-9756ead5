@@ -8,7 +8,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { useAuth } from "@/lib/auth";
-import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
+import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
+import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
@@ -306,15 +308,33 @@ const APPAREL_ORDER: Record<string, number> = {
 
 function ProductPaymentChips({
   product,
-  methods,
+  resolved,
+  isChecking,
+  isError,
+  onRetry,
 }: {
   product: StorefrontProduct;
-  methods: ReturnType<typeof useRealtimePaymentMethods>;
+  resolved: { rails: Array<"hitpay" | "whatsapp" | "duitnow">; free: boolean } | undefined;
+  isChecking: boolean;
+  isError: boolean;
+  onRetry: () => void;
 }) {
   const isPowerUp = product.product_kind === "power_up";
-  const isFree = product.price_cents === 0;
 
-  if (isFree) {
+  // Do not advertise a payment method while the server result is unavailable.
+  if (isChecking || (!resolved && !isError)) {
+    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 text-xs text-mist">Checking payment options</p>;
+  }
+  if (isError || !resolved) {
+    return (
+      <div role="alert" data-testid="pdp-payment-state" data-state="error" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-amber-200">
+        <span>Could not check payment options.</span>
+        <button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-400/40 px-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">Retry payment options</button>
+      </div>
+    );
+  }
+
+  if (resolved.free) {
     return (
       <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-emerald-400" data-testid="pdp-payment-chips">
         <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1">
@@ -324,7 +344,7 @@ function ProductPaymentChips({
     );
   }
 
-  if (isPowerUp) {
+  if (isPowerUp && resolved.rails.includes("hitpay")) {
     return (
       <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-amber-300" data-testid="pdp-payment-chips">
         <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
@@ -334,17 +354,18 @@ function ProductPaymentChips({
     );
   }
 
-  // Only rails that are globally on, ready, and open for the store domain.
-  // Per-product exclusions are enforced server-side when the order is quoted.
+  // The resolver intersects global, domain, and per-product restrictions.
   const accepted = (
     [
       ["hitpay", "HitPay (Card/FPX)", "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"],
       ["duitnow", "DuitNow QR", "border-amber-500/20 bg-amber-500/10 text-amber-300"],
       ["whatsapp", "WhatsApp Order", "border-sky-500/20 bg-sky-500/10 text-sky-300"],
     ] as const
-  ).filter(([rail]) => railAllowed(methods, "store", rail));
+  ).filter(([rail]) => resolved.rails.includes(rail));
 
-  if (accepted.length === 0) return null;
+  if (accepted.length === 0) {
+    return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">No payment methods are available right now.</p>;
+  }
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist" data-testid="pdp-payment-chips">
@@ -379,8 +400,33 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // One rail subscription for the whole PDP: the chips and the custom-size CTA
   // read the same state, and the product listener keeps an open page current.
   const rails = useRealtimePaymentMethods({ domain: "store", productId: product?.id });
-  const waDigits = rails.whatsappNumber?.replace(/\D/g, "") || null;
-  const canWhatsApp = Boolean(waDigits && waDigits.length >= 8 && railAllowed(rails, "store", "whatsapp"));
+  const resolveRails = useServerFn(getResolvedCheckoutRails);
+  const productRailsQuery = useQuery({
+    queryKey: ["product-checkout-rails", "store", product?.id],
+    queryFn: () => resolveRails({ data: { domain: "store", items: [{ product_id: product!.id, quantity: 1 }] } }),
+    enabled: Boolean(product?.id),
+    retry: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: rails.isLive ? false : 15_000,
+  });
+  const productRails = productRailsQuery.isFetching || productRailsQuery.isError
+    ? undefined
+    : productRailsQuery.data;
+  const getStoreContact = useServerFn(getStoreWhatsappNumber);
+  const storeContact = useQuery({
+    queryKey: ["store-whatsapp-number"],
+    queryFn: () => getStoreContact(),
+    enabled: Boolean(productRails?.rails.includes("whatsapp")),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: rails.isLive ? false : 15_000,
+  });
+  // Contact details come from the public store contact endpoint, not the
+  // payment-method projection, which may return masked details.
+  const waNumber = storeContact.data?.whatsapp_number?.trim() ?? "";
+  const waDigits = /^\+?[0-9]{8,16}$/.test(waNumber) ? waNumber.replace(/^\+/, "") : null;
+  const canWhatsApp = Boolean(waDigits && waDigits.length >= 8 && productRails?.rails.includes("whatsapp"));
   const inputConfig = product?.customer_input_schema ?? null;
   // FR-A01/FR-A06 — kind and price policy are product configuration, never slug
   // checks. `StorefrontProduct` narrows `product_kind` to the two legacy kinds,
@@ -1977,7 +2023,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <TrustRow variant="pdp" />
 
             {/* Spec 028 T108 — PDP payment chips per product */}
-            <ProductPaymentChips product={product} methods={rails} />
+            <ProductPaymentChips
+              product={product}
+              resolved={productRails}
+              isChecking={productRailsQuery.isFetching}
+              isError={productRailsQuery.isError}
+              onRetry={() => { void productRailsQuery.refetch(); }}
+            />
 
             {/* Spec 028 T032 — Pillar guarantee card */}
             <PillarGuaranteeCard approved={meta?.pillar_guarantee_approved === true} className="mt-4" />

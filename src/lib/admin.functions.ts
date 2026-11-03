@@ -3651,7 +3651,7 @@ export function assertManualPaymentApproval(
   }
 }
 
-async function finishManualPaymentApproval(payment: { order_id: string | null; user_id?: string | null; amount_cents?: number | null; currency?: string | null }) {
+async function finishManualPaymentApproval(payment: { order_id: string | null; user_id?: string | null; amount_cents?: number | null; currency?: string | null }, actorId: string) {
   if (!payment.order_id) throw new Error("Payment is not linked to an order");
   const orderId = payment.order_id;
   const updatePaidOrder = (values: { status: "paid"; paid_at?: string }) => supabaseAdmin
@@ -3678,7 +3678,7 @@ async function finishManualPaymentApproval(payment: { order_id: string | null; u
       fulfilOrderCompetitionEntitlement,
       checkAwaitingLicenseCodesAlert,
     } = await import("@/lib/order-paid-fulfilment.server");
-    await fulfilOrderCompetitionEntitlement(orderId, null, null);
+    await fulfilOrderCompetitionEntitlement(orderId, null, null, actorId);
     await checkAwaitingLicenseCodesAlert(orderId);
   } catch (fulfilErr) {
     console.warn("[finishManualPaymentApproval] post-paid fulfilment check warning", (fulfilErr as Error).message);
@@ -3784,9 +3784,19 @@ export async function updatePaymentStatusCore(
           .eq("id", priorPayment.order_id)
           .maybeSingle();
         if (pendingErr) throw new Error(pendingErr.message);
-        if (pendingOrder?.status === "paid") return { ok: true };
+        if (pendingOrder?.status === "paid") {
+          // A prior approval may have paid the order before fulfilment failed.
+          // Recheck the original manual evidence before converging that effect.
+          assertManualPaymentApproval(
+            { ...priorPayment, status: "pending_review" },
+            { ...pendingOrder, status: "pending_review" },
+          );
+          const { fulfilOrderCompetitionEntitlement } = await import("@/lib/order-paid-fulfilment.server");
+          await fulfilOrderCompetitionEntitlement(priorPayment.order_id, null, data.id, userId);
+          return { ok: true };
+        }
         assertManualPaymentApproval({ ...priorPayment, status: "pending_review" }, pendingOrder);
-        await finishManualPaymentApproval(priorPayment);
+        await finishManualPaymentApproval(priorPayment, userId);
         if (priorPayment.user_id) {
           await notifyCustomerBestEffort(supabaseAdmin as any, {
             userId: priorPayment.user_id, type: "payment_update", title: "Payment succeeded",
@@ -3862,7 +3872,7 @@ export async function updatePaymentStatusCore(
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
-        await finishManualPaymentApproval(payment);
+        await finishManualPaymentApproval(payment, userId);
       } else if (data.status === "refunded") {
         // Read the order's current status BEFORE flipping to refunded so we know
         // whether stock was ever consumed (only paid/packed decremented it).

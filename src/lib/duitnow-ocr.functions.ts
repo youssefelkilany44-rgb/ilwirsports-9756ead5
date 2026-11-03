@@ -44,7 +44,7 @@ function classify(input: {
   return (input.modelConfidence ?? 0) >= 0.75 ? "high_confidence" : "needs_review";
 }
 
-async function resolveOptionalRequestUserId(): Promise<string | null> {
+export async function resolveOptionalRequestUserId(): Promise<string | null> {
   try {
     const req = getRequest();
     const authHeader = req?.headers?.get("authorization") ?? "";
@@ -67,7 +67,7 @@ async function resolveOptionalRequestUserId(): Promise<string | null> {
   }
 }
 
-async function assertOrderBuyerAccess(input: {
+export async function assertOrderBuyerAccess(input: {
   orderId: string;
   callerUserId: string | null;
   guestToken?: string | null;
@@ -97,7 +97,7 @@ async function assertOrderBuyerAccess(input: {
       trimmedGuest &&
       order.guest_token &&
       String(order.guest_token) === trimmedGuest &&
-      (!order.guest_expires_at || new Date(String(order.guest_expires_at)).getTime() > Date.now()),
+      order.guest_expires_at && new Date(String(order.guest_expires_at)).getTime() > Date.now(),
   );
 
   if (!isOwner && !isGuestMatch) {

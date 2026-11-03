@@ -2118,7 +2118,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               try {
                 await fulfilCompetitionEntitlement(orderId, alreadyFulfilledOrderRow);
                 await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
-              } catch {
+              } catch (error) {
+                await logEvent({
+                  event_type: eventType, order_id: orderId, payment_id: priorPayment.id,
+                  signature_valid: true, http_status: 500, payload,
+                  error: `competition_convergence_failed: ${String(error)}`.slice(0, 500),
+                });
                 if (dedupeKey && eventType) {
                   await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
                 }
@@ -2216,233 +2221,26 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             await reportNonFatal("license_codes_alert", orderId, licErr, eventType);
           }
 
-          // P1-1 + RISK-A: fulfilment authority lives HERE (a function
-          // declaration at the paid-block scope), before BOTH the CAS-winner
-          // path below and the CAS-miss convergence path above. Function
-          // declarations hoist, so there is no use-before-declaration: the
-          // convergence call at the top of the miss branch resolves to this
-          // definition.
-          //
-          // `orders.notes` is customer-controlled (free-text field on the
-          // store checkout) and carries NO fulfilment authority. The only
-          // competition handle is `order_entitlements`, written by the trusted
-          // checkout writers (startEntryCheckout / flex entry checkout) at
-          // order creation. No binding row => ordinary store order => no
-          // competition effect, however the notes read.
-          //
-          // Crash-safety: every effect below is idempotent
-          // (insert-if-absent / conditional confirm UPDATE), so the
-          // already_fulfilled CAS path reruns the same helper to convergence
-          // instead of parking the customer as paid-but-unfulfilled forever.
+          // Both first delivery and replay call the same transactional authority.
+          // The function declaration is hoisted for the replay branch above.
           async function fulfilCompetitionEntitlement(
             paidOrderId: string,
-            paidOrder: any,
+            _paidOrder: unknown,
           ): Promise<{ fulfilled: boolean; skipped: boolean }> {
-            const { data: claim, error: claimError } = await supabaseAdmin.rpc(
-              "fulfil_order_entitlement" as never,
-              { _order_id: paidOrderId } as never,
-            );
-            if (claimError) {
-              await reportNonFatal("competition_binding_claim", paidOrderId, claimError, eventType);
-              return { fulfilled: false, skipped: false };
-            }
-            const binding = (claim ?? {}) as any;
-            // No binding: ordinary store order. Silent skip (not an error).
-            if (!binding || binding.ok !== true) {
-              if (binding?.reason && binding.reason !== "no_binding" && binding.reason !== "already_fulfilled") {
-                await reportNonFatal(
-                  "competition_binding_claim",
-                  paidOrderId,
-                  new Error(`unexpected binding state: ${binding.reason}`),
-                  eventType,
-                );
-              }
-              return { fulfilled: false, skipped: true };
-            }
-            // Binding must describe THIS order: same payer, same priced total,
-            // same currency. A mismatch is parked for a human — never fulfilled,
-            // never silently skipped (the money moved).
-            const payer = String(paidOrder?.user_id ?? "");
-            const bindingUser = String(binding.user_id ?? "");
-            const bindingCents = Number(binding.amount_cents);
-            const orderCents = Number(paidOrder?.total_cents);
-            const bindingCcy = String(binding.currency ?? "").toUpperCase();
-            const orderCcy = String(paidOrder?.currency ?? "").toUpperCase();
-            if (
-              !payer || !bindingUser || payer !== bindingUser ||
-              !Number.isSafeInteger(bindingCents) || bindingCents !== orderCents ||
-              !bindingCcy || bindingCcy !== orderCcy
-            ) {
-              await logAudit({
-                actor_id: payer || null,
-                action: "competition_binding_mismatch",
-                new_status: "pending",
-                reason:
-                  `order:${paidOrderId} binding kind=${binding.kind} target=${binding.target_id} ` +
-                  `binding(user=${bindingUser},amount=${bindingCents},ccy=${bindingCcy}) ` +
-                  `order(user=${payer},amount=${orderCents},ccy=${orderCcy})`,
-                payment_id: priorPayment?.id ?? null,
-              });
-              await logEvent({
-                event_type: eventType, order_id: paidOrderId,
-                payment_id: priorPayment?.id ?? null,
-                signature_valid: true, http_status: 200, payload,
-                error: "competition_binding_mismatch: held for reconciliation",
-              });
-              return { fulfilled: false, skipped: false };
-            }
-            const tag = `${binding.kind}:${binding.target_id}`;
-            try {
-              if (binding.kind === "flex_entry") {
-                const seasonId = String(binding.target_id);
-                const divCode = String(binding.division_code ?? "");
-                const { data: season } = await supabaseAdmin
-                  .from("league_seasons")
-                  .select("league_id")
-                  .eq("id", seasonId)
-                  .maybeSingle();
-                let divisionId: string | null = null;
-                if (season?.league_id) {
-                  const code = divCode === "smart_placement" ? "C" : divCode;
-                  const { data: div } = await supabaseAdmin
-                    .from("league_divisions")
-                    .select("id")
-                    .eq("league_id", season.league_id)
-                    .eq("code", code)
-                    .maybeSingle();
-                  divisionId = (div?.id as string) ?? null;
-                  // Fallback — if the requested division doesn't exist for this
-                  // league (e.g. smart_placement → C on a league with only A/B),
-                  // place the player in the lowest available division by sort.
-                  if (!divisionId) {
-                    const { data: anyDiv } = await supabaseAdmin
-                      .from("league_divisions")
-                      .select("id, sort")
-                      .eq("league_id", season.league_id)
-                      .order("sort", { ascending: false })
-                      .limit(1)
-                      .maybeSingle();
-                    divisionId = (anyDiv?.id as string) ?? null;
-                  }
-                }
-                if (!divisionId) {
-                  throw new Error(`flex division unresolvable for season ${seasonId}`);
-                }
-                const { data: existing } = await supabaseAdmin
-                  .from("flex_players")
-                  .select("id")
-                  .eq("season_id", seasonId)
-                  .eq("user_id", payer)
-                  .maybeSingle();
-                if (!existing?.id) {
-                  const { error: flexInsErr } = await supabaseAdmin.from("flex_players").insert({
-                    season_id: seasonId,
-                    user_id: payer,
-                    division_id: divisionId,
-                    rating: 1500,
-                    rating_deviation: 350,
-                  } as any);
-                  if (flexInsErr) throw new Error(`flex_players insert failed: ${flexInsErr.message}`);
-                }
-                await logAudit({
-                  actor_id: payer,
-                  action: "flex_entry_confirmed",
-                  new_status: "active",
-                  reason: `order:${paidOrderId} ${tag}`,
-                  payment_id: priorPayment?.id ?? null,
-                });
-              } else if (binding.kind === "league_entry" || binding.kind === "tournament_entry") {
-                const stamp = {
-                  status: "confirmed" as any,
-                  approved_by: payer,
-                  approved_at: new Date().toISOString(),
-                };
-                if (binding.kind === "league_entry") {
-                  const snapshot = await (supabaseAdmin as any).rpc("bind_legacy_team_currency", {
-                    _team_id: String(binding.target_id),
-                  });
-                  if (snapshot.error) throw new Error("league_entry_snapshot_requires_review");
-                  // Scoped to the captain: a webhook must never confirm a team
-                  // the payer does not own, however the binding arrived.
-                  const { data: teamRows, error: teamErr } = await supabaseAdmin
-                    .from("league_teams")
-                    .update(stamp)
-                    .eq("id", String(binding.target_id))
-                    .eq("captain_user_id", payer)
-                    .eq("amount_cents", bindingCents)
-                    .eq("currency" as any, bindingCcy)
-                    .in("status", ["pending_payment", "confirmed"])
-                    .select("id");
-                  if (teamErr) throw new Error(`league_teams confirm failed: ${teamErr.message}`);
-                  if (!teamRows || teamRows.length === 0) {
-                    // Target gone or not owned: retries can never succeed.
-                    // Park durably for a human instead of 500-looping forever.
-                    await logAudit({
-                      actor_id: payer,
-                      action: `${binding.kind}_unmatched`,
-                      new_status: "pending",
-                      reason: `order:${paidOrderId} ${tag}: confirm matched no team (deleted or not captained by payer)`,
-                      payment_id: priorPayment?.id ?? null,
-                    });
-                    await logEvent({
-                      event_type: eventType, order_id: paidOrderId,
-                      payment_id: priorPayment?.id ?? null,
-                      signature_valid: true, http_status: 200, payload,
-                      error: `${binding.kind}_unmatched: held for reconciliation`,
-                    });
-                    return { fulfilled: false, skipped: false };
-                  }
-                } else {
-                  const { data: regRows, error: regErr } = await supabaseAdmin
-                    .from("tournament_registrations")
-                    .update(stamp)
-                    .eq("id", String(binding.target_id))
-                    .eq("user_id", payer)
-                    .is("cancelled_at", null)
-                    .select("id");
-                  if (regErr) throw new Error(`tournament_registrations confirm failed: ${regErr.message}`);
-                  if (!regRows || regRows.length === 0) {
-                    await logAudit({
-                      actor_id: payer,
-                      action: `${binding.kind}_unmatched`,
-                      new_status: "pending",
-                      reason: `order:${paidOrderId} ${tag}: confirm matched no registration (deleted, cancelled, or not owned by payer)`,
-                      payment_id: priorPayment?.id ?? null,
-                    });
-                    await logEvent({
-                      event_type: eventType, order_id: paidOrderId,
-                      payment_id: priorPayment?.id ?? null,
-                      signature_valid: true, http_status: 200, payload,
-                      error: `${binding.kind}_unmatched: held for reconciliation`,
-                    });
-                    return { fulfilled: false, skipped: false };
-                  }
-                }
-                await logAudit({
-                  actor_id: payer,
-                  action: `${binding.kind}_confirmed`,
-                  new_status: "confirmed",
-                  reason: `order:${paidOrderId} ${tag}`,
-                  payment_id: priorPayment?.id ?? null,
-                });
-              } else {
-                throw new Error(`unknown entitlement kind: ${binding.kind}`);
-              }
-              return { fulfilled: true, skipped: false };
-            } catch (e) {
-              // Transient effect failure: durable record + throw so the caller
-              // answers 500, releases the dedupe claim, and HitPay retries.
-              // The retry re-runs these same idempotent writes to convergence.
-              await reportNonFatal("competition_entitlement", paidOrderId, e, eventType);
-              throw e;
-            }
-          };
+            const { fulfilOrderCompetitionEntitlement } = await import("@/lib/order-paid-fulfilment.server");
+            return fulfilOrderCompetitionEntitlement(paidOrderId);
+          }
 
           // CAS winner runs the entitlement exactly once (claim converges
           // duplicates); failures 500 so the retry path below converges.
           try {
             await fulfilCompetitionEntitlement(orderId, order);
-          } catch {
+          } catch (error) {
+            await logEvent({
+              event_type: eventType, order_id: orderId, payment_id: priorPayment.id,
+              signature_valid: true, http_status: 500, payload,
+              error: `competition_fulfilment_failed: ${String(error)}`.slice(0, 500),
+            });
             if (dedupeKey && eventType) {
               await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             }

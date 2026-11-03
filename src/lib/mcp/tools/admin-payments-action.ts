@@ -120,10 +120,10 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Admin: payment & payout actions (preview & confirm)",
   description:
-    "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, and retry_webhook. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. The preview shows the record (amount, state, masked payer). Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Writes are logged to store_audit_log.",
+    "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, retry_webhook, and retry_fulfilment. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Actions are audited.",
   inputSchema: {
     action: z
-      .enum(["approve_manual", "reject_manual", "mark_payout", "retry_webhook"])
+      .enum(["approve_manual", "reject_manual", "mark_payout", "retry_webhook", "retry_fulfilment"])
       .describe("Payment action to perform."),
     reason: z
       .string()
@@ -163,7 +163,7 @@ export default defineTool({
       .string()
       .uuid()
       .optional()
-      .describe("Target order UUID for retry_webhook."),
+      .describe("Target order UUID for retry_webhook or retry_fulfilment."),
     webhook_status: z
       .enum(["completed", "failed"])
       .optional()
@@ -191,6 +191,18 @@ export default defineTool({
     }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
+
+    if (input.action === "retry_fulfilment") {
+      if (!input.order_id) return errorResult("retry_fulfilment requires order_id.", "invalid_input");
+      try {
+        const { retryCompetitionFulfilmentForAdmin } = await import("@/lib/order-recovery.server");
+        return jsonResult(await retryCompetitionFulfilmentForAdmin({
+          order_id: input.order_id, reason: input.reason, confirm_token: input.confirm_token,
+        }, guard.userId));
+      } catch (error) {
+        return errorResult((error as Error).message || "Fulfilment recovery failed.", "payment_action_failed");
+      }
+    }
 
     if (
       (input.action === "approve_manual" || input.action === "reject_manual") &&
