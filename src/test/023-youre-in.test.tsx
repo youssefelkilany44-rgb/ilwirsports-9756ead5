@@ -105,28 +105,31 @@ describe("023 T15 YoureInSheet", () => {
     expect(decodeURIComponent(url.split("text=")[1])).toBe(shareText);
   });
 
-  it("copies the list before it opens the group link", async () => {
+  it("copies the list and keeps the group link accessible for the original click", async () => {
     render(<YoureInSheet {...baseProps()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the group" }));
+    const link = screen.getByRole("link", { name: "Open the group" });
+    expect(link.getAttribute("href")).toBe(GROUP);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    fireEvent.click(link);
 
-    await waitFor(() => expect(openSpy).toHaveBeenCalled());
-    expect(calls).toEqual(["copy", "open"]);
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(calls).toEqual(["copy"]);
     expect(writeText).toHaveBeenCalledWith(shareText);
-    expect(openSpy.mock.calls[0][0]).toBe(GROUP);
   });
 
   it("hides the group button when there is no group link", () => {
     render(<YoureInSheet {...baseProps({ groupUrl: null })} />);
 
-    expect(screen.queryByRole("button", { name: "Open the group" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the group" })).toBeNull();
     // Share to WhatsApp stays available without a group link.
     expect(screen.getByRole("button", { name: "Share to WhatsApp" })).toBeTruthy();
   });
 
   it("also hides the group button for a URL that is not a WhatsApp invite", () => {
     render(<YoureInSheet {...baseProps({ groupUrl: "https://example.com/group" })} />);
-    expect(screen.queryByRole("button", { name: "Open the group" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the group" })).toBeNull();
     expect(isWhatsAppGroupUrl("https://chat.whatsapp.com/short")).toBe(false);
     expect(isWhatsAppGroupUrl(GROUP)).toBe(true);
   });
@@ -137,11 +140,10 @@ describe("023 T15 YoureInSheet", () => {
     });
     render(<YoureInSheet {...baseProps()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the group" }));
+    const link = screen.getByRole("link", { name: "Open the group" });
+    expect(link.getAttribute("href")).toBe(GROUP);
+    fireEvent.click(link);
 
-    await waitFor(() =>
-      expect(openSpy).toHaveBeenCalledWith(GROUP, "_blank", "noopener,noreferrer"),
-    );
     expect(await screen.findByText(/Couldn't copy the list/)).toBeTruthy();
     expect(screen.queryByText("List copied — paste it in the group")).toBeNull();
   });
@@ -149,18 +151,18 @@ describe("023 T15 YoureInSheet", () => {
   it("shows the copied message when the clipboard works", async () => {
     render(<YoureInSheet {...baseProps()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the group" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open the group" }));
 
     expect(await screen.findByText("List copied — paste it in the group")).toBeTruthy();
   });
 
-  it("ShareLineupButton copies the list and then opens WhatsApp", async () => {
+  it("ShareLineupButton opens WhatsApp during the click and copies the list", async () => {
     render(<ShareLineupButton shareText={shareText} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Share lineup" }));
 
     await waitFor(() => expect(openSpy).toHaveBeenCalled());
-    expect(calls).toEqual(["copy", "open"]);
+    expect(calls).toEqual(["open", "copy"]);
     expect(openSpy.mock.calls[0][0]).toBe(`whatsapp://send?text=${encodeURIComponent(shareText)}`);
   });
 });

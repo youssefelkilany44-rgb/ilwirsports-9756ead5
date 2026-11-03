@@ -429,9 +429,9 @@ function sheetProps(over: Record<string, unknown> = {}) {
   };
 }
 
-/** Picks the Fixo spot on Team Green, then taps Confirm. */
+/** Picks the FIXO slot, displayed as Defender, then taps Confirm. */
 function pickFixoAndConfirm() {
-  fireEvent.click(screen.getByRole("button", { name: "Pick Fixo in Team Green" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pick Defender in Team Green" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 }
 
@@ -561,8 +561,8 @@ describe("023 T14 PickSpotSheet", () => {
     rerender(<PickSpotSheet {...({ ...props, isSessionFull: true } as any)} />);
 
     expect(screen.queryByRole("button", { name: /join waitlist/i })).toBeNull();
-    expect(screen.getByRole("button", { name: "Pick Fixo in Team Green" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Pick Ala in Team Green" }));
+    expect(screen.getByRole("button", { name: "Pick Defender in Team Green" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pick Left Wing in Team Green" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(props.onDone).toHaveBeenCalledWith({
@@ -979,7 +979,7 @@ describe("023 T14 session page wiring", () => {
     expect(screen.getByText(/Confirmed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share to WhatsApp" })).toBeInTheDocument();
     // No group link saved, so the group button stays hidden.
-    expect(screen.queryByRole("button", { name: "Open the group" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the group" })).toBeNull();
   });
 
   it("lineup enabled, free, with a saved WhatsApp group: Open the group appears", async () => {
@@ -996,7 +996,7 @@ describe("023 T14 session page wiring", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
     pickFixoAndConfirm();
 
-    expect(await screen.findByRole("button", { name: "Open the group" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Open the group" })).toHaveAttribute("href", state.groupUrl);
   });
 
   it("lineup enabled, paid: after Confirm the existing paid join runs and the payment stage opens", async () => {
@@ -1092,7 +1092,7 @@ describe("023 FR-013 paid You're in sheet", () => {
     expect(screen.queryByText("You're in")).toBeNull();
   });
 
-  it("paid, receipt uploaded but the AI check flagged it: no You're in sheet", () => {
+  it("paid, flagged receipt: sharing remains available while payment needs review", async () => {
     joinedPaidSession();
     state.myPayment = {
       ...passedReceipt,
@@ -1100,7 +1100,27 @@ describe("023 FR-013 paid You're in sheet", () => {
     };
     render(<SessionDetailPage />);
 
-    expect(screen.queryByText("You're in")).toBeNull();
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Payment check needed")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).toBeNull();
+  });
+
+  it("paid, OCR failed after upload: sharing remains available without claiming payment", async () => {
+    joinedPaidSession();
+    state.myPayment = { ...passedReceipt, receipt_ocr_status: "failed", receipt_flags: null };
+    render(<SessionDetailPage />);
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Payment check needed")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).toBeNull();
+  });
+
+  it("paid, pay at venue selected: sharing remains available while payment is pending", async () => {
+    joinedPaidSession();
+    state.myPayment = { ...passedReceipt, method: "venue", receipt_path: null, receipt_ocr_status: "idle" };
+    render(<SessionDetailPage />);
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).toBeNull();
   });
 
   it("paid join with no receipt yet keeps the toast and opens no sheet", async () => {
@@ -1226,7 +1246,7 @@ describe("023 LINEUP-PREMIUM: my spot actions and the take-spot confirm", () => 
     const props = sheetProps({ mode: "claim", isFree: true, initial: { teamIndex: 0, slot: "FIXO" } });
     render(<PickSpotSheet {...(props as any)} />);
 
-    expect(screen.getByText("Take FIXO?")).toBeInTheDocument();
+    expect(screen.getByText("Take Defender?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(claimLineupSpot).toHaveBeenCalledWith({

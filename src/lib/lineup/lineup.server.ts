@@ -383,6 +383,7 @@ export async function loadSessionLineup(
       tick: tickFor({
         sessionIsFree,
         participantStatus: state.statusByUser.get(row.user_id) ?? null,
+        isHost: row.user_id === session.host_id,
         payment: (state.paymentByUser.get(row.user_id) as TickPayment | undefined) ?? null,
       }),
     };

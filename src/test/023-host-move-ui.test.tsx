@@ -118,10 +118,10 @@ describe("HostMoveSheet", () => {
     );
     const dialog = screen.getByRole("dialog", { name: /move ali/i });
     // GK is the player's own spot and FIXO is taken by Bilal: neither is a target.
-    expect(within(dialog).queryByRole("button", { name: /^move to fixo/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^move to defender/i })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /^move to goalkeeper/i })).toBeNull();
     // ALA is empty on team 0, so it is a valid target.
-    const ala = within(dialog).getByRole("button", { name: /^move to ala on team green/i });
+    const ala = within(dialog).getByRole("button", { name: /^move to left wing on team green/i });
     expect((ala as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -141,7 +141,7 @@ describe("HostMoveSheet", () => {
       />,
     );
     const dialog = screen.getByRole("dialog", { name: /move ali/i });
-    await user.click(within(dialog).getByRole("button", { name: "Move to Ala on Team Green" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move to Left Wing on Team Green" }));
     await user.click(within(dialog).getByRole("button", { name: "Move here" }));
     await waitFor(() =>
       expect(hostMoveLineupSpot).toHaveBeenCalledWith({
@@ -185,7 +185,7 @@ describe("HostMoveSheet", () => {
       />,
     );
     const dialog = screen.getByRole("dialog", { name: /move ali/i });
-    await user.click(within(dialog).getByRole("button", { name: "Move to Ala on Team Green" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move to Left Wing on Team Green" }));
     await user.click(within(dialog).getByRole("button", { name: "Move here" }));
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toMatch(/just taken/i);
@@ -208,7 +208,7 @@ describe("HostMoveSheet", () => {
       />,
     );
     const dialog = screen.getByRole("dialog", { name: /move ali/i });
-    await user.click(within(dialog).getByRole("button", { name: "Move to Ala on Team Green" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move to Left Wing on Team Green" }));
     await user.click(within(dialog).getByRole("button", { name: "Move here" }));
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toMatch(/ended/i);

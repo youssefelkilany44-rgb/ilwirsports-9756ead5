@@ -1,5 +1,9 @@
 # Spec 028 candidate migration hashes — 2026-11-03
 
+**Read-only recheck, 2026-11-04:** all 24 versions listed below are present in live tracking. The stored source hash matches the current local file for 23; the legacy `20261031000000` row has no stored statements or hash. All 24 local file hashes match this inventory. No migration file is changed in the current uncommitted repair diff. This checks this candidate inventory and tracking only; it does not prove every historical migration or every live definition. No SQL was applied in this recheck.
+
+**Update, 2026-11-03 19:46 MYT:** `20261103030000` was applied and tracked atomically after compatible Publish, a rollback rehearsal, fresh lock checks and an eight-second lock timeout. Independent readback found the source hash below, expected function grants and both trusted internal callers. Synthetic owner/service access passed and cross-user access was denied. The previous inventory paragraph is the pre-apply snapshot; do not reapply this migration. Deployed privacy and Arena evidence remains open.
+
 Candidate source checked at `312a70ea2` against `origin/main`. Local SHA-256 values below are byte hashes. Live tracking was read only: 22 source hashes match; one legacy tracked row has no source hash; one migration is untracked and intentionally held until after the compatible application is published. A tracking match does not alone prove live object definitions or grants. Do not replay tracked migrations. No production SQL was changed during this inventory.
 
 | File | Local SHA-256 | Live tracking disposition |
@@ -25,8 +29,8 @@ Candidate source checked at `312a70ea2` against `origin/main`. Local SHA-256 val
 | `20261102150000_mirror_drizzle_league_standings_snapshot_admin_read.sql` | `d7efcf1344c842d60809d872b03290529c0a28c0547fdab19d5d6ad81c696e13` | TRACKED — source hash matches |
 | `20261102160000_product_launch_campaign_atomic_queue.sql` | `0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63` | TRACKED — source hash matches |
 | `20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql` | `38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32` | TRACKED — source hash matches |
-| `20261103030000_membership_tier_owner_boundary.sql` | `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21` | PENDING — after compatible Publish |
+| `20261103030000_membership_tier_owner_boundary.sql` | `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21` | TRACKED — applied and independently read back after compatible Publish |
 | `20261103040000_league_create_review_status_compat.sql` | `db08d35e2d68309e59e6d564f2a4f43cb81f40be56490519c6517e5999aeccd7` | TRACKED — source hash matches |
 | `20261103050000_public_payment_account_mask.sql` | `f1225d7aafede67616b492049ebe13a1c6d8a289ab4be6b1a799706d460334af` | TRACKED — source hash matches |
 
-The membership migration requires fresh dependency, lock, rollback rehearsal, atomic tracking and independent readback under the owner apply runbook after compatible Publish. Previous migration evidence is recorded in `HANDOFF.md` and the Phase C switch prompt.
+The membership migration was applied after compatible Publish as recorded above; do not replay it. Previous migration evidence is recorded in `HANDOFF.md` and the Phase C switch prompt.

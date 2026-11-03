@@ -1091,13 +1091,18 @@ export const leaveSession = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
-    const { data: row } = await admin
+    const { data: row, error: participantReadError } = await admin
       .from("session_participants")
       .select("status")
       .eq("session_id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!row) return { ok: true, notFound: true };
+    if (participantReadError) {
+      throw new Error(
+        "[session_lookup_failed] Could not verify your session participation. Refresh and retry.",
+      );
+    }
+    if (!row) return { ok: false, notFound: true as const };
     if ((row.status as string) === "left") return { ok: true, alreadyLeft: true };
     // A kick is a moderation decision. This function writes with the service
     // role, which bypasses guard_session_participant_update, so without this

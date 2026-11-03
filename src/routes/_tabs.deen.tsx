@@ -1694,20 +1694,6 @@ function PrayerDebugPanel({
     : estimated
       ? "JAKIM/MUIS unreachable — showing AlAdhan calculated as estimated."
       : null;
-  // JAKIM ihtiyati (precaution) minutes commonly applied on top of raw
-  // astronomical calculation. AlAdhan does NOT apply these, which is why
-  // estimated times can be 1–5 min earlier than official JAKIM.
-  const IHTIYATI: Record<string, number> = {
-    Subuh: 0,
-    Syuruk: -1,
-    Zohor: 2,
-    Asar: 2,
-    Maghrib: 1,
-    Isyak: 2,
-  };
-  const ihtiyatiStr = Object.entries(IHTIYATI)
-    .map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v}`)
-    .join(" · ");
   const nowIso = new Date().toISOString();
   const lines = [
     `coords: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
@@ -1720,7 +1706,7 @@ function PrayerDebugPanel({
     `fetchedAt: ${prayerTimes?.fetchedAt ? new Date(prayerTimes.fetchedAt).toISOString() : "—"}`,
     `now: ${nowIso}`,
     ...(fallbackReason ? [`fallback: ${fallbackReason}`] : []),
-    ...(estimated ? [`ihtiyati (JAKIM, minutes): ${ihtiyatiStr}`] : []),
+    ...(estimated ? [t("deen.debug.estimated")] : []),
   ];
   const onCopy = async () => {
     try {
@@ -1741,7 +1727,6 @@ function PrayerDebugPanel({
         authority: auth ?? null,
         estimated,
         fallbackReason,
-        ihtiyatiMinutes: estimated ? IHTIYATI : null,
         timezone: prayerTimes?.timezone ?? null,
         date: prayerTimes?.date ?? null,
         fetchedAt: prayerTimes?.fetchedAt ? new Date(prayerTimes.fetchedAt).toISOString() : null,
@@ -1800,7 +1785,7 @@ function PrayerDebugPanel({
       {estimated && (
         <div className="mt-1 flex items-start gap-1.5 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
           <Info aria-hidden className="mt-px h-3 w-3 shrink-0" />
-          <span>{t("deen.debug.estimated", { offsets: ihtiyatiStr })}</span>
+          <span>{t("deen.debug.estimated")}</span>
         </div>
       )}
       {lines.map((l, i) => (

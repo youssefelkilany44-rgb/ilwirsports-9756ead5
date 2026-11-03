@@ -77,9 +77,69 @@ afterEach(() => {
 });
 
 describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
-  it("DENIAL (desktop, tab stays visible): exact toasts, clipboard and ordered telemetry", () => {
+  it("does not claim the caption was copied while clipboard permission is unresolved", async () => {
+    let finish!: () => void;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => new Promise<void>((resolve) => { finish = resolve; }) },
+    });
     openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
     vi.advanceTimersByTime(1200);
+    expect(toastSuccess.mock.calls.some(([title]) => String(title).includes("copied"))).toBe(false);
+    finish();
+    await Promise.resolve();
+    expect(toastSuccess.mock.calls.some(([title]) => String(title).includes("copied"))).toBe(true);
+  });
+
+  it("offers retry and selectable text when clipboard access is denied", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
+    vi.advanceTimersByTime(1200);
+    await Promise.resolve();
+    expect(toastSuccess.mock.calls.some(([title]) => String(title).includes("copied"))).toBe(false);
+    expect(toast.message).toHaveBeenCalledWith(
+      "Couldn't copy automatically",
+      expect.objectContaining({
+        description: expect.stringContaining(CAPTION),
+        action: expect.objectContaining({ label: "Open WhatsApp" }),
+      }),
+    );
+  });
+
+  it("offers manual text when the clipboard stalls", async () => {
+    let finish!: () => void;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => new Promise<void>((resolve) => { finish = resolve; }) },
+    });
+    openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
+    vi.advanceTimersByTime(2600);
+    expect(toast.message).toHaveBeenCalledWith(
+      "Couldn't copy automatically",
+      expect.objectContaining({ description: expect.stringContaining(CAPTION) }),
+    );
+    finish();
+    await Promise.resolve();
+    expect(toastSuccess.mock.calls.some(([title]) => String(title).includes("copied"))).toBe(false);
+  });
+
+  it("offers manual text when the clipboard API is unavailable", () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
+    vi.advanceTimersByTime(1200);
+    expect(toast.message).toHaveBeenCalledWith(
+      "Couldn't copy automatically",
+      expect.objectContaining({ description: expect.stringContaining(CAPTION) }),
+    );
+  });
+
+  it("DENIAL (desktop, tab stays visible): exact toasts, clipboard and ordered telemetry", async () => {
+    openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
+    vi.advanceTimersByTime(1200);
+    await Promise.resolve();
 
     expect(toastSuccess.mock.calls[0]).toEqual([OPENING]);
     const [title, opts] = toastSuccess.mock.calls[1] as [string, any];
@@ -131,9 +191,10 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
     ]);
   });
 
-  it("RETRY: the action navigates the top frame to the caption-only native URL", () => {
+  it("RETRY: the action navigates the top frame to the caption-only native URL", async () => {
     openWhatsAppShare(CAPTION, { platform: "desktop", schemeDenialTimeoutMs: 1000 });
     vi.advanceTimersByTime(1200);
+    await Promise.resolve();
     const [, opts] = toastSuccess.mock.calls[1] as [string, any];
 
     const fakeTop = { location: { href: "" } };
@@ -160,10 +221,11 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
     ]);
   });
 
-  it("WEBVIEW denial: the webview description, reason webview_no_handoff", () => {
+  it("WEBVIEW denial: the webview description, reason webview_no_handoff", async () => {
     ua = IG;
     openWhatsAppShare(CAPTION, { platform: "ios", schemeDenialTimeoutMs: 800 });
     vi.advanceTimersByTime(1000);
+    await Promise.resolve();
     const [title, opts] = toastSuccess.mock.calls[1] as [string, any];
     expect(title).toBe(TITLE);
     expect(opts.description).toBe(DESC_WEBVIEW);
@@ -173,7 +235,7 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
     ).toBe(true);
   });
 
-  it("BLOCKED (every method refused): generic description, fallback shown with no method/timeout", () => {
+  it("BLOCKED (every method refused): generic description, fallback shown with no method/timeout", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
     const realCreate = document.createElement.bind(document);
     vi.spyOn(document, "createElement").mockImplementation((tag: string, o?: any) => {
@@ -192,6 +254,7 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
     } as unknown as { location: { href: string } };
 
     const res = openWhatsAppShare(CAPTION, { platform: "desktop" });
+    await Promise.resolve();
 
     expect(res).toEqual({ ok: false, method: "blocked" });
     const [title, opts] = toastSuccess.mock.calls[1] as [string, any];
@@ -205,7 +268,7 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
     expect(log.slice(1)).toEqual([
       JSON.stringify([
         "whatsapp_share_failed",
-        { reason: "blocked", ...base, method: "blocked", url: whatsappNativeUrl(CAPTION) },
+        { reason: "blocked", ...base, method: "blocked" },
       ]),
       JSON.stringify([
         "whatsapp_share_flow",
@@ -214,11 +277,14 @@ describe("openWhatsAppShare — pinned behaviour (must not change)", () => {
           reason: "blocked",
           ...base,
           method: "blocked",
-          url: whatsappNativeUrl(CAPTION),
         },
       ]),
       JSON.stringify(["whatsapp_share_flow", { stage: "fallback_shown", reason: "blocked", ...base }]),
     ]);
+    // A lineup caption can contain player names and a private join link.
+    // Failure telemetry must never persist either the text or its encoded URL.
+    expect(log.join("\n")).not.toContain(CAPTION);
+    expect(log.join("\n")).not.toContain(encodeURIComponent(CAPTION));
   });
 
   it("NEGATIVE CONTROL — HANDOFF: tab goes hidden, no fallback, no clipboard, handoff_confirmed", () => {

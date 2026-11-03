@@ -326,6 +326,8 @@ export type NearbyMosque = {
 };
 export type NearbyMosquesResult = {
   mosques: NearbyMosque[];
+  /** Present when the directory could not be reached; an empty successful search omits it. */
+  reason?: "unavailable";
   attribution: "OpenStreetMap";
   cache_source: "memory" | "db" | "overpass";
   overpass_latency_ms: number | null;
@@ -481,11 +483,12 @@ async function runList(
     latencyMs = Date.now() - startedAt;
     const miss: NearbyMosquesResult = {
       mosques: [],
+      reason: "unavailable",
       attribution: "OpenStreetMap",
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
     };
-    listCache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
+    listCache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
     if (admin) {
       await (admin as any)
         .from("nearest_mosque_cache")
@@ -495,7 +498,7 @@ async function runList(
             found: false,
             payload: miss,
             fetched_at: new Date(now).toISOString(),
-            ttl_ms: MISS_TTL_MS,
+            ttl_ms: UNAVAILABLE_TTL_MS,
           },
           { onConflict: "cache_key" },
         )

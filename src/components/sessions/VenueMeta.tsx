@@ -4,16 +4,13 @@ import { VenueBadgeChip } from "./VenueBadgeChip";
 import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
 import { normalizeVenueMeta } from "@/lib/venue-display";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
-import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { useI18n } from "@/lib/i18n";
 
 /**
  * Unified badge + social-proof block for venue rows. Used by SessionCard,
  * SportVenuePicker selected tile, and session details so all three surfaces
  * share the exact same empty-state contract.
  *
- * When no signal is present we render a subtle "New venue" placeholder
- * (skippable via `fallback="none"`) so layouts stay stable.
+ * Missing signals are not evidence that a venue is new or has no activity.
  */
 export function VenueMeta({
   venue_badge,
@@ -24,7 +21,6 @@ export function VenueMeta({
   size = "sm",
   showBadge = true,
   showSocial = true,
-  fallback = "placeholder",
   className,
   badgeClassName,
 }: {
@@ -41,12 +37,8 @@ export function VenueMeta({
   badgeClassName?: string;
 }) {
   const { badge, social } = normalizeVenueMeta({ venue_badge, venue_social });
-  const { t } = useI18n();
-
   const hasAny = !!badge || !!social;
-  if (!hasAny && fallback === "none") return null;
-
-  const textCls = size === "md" ? "text-[11px]" : "text-[10px]";
+  if (!hasAny) return null;
 
   return (
     <span
@@ -63,16 +55,6 @@ export function VenueMeta({
         />
       ) : null}
       {showSocial && social ? <VenueSocialProof social={social} size={size} /> : null}
-      {!hasAny && fallback === "placeholder" ? (
-        <span
-          className={cn("inline-flex items-center gap-1 text-muted-foreground/80", textCls)}
-          aria-label={t("sessions.venue.noActivity")}
-          data-testid="venue-meta-empty"
-        >
-          <DiamondIcon className="h-2.5 w-2.5 text-amber-300/70" />
-          {t("sessions.venue.new")}
-        </span>
-      ) : null}
     </span>
   );
 }

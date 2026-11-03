@@ -59,7 +59,7 @@ function CheckinPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <BackButton fallbackTo="/sessions" />
+        <BackButton fallbackTo={`/sessions/${sessionId}`} />
         <h1 className="font-display text-base font-bold text-pearl">Check in</h1>
       </header>
 

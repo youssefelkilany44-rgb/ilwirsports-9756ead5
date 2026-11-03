@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { logManageSession } from "@/lib/debug/manage-session-log";
+import { createRealtimeInvalidator } from "@/lib/realtime-invalidation";
 
 /**
  * Realtime subscription for /sessions/$sessionId.
@@ -13,8 +14,8 @@ import { logManageSession } from "@/lib/debug/manage-session-log";
  *
  * Spec 027 US2 adds the missing live-roster cases: a join or leave is an
  * INSERT/DELETE, not an UPDATE, and lineup claims/settings changes have their
- * own tables. Every one of them only invalidates the authoritative query —
- * private roster state is never rebuilt from a realtime payload.
+ * own tables. Spec 028 coalesces event storms and refreshes payment ticks from
+ * the scoped lineup query without moving private payment data into the cache.
  *
  * `loadedSessionId` is the id of the session currently in hand (fresh or
  * last-known-good); the channel is only opened once both the viewer and a
@@ -51,10 +52,12 @@ export function useSessionDetailRealtime({
     // Anonymous viewers use the public lineup query without a private channel.
     if (!meId) return () => window.clearInterval(lineupReconcileTimer);
 
+    const invalidations = createRealtimeInvalidator(qc);
+
     /** Refetch the authoritative session and lineup after a gap in events. */
     const reconcile = () => {
-      qc.invalidateQueries({ queryKey: ["session", sessionId] });
-      qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+      invalidations.invalidate(["session", sessionId]);
+      invalidations.invalidate(["session-lineup", sessionId]);
     };
 
     // A tab that was hidden may have missed events entirely; one refetch on
@@ -76,10 +79,13 @@ export function useSessionDetailRealtime({
             filter: `session_id=eq.${sessionId}`,
           },
           (payload: any) => {
-            const row = payload.new ?? payload.old;
-            if (row?.user_id === meId || isHost) {
-              qc.invalidateQueries({ queryKey: ["session", sessionId] });
-              qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+            const affectedUserId = payload?.new?.user_id ?? payload?.old?.user_id;
+            // The viewer-scoped lineup query derives only its permitted tick.
+            // Never place the realtime payment row itself in any query cache.
+            invalidations.invalidate(["session-lineup", sessionId]);
+            if (affectedUserId === meId || (isHost && !!affectedUserId)) {
+              invalidations.invalidate(["session", sessionId]);
+              invalidations.invalidate(["attendance-pass", sessionId]);
             }
           },
         )
@@ -94,9 +100,9 @@ export function useSessionDetailRealtime({
               filter: `session_id=eq.${sessionId}`,
             },
             () => {
-              qc.invalidateQueries({ queryKey: ["session", sessionId] });
-              qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-              qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+              invalidations.invalidate(["session", sessionId]);
+              invalidations.invalidate(["session-lineup", sessionId]);
+              invalidations.invalidate(["attendance-pass", sessionId]);
             },
           )
           .on(
@@ -112,8 +118,8 @@ export function useSessionDetailRealtime({
               // The visible-page reconciliation above covers filtered-out events.
               const sid = payload?.new?.session_id ?? payload?.old?.session_id;
               if (!sid || sid === sessionId) {
-                qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-                qc.invalidateQueries({ queryKey: ["session", sessionId] });
+                invalidations.invalidate(["session-lineup", sessionId]);
+                invalidations.invalidate(["session", sessionId]);
               }
             },
           )
@@ -126,8 +132,8 @@ export function useSessionDetailRealtime({
               filter: `session_id=eq.${sessionId}`,
             },
             () => {
-              qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-              qc.invalidateQueries({ queryKey: ["session", sessionId] });
+              invalidations.invalidate(["session-lineup", sessionId]);
+              invalidations.invalidate(["session", sessionId]);
             },
           )
           .on(
@@ -139,11 +145,11 @@ export function useSessionDetailRealtime({
               filter: `session_id=eq.${sessionId}`,
             },
             (payload: any) => {
-              const row = payload.new ?? payload.old;
-              if (row?.user_id === meId || isHost) {
-                qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, meId] });
-                qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-                qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
+              const affectedUserId = payload?.new?.user_id ?? payload?.old?.user_id;
+              if (affectedUserId === meId || isHost || (payload?.eventType === "DELETE" && !affectedUserId)) {
+                invalidations.invalidate(["my-access-request", sessionId, meId]);
+                invalidations.invalidate(["my-access-requests"]);
+                invalidations.invalidate(["session-access-requests", sessionId]);
               }
             },
           )
@@ -171,16 +177,24 @@ export function useSessionDetailRealtime({
                 status: fresh?.status ?? null,
               });
               if (fresh && fresh.id === sessionId) {
-                qc.setQueryData(["session", sessionId], (prev: any) => {
-                  if (!prev?.session) return prev;
-                  return { ...prev, session: { ...prev.session, ...fresh } };
-                });
+                const patchCachedSession = (queryKey: QueryKey) => {
+                  qc.setQueryData(queryKey, (prev: any) => {
+                    if (!prev?.session) return prev;
+                    return { ...prev, session: { ...prev.session, ...fresh } };
+                  });
+                };
+                // The detail route is actor-scoped. Keep its current entry
+                // and the existing unscoped session-management entry in sync,
+                // without touching another actor's cache or creating a new
+                // entry when the updater has no prior data.
+                patchCachedSession(["session", sessionId, meId ?? null]);
+                patchCachedSession(["session", sessionId]);
                 logManageSession(sessionId, "cache:patch", {
-                  key: ["session", sessionId],
+                  key: ["session", sessionId, meId ?? null],
                   joins_locked: fresh?.joins_locked ?? null,
                 });
               }
-              qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
+              invalidations.invalidate(["session-change-history", sessionId]);
             },
           );
       },
@@ -193,6 +207,7 @@ export function useSessionDetailRealtime({
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(lineupReconcileTimer);
+      invalidations.clear();
       cleanup();
     };
   }, [meId, sessionId, qc, isHost, loadedSessionId]);

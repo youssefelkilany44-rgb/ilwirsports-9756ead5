@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { createRealtimeInvalidator } from "@/lib/realtime-invalidation";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
@@ -247,6 +248,7 @@ function PaymentsConsole() {
   const [auditOpen, setAuditOpen] = useState(false);
 
   const queryKey = ["session-payments", sessionId];
+  const joinedParticipantsQueryKey = ["session-joined-participants", sessionId] as const;
   const {
     data,
     isLoading,
@@ -295,9 +297,10 @@ function PaymentsConsole() {
     isLoading: participantsLoading,
     error: participantsError,
   } = useQuery({
-    queryKey: ["session-joined-participants", sessionId],
+    queryKey: joinedParticipantsQueryKey,
     queryFn: () => listParts({ data: { session_id: sessionId } }),
     enabled: demoOpen,
+    refetchInterval: 30_000,
     staleTime: 60_000,
   });
 
@@ -307,8 +310,7 @@ function PaymentsConsole() {
       description: (participantsError as any)?.message ?? "Try again in a moment.",
       action: {
         label: "Retry",
-        onClick: () =>
-          qc.invalidateQueries({ queryKey: ["session-joined-participants", sessionId] }),
+        onClick: () => qc.invalidateQueries({ queryKey: joinedParticipantsQueryKey }),
       },
     });
   }, [participantsError, qc, sessionId]);
@@ -339,6 +341,18 @@ function PaymentsConsole() {
   }, [auditError, qc, sessionId]);
 
   useEffect(() => {
+    const invalidations = createRealtimeInvalidator(qc);
+    const invalidateSoon = invalidations.invalidate;
+    const reconcile = () => {
+      void qc.invalidateQueries({ queryKey });
+      void qc.invalidateQueries({ queryKey: joinedParticipantsQueryKey });
+      void qc.invalidateQueries({ queryKey: auditQueryKey });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reconcile();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     const ch = supabase
       .channel(`payments-console-${sessionId}`)
       .on(
@@ -349,7 +363,23 @@ function PaymentsConsole() {
           table: "participant_payments",
           filter: `session_id=eq.${sessionId}`,
         },
-        () => qc.invalidateQueries({ queryKey }),
+        () => {
+          invalidateSoon(queryKey);
+          invalidateSoon(joinedParticipantsQueryKey);
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => {
+          invalidateSoon(queryKey);
+          invalidateSoon(joinedParticipantsQueryKey);
+        },
       )
       .on(
         "postgres_changes",
@@ -359,10 +389,14 @@ function PaymentsConsole() {
           table: "payment_audit_logs",
           filter: `session_id=eq.${sessionId}`,
         },
-        () => qc.invalidateQueries({ queryKey: auditQueryKey }),
+        () => invalidateSoon(auditQueryKey),
       );
-    safeSubscribe(ch);
+    safeSubscribe(ch, (status) => {
+      if (status === "SUBSCRIBED") reconcile();
+    });
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      invalidations.clear();
       safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -499,7 +533,7 @@ function PaymentsConsole() {
     <>
       <div className="min-h-screen bg-background pb-16">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-          <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
+          <BackButton fallbackTo={`/sessions/${sessionId}`} />
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
               Payments console

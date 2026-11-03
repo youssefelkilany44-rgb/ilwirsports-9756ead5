@@ -34,6 +34,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { createRealtimeInvalidator, startVisibleReconciliation } from "@/lib/realtime-invalidation";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   closePoll,
@@ -131,7 +132,6 @@ function HostDashboard() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["host-dashboard", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
-    refetchInterval: 30_000,
     retry: false,
     enabled: !hostAccessError,
   });
@@ -145,11 +145,18 @@ function HostDashboard() {
   // Realtime: refresh dashboard the moment a scan, payment, or audit lands.
   useEffect(() => {
     if (hostAccessError) return;
-    const invalidate = () => {
-      queryClient.invalidateQueries({
-        queryKey: ["host-dashboard", sessionId],
-      });
+    const invalidations = createRealtimeInvalidator(queryClient);
+    const invalidateSoon = invalidations.invalidate;
+    const invalidate = () => invalidateSoon(["host-dashboard", sessionId]);
+    const invalidateLineup = () => {
+      invalidate();
+      invalidateSoon(["session-lineup", sessionId]);
     };
+    const reconcile = () => {
+      void queryClient.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+    };
+    const stopVisibleReconciliation = startVisibleReconciliation(reconcile, 30_000);
     const channel = supabase
       .channel(`host-dash:${sessionId}`)
       .on(
@@ -185,6 +192,26 @@ function HostDashboard() {
       .on(
         "postgres_changes",
         {
+          event: "*",
+          schema: "public",
+          table: "session_lineup_spots",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidateLineup,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_lineup_settings",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidateLineup,
+      )
+      .on(
+        "postgres_changes",
+        {
           event: "INSERT",
           schema: "public",
           table: "attendance_audit_log",
@@ -192,8 +219,12 @@ function HostDashboard() {
         },
         invalidate,
       );
-    safeSubscribe(channel);
+    safeSubscribe(channel, (status) => {
+      if (status === "SUBSCRIBED") reconcile();
+    });
     return () => {
+      stopVisibleReconciliation();
+      invalidations.clear();
       safeRemoveChannel(channel);
     };
   }, [sessionId, hostAccessError, queryClient]);

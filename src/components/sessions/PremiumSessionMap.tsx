@@ -66,7 +66,7 @@ function weatherKind(code: number): WxKind {
   if (code === 3) return "cloudy";
   if (code === 45 || code === 48) return "fog";
   if (code >= 51 && code <= 67) return "rain";
-  if (code >= 71 && code <= 77) return "snow";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
   if (code >= 80 && code <= 82) return "rain";
   if (code >= 95) return "storm";
   return "clear";
@@ -166,6 +166,19 @@ type CurrentWx = {
   uv: number;
   sunrise: string | null;
   sunset: string | null;
+  observedAt: string;
+};
+
+const WX_CODES = new Set([
+  0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86,
+  95, 96, 97, 99,
+]);
+const finiteWeatherNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const weatherTimeIso = (value: unknown): string | null => {
+  if (!finiteWeatherNumber(value)) return null;
+  const date = new Date(value * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 };
 
 type RiskTone = "ideal" | "low" | "moderate" | "storm";
@@ -202,6 +215,8 @@ function analyzeWindow(
   if (!hourly || !hourly.time?.length) return null;
   const start = startAt ? new Date(startAt) : new Date();
   const end = endAt ? new Date(endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start)
+    return null;
 
   let firstIdx = -1;
   let lastIdx = -1;
@@ -212,10 +227,7 @@ function analyzeWindow(
     if (firstIdx === -1) firstIdx = i;
     lastIdx = i;
   }
-  if (firstIdx === -1) {
-    firstIdx = 0;
-    lastIdx = Math.min(2, hourly.time.length - 1);
-  }
+  if (firstIdx === -1) return null;
 
   let rainPct = 0;
   let earlyRain = 0;
@@ -435,6 +447,7 @@ export function PremiumSessionMap(props: Props) {
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
   const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [wxAttempt, setWxAttempt] = useState(0);
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [prayerTz, setPrayerTz] = useState<string | null>(null);
   const [prayerMethod, setPrayerMethod] = useState<PrayerMethod | null>(null);
@@ -557,43 +570,76 @@ export function PremiumSessionMap(props: Props) {
   useEffect(() => {
     const ctrl = new AbortController();
     setWxStatus("loading");
+    setCurrent(null);
+    setHourly(null);
     (async () => {
       try {
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
           `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,uv_index` +
           `&hourly=precipitation_probability,weather_code,wind_speed_10m,uv_index,apparent_temperature,relative_humidity_2m` +
-          `&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
+          `&daily=sunrise,sunset&forecast_days=2&timezone=auto&timeformat=unixtime`;
         const r = await fetch(url, { signal: ctrl.signal });
         if (!r.ok) throw new Error("forecast fetch failed");
         const j = await r.json();
+        if (ctrl.signal.aborted) return;
+        const c = j.current;
+        const observedAt = weatherTimeIso(c?.time);
+        if (
+          !observedAt ||
+          ![
+            c?.temperature_2m,
+            c?.apparent_temperature,
+            c?.relative_humidity_2m,
+            c?.weather_code,
+            c?.wind_speed_10m,
+            c?.uv_index,
+          ].every(finiteWeatherNumber) ||
+          !WX_CODES.has(c.weather_code)
+        ) {
+          throw new Error("incomplete current weather");
+        }
         setCurrent({
-          temp: Math.round(j.current?.temperature_2m ?? 0),
-          feels: Math.round(j.current?.apparent_temperature ?? j.current?.temperature_2m ?? 0),
-          humidity: Math.round(j.current?.relative_humidity_2m ?? 0),
-          code: Number(j.current?.weather_code ?? 0),
-          wind: Math.round(j.current?.wind_speed_10m ?? 0),
-          uv: Number(j.current?.uv_index ?? 0),
-          sunrise: j.daily?.sunrise?.[0] ?? null,
-          sunset: j.daily?.sunset?.[0] ?? null,
+          temp: Math.round(c.temperature_2m),
+          feels: Math.round(c.apparent_temperature),
+          humidity: Math.round(c.relative_humidity_2m),
+          code: c.weather_code,
+          wind: Math.round(c.wind_speed_10m),
+          uv: c.uv_index,
+          sunrise: weatherTimeIso(j.daily?.sunrise?.[0]),
+          sunset: weatherTimeIso(j.daily?.sunset?.[0]),
+          observedAt,
         });
-        setHourly({
-          time: j.hourly?.time ?? [],
-          precipitation_probability: j.hourly?.precipitation_probability ?? [],
-          weather_code: j.hourly?.weather_code ?? [],
-          wind_speed_10m: j.hourly?.wind_speed_10m ?? [],
-          uv_index: j.hourly?.uv_index ?? [],
-          apparent_temperature: j.hourly?.apparent_temperature ?? [],
-          relative_humidity_2m: j.hourly?.relative_humidity_2m ?? [],
-        });
+        const h = j.hourly;
+        const times = Array.isArray(h?.time) ? h.time.map(weatherTimeIso) : [];
+        const keys = [
+          "precipitation_probability",
+          "weather_code",
+          "wind_speed_10m",
+          "uv_index",
+          "apparent_temperature",
+          "relative_humidity_2m",
+        ] as const;
+        const complete =
+          times.length > 0 &&
+          times.every((time: string | null) => time !== null) &&
+          times.every((time: string, i: number) => i === 0 || times[i - 1] <= time) &&
+          keys.every(
+            (key) =>
+              Array.isArray(h[key]) &&
+              h[key].length === times.length &&
+              h[key].every(finiteWeatherNumber),
+          ) &&
+          h.weather_code.every((code: number) => WX_CODES.has(code));
+        setHourly(complete ? { ...h, time: times } : null);
         setWxStatus("ready");
       } catch (e: any) {
-        if (e?.name === "AbortError") return;
+        if (ctrl.signal.aborted || e?.name === "AbortError") return;
         setWxStatus("error");
       }
     })();
     return () => ctrl.abort();
-  }, [lat, lng]);
+  }, [lat, lng, wxAttempt]);
 
   // Prayer times — Batch 1D+ FINAL: single canonical service. The composed
   // authority plan (JAKIM → MUIS → Diyanet mirror → AlAdhan calculated) lives
@@ -643,6 +689,8 @@ export function PremiumSessionMap(props: Props) {
   // User toggle for the mosque layer (venue marker is always visible)
   const [showMosques, setShowMosques] = useState(true);
   const [mosquesLoading, setMosquesLoading] = useState(false);
+  const [mosquesError, setMosquesError] = useState(false);
+  const [mosquesAttempt, setMosquesAttempt] = useState(0);
   const [mosquesStatus, setMosquesStatus] = useState<string>("");
 
   // Nearby mosques — via cached/rate-limited server fn (Overpass source).
@@ -654,11 +702,15 @@ export function PremiumSessionMap(props: Props) {
       setMosques([]);
       setMosque(null);
       setMosquesLoading(false);
+      setMosquesError(false);
       setMosquesStatus("");
       return;
     }
     let cancelled = false;
     setMosquesLoading(true);
+    setMosquesError(false);
+    setMosques([]);
+    setMosque(null);
     setMosquesStatus("Loading nearby mosques…");
     (async () => {
       try {
@@ -666,6 +718,9 @@ export function PremiumSessionMap(props: Props) {
           data: { lat, lng, radius_m: 3000, limit: 12 },
         });
         if (cancelled) return;
+        if (!res || !Array.isArray(res.mosques) || res.reason === "unavailable") {
+          throw new Error("Mosque directory unavailable");
+        }
         const mapped = (res?.mosques ?? []).map((m) => ({
           name: m.name,
           lat: m.lat,
@@ -679,12 +734,13 @@ export function PremiumSessionMap(props: Props) {
         setMosquesStatus(
           mapped.length
             ? `${mapped.length} nearby mosque${mapped.length === 1 ? "" : "s"} loaded.`
-            : "No nearby mosque markers found.",
+            : "No mosque markers available yet.",
         );
       } catch {
         if (!cancelled) {
           setMosques([]);
           setMosque(null);
+          setMosquesError(true);
           setMosquesStatus("Could not load nearby mosques.");
         }
       } finally {
@@ -694,7 +750,7 @@ export function PremiumSessionMap(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lat, lng, hasVenueCoords]);
+  }, [lat, lng, hasVenueCoords, mosquesAttempt]);
 
   // Render mosque markers as a distinct layer on the map
   useEffect(() => {
@@ -771,67 +827,61 @@ export function PremiumSessionMap(props: Props) {
     };
   }, [mosques, showMosques, hasVenueCoords]);
 
-  // Device orientation (smoothed) for Qibla compass
+  // Sensor use starts only after the Qibla compass action. A pending browser
+  // permission response must not attach a listener after this map unmounts.
+  const compassMounted = useRef(false);
+  const compassEnabling = useRef(false);
+  const compassCleanup = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    let smoothed: number | null = null;
-    const handler = (ev: DeviceOrientationEvent) => {
-      // iOS uses webkitCompassHeading (true heading), others use alpha
-      const anyEv = ev as any;
-      let h: number | null = null;
-      if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
-      else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
-      if (h == null || Number.isNaN(h)) return;
-      h = ((h % 360) + 360) % 360;
-      // exponential smoothing
-      if (smoothed == null) smoothed = h;
-      else {
-        let delta = h - smoothed;
-        if (delta > 180) delta -= 360;
-        if (delta < -180) delta += 360;
-        smoothed = (smoothed + delta * 0.18 + 360) % 360;
-      }
-      setHeading(smoothed);
-      setOrientReady(true);
-    };
-    // iOS gating: only attach if permission granted (or not required)
-    const anyDOE =
-      typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null;
-    if (anyDOE && typeof anyDOE.requestPermission === "function") {
-      // We can't auto-prompt without a user gesture. Listener is attached on tap (see button).
-      return;
-    }
-    window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
-    window.addEventListener("deviceorientation", handler as any, true);
+    compassMounted.current = true;
     return () => {
-      window.removeEventListener("deviceorientationabsolute" as any, handler as any, true);
-      window.removeEventListener("deviceorientation", handler as any, true);
+      compassMounted.current = false;
+      compassCleanup.current?.();
+      compassCleanup.current = null;
     };
   }, []);
 
   const enableCompass = async () => {
+    if (compassEnabling.current) return;
+    compassEnabling.current = true;
     try {
-      const anyDOE =
-        typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null;
-      if (!anyDOE || typeof window === "undefined") {
+      const orientation =
+        typeof window === "undefined"
+          ? undefined
+          : (
+              window as unknown as {
+                DeviceOrientationEvent?: typeof DeviceOrientationEvent & {
+                  requestPermission?: () => Promise<"granted" | "denied">;
+                };
+              }
+            ).DeviceOrientationEvent;
+      if (!orientation) {
         setCompassStatus("unsupported");
         return;
       }
-      if (typeof anyDOE.requestPermission === "function") {
-        const res = await anyDOE.requestPermission();
+      if (typeof orientation.requestPermission === "function") {
+        const res = await orientation.requestPermission();
+        if (!compassMounted.current) return;
         if (res !== "granted") {
           setCompassStatus("denied");
           return;
         }
       }
+      compassCleanup.current?.();
       let receivedAny = false;
       const handler = (ev: DeviceOrientationEvent) => {
-        const anyEv = ev as any;
+        const compassEvent = ev as DeviceOrientationEvent & { webkitCompassHeading?: number };
         let h: number | null = null;
-        if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
-        else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
-        if (h == null || Number.isNaN(h)) return;
+        if (typeof compassEvent.webkitCompassHeading === "number")
+          h = compassEvent.webkitCompassHeading;
+        else if (
+          (ev.absolute || ev.type === "deviceorientationabsolute") &&
+          typeof ev.alpha === "number"
+        )
+          h = 360 - ev.alpha;
+        if (h == null || !Number.isFinite(h)) return;
         receivedAny = true;
+        window.clearTimeout(timeout);
         h = ((h % 360) + 360) % 360;
         setHeading((prev) => {
           if (prev == null) return h!;
@@ -843,15 +893,26 @@ export function PremiumSessionMap(props: Props) {
         setOrientReady(true);
         setCompassStatus("idle");
       };
-      window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
-      window.addEventListener("deviceorientation", handler as any, true);
+      window.addEventListener("deviceorientationabsolute", handler as EventListener, true);
+      window.addEventListener("deviceorientation", handler, true);
+      compassCleanup.current = () => {
+        window.clearTimeout(timeout);
+        window.removeEventListener("deviceorientationabsolute", handler as EventListener, true);
+        window.removeEventListener("deviceorientation", handler, true);
+      };
       // If we never receive an orientation event, mark unavailable so the
       // Approximate rationale explains why the arrow isn't live.
-      window.setTimeout(() => {
-        if (!receivedAny) setCompassStatus("unavailable");
+      const timeout = window.setTimeout(() => {
+        if (!receivedAny) {
+          compassCleanup.current?.();
+          compassCleanup.current = null;
+          setCompassStatus("unavailable");
+        }
       }, 2500);
     } catch {
-      setCompassStatus("denied");
+      if (compassMounted.current) setCompassStatus("denied");
+    } finally {
+      compassEnabling.current = false;
     }
   };
 
@@ -908,7 +969,7 @@ export function PremiumSessionMap(props: Props) {
   );
   // Gating: weather intelligence shows for ALL sports (outdoor and indoor)
   // as long as we're inside the relevant session forecast window.
-  const showOutdoorIntel = risk != null;
+  const showOutdoorIntel = risk != null && inWindow;
 
   // Animation class tied to the computed risk tone (NOT the raw wx kind):
   // storm → flash, moderate → rain fall, low/ideal → drift/spin.
@@ -1112,7 +1173,7 @@ export function PremiumSessionMap(props: Props) {
         <div className="psm-ambient" aria-hidden />
 
         {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
-        <div className="pointer-events-none absolute left-3 top-3 z-[500] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-3 top-3 z-[800] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
           {tileProvider === "mapbox" && <span>© Mapbox · </span>}
           <a
             href="https://www.openstreetmap.org/copyright"
@@ -1132,7 +1193,7 @@ export function PremiumSessionMap(props: Props) {
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute left-3 bottom-3 z-[500] inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-mist backdrop-blur-md"
+            className="pointer-events-none absolute left-3 bottom-3 z-[800] inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-mist backdrop-blur-md"
           >
             <span
               aria-hidden
@@ -1170,7 +1231,7 @@ export function PremiumSessionMap(props: Props) {
                 : `Show ${mosques.length} nearby mosque markers`
             }
             title={showMosques ? "Hide mosque markers" : "Show mosque markers"}
-            className={`absolute left-3 bottom-3 z-[500] pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+            className={`absolute left-3 bottom-3 z-[800] pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
               showMosques
                 ? "border-gold/40 bg-gold/15 text-gold"
                 : "border-white/15 bg-black/50 text-mist"
@@ -1182,7 +1243,7 @@ export function PremiumSessionMap(props: Props) {
         )}
 
         {/* Top-right chips */}
-        <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
+        <div className="pointer-events-none absolute right-3 top-12 z-[800] flex max-w-[calc(100%_-_1.5rem)] flex-col items-end gap-2">
           {current && wxKind && (
             <div
               className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}
@@ -1192,6 +1253,13 @@ export function PremiumSessionMap(props: Props) {
               </span>
               <span>{current.temp}°</span>
               <span className="opacity-70">· {wxLabel}</span>
+              <span className="opacity-70" data-weather-observed-at={current.observedAt}>
+                · as of{" "}
+                {new Date(current.observedAt).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </span>
             </div>
           )}
           {current && (
@@ -1289,7 +1357,7 @@ export function PremiumSessionMap(props: Props) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Open directions to ${venueName ?? title} in Google Maps (opens in new tab)`}
-                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
                 >
                   <Navigation className="h-3 w-3" />
                   Navigate
@@ -1340,11 +1408,19 @@ export function PremiumSessionMap(props: Props) {
             <div className="text-[12px] font-semibold text-pearl/90">
               Weather forecast unavailable
             </div>
-            <div className="text-[10.5px] text-mist">
-              We'll retry automatically — check again shortly.
-            </div>
+            <button
+              type="button"
+              onClick={() => setWxAttempt((attempt) => attempt + 1)}
+              aria-label="Retry weather"
+              className="min-h-11 text-[10.5px] text-mist underline"
+            >
+              Retry
+            </button>
           </div>
         </div>
+      )}
+      {!risk && wxStatus === "ready" && inWindow && (
+        <p className="mt-3 text-xs text-mist">Forecast unavailable for this session time.</p>
       )}
       {showOutdoorIntel && risk && (
         <div
@@ -1456,7 +1532,7 @@ export function PremiumSessionMap(props: Props) {
               type="button"
               onClick={sendAlert}
               disabled={alerting}
-              className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.98] disabled:opacity-60 ${t.chip}`}
+              className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.98] disabled:opacity-60 ${t.chip}`}
             >
               <BellRing className="h-3.5 w-3.5" />
               {alerting ? "Sending…" : "Warn players about weather"}
@@ -1495,7 +1571,19 @@ export function PremiumSessionMap(props: Props) {
         )}
         {!sessionEnded && !mosque && (
           <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist">
-            No nearby mosque markers found yet.
+            {mosquesLoading ? (
+              "Loading nearby mosques…"
+            ) : mosquesError ? (
+              <>
+                <p>Mosque directory is unavailable. Try again in a few minutes.</p>
+                <button type="button" onClick={() => setMosquesAttempt((n) => n + 1)}
+                  aria-label="Retry mosque lookup" className="min-h-11 underline">
+                  Retry
+                </button>
+              </>
+            ) : (
+              "No mosque markers available yet."
+            )}
           </div>
         )}
 
@@ -1531,7 +1619,7 @@ export function PremiumSessionMap(props: Props) {
                 onClick={enableCompass}
                 aria-label="Enable device compass for live Qibla direction"
                 title="Uses your phone's compass on this page only. Location and orientation stay on your device."
-                className="min-h-8 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                className="min-h-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 Enable compass
               </button>
@@ -1626,7 +1714,7 @@ export function PremiumSessionMap(props: Props) {
                     disabled={qiblaGpsStatus === "requesting"}
                     aria-label="Use my current location for Qibla direction — opens a permission confirmation"
                     aria-haspopup="dialog"
-                    className="min-h-7 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
+                    className="min-h-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
                   >
                     {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
                   </button>
@@ -1640,7 +1728,7 @@ export function PremiumSessionMap(props: Props) {
                       setQiblaGpsStatus("idle");
                     }}
                     aria-label="Use session venue coordinates for Qibla instead"
-                    className="min-h-7 rounded-full border border-mist/30 bg-transparent px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                    className="min-h-11 rounded-full border border-mist/30 bg-transparent px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                   >
                     Use venue
                   </button>
@@ -1733,16 +1821,20 @@ export function PremiumSessionMap(props: Props) {
                   aria-label={
                     mosquesLoading
                       ? "Scroll to the session map while nearby mosques load"
-                      : mosques.length > 0
+                      : mosquesError
+                        ? "Scroll to the session map — mosque directory unavailable"
+                        : mosques.length > 0
                         ? `Scroll to the session map to see ${mosques.length} nearby mosque markers`
-                        : "Scroll to the session map — no nearby mosque markers found yet"
+                        : "Scroll to the session map — no mosque markers available yet"
                   }
                   className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-gold underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
                 >
                   <MoonStar className="h-3 w-3" aria-hidden />
                   {mosquesLoading
                     ? "Loading nearby mosques — see on map"
-                    : mosques.length > 0
+                    : mosquesError
+                      ? "Mosque directory unavailable — open map"
+                      : mosques.length > 0
                       ? `See ${mosques.length} nearby mosque${mosques.length === 1 ? "" : "s"} on the map`
                       : "No nearby mosque markers yet — open the map"}
                 </a>
@@ -1782,7 +1874,7 @@ export function PremiumSessionMap(props: Props) {
               <button
                 type="button"
                 onClick={() => setQiblaConfirmOpen(false)}
-                className="min-h-9 rounded-full border border-mist/30 bg-transparent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist"
+                className="min-h-11 rounded-full border border-mist/30 bg-transparent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist"
               >
                 Not now
               </button>
@@ -1792,7 +1884,7 @@ export function PremiumSessionMap(props: Props) {
                   setQiblaConfirmOpen(false);
                   requestQiblaGps();
                 }}
-                className="min-h-9 rounded-full border border-emerald-core/40 bg-emerald-core/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                className="min-h-11 rounded-full border border-emerald-core/40 bg-emerald-core/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
               >
                 Allow location
               </button>

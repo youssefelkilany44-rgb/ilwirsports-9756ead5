@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { goBackOr } from "@/lib/safe-back";
 import { DropPinPanel, type DropPinConfirmed } from "@/components/sessions/DropPinPanel";
 
 /**
@@ -16,7 +15,6 @@ export const Route = createFileRoute("/sessions/new/pin")({
 });
 
 type Handoff = {
-  path: string;
   sportId: string | null;
   sportSlug: string | null;
   name: string;
@@ -41,11 +39,7 @@ function DropPinRoute() {
   }, []);
 
   function goBack() {
-    if (handoff?.path) {
-      router.navigate({ to: handoff.path as any });
-    } else {
-      goBackOr(() => router.navigate({ to: "/sessions/new" as any }));
-    }
+    router.navigate({ to: "/sessions/new" });
   }
 
   function handleConfirm(venue: DropPinConfirmed) {

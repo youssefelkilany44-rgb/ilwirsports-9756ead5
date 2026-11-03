@@ -186,15 +186,16 @@ export function isValidIanaTimezone(tz: string | null | undefined): tz is string
 // resolveJakimZone maps a coordinate → zone in two steps, mirroring how the
 // mainstream Malaysian prayer apps (waktusolat.my, the official e-Solat map)
 // resolve GPS: first find which STATE the point is in (point-in-polygon over
-// gazetted state boundaries — see prayer-jakim-states.data.ts), then pick the
-// nearest zone centroid WITHIN that state. That state guard is what stops a
-// naive nearest-centroid from leaking across a state border (e.g. an inland
-// Pahang point being handed a Terengganu zone). If the state can't be resolved
-// (offshore rounding, a tiny federal-territory island simplified away), we
-// fall back to a global nearest-centroid so a Malaysian venue never silently
-// loses its official zone. Outside Malaysia (or inside the Singapore geofence)
-// we return null and the caller uses a calculated reference — we never guess a
-// JAKIM zone for a non-Malaysian coordinate.
+// simplified state boundaries — see prayer-jakim-states.data.ts), then pick
+// the nearest zone centroid WITHIN that state. This is an approximate zone
+// assignment: the state guard narrows the candidate list but does not locate a
+// venue inside a gazetted zone boundary or establish minute-level accuracy.
+// If the state can't be resolved (offshore rounding, a tiny federal-territory
+// island simplified away), we fall back to a global nearest-centroid so a
+// Malaysian venue never silently loses its official source attempt. Outside
+// Malaysia (or inside the Singapore geofence) we return null and the caller
+// uses a calculated reference — we never assign a JAKIM zone to a
+// non-Malaysian coordinate.
 
 export type JakimZone = { code: string; name: string };
 
@@ -456,11 +457,12 @@ function candidateZonesFor(state: string | null): ZoneEntry[] {
  * Returns the JAKIM zone for a coordinate, or null when the coordinate is
  * outside Malaysia's national bbox (or inside the Singapore exclusion).
  *
- * Precision comes from the state guard: we resolve the state by polygon, then
- * take the nearest gazetted-zone centroid within that state — so an inland
- * Pahang venue can never be handed a Terengganu zone. When the state can't be
- * resolved we fall back to a global nearest-centroid, so a Malaysian venue
- * always maps to a real gazetted zone (no silent nulls inside Malaysia).
+ * This is an approximate zone assignment: state classification narrows the
+ * candidates, then the nearest gazetted-zone centroid is selected. A state
+ * guard prevents cross-state nearest-centroid matches, but does not prove the
+ * point lies inside the selected gazetted zone or guarantee timing accuracy.
+ * If the state can't be resolved, a nearby global centroid may be selected;
+ * points beyond the fallback distance gate still return null.
  */
 export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   if (!isInMalaysia(lat, lng)) return null;

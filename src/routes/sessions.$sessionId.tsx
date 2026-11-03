@@ -160,6 +160,7 @@ import { PickSpotSheet, type PickSpot, type PickSpotDone } from "@/components/li
 import { lineupSportSupported } from "@/components/lineup/TeamsLineupStep";
 import { YoureInSheet } from "@/components/lineup/YoureInSheet";
 import { tickFor, type TickPayment } from "@/lib/lineup/payment-tick";
+import { lineupSlotLabel } from "@/lib/lineup/formations";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -359,6 +360,7 @@ function SessionDetailPageInner() {
   const [pickOpen, setPickOpen] = useState(false);
   const [pickMode, setPickMode] = useState<"join" | "claim">("join");
   const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
+  const [pendingJoinPick, setPendingJoinPick] = useState<PickSpot | null>(null);
   const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
   const lastJoinOkRef = useRef(false);
   const lastJoinStatusRef = useRef<"joined" | "waitlist" | null>(null);
@@ -813,9 +815,9 @@ function SessionDetailPageInner() {
     lastPaymentStatusRef.current = next;
   }, [myPayment?.status]);
 
-  // 023 FR-013 paid path: "You're in" opens once the viewer holds a spot, has uploaded a receipt and the
-  // AI check has run (tick "Pending host approval" or "Paid"). It opens once per session and user: the ref
-  // covers this mount, sessionStorage covers refreshes. Storage failures fall back to the ref.
+  // A joined player may share after submitting a receipt or selecting venue payment,
+  // even if OCR failed. The tick must still show the actual unpaid/review state.
+  // Open once per session and user; storage failures fall back to the ref.
   const paidYoureInShownRef = useRef(false);
   const paidSpot = me?.id ? (memberLineup?.spots.find((spot) => spot.userId === me.id) ?? null) : null;
   const paidSpotTeam = paidSpot?.teamIndex ?? null;
@@ -829,7 +831,10 @@ function SessionDetailPageInner() {
     (s?.fee_cents ?? 0) > 0 &&
     paidSpotTeam !== null &&
     paidSpotSlot !== null &&
-    (paidTick?.label === "Pending host approval" || paidTick?.label === "Paid");
+    (paidTick?.label === "Pending host approval" ||
+      paidTick?.label === "Paid" ||
+      paidTick?.label === "Payment check needed" ||
+      (myPayment?.method === "venue" && myPayment?.status === "pending"));
   useEffect(() => {
     if (!paidYoureInReady || paidSpotTeam === null || paidSpotSlot === null) return;
     if (!me?.id || !sessionId) return;
@@ -1235,23 +1240,71 @@ function SessionDetailPageInner() {
 
   async function doLeave() {
     setActing(true);
-    const prev = qc.getQueryData<any>(["session", sessionId]);
+    const prev = qc.getQueryData<any>(sessionQueryKey);
     if (prev && me?.id) {
-      qc.setQueryData(["session", sessionId], {
+      qc.setQueryData(sessionQueryKey, {
         ...prev,
         participants: (prev.participants ?? []).filter((p: any) => p.user_id !== me.id),
       });
     }
     try {
-      await leave({ data: { id: sessionId } });
+      const result = (await leave({ data: { id: sessionId } })) as {
+        ok?: boolean;
+        notFound?: boolean;
+        kicked?: boolean;
+        attended?: boolean;
+        error?: string;
+      };
+      if (result?.kicked || result?.error === "KICKED") {
+        if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+        toast.error("You were removed from this session", {
+          description: "Your moderation status is unchanged.",
+        });
+        return;
+      }
+      if (result?.attended || result?.error === "ATTENDED") {
+        if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+        toast.error("Attendance is already recorded", {
+          description: "Your seat and attendance remain. Use RSVP out if you only need to update your RSVP status.",
+        });
+        return;
+      }
+      if (result?.ok !== true || result?.notFound === true) {
+        if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+        toast.error("Could not confirm whether you left", {
+          description: "Check the session status before retrying.",
+        });
+        return;
+      }
       toast.success("Left the session");
       setJustLeft(true);
-      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
     } catch (e: any) {
       console.error("[session-detail] leave failed", e);
-      if (prev) qc.setQueryData(["session", sessionId], prev);
-      const f = friendlyError(e, "leave this session");
-      toast.error(f.title, { description: f.description });
+      if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
+      void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+      const errorMessage = String(e?.message ?? e);
+      if (errorMessage.includes("[attendance_preserved]")) {
+        toast.error("Attendance is already recorded", {
+          description: "Your seat and attendance remain. Use RSVP out if you only need to update your RSVP status.",
+        });
+      } else if (errorMessage.includes("KICKED")) {
+        toast.error("You were removed from this session", {
+          description: "Your moderation status is unchanged.",
+        });
+      } else {
+        toast.error("Could not confirm whether you left", {
+          description: "Your session status could not be verified. Check it before retrying.",
+        });
+      }
     } finally {
       setActing(false);
     }
@@ -1336,6 +1389,32 @@ function SessionDetailPageInner() {
     (s as any).access !== "private" &&
     !(s as any).joins_locked &&
     (capacity === null || joinedCount === null || joinedCount < capacity);
+
+  function handleLineupPick(teamIndex: number, slot: string) {
+    const selected = { teamIndex, slot };
+    if (lineupEnabled && lineupJoinEligible) {
+      setPendingJoinPick(selected);
+      setShowDua(true);
+      return;
+    }
+    if (isJoinedPlayer) openPicker("claim", selected);
+  }
+
+  function openJoinIntent() {
+    setPendingJoinPick(null);
+    setShowDua(true);
+  }
+
+  async function confirmJoinIntent() {
+    const initial = pendingJoinPick;
+    setPendingJoinPick(null);
+    setShowDua(false);
+    if (lineupEnabled && lineupJoinEligible) {
+      openPicker("join", initial);
+      return;
+    }
+    await doJoin();
+  }
 
   // The review RPC/window requires a persisted end_at; never infer a synthetic review date.
   const reviewEndAt = s.end_at ?? null;
@@ -1840,9 +1919,7 @@ function SessionDetailPageInner() {
             // the block behind it pickable would put two identical buttons on screen.
             canPick={isJoinedPlayer && !!memberLineup && !memberLineup.mySpot && !pickOpen}
             canJoinAndPick={lineupJoinEligible && !pickOpen}
-            onPick={(teamIndex, slot) =>
-              openPicker(lineupJoinEligible ? "join" : "claim", { teamIndex, slot })
-            }
+            onPick={handleLineupPick}
             onPickYourSpot={() => openPicker("claim")}
           />
         ) : (
@@ -1928,7 +2005,9 @@ function SessionDetailPageInner() {
 
       {s.start_at && !isPastSession && !isHost && (
         <section className="mt-4 px-5">
-          <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
+          <PlayerPrayerCard key={`${sessionId}:${authUser?.id ?? "guest"}:${s.lat ?? "none"}:${s.lng ?? "none"}:${s.start_at}`}
+            sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null}
+            viewerId={authUser?.id ?? null} startAt={s.start_at ?? null} />
         </section>
       )}
       </SessionSectionBoundary>
@@ -2231,15 +2310,11 @@ function SessionDetailPageInner() {
 
       <DuaBeforeLeavingModal
         open={showDua}
-        onClose={() => setShowDua(false)}
-        onConfirm={
-            lineupEnabled && authUser?.id && !sessionIsFull
-            ? () => {
-                setShowDua(false);
-                openPicker("join");
-              }
-            : doJoin
-        }
+        onClose={() => {
+          setPendingJoinPick(null);
+          setShowDua(false);
+        }}
+        onConfirm={confirmJoinIntent}
         loading={acting}
         mode="join"
       />
@@ -2267,7 +2342,7 @@ function SessionDetailPageInner() {
       {youreIn && youreInTick && lineupText !== null && memberLineup && s && (
         <YoureInSheet
           sessionTitle={String(s.title ?? "Session")}
-          spotLabel={`${memberLineup.teams.find((team) => team.index === youreIn.teamIndex)?.name ?? t("sessions.lineup.teamFallback", { n: youreIn.teamIndex + 1 })} · ${youreIn.slot}`}
+          spotLabel={`${memberLineup.teams.find((team) => team.index === youreIn.teamIndex)?.name ?? t("sessions.lineup.teamFallback", { n: youreIn.teamIndex + 1 })} · ${youreIn.slot === "SUB" ? t("sessions.lineup.sub") : lineupSlotLabel(memberLineup.sport, memberLineup.format, memberLineup.formation, youreIn.slot)}`}
           tick={youreInTick}
           shareText={lineupText}
           groupUrl={privateLinksQuery.data ?? null}
@@ -2318,7 +2393,7 @@ function SessionDetailPageInner() {
         onLeave={doLeave}
         onRequestAccess={doRequestAccess}
         onCancelRequest={doCancelRequest}
-        onJoinIntent={() => setShowDua(true)}
+        onJoinIntent={openJoinIntent}
       />
     </div>
   );

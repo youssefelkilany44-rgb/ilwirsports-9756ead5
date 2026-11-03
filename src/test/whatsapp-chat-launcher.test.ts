@@ -147,10 +147,30 @@ describe("openWhatsAppChat — launch order follows pickWhatsAppLaunchStrategy",
 });
 
 describe("openWhatsAppChat — the watchdog and the inquiry fallback", () => {
-  it("DENIAL: launch accepted but the tab stays visible -> fallback with the store number", () => {
+  it("shows the inquiry for manual copying when the clipboard rejects", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    openWhatsAppChat(target(), { platform: "desktop", schemeDenialTimeoutMs: 1000 });
+    vi.advanceTimersByTime(1200);
+    await Promise.resolve();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toast.message).toHaveBeenCalledWith(
+      "Couldn't copy automatically",
+      expect.objectContaining({
+        description: expect.stringContaining(target().message),
+        action: expect.objectContaining({ label: "Retry WhatsApp" }),
+      }),
+    );
+    expect(JSON.stringify(trackMock.mock.calls)).not.toContain(ORDER_ID);
+  });
+
+  it("DENIAL: launch accepted but the tab stays visible -> fallback with the store number", async () => {
     openWhatsAppChat(target(), { platform: "desktop", schemeDenialTimeoutMs: 1000 });
     expect(toastSuccess).not.toHaveBeenCalled(); // nothing before the window closes
     vi.advanceTimersByTime(1200);
+    await Promise.resolve();
 
     expect(toastSuccess).toHaveBeenCalledTimes(1);
     const [title, opts] = toastSuccess.mock.calls[0] as [string, any];
@@ -167,9 +187,10 @@ describe("openWhatsAppChat — the watchdog and the inquiry fallback", () => {
     expect(clipboardWrites[0]).toContain("#A099BD6D");
   });
 
-  it("DENIAL: retry navigates the top frame to the PHONE-bearing URL", () => {
+  it("DENIAL: retry navigates the top frame to the PHONE-bearing URL", async () => {
     openWhatsAppChat(target(), { platform: "desktop", schemeDenialTimeoutMs: 1000 });
     vi.advanceTimersByTime(1200);
+    await Promise.resolve();
     const [, opts] = toastSuccess.mock.calls[0] as [string, any];
     const fakeTop = { location: { href: "" } };
     topRef = fakeTop;
@@ -178,10 +199,11 @@ describe("openWhatsAppChat — the watchdog and the inquiry fallback", () => {
     expect(fakeTop.location.href).toContain("phone=60179242617");
   });
 
-  it("WEBVIEW denial says the in-app browser is the blocker, and still shows the number", () => {
+  it("WEBVIEW denial says the in-app browser is the blocker, and still shows the number", async () => {
     ua = IG;
     openWhatsAppChat(target(), { platform: "ios", schemeDenialTimeoutMs: 800 });
     vi.advanceTimersByTime(1000);
+    await Promise.resolve();
     const [, opts] = toastSuccess.mock.calls[0] as [string, any];
     expect(opts.description).toMatch(/in-app browser/i);
     expect(opts.description).toContain(STORE_NUMBER);
@@ -214,7 +236,7 @@ describe("openWhatsAppChat — the watchdog and the inquiry fallback", () => {
     expect(clipboardWrites).toEqual([]);
   });
 
-  it("BLOCKED: every method refused -> fallback shown IMMEDIATELY, no timer needed", () => {
+  it("BLOCKED: every method refused -> fallback appears after copying, no watchdog timer needed", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
     (document.createElement as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (tag: string) => {
@@ -234,12 +256,17 @@ describe("openWhatsAppChat — the watchdog and the inquiry fallback", () => {
     } as unknown as { location: { href: string } };
 
     const res = openWhatsAppChat(target(), { platform: "desktop" });
+    await Promise.resolve();
 
     expect(res).toEqual({ ok: false, method: "blocked" });
     expect(toastSuccess).toHaveBeenCalledTimes(1); // no advanceTimersByTime
     const [, opts] = toastSuccess.mock.calls[0] as [string, any];
     expect(opts.description).toContain(STORE_NUMBER);
     expect(clipboardWrites).toEqual([target().message]);
+    const telemetry = JSON.stringify(trackMock.mock.calls);
+    expect(telemetry).not.toContain(target().url);
+    expect(telemetry).not.toContain(ORDER_ID);
+    expect(telemetry).not.toContain("60179242617");
   });
 
   it("emits its OWN telemetry stream and never pollutes the share analytics", () => {

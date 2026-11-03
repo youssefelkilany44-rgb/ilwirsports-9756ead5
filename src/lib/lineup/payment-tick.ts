@@ -57,6 +57,8 @@ export type TickInput = {
   sessionIsFree: boolean;
   /** `session_participants.status`, e.g. joined, attended, waitlist, left, cancelled. */
   participantStatus: string | null;
+  /** True only when the server matched this participant to `sessions.host_id`. */
+  isHost?: boolean;
   /** The participant's `participant_payments` row, or null when none exists. */
   payment: TickPayment | null;
 };
@@ -88,6 +90,7 @@ function checkPassed(payment: TickPayment): boolean {
 export function tickFor(input: TickInput): TickResult {
   if (!IN_A_SPOT.has(input.participantStatus ?? "")) return null;
 
+  if (input.isHost) return { symbol: "✅", label: "Host" };
   if (input.sessionIsFree) return { symbol: "✅", label: "Confirmed" };
 
   const payment = input.payment;

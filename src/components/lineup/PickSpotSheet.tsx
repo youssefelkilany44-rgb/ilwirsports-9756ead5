@@ -21,6 +21,7 @@ import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
 import { useI18n } from "@/lib/i18n";
+import { lineupSlotLabel } from "@/lib/lineup/formations";
 
 export type PickSpot = { teamIndex: number; slot: string };
 
@@ -198,8 +199,11 @@ export function PickSpotSheet({
     setError(outcome.message ?? t("sessions.lineup.spot.generic"));
   }
 
-  const selectedLabel = pick
-    ? t("sessions.lineup.spot.selected", { team: teamName(pick.teamIndex), slot: pick.slot })
+  const pickedSlotLabel = pick
+    ? lineupSlotLabel(view.sport, view.format, view.formation, pick.slot)
+    : null;
+  const selectedLabel = pick && pickedSlotLabel
+    ? t("sessions.lineup.spot.selected", { team: teamName(pick.teamIndex), slot: pickedSlotLabel })
     : t("sessions.lineup.spot.pickFirst");
 
   async function continueToJoin() {
@@ -281,7 +285,9 @@ export function PickSpotSheet({
 
             <div aria-live="polite" className="space-y-1">
               <p className="font-display text-base text-pearl">
-                {pick ? t("sessions.lineup.spot.takeQuestion", { slot: pick.slot }) : selectedLabel}
+                {pick && pickedSlotLabel
+                  ? t("sessions.lineup.spot.takeQuestion", { slot: pickedSlotLabel })
+                  : selectedLabel}
               </p>
               {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
             </div>

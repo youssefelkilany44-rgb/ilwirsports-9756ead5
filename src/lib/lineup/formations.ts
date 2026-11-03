@@ -177,9 +177,9 @@ export const FORMATIONS: Record<string, Record<string, readonly Formation[]>> = 
         name: "2-1",
         slots: [
           slot("GK", "Goalkeeper", "GK", 50, 92),
-          slot("ALA", "Ala", "DEF", 28, 58),
-          slot("ALA2", "Ala 2", "DEF", 72, 58),
-          slot("PIVO", "Pivô", "FWD", 50, 24),
+          slot("ALA", "Left Wing", "DEF", 28, 58),
+          slot("ALA2", "Right Wing", "DEF", 72, 58),
+          slot("PIVO", "Pivot", "FWD", 50, 24),
         ],
       },
     ],
@@ -190,10 +190,10 @@ export const FORMATIONS: Record<string, Record<string, readonly Formation[]>> = 
         name: "1-2-1",
         slots: [
           slot("GK", "Goalkeeper", "GK", 50, 92),
-          slot("FIXO", "Fixo", "DEF", 50, 70),
-          slot("ALA", "Ala", "MID", 26, 48),
-          slot("ALA2", "Ala 2", "MID", 74, 48),
-          slot("PIVO", "Pivô", "FWD", 50, 22),
+          slot("FIXO", "Defender", "DEF", 50, 70),
+          slot("ALA", "Left Wing", "MID", 26, 48),
+          slot("ALA2", "Right Wing", "MID", 74, 48),
+          slot("PIVO", "Pivot", "FWD", 50, 22),
         ],
       },
     ],
@@ -204,11 +204,11 @@ export const FORMATIONS: Record<string, Record<string, readonly Formation[]>> = 
         name: "2-2-1",
         slots: [
           slot("GK", "Goalkeeper", "GK", 50, 92),
-          slot("FIXO", "Fixo", "DEF", 34, 72),
-          slot("FIXO2", "Fixo 2", "DEF", 66, 72),
-          slot("ALA", "Ala", "MID", 26, 48),
-          slot("ALA2", "Ala 2", "MID", 74, 48),
-          slot("PIVO", "Pivô", "FWD", 50, 22),
+          slot("FIXO", "Defender", "DEF", 34, 72),
+          slot("FIXO2", "Defender 2", "DEF", 66, 72),
+          slot("ALA", "Left Wing", "MID", 26, 48),
+          slot("ALA2", "Right Wing", "MID", 74, 48),
+          slot("PIVO", "Pivot", "FWD", 50, 22),
         ],
       },
     ],
@@ -233,6 +233,17 @@ export function defaultFormation(
   format: string | null | undefined,
 ): Formation | null {
   return formationsFor(sport, format)[0] ?? null;
+}
+
+/** Friendly formation label for a stable slot key; unknown keys stay recognizable. */
+export function lineupSlotLabel(
+  sport: string | null | undefined,
+  format: string | null | undefined,
+  formationName: string | null | undefined,
+  slotKey: string,
+): string {
+  const formation = formationsFor(sport, format).find((item) => item.name === formationName);
+  return formation?.slots.find((item) => item.key === slotKey)?.label ?? slotKey;
 }
 
 /**

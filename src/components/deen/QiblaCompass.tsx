@@ -24,7 +24,7 @@ function readHeading(e: DeviceOrientationEvent): number | null {
   }
   if (e.absolute && typeof e.alpha === "number" && isFinite(e.alpha)) {
     // Standard absolute orientation: alpha is counter-clockwise, convert to CW heading.
-    return ((360 - e.alpha) % 360 + 360) % 360;
+    return (((360 - e.alpha) % 360) + 360) % 360;
   }
   return null;
 }
@@ -53,6 +53,8 @@ export function QiblaCompass({
   const [heading, setHeading] = useState<number | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const cleanupRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(false);
+  const enablingRef = useRef(false);
 
   const hasCoords = coords != null && isValidCoord(coords.lat, coords.lng);
   const bearing = hasCoords ? qiblaBearingDeg(coords!.lat, coords!.lng) : null;
@@ -81,45 +83,65 @@ export function QiblaCompass({
     return () => mq.removeEventListener?.("change", apply);
   }, []);
 
-  // Tear down listeners on unmount.
-  useEffect(() => () => cleanupRef.current?.(), []);
+  // A permission request may finish after this screen has unmounted.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
+  }, []);
 
   const attachListeners = useCallback(() => {
     if (typeof window === "undefined") return;
+    cleanupRef.current?.();
     let gotReading = false;
     const onOrient = (e: DeviceOrientationEvent) => {
       const h = readHeading(e);
       if (h != null) {
         gotReading = true;
+        window.clearTimeout(timeout);
         setHeading(h);
       }
     };
     const hasAbsolute = "ondeviceorientationabsolute" in window;
-    if (hasAbsolute) window.addEventListener("deviceorientationabsolute", onOrient as EventListener, true);
+    if (hasAbsolute)
+      window.addEventListener("deviceorientationabsolute", onOrient as EventListener, true);
     window.addEventListener("deviceorientation", onOrient, true);
     cleanupRef.current = () => {
+      window.clearTimeout(timeout);
       if (hasAbsolute)
         window.removeEventListener("deviceorientationabsolute", onOrient as EventListener, true);
       window.removeEventListener("deviceorientation", onOrient, true);
     };
     // If no reading arrives shortly, the device has no usable magnetometer.
-    window.setTimeout(() => {
-      if (!gotReading) setState((s) => (s === "live" ? "unsupported" : s));
+    const timeout = window.setTimeout(() => {
+      if (!gotReading) {
+        cleanupRef.current?.();
+        cleanupRef.current = null;
+        setState((s) => (s === "live" ? "unsupported" : s));
+      }
     }, 2500);
   }, []);
 
   const enableCompass = useCallback(async () => {
-    if (typeof window === "undefined") return;
-    const DOE = (window as unknown as { DeviceOrientationEvent?: unknown }).DeviceOrientationEvent as
-      | (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<"granted" | "denied"> })
+    if (typeof window === "undefined" || enablingRef.current) return;
+    const DOE = (window as unknown as { DeviceOrientationEvent?: unknown })
+      .DeviceOrientationEvent as
+      | (typeof DeviceOrientationEvent & {
+          requestPermission?: () => Promise<"granted" | "denied">;
+        })
       | undefined;
     if (!DOE) {
       setState("unsupported");
       return;
     }
+    enablingRef.current = true;
     try {
       if (typeof DOE.requestPermission === "function") {
         const res = await DOE.requestPermission();
+        if (!mountedRef.current) return;
         if (res !== "granted") {
           setState("denied");
           return;
@@ -128,7 +150,9 @@ export function QiblaCompass({
       setState("live");
       attachListeners();
     } catch {
-      setState("denied");
+      if (mountedRef.current) setState("denied");
+    } finally {
+      enablingRef.current = false;
     }
   }, [attachListeners]);
 
@@ -144,7 +168,7 @@ export function QiblaCompass({
         <button
           type="button"
           onClick={onRequestLocation}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
         >
           <MapPin className="h-3.5 w-3.5" aria-hidden />
           {t("deen.location.useMyLocation")}
@@ -222,7 +246,13 @@ export function QiblaCompass({
               }}
             >
               <circle cx={c} cy={c} r={r} className="fill-none stroke-gold/40" strokeWidth={1.5} />
-              <circle cx={c} cy={c} r={r - 10} className="fill-none stroke-white/10" strokeWidth={1} />
+              <circle
+                cx={c}
+                cy={c}
+                r={r - 10}
+                className="fill-none stroke-white/10"
+                strokeWidth={1}
+              />
               {Array.from({ length: 72 }).map((_, i) => {
                 const a = ((i * 5 - 90) * Math.PI) / 180;
                 const major = i % 9 === 0;
@@ -299,12 +329,21 @@ export function QiblaCompass({
           // guide the user rather than bouncing back to the enable button.
           t("deen.qibla.pointPhone")
         ) : state === "unsupported" || state === "denied" ? (
-          t("deen.qibla.unavailable")
+          <span className="inline-flex flex-col items-center gap-2">
+            <span>{t("deen.qibla.unavailable")}</span>
+            <button
+              type="button"
+              onClick={enableCompass}
+              className="min-h-11 rounded-full border border-gold/40 px-4 text-gold"
+            >
+              {t("deen.action.retry")}
+            </button>
+          </span>
         ) : (
           <button
             type="button"
             onClick={enableCompass}
-            className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10"
           >
             <Compass className="h-3.5 w-3.5" aria-hidden />
             {t("deen.qibla.enableCompass")}

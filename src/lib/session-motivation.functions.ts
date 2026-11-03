@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SAFE_SESSION_MOTIVATIONS, selectSessionMotivation } from "@/lib/session-motivation-labels";
 
 /**
- * AI-generated short motivational labels for session cards / hero.
- * Personalized using the user's sport preferences and participation history.
+ * Curated motivational labels for session cards / hero. The AI may select
+ * from the same safe list, but cannot invent facts about a session or host.
  *
  * Batched: pass up to 24 sessions, get back { [id]: label }.
  * Falls back to a curated static label set when AI is unavailable, so the
@@ -22,21 +23,8 @@ const SessionInput = z.object({
   status: z.string().nullable().optional(),
 });
 
-const FALLBACKS = [
-  "Strong brotherhood energy tonight",
-  "Skill match looks excellent",
-  "Squad is almost complete",
-  "Host's attendance trust is high",
-  "Perfect rhythm to break a sweat",
-  "Your weekly pace is calling",
-  "Cinematic vibes — bring your A-game",
-  "Reset, reconnect, rise",
-];
-
 function fallbackLabel(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h << 5) - h + id.charCodeAt(i);
-  return FALLBACKS[Math.abs(h) % FALLBACKS.length];
+  return selectSessionMotivation(id, null);
 }
 
 export const generateSessionMotivations = createServerFn({ method: "POST" })
@@ -101,7 +89,8 @@ User context:
 - Completed sessions: ${attended}
 - Region: ${prefs?.location ?? "MY"}
 
-For each session below, output ONE short motivational tagline (max 6 words, sporty, premium, no clichés, no emojis, no quotes, no period). Tailor to the user's history when natural.
+For each session below, choose ONE exact label from this approved list: ${JSON.stringify(SAFE_SESSION_MOTIVATIONS)}.
+Do not invent a new label or make claims about the host, players, payment, or availability.
 Output STRICT JSON: { "labels": { "<id>": "<tagline>", ... } } — keys MUST match the ids exactly.
 
 Sessions:
@@ -138,8 +127,7 @@ ${lines}`;
         const out: Record<string, string> = {};
         for (const s of sessions) {
           const v = parsed?.labels?.[s.id];
-          out[s.id] =
-            typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : fallbackLabel(s.id);
+          out[s.id] = selectSessionMotivation(s.id, v);
         }
         return { labels: out };
       } catch {

@@ -79,7 +79,16 @@ beforeEach(() => {
   state.stop.mockClear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+async function flushInvalidations() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+}
 
 describe("027 T011 participant changes", () => {
   it("listens to every participant event, not only updates", () => {
@@ -89,18 +98,22 @@ describe("027 T011 participant changes", () => {
     expect(participants.config.filter).toBe(`session_id=eq.${SESSION}`);
   });
 
-  it("invalidates the roster for a join, a status change and a leave without reusing the payload", () => {
+  it("invalidates the roster for a join, a status change and a leave without reusing the payload", async () => {
+    vi.useFakeTimers();
     const { invalidate, setData } = mount();
     const participants = handler("session_participants");
 
     for (const eventType of ["INSERT", "UPDATE", "DELETE"]) {
       invalidate.mockClear();
       setData.mockClear();
-      participants.cb({
-        eventType,
-        new: { user_id: ME, status: "joined" },
-        old: { user_id: ME, status: "left" },
-      });
+      act(() =>
+        participants.cb({
+          eventType,
+          new: { user_id: ME, status: "joined" },
+          old: { user_id: ME, status: "left" },
+        }),
+      );
+      await flushInvalidations();
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session", SESSION] });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-lineup", SESSION] });
       expect(setData).not.toHaveBeenCalled();
@@ -109,25 +122,35 @@ describe("027 T011 participant changes", () => {
 });
 
 describe("027 T011 lineup changes", () => {
-  it("invalidates the lineup for spot claims, moves and releases", () => {
-    const { invalidate } = mount();
+  it("invalidates the lineup for spot claims, moves and releases", async () => {
+    vi.useFakeTimers();
+    const { invalidate, hook } = mount();
     const spots = handler("session_lineup_spots");
     expect(spots.config.event).toBe("*");
 
     invalidate.mockClear();
-    spots.cb({ eventType: "INSERT", new: { team_index: 0, slot_key: "GK", user_id: ME } });
+    act(() =>
+      spots.cb({ eventType: "INSERT", new: { team_index: 0, slot_key: "GK", user_id: ME } }),
+    );
+    await flushInvalidations();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-lineup", SESSION] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session", SESSION] });
+    hook.unmount();
   });
 
-  it("invalidates the lineup when the host changes settings", () => {
-    const { invalidate } = mount();
+  it("invalidates the lineup when the host changes settings", async () => {
+    vi.useFakeTimers();
+    const { invalidate, hook } = mount();
     const settings = handler("session_lineup_settings");
 
     invalidate.mockClear();
-    settings.cb({ eventType: "UPDATE", new: { team_count: 3, formation: "4-3-3" } });
+    act(() =>
+      settings.cb({ eventType: "UPDATE", new: { team_count: 3, formation: "4-3-3" } }),
+    );
+    await flushInvalidations();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-lineup", SESSION] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session", SESSION] });
+    hook.unmount();
   });
 });
 
@@ -184,18 +207,22 @@ describe("027 T011 reconciliation", () => {
     }
   });
 
-  it("refetches authoritative state when the channel subscribes", () => {
-    const { invalidate } = mount();
+  it("refetches authoritative state when the channel subscribes", async () => {
+    vi.useFakeTimers();
+    const { invalidate, hook } = mount();
     expect(state.status).toBeTypeOf("function");
 
     invalidate.mockClear();
     act(() => state.status!("SUBSCRIBED"));
+    await flushInvalidations();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session", SESSION] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-lineup", SESSION] });
+    hook.unmount();
   });
 
-  it("refetches when the tab becomes visible again", () => {
-    const { invalidate } = mount();
+  it("refetches when the tab becomes visible again", async () => {
+    vi.useFakeTimers();
+    const { invalidate, hook } = mount();
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       get: () => "visible",
@@ -205,8 +232,10 @@ describe("027 T011 reconciliation", () => {
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
+    await flushInvalidations();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session", SESSION] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-lineup", SESSION] });
+    hook.unmount();
   });
 
   it("removes the visibility listener and the channel on unmount", () => {

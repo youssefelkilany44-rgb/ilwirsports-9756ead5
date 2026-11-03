@@ -15,6 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Moon } from "lucide-react";
 import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
 import { NextPrayerLine } from "@/components/sessions/NextPrayerLine";
+import { describePrayerProvenance } from "@/lib/prayer-provenance";
 
 function friendlyWindow(w: "T-90m" | "T-60m" | "T-45m"): string {
   if (w === "T-90m")
@@ -29,17 +30,26 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
   const [ctx, setCtx] = useState<VenuePrayerContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     fetcher({ data: { session_id: sessionId } })
-      .then((c) => !cancelled && setCtx(c))
-      .catch((e) => !cancelled && setError(e?.message ?? "Couldn't load prayer context."))
+      .then((c) => {
+        if (cancelled) return;
+        if (c?.reason === "unavailable") {
+          setCtx(null);
+          setError("Prayer context is unavailable. Please retry.");
+        } else setCtx(c);
+      })
+      .catch(() => !cancelled && setError("Prayer context is unavailable. Please retry."))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [fetcher, sessionId]);
+  }, [fetcher, sessionId, attempt]);
 
   const reasonCopy = (r?: VenuePrayerContext["reason"] | null): string => {
     if (r === "no_venue") return "Add a venue and kickoff time so we can line up prayer reminders.";
@@ -74,13 +84,26 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-xs text-coral">
-          {error}
-        </p>
+        <div role="alert" className="mt-3 text-xs text-coral">
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="mt-2 min-h-11 rounded-lg border border-current px-3"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       {!loading && !error && ctx && (
         <div className="mt-3 space-y-2 text-xs text-indigo-100/90">
+          <p data-testid="prayer-context-source">{describePrayerProvenance(ctx)}</p>
+          {typeof ctx.fetched_at === "number" && Number.isFinite(ctx.fetched_at) && (
+            <p data-testid="prayer-context-freshness" data-fetched-at={ctx.fetched_at}>
+              Fetched {new Date(ctx.fetched_at).toLocaleString()}.
+            </p>
+          )}
           {ctx.before_kickoff && ctx.label && ctx.time ? (
             <>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-indigo-50">
@@ -106,7 +129,7 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
               <p className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-2 text-[11px] leading-relaxed text-indigo-50/90">
                 {ctx.matched_reminder_window
                   ? friendlyWindow(ctx.matched_reminder_window)
-                  : "This session is still a few days away — prayer reminders begin closer to kickoff."}
+                  : "Prayer reminders, when sent, are timed relative to kickoff."}
               </p>
             </>
           ) : (

@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { TickResult } from "@/lib/lineup/payment-tick";
-import { buildWhatsAppShareUrl } from "@/lib/lineup/whatsapp-list";
+import { openWhatsAppShare } from "@/lib/external-open";
 import { useI18n } from "@/lib/i18n";
 
 const GROUP_LINK_RE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
@@ -38,10 +38,6 @@ export async function copyLineupText(text: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function openExternal(url: string) {
-  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 const btnBase =
@@ -72,17 +68,17 @@ export function YoureInSheet({
   const { t } = useI18n();
 
   function shareToWhatsApp() {
-    openExternal(buildWhatsAppShareUrl(shareText));
+    openWhatsAppShare(shareText, { context: "session_lineup_joined" });
   }
 
   async function openGroup() {
     if (!isWhatsAppGroupUrl(groupUrl) || busy) return;
     setBusy(true);
     try {
-      // Copy first. The group link cannot carry the text, so the list must already be on the clipboard.
+      // The link opens in the original click gesture. Copy independently so
+      // clipboard permission cannot prevent or delay the group handoff.
       const copied = await copyLineupText(shareText);
       setStatus(copied ? t("sessions.lineup.youreIn.copied") : t("sessions.lineup.youreIn.copyFailed"));
-      openExternal(groupUrl);
     } finally {
       setBusy(false);
     }
@@ -118,14 +114,15 @@ export function YoureInSheet({
             {t("sessions.lineup.youreIn.share")}
           </button>
           {showGroup && (
-            <button
-              type="button"
+            <a
+              href={groupUrl ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={() => void openGroup()}
-              disabled={busy}
-              className={`${btnBase} border-border bg-card text-pearl disabled:opacity-60`}
+              className={`${btnBase} inline-flex items-center justify-center border-border bg-card text-pearl`}
             >
               {t("sessions.lineup.youreIn.openGroup")}
-            </button>
+            </a>
           )}
         </div>
 
@@ -146,10 +143,10 @@ export function ShareLineupButton({ shareText }: { shareText: string }) {
     if (busy) return;
     setBusy(true);
     try {
+      openWhatsAppShare(shareText, { context: "session_lineup_host" });
       const copied = await copyLineupText(shareText);
       if (copied) toast.success(t("sessions.lineup.listCopied"));
       else toast.message(t("sessions.lineup.shareCopyFailed"));
-      openExternal(buildWhatsAppShareUrl(shareText));
     } finally {
       setBusy(false);
     }

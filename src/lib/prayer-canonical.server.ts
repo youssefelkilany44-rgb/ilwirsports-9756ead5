@@ -26,6 +26,8 @@ import {
   localDateInTz,
   parseJakimRowDate,
   resolvePrayerMethod,
+  resolveJakimZoneDetailed,
+  type JakimZone,
   type PrayerMethod,
 } from "@/lib/prayer-reference";
 import { resolvePrayerAuthorityPlan } from "@/lib/prayer-canonical";
@@ -33,6 +35,18 @@ import { resolvePrayerAuthorityPlan } from "@/lib/prayer-canonical";
 export type PrayerAuthority =
   | { kind: "official"; label: string; sublabel: string }
   | { kind: "calculated"; method: PrayerMethod };
+
+/**
+ * JAKIM source authority and coordinate-to-zone assignment are separate
+ * facts: the timetable is official, while this nearest-centroid mapping is
+ * approximate even when a state polygon narrows the candidate zones.
+ */
+export type PrayerZoneAssignment = {
+  method: "nearest-centroid";
+  zone: JakimZone;
+  state: string | null;
+  stateGuarded: boolean;
+};
 
 export type CanonicalTimings = {
   Fajr: string;
@@ -54,6 +68,8 @@ export type CanonicalPrayerResult = {
    * errors, forcing a calculated fallback. UI should surface this as
    * "Estimated — official time temporarily unavailable". */
   estimated?: boolean;
+  /** Approximate coordinate mapping metadata; present for JAKIM results only. */
+  zoneAssignment?: PrayerZoneAssignment;
 };
 
 const HHmm = (v: unknown): string | null => {
@@ -222,6 +238,7 @@ export async function composeCanonicalTimings(input: {
           const t = await tryJakim(attempt.zone.code, target, signal);
           if (t) {
             officialAllFailed = false;
+            const assignment = resolveJakimZoneDetailed(lat, lng);
             return {
               timings: t,
               timezone: attempt.timezone,
@@ -232,6 +249,13 @@ export async function composeCanonicalTimings(input: {
                 sublabel: `zone ${attempt.zone.code}`,
               },
               fetchedAt: Date.now(),
+              zoneAssignment: {
+                method: "nearest-centroid",
+                zone: attempt.zone,
+                state: assignment.state,
+                stateGuarded:
+                  assignment.stateGuarded && assignment.zone?.code === attempt.zone.code,
+              },
             };
           }
           break; // valid response but no matching row — don't retry

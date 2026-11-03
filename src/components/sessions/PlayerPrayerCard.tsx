@@ -22,6 +22,8 @@ import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.funct
 import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque.functions";
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
+import { isValidCoord } from "@/lib/qibla";
+import { describePrayerProvenance } from "@/lib/prayer-provenance";
 
 const PRAYER_STORAGE_PREFIX = "ilwir:prayer_last_good:";
 const MOSQUE_STORAGE_PREFIX = "ilwir:mosque_last_good:";
@@ -105,11 +107,15 @@ export function PlayerPrayerCard({
   sessionId,
   lat,
   lng,
+  viewerId,
+  startAt,
   venueHasPrayerSpace,
 }: {
   sessionId: string;
   lat: number | null | undefined;
   lng: number | null | undefined;
+  viewerId?: string | null;
+  startAt?: string | null;
   /** Only pass `true` when the venue payload proves it (e.g. a real
    *  `prayer_area` / `has_musallah` field). Otherwise leave undefined. */
   venueHasPrayerSpace?: boolean;
@@ -117,11 +123,18 @@ export function PlayerPrayerCard({
   const fetchPrayer = useServerFn(getVenuePrayerContext);
   const fetchMosque = useServerFn(getNearestMosque);
 
-  const hasCoords = typeof lat === "number" && typeof lng === "number";
+  const hasCoords = isValidCoord(lat, lng);
+  const currentScope = `${sessionId}:${viewerId ?? "guest"}:${lat ?? "none"}:${lng ?? "none"}:${startAt ?? "none"}`;
+  const cacheScope = viewerId ? currentScope : null;
+  const prayerCacheKey = cacheScope ? PRAYER_STORAGE_PREFIX + cacheScope : null;
+  const mosqueCacheKey = cacheScope ? MOSQUE_STORAGE_PREFIX + cacheScope : null;
+  const [verifiedScope, setVerifiedScope] = useState<string | null>(null);
+  const canLoadMosque = !viewerId || verifiedScope === currentScope;
 
   const [prayer, setPrayer] = useState<VenuePrayerContext | null>(null);
   const [prayerLoading, setPrayerLoading] = useState(true);
   const [prayerError, setPrayerError] = useState(false);
+  const [prayerSaved, setPrayerSaved] = useState(false);
   const [prayerNonce, setPrayerNonce] = useState(0);
   const [prayerAttemptAt, setPrayerAttemptAt] = useState<number | null>(null);
 
@@ -135,16 +148,29 @@ export function PlayerPrayerCard({
     let cancelled = false;
     setPrayerLoading(true);
     setPrayerError(false);
+    setPrayerSaved(false);
+    // Discard legacy session-only entries that could survive an actor change.
+    try {
+      localStorage.removeItem(PRAYER_STORAGE_PREFIX + sessionId);
+      localStorage.removeItem(MOSQUE_STORAGE_PREFIX + sessionId);
+    } catch {
+      /* storage may be unavailable */
+    }
     const t0 = Date.now();
     fetchPrayer({ data: { session_id: sessionId } })
       .then((c) => {
         if (cancelled) return;
+        setVerifiedScope(c?.access_verified === true ? currentScope : null);
         const err = c?.reason === "unavailable";
         if (err) {
-          const lastGood = readLastGood<VenuePrayerContext>(PRAYER_STORAGE_PREFIX + sessionId);
+          const lastGood =
+            c?.access_verified === true && prayerCacheKey
+              ? readLastGood<VenuePrayerContext>(prayerCacheKey)
+              : null;
           if (lastGood) {
             setPrayer(lastGood);
             setPrayerError(false);
+            setPrayerSaved(true);
           } else {
             setPrayer(c);
             setPrayerError(true);
@@ -152,8 +178,14 @@ export function PlayerPrayerCard({
         } else {
           setPrayer(c);
           setPrayerError(false);
-          if (c && c.before_kickoff && c.label && c.time) {
-            writeLastGood(PRAYER_STORAGE_PREFIX + sessionId, c);
+          if (
+            c?.access_verified === true &&
+            prayerCacheKey &&
+            c.before_kickoff &&
+            c.label &&
+            c.time
+          ) {
+            writeLastGood(prayerCacheKey, c);
           }
         }
         track("prayer_context_load", {
@@ -165,14 +197,10 @@ export function PlayerPrayerCard({
       })
       .catch(() => {
         if (cancelled) return;
-        const lastGood = readLastGood<VenuePrayerContext>(PRAYER_STORAGE_PREFIX + sessionId);
-        if (lastGood) {
-          setPrayer(lastGood);
-          setPrayerError(false);
-        } else {
-          setPrayer(null);
-          setPrayerError(true);
-        }
+        // An exception did not prove current access; never restore private data.
+        setVerifiedScope(null);
+        setPrayer(null);
+        setPrayerError(true);
         track("prayer_context_load", {
           session_id: sessionId,
           outcome: "error",
@@ -188,10 +216,11 @@ export function PlayerPrayerCard({
     return () => {
       cancelled = true;
     };
-  }, [fetchPrayer, sessionId, prayerNonce]);
+  }, [fetchPrayer, sessionId, prayerNonce, prayerCacheKey, currentScope]);
 
   useEffect(() => {
-    if (!hasCoords) {
+    if (!hasCoords || !canLoadMosque) {
+      setMosque(null);
       setMosqueLoading(false);
       return;
     }
@@ -204,7 +233,9 @@ export function PlayerPrayerCard({
         if (cancelled) return;
         const err = !r.found && r.reason === "unavailable";
         if (err) {
-          const lastGood = readLastGood<NearestMosqueResult>(MOSQUE_STORAGE_PREFIX + sessionId);
+          const lastGood = mosqueCacheKey
+            ? readLastGood<NearestMosqueResult>(mosqueCacheKey)
+            : null;
           if (lastGood && lastGood.found) {
             setMosque(lastGood);
             setMosqueError(false);
@@ -215,8 +246,8 @@ export function PlayerPrayerCard({
         } else {
           setMosque(r);
           setMosqueError(false);
-          if (r.found) {
-            writeLastGood(MOSQUE_STORAGE_PREFIX + sessionId, r);
+          if (r.found && mosqueCacheKey) {
+            writeLastGood(mosqueCacheKey, r);
           }
         }
         track("nearest_mosque_load", {
@@ -230,7 +261,7 @@ export function PlayerPrayerCard({
       })
       .catch(() => {
         if (cancelled) return;
-        const lastGood = readLastGood<NearestMosqueResult>(MOSQUE_STORAGE_PREFIX + sessionId);
+        const lastGood = mosqueCacheKey ? readLastGood<NearestMosqueResult>(mosqueCacheKey) : null;
         if (lastGood && lastGood.found) {
           setMosque(lastGood);
           setMosqueError(false);
@@ -255,7 +286,7 @@ export function PlayerPrayerCard({
     return () => {
       cancelled = true;
     };
-  }, [fetchMosque, lat, lng, hasCoords, mosqueNonce, sessionId]);
+  }, [fetchMosque, lat, lng, hasCoords, mosqueNonce, sessionId, mosqueCacheKey, canLoadMosque]);
 
   const retryPrayer = useCallback(() => {
     if (prayerLoading) return;
@@ -282,10 +313,13 @@ export function PlayerPrayerCard({
   // a timestamp, so a reader can judge freshness. FR-079h/l — every calculated
   // value is labelled approximate and never presented as authoritative.
   const coordsLabel =
-    typeof lat === "number" && typeof lng === "number"
+    hasCoords && typeof lat === "number" && typeof lng === "number"
       ? `${lat.toFixed(3)}, ${lng.toFixed(3)}`
       : null;
-  const fetchedLabel = prayerAttemptAt ? formatAttempt(prayerAttemptAt) : null;
+  const fetchedLabel =
+    typeof prayer?.fetched_at === "number" && Number.isFinite(prayer.fetched_at)
+      ? formatAttempt(prayer.fetched_at)
+      : null;
 
   return (
     <section
@@ -297,10 +331,26 @@ export function PlayerPrayerCard({
         <h2 className="font-display text-sm font-bold text-pearl">Prayer &amp; nearest mosque</h2>
       </header>
 
-      <p className="mt-1 text-[10px] leading-relaxed text-indigo-200/80">
-        Approximate — calculated from venue coordinates{coordsLabel ? ` (${coordsLabel})` : ""}
-        {tzLabel ? ` · ${tzLabel}` : ""}
-        {fetchedLabel ? ` · fetched ${fetchedLabel}` : ""}. Verify with a local timetable.
+      <p
+        data-testid="prayer-source-attribution"
+        className="mt-1 text-[10px] leading-relaxed text-indigo-200/80"
+      >
+        {prayer ? describePrayerProvenance(prayer) : "Approximate — prayer source unavailable"}
+        {coordsLabel ? ` · venue coordinates (${coordsLabel})` : ""}
+        {tzLabel ? ` · ${tzLabel}` : ""}. Verify with a local timetable.
+      </p>
+      <p
+        data-testid="prayer-data-freshness"
+        data-fetched-at={prayer?.fetched_at}
+        data-cache-state={prayerSaved ? "saved" : "fresh"}
+        className="text-[10px] text-indigo-200/80"
+      >
+        {fetchedLabel
+          ? `Fetched ${fetchedLabel}.`
+          : prayerAttemptAt
+            ? `Last checked ${formatAttempt(prayerAttemptAt)}.`
+            : ""}
+        {prayerSaved ? " Showing a saved result." : ""}
       </p>
 
       {/* Prayer near kickoff */}
@@ -330,7 +380,7 @@ export function PlayerPrayerCard({
                     ? `Retry loading prayer times. Last attempted at ${formatAttempt(prayerAttemptAt)}.`
                     : "Retry loading prayer times"
                 }
-                className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${prayerLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
@@ -365,6 +415,12 @@ export function PlayerPrayerCard({
                 : " — before kickoff"}
               . Pray before you play.
             </p>
+          ) : prayer?.reason === "no_coords" ? (
+            <p className="text-mist">
+              Venue coordinates are unavailable, so prayer times cannot be determined yet.
+            </p>
+          ) : prayer?.reason === "no_venue" ? (
+            <p className="text-mist">Venue or kickoff details are unavailable.</p>
           ) : (
             <p className="text-mist">No fard prayer falls near kickoff.</p>
           )}
@@ -376,7 +432,7 @@ export function PlayerPrayerCard({
       )}
 
       {/* Nearest mosque */}
-      {(hasCoords || mosque !== null) && (
+      {canLoadMosque && (hasCoords || mosque !== null) && (
         <section
           aria-labelledby="nearest-mosque-heading"
           className="mt-3 flex items-start gap-2 text-xs text-indigo-100/90"
@@ -407,7 +463,7 @@ export function PlayerPrayerCard({
                       ? `Retry nearest mosque lookup. Last attempted at ${formatAttempt(mosqueAttemptAt)}.`
                       : "Retry nearest mosque lookup"
                   }
-                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${mosqueLoading ? "animate-spin motion-reduce:animate-none" : ""}`}

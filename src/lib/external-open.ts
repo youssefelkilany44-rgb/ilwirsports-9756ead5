@@ -352,7 +352,9 @@ function launchWhatsApp(flow: WhatsAppLaunchFlow): OpenExternalResult {
   }
 
   // Every strategy refused — most often a popup-blocker on desktop.
-  trackFailure("blocked", { context, platform, webview, method: lastMethod, url }, events);
+  // The URL embeds the user's message (and may include private join links).
+  // Keep it for the retry only; never put it in analytics events.
+  trackFailure("blocked", { context, platform, webview, method: lastMethod }, events);
   showActionableFallback(fallback, "blocked", { context, platform, webview });
   return { ok: false, method: "blocked" };
 }
@@ -562,7 +564,6 @@ function trackFailure(
     platform: WhatsAppPlatform;
     webview: InAppWebViewKind;
     method?: OpenExternalMethod;
-    url?: string;
   },
   events: WhatsAppFlowEvents = SHARE_EVENTS,
 ) {
@@ -581,30 +582,51 @@ function showActionableFallback(
   reason: WhatsAppShareFailureReason,
   ctx: FallbackCtx,
 ) {
-  try {
-    void navigator.clipboard?.writeText(spec.copyText);
-  } catch {
-    /* ignore */
-  }
   const retryUrl = spec.retryUrl;
-  toast.success(spec.title, {
-    description: spec.description(reason),
-    duration: spec.duration,
-    action: {
-      label: spec.actionLabel,
-      onClick: () => {
-        track(spec.events.flow, { stage: "fallback_retry", ...ctx, reason });
-        try {
-          (window.top ?? window).location.href = retryUrl;
-        } catch {
+  let settled = false;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const show = (copied: boolean) => {
+    if (settled) return;
+    settled = true;
+    if (timeout !== undefined) clearTimeout(timeout);
+    const options = {
+      description: copied
+        ? spec.description(reason)
+        : `${spec.description(reason)} Copy this message manually: ${spec.copyText}`,
+      duration: copied ? spec.duration : 15000,
+      action: {
+        label: spec.actionLabel,
+        onClick: () => {
+          track(spec.events.flow, { stage: "fallback_retry", ...ctx, reason });
           try {
-            window.location.href = retryUrl;
+            (window.top ?? window).location.href = retryUrl;
           } catch {
-            /* ignore */
+            try {
+              window.location.href = retryUrl;
+            } catch {
+              /* ignore */
+            }
           }
-        }
+        },
       },
-    },
-  });
-  track(spec.events.flow, { stage: "fallback_shown", reason, ...ctx });
+    };
+    if (copied) toast.success(spec.title, options);
+    else toast.message("Couldn't copy automatically", options);
+    track(spec.events.flow, { stage: "fallback_shown", reason, ...ctx });
+  };
+
+  try {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      show(false);
+      return;
+    }
+    // A denied or stalled clipboard must still leave a retry and selectable text.
+    timeout = setTimeout(() => show(false), 1500);
+    void navigator.clipboard.writeText(spec.copyText).then(
+      () => show(true),
+      () => show(false),
+    );
+  } catch {
+    show(false);
+  }
 }
