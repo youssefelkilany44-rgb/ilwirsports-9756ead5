@@ -33,6 +33,7 @@ import {
   getReceiptUploadUrl,
   getDuitnowQrPublicUrl,
   validateRewardCode,
+  submitWhatsAppOrderClaim,
 } from "@/lib/orders.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { analyzeDuitNowReceipt } from "@/lib/duitnow-ocr.functions";
@@ -54,8 +55,8 @@ import {
 } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
-import { railAllowed, useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
-import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
+import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
 import { AsyncButton } from "@/components/ui/async-button";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
@@ -907,6 +908,17 @@ function PaymentStep({
   );
 }
 
+function whatsAppClaimFailureCode(error: unknown): "existing_hitpay" | "in_progress" | "uncertain" {
+  const message = typeof error === "string"
+    ? error
+    : error && typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? error.message
+      : "";
+  if (message.includes("[payment_attempt_exists]")) return "existing_hitpay";
+  if (message.includes("[payment_in_progress]")) return "in_progress";
+  return "uncertain";
+}
+
 function RealPaymentStep({
   order,
   digital,
@@ -925,40 +937,37 @@ function RealPaymentStep({
   const { t } = useI18n();
   const navigate = useNavigate();
   const methods = useRealtimePaymentMethods("store");
-  const resolveRails = useServerFn(getResolvedCheckoutRails);
-
-  // The order payload carries only what the order row stores; `product_id` is
-  // optional in the rail query, so it is passed only when the server sent it.
-  type OrderItemLite = { product_id?: string; variant_id?: string; quantity?: number };
-  const orderItems = useMemo(() => {
-    return ((order?.order_items ?? []) as OrderItemLite[]).map((it) => ({
-      ...(it.product_id ? { product_id: it.product_id } : {}),
-      ...(it.variant_id ? { variant_id: it.variant_id } : {}),
-      quantity: it.quantity ?? 1,
-    }));
-  }, [order?.order_items]);
+  const resolveRails = useServerFn(getOrderCheckoutRails);
 
   const resolvedQuery = useQuery({
     queryKey: ["checkout-rails", "store", order?.id],
-    queryFn: () => resolveRails({ data: { domain: "store", items: orderItems } }),
+    queryFn: () => resolveRails({ data: {
+      order_id: order.id,
+      ...(order.guest_token ? { guest_token: order.guest_token } : {}),
+    } }),
     enabled: Boolean(order?.id),
     retry: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: methods.isLive ? false : 15_000,
   });
 
   // Server result is the ONLY source of tiles. `null` means "still resolving",
   // which renders skeletons instead of a client guess that then disappears.
   const effectiveRails = useMemo<("hitpay" | "duitnow" | "whatsapp")[] | null>(() => {
-    if (!order?.id || resolvedQuery.isLoading) return null;
-    if (!resolvedQuery.data?.rails) return [];
-    return resolvedQuery.data.rails.filter((r) => railAllowed(methods, "store", r));
-  }, [order?.id, resolvedQuery.isLoading, resolvedQuery.data, methods]);
+    if (!order?.id || resolvedQuery.isFetching) return null;
+    if (resolvedQuery.isError || !resolvedQuery.data?.rails) return [];
+    return resolvedQuery.data.rails;
+  }, [order?.id, resolvedQuery.isFetching, resolvedQuery.isError, resolvedQuery.data]);
 
   const railsLoading = effectiveRails === null;
   const rails = effectiveRails ?? [];
+  const railResolutionFailed = resolvedQuery.isError || (!resolvedQuery.isFetching && !resolvedQuery.data);
   const noCommonRail = Boolean(
-    resolvedQuery.data && resolvedQuery.data.rails.length === 0 && !resolvedQuery.data.free,
+    !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
+      !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
   );
-  const railsEmpty = !railsLoading && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
+  const railsEmpty = !railsLoading && !railResolutionFailed && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
 
   const showHitpay = rails.includes("hitpay");
   const showDuitNow = rails.includes("duitnow");
@@ -989,6 +998,35 @@ function RealPaymentStep({
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
   const markOrder = useServerFn(markFlexOrderState);
   const analyzeReceipt = useServerFn(analyzeDuitNowReceipt);
+  const submitWhatsAppClaim = useServerFn(submitWhatsAppOrderClaim);
+  const [whatsAppClaim, setWhatsAppClaim] = useState<{
+    orderId: string;
+    inquiry: ReturnType<typeof whatsappOrderInquiry>;
+  } | null>(null);
+  const claimInFlight = useRef(false);
+  const claim = whatsAppClaim?.orderId === order?.id ? whatsAppClaim : null;
+  const whatsAppClaimMut = useMutation({
+    mutationFn: () => submitWhatsAppClaim({
+      data: {
+        order_id: order.id,
+        ...(order.guest_token ? { guest_token: order.guest_token } : {}),
+      },
+    }),
+    onSuccess: (result) => {
+      const inquiry = whatsappOrderInquiry(result.whatsapp_number, order.id);
+      setWhatsAppClaim({ orderId: order.id, inquiry });
+      if (inquiry) openWhatsAppChat(inquiry, { context: "whatsapp_checkout" });
+    },
+    onError: () => {
+      void methods.refetch();
+      void resolvedQuery.refetch();
+    },
+  });
+  const claimFailureCode = whatsAppClaimFailureCode(whatsAppClaimMut.error);
+  // These refusals happen before a WhatsApp claim is written. An existing
+  // HitPay attempt can be resumed; an in-flight attempt needs reconciliation.
+  const existingHitpayAttempt = whatsAppClaimMut.isError && claimFailureCode === "existing_hitpay";
+  const paymentInProgress = whatsAppClaimMut.isError && claimFailureCode === "in_progress";
 
   const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
@@ -1157,7 +1195,42 @@ function RealPaymentStep({
         </>}
       </div>
 
-      {noCommonRail && resolvedQuery.data && (
+      {claim ? (
+        <section role="status" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-pearl">
+          <p className="font-semibold">WhatsApp request awaiting review</p>
+          <p className="text-xs text-mist">Your payment is not confirmed. Contact the store to complete your request; the team will review it.</p>
+          {claim.inquiry ? (
+            <div className="space-y-2">
+              <a href={claim.inquiry.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 text-xs font-semibold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+                Open WhatsApp
+              </a>
+              <p className="break-words text-xs text-mist">If WhatsApp did not open, message {claim.inquiry.phone}:</p>
+              <p className="select-all break-words text-xs text-pearl">{claim.inquiry.message}</p>
+              <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={async () => {
+                try {
+                  if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+                  await navigator.clipboard.writeText(claim.inquiry!.message);
+                  toast.success("Message copied");
+                } catch {
+                  toast.error("Select and copy the message above");
+                }
+              }}>Copy message</Button>
+            </div>
+          ) : (
+            <p className="text-xs text-mist">The store contact is unavailable. Open your orders and contact support with this order reference.</p>
+          )}
+          <Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-amber-200 underline underline-offset-4">View orders</Link>
+        </section>
+      ) : (
+      <fieldset disabled={whatsAppClaimMut.isPending} className="min-w-0 space-y-5">
+      {!whatsAppClaimMut.isError && railResolutionFailed && (
+        <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
+          <p>Payment options could not be checked. Check your connection and try again, or view your order before starting another checkout.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11" onClick={() => void resolvedQuery.refetch()}>Retry payment options</Button>
+          <Link to="/orders" className="ms-3 inline-flex min-h-11 items-center underline underline-offset-4">View orders</Link>
+        </div>
+      )}
+      {!whatsAppClaimMut.isError && noCommonRail && resolvedQuery.data && (
         <div
           role="alert"
           data-testid="no-common-payment-rail-card"
@@ -1186,43 +1259,34 @@ function RealPaymentStep({
         </div>
       )}
 
-      {railsEmpty && (
+      {!whatsAppClaimMut.isError && railsEmpty && (
         <div
           role="status"
           className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-center text-xs text-amber-200"
         >
-          {(() => {
-            const digits = methods.whatsappNumber?.replace(/\D/g, "") ?? "";
-            if (!methods.whatsappReady || digits.length < 8) {
-              return <p>Checkout is paused, please try again shortly</p>;
-            }
-            const inquiry = whatsappOrderInquiry(methods.whatsappNumber, order.id);
-            return (
-              <div className="space-y-2">
-                <p>Payments are being set up — message us on WhatsApp</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    inquiry && openWhatsAppChat(inquiry, { context: "whatsapp_checkout" })
-                  }
-                >
-                  Message on WhatsApp
-                </Button>
-              </div>
-            );
-          })()}
+          <p>Checkout is paused, please try again shortly.</p>
         </div>
       )}
 
-      {railsLoading && (order?.total_cents ?? 0) > 0 ? (
+      {whatsAppClaimMut.isError && !embed && (
+        <div role="alert" className="space-y-2 text-xs text-amber-200">
+          <p>{existingHitpayAttempt
+            ? "A HitPay checkout already exists for this order. Resume it below."
+            : paymentInProgress
+              ? "A payment is in progress. Check your order before trying another payment."
+              : "We couldn't confirm the request was recorded. Retry WhatsApp or check your order before using another payment method."}</p>
+          <Link to="/orders" className="inline-flex min-h-11 items-center underline underline-offset-4">View orders</Link>
+        </div>
+      )}
+
+      {!embed && !startHitpayMut.isPending && (railsLoading && (order?.total_cents ?? 0) > 0 ? (
         <div className="grid grid-cols-2 gap-3" aria-hidden>
           <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
           <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
         </div>
       ) : (
         <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
-          {showHitpay && (
+          {showHitpay && !whatsAppClaimMut.isError && (
             <PayOpt
               active={method === "hitpay"}
               title={t("checkout.cardFpxWallet")}
@@ -1230,7 +1294,7 @@ function RealPaymentStep({
               onClick={() => setMethod("hitpay")}
             />
           )}
-          {showDuitNow && (
+          {showDuitNow && !whatsAppClaimMut.isError && (
             <PayOpt
               active={method === "duitnow"}
               title={t("store.checkout.duitNowQr")}
@@ -1239,23 +1303,37 @@ function RealPaymentStep({
             />
           )}
         </div>
+      ))}
+      {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full"
+            disabled={whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
+            onClick={async () => {
+              if (claimInFlight.current) return;
+              claimInFlight.current = true;
+              try {
+                await whatsAppClaimMut.mutateAsync();
+              } catch (error) {
+                const code = whatsAppClaimFailureCode(error);
+                toast.error(code === "existing_hitpay"
+                  ? "A HitPay checkout already exists. Resume it below."
+                  : code === "in_progress"
+                    ? "A payment is in progress. Check your order."
+                    : "We couldn't confirm the request. Retry WhatsApp or check your order.");
+              } finally {
+                claimInFlight.current = false;
+              }
+            }}
+          >
+            {whatsAppClaimMut.isPending ? "Recording request…" : "Continue on WhatsApp"}
+          </Button>
+        </div>
       )}
-      {showWhatsApp &&
-        (() => {
-          const inquiry = whatsappOrderInquiry(methods.whatsappNumber, order.id);
-          if (!inquiry) return null;
-          return (
-            <Button
-              variant="outline"
-              className="min-h-11 w-full"
-              onClick={() => openWhatsAppChat(inquiry, { context: "whatsapp_checkout" })}
-            >
-              Continue on WhatsApp
-            </Button>
-          );
-        })()}
 
-      {showHitpay && method === "hitpay" && !embed && (
+      {!embed && (existingHitpayAttempt || (showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
         <AsyncButton
           className="w-full"
           onClick={async () => {
@@ -1263,11 +1341,11 @@ function RealPaymentStep({
           }}
           disabled={startHitpayMut.isPending}
         >
-          {startHitpayMut.isPending ? t("checkout.openingSecure") : t("checkout.paySecurely")}
+          {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
       )}
 
-      {showHitpay && method === "hitpay" && embed && (
+      {embed && (!whatsAppClaimMut.isError || existingHitpayAttempt) && (
         <div className="space-y-3">
           <p className="text-[11px] text-mist">{t("checkout.embeddedPaymentHelp")}</p>
           <HitPayEmbed
@@ -1306,7 +1384,7 @@ function RealPaymentStep({
         </div>
       )}
 
-      {showDuitNow && method === "duitnow" && (
+      {showDuitNow && !whatsAppClaimMut.isError && !embed && !startHitpayMut.isPending && method === "duitnow" && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-emerald-500/30 bg-card p-5 text-center">
             <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
@@ -1373,6 +1451,8 @@ function RealPaymentStep({
             {submitProofMut.isPending ? t("checkout.submitting") : t("checkout.submitReview")}
           </Button>
         </div>
+      )}
+      </fieldset>
       )}
     </div>
   );
