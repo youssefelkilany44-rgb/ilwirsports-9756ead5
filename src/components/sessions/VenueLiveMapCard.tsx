@@ -53,6 +53,14 @@ import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { routePolyline } from "@/lib/map/route-layer";
 import { getMapDirections } from "@/lib/map-directions.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 type Props = {
   venueName: string | null;
@@ -375,7 +383,8 @@ export function VenueLiveMapCard({
   }
 
   return (
-    <div className="relative">
+    <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+      <div className="relative">
       {/* ambient particle / breathing field behind the card */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute inset-x-6 -top-2 h-32 rounded-full bg-emerald-core/15 blur-3xl animate-ilwir-breathe" />
@@ -519,18 +528,18 @@ export function VenueLiveMapCard({
 
         {/* bottom glassmorphism info card */}
         <div className="absolute inset-x-3 bottom-3">
-          <motion.button
-            type="button"
-            layout
-            onClick={() => {
-              haptic(10);
-              recenter();
-              setSheetOpen(true);
-            }}
-            aria-label={`Focus ${venueName ?? "venue"} on map and open details`}
-            whileTap={{ scale: 0.985 }}
-            className="group block w-full text-left rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-md shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)] transition hover:border-emerald-core/50 hover:shadow-[0_14px_40px_-12px_oklch(0.78_0.16_156/0.45)]"
-          >
+          <SheetTrigger asChild>
+            <motion.button
+              type="button"
+              layout
+              onClick={() => {
+                haptic(10);
+                recenter();
+              }}
+              aria-label={`Focus ${venueName ?? "venue"} on map and open details`}
+              whileTap={{ scale: 0.985 }}
+              className="group block w-full text-left rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-md shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)] transition hover:border-emerald-core/50 hover:shadow-[0_14px_40px_-12px_oklch(0.78_0.16_156/0.45)]"
+            >
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
                 <MapPin className="h-4 w-4" />
@@ -622,42 +631,32 @@ export function VenueLiveMapCard({
                 <span className="italic">{contextLine}</span>
               </p>
             )}
-          </motion.button>
+            </motion.button>
+          </SheetTrigger>
         </div>
       </motion.div>
 
       {/* tappable venue intelligence sheet */}
-      <AnimatePresence>
-        {sheetOpen && (
-          <motion.div
-            key="ilwir-sheet"
-            className="fixed inset-0 z-[1000] flex items-end justify-center px-3 pb-[max(env(safe-area-inset-bottom),0px)] sm:items-center sm:p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSheetOpen(false)}
+      <SheetContent
+        side="bottom"
+        hideDefaultClose
+        overlayClassName="z-[119]"
+        className="inset-x-3 z-[120] mx-auto max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-auto max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-emerald-core/30 bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:inset-y-0 sm:my-auto sm:rounded-3xl"
+      >
+        <SheetTitle className="sr-only">{`${venueName ?? "Venue"} details`}</SheetTitle>
+        <SheetDescription className="sr-only">
+          Venue information, activity counts, and map actions.
+        </SheetDescription>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+        <SheetClose asChild>
+          <button
+            type="button"
+            aria-label="Close venue details"
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-black/40 text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
-            <div className="absolute inset-0 bg-black/65 backdrop-blur-md" />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={`${venueName ?? "Venue"} details`}
-              onClick={(e) => e.stopPropagation()}
-              initial={{ y: 60, opacity: 0, scale: 0.98 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 80, opacity: 0 }}
-              transition={{ type: "spring", damping: 26, stiffness: 280 }}
-              className="relative z-[1] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-full max-w-md overflow-y-auto rounded-t-3xl border border-emerald-core/30 bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:rounded-3xl"
-            >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
-              <button
-                type="button"
-                onClick={() => setSheetOpen(false)}
-                aria-label="Close venue details"
-                className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-black/40 text-mist hover:text-pearl"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </SheetClose>
 
               <div className="flex items-start gap-3">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
@@ -725,18 +724,16 @@ export function VenueLiveMapCard({
               )}
 
               <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 border-t border-border bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSheetOpen(false)}
-                  className="w-full rounded-full border border-border py-2 text-xs font-semibold text-mist hover:text-pearl transition"
-                >
-                  Close
-                </button>
+                <SheetClose asChild>
+                  <button
+                    type="button"
+                    className="min-h-11 w-full rounded-full border border-border px-3 py-2 text-xs font-semibold text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                  >
+                    Close
+                  </button>
+                </SheetClose>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </SheetContent>
 
       {/* scoped marker / route styles */}
       <style>{`
@@ -819,7 +816,8 @@ export function VenueLiveMapCard({
         .leaflet-marker-icon { transition: transform 180ms ease; }
         .leaflet-marker-icon:hover { transform: translate(-50%, -50%) scale(1.08); }
       `}</style>
-    </div>
+      </div>
+    </Sheet>
   );
 }
 

@@ -347,6 +347,14 @@ export interface VenuePrayerContext {
   minutes_until_kickoff?: number | null;
   /** Venue IANA timezone, when the provider returned one. */
   tz?: string | null;
+  /** Canonical provider authority, when prayer timings were resolved. */
+  authority?: import("@/lib/prayer-canonical.server").PrayerAuthority;
+  /** True when an official source was expected but the result is calculated fallback. */
+  estimated?: boolean;
+  /** Approximate JAKIM zone assignment used to select the official timetable. */
+  zone_assignment?: import("@/lib/prayer-canonical.server").PrayerZoneAssignment;
+  /** Provider fetch timestamp, distinct from client request/attempt time. */
+  fetched_at?: number;
 }
 
 /**
@@ -370,7 +378,35 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data }): Promise<VenuePrayerContext> => {
+  .handler(async ({ data, context }): Promise<VenuePrayerContext> => {
+    const unavailable: VenuePrayerContext = {
+      prayer: null,
+      label: null,
+      time: null,
+      before_kickoff: false,
+      venue_name: null,
+      reason: "unavailable",
+    };
+
+    // Service-role data and cached context may only be used after the caller's
+    // own session client confirms the same session is visible under live RLS.
+    // This preserves the public / participant / invite / host / admin policy
+    // in `sessions` and prevents a known private session UUID from becoming a
+    // service-role read capability. Keep this gate ahead of the cache lookup.
+    const callerSupabase = (context as any)?.supabase;
+    if (!callerSupabase) return unavailable;
+    try {
+      const { data: visibleSession, error: visibilityError } = await callerSupabase
+        .from("sessions")
+        .select("id")
+        .eq("id", data.session_id)
+        .maybeSingle();
+      if (visibilityError || !visibleSession) return unavailable;
+    } catch {
+      // Do not leak upstream/RLS diagnostics or continue to the privileged read.
+      return unavailable;
+    }
+
     const cacheKey = data.session_id;
     const now = Date.now();
     const cached = prayerCache.get(cacheKey);
