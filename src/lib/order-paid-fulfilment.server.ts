@@ -1,5 +1,4 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logPaymentAudit } from "@/lib/payment-audit.server";
 
 /**
  * Shared idempotent post-paid fulfilment side effects for BOTH:
@@ -11,7 +10,7 @@ import { logPaymentAudit } from "@/lib/payment-audit.server";
  * (including M5 atomic `FOR UPDATE SKIP LOCKED` license-code assignment).
  * This module handles:
  *  - `checkAwaitingLicenseCodesAlert`: alerts admins if any entitlement fell back to `awaiting_code` (T104)
- *  - `fulfilOrderCompetitionEntitlement`: activates `flex_entry` / `league_entry` / `tournament_entry` once via `fulfil_order_entitlement` RPC (T015, T113)
+ *  - `fulfilOrderCompetitionEntitlement`: activates `flex_entry` / `league_entry` / `tournament_entry` atomically via `fulfil_paid_competition_order` RPC (T015, T113)
  */
 export async function checkAwaitingLicenseCodesAlert(orderId: string): Promise<number> {
   try {
@@ -63,184 +62,29 @@ export async function checkAwaitingLicenseCodesAlert(orderId: string): Promise<n
 
 export async function fulfilOrderCompetitionEntitlement(
   paidOrderId: string,
-  paidOrderInput?: { user_id?: string | null; total_cents?: number | null; currency?: string | null } | null,
-  paymentId?: string | null,
+  _paidOrderInput?: { user_id?: string | null; total_cents?: number | null; currency?: string | null } | null,
+  _paymentId?: string | null,
+  actorId?: string | null,
 ): Promise<{ fulfilled: boolean; skipped: boolean }> {
-  let paidOrder = paidOrderInput ?? null;
-  if (!paidOrder) {
-    const { data } = await supabaseAdmin
-      .from("orders")
-      .select("id, user_id, total_cents, currency")
-      .eq("id", paidOrderId)
-      .maybeSingle();
-    paidOrder = data ?? null;
-  }
-
-  const { data: claim, error: claimError } = await supabaseAdmin.rpc(
-    "fulfil_order_entitlement" as never,
-    { _order_id: paidOrderId } as never,
-  );
-  if (claimError) {
-    throw new Error(`[competition_entitlement_failed] ${claimError.message} — retry approval`);
-  }
-  const binding = (claim ?? {}) as any;
-  if (!binding || binding.ok !== true) {
-    return { fulfilled: false, skipped: true };
-  }
-
-  const payer = String(paidOrder?.user_id ?? "");
-  const bindingUser = String(binding.user_id ?? "");
-  const bindingCents = Number(binding.amount_cents);
-  const orderCents = Number(paidOrder?.total_cents);
-  const bindingCcy = String(binding.currency ?? "").toUpperCase();
-  const orderCcy = String(paidOrder?.currency ?? "").toUpperCase();
-
-  if (
-    !payer ||
-    !bindingUser ||
-    payer !== bindingUser ||
-    !Number.isSafeInteger(bindingCents) ||
-    bindingCents !== orderCents ||
-    !bindingCcy ||
-    bindingCcy !== orderCcy
-  ) {
-    await logPaymentAudit({
-      actor_id: payer || null,
-      action: "competition_binding_mismatch",
-      new_status: "pending",
-      reason: `order:${paidOrderId} binding kind=${binding.kind} target=${binding.target_id}`,
-      payment_id: paymentId ?? null,
-    });
-    return { fulfilled: false, skipped: false };
-  }
-
-  const tag = `${binding.kind}:${binding.target_id}`;
-  if (binding.kind === "flex_entry") {
-    const seasonId = String(binding.target_id);
-    const divCode = String(binding.division_code ?? "");
-    const { data: season } = await supabaseAdmin
-      .from("league_seasons")
-      .select("league_id")
-      .eq("id", seasonId)
-      .maybeSingle();
-    let divisionId: string | null = null;
-    if (season?.league_id) {
-      const code = divCode === "smart_placement" ? "C" : divCode;
-      const { data: div } = await supabaseAdmin
-        .from("league_divisions")
-        .select("id")
-        .eq("league_id", season.league_id)
-        .eq("code", code)
-        .maybeSingle();
-      divisionId = (div?.id as string) ?? null;
-      if (!divisionId) {
-        const { data: anyDiv } = await supabaseAdmin
-          .from("league_divisions")
-          .select("id, sort")
-          .eq("league_id", season.league_id)
-          .order("sort", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        divisionId = (anyDiv?.id as string) ?? null;
-      }
+  // The database checks the authoritative order, binding, target and succeeded
+  // payment while holding locks. Caller-supplied snapshots are never authority.
+  type ServiceRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{
+    data: unknown; error: { code?: string; message: string } | null;
+  }>;
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
+  const { data, error } = await rpc("fulfil_paid_competition_order", {
+    _order_id: paidOrderId,
+    _actor_id: actorId ?? null,
+  });
+  if (error) {
+    if (["42883", "PGRST202"].includes(String(error.code ?? ""))) {
+      throw new Error("[competition_entitlement_failed] [feature_pending_migration] Competition fulfilment is not available yet");
     }
-    if (!divisionId) {
-      throw new Error(`[competition_entitlement_failed] Flex division unresolvable for season ${seasonId} — check league divisions`);
-    }
-    const { data: existing } = await supabaseAdmin
-      .from("flex_players")
-      .select("id")
-      .eq("season_id", seasonId)
-      .eq("user_id", payer)
-      .maybeSingle();
-    if (!existing?.id) {
-      const { error: flexInsErr } = await supabaseAdmin.from("flex_players").insert({
-        season_id: seasonId,
-        user_id: payer,
-        division_id: divisionId,
-        rating: 1500,
-        rating_deviation: 350,
-      } as any);
-      if (flexInsErr) {
-        throw new Error(`[competition_entitlement_failed] flex_players insert failed: ${flexInsErr.message} — retry approval`);
-      }
-    }
-    await logPaymentAudit({
-      actor_id: payer,
-      action: "flex_entry_confirmed",
-      new_status: "active",
-      reason: `order:${paidOrderId} ${tag}`,
-      payment_id: paymentId ?? null,
-    });
-    return { fulfilled: true, skipped: false };
+    throw new Error(`[competition_entitlement_failed] ${error.message} — reconciliation required`);
   }
-
-  if (binding.kind === "league_entry" || binding.kind === "tournament_entry") {
-    const stamp = {
-      status: "confirmed" as any,
-      approved_by: payer,
-      approved_at: new Date().toISOString(),
-    };
-    if (binding.kind === "league_entry") {
-      const snapshot = await (supabaseAdmin as any).rpc("bind_legacy_team_currency", {
-        _team_id: String(binding.target_id),
-      });
-      if (snapshot.error) {
-        throw new Error("[competition_entitlement_failed] league_entry_snapshot_requires_review — verify team currency");
-      }
-      const { data: teamRows, error: teamErr } = await supabaseAdmin
-        .from("league_teams")
-        .update(stamp)
-        .eq("id", String(binding.target_id))
-        .eq("captain_user_id", payer)
-        .eq("amount_cents", bindingCents)
-        .eq("currency" as any, bindingCcy)
-        .in("status", ["pending_payment", "confirmed"])
-        .select("id");
-      if (teamErr) {
-        throw new Error(`[competition_entitlement_failed] league_teams confirm failed: ${teamErr.message} — retry approval`);
-      }
-      if (!teamRows || teamRows.length === 0) {
-        await logPaymentAudit({
-          actor_id: payer,
-          action: "league_entry_unmatched",
-          new_status: "pending",
-          reason: `order:${paidOrderId} ${tag}: confirm matched no team`,
-          payment_id: paymentId ?? null,
-        });
-        return { fulfilled: false, skipped: false };
-      }
-    } else {
-      const { data: regRows, error: regErr } = await supabaseAdmin
-        .from("tournament_registrations")
-        .update(stamp)
-        .eq("id", String(binding.target_id))
-        .eq("user_id", payer)
-        .is("cancelled_at", null)
-        .select("id");
-      if (regErr) {
-        throw new Error(`[competition_entitlement_failed] tournament_registrations confirm failed: ${regErr.message} — retry approval`);
-      }
-      if (!regRows || regRows.length === 0) {
-        await logPaymentAudit({
-          actor_id: payer,
-          action: "tournament_entry_unmatched",
-          new_status: "pending",
-          reason: `order:${paidOrderId} ${tag}: confirm matched no registration`,
-          payment_id: paymentId ?? null,
-        });
-        return { fulfilled: false, skipped: false };
-      }
-    }
-    await logPaymentAudit({
-      actor_id: payer,
-      action: `${binding.kind}_confirmed`,
-      new_status: "confirmed",
-      reason: `order:${paidOrderId} ${tag}`,
-      payment_id: paymentId ?? null,
-    });
-    return { fulfilled: true, skipped: false };
+  if (!data || typeof data !== "object" || !("fulfilled" in data) || !("skipped" in data) ||
+      typeof data.fulfilled !== "boolean" || typeof data.skipped !== "boolean") {
+    throw new Error("[competition_entitlement_failed] Invalid fulfilment result — reconciliation required");
   }
-
-  return { fulfilled: false, skipped: true };
+  return { fulfilled: data.fulfilled, skipped: data.skipped };
 }
