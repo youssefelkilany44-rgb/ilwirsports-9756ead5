@@ -680,7 +680,8 @@ export async function saveLineupSettings(
       formation: formation.name,
       position_limits: positionLimits,
       bench_per_team: benchPerTeam,
-      capacity: effectiveCapacity,
+      // Only record a capacity when this save actually changed it.
+      ...(input.capacity === undefined ? {} : { capacity: input.capacity }),
     },
     metadata: { moved_count: moved.length },
   });
