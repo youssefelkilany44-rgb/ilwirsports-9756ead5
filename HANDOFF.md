@@ -1,4 +1,14 @@
-## 2026-11-04 — Two-release continuation (latest)
+## 2026-11-04 — Release 2 (R028-49, R028-50, R028-52)
+
+Release 2 was committed as `41b23cc7eded533409818b30f5000161a95c9f81` on branch `codex/028-release2-1104`, the full guard printed `PRE-PUSH GUARD: OK`, and the commit was pushed to `origin/main` on 2026-11-04; GitHub main read back the same SHA.
+
+DID: bench/team/formation changes now write the booking capacity in the same authorized transaction (new forward migration `20261104090000_session_lineup_capacity_atomic.sql`), the host editor uses 44px steppers with a live value and a capacity before→after line, the payment health screen reads Vault credential slots instead of env only, Flex platform leagues render their allowed rails, and public articles no longer render the `session-facts` HTML markers.
+
+EVIDENCE: `tsc --noEmit` exit 0; new PGlite capacity suite 7 passed / 1 todo (two-connection race needs a disposable multi-connection Postgres); article marker suite 4/4; payments-health-vault 4/4; full 023+028 sweep 1575 passed with 9 failures in unrelated store/review/recovery suites that predate this branch.
+
+NOT DONE: the migration is committed but not applied to the deployed database; the two-connection race proof, 320/375px venue measurement, R028-51 (DuitNow fixture not in the repo), R028-53 and R028-54 remain open; Phase D has not run.
+
+## 2026-11-04 — Two-release continuation
 
 Release 1 is prepared on base `18116a5137cb045db8a59f257546d39310799f7c`; GitHub main, Lovable and the live `/version.json` all returned that base at preflight. Release 1 was committed as `d278a31e88953e6418e5bdc859bd8888c3022be5`, the full guard printed `PRE-PUSH GUARD: OK`, and the commit was pushed to `origin/main` on 2026-11-04; GitHub main read back the same SHA. Fresh gates on the final tree: `tsc --noEmit` exit 0; the pinned Vitest 3 group passed 25 files / 180 tests; `node scripts/verify-session-core-contract.cjs` passed 39 assertions; the three new modules have 0 lint diagnostics. The broader touched-file ESLint run still reports the repository's existing prettier / `no-explicit-any` baseline (2,416 errors / 53 warnings, overwhelmingly `prettier/prettier`; untouched files reproduce the same pattern), so it is not a clean lint run. Three Luna reviewers are inspecting the current dirty tree for standards, spec coverage and venue presentation. Their results are not yet accepted as verification.
 
