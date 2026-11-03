@@ -192,6 +192,9 @@ describe.each(FORMATS)("ManageSessionSheet FormatView — $sportName", ({ sportN
     expect(team4.className).toContain("min-h-11");
     await screen.findByRole("button", { name: new RegExp(`GK \\+ ${formation}`) });
 
+    // 28 booked seats. The team count changes the bench the server derives,
+    // and the bench is part of the capacity, so the save carries both.
+    const capacityAfter = { 2: 28, 3: 27, 4: 28 } as const;
     for (const [button, teamCount] of [
       [team3, 3],
       [team4, 4],
@@ -204,6 +207,7 @@ describe.each(FORMATS)("ManageSessionSheet FormatView — $sportName", ({ sportN
             session_id: session.id,
             team_count: teamCount,
             formation,
+            capacity: capacityAfter[teamCount],
           },
         }),
       );

@@ -356,7 +356,8 @@ describe("023 T16 TeamsLineupStep (controlled)", () => {
 
     await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(saveSpy.mock.calls[0][0]).toEqual({
-      data: { session_id: SESSION_ID, team_count: 3, formation: "4-3-3" },
+      // 33 seats, 11 starters x 3 teams = 33, so the derived bench is 0.
+      data: { session_id: SESSION_ID, team_count: 3, formation: "4-3-3", capacity: 33 },
     });
   });
 });

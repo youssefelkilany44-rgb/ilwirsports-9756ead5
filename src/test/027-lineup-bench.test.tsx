@@ -4,7 +4,8 @@
  * Contract: `position_limits.SUB` is already the per-team substitute cap the
  * lineup RPC enforces. `bench_per_team` is an optional strict input that
  * overrides the derived `defaultLimits(...).subCap`; omitting it keeps the
- * derived value, and it never changes `sessions.capacity`.
+ * derived value. 028 R028-49 makes the bench part of the booking capacity, so
+ * the host editor saves (starters + bench) x teams with the lineup change.
  *
  * Seams:
  * - real `saveLineupSettings` against an in-memory Supabase surface;
@@ -49,7 +50,7 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
 });
 
 import React from "react";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import {
   TeamsLineupStep,
   DEFAULT_TEAMS_LINEUP,
@@ -324,12 +325,19 @@ describe("027 T010 bench control", () => {
       />,
     );
 
-    const bench = screen.getByLabelText(/bench players per team/i) as HTMLInputElement;
-    expect(bench.value).toBe("4");
-    expect(screen.getByText(/does not change how many players can join/i)).toBeTruthy();
+    const group = screen.getByRole("group", { name: /bench players per team/i });
+    expect(within(group).getByTestId("bench-value").textContent).toBe("4");
+    expect(screen.getByText(/\(starters \+ bench\) × teams/i)).toBeTruthy();
+    // 11 starters + the derived 4 bench, two teams = the 30 booked seats.
+    expect(screen.getByTestId("bench-capacity-preview").textContent).toBe("Capacity: 30 → 30");
 
-    fireEvent.change(bench, { target: { value: "6" } });
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ benchPerTeam: 6 }));
+    // The stepper is 44px tall and 44px wide at the mobile size.
+    const more = within(group).getByRole("button", { name: /more bench players/i });
+    expect(more.className).toContain("min-h-11");
+    expect(more.className).toContain("min-w-11");
+
+    fireEvent.click(more);
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ benchPerTeam: 5 }));
   });
 
   it("clamps typed values to 0..99 instead of saving an impossible bench", () => {
@@ -344,11 +352,42 @@ describe("027 T010 bench control", () => {
       />,
     );
 
-    const bench = screen.getByLabelText(/bench players per team/i);
-    fireEvent.change(bench, { target: { value: "150" } });
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ benchPerTeam: 99 }));
-    fireEvent.change(bench, { target: { value: "-3" } });
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ benchPerTeam: 0 }));
+    const top = render(
+      <TeamsLineupStep
+        sportName="Futsal"
+        playFormat="5v5"
+        capacity={16}
+        value={{ ...DEFAULT_TEAMS_LINEUP, benchPerTeam: 99 }}
+        onChange={onChange}
+      />,
+    );
+    const topGroup = within(top.container).getByRole("group", {
+      name: /bench players per team/i,
+    });
+    const topMore = within(topGroup).getByRole("button", { name: /more bench players/i });
+    expect(topMore).toHaveProperty("disabled", true);
+    fireEvent.click(topMore);
+    expect(onChange).not.toHaveBeenCalled();
+    top.unmount();
+
+    const bottom = render(
+      <TeamsLineupStep
+        sportName="Futsal"
+        playFormat="5v5"
+        capacity={16}
+        value={{ ...DEFAULT_TEAMS_LINEUP, benchPerTeam: 0 }}
+        onChange={onChange}
+      />,
+    );
+    const bottomGroup = within(bottom.container).getByRole("group", {
+      name: /bench players per team/i,
+    });
+    const bottomFewer = within(bottomGroup).getByRole("button", {
+      name: /fewer bench players/i,
+    });
+    expect(bottomFewer).toHaveProperty("disabled", true);
+    fireEvent.click(bottomFewer);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("saves the bench through the same server fn in the edit sheet", async () => {
@@ -362,13 +401,19 @@ describe("027 T010 bench control", () => {
       />,
     );
 
-    const bench = screen.getByLabelText(/bench players per team/i);
-    fireEvent.change(bench, { target: { value: "5" } });
-    fireEvent.blur(bench);
+    const group = screen.getByRole("group", { name: /bench players per team/i });
+    fireEvent.click(within(group).getByRole("button", { name: /more bench players/i }));
 
     await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(saveSpy.mock.calls[0][0]).toMatchObject({
-      data: { session_id: SESSION, team_count: 2, formation: "4-3-3", bench_per_team: 5 },
+      data: {
+        session_id: SESSION,
+        team_count: 2,
+        formation: "4-3-3",
+        bench_per_team: 5,
+        // The bench is part of the booking capacity, written in the same save.
+        capacity: 32,
+      },
     });
   });
 

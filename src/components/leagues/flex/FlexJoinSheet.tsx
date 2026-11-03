@@ -584,21 +584,21 @@ export function FlexJoinSheet({
 
             {isPaid ? (
               <>
-                {isPlatformLeague && allowedRails.includes("hitpay") ? (
-                  /* PLATFORM LEAGUE → HitPay ONLY (DuitNow QR is a method inside HitPay). */
+                {isPlatformLeague && allowedRails.length === 1 && allowedRails.includes("hitpay") ? (
+                  /* HitPay is the only ready rail right now; DuitNow QR is a method inside HitPay. */
                   <div className="rounded-xl border border-primary/40 bg-primary/[0.06] p-3">
                     <div className="font-semibold text-pearl flex items-center gap-1.5 text-sm">
                       <CreditCard className="size-4" /> HitPay secure checkout
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
-                      ILWIR platform leagues use HitPay only. Pay with cards, FPX, e-wallets, or
-                      DuitNow QR — all inside the HitPay checkout. Your spot is confirmed
-                      automatically the moment payment succeeds.
+                      HitPay is the only ready payment method for this platform league right now.
+                      Pay with cards, FPX, e-wallets, or DuitNow QR inside the HitPay checkout. Your
+                      spot is confirmed automatically the moment payment succeeds.
                     </p>
                   </div>
                 ) : (
                   <>
-                    {allowedRails.length === 0 || isPlatformLeague ? (
+                    {allowedRails.length === 0 ? (
                       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
                         {paymentMethods.isError ? (
                           <>

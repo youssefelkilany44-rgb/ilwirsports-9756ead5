@@ -19,6 +19,7 @@
 import { useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { defaultLimits, formationsFor, type Formation } from "@/lib/lineup/formations";
 import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
@@ -35,7 +36,8 @@ export type TeamsLineupDraft = {
   whatsappUrl?: string;
   /**
    * Optional host-chosen bench size per team, 0..99. Omitted keeps the
-   * capacity-derived SUB cap. Never changes how many players can join.
+   * capacity-derived SUB cap. In the host editor, saving a bench size also
+   * updates the session's booking capacity in the same transaction.
    */
   benchPerTeam?: number;
 };
@@ -241,7 +243,7 @@ export function TeamsLineupStep({
   /** Saves the lineup settings. `enabled` is sent only for the on/off switch; `names` only for team names. */
   async function saveNow(
     next: TeamsLineupDraft,
-    extra: { enabled?: boolean; names?: boolean } = {},
+    extra: { enabled?: boolean; names?: boolean; capacity?: boolean } = {},
   ): Promise<boolean> {
     if (!saveSessionId) return false;
     const fields = lineupSaveFields(sportName, playFormat, next);
@@ -250,6 +252,14 @@ export function TeamsLineupStep({
       return false;
     }
     const data: Record<string, unknown> = { session_id: saveSessionId, ...fields };
+    // Only a bench, team-count or formation change is a capacity change. A name,
+    // link or on/off save must never rewrite the host's booking capacity.
+    const nextLimits =
+      extra.capacity && formation ? defaultLimits(formation, capacity, next.teamCount) : null;
+    if (nextLimits) {
+      const nextBench = next.benchPerTeam ?? nextLimits.subCap;
+      data.capacity = (nextLimits.startersPerTeam + nextBench) * next.teamCount;
+    }
     if (extra.enabled !== undefined) data.enabled = extra.enabled;
     if (extra.names) data.teams = namesForSave(next);
     try {
@@ -268,7 +278,10 @@ export function TeamsLineupStep({
     }
   }
 
-  function commit(next: TeamsLineupDraft, extra: { enabled?: boolean } = {}) {
+  function commit(
+    next: TeamsLineupDraft,
+    extra: { enabled?: boolean; names?: boolean; capacity?: boolean } = {},
+  ) {
     patch(next);
     void saveNow(next, extra);
   }
@@ -282,12 +295,25 @@ export function TeamsLineupStep({
     if (ok) savedNamesRef.current = key;
   }
 
-  /** Bench size saves on blur, and only when the host changed it. */
-  async function saveBench() {
+  /** Bench size saves when the stepper changes it, and only when the host changed it. */
+  async function saveBench(next: TeamsLineupDraft = draft) {
     if (!saveSessionId) return;
-    if (draft.benchPerTeam === undefined || draft.benchPerTeam === savedBenchRef.current) return;
-    const ok = await saveNow(draft);
-    if (ok) savedBenchRef.current = draft.benchPerTeam;
+    if (next.benchPerTeam === undefined || next.benchPerTeam === savedBenchRef.current) return;
+    const ok = await saveNow(next, { capacity: true });
+    if (ok) savedBenchRef.current = next.benchPerTeam;
+  }
+
+  /**
+   * Plus/minus step. The booking capacity is (starters + bench) x teams, so a
+   * bench change is a capacity change. The host editor sends it to the server
+   * in the same authorized call; the creation wizard keeps it in form state.
+   */
+  function stepBench(delta: number) {
+    const nextValue = Math.max(0, Math.min(99, benchValue + delta));
+    if (nextValue === benchValue) return;
+    const next = { ...draft, benchPerTeam: nextValue };
+    patch(next);
+    if (saveSessionId) void saveBench(next);
   }
 
   async function saveLink() {
@@ -354,7 +380,7 @@ export function TeamsLineupStep({
                   key={n}
                   type="button"
                   aria-pressed={draft.teamCount === n}
-                  onClick={() => commit({ ...draft, teamCount: n })}
+                  onClick={() => commit({ ...draft, teamCount: n }, { capacity: true })}
                   className={cn(pillBase, draft.teamCount === n ? pillOn : pillOff)}
                 >
                   {t("sessions.lineup.setup.teamCount", { n })}
@@ -418,7 +444,9 @@ export function TeamsLineupStep({
                       key={f.name}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => commit({ ...draft, formationName: f.name })}
+                      onClick={() =>
+                        commit({ ...draft, formationName: f.name }, { capacity: true })
+                      }
                       className={cn(
                         pillBase,
                         "flex flex-col items-start justify-center py-2 text-left",
@@ -438,22 +466,49 @@ export function TeamsLineupStep({
 
           {formation && limits && (
             <div className="space-y-1.5">
-              <label htmlFor={benchId} className="text-xs font-semibold text-mist">
+              <span id={benchId} className="text-xs font-semibold text-mist">
                 {t("sessions.lineup.setup.bench")}
-              </label>
-              <input
-                id={benchId}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={99}
-                step={1}
-                value={benchValue}
-                onChange={(e) => patch({ ...draft, benchPerTeam: clampBench(e.target.value) })}
-                onBlur={() => void saveBench()}
-                className={cn(fieldBase, "max-w-[8rem]")}
-              />
-              <p className="text-[11px] text-mist">{t("sessions.lineup.setup.benchHint")}</p>
+              </span>
+              <div role="group" aria-labelledby={benchId} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Fewer bench players"
+                  aria-describedby={benchId}
+                  disabled={benchValue <= 0}
+                  onClick={() => stepBench(-1)}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span
+                  aria-live="polite"
+                  data-testid="bench-value"
+                  className="min-w-10 text-center text-lg font-semibold text-pearl"
+                >
+                  {benchValue}
+                </span>
+                <button
+                  type="button"
+                  aria-label="More bench players"
+                  aria-describedby={benchId}
+                  disabled={benchValue >= 99}
+                  onClick={() => stepBench(1)}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
+                >
+                  <Plus className="size-4" />
+                </button>
+                <span className="text-[11px] text-mist">
+                  {t("sessions.lineup.setup.benchHint")}
+                </span>
+              </div>
+              <p className="text-[11px] text-mist" data-testid="bench-capacity-preview">
+                Capacity: {capacity} → {(limits.startersPerTeam + benchValue) * limits.teamCount}
+              </p>
+              {(limits.startersPerTeam + benchValue) * limits.teamCount < limits.startersNeeded && (
+                <p className="text-[11px] text-amber-400">
+                  Capacity is below the {limits.startersNeeded} starting spots.
+                </p>
+              )}
             </div>
           )}
 

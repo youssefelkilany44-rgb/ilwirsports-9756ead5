@@ -377,6 +377,122 @@ export function railEnabled(
   return ready && settings.domainRules[domain]?.[rail] === true;
 }
 
+export interface HitpayCredentialPresence {
+  mode: HitpayMode;
+  hasApiKey: boolean;
+  hasSalt: boolean;
+  ready: boolean;
+  sharedVarsPresent: boolean;
+  /** A half-entered Vault pair is ignored at runtime; say so instead of implying readiness. */
+  vaultPartial: boolean;
+  source: "vault" | "env" | "none";
+  environments: {
+    sandbox: { apiKey: boolean; salt: boolean; webhookSalt: boolean; source: "vault" | "env" | "none" };
+    live: { apiKey: boolean; salt: boolean; webhookSalt: boolean; source: "vault" | "env" | "none" };
+  };
+}
+
+function envHas(env: HitpayEnv, names: string[]): boolean {
+  const record = env as Record<string, string | undefined>;
+  return names.some((name) => Boolean(record[name] && String(record[name]).trim()));
+}
+
+function slotSet(slots: Record<string, unknown>, name: string): boolean {
+  const value = slots[name];
+  if (value === null || value === undefined || value === false) return false;
+  // The admin RPC returns { last4, set_at, set_by } for a set slot.
+  if (typeof value === "object") return true;
+  return Boolean(value);
+}
+
+/**
+ * Merge the Vault slot metadata with the environment names for the health view.
+ *
+ * The runtime resolves a credential PAIR whole: a half-entered Vault pair is
+ * ignored and the environment pair is used instead. The ready flag follows that
+ * rule; hasApiKey / hasSalt remain individual presence facts so the owner can
+ * see exactly which half is missing.
+ */
+export function mergeHitpayCredentialPresence(
+  mode: HitpayMode,
+  slots: Record<string, unknown>,
+  env: HitpayEnv = process.env as HitpayEnv,
+): HitpayCredentialPresence {
+  const sandboxVault = {
+    apiKey: slotSet(slots, "sandbox_api_key"),
+    salt: slotSet(slots, "sandbox_salt"),
+    webhookSalt: envHas(env, ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"]),
+  };
+  const liveVault = {
+    apiKey: slotSet(slots, "live_api_key"),
+    salt: slotSet(slots, "live_salt"),
+    webhookSalt: envHas(env, ["HITPAY_LIVE_WEBHOOK_SALT"]),
+  };
+  const sandboxEnvKey = envHas(env, ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"]);
+  const sandboxEnvSalt = envHas(env, ["HITPAY_SANDBOX_SALT", "HITPAY_SALT"]);
+  const liveEnvKey = envHas(env, ["HITPAY_LIVE_API_KEY"]);
+  const liveEnvSalt = envHas(env, ["HITPAY_LIVE_SALT"]);
+
+  const sandboxSource: "vault" | "env" | "none" =
+    sandboxVault.apiKey && sandboxVault.salt
+      ? "vault"
+      : sandboxEnvKey && sandboxEnvSalt
+        ? "env"
+        : "none";
+  const liveSource: "vault" | "env" | "none" =
+    liveVault.apiKey && liveVault.salt ? "vault" : liveEnvKey && liveEnvSalt ? "env" : "none";
+
+  const active = mode === "live" ? liveVault : sandboxVault;
+  const activeEnvKey = mode === "live" ? liveEnvKey : sandboxEnvKey;
+  const activeEnvSalt = mode === "live" ? liveEnvSalt : sandboxEnvSalt;
+  const activeVaultPair = active.apiKey && active.salt;
+  const activeEnvPair = activeEnvKey && activeEnvSalt;
+
+  return {
+    mode,
+    hasApiKey: active.apiKey || activeEnvKey,
+    hasSalt: active.salt || activeEnvSalt,
+    ready: activeVaultPair || activeEnvPair,
+    sharedVarsPresent: envHas(env, ["HITPAY_API_KEY", "HITPAY_SALT", "HITPAY_WEBHOOK_SALT"]),
+    vaultPartial: (active.apiKey || active.salt) && !activeVaultPair,
+    source: activeVaultPair ? "vault" : activeEnvPair ? "env" : "none",
+    environments: {
+      sandbox: {
+        apiKey: sandboxVault.apiKey || sandboxEnvKey,
+        salt: sandboxVault.salt || sandboxEnvSalt,
+        webhookSalt: sandboxVault.webhookSalt,
+        source: sandboxSource,
+      },
+      live: {
+        apiKey: liveVault.apiKey || liveEnvKey,
+        salt: liveVault.salt || liveEnvSalt,
+        webhookSalt: liveVault.webhookSalt,
+        source: liveSource,
+      },
+    },
+  };
+}
+
+export async function resolveHitpayCredentialPresence(
+  options: Pick<ResolveHitpayRuntimeOptions, "db" | "env"> = {},
+): Promise<HitpayCredentialPresence> {
+  const db = options.db ?? supabaseRuntimeDb();
+  const env = options.env ?? (process.env as HitpayEnv);
+  const envMode = resolveHitpayMode(env.HITPAY_MODE);
+  try {
+    const { data, error } = await db.rpc("hitpay_admin_settings_view");
+    if (error) return mergeHitpayCredentialPresence(envMode, {}, env);
+    const row = (data ?? {}) as Record<string, unknown>;
+    const slots =
+      row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
+    const mode: HitpayMode =
+      row.mode === "live" ? "live" : row.mode === "sandbox" ? "sandbox" : envMode;
+    return mergeHitpayCredentialPresence(mode, slots, env);
+  } catch {
+    return mergeHitpayCredentialPresence(envMode, {}, env);
+  }
+}
+
 /**
  * Resolve the effective ready payment rails for a domain from the projection/settings row (Spec 028 T011).
  */

@@ -93,6 +93,9 @@ export default defineTool({
       );
     }
 
+    // Bench and team count are the booking capacity, not just a pitch label.
+    // The same value goes to the atomic capacity RPC as the browser path.
+    const capacityAfter = (picked.slots.length + effectiveBench) * team_count;
     const target = `lineup-settings:${session_id}`;
     const fingerprint = fingerprintConfirmState({
       session_id,
@@ -119,6 +122,7 @@ export default defineTool({
             team_names: team_names ?? "keep the saved names",
             enabled: enabled ?? "keep the saved on/off setting",
             bench_per_team: effectiveBench,
+            capacity_after: capacityAfter,
             bench_source: bench_per_team === undefined ? "capacity default" : "chosen",
             players_on_bench: view.spots.filter((spot) => spot.slot === "SUB").length,
             players_moved_to_bench: movingToBench,
@@ -148,6 +152,7 @@ export default defineTool({
       formation: picked.name,
       teams: team_names?.map((name) => ({ name })),
       benchPerTeam: effectiveBench,
+      capacity: capacityAfter,
       ...(enabled === undefined ? {} : { enabled }),
     });
     if (!saved.ok) return errorResult(saved.message, saved.code);
@@ -159,6 +164,7 @@ export default defineTool({
         team_count: saved.teamCount,
         formation: saved.formation,
         bench_per_team: effectiveBench,
+        capacity_after: saved.capacity,
         players_moved_to_bench: saved.moved.length,
       },
       "lineup_settings",

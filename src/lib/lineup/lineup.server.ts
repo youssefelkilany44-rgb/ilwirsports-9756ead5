@@ -83,6 +83,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_TEAM_COUNT: "Choose 2 to 4 teams",
   INVALID_FORMATION: "That formation does not fit this sport and format",
   INVALID_BENCH: "Choose 0 to 99 bench players per team",
+  INVALID_CAPACITY: "Choose a capacity between 1 and 999",
+  CAPACITY_BELOW_OCCUPIED: "Capacity cannot drop below the players already in. Free a seat first",
   INVALID_LIMITS: "Those position limits are not valid",
   INVALID_TEAMS: "Check the team names and try again",
   TEAM_IN_USE: "Players are on a team you are removing. Move them first",
@@ -589,15 +591,22 @@ export async function saveLineupSettings(
     enabled?: boolean;
     /**
      * Optional host-chosen bench size per team, 0..99. Omitted keeps the
-     * capacity-derived SUB cap. Never changes sessions.capacity.
+     * capacity-derived SUB cap.
      */
     benchPerTeam?: number;
+    /**
+     * Optional booking capacity after the change. When present, the lineup
+     * settings and sessions.capacity are written by one RPC in one transaction;
+     * the RPC refuses a capacity below the occupied seats.
+     */
+    capacity?: number;
   },
 ): Promise<
   LineupOutcome<{
     teamCount: number;
     formation: string;
     moved: Array<{ userId: string; teamIndex: number }>;
+    capacity: number;
   }>
 > {
   const session = await readSession(client, input.sessionId);
@@ -610,7 +619,8 @@ export async function saveLineupSettings(
   }
   const formation = await resolveFormation(client, session, input.formation);
   if (!formation) return fail("INVALID_FORMATION");
-  const limits = defaultLimits(formation, Number(session.capacity ?? 0), input.teamCount);
+  const effectiveCapacity = input.capacity ?? Number(session.capacity ?? 0);
+  const limits = defaultLimits(formation, effectiveCapacity, input.teamCount);
   if (!limits) return fail("INVALID_FORMATION");
 
   if (input.benchPerTeam !== undefined) {
@@ -620,6 +630,11 @@ export async function saveLineupSettings(
       input.benchPerTeam > 99
     ) {
       return fail("INVALID_BENCH");
+    }
+  }
+  if (input.capacity !== undefined) {
+    if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > 999) {
+      return fail("INVALID_CAPACITY");
     }
   }
   const benchPerTeam = input.benchPerTeam ?? limits.subCap;
@@ -637,14 +652,20 @@ export async function saveLineupSettings(
   const enabled =
     typeof input.enabled === "boolean" ? input.enabled : current ? current.enabled === true : true;
 
-  const { data, error } = await client.rpc("host_set_lineup_settings", {
+  const rpcName =
+    input.capacity === undefined
+      ? "host_set_lineup_settings"
+      : "host_set_lineup_settings_with_capacity";
+  const rpcParams: Record<string, unknown> = {
     p_session_id: input.sessionId,
     p_enabled: enabled,
     p_team_count: input.teamCount,
     p_formation: formation.name,
     p_position_limits: positionLimits,
     p_teams: teams,
-  });
+  };
+  if (input.capacity !== undefined) rpcParams.p_capacity = input.capacity;
+  const { data, error } = await client.rpc(rpcName, rpcParams);
   if (error) return fromRpcError(error);
 
   const moved = movedFrom(data);
@@ -659,6 +680,7 @@ export async function saveLineupSettings(
       formation: formation.name,
       position_limits: positionLimits,
       bench_per_team: benchPerTeam,
+      capacity: effectiveCapacity,
     },
     metadata: { moved_count: moved.length },
   });
@@ -672,6 +694,7 @@ export async function saveLineupSettings(
     teamCount: input.teamCount,
     formation: formation.name,
     moved: moved.map((row) => ({ userId: row.userId, teamIndex: row.teamIndex })),
+    capacity: effectiveCapacity,
   };
 }
 

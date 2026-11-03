@@ -161,6 +161,14 @@ function PaymentsHealthPage() {
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-mist">Mode</p>
                 <p className="mt-0.5 font-mono text-xs text-pearl uppercase">{railHealth?.mode ?? "sandbox"}</p>
+                <p className="mt-1 text-[10px] text-mist">
+                  {railHealth?.source === "vault"
+                    ? "Source: Vault"
+                    : railHealth?.source === "env"
+                      ? "Source: Environment"
+                      : "Source: not configured"}
+                  {railHealth?.vaultPartial ? " · Vault pair incomplete" : ""}
+                </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-mist">API Key</p>
@@ -169,7 +177,7 @@ function PaymentsHealthPage() {
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">Webhook Salt</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">API Salt</p>
                 <p className={`mt-0.5 text-xs font-medium ${railHealth?.hasSalt ? "text-emerald-400" : "text-amber-400"}`}>
                   {railHealth?.hasSalt ? "Configured" : "Absent"}
                 </p>

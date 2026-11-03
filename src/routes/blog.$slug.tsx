@@ -5,6 +5,7 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
+import { renderMd } from "@/lib/article-markdown";
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
@@ -173,38 +174,6 @@ export const Route = createFileRoute("/blog/$slug")({
   },
   component: BlogArticle,
 });
-
-function renderMd(md: string): string {
-  // Minimal safe markdown → HTML: headings, paragraphs, bold, italic, links.
-  const esc = (s: string) =>
-    s.replace(
-      /[&<>"]/g,
-      (c) =>
-        (({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }) as Record<string, string>)[c]!,
-    );
-  // Allow only http(s), mailto, anchors, or same-origin relative URLs.
-  // Reject javascript:, vbscript:, data:, etc. to prevent stored XSS.
-  const safeHref = (raw: string): string => {
-    const url = raw.trim();
-    if (/^(https?:\/\/|mailto:|#)/i.test(url)) return url;
-    if (url.startsWith("/") && !url.startsWith("//")) return url;
-    return "#";
-  };
-  return esc(md)
-    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
-    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
-    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /\[([^\]]+)\]\(([^)]+)\)/g,
-      (_m, text: string, href: string) =>
-        `<a href="${esc(safeHref(href))}" rel="noopener noreferrer" target="_blank">${text}</a>`,
-    )
-    .split(/\n\n+/)
-    .map((p) => (p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`))
-    .join("\n");
-}
 
 function ArticleSocialBlock({ articleId }: { articleId: string }) {
   const { user, loading: authLoading } = useAuth();

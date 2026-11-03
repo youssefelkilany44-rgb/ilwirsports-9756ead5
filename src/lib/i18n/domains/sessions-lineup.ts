@@ -67,7 +67,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "Formation",
     "sessions.lineup.setup.bench": "Bench players per team",
     "sessions.lineup.setup.benchHint":
-      "Substitutes per team. This does not change how many players can join the session.",
+      "Substitutes per team. Bench size and team count set the join capacity: (starters + bench) × teams.",
     "sessions.lineup.setup.pickFormat": "Pick a play format above to see formations.",
     "sessions.lineup.setup.players": "{count} players",
     "sessions.lineup.setup.players.one": "{count} player",
@@ -162,7 +162,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "Formasi",
     "sessions.lineup.setup.bench": "Pemain simpanan setiap pasukan",
     "sessions.lineup.setup.benchHint":
-      "Pemain simpanan setiap pasukan. Ini tidak mengubah bilangan pemain yang boleh menyertai sesi.",
+      "Pemain simpanan setiap pasukan. Saiz bangku dan bilangan pasukan menetapkan kapasiti sertai: (pemain utama + simpanan) × pasukan.",
     "sessions.lineup.setup.pickFormat": "Pilih format permainan di atas untuk melihat formasi.",
     "sessions.lineup.setup.players": "{count} pemain",
     "sessions.lineup.setup.players.one": "{count} pemain",
@@ -255,7 +255,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "التشكيل",
     "sessions.lineup.setup.bench": "لاعبو البدل لكل فريق",
     "sessions.lineup.setup.benchHint":
-      "لاعبو البدل لكل فريق. هذا لا يغيّر عدد اللاعبين الذين يمكنهم الانضمام إلى الجلسة.",
+      "لاعبو البدل لكل فريق. عدد البدلاء وعدد الفرق يحددان سعة الانضمام: (الأساسيون + البدلاء) × الفرق.",
     "sessions.lineup.setup.pickFormat": "اختر نظام اللعب أعلاه لعرض التشكيلات.",
     "sessions.lineup.setup.players": "{count} لاعبًا",
     "sessions.lineup.setup.players.one": "لاعب واحد",
@@ -350,7 +350,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "Formasi",
     "sessions.lineup.setup.bench": "Pemain cadangan per tim",
     "sessions.lineup.setup.benchHint":
-      "Pemain cadangan per tim. Ini tidak mengubah berapa banyak pemain yang bisa bergabung dengan sesi.",
+      "Pemain cadangan per tim. Jumlah cadangan dan jumlah tim menentukan kapasitas bergabung: (pemain inti + cadangan) × tim.",
     "sessions.lineup.setup.pickFormat": "Pilih format permainan di atas untuk melihat formasi.",
     "sessions.lineup.setup.players": "{count} pemain",
     "sessions.lineup.setup.players.one": "{count} pemain",
@@ -444,7 +444,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "Diziliş",
     "sessions.lineup.setup.bench": "Takım başına yedek oyuncu",
     "sessions.lineup.setup.benchHint":
-      "Takım başına yedek oyuncu. Bu, oturuma kaç oyuncunun katılabileceğini değiştirmez.",
+      "Takım başına yedek oyuncu. Yedek sayısı ve takım sayısı katılım kapasitesini belirler: (ilk on bir + yedek) × takım.",
     "sessions.lineup.setup.pickFormat": "Dizilişleri görmek için yukarıdan bir oyun formatı seçin.",
     "sessions.lineup.setup.players": "{count} oyuncu",
     "sessions.lineup.setup.players.one": "{count} oyuncu",
@@ -539,7 +539,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "فارمیشن",
     "sessions.lineup.setup.bench": "فی ٹیم بینچ کھلاڑی",
     "sessions.lineup.setup.benchHint":
-      "فی ٹیم بینچ کھلاڑی۔ اس سے سیشن میں شامل ہونے والے کھلاڑیوں کی تعداد نہیں بدلتی۔",
+      "فی ٹیم بینچ کھلاڑی۔ بینچ کی تعداد اور ٹیموں کی تعداد شمولیت کی گنجائش طے کرتی ہے: (بنیادی کھلاڑی + بینچ) × ٹیمیں۔",
     "sessions.lineup.setup.pickFormat": "فارمیشن دیکھنے کے لیے اوپر پلے فارمیٹ چنیں۔",
     "sessions.lineup.setup.players": "{count} کھلاڑی",
     "sessions.lineup.setup.players.one": "{count} کھلاڑی",
@@ -636,7 +636,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.setup.formation": "Formation",
     "sessions.lineup.setup.bench": "Remplaçants par équipe",
     "sessions.lineup.setup.benchHint":
-      "Remplaçants par équipe. Cela ne change pas le nombre de joueurs pouvant rejoindre la session.",
+      "Remplaçants par équipe. Le nombre de remplaçants et d'équipes fixe la capacité d'inscription : (titulaires + remplaçants) × équipes.",
     "sessions.lineup.setup.pickFormat":
       "Choisissez un format de jeu ci-dessus pour voir les formations.",
     "sessions.lineup.setup.players": "{count} joueurs",

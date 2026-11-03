@@ -110,6 +110,8 @@ export const getHitpayRailHealth = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await requireAdmin(supabase, userId);
-    const { checkHitpayBootStatus } = await import("@/lib/hitpay-mode");
-    return checkHitpayBootStatus();
+    const { resolveHitpayCredentialPresence } = await import("@/lib/hitpay-runtime.server");
+    // Merge the Vault slot metadata with the environment names. Reading only
+    // process.env made saved live/sandbox keys report "Absent" on this page.
+    return resolveHitpayCredentialPresence();
   });

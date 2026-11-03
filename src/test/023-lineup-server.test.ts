@@ -424,7 +424,7 @@ describe("saveLineupSettings: formation validation and derived limits", () => {
           : { data: null, error: null },
     });
     const result = await saveLineupSettings(client, HOST, SETTINGS_INPUT);
-    expect(result).toEqual({ ok: true, teamCount: 2, formation: "4-3-3", moved: [] });
+    expect(result).toEqual({ ok: true, teamCount: 2, formation: "4-3-3", moved: [], capacity: 30 });
 
     const call = rpcCalls.find((c) => c.name === "host_set_lineup_settings");
     expect(call).toBeDefined();

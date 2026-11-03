@@ -46,7 +46,9 @@ export default defineTool({
           ...spotOutput(spot, false),
           tick: spot.userId === viewerId ? (spot.tick?.label ?? null) : null,
         })),
-        my_spot: view.mySpot,
+        // The viewer's own spot, without any user id: the MCP surface never
+        // carries identifiers, only team and slot.
+        my_spot: view.mySpot ? { teamIndex: view.mySpot.teamIndex, slot: view.mySpot.slot } : null,
       },
       "session_lineup",
     );

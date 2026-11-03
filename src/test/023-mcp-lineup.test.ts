@@ -131,6 +131,48 @@ function isAdminOrHost(actor: string | null, sessionId: string): boolean {
 function makeClient(actor: string | null, service: boolean) {
   const db = () => H.state.db;
 
+  /** Mirrors host_set_lineup_settings (20261026130000) on the fake tables. */
+  const applyLineupSettings = (args: Record<string, any>) => {
+    if (!isAdminOrHost(actor, args.p_session_id))
+      return { data: null, error: { message: "NOT_HOST" } };
+    // Mirrors the migration: a player on a removed team blocks the change, and every
+    // remaining team must still fit its active SUBs plus the players whose slot vanishes.
+    const active = (userId: string) =>
+      db().session_participants.some(
+        (p) =>
+          p.session_id === args.p_session_id &&
+          p.user_id === userId &&
+          ["joined", "attended"].includes(p.status),
+      );
+    const spots = db().session_lineup_spots.filter((s) => s.session_id === args.p_session_id);
+    if (spots.some((s) => s.team_index >= args.p_team_count && active(s.user_id))) {
+      return { data: null, error: { message: "TEAM_IN_USE" } };
+    }
+    const nextLimits = args.p_position_limits as Record<string, number>;
+    const subCap = Number(nextLimits.SUB ?? 0);
+    for (let t = 0; t < args.p_team_count; t += 1) {
+      const needed = spots.filter(
+        (s) =>
+          s.team_index === t &&
+          active(s.user_id) &&
+          (s.slot_key === "SUB" || !(s.slot_key in nextLimits)),
+      ).length;
+      if (needed > subCap) return { data: null, error: { message: "SUB_CAP_FULL" } };
+    }
+    const row = {
+      session_id: args.p_session_id,
+      enabled: args.p_enabled ?? true,
+      team_count: args.p_team_count,
+      formation: args.p_formation,
+      position_limits: args.p_position_limits,
+      teams: args.p_teams,
+    };
+    const i = db().session_lineup_settings.findIndex((r) => r.session_id === args.p_session_id);
+    if (i >= 0) db().session_lineup_settings[i] = row;
+    else db().session_lineup_settings.push(row);
+    return { data: { moved: [] }, error: null };
+  };
+
   const rpc = async (name: string, args: Record<string, any>) => {
     switch (name) {
       case "has_role":
@@ -138,45 +180,33 @@ function makeClient(actor: string | null, service: boolean) {
           data: db().user_roles.some((r) => r.user_id === args._user_id && r.role === args._role),
           error: null,
         };
-      case "host_set_lineup_settings": {
+      case "host_set_lineup_settings":
+        return applyLineupSettings(args);
+      case "host_set_lineup_settings_with_capacity": {
+        // Mirrors 20261104090000: the seated players are counted first, the
+        // shipped settings RPC runs, and only then is the capacity written.
         if (!isAdminOrHost(actor, args.p_session_id))
           return { data: null, error: { message: "NOT_HOST" } };
-        // Mirrors the migration: a player on a removed team blocks the change, and every
-        // remaining team must still fit its active SUBs plus the players whose slot vanishes.
-        const active = (userId: string) =>
-          db().session_participants.some(
-            (p) =>
-              p.session_id === args.p_session_id &&
-              p.user_id === userId &&
-              ["joined", "attended"].includes(p.status),
-          );
-        const spots = db().session_lineup_spots.filter((s) => s.session_id === args.p_session_id);
-        if (spots.some((s) => s.team_index >= args.p_team_count && active(s.user_id))) {
-          return { data: null, error: { message: "TEAM_IN_USE" } };
-        }
-        const nextLimits = args.p_position_limits as Record<string, number>;
-        const subCap = Number(nextLimits.SUB ?? 0);
-        for (let t = 0; t < args.p_team_count; t += 1) {
-          const needed = spots.filter(
-            (s) =>
-              s.team_index === t &&
-              active(s.user_id) &&
-              (s.slot_key === "SUB" || !(s.slot_key in nextLimits)),
-          ).length;
-          if (needed > subCap) return { data: null, error: { message: "SUB_CAP_FULL" } };
-        }
-        const row = {
-          session_id: args.p_session_id,
-          enabled: args.p_enabled ?? true,
-          team_count: args.p_team_count,
-          formation: args.p_formation,
-          position_limits: args.p_position_limits,
-          teams: args.p_teams,
+        if (
+          args.p_capacity == null ||
+          !Number.isInteger(args.p_capacity) ||
+          args.p_capacity < 1 ||
+          args.p_capacity > 999
+        )
+          return { data: null, error: { message: "INVALID_CAPACITY" } };
+        const occupied = db().session_participants.filter(
+          (p) => p.session_id === args.p_session_id && ["joined", "attended"].includes(p.status),
+        ).length;
+        if (args.p_capacity < occupied)
+          return { data: null, error: { message: "CAPACITY_BELOW_OCCUPIED" } };
+        const applied = applyLineupSettings(args);
+        if (applied.error) return applied;
+        const session = db().sessions.find((s) => s.id === args.p_session_id);
+        if (session) session.capacity = args.p_capacity;
+        return {
+          data: { ...(applied.data as any), capacity: args.p_capacity, occupied },
+          error: null,
         };
-        const i = db().session_lineup_settings.findIndex((r) => r.session_id === args.p_session_id);
-        if (i >= 0) db().session_lineup_settings[i] = row;
-        else db().session_lineup_settings.push(row);
-        return { data: { moved: [] }, error: null };
       }
       case "claim_lineup_spot": {
         const participant = db().session_participants.find(
@@ -569,15 +599,18 @@ describe("host_set_lineup: bench size per team", () => {
     expect(H.state.db.admin_audit_log).toHaveLength(0);
   });
 
-  it("a larger bench never changes the session's join capacity", async () => {
-    const { confirm } = await previewThenConfirm(
+  it("a larger bench raises the session's join capacity in the same save", async () => {
+    const { preview, confirm } = await previewThenConfirm(
       hostSetLineup,
       { ...base, bench_per_team: 8 },
       HOST,
     );
+    // 5 starters + 8 bench, two teams.
+    expect(body(preview).summary.capacity_after).toBe(26);
     expect(confirm.isError).toBeFalsy();
+    expect(body(confirm)).toMatchObject({ mode: "applied", capacity_after: 26 });
     expect(H.state.db.session_lineup_settings[0].position_limits.SUB).toBe(8);
-    expect(H.state.db.sessions[0].capacity).toBe(10);
+    expect(H.state.db.sessions[0].capacity).toBe(26);
   });
 
   it("the bench is part of the confirmation fingerprint", async () => {

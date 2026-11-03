@@ -184,7 +184,8 @@ describe("T13 — tap targets and pick mode", () => {
     render(
       <LineupPitch view={lineup()} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={onPick} />,
     );
-    await user.click(screen.getByRole("button", { name: /^pick fixo/i }));
+    // The slot is announced by its position name, not its formation code.
+    await user.click(screen.getByRole("button", { name: /^pick defender/i }));
     expect(onPick).toHaveBeenCalledWith(0, "FIXO");
   });
 
