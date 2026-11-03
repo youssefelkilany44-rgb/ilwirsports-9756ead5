@@ -173,16 +173,27 @@ for (const f of code) {
   }
 
   // R7: invented enum labels (2026-10-06 D-030: payment_status had no 'paid').
-  if (/from\(["']payments["']\)/.test(src)) {
-    for (const { n, text } of added) {
-      // Only lines that FILTER or WRITE a status column — not comparisons of an
-      // already-read orders.status (`cur.status !== "paid"` is valid: orders has 'paid').
-      const statusOp = /\.(eq|neq|in|update|insert|upsert|filter|match)\(\s*["']status["']|\bstatus\s*:\s*["'](paid|partially_refunded)["']/.test(text);
-      if (/["'](paid|partially_refunded)["']/.test(text) && statusOp)
-        add("critical", "Data Integrity & Integration", f, n, "R7-payment-status-enum",
-          "payments.status enum = pending|succeeded|failed|refunded|pending_review — 'paid'/'partially_refunded' make PostgREST reject the query.",
-          "Use the live enum labels (orders.status is the enum that has 'paid').");
-    }
+  // Table-aware: orders.status legitimately uses 'paid'; only flag a payments
+  // chain. A file can contain both .from("payments") and .from("orders"), which
+  // made the old file-level test a false positive.
+  const tableByLine = [];
+  {
+    let currentTable = null;
+    src.split("\n").forEach((line, i) => {
+      const m = /\.from\(\s*["']([^"']+)["']\s*\)/.exec(line);
+      if (m) currentTable = m[1];
+      tableByLine[i + 1] = currentTable;
+    });
+  }
+  for (const { n, text } of added) {
+    if (tableByLine[n] !== "payments") continue;
+    // Only lines that FILTER or WRITE a status column — not comparisons of an
+    // already-read orders.status (`cur.status !== "paid"` is valid: orders has 'paid').
+    const statusOp = /\.(eq|neq|in|update|insert|upsert|filter|match)\(\s*["']status["']|\bstatus\s*:\s*["'](paid|partially_refunded)["']/.test(text);
+    if (/["'](paid|partially_refunded)["']/.test(text) && statusOp)
+      add("critical", "Data Integrity & Integration", f, n, "R7-payment-status-enum",
+        "payments.status enum = pending|succeeded|failed|refunded|pending_review — 'paid'/'partially_refunded' make PostgREST reject the query.",
+        "Use the live enum labels (orders.status is the enum that has 'paid').");
   }
 
   // R8: debug leftovers.
