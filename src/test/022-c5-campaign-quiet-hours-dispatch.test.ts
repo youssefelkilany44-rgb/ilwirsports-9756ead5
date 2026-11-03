@@ -409,4 +409,21 @@ describe("push campaign preference enforcement", () => {
     expect(state.historyInsertInputs).toHaveLength(0);
     expect(state.sendFcmMessage).not.toHaveBeenCalled();
   });
+
+  it("records an uncertain provider failure without deleting the recipient token", async () => {
+    state.preferenceRows = [{ id: state.userId, notif_promos: true, notif_minimal_mode: false }];
+    state.tokenRows = [{ user_id: state.userId, token: "device-token" }];
+    state.sendFcmMessage.mockRejectedValueOnce(new Error("provider timed out"));
+
+    const response = await dispatch({
+      request: new Request("https://ilwirsports.app/api/public/push-dispatch"),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ results: [{ sent: 0, failed: 1 }] });
+    expect(state.campaignUpdates.at(-1)).toMatchObject({ status: "failed", failed_count: 1 });
+    expect(
+      state.from.mock.calls.filter(([table]) => table === "fcm_topic_subscriptions"),
+    ).toHaveLength(0);
+  });
 });

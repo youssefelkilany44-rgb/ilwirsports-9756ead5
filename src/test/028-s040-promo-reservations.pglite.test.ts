@@ -136,7 +136,10 @@ describe("R028-40 durable promo reservations", () => {
     const missing = "00000000-0000-4000-8000-000000000499";
     const missingResult = await reserve("missing", "campaign_dispatch", null, false, missing);
     expect(missingResult.rows[0]).toMatchObject({ allowed: false, reason: "preference_disabled" });
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(0);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(0);
   });
 
   it("deduplicates the same store-launch event across direct and campaign sources", async () => {
@@ -150,7 +153,10 @@ describe("R028-40 durable promo reservations", () => {
       allowed: false,
       reason: "duplicate",
     });
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(1);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(1);
   });
 
   it("caps a recipient at two rolling events and retains reservations after uncertain outcomes", async () => {
@@ -158,7 +164,10 @@ describe("R028-40 durable promo reservations", () => {
     expect((await reserve("event-two")).rows[0].allowed).toBe(true);
     expect((await reserve("event-three")).rows[0]).toMatchObject({ allowed: false, reason: "cap_reached" });
     // There is intentionally no release/update call when the provider outcome is unknown.
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(2);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(2);
   });
 
   it("counts legacy store-drop campaign history against the shared promo cap", async () => {
@@ -173,7 +182,10 @@ describe("R028-40 durable promo reservations", () => {
       allowed: false,
       reason: "cap_reached",
     });
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(0);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(0);
   });
 
   it("checks the store-drop opt-in inside the serialized reservation", async () => {
@@ -216,7 +228,10 @@ describe("R028-40 durable promo reservations", () => {
     );
     expect(enqueue.rows[0].result.sent).toBe(true);
     expect((await reserve(event)).rows[0]).toMatchObject({ allowed: false, reason: "duplicate" });
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(1);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(1);
   });
 
   it("requires drops consent for any legacy store_launch event", async () => {
@@ -231,8 +246,14 @@ describe("R028-40 durable promo reservations", () => {
       ),
     );
     expect(enqueue.rows[0].result).toMatchObject({ sent: false, reason: "preference_disabled" });
-    expect((await db.query("SELECT count(*)::int AS n FROM promo_delivery_reservations")).rows[0].n).toBe(0);
-    expect((await db.query("SELECT count(*)::int AS n FROM notification_history")).rows[0].n).toBe(0);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM promo_delivery_reservations"))
+        .rows[0].n,
+    ).toBe(0);
+    expect(
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM notification_history")).rows[0]
+        .n,
+    ).toBe(0);
   });
 
   it("returns the whole recipient result as one JSON value rather than a capped row set", async () => {

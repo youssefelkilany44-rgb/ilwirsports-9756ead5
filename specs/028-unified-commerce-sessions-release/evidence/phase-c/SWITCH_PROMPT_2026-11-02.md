@@ -1,5 +1,13 @@
 # Spec 028 Phase C — continuation, 2026-11-02
 
+## Latest continuation — 2026-11-03 TypeScript blocker
+
+- Starting HEAD `92f4f9db3`; fresh `origin/main` was already contained, and Lovable still reported `9a387626e0cecc3aaf64097164b745bd8097e255`. The baseline compiler reported one FCM `invalidToken` union error and seven unknown PGlite count-row errors. The narrow types were repaired and a negative-control test was added. Run final TypeScript and the full push guard on the final committed tree; no guard bypass.
+- The combined focused run passed 107/107 tests in 10 files and the session-core disposable contract passed 39 assertions. Real provider and deployed-browser proof remain separate. The owner explicitly requested a Vite production build in this continuation; check memory headroom before running it.
+- Focused ESLint remains red on 128 pre-existing findings (127 formatting, one explicit-any); the same files at starting HEAD had 135 findings. The new changes added none by rule count. Do not report lint as passing.
+- Five pre-existing untracked backup items were moved intact to `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/028-preserved-untracked-20261103`; do not commit them. Read-only production tracking found 23/24 changed candidate migration versions. Keep the remaining membership migration `20261103030000_membership_tier_owner_boundary.sql` until after compatible Publish; source SHA256 `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21`. No SQL was applied in this continuation.
+- Keep promo sends paused until new sender Publish and verification. Team League season close remains paused pending a separate atomic repair. Owner controls Publish; no Phase D claims yet.
+
 ## Latest continuation — 2026-11-03 00:03 MYT
 
 - Integration commits `e29bcf263`, `6f97580e5`, and `e3d128d3b` were pushed to the candidate branch at `e3d128d3b`, not main. Full diff scanner passed 0 blocking/0 non-blocking; credential-pattern added-line scan had 0 matches; session-core disposable SQL passed 39 assertions and its focused suite passed 9/9. Full final guard and owner Publish remain open.

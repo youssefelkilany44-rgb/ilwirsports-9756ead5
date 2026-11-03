@@ -1,4 +1,16 @@
-## 2026-11-03 00:03 MYT — Payment availability repair (latest)
+## 2026-11-03 — TypeScript release-blocker continuation (latest)
+
+The candidate was `92f4f9db3` before this continuation. Fresh fetch found no `origin/main` commits outside it; Lovable reported `9a387626e0cecc3aaf64097164b745bd8097e255`. The baseline TypeScript check reproduced eight errors: the FCM unknown-outcome result lacked the optional `invalidToken` property and seven PGlite count queries had unknown row types. The source and test types have been corrected without suppressions; a new test checks that an uncertain FCM failure does not delete a token. Final combined TypeScript and the push guard remain required.
+
+LOCAL_TESTED: 107/107 tests passed across 10 focused payment, promotional, session-lineup, bench and realtime files. `node scripts/verify-session-core-contract.cjs` passed 39 disposable PGlite assertions. `git diff --check origin/main...HEAD` and `node scripts/verify-repo-info.mjs` passed before the current edits; rerun hygiene on the final tree. Five pre-existing untracked backup items were preserved, not committed, under `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/028-preserved-untracked-20261103`.
+
+Focused ESLint is not clean: 128 existing violations remain across the three touched files (127 formatting, one pre-existing `no-explicit-any`). The same files at starting HEAD had 135 violations; the edits added none by rule count. This is not a passing lint claim.
+
+Read-only target tracking returned 23 of the 24 changed candidate migration versions. The remaining `20261103030000_membership_tier_owner_boundary.sql` is intentionally held until the compatible app is published; its local SHA256 is `76f76cbd53bff339e0c5e0d22bacb8c7c619793d1e199ebc15297c26f9cf8a21`. One tracked legacy version has no stored statement; tracking presence alone does not prove definitions. Do not replay previously applied SQL. No production mutation occurred in this continuation. Keep promotional sends paused until the new sender is published and verified; Team League season close remains intentionally paused pending a separately proven atomic repair.
+
+NOT DONE: final clean TypeScript, full guard, requested build, main push, owner Publish, and Phase D. Do not claim readiness for Publish until the final guard passes, main is pushed, and GitHub and Lovable report the same SHA.
+
+## 2026-11-03 00:03 MYT — Payment availability repair
 
 LOCAL_TESTED: funnel analytics pagination from worker `47eb0776e` has been integrated into the UI and MCP sources. It reads exact counts across capped pages, orders stably and fails closed on later-page errors; the coordinator reran 18/18 focused tests. Final TypeScript and deployed evidence remain open.
 

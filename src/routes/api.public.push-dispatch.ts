@@ -384,7 +384,12 @@ async function handler(campaignId: string | null = null) {
             .then((r) => ({ row, r }))
             .catch(() => ({
               row,
-              r: { ok: false, status: 0, error: "provider_outcome_unknown" } as const,
+              r: {
+                ok: false,
+                status: 0,
+                error: "provider_outcome_unknown",
+                invalidToken: false,
+              } as const,
             })),
         ),
       );
