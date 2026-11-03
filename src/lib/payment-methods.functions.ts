@@ -187,7 +187,8 @@ export const getOrderCheckoutRails = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OrderCheckoutRailQuerySchema.parse(input))
   .handler(async ({ data }) => {
     setResponseHeader("Cache-Control", "no-store");
-    const { resolveOptionalRequestUserId, assertOrderBuyerAccess } = await import("@/lib/duitnow-ocr.functions");
+    const { resolveOptionalRequestUserId, assertOrderBuyerAccess } =
+      await import("@/lib/duitnow-ocr.server");
     const callerUserId = await resolveOptionalRequestUserId();
     if (!callerUserId && !data.guest_token) throw new Error("[order_unavailable] Order unavailable");
     try {

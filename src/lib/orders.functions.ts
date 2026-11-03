@@ -527,7 +527,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
     let receiptStatus: "pending" | "analyzed" | "ocr_failed" = "pending";
     if (paymentRow?.id) {
       try {
-        const { runDuitNowReceiptOcr } = await import("@/lib/duitnow-ocr.functions");
+        const { runDuitNowReceiptOcr } = await import("@/lib/duitnow-ocr.server");
         const ocrRes = await runDuitNowReceiptOcr(paymentRow.id, userId);
         receiptStatus = ocrRes.receipt_status;
       } catch (ocrErr) {
