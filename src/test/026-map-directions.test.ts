@@ -25,6 +25,8 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+
 const fetchMock = vi.fn();
 
 const FROM = { lat: 3.1, lng: 101.6 };
