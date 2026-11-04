@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Spec 026 T025 — a real road route between two points, server-side.
@@ -51,7 +52,9 @@ function mapboxConnectionKey(): string | null {
   );
 }
 
+// Signed-in only: each call is a metered Mapbox request.
 export const getMapDirections = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => directionsInput.parse(d))
   .handler(async ({ data }): Promise<DirectionsResult> => {
     const lovableKey = process.env.LOVABLE_API_KEY;
