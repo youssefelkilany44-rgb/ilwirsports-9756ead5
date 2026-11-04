@@ -450,7 +450,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
         p_user_ids: eligibleIds,
         p_event_key: eventKey,
         p_source: source === "store.launch" ? "store_launch_direct" : "enqueue_notification",
-        p_campaign_id: null,
+        p_campaign_id: undefined,
         p_require_store_drops: args.category === "drops" || isStoreLaunch,
       });
       const allowedIds = new Set(

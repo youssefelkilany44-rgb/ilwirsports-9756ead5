@@ -433,7 +433,7 @@ async function releaseUnconfirmedSeats(sessionId: string, title: string, link: s
         p_session_id: sessionId,
         p_user_id: uid,
         p_rsvp_at: new Date().toISOString(),
-        p_actor_id: null,
+        p_actor_id: "system",
         p_action: "system_rsvp_out",
       },
     );

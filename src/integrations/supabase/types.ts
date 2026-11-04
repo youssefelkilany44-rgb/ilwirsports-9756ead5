@@ -7332,6 +7332,64 @@ export type Database = {
           },
         ]
       }
+      product_license_codes: {
+        Row: {
+          assigned_at: string | null
+          code_ciphertext: string
+          code_hash: string
+          created_at: string
+          created_by: string | null
+          entitlement_id: string | null
+          id: string
+          product_id: string
+          status: string
+        }
+        Insert: {
+          assigned_at?: string | null
+          code_ciphertext: string
+          code_hash: string
+          created_at?: string
+          created_by?: string | null
+          entitlement_id?: string | null
+          id?: string
+          product_id: string
+          status?: string
+        }
+        Update: {
+          assigned_at?: string | null
+          code_ciphertext?: string
+          code_hash?: string
+          created_at?: string
+          created_by?: string | null
+          entitlement_id?: string | null
+          id?: string
+          product_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_license_codes_entitlement_id_fkey"
+            columns: ["entitlement_id"]
+            isOneToOne: false
+            referencedRelation: "product_entitlements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_license_codes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_license_codes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_packages: {
         Row: {
           campaign_eligible: boolean
@@ -7423,7 +7481,9 @@ export type Database = {
         Row: {
           color: string | null
           gtin: string | null
+          height_cm: number | null
           id: string
+          length_cm: number | null
           mpn: string | null
           package_id: string | null
           price_cents: number | null
@@ -7433,11 +7493,15 @@ export type Database = {
           sku: string | null
           sort: number
           stock: number
+          weight_g: number | null
+          width_cm: number | null
         }
         Insert: {
           color?: string | null
           gtin?: string | null
+          height_cm?: number | null
           id?: string
+          length_cm?: number | null
           mpn?: string | null
           package_id?: string | null
           price_cents?: number | null
@@ -7447,11 +7511,15 @@ export type Database = {
           sku?: string | null
           sort?: number
           stock?: number
+          weight_g?: number | null
+          width_cm?: number | null
         }
         Update: {
           color?: string | null
           gtin?: string | null
+          height_cm?: number | null
           id?: string
+          length_cm?: number | null
           mpn?: string | null
           package_id?: string | null
           price_cents?: number | null
@@ -7461,6 +7529,8 @@ export type Database = {
           sku?: string | null
           sort?: number
           stock?: number
+          weight_g?: number | null
+          width_cm?: number | null
         }
         Relationships: [
           {
@@ -7535,42 +7605,6 @@ export type Database = {
           },
         ]
       }
-      product_license_codes: {
-        Row: {
-          assigned_at: string | null
-          code_ciphertext: string
-          code_hash: string
-          created_at: string
-          created_by: string | null
-          entitlement_id: string | null
-          id: string
-          product_id: string
-          status: string
-        }
-        Insert: {
-          assigned_at?: string | null
-          code_ciphertext: string
-          code_hash: string
-          created_at?: string
-          created_by?: string | null
-          entitlement_id?: string | null
-          id?: string
-          product_id: string
-          status?: string
-        }
-        Update: {
-          assigned_at?: string | null
-          code_ciphertext?: string
-          code_hash?: string
-          created_at?: string
-          created_by?: string | null
-          entitlement_id?: string | null
-          id?: string
-          product_id?: string
-          status?: string
-        }
-        Relationships: []
-      }
       products: {
         Row: {
           archived_at: string | null
@@ -7592,12 +7626,14 @@ export type Database = {
           faq: Json | null
           free_claim_limit: number
           fulfillment_type: string | null
+          height_cm: number | null
           id: string
           inventory_policy: string | null
           is_active: boolean
+          length_cm: number | null
           metadata: Json
           payment_policy: string | null
-          payment_rails: Json | null
+          payment_rails: Json
           pillars: Json | null
           preorder: boolean
           price_cents: number
@@ -7620,6 +7656,8 @@ export type Database = {
           video_poster_url: string | null
           video_url: string | null
           video_width: number | null
+          weight_g: number | null
+          width_cm: number | null
         }
         Insert: {
           archived_at?: string | null
@@ -7641,12 +7679,14 @@ export type Database = {
           faq?: Json | null
           free_claim_limit?: number
           fulfillment_type?: string | null
+          height_cm?: number | null
           id?: string
           inventory_policy?: string | null
           is_active?: boolean
+          length_cm?: number | null
           metadata?: Json
           payment_policy?: string | null
-          payment_rails?: Json | null
+          payment_rails?: Json
           pillars?: Json | null
           preorder?: boolean
           price_cents: number
@@ -7669,6 +7709,8 @@ export type Database = {
           video_poster_url?: string | null
           video_url?: string | null
           video_width?: number | null
+          weight_g?: number | null
+          width_cm?: number | null
         }
         Update: {
           archived_at?: string | null
@@ -7690,12 +7732,14 @@ export type Database = {
           faq?: Json | null
           free_claim_limit?: number
           fulfillment_type?: string | null
+          height_cm?: number | null
           id?: string
           inventory_policy?: string | null
           is_active?: boolean
+          length_cm?: number | null
           metadata?: Json
           payment_policy?: string | null
-          payment_rails?: Json | null
+          payment_rails?: Json
           pillars?: Json | null
           preorder?: boolean
           price_cents?: number
@@ -7718,6 +7762,8 @@ export type Database = {
           video_poster_url?: string | null
           video_url?: string | null
           video_width?: number | null
+          weight_g?: number | null
+          width_cm?: number | null
         }
         Relationships: [
           {
@@ -8121,6 +8167,30 @@ export type Database = {
           },
         ]
       }
+      promo_delivery_reservations: {
+        Row: {
+          campaign_id: string | null
+          event_key: string
+          reserved_at: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          event_key: string
+          reserved_at?: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          event_key?: string
+          reserved_at?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       public_payment_methods: {
         Row: {
           domain_rules: Json
@@ -8128,14 +8198,14 @@ export type Database = {
           duitnow_account_number: string | null
           duitnow_enabled: boolean
           duitnow_qr_image_url: string | null
-          duitnow_ready: boolean | null
+          duitnow_ready: boolean
           hitpay_enabled: boolean
-          hitpay_ready: boolean | null
+          hitpay_ready: boolean
           id: number
           updated_at: string
           whatsapp_enabled: boolean
           whatsapp_number: string | null
-          whatsapp_ready: boolean | null
+          whatsapp_ready: boolean
         }
         Insert: {
           domain_rules?: Json
@@ -8143,14 +8213,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
-          duitnow_ready?: boolean | null
+          duitnow_ready?: boolean
           hitpay_enabled?: boolean
-          hitpay_ready?: boolean | null
+          hitpay_ready?: boolean
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
-          whatsapp_ready?: boolean | null
+          whatsapp_ready?: boolean
         }
         Update: {
           domain_rules?: Json
@@ -8158,14 +8228,14 @@ export type Database = {
           duitnow_account_number?: string | null
           duitnow_enabled?: boolean
           duitnow_qr_image_url?: string | null
-          duitnow_ready?: boolean | null
+          duitnow_ready?: boolean
           hitpay_enabled?: boolean
-          hitpay_ready?: boolean | null
+          hitpay_ready?: boolean
           id?: number
           updated_at?: string
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
-          whatsapp_ready?: boolean | null
+          whatsapp_ready?: boolean
         }
         Relationships: []
       }
@@ -10553,6 +10623,7 @@ export type Database = {
       }
       session_reviews: {
         Row: {
+          claim_token_hash: string | null
           consent_public: boolean
           created_at: string
           deleted_at: string | null
@@ -10576,6 +10647,7 @@ export type Database = {
           verified_attendance: boolean
         }
         Insert: {
+          claim_token_hash?: string | null
           consent_public?: boolean
           created_at?: string
           deleted_at?: string | null
@@ -10599,6 +10671,7 @@ export type Database = {
           verified_attendance?: boolean
         }
         Update: {
+          claim_token_hash?: string | null
           consent_public?: boolean
           created_at?: string
           deleted_at?: string | null
@@ -10961,6 +11034,7 @@ export type Database = {
           qr_token: string | null
           recap_text: string | null
           recurrence_rule: string | null
+          series_index: number | null
           slug: string | null
           slug_updated_at: string | null
           sport_id: string | null
@@ -11025,6 +11099,7 @@ export type Database = {
           qr_token?: string | null
           recap_text?: string | null
           recurrence_rule?: string | null
+          series_index?: number | null
           slug?: string | null
           slug_updated_at?: string | null
           sport_id?: string | null
@@ -11089,6 +11164,7 @@ export type Database = {
           qr_token?: string | null
           recap_text?: string | null
           recurrence_rule?: string | null
+          series_index?: number | null
           slug?: string | null
           slug_updated_at?: string | null
           sport_id?: string | null
@@ -11444,39 +11520,6 @@ export type Database = {
         }
         Relationships: []
       }
-      store_duitnow_qr_history: {
-        Row: {
-          activated_at: string | null
-          created_at: string
-          deactivated_at: string | null
-          id: string
-          image_path: string
-          merchant_name: string | null
-          uploaded_by: string | null
-          verify_result: Json
-        }
-        Insert: {
-          activated_at?: string | null
-          created_at?: string
-          deactivated_at?: string | null
-          id?: string
-          image_path: string
-          merchant_name?: string | null
-          uploaded_by?: string | null
-          verify_result?: Json
-        }
-        Update: {
-          activated_at?: string | null
-          created_at?: string
-          deactivated_at?: string | null
-          id?: string
-          image_path?: string
-          merchant_name?: string | null
-          uploaded_by?: string | null
-          verify_result?: Json
-        }
-        Relationships: []
-      }
       store_audit_log: {
         Row: {
           action: string
@@ -11674,6 +11717,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_duitnow_qr_history: {
+        Row: {
+          account_name: string | null
+          activated_at: string | null
+          created_at: string
+          deactivated_at: string | null
+          id: string
+          image_path: string
+          merchant_name: string | null
+          uploaded_by: string | null
+          verify_result: Json
+        }
+        Insert: {
+          account_name?: string | null
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          image_path: string
+          merchant_name?: string | null
+          uploaded_by?: string | null
+          verify_result?: Json
+        }
+        Update: {
+          account_name?: string | null
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          image_path?: string
+          merchant_name?: string | null
+          uploaded_by?: string | null
+          verify_result?: Json
+        }
+        Relationships: []
       }
       store_events: {
         Row: {
@@ -13634,62 +13713,6 @@ export type Database = {
         }
         Relationships: []
       }
-      // Hand-derived from supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql
-      // because the generator was not re-run after that migration landed and tsc
-      // failed on the component that reads it. Regenerate with the Supabase CLI
-      // when database access is available; the column list here is the source of
-      // truth only until then.
-      whatsapp_message_log: {
-        Row: {
-          created_at: string
-          id: string
-          kind: string
-          provider_message_id: string | null
-          session_id: string | null
-          status: string
-          template: string
-          user_id: string | null
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          kind: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template: string
-          user_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          kind?: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      whatsapp_preferences: {
-        Row: {
-          opted_in: boolean
-          opted_in_at: string | null
-          user_id: string
-        }
-        Insert: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id: string
-        }
-        Update: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       weekly_plans: {
         Row: {
           created_at: string
@@ -13763,6 +13786,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      whatsapp_message_log: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          provider_message_id: string | null
+          session_id: string | null
+          status: string
+          template: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          provider_message_id?: string | null
+          session_id?: string | null
+          status?: string
+          template: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          provider_message_id?: string | null
+          session_id?: string | null
+          status?: string
+          template?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      whatsapp_preferences: {
+        Row: {
+          opted_in: boolean
+          opted_in_at: string | null
+          user_id: string
+        }
+        Insert: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          user_id: string
+        }
+        Update: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       wishlist_alert_events: {
         Row: {
@@ -14573,6 +14647,24 @@ export type Database = {
       }
     }
     Functions: {
+      _internal_membership_tier: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["membership_tier"]
+      }
+      _license_codes_encryption_key: { Args: never; Returns: string }
+      _license_entitlement_authorized: {
+        Args: {
+          p_caller: string
+          p_email_hash: string
+          p_ent_user: string
+          p_expires_at: string
+          p_guest_email: string
+          p_guest_token: string
+          p_order_token: string
+          p_order_user: string
+        }
+        Returns: boolean
+      }
       _notif_category_allowed: {
         Args: {
           _cat: Database["public"]["Enums"]["notification_category"]
@@ -14591,6 +14683,7 @@ export type Database = {
         }
         Returns: Json
       }
+      _try_host_session_cap_lock: { Args: { p_host: string }; Returns: boolean }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
       accept_league_conduct: {
         Args: { p_season_id: string; p_version_hash: string }
@@ -14644,53 +14737,25 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_activate_store_duitnow_qr: {
+        Args: {
+          p_account_name: string
+          p_actor: string
+          p_file_path: string
+          p_history_id: string
+          p_merchant_name: string
+          p_url: string
+          p_verify_result: Json
+        }
+        Returns: Json
+      }
+      admin_add_product_license_codes: {
+        Args: { p_actor: string; p_codes: string[]; p_product_id: string }
+        Returns: Json
+      }
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
-      }
-      apply_product_seo_patch: {
-        Args: {
-          p_faq?: Json | null
-          p_metadata_patch: Json
-          p_pillars?: Json | null
-          p_product_id: string
-        }
-        Returns: Json
-      }
-      claim_product_launch_announcement: {
-        Args: { p_product_id: string }
-        Returns: Json
-      }
-      admin_queue_product_launch_campaign: {
-        Args: {
-          p_actor_id: string
-          p_audience: Json
-          p_body: string
-          p_channels_not_queued: Json
-          p_channels_queued: Json
-          p_confirm_nonce: string
-          p_product_id: string
-          p_reason: string
-          p_scheduled_at: string | null
-          p_target_segment: string
-          p_title: string
-          p_url: string
-        }
-        Returns: Json
-      }
-      admin_reconcile_product_launch_campaign_confirmation: {
-        Args: { p_actor_id: string; p_confirm_nonce: string }
-        Returns: Json
-      }
-      reserve_promo_delivery_slots: {
-        Args: {
-          p_campaign_id?: string | null
-          p_require_store_drops?: boolean
-          p_event_key: string
-          p_source: string
-          p_user_ids: string[]
-        }
-        Returns: Json
       }
       admin_grant_membership: {
         Args: {
@@ -14736,6 +14801,31 @@ export type Database = {
         }[]
       }
       admin_membership_kpis: { Args: never; Returns: Json }
+      admin_queue_product_launch_campaign: {
+        Args: {
+          p_actor_id: string
+          p_audience: Json
+          p_body: string
+          p_channels_not_queued: Json
+          p_channels_queued: Json
+          p_confirm_nonce: string
+          p_product_id: string
+          p_reason: string
+          p_scheduled_at: string
+          p_target_segment: string
+          p_title: string
+          p_url: string
+        }
+        Returns: Json
+      }
+      admin_reconcile_product_launch_campaign_confirmation: {
+        Args: { p_actor_id: string; p_confirm_nonce: string }
+        Returns: Json
+      }
+      admin_remove_store_duitnow_qr: {
+        Args: { p_actor: string }
+        Returns: Json
+      }
       admin_reset_test_membership: {
         Args: { _note?: string; _user_id: string }
         Returns: undefined
@@ -14749,8 +14839,142 @@ export type Database = {
         }
         Returns: undefined
       }
-      admin_set_order_production_lock: {
-        Args: { p_actor: string; p_locked: boolean; p_order_id: string }
+      admin_set_order_production_lock:
+        | {
+            Args: {
+              p_actor: string
+              p_locked: boolean
+              p_note?: string
+              p_order_id: string
+            }
+            Returns: {
+              barakah_contribution_cents: number
+              bundle_discount_cents: number
+              carrier: string | null
+              commerce_quote: Json | null
+              commission_cents: number | null
+              commission_rate_bps_snapshot: number | null
+              created_at: string
+              currency: string
+              discount_code_id: string | null
+              discount_released: boolean
+              guest_email: string | null
+              guest_expires_at: string | null
+              guest_token: string | null
+              gwp_offer_id: string | null
+              id: string
+              member_discount_cents: number
+              member_discount_pct: number
+              member_shipping_discount_cents: number
+              member_tier_snapshot: string | null
+              net_to_organizer_cents: number | null
+              notes: string | null
+              organizer_user_id: string | null
+              paid_at: string | null
+              payment_mode: string | null
+              production_locked_at: string | null
+              production_locked_by: string | null
+              refund_of_order_id: string | null
+              reservation_expires_at: string | null
+              reservation_released: boolean
+              reward_amount_cents: number
+              reward_code: string | null
+              reward_free_shipping: boolean
+              reward_percent: number | null
+              reward_shipping_discount_cents: number
+              shipping_address: string | null
+              shipping_cents: number
+              shipping_city: string | null
+              shipping_country: string | null
+              shipping_name: string | null
+              shipping_phone: string | null
+              shipping_postcode: string | null
+              shipping_rate_id: string | null
+              signup_discount_cents: number
+              signup_discount_pct: number | null
+              status: Database["public"]["Enums"]["order_status"]
+              stock_restored: boolean
+              subtotal_cents: number
+              total_cents: number
+              tracking_number: string | null
+              tracking_url: string | null
+              updated_at: string
+              user_id: string | null
+              volume_discount_cents: number
+            }
+            SetofOptions: {
+              from: "*"
+              to: "orders"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: { p_locked: boolean; p_note?: string; p_order_id: string }
+            Returns: {
+              barakah_contribution_cents: number
+              bundle_discount_cents: number
+              carrier: string | null
+              commerce_quote: Json | null
+              commission_cents: number | null
+              commission_rate_bps_snapshot: number | null
+              created_at: string
+              currency: string
+              discount_code_id: string | null
+              discount_released: boolean
+              guest_email: string | null
+              guest_expires_at: string | null
+              guest_token: string | null
+              gwp_offer_id: string | null
+              id: string
+              member_discount_cents: number
+              member_discount_pct: number
+              member_shipping_discount_cents: number
+              member_tier_snapshot: string | null
+              net_to_organizer_cents: number | null
+              notes: string | null
+              organizer_user_id: string | null
+              paid_at: string | null
+              payment_mode: string | null
+              production_locked_at: string | null
+              production_locked_by: string | null
+              refund_of_order_id: string | null
+              reservation_expires_at: string | null
+              reservation_released: boolean
+              reward_amount_cents: number
+              reward_code: string | null
+              reward_free_shipping: boolean
+              reward_percent: number | null
+              reward_shipping_discount_cents: number
+              shipping_address: string | null
+              shipping_cents: number
+              shipping_city: string | null
+              shipping_country: string | null
+              shipping_name: string | null
+              shipping_phone: string | null
+              shipping_postcode: string | null
+              shipping_rate_id: string | null
+              signup_discount_cents: number
+              signup_discount_pct: number | null
+              status: Database["public"]["Enums"]["order_status"]
+              stock_restored: boolean
+              subtotal_cents: number
+              total_cents: number
+              tracking_number: string | null
+              tracking_url: string | null
+              updated_at: string
+              user_id: string | null
+              volume_discount_cents: number
+            }
+            SetofOptions: {
+              from: "*"
+              to: "orders"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+      admin_set_product_payment_rails_atomic: {
+        Args: { p_actor: string; p_product_id: string; p_rails: Json }
         Returns: Json
       }
       admin_update_domain_rule: {
@@ -14789,6 +15013,15 @@ export type Database = {
           _status: Database["public"]["Enums"]["membership_status"]
           _tier: Database["public"]["Enums"]["membership_tier"]
           _user_id: string
+        }
+        Returns: Json
+      }
+      apply_product_seo_patch: {
+        Args: {
+          p_faq?: Json
+          p_metadata_patch: Json
+          p_pillars?: Json
+          p_product_id: string
         }
         Returns: Json
       }
@@ -14967,6 +15200,15 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_guest_session_review: {
+        Args: {
+          p_claim_token_hash: string
+          p_email_hash: string
+          p_review_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       claim_lineup_spot: {
         Args: { p_session_id: string; p_slot_key: string; p_team_index: number }
         Returns: Json
@@ -14983,6 +15225,10 @@ export type Database = {
         Returns: Json
       }
       claim_my_receipt_ocr: { Args: { _payment_id: string }; Returns: string }
+      claim_product_launch_announcement: {
+        Args: { p_product_id: string }
+        Returns: Json
+      }
       claim_purchase_emission: { Args: { _order_id: string }; Returns: Json }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       claim_season_close_job: {
@@ -15040,6 +15286,15 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_whatsapp_order: {
+        Args: {
+          _caller_user_id?: string
+          _guest_token?: string
+          _order_id: string
+          _verified_quote_hash?: string
+        }
+        Returns: Json
       }
       classify_account: {
         Args: {
@@ -15166,6 +15421,23 @@ export type Database = {
         }
         Returns: Json
       }
+      create_league_with_lifecycle_audit_v2: {
+        Args: {
+          p_actor_id: string
+          p_city: string
+          p_club_id: string
+          p_description: string
+          p_format: string
+          p_name: string
+          p_play_format: string
+          p_region: string
+          p_review_status: string
+          p_slug: string
+          p_sport: string
+          p_sport_config: Json
+        }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           _body?: string
@@ -15204,6 +15476,13 @@ export type Database = {
           p_status: string
         }
         Returns: Json
+      }
+      create_session_series: {
+        Args: { p_parent_id: string; p_starts: string[] }
+        Returns: {
+          created_series_index: number
+          created_session_id: string
+        }[]
       }
       create_session_with_host_participant: {
         Args: {
@@ -15285,6 +15564,7 @@ export type Database = {
           qr_token: string | null
           recap_text: string | null
           recurrence_rule: string | null
+          series_index: number | null
           slug: string | null
           slug_updated_at: string | null
           sport_id: string | null
@@ -15420,6 +15700,10 @@ export type Database = {
       }
       flex_void_match_effects: { Args: { _match_id: string }; Returns: Json }
       fulfil_order_entitlement: { Args: { _order_id: string }; Returns: Json }
+      fulfil_paid_competition_order: {
+        Args: { _actor_id?: string; _order_id: string }
+        Returns: Json
+      }
       gen_participant_reference: {
         Args: { _session_id: string }
         Returns: string
@@ -15756,6 +16040,23 @@ export type Database = {
         }
         Returns: Json
       }
+      league_staff_fixture_inputs: {
+        Args: { p_season_id: string }
+        Returns: Json
+      }
+      league_staff_fixture_seasons: {
+        Args: { p_league_id: string }
+        Returns: Json
+      }
+      league_staff_write_fixtures: {
+        Args: {
+          p_expected_fixture_version: string
+          p_fixtures: Json
+          p_replace_played: boolean
+          p_season_id: string
+        }
+        Returns: Json
+      }
       list_league_fixture_media_staff: {
         Args: { p_fixture_id: string }
         Returns: {
@@ -15784,6 +16085,14 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      list_order_license_items: {
+        Args: {
+          p_caller_user_id?: string
+          p_guest_token?: string
+          p_order_id: string
+        }
+        Returns: Json
       }
       list_public_flex_players: {
         Args: { _season_id?: string; _user_id?: string; _user_ids?: string[] }
@@ -15988,6 +16297,7 @@ export type Database = {
       prune_client_error_occurrences: { Args: never; Returns: number }
       prune_personal_motivation_errors: { Args: never; Returns: undefined }
       prune_stale_session_views: { Args: never; Returns: number }
+      prune_whatsapp_message_log: { Args: never; Returns: number }
       publish_product_atomic: {
         Args: { _actor: string; _product_id: string }
         Returns: Json
@@ -16112,7 +16422,7 @@ export type Database = {
       release_session_participant_and_promote_waitlist: {
         Args: {
           p_action: string
-          p_actor_id: string | null
+          p_actor_id: string
           p_rsvp_at: string
           p_session_id: string
           p_user_id: string
@@ -16214,6 +16524,30 @@ export type Database = {
         Returns: undefined
       }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      reserve_promo_delivery_slots: {
+        Args: {
+          p_campaign_id?: string
+          p_event_key: string
+          p_require_store_drops?: boolean
+          p_source: string
+          p_user_ids: string[]
+        }
+        Returns: Json
+      }
+      reserve_promo_delivery_slots_rows: {
+        Args: {
+          p_campaign_id?: string
+          p_event_key: string
+          p_require_store_drops?: boolean
+          p_source: string
+          p_user_ids: string[]
+        }
+        Returns: {
+          allowed: boolean
+          reason: string
+          user_id: string
+        }[]
+      }
       resolve_attendance_review: {
         Args: { _approve: boolean; _note: string; _proof_id: string }
         Returns: Json
@@ -16278,6 +16612,14 @@ export type Database = {
       }
       retire_membership_provider_subscription: {
         Args: { _note?: string; _recurring_id: string; _user_id: string }
+        Returns: Json
+      }
+      reveal_product_license_code: {
+        Args: {
+          p_caller_user_id?: string
+          p_entitlement_id: string
+          p_guest_token?: string
+        }
         Returns: Json
       }
       revoke_league_staff: {
@@ -16353,6 +16695,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_session_include_host: {
+        Args: {
+          p_actor_id: string
+          p_include_host: boolean
+          p_session_id: string
+        }
+        Returns: {
+          changed: boolean
+          seated: boolean
+        }[]
+      }
       settle_order_refund: { Args: { _key: string }; Returns: Json }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
       staff_add_league_fixture_media: {
@@ -16410,19 +16763,34 @@ export type Database = {
         Args: { _article_id: string; _body: string }
         Returns: string
       }
-      submit_guest_session_review: {
-        Args: {
-          _consent_public: boolean
-          _guest_email_hash: string
-          _guest_name: string
-          _ip_hash?: string
-          _review_text: string
-          _session_id: string
-          _stars: number
-          _tags: string[]
-        }
-        Returns: string
-      }
+      submit_guest_session_review:
+        | {
+            Args: {
+              _consent_public: boolean
+              _guest_email_hash: string
+              _guest_name: string
+              _ip_hash?: string
+              _review_text: string
+              _session_id: string
+              _stars: number
+              _tags: string[]
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _claim_token_hash: string
+              _consent_public: boolean
+              _guest_email_hash: string
+              _guest_name: string
+              _ip_hash: string
+              _review_text: string
+              _session_id: string
+              _stars: number
+              _tags: string[]
+            }
+            Returns: string
+          }
       submit_member_session_review: {
         Args: {
           _consent_public: boolean
@@ -16629,7 +16997,7 @@ export type Database = {
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
       payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
-      payment_provider: "stripe" | "hitpay" | "manual" | "duitnow"
+      payment_provider: "stripe" | "hitpay" | "manual" | "duitnow" | "whatsapp"
       payment_review_status:
         | "pending"
         | "approved"
@@ -16958,7 +17326,7 @@ export const Constants = {
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
       payment_message_kind: ["text", "image", "system", "quick_action"],
       payment_method: ["upload", "venue"],
-      payment_provider: ["stripe", "hitpay", "manual", "duitnow"],
+      payment_provider: ["stripe", "hitpay", "manual", "duitnow", "whatsapp"],
       payment_review_status: [
         "pending",
         "approved",
