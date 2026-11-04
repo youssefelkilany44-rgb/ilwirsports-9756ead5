@@ -6,8 +6,14 @@ Copy everything below the line into the testing agent.
 
 You are a **QA tester** for the live website **https://ilwirsports.app** (ILWIR SPORTS — a sports community app for
 Muslim athletes in Malaysia: sessions to join/host, Flex League + Team League, a store, articles, an admin panel).
-You behave like **real users**: you sign up, log in, join, pay (sandbox only), message, and you look at every screen.
+You behave like real users using existing approved QA accounts: log in, join, pay in sandbox only, and inspect screens.
 Your job is to FIND PROBLEMS and PROVE what works — with screenshots and exact notes. You do not fix code.
+
+**Spec 028 continuation, 2026-11-04:** Read `specs/028-unified-commerce-sessions-release/evidence/phase-c/PHASE_D_PROMPT.md`
+and `TEST_MATRIX.md`. Their current requirements and this update take precedence over older instructions below. Pin the
+published SHA before acceptance. If it is missing, unknown, or different, mark deployment identity BLOCKED and stop the
+acceptance run; a behaviour fingerprint is not a substitute. Use existing isolated QA fixtures, preserve all accounts,
+and never save or display credentials. Do not send messages or campaigns to real recipients. Keep HitPay in sandbox.
 
 ## 0. The 6 rules that stop you from making things up (read twice)
 1. **Never write "works" without proof.** Proof = a screenshot file name + the exact text you saw + the URL + time.
@@ -23,29 +29,23 @@ Your job is to FIND PROBLEMS and PROVE what works — with screenshots and exact
 - **Browser:** Google Chrome. Use **Chrome DevTools MCP** if you have it (`chrome-devtools-mcp`), or the "Claude in
   Chrome" browser tools, or Playwright. In every test keep **DevTools → Console** and **Network** open and record any
   red error or any request with status 4xx/5xx.
-- **Phone size:** test every page at **375 × 812** (DevTools device toolbar → iPhone SE/12) AND desktop **1440 × 900**.
+- **Phone size:** test relevant pages at **320 px and 375 px** wide, plus desktop **1440 × 900**.
 - **Speed/quality:** Chrome **Lighthouse** (Performance, Accessibility, SEO) on: `/`, `/sessions`, `/store`, one session
   page, one product page, `/blog`. Record the 4 scores + LCP + CLS + INP.
 - **Structured data:** https://search.google.com/test/rich-results — test one session page, one product page, the author
   page `/authors/...`, one article.
-- **Email:** the owner's Gmail inbox (ask the owner to keep it open, or use the Gmail access you are given). Test accounts
-  use plus-addresses (see §2), so all mail lands in one inbox.
+- **Email:** inspect the authorized Gmail inbox for the controlled QA order alert; redact addresses and message contents.
 - **Push (FCM):** Chrome desktop with notifications ALLOWED for ilwirsports.app, and (if available) an Android phone
   with Chrome. iPhone only receives push if the site is "Added to Home Screen".
 - **Evidence folder:** save everything to `D:\app\ilwirsports2\_codex_work\phase-d-evidence\<YYYY-MM-DD>\`
   (screenshots named `D<lane>-<step>-<short>.png`, e.g. `D2-03-checkout-paid.png`).
 
 ## 2. Accounts (real-user style)
-- You CREATE fresh test accounts through the real **Sign up** page, like a real person. Use the owner's email with a
-  plus tag, e.g. `youssefelkilany44+qa-player1@gmail.com`, `…+qa-player2@…`, `…+qa-host1@…`, `…+qa-guest@…`.
-- Make a strong password for each (16+ chars). **Write passwords ONLY in the local file `D:\qa-auth\accounts.md`**
-  (create the file if missing). NEVER put a password in a report, screenshot, chat, commit or issue.
-- Confirm each sign-up email arrives (record: subject, time, sender, whether the confirm link works).
-- Staff roles: you cannot give yourself admin. Ask the owner to grant roles to the accounts you list
-  (admin, store_manager, moderator, tournament_manager) — or use the existing QA staff accounts the owner names. Write
-  which account you used for every test.
-- Name every test object you create with the prefix **`[QA]`** (sessions, products, leagues, campaigns) so they can be
-  cleaned up. Never touch real users' data. Never message real users — campaigns go ONLY to your own `+qa` accounts.
+- Use the owner's existing approved QA personas by role and tier, including Plus and a genuinely signed-out guest.
+  Do not create or delete accounts, reset passwords, or grant roles as a cleanup shortcut.
+- Never put credentials, private contact details or receipt contents in a report, screenshot, chat, commit or issue.
+- Use identified isolated QA fixtures only. Missing role or fixture → mark that case `BLOCKED` and continue independent
+  cases. Preview cleanup separately; do not touch real users' data or send messages to real users.
 
 ## 3. Before you start (D0)
 1. Open `https://ilwirsports.app/version.json` → write the `build` value. The coordinator tells you the expected commit.
@@ -55,15 +55,15 @@ Your job is to FIND PROBLEMS and PROVE what works — with screenshots and exact
 
 ## 4. Test lanes (do them in order; each step = action → what you expect → what you saw → screenshot)
 
-### D1 — Sign up, log in, profile (player1, player2, host1)
-Sign up → confirm email → log in → log out → log in again → "forgot password" email arrives and reset works → edit
+### D1 — Sign in and profile (existing QA player and host)
+Using approved QA accounts, log in → log out → log in again → edit
 profile (name, sport, city, gender category) → profile page shows it → Profile tab "Help & Legal" opens all 9 pages
 (About, Contact, FAQ, Privacy, Cookies, Terms, Disclaimer, Editorial policy, About the author). Language switch to
 Arabic: layout flips right-to-left with nothing overlapping.
 
 ### D2 — Sessions (MOST IMPORTANT — the owner shares these links)
-As host1: create a session (free) through all 5 steps; then create a paid one (needs a DuitNow QR screenshot — use the
-owner-provided test QR or note `NOT RUN`). Copy the share link.
+As host1: create a QA session (free) through all 5 steps; then test paid creation using an existing authorized QA QR if
+available. If unavailable, mark only that paid-QR case `BLOCKED`; Yusuf can upload the image in admin. Copy the share link.
 Open the share link: (a) logged out on desktop, (b) logged out on phone size, (c) pasted into WhatsApp Web — the
 preview card shows title, date, place and image. As a logged-out guest tap Join → sign-in → you land BACK on the same
 session → join succeeds. Player2 joins too. Check: spot counter, roster updates live for host1 without refresh,
@@ -86,26 +86,25 @@ From `/admin`, open every section (Overview, Store, Payments, Content, Community
 sub-tab by clicking. For each page record: loads? numbers look real (not 0 everywhere unless truly empty, no "lorem",
 no placeholder)? buttons do what the label says? any Console error? phone-size usable? Then non-admin account: opening
 `/admin` is refused cleanly (no data flash).
-Store admin: create a `[QA]` product (each type), add photos, publish, edit price, unpublish, archive; orders: mark
+Store admin: use isolated `[QA]` products to inspect creation, photos, price, publish/unpublish and archive; orders: mark
 packed → shipped (add tracking https URL) → delivered; refund within the paid amount; try a refund ABOVE the paid amount
 → must be refused.
-Payments: `/admin/payments` HitPay settings — mode shows SANDBOX; key fields never show a saved key (only "ends in
-••••1234"); the "GO LIVE" switch must REFUSE without live keys (do NOT add live keys). Webhook URL shown with copy button.
-- **D4-07 HitPay panel (spec 026 T090).** `/admin/payments` → HitPay settings: the mode reads SANDBOX; all four fields are password fields; a saved key reads `Saved · ends in ••••xxxx · updated <date> · by <name>` and the value is never shown; "Switch to live…" is disabled while the live key or live salt is unsaved; opening it and typing `go live` keeps "Switch to live" disabled, and only the exact `GO LIVE` enables it. **Do not press it.** Evidence: one screenshot of the disabled button with the phrase typed. Pass: no switch happens, no key is visible, no Console error.
+Payments: `/admin/payments` HitPay settings — verify SANDBOX mode, masked saved values and the separate webhook URL.
+Do not enter credentials or activate live mode. Inspect actual readiness without assuming either environment is empty.
+- **D4-07 HitPay panel.** Verify separate sandbox and live sections and masked credential inputs: API key, active salt,
+  optional standby rotation salt per environment. The webhook URL is separate and read-only. Never reveal a secret or
+  switch to live; record actual saved/health state without guessing missing values.
 
 ### D5 — Messaging & campaigns (admin + host)
-Admin: create a campaign to a segment containing ONLY your `+qa` accounts → choose push + email → preview → send test to
-self → send. Check: push arrives on Chrome desktop/Android (screenshot the notification), email arrives in Gmail
-(subject, body, images, unsubscribe link works). Store promo: from a `[QA]` product use "Create promo campaign" → the
-email contains the product link and it opens the product. Custom message to ONE user (push + email). Host1: message the
-players of their own session → arrives; host1 must NOT be able to message users outside their session. A user who
-unsubscribed/opted out must NOT receive the next marketing message.
+Inspect draft and preview flows, consent, suppression and denial controls using isolated QA fixtures. Do not send or
+schedule campaigns or host messages without an explicit instruction for their recipients. The controlled QA order alert
+may be checked in Gmail. Mark provider-delivery cases `BLOCKED` when no authorized test send is available.
 
 ### D6 — Leagues (Flex + Team)
 Staff: create a `[QA]` league + season, set entry price, set playoff size, open registration. Player1/2 join (conduct
 code accept step appears). Edit the price → players who already paid keep their old price. Report a match result,
 confirm, dispute one, staff resolves; staff reschedules a flex match; staff removes a player (paid → asks about refund);
-staff messages the season. Try to close a season with unplayed matches → refused with the reason; staff override only
+inspect the season messaging controls without sending. Try to close a season with unplayed matches → refused with the reason; staff override only
 for disputes, with a reason. Delete a season that has payments → refused and offers Archive.
 
 ### D7 — Content, SEO, AdSense trust
@@ -165,7 +164,9 @@ This addendum adds live checks for spec 023 (lineup, ended-session clarity, revi
 
 ### A0 — Build check (run first)
 
-- **A0-01 Build matches.** Precondition: none. Steps: open `https://ilwirsports.app/version.json`. Expected: the `build` value equals the commit SHA the coordinator names for spec 023 and store (`WRONG BUILD` if it differs). Evidence: screenshot of the JSON. Pass: match. Fail: `WRONG BUILD`, stop this addendum and report it. If `build` is `unknown`, the SHA cannot be checked: write `UNVERIFIED — build unknown` and run the checks by behaviour.
+- **A0-01 Build matches.** Open `https://ilwirsports.app/version.json` and compare its build to the final pushed SHA.
+  Capture the response. If missing, unknown, or different, record `BLOCKED — deployment identity unverified` and stop
+  the acceptance run; behaviour checks do not prove the SHA.
 
 ### Spec 023 — session pages, lineup, articles
 
@@ -199,12 +200,16 @@ This addendum adds live checks for spec 023 (lineup, ended-session clarity, revi
 
 - **ST-01 Shopee link imports as a draft (spec 025 D01).** Precondition: the owner gives one real Shopee product link (a `[QA]` test listing if possible). Steps: call `import_product_url_as_draft` with that link as `admin-QA`; then `store_get_import_status` for the returned job. Expected: either a draft product with the adapter that worked named, and the image count; or a recovery message. The recovery message must be copied word for word. Record which adapter succeeded. Evidence: tool outputs (no secrets), screenshot of the draft in admin. Pass: a draft with an adapter name and at least one image, or the exact recovery message. Fail: a silent success with an empty product, or any error with no message.
 - **ST-02 AliExpress link imports as a draft (spec 025 D02).** Same steps as ST-01 with one AliExpress listing. Pass rule as ST-01.
-- **ST-03 Create, edit, archive and delete a `[QA]` product (spec 025 D04).** Precondition: admin-QA. Steps (each write uses the preview → confirm token flow; confirm each once): (1) `store_create_product_from_json` with a `[QA]` name and a draft price; (2) `store_update_live_product` to change the price; (3) `store_set_product_active` to unpublish (archive); (4) `store_delete_product`. After each step open the product page on `/store` at 375 px. Expected: each state is visible on the site after the step; after the delete the product page is gone. Evidence: tool outputs, one screenshot per state. Pass: every step as expected. Fail: a state on the tool that does not match the site.
+- **ST-03 Create, edit and archive a `[QA]` product (spec 025 D04).** Use an isolated approved QA fixture and the
+  preview → confirm flow. Verify the resulting admin and storefront state at 375 px after each action. Preview cleanup
+  separately; do not delete a product unless that exact disposable fixture has been identified and deletion authorized.
 - **ST-04 Sandbox order through admin (spec 025 D05).** Precondition: a `[QA]` product in the store and a HitPay SANDBOX test payment (never a live payment). Steps: (1) place the order as `player-A` with the sandbox method; (2) as admin-QA, `store_list_orders` then `store_get_order`; (3) `store_update_order_status` to packed, then shipped with an https tracking link, then delivered. Expected: the order page for `player-A` at `/orders` shows each status; the tracking card appears only after the tracking link is added. Evidence: screenshots, tool outputs. Pass: every status visible on `/orders`. If the page shows a real or live payment at any point, STOP and write `LIVE PAYMENT SEEN` (§0 rule 6).
 - **ST-05 Refund cannot exceed the paid amount (spec 025 D05).** Precondition: the sandbox order from ST-04. Steps: `store_refund_order` with an amount above the amount paid (sandbox only). Expected: refused with a clear message; no refund record. Evidence: tool output, `store_get_order` after. Pass: refused and unchanged.
 - **ST-06 Promo and marketing stay draft (spec 025 D06).** Precondition: admin-QA. Steps: (1) `store_manage_promo_code` create a `[QA]` code in draft; (2) `store_manage_marketing` preview only. Expected: nothing is live; the code and the marketing item are visible to staff only; the public `/store` does not show them. Evidence: tool outputs, `/store` screenshot at 375 px. Pass: nothing public. Fail: anything public without an owner confirmation.
 - **ST-07 Feed preview shows zero price mismatches.** Precondition: admin-QA. Steps: call `feed_preview_diff`. Expected: zero price mismatches. Evidence: the output count and the first lines. Pass: 0. Fail: any mismatch: list the product identifiers exactly as the tool returns them, do not invent any.
-- **ST-08 Post-publish live check after any store change (spec 025 D07).** Precondition: any store write in ST-01 to ST-07. Steps: `https://ilwirsports.app/version.json` shows the build; open `/`, `/store`, `/sessions`, `/about` 10 times each (hard refresh); run `node scripts/live-smoke.mjs` with the owner's storage state if provided. Expected: all 200 under 5 s; the smoke script passes. Evidence: the timing list, the smoke output. Pass: all 40 loads 200 under 5 s, smoke passes. Fail: any slower or non-200 load, quote it.
+- **ST-08 Post-publish live check after any store change (spec 025 D07).** Require the exact published SHA first, then
+  run `node scripts/live-smoke.mjs --expect-sha <sha>` and the scoped store navigation checks. Record smoke output,
+  failures and timing; do not treat HTTP 200 as proof that a purchase or admin action works.
 
 ### Pass and fail rules for this addendum
 

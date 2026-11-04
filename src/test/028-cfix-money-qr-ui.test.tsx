@@ -199,6 +199,56 @@ describe("checkout current payment QR", () => {
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 
+  it("hides a previously verified QR while a background refresh is in flight", async () => {
+    const client = await enterPaymentStep();
+    expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+      "src",
+      "https://verified.invalid/one",
+    );
+
+    let finish!: (value: { url: string }) => void;
+    h.getQr.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const refresh = client.refetchQueries({ queryKey: ["duitnow-qr"], type: "active" });
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
+
+    expect(client.getQueryData(["duitnow-qr"])).toEqual({ url: "https://verified.invalid/one" });
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/checking the payment QR/i);
+
+    await act(async () => {
+      finish({ url: "https://verified.invalid/refreshed" });
+      await refresh;
+    });
+    expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+      "src",
+      "https://verified.invalid/refreshed",
+    );
+  });
+
+  it("hides the prior QR after a failed background refresh and exposes retry", async () => {
+    const client = await enterPaymentStep();
+    await screen.findByAltText("checkout.duitnowQrAlt");
+    h.getQr.mockRejectedValue(new Error("offline"));
+
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["duitnow-qr"], type: "active" });
+    });
+    expect(await screen.findByText(/could not check.*payment QR/i)).toBeInTheDocument();
+    expect(client.getQueryData(["duitnow-qr"])).toEqual({ url: "https://verified.invalid/one" });
+    expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+    expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
+
+    h.getQr.mockResolvedValue({ url: "https://verified.invalid/retried" });
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await waitFor(() =>
+      expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute(
+        "src",
+        "https://verified.invalid/retried",
+      ),
+    );
+  });
+
   it("discards the cached QR on channel failure until a fresh read succeeds", async () => {
     const client = await enterPaymentStep();
     await screen.findByAltText("checkout.duitnowQrAlt");

@@ -79,7 +79,7 @@ import {
   shouldShowAuthWall,
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
-import { sessionSignInRedirect } from "@/lib/session-access-gate";
+import { sessionSignInRedirect, shouldReturnSessionNotFound } from "@/lib/session-access-gate";
 import { evaluateSessionAccess } from "@/lib/session-access";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
@@ -248,7 +248,8 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       }),
     });
   },
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ hasPendingInvite: Boolean(search.invite?.trim()) }),
+  loader: async ({ params, deps }) => {
     // D-340: an id with no session row answers HTTP 404. Only a definitive
     // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
     // database never 404s a live session.
@@ -258,7 +259,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       null,
       "sessions.$sessionId exists",
     );
-    if (exists === false) throw notFound();
+    if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
     return null;
   },
   head: ({ params }) => {
@@ -479,6 +480,16 @@ function SessionDetailPageInner() {
           : (sBase.host ?? null),
       }
     : undefined;
+  // Prayer and mosque context belongs to this viewer and these session inputs.
+  // Remount the existing consumers when a host edits the venue or timing.
+  const prayerContextKey = [
+    sessionId,
+    authUser?.id ?? "guest",
+    s?.lat ?? "none",
+    s?.lng ?? "none",
+    s?.start_at ?? "none",
+    s?.end_at ?? "none",
+  ].join(":");
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   // Aggregate truth is independent of roster visibility and truncation.
@@ -1991,13 +2002,13 @@ function SessionDetailPageInner() {
       <SessionSectionBoundary section="prayer-context" label="Prayer times">
       {s.start_at && !isPastSession && (
         <section className="mt-4 px-5">
-          <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
+          <PrayerAwareCallout key={prayerContextKey} sessionId={sessionId} isHost={isHost} />
         </section>
       )}
 
       {s.start_at && !isPastSession && !isHost && (
         <section className="mt-4 px-5">
-          <PlayerPrayerCard key={`${sessionId}:${authUser?.id ?? "guest"}:${s.lat ?? "none"}:${s.lng ?? "none"}:${s.start_at}`}
+          <PlayerPrayerCard key={prayerContextKey}
             sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null}
             viewerId={authUser?.id ?? null} startAt={s.start_at ?? null} />
         </section>
@@ -2162,7 +2173,7 @@ function SessionDetailPageInner() {
             initialMinConfirmed={(s as any).min_confirmed ?? null}
             initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
           />
-          {!isPastSession && <PrayerContextPanel sessionId={sessionId} />}
+          {!isPastSession && <PrayerContextPanel key={prayerContextKey} sessionId={sessionId} />}
           {(!isPastSession || Boolean((s as any).ai_calls_enabled)) && (
             <AiConfirmCallsPanel
               sessionId={sessionId}

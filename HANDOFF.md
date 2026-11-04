@@ -1,3 +1,13 @@
+## 2026-11-04 21:30 MYT — Spec 028 current continuation
+
+Base at this checkpoint: `codex/028-release2-1104` in `w-028-repair-integrate`; fetched `origin/main` and the Lovable editor were both `b2f8984f1c6a2288ce2ab0ad339470c0a5e8b56c` before the checkout/auth, private-invite, prayer-refresh, ledger and Phase D prompt checkpoint. Inspect current `git status` and remote SHA; do not reset worktrees.
+
+LOCAL_TESTED: checkout/WhatsApp/preview-auth guard and QR regressions passed 4 files / 38 tests; invite-decision and access regressions passed 16 tests. These are not deployed-browser or provider proof. Basic air quality must remain free; Yusuf requested its card be restored, clearer and the venue location prompt restored. The existing Plus forecast must deliver actual data or honestly show unavailable; no new AQI paywall.
+
+Active isolated workers: `w-028-luna-map-1104` (venue/prayer/air), `w-028-luna-capacity-1104` (capacity, pending forward migration and concurrency tests), and a read-only migration reviewer. The capacity migration `20261104090000` is absent from live tracking and its RPC is absent; no production SQL has been applied in this continuation. The worker's proposed forward correction must be reviewed with compatibility and two-connection proof before any apply. The disposable PostgreSQL 17 fixture runs at 127.0.0.1:55433 with data under `qa-tools/pg17/runs/028-capacity-20261104/data`; stop it when the work session ends. Never replay all historical migrations.
+
+Yusuf explicitly authorized the coordinator to push and Publish through Lovable after guarded checks and GitHub–Lovable SHA agreement; do not message the Lovable AI agent. NOT DONE: integrate and review worker diffs, validate and apply only proven pending SQL, run combined checks/full main guard, push, publish, verify the public deployment's exact SHA, and run the Phase D matrix. The previous `/version.json` response was `unknown`, so deployment identity is unverified. Keep HitPay sandbox-only.
+
 ## 2026-11-04 — Release 2 (R028-49, R028-50, R028-52)
 
 Release 2 was committed as `41b23cc7eded533409818b30f5000161a95c9f81` on branch `codex/028-release2-1104`, the full guard printed `PRE-PUSH GUARD: OK`, and the commit was pushed to `origin/main` on 2026-11-04; GitHub main read back the same SHA.

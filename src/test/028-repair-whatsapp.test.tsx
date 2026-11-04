@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -79,6 +79,7 @@ async function enterPaymentStep() {
   fireEvent.change(screen.getByLabelText("checkout.phone"), { target: { value: "0123456789" } });
   fireEvent.click(screen.getByRole("button", { name: "checkout.continue" }));
   await waitFor(() => expect(h.createOrder).toHaveBeenCalledTimes(1));
+  return queryClient;
 }
 
 describe("checkout WhatsApp and persisted quote rails", () => {
@@ -117,6 +118,102 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
     expect(h.resolveRails).toHaveBeenCalledWith({ data: { order_id: ORDER } });
     expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
+  });
+
+  it("fails closed and retries when the server rail response is malformed", async () => {
+    h.resolveRails
+      .mockResolvedValueOnce({ rails: ["bank_transfer"], limited_by: [], free: false })
+      .mockResolvedValueOnce({
+        rails: [],
+        limited_by: [{ product_id: 42, title: null, rails: ["card"] }],
+        free: false,
+      })
+      .mockResolvedValueOnce({ rails: ["whatsapp"], limited_by: [], free: false });
+    const client = await enterPaymentStep();
+    const queryKey = ["checkout-rails", "store", ORDER];
+
+    expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue on whatsapp|checkout\.paysecurely/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /retry payment options/i }));
+    await waitFor(() => expect(h.resolveRails).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.getQueryState(queryKey)).toMatchObject({ fetchStatus: "idle", status: "error" }));
+
+    expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue on whatsapp|checkout\.paysecurely/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /retry payment options/i }));
+    await waitFor(() => expect(h.resolveRails).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(client.getQueryState(queryKey)).toMatchObject({ fetchStatus: "idle", status: "success" }));
+    expect(await screen.findByRole("button", { name: /continue on whatsapp/i })).toBeEnabled();
+  });
+
+  it("does not leave previously resolved payment actions active during a rail refresh", async () => {
+    h.resolveRails.mockResolvedValue({ rails: ["hitpay", "whatsapp"], limited_by: [], free: false });
+    const client = await enterPaymentStep();
+    expect(await screen.findByRole("button", { name: /checkout\.paysecurely/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeInTheDocument();
+
+    let finish!: (value: { rails: string[]; limited_by: never[]; free: boolean }) => void;
+    h.resolveRails.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    let refresh!: Promise<void>;
+    act(() => {
+      refresh = client.refetchQueries({ queryKey: ["checkout-rails", "store", ORDER], type: "active" });
+    });
+    await waitFor(() => expect(client.getQueryState(["checkout-rails", "store", ORDER])?.fetchStatus).toBe("fetching"));
+
+    expect(screen.queryByRole("button", { name: /checkout\.paysecurely/i })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/checking payment options/i);
+    expect(screen.getByRole("button", { name: /checkout\.cardfpxwallet/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeDisabled();
+
+    await act(async () => {
+      finish({ rails: ["hitpay"], limited_by: [], free: false });
+      await refresh;
+    });
+    expect(await screen.findByRole("button", { name: /checkout\.paysecurely/i })).toBeInTheDocument();
+  });
+
+  it("replaces stale rails with an accessible retry state after a failed refresh", async () => {
+    h.resolveRails.mockResolvedValue({ rails: ["hitpay", "whatsapp"], limited_by: [], free: false });
+    const client = await enterPaymentStep();
+    expect(await screen.findByRole("button", { name: /checkout\.paysecurely/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeInTheDocument();
+
+    h.resolveRails.mockRejectedValue(new Error("network unavailable"));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["checkout-rails", "store", ORDER], type: "active" });
+    });
+
+    expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
+    expect(client.getQueryData(["checkout-rails", "store", ORDER])).toMatchObject({ rails: ["hitpay", "whatsapp"] });
+    expect(screen.queryByRole("button", { name: /checkout\.paysecurely/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /checkout\.cardfpxwallet/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeDisabled();
+
+    h.resolveRails.mockResolvedValue({ rails: ["hitpay"], limited_by: [], free: false });
+    fireEvent.click(screen.getByRole("button", { name: /retry payment options/i }));
+    expect(await screen.findByRole("button", { name: /checkout\.paysecurely/i })).toBeInTheDocument();
+  });
+
+  it("keeps a recorded HitPay attempt resumable when rail revalidation fails", async () => {
+    h.resolveRails.mockResolvedValue({ rails: ["hitpay", "whatsapp"], limited_by: [], free: false });
+    const client = await enterPaymentStep();
+    h.claim.mockRejectedValue(new Error("[payment_attempt_exists] A HitPay payment was already started."));
+    fireEvent.click(await screen.findByRole("button", { name: /continue on whatsapp/i }));
+    const resume = await screen.findByRole("button", { name: /resume.*hitpay/i });
+    expect(resume).toBeEnabled();
+
+    const queryKey = ["checkout-rails", "store", ORDER];
+    await waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("idle"));
+    await waitFor(() => expect(h.resolveRails).toHaveBeenCalledTimes(2));
+    h.resolveRails.mockRejectedValue(new Error("rail read failed"));
+    await act(async () => {
+      await client.refetchQueries({ queryKey, type: "active" });
+    });
+
+    expect(screen.getByRole("button", { name: /resume.*hitpay/i })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /resume.*hitpay/i }));
+    await waitFor(() => expect(h.startHitpay).toHaveBeenCalledTimes(1));
   });
 
   it("waits for a recorded claim before opening the addressed chat", async () => {

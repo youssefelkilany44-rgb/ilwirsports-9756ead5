@@ -32,6 +32,18 @@ export function sessionSignInRedirect({
   return `${base}?invite=${encodeURIComponent(token)}`;
 }
 
+/**
+ * An RLS-hidden session may still be reachable through a link invitation.
+ * Let the mounted page redeem that token before treating a miss as a 404;
+ * the detail read and redemption still enforce access on the server.
+ */
+export function shouldReturnSessionNotFound(
+  probeResult: boolean | null,
+  hasPendingInvite: boolean,
+): boolean {
+  return probeResult === false && !hasPendingInvite;
+}
+
 export type SessionAccessGate =
   /** The access probe settled and the viewer may attempt to join. */
   | "ALLOWED"

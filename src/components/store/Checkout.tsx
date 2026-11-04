@@ -57,6 +57,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
+import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { AsyncButton } from "@/components/ui/async-button";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
@@ -94,6 +95,19 @@ const DigitalContactSchema = z.object({
   shipping_phone: z.string().trim().min(6).max(40),
   notes: z.string().max(500).optional(),
 });
+
+const CheckoutRailsResponseSchema = z.object({
+  rails: z.array(z.enum(PAYMENT_RAILS)),
+  limited_by: z.array(z.object({
+    product_id: z.string(),
+    title: z.string(),
+    rails: z.array(z.enum(PAYMENT_RAILS)),
+  })),
+  free: z.boolean(),
+}).refine(
+  (value) => !value.free || (value.rails.length === 0 && value.limited_by.length === 0),
+  { message: "Free checkout cannot expose payment rails or limiting items" },
+);
 
 function fmt(cents: number, c = "MYR") {
   return formatPriceCents(cents, c);
@@ -941,10 +955,18 @@ function RealPaymentStep({
 
   const resolvedQuery = useQuery({
     queryKey: ["checkout-rails", "store", order?.id],
-    queryFn: () => resolveRails({ data: {
-      order_id: order.id,
-      ...(order.guest_token ? { guest_token: order.guest_token } : {}),
-    } }),
+    queryFn: async () => {
+      const response = await resolveRails({ data: {
+        order_id: order.id,
+        ...(order.guest_token ? { guest_token: order.guest_token } : {}),
+      } });
+      if (!CheckoutRailsResponseSchema.safeParse(response).success) {
+        throw new Error("[rail_resolution_failed] Payment options response is invalid — retry checkout");
+      }
+      // Validate at the server-function response boundary without replacing or
+      // stripping fields from the server's result.
+      return response;
+    },
     enabled: Boolean(order?.id),
     retry: false,
     refetchOnWindowFocus: true,
@@ -952,28 +974,35 @@ function RealPaymentStep({
     refetchInterval: methods.isLive ? false : 15_000,
   });
 
-  // Server result is the ONLY source of tiles. `null` means "still resolving",
-  // which renders skeletons instead of a client guess that then disappears.
+  // A fresh server result is required before a payment action can run. During a
+  // refresh, keep cached server-resolved labels visible but make them inert.
   const effectiveRails = useMemo<("hitpay" | "duitnow" | "whatsapp")[] | null>(() => {
-    if (!order?.id || resolvedQuery.isPending) return null;
+    if (!order?.id) return null;
+    if (resolvedQuery.fetchStatus === "fetching") return null;
+    if (resolvedQuery.fetchStatus === "paused") return null;
+    if (resolvedQuery.isPending) return null;
     if (resolvedQuery.isError || !resolvedQuery.data?.rails) return [];
     return resolvedQuery.data.rails;
-  }, [order?.id, resolvedQuery.isPending, resolvedQuery.isError, resolvedQuery.data]);
+  }, [order?.id, resolvedQuery.isPending, resolvedQuery.fetchStatus, resolvedQuery.isError, resolvedQuery.data]);
 
   const railsLoading = effectiveRails === null;
   const rails = effectiveRails ?? [];
-  // Only a hard failure with no prior answer removes the options; a failed
-  // background refresh keeps showing the last known rails.
-  const railResolutionFailed = !resolvedQuery.data && !resolvedQuery.isPending;
+  // Cached rails are not usable while a refresh is running or after it failed.
+  // Keep the retry state explicit when a background read fails with stale data.
+  const railResolutionFailed = resolvedQuery.fetchStatus === "paused" ||
+    (resolvedQuery.fetchStatus === "idle" &&
+      (resolvedQuery.isError || (!resolvedQuery.data && !resolvedQuery.isPending)));
+  const railsVerified = !railsLoading && !railResolutionFailed;
+  const displayRails = resolvedQuery.data?.rails ?? rails;
   const noCommonRail = Boolean(
     !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
       !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
   );
   const railsEmpty = !railsLoading && !railResolutionFailed && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
 
-  const showHitpay = rails.includes("hitpay");
-  const showDuitNow = rails.includes("duitnow");
-  const showWhatsApp = rails.includes("whatsapp");
+  const showHitpay = displayRails.includes("hitpay");
+  const showDuitNow = displayRails.includes("duitnow");
+  const showWhatsApp = displayRails.includes("whatsapp");
 
   // A server refusal means the rail matrix moved under the shopper. Say so and
   // re-read both sources instead of letting the click fail silently.
@@ -1035,9 +1064,13 @@ function RealPaymentStep({
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
     refetchInterval: methods.isLive ? false : 15_000,
   });
-  // Keep the last fetched QR visible during background refetches so the
-  // image doesn't blink out when the shopper returns to the tab.
-  const currentQrUrl = methods.isOnline && qr.data?.url ? qr.data.url : null;
+  // A cached QR is only scannable after the latest read has succeeded. Keep a
+  // fixed-size placeholder during revalidation so the checkout layout stays put.
+  const currentQrUrl = railsVerified && rails.includes("duitnow") && methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" && qr.data?.url
+    ? qr.data.url
+    : null;
+  const qrChecking = railsVerified && methods.isOnline &&
+    (qr.isPending || qr.isFetching || qr.fetchStatus === "paused");
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [embed, setEmbed] = useState<{
@@ -1085,7 +1118,7 @@ function RealPaymentStep({
   });
 
   const onReceiptFile = async (file: File) => {
-    if (!order) return;
+    if (!order || !railsVerified || !rails.includes("duitnow")) return;
     const lower = file.name.toLowerCase();
     const looksImage =
       file.type === "image/png" ||
@@ -1232,7 +1265,10 @@ function RealPaymentStep({
         </section>
       ) : (
       <fieldset disabled={whatsAppClaimMut.isPending} className="min-w-0 space-y-5">
-      {!whatsAppClaimMut.isError && railResolutionFailed && (
+      {railsLoading && !railResolutionFailed && (
+        <p role="status" aria-live="polite" className="text-xs text-mist">Checking payment options…</p>
+      )}
+      {!existingHitpayAttempt && !paymentInProgress && railResolutionFailed && (
         <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
           <p>Payment options could not be checked. Check your connection and try again, or view your order before starting another checkout.</p>
           <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11" onClick={() => void resolvedQuery.refetch()}>Retry payment options</Button>
@@ -1288,7 +1324,7 @@ function RealPaymentStep({
         </div>
       )}
 
-      {!embed && !startHitpayMut.isPending && (railsLoading && (order?.total_cents ?? 0) > 0 ? (
+      {!embed && !startHitpayMut.isPending && (railsLoading && !railResolutionFailed && displayRails.length === 0 && (order?.total_cents ?? 0) > 0 ? (
         <div className="grid grid-cols-2 gap-3" aria-hidden>
           <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
           <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
@@ -1300,6 +1336,7 @@ function RealPaymentStep({
               active={method === "hitpay"}
               title={t("checkout.cardFpxWallet")}
               sub={t("checkout.poweredByHitPay")}
+              disabled={!railsVerified}
               onClick={() => setMethod("hitpay")}
             />
           )}
@@ -1308,6 +1345,7 @@ function RealPaymentStep({
               active={method === "duitnow"}
               title={t("store.checkout.duitNowQr")}
               sub={t("checkout.manualTransfer")}
+              disabled={!railsVerified}
               onClick={() => setMethod("duitnow")}
             />
           )}
@@ -1319,7 +1357,7 @@ function RealPaymentStep({
             type="button"
             variant="outline"
             className="min-h-11 w-full"
-            disabled={whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
+            disabled={!railsVerified || whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
             onClick={async () => {
               if (claimInFlight.current) return;
               claimInFlight.current = true;
@@ -1342,7 +1380,7 @@ function RealPaymentStep({
         </div>
       )}
 
-      {!embed && (existingHitpayAttempt || (showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
+      {!embed && (existingHitpayAttempt || (railsVerified && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
         <AsyncButton
           className="w-full"
           onClick={async () => {
@@ -1404,26 +1442,37 @@ function RealPaymentStep({
             </p>
             {currentQrUrl ? (
               <>
-                <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl bg-white p-3">
-                  <img src={currentQrUrl} alt={t("checkout.duitnowQrAlt")} className="block w-full" />
+                <div className="mx-auto mt-3 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden rounded-2xl bg-white p-3">
+                  <img src={currentQrUrl} alt={t("checkout.duitnowQrAlt")} className="block h-full w-full object-contain" />
                 </div>
-                <a href={currentQrUrl} download="duitnow-qr.png" className="mt-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400">
+                <a href={currentQrUrl} download="duitnow-qr.png" className="mt-3 inline-flex min-h-11 items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400">
                   <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
                 </a>
               </>
-            ) : (qr.isError && !qr.data) || !methods.isOnline ? (
-              <div className="mt-3 text-sm text-mist" role="alert">
-                Payment QR is unavailable. We could not check the payment QR. Choose another payment method or
-                <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>.
-              </div>
-            ) : methods.isOnline && (qr.isPending || qr.fetchStatus === "paused") ? (
-              <p className="mt-3 text-sm text-mist" role="status">Checking the payment QR…</p>
             ) : (
-              <div className="mt-3 text-sm text-mist" role="alert">
-                Payment QR is unavailable. It is disabled or not configured. Choose another payment method.
-                <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>
+              <div className="mx-auto mt-3 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden rounded-2xl border border-border bg-card/50 p-4 text-center">
+                {railResolutionFailed ? (
+                  <p className="text-sm text-mist" aria-hidden="true">Payment options need checking</p>
+                ) : railsLoading ? (
+                  <p className="text-sm text-mist" role="status" aria-live="polite">Checking payment options…</p>
+                ) : qrChecking ? (
+                  <p className="text-sm text-mist" role="status" aria-live="polite">Checking the payment QR…</p>
+                ) : (
+                  <p className="text-sm text-mist" aria-hidden="true">Payment QR unavailable</p>
+                )}
               </div>
             )}
+            {!currentQrUrl && railsVerified && !qrChecking && (!methods.isOnline || qr.isError) ? (
+              <div className="mt-3 text-sm text-mist" role="alert">
+                Payment QR is unavailable. We could not check the payment QR. Choose another payment method or
+                <button type="button" className="ms-2 inline-flex min-h-11 items-center underline" onClick={() => void qr.refetch()}>Retry</button>.
+              </div>
+            ) : !currentQrUrl && railsVerified && !qrChecking ? (
+              <div className="mt-3 text-sm text-mist" role="alert">
+                Payment QR is unavailable. It is disabled or not configured. Choose another payment method.
+                <button type="button" className="ms-2 inline-flex min-h-11 items-center underline" onClick={() => void qr.refetch()}>Retry</button>
+              </div>
+            ) : null}
             <p className="mt-3 text-xs text-mist">
               {t("checkout.useReferenceBefore")}{" "}
               <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span>{" "}
@@ -1433,7 +1482,7 @@ function RealPaymentStep({
 
           <div>
             <Label className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
-            <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4">
+            <label className={`flex items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4 ${railsVerified ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
               <div className="flex items-center gap-3">
                 {receiptPath ? (
                   <CheckCircle2 className="h-5 w-5 text-emerald-400" />
@@ -1452,6 +1501,7 @@ function RealPaymentStep({
                 type="file"
                 accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
                 className="hidden"
+                disabled={!railsVerified}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) onReceiptFile(f);
@@ -1462,7 +1512,7 @@ function RealPaymentStep({
 
           <Button
             className="w-full"
-            disabled={!receiptPath || submitProofMut.isPending}
+            disabled={!railsVerified || !rails.includes("duitnow") || !receiptPath || submitProofMut.isPending}
             onClick={onSubmitProof}
           >
             {submitProofMut.isPending ? t("checkout.submitting") : t("checkout.submitReview")}
@@ -1796,18 +1846,21 @@ function PayOpt({
   title,
   sub,
   onClick,
+  disabled = false,
 }: {
   active: boolean;
   title: string;
   sub: string;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-2xl border p-3 text-left transition ${
+      className={`rounded-2xl border p-3 text-left transition ${disabled ? "cursor-not-allowed opacity-60" : ""} ${
         active ? "border-emerald-500/60 bg-emerald-500/10" : "border-border bg-card"
       }`}
     >
