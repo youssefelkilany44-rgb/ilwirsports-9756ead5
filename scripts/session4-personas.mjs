@@ -40,7 +40,11 @@ export const PERSONAS = [
   { key: "organizer", email: "s4.organizer@ilwir.test", role: "organizer" },
 ];
 
-const PASSWORD = "Ilwir-S4-Strong-Pass-2026!";
+const PASSWORD = process.env.S4_PERSONA_PASSWORD;
+if (!PASSWORD) {
+  console.error("Set S4_PERSONA_PASSWORD in the environment (never commit it).");
+  process.exit(1);
+}
 
 async function signup(email, password) {
   const res = await fetch(`${BASE}/auth/v1/signup`, {

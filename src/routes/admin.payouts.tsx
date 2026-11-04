@@ -1,3 +1,4 @@
+import { csvSafeCell } from "@/lib/csv-safe";
 /**
  * /admin/payouts — admin payout queue: compute, mark paid, mark failed, retry, reveal bank.
  */
@@ -135,7 +136,9 @@ function AdminPayouts() {
         (o.payout_bank_name ?? "").replace(/,/g, " "),
         (o.payout_holder_name ?? "").replace(/,/g, " "),
         o.payout_bank_account_last4 ?? "",
-      ].join(",");
+      ]
+        .map(csvSafeCell)
+        .join(",");
     });
     return header + lines.join("\n");
   }, [items]);

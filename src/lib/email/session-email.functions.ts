@@ -69,7 +69,13 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
         .object({
           session_id: z.string().uuid(),
           template_name: z.string().min(2).max(80),
-          template_data: z.record(z.string(), z.any()).optional(),
+          template_data: z
+            .record(
+              z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/),
+              z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]),
+            )
+            .refine((o) => Object.keys(o).length <= 20, "Too many template fields")
+            .optional(),
           qa_mode: z.boolean().optional(),
         })
         .parse(d),
@@ -210,9 +216,10 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
         templateName: data.template_name,
         recipientEmail: email,
         templateData: {
+          ...(data.template_data ?? {}),
+          // Server-owned fields last so host input can never override the link.
           sessionTitle: session.title,
           sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,
-          ...(data.template_data ?? {}),
         },
         idempotencyKey,
         qaOnly: data.qa_mode === true,

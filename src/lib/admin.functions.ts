@@ -3914,7 +3914,13 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       });
       if (error) throw new Error(error.message);
       const u = list?.users?.find((x: any) => (x.email ?? "").toLowerCase() === email);
-      if (u) foundId = u.id;
+      if (u) {
+        // Only grant staff roles to accounts that have proven control of the address.
+        if (!(u as any).email_confirmed_at) {
+          return { ok: false, reason: "email_unverified" as const };
+        }
+        foundId = u.id;
+      }
       if (!list?.users?.length || list.users.length < 200) break;
     }
     if (!foundId) {

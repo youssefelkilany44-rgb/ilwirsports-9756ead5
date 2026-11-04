@@ -174,16 +174,8 @@ installManageSessionHydrationProbe("route:sessions.$sessionId");
 const sessionIdExists = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
   .handler(async ({ data }): Promise<boolean | null> => {
-    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: row, error } = await supabaseAdmin
-        .from("sessions")
-        .select("id")
-        .eq("id", data.id)
-        .maybeSingle();
-      if (error) return null;
-      return row !== null;
-    }
+    // RLS-scoped read only: private sessions the caller cannot see report
+    // as absent, so this probe never confirms their existence.
     const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
     const key =
       process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
