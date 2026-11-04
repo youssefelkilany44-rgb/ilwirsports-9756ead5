@@ -955,14 +955,16 @@ function RealPaymentStep({
   // Server result is the ONLY source of tiles. `null` means "still resolving",
   // which renders skeletons instead of a client guess that then disappears.
   const effectiveRails = useMemo<("hitpay" | "duitnow" | "whatsapp")[] | null>(() => {
-    if (!order?.id || resolvedQuery.isFetching) return null;
+    if (!order?.id || resolvedQuery.isPending) return null;
     if (resolvedQuery.isError || !resolvedQuery.data?.rails) return [];
     return resolvedQuery.data.rails;
-  }, [order?.id, resolvedQuery.isFetching, resolvedQuery.isError, resolvedQuery.data]);
+  }, [order?.id, resolvedQuery.isPending, resolvedQuery.isError, resolvedQuery.data]);
 
   const railsLoading = effectiveRails === null;
   const rails = effectiveRails ?? [];
-  const railResolutionFailed = resolvedQuery.isError || (!resolvedQuery.isFetching && !resolvedQuery.data);
+  // Only a hard failure with no prior answer removes the options; a failed
+  // background refresh keeps showing the last known rails.
+  const railResolutionFailed = !resolvedQuery.data && !resolvedQuery.isPending;
   const noCommonRail = Boolean(
     !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
       !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
@@ -1033,7 +1035,9 @@ function RealPaymentStep({
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
     refetchInterval: methods.isLive ? false : 15_000,
   });
-  const currentQrUrl = methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" ? qr.data?.url : null;
+  // Keep the last fetched QR visible during background refetches so the
+  // image doesn't blink out when the shopper returns to the tab.
+  const currentQrUrl = methods.isOnline && qr.data?.url ? qr.data.url : null;
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [embed, setEmbed] = useState<{
@@ -1407,12 +1411,12 @@ function RealPaymentStep({
                   <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
                 </a>
               </>
-            ) : qr.isError || !methods.isOnline ? (
+            ) : (qr.isError && !qr.data) || !methods.isOnline ? (
               <div className="mt-3 text-sm text-mist" role="alert">
                 Payment QR is unavailable. We could not check the payment QR. Choose another payment method or
                 <button type="button" className="ml-2 underline" onClick={() => void qr.refetch()}>Retry</button>.
               </div>
-            ) : methods.isOnline && (qr.isFetching || qr.fetchStatus === "paused") ? (
+            ) : methods.isOnline && (qr.isPending || qr.fetchStatus === "paused") ? (
               <p className="mt-3 text-sm text-mist" role="status">Checking the payment QR…</p>
             ) : (
               <div className="mt-3 text-sm text-mist" role="alert">
