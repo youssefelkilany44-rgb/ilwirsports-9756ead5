@@ -326,7 +326,10 @@ export const getMyAchievements = createServerFn({ method: "POST" })
 
     const newlyUnlocked: string[] = [];
     if (toInsert.length > 0) {
-      const { data: inserted, error } = await supabase
+      // Users can no longer insert badges directly (RLS): the server writes
+      // only rules it evaluated itself for the verified caller.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: inserted, error } = await supabaseAdmin
         .from("user_achievements")
         .upsert(toInsert, { onConflict: "user_id,code", ignoreDuplicates: true })
         .select("code, unlocked_at, pinned");
