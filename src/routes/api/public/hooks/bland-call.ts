@@ -166,7 +166,9 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
                   p_session_id: sessionId,
                   p_user_id: userId,
                   p_rsvp_at: nowIso,
-                  p_actor_id: "system",
+                  // system_rsvp_out requires a NULL actor: the RPC raises
+                  // SESSION_PARTICIPANT_ACTOR_INVALID when p_actor_id IS NOT NULL.
+                  p_actor_id: null as unknown as string,
                   p_action: "system_rsvp_out",
                 },
               );
