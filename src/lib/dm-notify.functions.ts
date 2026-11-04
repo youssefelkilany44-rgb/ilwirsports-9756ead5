@@ -36,6 +36,9 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       .eq("id", data.thread_id)
       .maybeSingle();
     if (tErr || !thread) return { ok: false, reason: "thread_not_found" } as const;
+    if ((thread.user_a as string) !== userId && (thread.user_b as string) !== userId) {
+      return { ok: false, reason: "thread_not_found" } as const;
+    }
     const recipient =
       (thread.user_a as string) === userId ? (thread.user_b as string) : (thread.user_a as string);
     if (!recipient || recipient === userId) {
