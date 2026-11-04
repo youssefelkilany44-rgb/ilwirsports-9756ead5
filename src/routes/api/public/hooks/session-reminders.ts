@@ -433,7 +433,9 @@ async function releaseUnconfirmedSeats(sessionId: string, title: string, link: s
         p_session_id: sessionId,
         p_user_id: uid,
         p_rsvp_at: new Date().toISOString(),
-        p_actor_id: "system",
+        // system_rsvp_out requires a NULL actor: the RPC raises
+        // SESSION_PARTICIPANT_ACTOR_INVALID when p_actor_id IS NOT NULL.
+        p_actor_id: null as unknown as string,
         p_action: "system_rsvp_out",
       },
     );
