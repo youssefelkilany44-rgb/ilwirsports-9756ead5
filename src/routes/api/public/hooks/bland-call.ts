@@ -166,7 +166,7 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
                   p_session_id: sessionId,
                   p_user_id: userId,
                   p_rsvp_at: nowIso,
-                  p_actor_id: null,
+                  p_actor_id: "system",
                   p_action: "system_rsvp_out",
                 },
               );

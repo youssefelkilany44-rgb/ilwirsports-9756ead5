@@ -4,7 +4,7 @@ export type PromoReservationInput = {
   p_user_ids: string[];
   p_event_key: string;
   p_source: "campaign_dispatch" | "store_launch_direct" | "enqueue_notification";
-  p_campaign_id: string | null;
+  p_campaign_id?: string;
   p_require_store_drops: boolean;
 };
 
