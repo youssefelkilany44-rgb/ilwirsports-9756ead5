@@ -30,12 +30,9 @@ export function inviteStatusFor(i: ExportableInvite, now = Date.now()): InviteSt
   return "active";
 }
 
-function csvCell(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  const s = String(v);
-  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
+import { csvSafeCell } from "@/lib/csv-safe";
+
+const csvCell = csvSafeCell;
 
 function fmtIso(ts?: string | null) {
   if (!ts) return "";
