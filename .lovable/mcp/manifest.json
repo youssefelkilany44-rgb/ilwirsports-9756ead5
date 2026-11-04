@@ -1103,6 +1103,50 @@
                     }
                   ]
                 },
+                "weight_g": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "length_cm": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "width_cm": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height_cm": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "club_id": {
                   "anyOf": [
                     {
@@ -3236,7 +3280,7 @@
       {
         "name": "admin_send_promo_campaign",
         "title": "Admin: create promo campaign (preview & confirm)",
-        "description": "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
+        "description": "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Dispatch requires notif_promos=true, minimal-mode eligibility, and quiet-hour eligibility, and shares a maximum of two promo events per recipient per rolling 24 hours with product-launch and legacy enqueue sends. Quiet-hour recipients are skipped rather than deferred. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3478,6 +3522,19 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "club_members"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "tournament_participants"
                     },
                     "tournament_id": {
@@ -3597,7 +3654,7 @@
       {
         "name": "admin_close_season",
         "title": "Competition Staff: Close Season (preview & confirm)",
-        "description": "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings, sized by the season's qualifier rule (the preview reports playoff_top_n; default top 8). Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
+        "description": "Team-league season close is temporarily paused while database locking and playoff seeding are repaired. Preview reports current readiness only; no close writes are available. Restricted to competition staff.",
         "annotations": {
           "destructiveHint": true
         },
@@ -4912,6 +4969,15 @@
                 "private"
               ]
             },
+            "access": {
+              "type": "string",
+              "enum": [
+                "open",
+                "private"
+              ],
+              "default": "open",
+              "description": "Join approval: open lets players join directly; private requires host approval."
+            },
             "description": {
               "type": "string",
               "maxLength": 2000
@@ -5697,6 +5763,406 @@
           },
           "required": [
             "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_create_advanced_product",
+        "title": "Admin: create advanced product (preview & confirm)",
+        "description": "Staff only (admin/super_admin/store_manager). Two-step creation of an advanced store product (physical, digital, or free) with tier restriction, inventory, payment rails, and digital assets. First call returns a plan and a 15-minute confirm_token; second call executes and logs to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            "slug": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "maxLength": 120
+            },
+            "product_type": {
+              "type": "string",
+              "enum": [
+                "physical",
+                "digital",
+                "free"
+              ],
+              "default": "physical"
+            },
+            "price_cents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "compare_at_price_cents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "inventory_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tier_restriction": {
+              "type": "string",
+              "enum": [
+                "none",
+                "plus_only",
+                "pro_only",
+                "elite_only"
+              ],
+              "default": "none"
+            },
+            "digital_download_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "is_published": {
+              "type": "boolean",
+              "default": false
+            },
+            "payment_rails": {
+              "type": "object",
+              "properties": {
+                "hitpay": {
+                  "type": "boolean"
+                },
+                "whatsapp": {
+                  "type": "boolean"
+                },
+                "duitnow": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ],
+              "additionalProperties": false
+            },
+            "digital_type": {
+              "type": "string",
+              "enum": [
+                "pdf",
+                "ebook",
+                "photo",
+                "photo_pack",
+                "audio",
+                "video",
+                "template",
+                "font",
+                "preset",
+                "link",
+                "license_code",
+                "bundle"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "title",
+            "price_cents"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_attach_product_video",
+        "title": "Admin: attach product video (preview & confirm)",
+        "description": "Staff only (admin/super_admin/store_manager). Two-step workflow to attach an MP4/HLS video URL to an existing product with role and aspect ratio. First call returns a preview and a 15-minute confirm_token; second call updates the product and writes to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "video_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "video_type": {
+              "type": "string",
+              "enum": [
+                "hero_background",
+                "pdp_feature",
+                "instructional"
+              ],
+              "default": "pdp_feature"
+            },
+            "aspect_ratio": {
+              "type": "string",
+              "enum": [
+                "16:9",
+                "9:16",
+                "1:1"
+              ],
+              "default": "16:9"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "product_id",
+            "video_url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_generate_pillar_copy",
+        "title": "Admin: generate pillar copy (read-only draft)",
+        "description": "Staff only (admin/super_admin/store_manager). Drafts product copy from supplied details and aligns review guidance with the five ILWIR pillars (Iman, Leadership, Workrate, Ikhlas, Respect). Strictly read-only; never writes to the database, never invents reviews or scarcity, and always flags requires_owner_approval: true.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "raw_specs": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_title",
+            "raw_specs"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_broadcast_product_launch",
+        "title": "Admin: broadcast product launch (preview & confirm)",
+        "description": "Admin only. Previews and queues a push product-launch campaign for a published, active, catalog-visible product. Dispatch requires explicit promo consent, minimal-mode eligibility, and quiet-hour eligibility, and shares a maximum of two promo events per recipient per rolling 24 hours; quiet-hour recipients are skipped rather than deferred. Marketing email consent is not used because this tool queues push only. A service-role RPC atomically serializes this tool's confirms, checks its once-per-day admin campaign cap, creates the push campaign, and records its audit and confirm nonce. Other campaign creators do not use that admin cap lock, so no cross-path one-campaign-per-day guarantee is claimed. Also enforces the PII guard and MYT quiet-hours scheduling.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "push",
+                  "in_app",
+                  "whatsapp"
+                ]
+              },
+              "minItems": 1,
+              "default": [
+                "push"
+              ]
+            },
+            "target_segment": {
+              "type": "string",
+              "enum": [
+                "all_athletes",
+                "club_members",
+                "tier_pro",
+                "tier_elite"
+              ],
+              "default": "all_athletes"
+            },
+            "custom_announcement_note": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_store_analytics",
+        "title": "Admin: store analytics (read-only live SQL)",
+        "description": "Admin only. Computes live SQL analytics matching getStoreAnalytics. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Strictly read-only; no confirm_token required.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "time_range": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "all"
+              ],
+              "default": "7d"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_set_product_payment_rails",
+        "title": "Admin: set product payment rails (preview & confirm)",
+        "description": "Staff only (admin/super_admin/store_manager). Two-step management of per-product payment rails (HitPay, WhatsApp, DuitNow QR). Power-up / Boost XP products are locked to HitPay only; active paid products must have at least one rail enabled. First call returns preview and 15-minute confirm_token; second call updates products.payment_rails and logs to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "payment_rails": {
+              "type": "object",
+              "properties": {
+                "hitpay": {
+                  "type": "boolean"
+                },
+                "whatsapp": {
+                  "type": "boolean"
+                },
+                "duitnow": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ],
+              "additionalProperties": false
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "product_id",
+            "payment_rails"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_set_store_duitnow_qr",
+        "title": "Admin: set store DuitNow QR (preview & confirm)",
+        "description": "Admin only. Two-step upload and verification of the official ILWIR Store DuitNow QR code. Fetches via SSRF guard, verifies EMVCo Malaysia DuitNow standard via verifyPaymentQrBytes, decodes merchant name, and updates hitpay_settings with history and audit logging upon confirmation.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "image_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "account_name_override": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "image_url"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -7166,7 +7632,7 @@
       {
         "name": "staff_team_league_action",
         "title": "ILWIR Staff: team league action (preview & confirm)",
-        "description": "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Acts only on leagues the caller organizes (the league server functions enforce organizer ownership). Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+        "description": "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. Fixture generation requires a successful organizer/admin/fixtures-stage scope check and binds confirmation to the full current fixture snapshot. Fixtures with linked squad, media, match event or MVP records cannot be replaced until those records are reviewed and removed. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Other actions retain their competition staff role guard. All actions require a matching authenticated MCP request, an audit reason (>=8 chars), and a confirm_token on execution.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -8232,6 +8698,19 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "club_members"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "tournament_participants"
                     },
                     "tournament_id": {
@@ -8571,7 +9050,7 @@
       {
         "name": "admin_payments_action",
         "title": "ILWIR Admin: payment & payout actions (preview & confirm)",
-        "description": "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, and retry_webhook. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. The preview shows the record (amount, state, masked payer). Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Writes are logged to store_audit_log.",
+        "description": "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, retry_webhook, and retry_fulfilment. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Actions are audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -8587,7 +9066,8 @@
                 "approve_manual",
                 "reject_manual",
                 "mark_payout",
-                "retry_webhook"
+                "retry_webhook",
+                "retry_fulfilment"
               ],
               "description": "Payment action to perform."
             },
@@ -8630,7 +9110,7 @@
             "order_id": {
               "type": "string",
               "format": "uuid",
-              "description": "Target order UUID for retry_webhook."
+              "description": "Target order UUID for retry_webhook or retry_fulfilment."
             },
             "webhook_status": {
               "type": "string",
@@ -9086,8 +9566,8 @@
       },
       {
         "name": "host_set_lineup",
-        "title": "Host: set the lineup (teams, formation, team names)",
-        "description": "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation, on/off (enabled; omit to keep),  (for example 4-3-3 or futsal 1-2-1, from host_session_options) and team names. First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed. Audited.",
+        "title": "Host: set the lineup (teams, formation, team names, bench size)",
+        "description": "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation (for example 4-3-3 or futsal 1-2-1, from host_session_options), team names, on/off (enabled; omit to keep) and bench size per team (bench_per_team, 0-99; omit for the capacity-derived default). First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed, or if the bench would be smaller than the players already on it. Audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -9122,6 +9602,11 @@
             },
             "enabled": {
               "type": "boolean"
+            },
+            "bench_per_team": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
             },
             "confirm_token": {
               "type": "string",
