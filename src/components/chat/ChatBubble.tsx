@@ -27,6 +27,7 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 
 import { VoiceBubble } from "@/components/chat/VoiceBubble";
+import { useFreshChatMediaUrl } from "@/hooks/use-fresh-chat-media-url";
 import { EmojiPicker, ReactTrigger } from "@/components/chat/ReactionBar";
 import { ReactionPill, type ReactionLite } from "@/components/chat/ReactionPill";
 import { ReplyQuote, type QuoteSource } from "@/components/chat/ReplyQuote";
@@ -109,6 +110,7 @@ export function ChatBubble({
   const deleted = !!msg.deleted_at;
   const hasReactions = reactions.length > 0;
   const isGroup = variant === "group";
+  const mediaUrl = useFreshChatMediaUrl(msg.media_url);
   const longPress = useLongPress({
     onLongPress: () => {
       if (readOnly || deleted) return;
@@ -158,7 +160,7 @@ export function ChatBubble({
                   <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
                     {t("chats.message.deleted")}
                   </div>
-                ) : msg.kind === "image" && msg.media_url ? (
+                ) : msg.kind === "image" && mediaUrl ? (
                   <div
                     className={`relative overflow-hidden rounded-2xl ${hasReactions ? "mb-3" : ""}`}
                   >
@@ -167,9 +169,9 @@ export function ChatBubble({
                         <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
                       </div>
                     )}
-                    <a href={msg.media_url} target="_blank" rel="noopener noreferrer" className="block">
+                    <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="block">
                       <SmartImage
-                        src={msg.media_url}
+                        src={mediaUrl}
                         width={msg.media_width ?? 260}
                         height={msg.media_height ?? undefined}
                         quality={70}
@@ -186,14 +188,14 @@ export function ChatBubble({
                       onToggle={onToggleReaction}
                     />
                   </div>
-                ) : msg.kind === "voice" && msg.media_url ? (
+                ) : msg.kind === "voice" && mediaUrl ? (
                   <div className={`relative ${hasReactions ? "mb-3" : ""}`}>
                     {quoted && (
                       <div className="mb-1">
                         <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
                       </div>
                     )}
-                    <VoiceBubble url={msg.media_url} durationMs={msg.duration_ms} mine={mine} />
+                    <VoiceBubble url={mediaUrl} durationMs={msg.duration_ms} mine={mine} />
                     <ReactionPill
                       reactions={reactions}
                       meId={meId}

@@ -47,6 +47,26 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
 
     // Presence check — skip push when the recipient is actively online and
     // already seeing the realtime message via the open chat.
+    // Only alert for a real message this user just sent in this thread; the
+    // preview is derived from the stored message, never the request body.
+    if (!data.message_id) return { ok: false, reason: "no_message" } as const;
+    const { data: msgRow } = await supabaseAdmin
+      .from("dm_messages")
+      .select("body, kind, sender_id, thread_id, deleted_at")
+      .eq("id", data.message_id)
+      .maybeSingle();
+    if (
+      !msgRow ||
+      (msgRow as any).sender_id !== userId ||
+      (msgRow as any).thread_id !== data.thread_id ||
+      (msgRow as any).deleted_at
+    ) {
+      return { ok: false, reason: "no_message" } as const;
+    }
+    const k = (msgRow as any).kind as string;
+    const derivedPreview =
+      k === "image" ? "📷 Photo" : k === "voice" ? "🎙 Voice message" : ((msgRow as any).body as string | null) ?? null;
+
     const { data: presence } = await supabaseAdmin
       .from("user_presence")
       .select("last_seen_at, status")
@@ -73,7 +93,7 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       userIds: [recipient],
       category: "messages",
       title: senderName,
-      body: (data.preview ?? "Sent you a message").slice(0, 200),
+      body: (derivedPreview ?? "Sent you a message").slice(0, 200),
       url: `/dm/${userId}`,
       source: "dm.notifyDmRecipient",
       dedupeKey: data.message_id ? `dm:${data.thread_id}:${data.message_id}` : null,
