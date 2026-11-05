@@ -135,7 +135,7 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     );
   });
 
-  it("when every strategy fails: copies caption and shows actionable fallback toast", () => {
+  it("when every strategy fails: copies caption and shows actionable fallback toast", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
     vi.spyOn(document, "createElement").mockImplementation(() => {
       throw new Error("blocked");
@@ -146,7 +146,9 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
         throw new Error("cross-origin");
       },
     });
-    const writeText = vi.fn();
+    // Must resolve: the fallback chains `.then()` on the clipboard promise and
+    // treats a non-promise return as a copy failure.
+    const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
@@ -156,6 +158,10 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
 
     expect(result.ok).toBe(false);
     expect(writeText).toHaveBeenCalledWith("hi");
+    // The toast is raised from the clipboard promise's `then`, so let the
+    // microtask queue drain before reading the mock's calls.
+    await Promise.resolve();
+    await Promise.resolve();
     const fallback = (toast.success as ReturnType<typeof vi.fn>).mock.calls.find(
       ([msg]) => typeof msg === "string" && msg.startsWith("Caption copied"),
     );

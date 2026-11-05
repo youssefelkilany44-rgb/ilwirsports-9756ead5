@@ -51,7 +51,24 @@ const RESEND_COOLDOWN_SECONDS = 60;
 const RESEND_MAX_PER_WINDOW = 5;
 const RESEND_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
+// A provider call that has not settled after this long stops pretending to be
+// "in progress": the form exposes explicit recovery instead of a dead spinner.
+const SLOW_AUTH_MS = 20_000;
+
 type ResendLog = { last: number; times: number[] };
+
+/**
+ * Coarse, non-identifying bucket for a post-login destination.
+ *
+ * Analytics must never receive the redirect itself: `/sessions/x?invite=…`
+ * and `/sessions/x#…` both carry credentials. The first path segment is
+ * enough to answer "which area do deep links land in" without leaking it.
+ */
+function redirectScope(redirect: string): string {
+  const path = redirect.split(/[?#]/, 1)[0] ?? "";
+  const segment = path.replace(/^\/+/, "").split("/")[0];
+  return segment || "root";
+}
 
 function readResendLog(email: string): ResendLog {
   if (typeof window === "undefined") return { last: 0, times: [] };
@@ -172,8 +189,14 @@ function LoginPage() {
       (typeof localStorage !== "undefined" &&
         (localStorage.getItem("ilwir:last_oauth_provider") as any)) ||
       "oauth";
-    const friendly =
-      err === "access_denied" || /cancel/i.test(desc)
+    // An expired or already-used email link arrives as `access_denied`, which
+    // used to be reported as a user cancellation. Say what actually happened.
+    const expired =
+      err === "otp_expired" || /expired|already used|invalid or has expired/i.test(desc);
+    const cancelled = !expired && (err === "access_denied" || /cancel/i.test(desc));
+    const friendly = expired
+      ? "That confirmation link has expired or was already used. Request a new one and try again."
+      : cancelled
         ? "Sign-in was cancelled. You can try again anytime."
         : err === "no_session"
           ? "We couldn't establish a session. Please try again."
@@ -187,6 +210,86 @@ function LoginPage() {
     window.history.replaceState(null, "", url.toString());
   }, []);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
+
+  // Sign-in recovery. A rejected promise, a hung provider call or a late reply
+  // from a superseded attempt must never leave the form stuck on "Signing in…"
+  // or silently repeat an uncertain signup.
+  const [slowAuth, setSlowAuth] = useState(false);
+  const [authRecovery, setAuthRecovery] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(false);
+  const authAttemptRef = useRef(0);
+  // Synchronous re-entrancy guard: React state is still stale within one tick,
+  // so `busy` alone cannot stop a double click from starting two attempts.
+  const authInFlightRef = useRef(false);
+  const slowAuthTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearSlowAuthTimer = () => {
+    if (slowAuthTimerRef.current) {
+      clearTimeout(slowAuthTimerRef.current);
+      slowAuthTimerRef.current = null;
+    }
+  };
+
+  /** Claim a new attempt. Any earlier attempt's completion is now superseded. */
+  const beginAuthAttempt = () => {
+    const attempt = ++authAttemptRef.current;
+    authInFlightRef.current = true;
+    setAuthRecovery(null);
+    setSlowAuth(false);
+    clearSlowAuthTimer();
+    slowAuthTimerRef.current = setTimeout(() => {
+      slowAuthTimerRef.current = null;
+      if (authAttemptRef.current === attempt) setSlowAuth(true);
+    }, SLOW_AUTH_MS);
+    return attempt;
+  };
+
+  /** True when this attempt is still the current one; clears the slow timer. */
+  const settleAuthAttempt = (attempt: number) => {
+    if (authAttemptRef.current !== attempt) return false;
+    authInFlightRef.current = false;
+    clearSlowAuthTimer();
+    setSlowAuth(false);
+    return true;
+  };
+
+  // Unmount invalidates in-flight attempts and clears the 20-second timer.
+  useEffect(
+    () => () => {
+      authAttemptRef.current += 1;
+      authInFlightRef.current = false;
+      if (slowAuthTimerRef.current) clearTimeout(slowAuthTimerRef.current);
+    },
+    [],
+  );
+
+  const checkSessionAgain = async () => {
+    setCheckingSession(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user ?? null;
+      if (user?.email_confirmed_at) {
+        setSlowAuth(false);
+        setAuthRecovery(null);
+        setVerification({ state: "verified", email: user.email ?? "" });
+        const name =
+          (user.user_metadata?.display_name as string | undefined)?.split(" ")[0] ??
+          user.email?.split("@")[0] ??
+          "champion";
+        setSuccessScene({ name });
+        return;
+      }
+      setAuthRecovery(
+        tab === "signup"
+          ? "No session yet. Your account may still be waiting for email confirmation — check your inbox before signing up again."
+          : "No session yet. Nothing was changed, so it is safe to sign in again.",
+      );
+    } catch {
+      setAuthRecovery("We couldn't check your session. Check your connection and try again.");
+    } finally {
+      setCheckingSession(false);
+    }
+  };
 
   const [verification, setVerification] = useState<{
     state: VerificationState;
@@ -263,9 +366,11 @@ function LoginPage() {
   const passCaptcha = async (_action: string): Promise<boolean> => true;
 
   useEffect(() => {
-    if (search.redirect) {
-      track("auth.deeplink_login_landing", { redirect: search.redirect });
-    }
+    if (!search.redirect) return;
+    // The redirect can carry an invitation token or a private destination in
+    // its query or fragment. Record only the coarse path bucket so aggregate
+    // deep-link diagnostics survive without persisting the credential.
+    track("auth.deeplink_login_landing", { scope: redirectScope(search.redirect) });
   }, [search.redirect]);
 
   useEffect(() => {
@@ -310,12 +415,14 @@ function LoginPage() {
   }, [cooldown]);
 
   const signInGoogle = async () => {
+    if (busy || authInFlightRef.current) return;
     if (tab === "signup" && !allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
     }
+    const attempt = beginAuthAttempt();
     setBusy(true);
     if (!(await passCaptcha("auth_oauth"))) {
-      setBusy(false);
+      if (settleAuthAttempt(attempt)) setBusy(false);
       return;
     }
     track("signup.consent_accepted_oauth", {
@@ -330,33 +437,43 @@ function LoginPage() {
     // OAuth response. The intended post-login destination is preserved in the
     // `next` query param and consumed by /auth/callback after the session is
     // established.
-    const safeNext =
-      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
+    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     try {
       localStorage.setItem("ilwir:last_oauth_provider", "google");
     } catch {}
     setOauthError(null);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: callback.toString(),
-    });
-    if (result.error) {
-      const mapped = mapAuthError(result.error as any);
-      const msg = mapped.toast ?? "Google sign-in failed. Please try again.";
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: callback.toString(),
+      });
+      if (!settleAuthAttempt(attempt)) return;
+      if (result.error) {
+        const mapped = mapAuthError(result.error as any);
+        const msg = mapped.toast ?? "Google sign-in failed. Please try again.";
+        setOauthError({ provider: "google", message: msg });
+        toast.error(msg);
+      }
+    } catch {
+      if (!settleAuthAttempt(attempt)) return;
+      const msg = "Google sign-in didn't start. Check your connection and try again.";
       setOauthError({ provider: "google", message: msg });
       toast.error(msg);
+    } finally {
+      if (authAttemptRef.current === attempt) setBusy(false);
     }
-    setBusy(false);
   };
 
   const signInApple = async () => {
+    if (busy || authInFlightRef.current) return;
     if (tab === "signup" && !allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
     }
+    const attempt = beginAuthAttempt();
     setBusy(true);
     if (!(await passCaptcha("auth_oauth"))) {
-      setBusy(false);
+      if (settleAuthAttempt(attempt)) setBusy(false);
       return;
     }
     track("signup.consent_accepted_oauth", {
@@ -365,24 +482,32 @@ function LoginPage() {
       privacy_version: CURRENT_PRIVACY_VERSION,
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
-    const safeNext =
-      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
+    const safeNext = isSafeInternalPath(redirectTo) ? redirectTo : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     try {
       localStorage.setItem("ilwir:last_oauth_provider", "apple");
     } catch {}
     setOauthError(null);
-    const result = await lovable.auth.signInWithOAuth("apple", {
-      redirect_uri: callback.toString(),
-    });
-    if (result.error) {
-      const mapped = mapAuthError(result.error as any);
-      const msg = mapped.toast ?? "Apple sign-in failed. Please try again.";
+    try {
+      const result = await lovable.auth.signInWithOAuth("apple", {
+        redirect_uri: callback.toString(),
+      });
+      if (!settleAuthAttempt(attempt)) return;
+      if (result.error) {
+        const mapped = mapAuthError(result.error as any);
+        const msg = mapped.toast ?? "Apple sign-in failed. Please try again.";
+        setOauthError({ provider: "apple", message: msg });
+        toast.error(msg);
+      }
+    } catch {
+      if (!settleAuthAttempt(attempt)) return;
+      const msg = "Apple sign-in didn't start. Check your connection and try again.";
       setOauthError({ provider: "apple", message: msg });
       toast.error(msg);
+    } finally {
+      if (authAttemptRef.current === attempt) setBusy(false);
     }
-    setBusy(false);
   };
 
   const resendVerification = async () => {
@@ -417,6 +542,8 @@ function LoginPage() {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Repeated submit: one attempt at a time, never a second uncertain sign-in.
+    if (busy || authInFlightRef.current) return;
     setFieldErrors({});
     const parsed = signInSchema.safeParse({ email, password });
     if (!parsed.success) {
@@ -428,44 +555,64 @@ function LoginPage() {
       setFieldErrors(fe);
       return;
     }
+    const attempt = beginAuthAttempt();
     setBusy(true);
-    if (!(await passCaptcha("auth_signin"))) {
-      setBusy(false);
-      return;
-    }
-    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
-    setBusy(false);
-    if (error) {
-      const msg = error.message?.toLowerCase() ?? "";
-      if (
-        msg.includes("not confirmed") ||
-        msg.includes("not verified") ||
-        msg.includes("email_not_confirmed")
-      ) {
-        setVerification({ state: "unverified", email: parsed.data.email });
-        setFieldErrors({ email: "Email not verified — check your inbox." });
+    try {
+      if (!(await passCaptcha("auth_signin"))) {
+        if (settleAuthAttempt(attempt)) setBusy(false);
         return;
       }
-      bumpFailed();
-      setCaptchaToken(null);
-      const mapped = mapAuthError(error as any);
-      if (mapped.field) {
-        setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
-      } else if (mapped.toast) {
-        toast.error(mapped.toast);
+      const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
+      // A newer attempt (or unmount) supersedes this reply: never navigate,
+      // toast or clear fields on behalf of a stale request.
+      if (!settleAuthAttempt(attempt)) return;
+      setBusy(false);
+      if (error) {
+        const msg = error.message?.toLowerCase() ?? "";
+        if (
+          msg.includes("not confirmed") ||
+          msg.includes("not verified") ||
+          msg.includes("email_not_confirmed")
+        ) {
+          setVerification({ state: "unverified", email: parsed.data.email });
+          setFieldErrors({ email: "Email not verified — check your inbox." });
+          return;
+        }
+        bumpFailed();
+        setCaptchaToken(null);
+        const mapped = mapAuthError(error as any);
+        if (mapped.field) {
+          setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
+        } else if (mapped.toast) {
+          toast.error(mapped.toast);
+        }
+        return;
       }
-      return;
-    }
-    resetFailed();
-    if (data.user && !data.user.email_confirmed_at) {
-      setVerification({ state: "unverified", email: parsed.data.email });
-      await supabase.auth.signOut();
-      toast.error("Please verify your email to continue.");
+      resetFailed();
+      if (data.user && !data.user.email_confirmed_at) {
+        setVerification({ state: "unverified", email: parsed.data.email });
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          /* the unverified state is already shown; a failed cleanup must not mask it */
+        }
+        toast.error("Please verify your email to continue.");
+      }
+    } catch {
+      // Rejected promise (offline, provider outage, aborted request). The form
+      // must become usable again and say what is actually known.
+      if (!settleAuthAttempt(attempt)) return;
+      setBusy(false);
+      bumpFailed();
+      setAuthRecovery(
+        "We couldn't reach the sign-in service. Check your connection, then try again — nothing was created.",
+      );
     }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || authInFlightRef.current) return;
     setFieldErrors({});
     if (!allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
@@ -490,9 +637,10 @@ function LoginPage() {
       setFieldErrors({ password: "Choose a stronger password (mix letters, numbers, symbols)." });
       return;
     }
+    const attempt = beginAuthAttempt();
     setBusy(true);
     if (!(await passCaptcha("auth_signup"))) {
-      setBusy(false);
+      if (settleAuthAttempt(attempt)) setBusy(false);
       return;
     }
     const acceptedAt = new Date().toISOString();
@@ -504,26 +652,38 @@ function LoginPage() {
         ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
         : null;
 
-    const { data, error } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        emailRedirectTo: `${authOrigin()}/auth/callback`,
-        data: {
-          display_name: parsed.data.displayName,
-          username: parsed.data.username,
-          terms_accepted_at: acceptedAt,
-          terms_version_accepted: CURRENT_TERMS_VERSION,
-          privacy_accepted_at: acceptedAt,
-          privacy_version_accepted: CURRENT_PRIVACY_VERSION,
-          guidelines_accepted_at: acceptedAt,
-          guidelines_version_accepted: CURRENT_GUIDELINES_VERSION,
-          legal_accepted_region: tz,
-          legal_accepted_language: language,
-          legal_accepted_device: device,
+    let data: Awaited<ReturnType<typeof supabase.auth.signUp>>["data"];
+    let error: Awaited<ReturnType<typeof supabase.auth.signUp>>["error"];
+    try {
+      ({ data, error } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        options: {
+          emailRedirectTo: `${authOrigin()}/auth/callback`,
+          data: {
+            display_name: parsed.data.displayName,
+            username: parsed.data.username,
+            terms_accepted_at: acceptedAt,
+            terms_version_accepted: CURRENT_TERMS_VERSION,
+            privacy_accepted_at: acceptedAt,
+            privacy_version_accepted: CURRENT_PRIVACY_VERSION,
+            guidelines_accepted_at: acceptedAt,
+            guidelines_version_accepted: CURRENT_GUIDELINES_VERSION,
+            legal_accepted_region: tz,
+            legal_accepted_language: language,
+            legal_accepted_device: device,
+          },
         },
-      },
-    });
+      }));
+    } catch {
+      if (!settleAuthAttempt(attempt)) return;
+      setBusy(false);
+      setAuthRecovery(
+        "We couldn't reach the sign-up service, so we don't know whether your account was created. Check your inbox before trying again — that avoids a duplicate signup.",
+      );
+      return;
+    }
+    if (!settleAuthAttempt(attempt)) return;
     setBusy(false);
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
@@ -572,7 +732,11 @@ function LoginPage() {
       return;
     }
     if (data.user && !data.user.email_confirmed_at) {
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        /* the pending state below is already truthful */
+      }
     }
     // The signup email template contains a confirmation LINK only (no code).
     setVerification({ state: "pending", email: parsed.data.email });
@@ -769,6 +933,57 @@ function LoginPage() {
         </motion.div>
       </AnimatePresence>
 
+      {(slowAuth || authRecovery) && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="auth-recovery"
+          className="mt-3 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-sm text-sky-50"
+        >
+          <p className="font-medium">{slowAuth ? "Still working…" : "Sign-in didn't finish"}</p>
+          <p className="mt-0.5 text-xs text-sky-50/80">
+            {authRecovery ??
+              "This is taking longer than usual. Check whether you're already signed in before trying again."}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={checkingSession}
+              onClick={() => void checkSessionAgain()}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-sky-400/20 px-3 py-1 text-xs font-semibold text-sky-50 hover:bg-sky-400/30 disabled:opacity-50"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden />
+              {checkingSession ? "Checking…" : "Check again"}
+            </button>
+            {slowAuth ? (
+              <button
+                type="button"
+                onClick={() => {
+                  // Deliberate restart only: never resubmit automatically.
+                  authAttemptRef.current += 1;
+                  authInFlightRef.current = false;
+                  clearSlowAuthTimer();
+                  setSlowAuth(false);
+                  setAuthRecovery("You can try again now. Nothing was submitted twice.");
+                  setBusy(false);
+                }}
+                className="min-h-[44px] rounded-full px-3 py-1 text-xs font-semibold text-sky-50/80 hover:text-sky-50"
+              >
+                Start over
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthRecovery(null)}
+                className="min-h-[44px] rounded-full px-3 py-1 text-xs font-semibold text-sky-50/70 hover:text-sky-50"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-white/10" />
         <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
@@ -860,21 +1075,28 @@ function LoginPage() {
           // Resolve the real next step (onboarding gate + safe redirect)
           // instead of trusting ?redirect= blindly — prevents redirect
           // loops where a not-yet-onboarded user is dumped on a deep link.
-          const { currentSession } = await import("@/lib/current-user");
-          const user = (await currentSession())?.user ?? null;
-          let onboarded: boolean | null = null;
-          if (user) {
-            const { data: profile } = await supabase
-              .from("profiles")
-              .select("onboarded")
-              .eq("id", user.id)
-              .maybeSingle();
-            onboarded = Boolean(profile?.onboarded);
+          // A failed profile read must still leave the page: the session is
+          // already authoritative, so fall back to the safe destination.
+          let dest: string;
+          try {
+            const { currentSession } = await import("@/lib/current-user");
+            const user = (await currentSession())?.user ?? null;
+            let onboarded: boolean | null = null;
+            if (user) {
+              const { data: profile } = await supabase
+                .from("profiles")
+                .select("onboarded")
+                .eq("id", user.id)
+                .maybeSingle();
+              onboarded = Boolean(profile?.onboarded);
+            }
+            dest = resolveNextStep({
+              redirect: search.redirect ?? null,
+              onboardingComplete: onboarded,
+            });
+          } catch {
+            dest = isSafeInternalPath(search.redirect) ? search.redirect : "/";
           }
-          const dest = resolveNextStep({
-            redirect: search.redirect ?? null,
-            onboardingComplete: onboarded,
-          });
           navigate({ to: dest as never });
         }}
       />

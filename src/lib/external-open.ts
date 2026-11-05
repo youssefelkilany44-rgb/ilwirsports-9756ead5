@@ -61,6 +61,30 @@ type OpenExternalOptions = {
   methods?: LaunchMethod[];
 };
 
+/**
+ * Analytics-safe form of a launch URL: scheme + host + path only.
+ *
+ * Query strings and fragments carry invitation tokens, post-login
+ * destinations and message text. They must never reach the analytics buffer,
+ * the `ilwir:analytics` event or the `analytics_events` table, so every
+ * `external_open*` event records this redacted form instead of the raw URL.
+ * The launch itself still uses the untouched URL.
+ */
+export function redactUrlForAnalytics(url: string): string {
+  if (typeof url !== "string" || url.length === 0) return "empty";
+  try {
+    // Relative target: keep only its path.
+    if (url.startsWith("/")) {
+      const parsed = new URL(url, "https://internal.invalid");
+      return parsed.pathname || "/";
+    }
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+  } catch {
+    return "unparseable";
+  }
+}
+
 export function detectWhatsAppPlatform(
   userAgent: string = typeof navigator !== "undefined" ? navigator.userAgent : "",
   maxTouchPoints: number = typeof navigator !== "undefined" ? navigator.maxTouchPoints || 0 : 0,
@@ -128,12 +152,16 @@ export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenE
   const allowTopNavigation = opts.allowTopNavigation ?? true;
   if (typeof window === "undefined") return { ok: false, method: "blocked" };
 
+  // Never log the raw target: it may carry invitation tokens or a post-login
+  // destination. The launch below still uses the untouched URL.
+  const trackedUrl = redactUrlForAnalytics(url);
+
   for (const method of methods) {
     if (method === "window_open") {
       try {
         const w = window.open(url, "_blank", "noopener,noreferrer");
         if (w) {
-          track("external_open", { method: "window_open", context: ctx, url });
+          track("external_open", { method: "window_open", context: ctx, url: trackedUrl });
           return { ok: true, method: "window_open" };
         }
       } catch {
@@ -142,7 +170,7 @@ export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenE
     } else if (method === "location_href") {
       try {
         window.location.href = url;
-        track("external_open", { method: "location_href", context: ctx, url });
+        track("external_open", { method: "location_href", context: ctx, url: trackedUrl });
         return { ok: true, method: "location_href" };
       } catch {
         /* try next */
@@ -157,7 +185,7 @@ export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenE
         document.body.appendChild(a);
         a.click();
         a.remove();
-        track("external_open", { method: "anchor", context: ctx, url });
+        track("external_open", { method: "anchor", context: ctx, url: trackedUrl });
         return { ok: true, method: "anchor" };
       } catch {
         /* try next */
@@ -165,7 +193,7 @@ export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenE
     } else if (method === "window_top" && allowTopNavigation) {
       try {
         (window.top ?? window).location.href = url;
-        track("external_open", { method: "window_top", context: ctx, url });
+        track("external_open", { method: "window_top", context: ctx, url: trackedUrl });
         return { ok: true, method: "window_top" };
       } catch {
         /* try next */
@@ -173,7 +201,7 @@ export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenE
     }
   }
 
-  track("external_open_blocked", { context: ctx, url });
+  track("external_open_blocked", { context: ctx, url: trackedUrl });
   return { ok: false, method: "blocked" };
 }
 
