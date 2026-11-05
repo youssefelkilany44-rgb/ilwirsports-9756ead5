@@ -182,10 +182,14 @@ async function setupKeyboard() {
   // visualViewport on iOS. We mirror the same CSS variable the web hook
   // uses (`--kb-inset`) so every screen already benefits.
   Keyboard.addListener("keyboardWillShow", (info) => {
+    // Claim ownership so the web visualViewport hook stops writing/clearing the
+    // same variable while native events are authoritative (029 T040).
+    root.dataset.kbOwner = "native";
     root.style.setProperty("--kb-inset", `${Math.round(info.keyboardHeight)}px`);
     root.dataset.kbOpen = "true";
   }).catch(() => {});
   Keyboard.addListener("keyboardWillHide", () => {
+    delete root.dataset.kbOwner;
     root.style.setProperty("--kb-inset", "0px");
     root.dataset.kbOpen = "false";
   }).catch(() => {});
