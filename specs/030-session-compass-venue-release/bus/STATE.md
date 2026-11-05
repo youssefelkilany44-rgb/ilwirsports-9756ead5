@@ -1,6 +1,6 @@
 # Spec 030 STATE — session compass, venue & feed release
 
-phase: B
+phase: C
 agent: hy-20261105-2130-030
 base: origin/main 0188d3dfe (Release A hotfix, published)
 release_worktree: w-030-release / branch codex/030-session-compass-venue
@@ -11,7 +11,7 @@ deployment_id: d8abc103-e137-4580-b230-08614b08652c
 ## Phase status
 - 0 Discovery: COMPLETE — phase-0/OWNER_INPUT.md, PRD.md, PIP.md
 - A Plan: COMPLETE — spec/plan/research/data-model/quickstart/contracts/checklists/tasks/analyze; 0 CRITICAL/HIGH
-- B Build: IN PROGRESS — T000/T001/T010/T060 done; T020/021/022/030/031/040/050/061/070/071/080 open
+- B Build: COMPLETE — all lanes done; T070/T071/T080 (Phase C/D) open
 - C Converge: pending
 - D Verify: pending
 
@@ -20,11 +20,11 @@ deployment_id: d8abc103-e137-4580-b230-08614b08652c
 |---|---|---|
 | FEED | done | 1/1 |
 | POSITION | done | 1/1 |
-| COMPASS | open | 0/2 |
-| VENUE-MAP | open | 0/3 |
-| CREATE-MAP | open | 0/1 |
-| PERF | open | 0/1 |
-| DOCS/AUDIT | in-progress | 1/2 |
+| COMPASS | done | 2/2 |
+| VENUE-MAP | done | 3/3 |
+| CREATE-MAP | done | 1/1 |
+| PERF | done | 1/1 |
+| DOCS/AUDIT | done | 2/2 |
 
 ## Shared-file token (sessions.$sessionId.tsx)
 POSITION -> VENUE-MAP -> COMPASS -> PERF -> FEED. Coordinator holds the token;
@@ -36,4 +36,4 @@ solely by CREATE-MAP. One writer, tests serial.
 - T014 provider QA, real iOS DeviceOrientation, live payments, deployed Overpass proof = Phase D BLOCKED.
 - /version.json returns build:unknown by design; never SHA proof.
 
-NEXT: claim COMPASS T030 and run its focused test RED. R0 audit complete: 402 generated rows, 396 strict rows, 3 closed this session, all others left open with reasons.
+NEXT: Phase C — converge, full gate once, guarded push, verify SHAs, Publish.

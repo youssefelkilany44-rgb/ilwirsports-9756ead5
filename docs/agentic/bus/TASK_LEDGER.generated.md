@@ -4,16 +4,16 @@
 
 **Unchecked does not mean not done.** Lane R0 verifies each row before anyone builds it: `git log --all --oneline --grep <ID>`, grep the code, run the named test. Done → tick the box in the spec file with `— done <sha>`; not done → append `— open: <reason>` and build it in its lane. Then re-run `node scripts/build-task-ledger.mjs`. The claimable priority queue is `TASK_LEDGER.md`.
 
-Total open: **401**
+Total open: **395**
 
 | Lane | Open |
 |---|---|
-| P0-sessions | 40 |
+| P0-sessions | 35 |
 | P1-store | 89 |
 | P2-leagues | 15 |
 | P3-surfaces | 43 |
 | P4-other | 113 |
-| OWNER | 101 |
+| OWNER | 100 |
 
 | Spec | Open |
 |---|---|
@@ -38,12 +38,12 @@ Total open: **401**
 | 027-safe-release-convergence | 7 |
 | 028-unified-commerce-sessions-release | 25 |
 | 029-auth-session-reliability | 1 |
-| 030-session-compass-venue-release | 11 |
+| 030-session-compass-venue-release | 5 |
 | club-page-rebuild | 1 |
 | supabase-env-hotfix | 2 |
 | tier-ranker | 10 |
 
-## P0-sessions (40)
+## P0-sessions (35)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -78,11 +78,6 @@ Total open: **401**
 | `specs/028-unified-commerce-sessions-release/tasks.md:392` | R028 | R028-50 [P1] Release 2 — trace payment credential save through secure storage, runtime resolution and health; verify sandbox/live separation, Flex effective rails and per-product p |
 | `specs/028-unified-commerce-sessions-release/tasks.md:394` | R028 | R028-52 [P2] Release 2 — prevent public display of internal article markers while retaining update idempotency; verify real sport/country/author relationships, links, approved imag |
 | `specs/029-auth-session-reliability/tasks.md:22` | T014 | T014 [US1] [RELEASE] Record real email confirmation and available Google/Apple provider results on approved QA identities in `specs/028-unified-commerce-sessions-release/evidence/p |
-| `specs/030-session-compass-venue-release/tasks.md:26` | T030 | T030 [P] [US3] [COMPASS] Build `LuxuryQiblaCompass.tsx` + `compass.css`: a presentational CSS-3D dial (perspective, rotateX/rotateY, conic-gradient ring, layered shadows) with fram |
-| `specs/030-session-compass-venue-release/tasks.md:31` | T020 | T020 [P] [US2] [VENUE-MAP] Create `VenuePrayerSurface.tsx` and replace the six separate mounts on `sessions.$sessionId.tsx` with ONE surface: one fetch, one truthful Retry, one err |
-| `specs/030-session-compass-venue-release/tasks.md:32` | T021 | T021 [P] [US2] [VENUE-MAP] Implement R028-57: distinguish `unavailable` from `empty` with a short (~60s) scoped failure cache, never cache unavailable as empty, preserve old ambigu |
-| `specs/030-session-compass-venue-release/tasks.md:33` | T022 | T022 [P] [US2] [VENUE-MAP] Implement R028-59: key the prayer cache by `sessionId + actor + lat + lng + start_at`, invalidate on venue/kickoff edit and revalidate visibility before  |
-| `specs/030-session-compass-venue-release/tasks.md:41` | T050 | T050 [P] [US5] [PERF] Add `staleTime` / `gcTime` / `placeholderData` to all 8 detail `useQuery` calls, coalesce realtime invalidation, lazy-mount the Leaflet map and repair the pre |
 | `specs/030-session-compass-venue-release/tasks.md:46` | T061 | T061 [DOCS] Lane self-audit: no TODOs, no stale callers, no duplicate systems, every box honest, `analyze.md` 0 CRITICAL/HIGH. **Surface:** all lane files. **Test:** `git diff --ch |
 | `specs/030-session-compass-venue-release/tasks.md:50` | T070 | T070 [COORD] Merge lanes in order with the shared-route token; `/speckit-converge`; line-by-line `origin..HEAD` review; full gate ONCE; `PRE-PUSH GUARD: OK`. **Test:** `tsc --noEmi |
 | `specs/030-session-compass-venue-release/tasks.md:51` | T071 | T071 [COORD] Push fast-forward, verify GitHub main SHA = Lovable `latest_commit_sha`, Publish (pre-authorised), record `deployment_id`, snapshot bus. **Test:** `git ls-remote`, `mc |
@@ -368,7 +363,7 @@ Total open: **401**
 | `specs/tier-ranker/tasks.md:14` | — | `sessions.functions.ts` Sessions-tab list |
 | `specs/tier-ranker/tasks.md:18` | — | "Featured" chip on boosted cards (brand-guardian checked) |
 
-## OWNER (101)
+## OWNER (100)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -468,7 +463,6 @@ Total open: **401**
 | `specs/028-unified-commerce-sessions-release/tasks.md:400` | R028 | R028-58 [P1] Release 1 — do not claim a WhatsApp caption or order inquiry was copied until the clipboard operation succeeds; preserve a usable retry and recoverable text on denial. |
 | `specs/028-unified-commerce-sessions-release/tasks.md:401` | R028 | R028-59 [P1] Release 1 — invalidate or key the server prayer cache by the current authorized session's kickoff and venue inputs so edits do not return the prior venue/time for 15 m |
 | `specs/028-unified-commerce-sessions-release/tasks.md:403` | R028 | R028-60 [P1] Preserve the private link-invite flow when an authenticated existence probe is RLS-hidden before token redemption. Owner: coordinator. LOCAL_TESTED: invite decision an |
-| `specs/030-session-compass-venue-release/tasks.md:27` | T031 | T031 [P] [US3] [COMPASS] Add a 24/7 automatic Qibla bearing from geolocation (venue fallback), nearest-mosque ranking and mosque markers on the Leaflet layer in `PremiumSessionMap. |
 | `specs/030-session-compass-venue-release/tasks.md:37` | T040 | T040 [P] [US4] [CREATE-MAP] Add draggable Leaflet pin, venue search, "Use my location", `flyTo` easing, 375px bottom sheet, skeleton pin and lazy mount to the Basics venue field. * |
 | `specs/club-page-rebuild/tasks.md:161` | T058 | T058 **OWNER ACTION** — republish so any of this reaches customers; do not publish (Principle VI) |
 | `specs/supabase-env-hotfix/tasks.md:22` | — | Owner Publish — makes fix live on `ilwirsports.app` (GIT ≠ LIVE) |

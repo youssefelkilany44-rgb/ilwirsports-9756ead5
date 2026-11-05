@@ -26,11 +26,14 @@ describe("030 T050 — session performance contract", () => {
 
   it("does not eagerly mount the Leaflet map during first paint", () => {
     const src = readFileSync(DETAIL, "utf8");
-    expect(src).toContain("DeferredMapMount");
+    // T020 moved the map into VenuePrayerSurface; the route must mount that once.
+    expect(src.match(/<VenuePrayerSurface/g) ?? []).toHaveLength(1);
+    const surface = readFileSync("src/components/sessions/VenuePrayerSurface.tsx", "utf8");
+    expect(surface).toContain("DeferredMapMount");
     // The map must be a child of the deferred wrapper, not a bare sibling.
-    const start = src.indexOf("<DeferredMapMount");
-    const map = src.indexOf("<PremiumSessionMap", start);
-    const close = src.indexOf("</DeferredMapMount>", start);
+    const start = surface.indexOf("<DeferredMapMount");
+    const map = surface.indexOf("<PremiumSessionMap", start);
+    const close = surface.indexOf("</DeferredMapMount>", start);
     expect(start).toBeGreaterThan(-1);
     expect(map).toBeGreaterThan(start);
     expect(close).toBeGreaterThan(map);
