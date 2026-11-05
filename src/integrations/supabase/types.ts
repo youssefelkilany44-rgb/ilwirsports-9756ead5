@@ -14683,6 +14683,16 @@ export type Database = {
         }
         Returns: Json
       }
+      _session_lineup_capacity: {
+        Args: {
+          p_formation: string
+          p_play_format: string
+          p_position_limits: Json
+          p_sport_name: string
+          p_team_count: number
+        }
+        Returns: number
+      }
       _try_host_session_cap_lock: { Args: { p_host: string }; Returns: boolean }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
       accept_league_conduct: {
@@ -15934,6 +15944,29 @@ export type Database = {
       }
       host_set_lineup_settings: {
         Args: {
+          p_enabled: boolean
+          p_formation: string
+          p_position_limits: Json
+          p_session_id: string
+          p_team_count: number
+          p_teams: Json
+        }
+        Returns: Json
+      }
+      host_set_lineup_settings_pre_capacity: {
+        Args: {
+          p_enabled: boolean
+          p_formation: string
+          p_position_limits: Json
+          p_session_id: string
+          p_team_count: number
+          p_teams: Json
+        }
+        Returns: Json
+      }
+      host_set_lineup_settings_with_capacity: {
+        Args: {
+          p_capacity: number
           p_enabled: boolean
           p_formation: string
           p_position_limits: Json
