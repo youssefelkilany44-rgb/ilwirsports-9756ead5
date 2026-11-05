@@ -240,7 +240,8 @@ describe("login recovery", () => {
     await Promise.resolve();
 
     expect(harness.signInWithPassword).toHaveBeenCalledTimes(1);
-    settle?.({ data: { user: { email_confirmed_at: "2026-11-05T00:00:00Z" } }, error: null });
+    // TS narrows a `let` assigned inside a Promise executor to null; widen it back.
+    (settle as ((value: unknown) => void) | null)?.({ data: { user: { email_confirmed_at: "2026-11-05T00:00:00Z" } }, error: null });
     await Promise.resolve();
   });
 });

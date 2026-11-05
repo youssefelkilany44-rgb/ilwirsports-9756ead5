@@ -101,7 +101,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  delete (navigator as Navigator & { geolocation?: Geolocation }).geolocation;
+  // Navigator.geolocation is non-optional; delete through a mutable record.
+  delete (navigator as unknown as Record<string, unknown>).geolocation;
 });
 
 describe("venue-map location permission prompt", () => {
