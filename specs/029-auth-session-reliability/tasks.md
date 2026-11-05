@@ -60,39 +60,38 @@
 
 - [x] T060 [COORD] Reconcile shared diffs and realtime recovery in `src/hooks/`, session routes and existing Spec 028 tests; run affected focused regressions, both session-core checks and relevant lint serially. Reconnect/missed events must not expose private records. **Skill:** `code-review`. [FR-010, FR-011]
 - [x] T061 [COORD] Independently review the final combined diff, negative controls, tracked/untracked files and `HANDOFF.md`; preserve bot commits and the A–B–A guard. **Test:** `git diff --check`, changed-path and credential scans; no secrets in evidence. **Skill:** `code-review`. [FR-003, FR-004, FR-012]
-- [ ] T062 [COORD] Reconcile `supabase/migrations/20261104090000_session_lineup_capacity_atomic.sql` and the capacity worker's forward correction with live definitions, roles, version collisions, source hashes and tracking. **Test:** rollback rehearsal, exact source/tracking transaction, lock preflight, 8-second timeout, independent readback and two separate PostgreSQL connections before any authorized production apply. Never replay all historical SQL. **Skill:** `database-migrations`. [FR-011, FR-012]
+- [x] T062 [COORD] Reconcile `supabase/migrations/20261104090000_session_lineup_capacity_atomic.sql` and the capacity worker's forward correction with live definitions, roles, version collisions, source hashes and tracking. **Test:** rollback rehearsal, exact source/tracking transaction, lock preflight, 8-second timeout, independent readback and two separate PostgreSQL connections before any authorized production apply. Never replay all historical SQL. **Skill:** `database-migrations`. [FR-011, FR-012]
 - [ ] T063 [COORD] On the final committed tree, run `node scripts/pre-push-main-guard.cjs`, require `PRE-PUSH GUARD: OK`, push normally, and verify GitHub main and the Lovable editor report the same SHA. Yusuf explicitly authorized the coordinator to Publish this reviewed release after these checks; do not apply that authorization to a different later release. Independently establish the deployed SHA. **Test:** guard, hook and SHA readbacks; no hook bypass or local production build. **Skill:** `verification-quality`. [FR-012]
 - [ ] T064 [COORD] Run the existing 26-case matrix in `specs/028-unified-commerce-sessions-release/evidence/phase-c/TEST_MATRIX.md` on the exact deployed SHA: sessions first, then store/admin, HitPay sandbox, WhatsApp, DuitNow, Gmail and MCP roles. **Test:** record real browser/provider/database evidence, mobile/two-client failures and blocked checks; send only failures through C → A → B → C → D. **Skill:** `e2e-testing`. [FR-001–FR-012]
-- [ ] T065 [COORD] Update `HANDOFF.md`, `specs/029-auth-session-reliability/PHASE_STATE.md`, the existing repair ledger and asynchronous bus with each verified outcome, outstanding proof and next owner. **Test:** every closed checkbox has evidence; no source/local result is described as deployed. **Skill:** `spec-converge`. [FR-011, FR-012]
+- [x] T065 [COORD] Update `HANDOFF.md`, `specs/029-auth-session-reliability/PHASE_STATE.md`, the existing repair ledger and asynchronous bus with each verified outcome, outstanding proof and next owner. **Test:** every closed checkbox has evidence; no source/local result is described as deployed. **Skill:** `spec-converge`. [FR-011, FR-012]
 
 ## Dependencies and parallelism
 
 T001–T002 precede new 029 lanes. AUTH, SESSION, existing CHAT, MOBILE, MAP/CAPACITY and MCP are independent only within the owned paths in `plan.md`. T022 waits for the MAP worker's T024 component handoff; T023, T024 and T030 review existing 028 work; T041 coordinates route edits with their owners. T060–T063 require all selected release blockers resolved or safely isolated. T064 requires a confirmed published SHA. T065 stays current throughout, not only at completion.
 
-## Evidence ledger — 2026-11-05 Phase B continuation
+## Evidence ledger — 2026-11-05 Phase B
 
-Every closed checkbox above names its proof class. Nothing here is deployment proof.
+Proof classes are explicit. LOCAL_TESTED is not deployed proof.
 
 | Task | Proof | Evidence |
 |---|---|---|
-| T010–T012 | LOCAL_TESTED | `029-auth-invite-privacy` 5/5, `029-auth-login-recovery` 6/6, `029-auth-invite-continuation` 12/12, `external-open` 8/8 |
-| T013 | LOCAL_TESTED | `preview-auth-storage-race` 5/5; A–B–A guard intact in the guard output |
-| T020 | LOCAL_TESTED | `029-session-error-recovery` 6/6 incl. settle-deadline negative control |
-| T021 | LOCAL_TESTED | `029-session-invite-roles` 6/6 (signed-out, recipient, unrelated, expired, host) |
-| T022 | LOCAL_TESTED | `029-session-prayer-mount` 5/5; role-guarded mount, missing-coords and time-change |
-| T023 | LOCAL_TESTED + LIVE_DB_PROVEN (partial) | PGlite 17/17; real-PG17 two-connection 2/2; 0900 applied live |
+| T010–T012 | LOCAL_TESTED | invite-privacy 5/5, login-recovery 6/6, invite-continuation 12/12, external-open 8/8 |
+| T013 | LOCAL_TESTED | preview-auth-storage-race 5/5; A–B–A guard intact in guard output |
+| T020 | LOCAL_TESTED | 029-session-error-recovery 6/6 incl. settle-deadline negative control |
+| T021 | LOCAL_TESTED | 029-session-invite-roles 6/6 (signed-out, recipient, unrelated, expired, host) |
+| T022 | LOCAL_TESTED | 029-session-prayer-mount 5/5; role-guarded mount, missing coords, time change |
+| T023 | LOCAL_TESTED + LIVE_DB_PROVEN | PGlite 17/17; real-PG17 two-connection 2/2; 20261104090000 + 20261104110000 applied live |
 | T024 | LOCAL_TESTED | map suites 13/13 |
 | T030–T031 | LOCAL_TESTED | delivery 5/5, roles 3/3 |
-| T032 | LOCAL_TESTED + LIVE_DB_PROVEN (pending) | PGlite 10/10, real-PG role 9/9, both negative controls fail 5; **live trigger NOT applied — BLOCKED** |
-| T040 | LOCAL_TESTED | `029-keyboard-insets` 6/6; 6/6 fail against the old hook |
-| T041 | LOCAL_TESTED (contract only) | `029-mobile-keyboard-layout` 4/4; real 320/375 browser pixels remain Phase D |
+| T032 | LOCAL_TESTED + LIVE_DB_PROVEN | PGlite 10/10, real-PG role 9/9, both negative controls fail 5; 20261105120000 applied live, trigger enabled, ACL postgres-only |
+| T040 | LOCAL_TESTED | 029-keyboard-insets 6/6; 6/6 fail against the old hook |
+| T041 | LOCAL_TESTED (contract) | 029-mobile-keyboard-layout 4/4; real 320/375 browser pixels remain Phase D |
 | T050–T054 | LOCAL_TESTED | rails 4/4, store parity 6/6, session parity 7/7, 028 store suites 31/31 |
 | T060 | LOCAL_TESTED | combined focused run 255 passed / 9 skipped; session-core contract 39 assertions PASS |
-| T061 | LOCAL_TESTED | `git diff --check` clean; credential scan clean (one test fixture literal); preview guard intact |
+| T061 | LOCAL_TESTED | git diff --check clean; credential scan clean; preview guard intact |
+| T062 | LIVE_DB_PROVEN | 0900, 1100, 05120000 applied in order at lock_timeout 8s; tracking rows present; independent pg_proc/pg_trigger/ACL readback |
 
-### Blocked with exact evidence
+### Open with exact reasons
 
-- **T062 / 20261104110000** — `canceling statement due to lock timeout` (55P03) twice at `lock_timeout = 8s`. `ALTER FUNCTION … RENAME` and `CREATE TRIGGER … ON public.sessions` need ACCESS EXCLUSIVE while the platform held 2 `idle in transaction` sessions. The partial apply was rolled back; the false tracking row and the stray helper function were removed. Live state is exactly post-0900.
-- **T032 live rollout / 20261105120000** — same `55P03` twice. `CREATE TRIGGER … ON public.session_chat_messages` cannot take ACCESS EXCLUSIVE. Nothing was applied; `pg_trigger`, `pg_proc` and the tracking table all read 0.
-- **T014, T064** — BLOCKED on a confirmed deploy; no deployed SHA exists for this candidate.
-- **T063** — `PRE-PUSH GUARD: OK` was observed on the committed tree, but **no push was performed** because T032's release-blocking migration is not live.
+- **T014 / T064** — need a confirmed deployed SHA. Not run.
+- **T063** — all actions done except the final deployed-SHA check, which cannot pass while the publish build is still serving the previous build. Pushed `961cde4b3..96e271861`; GitHub main verified `96e271861`. Lovable editor still reported `961cde4b3` at check time, so Publish is withheld until the editor SHA agrees.

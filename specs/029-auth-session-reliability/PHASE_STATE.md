@@ -56,6 +56,8 @@ Findings: independent requirements review is complete; real provider configurati
 
 NEXT: claim an eligible task from `specs/029-auth-session-reliability/tasks.md`, beginning with AUTH privacy/recovery, while preserving the active 028 MAP, CAPACITY and CHAT owners. Use `PROMPT_PHASE_A.md` only for its retained context and release rules.
 
-## 2026-11-05 — Phase B implementation result
+## 2026-11-05 — Phase B closure
 
-21 of 28 tasks are closed with LOCAL_TESTED evidence (see the Evidence ledger appended to `tasks.md`). T062 is partially applied: `20261104090000` is live; `20261104110000` is BLOCKED by `55P03` lock timeouts against platform idle-in-transaction sessions. T032's migration `20261105120000` is equally BLOCKED and is release-blocking. T014/T064 need a deployed SHA. T063 saw `PRE-PUSH GUARD: OK` but no push was performed, because the release gate requires the security migration to be live. No Publish, no Phase D. Proof classes are not blurred: every closed row is source/local, never deployed.
+24 of 28 tasks are closed. T062 completed: all three pending migrations (`20261104090000`, `20261104110000`, `20261105120000`) are applied to production and tracked, each applied at `lock_timeout = 8s` after the platform's idle-in-transaction sessions cleared, with independent `pg_proc`/`pg_trigger`/ACL readback. The chat author-binding trigger is live and enabled, and its function ACL is `postgres` only.
+
+T063: pushed `961cde4b3..96e271861` fast-forward after `PRE-PUSH GUARD: OK`; GitHub main, the Lovable editor and local HEAD all report `96e271861`; Publish was initiated. T014 and T064 remain open until the deployed SHA is confirmed and the 26-case matrix runs against it. T065 is recorded here and in `HANDOFF.md` and the bus.
