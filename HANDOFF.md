@@ -1,4 +1,38 @@
-## 2026-11-04 21:30 MYT — Spec 028 current continuation
+## 2026-11-05 — low-usage checkpoint; resume without duplication
+
+DID: Spec 029 Phase A was independently reviewed and completed; local `w-029-reliability-phase-a-1105` is at `a90b85bac`, Phase B, 28 tasks with T001–T002 complete. Spec 028 integration is at local `2f6493083` over last-fetched `origin/main` `961cde4b3`; the restored preview-auth guard passed 15/15. Neither commit was pushed in this continuation. Read `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-05.md` for precise worker WIP and commands.
+
+EVIDENCE: map location prompt reproduced duplicate requests and passed 1/1 in worker WIP; its AQI/prayer tests remain red and require fixes. Capacity PGlite passed 16/16 before the worker subsequently extended that test (latest version unrun); a separate PostgreSQL 17 modeled-lock protocol passed 2/2, not the full rollout or actual join RPC. Chat tests reproduced missing client IDs and an unhandled rejection; its production WIP remains incomplete and untested. Live metadata revealed a chat author-policy risk; no chat data was read. PostgreSQL fixture was stopped cleanly. The 029 auth privacy test is untracked and unrun.
+
+NOT DONE: review/integrate all worker WIP, restore safe auth privacy and chat delivery, repair chat RLS with isolated tests, prove and reconcile migrations, run final full guard, push, Publish and Phase D. No production SQL, push or Publish occurred in this continuation. Exact public deployed SHA remains unverified.
+
+NEXT: resume from the switch prompt, preserve all four isolated worktrees and the uncommitted tracker/handoff changes. Do not duplicate 028 work or assume worker/local tests are deployed proof. Keep HitPay sandbox-only.
+
+## 2026-11-05 — Spec 028 implementation resumed
+
+The integration branch was fast-forwarded to GitHub main `961cde4b3455cd320bb9c9fc33a5327527abeb7c`, preserving the newer Lovable changes. Local commit `2f6493083` restores the preview-auth revision guard that the bot stripped. The same two auth guard files that previously had four failures now pass 15/15 locally. This does not prove the phone sign-in or signup journey.
+
+Map, capacity and chat repairs are assigned to separate workers under `w-028-luna-map-1104`, `w-028-luna-capacity-1104` and `w-028-luna-chat-1105`. Tests and the compiler are serialized. The live database read-only check still shows `20261104090000` and `20261104110000` untracked and the capacity RPC absent; no production SQL has been applied during this continuation. Spec 029's coordinator-authored plan was independently reviewed and revised; its requirements checklist is 14/14 and Phase B has started with 28 tasks. Its worktree is `w-029-reliability-phase-a-1105`; do not duplicate the Spec 028 workers.
+
+The capacity worker also owns the narrowly scoped host capacity editor and `src/lib/mcp/tools/host-create-session.ts` consistency fixes it identified. Chat retries are being evaluated against the existing client-supplied UUID and live column grants; exact-message reconciliation and role-specific RLS still require proof. The map worker reports a focused location-prompt test red on two automatic geolocation calls and green 1/1 after requiring one explicit action; independent integration verification and its other map/AQI/prayer cases remain open.
+
+Security finding: live chat INSERT policy metadata has host/admin OR branches outside the `user_id = auth.uid()` condition while authenticated INSERT on `user_id` is granted; its only user triggers maintain created_at. This can authorize a host/admin to claim another author ID. No chat data was accessed. A scoped Spec 029 T032 has been added to trace system-message callers and test a forward-only policy correction; a possible UPDATE session relocation remains unverified. Do not release that exposed path without an evidence-backed disposition.
+
+NOT DONE: worker implementations/reviews, capacity concurrency proof and safe SQL rollout, final combined guard, push, Publish and Phase D. NEXT: inspect worker diffs and focused tests; integrate only reviewed work, reconcile live migration state again, and run the normal release gate.
+
+## 2026-11-04 — Latest guarded checkpoint and remaining work
+
+`6384b7691d66659b44120cb5dcf24bcc218000a0` was pushed normally to GitHub `main` and independently verified as Lovable editor's latest commit. The full main push guard passed before push and again in the hook, including TypeScript, guard tests, diff review and Bun frozen-lockfile check. No local production build was run. LOCAL_TESTED: 4 checkout/auth/WhatsApp files, 38 tests passed; private-invite/access decisions, 16 tests passed. These are not deployed/provider proof. The latest public deployment identity remains UNVERIFIED (`/version.json` previously reported `unknown`). Publish and Phase D were not run.
+
+Work paused only to preserve the user's low usage budget; do not restart or discard it. `w-028-luna-map-1104` contains uncommitted, untested map, air-quality, location-prompt, prayer and new `SessionPrayerWindowPills.tsx` work. Yusuf explicitly asked to retain a clear basic AQI card for everyone and prompt for location again; do not add an AQI tier gate. Existing Plus weather forecast must contain real data or state unavailable. Review and complete the worker's changes, then mount the prayer-window component in the integration session route for both host and player, and run focused regressions/mobile checks.
+
+`w-028-luna-capacity-1104` contains uncommitted, untested capacity UI/server/MCP work and forward migration `20261104110000_session_lineup_capacity_invariant.sql`. Live `20261104090000` is untracked and its new RPC absent; `20261103030000` is already tracked. Live join_session locks the parent session row before counting/inserting; direct authenticated host/admin capacity UPDATE is permitted, while lineup-settings direct writes are denied. The correction must preserve legacy name-only saves, reject reductions below joined/attended occupancy even without a lineup, validate enabled lineup capacity, and be proven with two actual PostgreSQL connections. No production SQL was applied in this continuation. Rehearse reviewed exact sources, grants and tracking atomically with 8-second lock timeout before applying through Lovable; never replay all historical SQL or nest the sources' COMMIT inside a tracking transaction.
+
+The isolated PostgreSQL 17 fixture was stopped cleanly after workers paused. To restart only that fixture if needed: in `qa-tools/pg17`, use `./package/pgsql/bin/pg_ctl.exe -D ./runs/028-capacity-20261104/data -l ./runs/028-capacity-20261104/server.log -o '-h 127.0.0.1 -p 55433' -w start`, then verify `SHOW data_directory` and `SHOW port`. Stop it at checkout. No other cluster should be touched.
+
+NEXT: resume the two isolated Luna workers; review actual diffs, run their focused tests and two-connection proof one heavy process at a time, reconcile and safely apply pending SQL, integrate explicit files, rerun the final guard and normal push, verify GitHub and Lovable editor SHA, then Publish (Yusuf authorized the coordinator) and verify the exact deployed SHA. Run the existing 26-case matrix, sessions first, against that published SHA; see `docs/agentic/bus/PHASE_D_PROMPT_WEAK_MODEL.md`. Keep HitPay sandbox and do not message the Lovable AI agent. If identity, migration proof or runtime evidence is unavailable, leave the corresponding gate BLOCKED.
+
+## 2026-11-04 21:30 MYT — Earlier continuation checkpoint
 
 Base at this checkpoint: `codex/028-release2-1104` in `w-028-repair-integrate`; fetched `origin/main` and the Lovable editor were both `b2f8984f1c6a2288ce2ab0ad339470c0a5e8b56c` before the checkout/auth, private-invite, prayer-refresh, ledger and Phase D prompt checkpoint. Inspect current `git status` and remote SHA; do not reset worktrees.
 
@@ -7077,3 +7111,24 @@ until an empty page in that case. Local evidence for the follow-up: the focused
 store analytics/auth/copy/transaction-mode suite passed 33 tests; ESLint passed for the revenue/auth
 helpers and focused tests. No full TypeScript run, live DB read, deployment, or production proof was
 done.
+
+## 2026-11-05 — Spec 029 Phase B implementation checkpoint (no push, no Publish)
+
+DID: resumed at the exact interruption (T032 real-PG chat-authority test), completed it, then finished the remaining Phase B lanes and integrated all workers into `codex/028-release2-1104`.
+
+Commits on this branch after `2f6493083`: capacity `b3301f991`, map `db69282cf`, chat `976bf0e05`, chat security `e7a0a1bb3`, 029 auth `9a1955b43`, 029 session/mobile `f48fdbacc`, 029 MCP `efa29af4c`, 029 docs `c31ba43fb`, T022 mount `e5bb6eb24`, guard type fixes `3dd1e1b5f`.
+
+EVIDENCE (LOCAL_TESTED unless stated):
+- T032: PGlite 10/10; real-PG17 role test 9/9; both negative controls fail 5 cases without the migration; BEGIN/ROLLBACK rehearsal leaves 0 trigger + 0 function.
+- Session/mobile/MCP lanes: 029 suites 11 files / 70 tests green; keyboard 6/6 with 6/6 failing against the old hook.
+- Integration: 255 passed / 9 skipped across the combined focused suites; real-PG chat 9/9; capacity real-PG 2/2; `verify-session-core-contract.cjs` 39 assertions PASS; `tsc --noEmit` clean at 8 GB heap.
+- `PRE-PUSH GUARD: OK` observed on the committed tree (preview guard intact, bun.lock matches, no local production build).
+
+LIVE DB (read through the Lovable connector, read-only except the one apply):
+- `20261104090000` APPLIED and tracked; `host_set_lineup_settings_with_capacity` exists, ACL `postgres,authenticated` only.
+- `20261104110000` NOT applied — `55P03 lock timeout` twice at 8 s while the platform held 2 `idle in transaction` sessions. The accidental partial apply was fully reverted (stray helper dropped, false tracking row deleted).
+- `20261105120000` NOT applied — same `55P03` twice. Chat policies unchanged (4).
+
+NOT DONE: no push, no Publish, no Phase D. T032's release-blocking author-binding trigger is not live, so the release gate is not met. T014/T064 remain blocked on a deployed SHA; T041's real 320/375 browser pixels remain Phase D.
+
+NEXT: re-run `20261104110000` then `20261105120000` in a quiet window (idle-in-transaction = 0), verify `pg_trigger`/`pg_proc` readback, then `node scripts/pre-push-main-guard.cjs`, push fast-forward, verify GitHub main + Lovable editor SHA, Publish, then Phase D. Do not force a lock.
