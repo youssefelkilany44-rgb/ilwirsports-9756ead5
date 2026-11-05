@@ -7132,3 +7132,26 @@ LIVE DB (read through the Lovable connector, read-only except the one apply):
 NOT DONE: no push, no Publish, no Phase D. T032's release-blocking author-binding trigger is not live, so the release gate is not met. T014/T064 remain blocked on a deployed SHA; T041's real 320/375 browser pixels remain Phase D.
 
 NEXT: re-run `20261104110000` then `20261105120000` in a quiet window (idle-in-transaction = 0), verify `pg_trigger`/`pg_proc` readback, then `node scripts/pre-push-main-guard.cjs`, push fast-forward, verify GitHub main + Lovable editor SHA, Publish, then Phase D. Do not force a lock.
+
+### 2026-11-05 addendum — migrations applied, pushed, Publish started
+
+The lock blocker cleared. Applied in order at `lock_timeout = 8s`, each verified by independent readback:
+`20261104090000` → `20261104110000` → `20261105120000`. All three rows exist in
+`supabase_migrations.schema_migrations`. Live objects confirmed in `pg_proc` and `pg_trigger`:
+`_session_lineup_capacity`, `guard_session_lineup_capacity_update`, `host_set_lineup_settings`,
+`host_set_lineup_settings_pre_capacity`, `host_set_lineup_settings_with_capacity`,
+`guard_session_chat_author`, `sessions_lineup_capacity_guard`, `session_chat_messages_author_guard`
+(enabled=O). The chat guard function ACL is `postgres` only; `session_chat_messages` policies are unchanged (4).
+
+Pushed `961cde4b3..96e271861` fast-forward. The pre-push hook runs the guard itself and OOMs tsc at the
+default heap; `NODE_OPTIONS=--max-old-space-size=8192` was set for the push. No `--no-verify`, no
+`ILWIR_SKIP_PUSH_GUARD`. GitHub main, Lovable editor and local HEAD all report `96e271861`.
+Publish initiated: `deployment_id eb374d4a-f163-452b-8b70-e31530de0cc6`.
+
+UNVERIFIED — deployed SHA. At the time of writing, `https://ilwirsports.app/version.json` and
+`https://ilwirsports-app.lovable.app/version.json` both still served `build: "unknown"` with
+`timestamp 1793820626` = 2026-11-04 19:30 UTC, i.e. the pre-deploy build. Do not treat the Publish call
+as deployment proof; confirm the timestamp advances, then run the 26-case matrix.
+
+NOTE: this addendum is committed locally and intentionally **not pushed**, so `origin/main` stays at the
+published `96e271861`.
