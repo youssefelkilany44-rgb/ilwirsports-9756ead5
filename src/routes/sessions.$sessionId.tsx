@@ -107,6 +107,7 @@ import YourTeamCallout from "@/components/sessions/YourTeamCallout";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
+import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import {
@@ -401,6 +402,9 @@ function SessionDetailPageInner() {
     refetch,
   } = useQuery({
     queryKey: sessionQueryKey,
+    staleTime: 15_000,
+    gcTime: 5 * 60_000,
+    placeholderData: (prev: any) => prev,
     // D5-F3: a read in flight when the signed-in account changed is a
     // discarded fetch, not a fault. authBoot notifies before React re-renders
     // with the new actor-scoped key, so the previous key's rejection was
@@ -461,6 +465,8 @@ function SessionDetailPageInner() {
 
   const { data: me } = useQuery({
     queryKey: ["me", authUser?.id ?? null],
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
     queryFn: async () => {
       const __uid = authUser?.id;
       return __uid ? ({ id: __uid } as any) : null;
@@ -502,6 +508,8 @@ function SessionDetailPageInner() {
   const submitReviewFn = useServerFn(submitSessionReview);
   const { data: reviewState } = useQuery({
     queryKey: ["session-review-state", sessionId, authUser?.id ?? null],
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
     enabled: !!authUser?.id && !!s,
     queryFn: async () => {
       try {
@@ -654,6 +662,8 @@ function SessionDetailPageInner() {
   const memberLineup = lineupQuery.data?.kind === "member" ? lineupQuery.data.view : null;
   const privateLinksQuery = useQuery({
     queryKey: ["session-private-links", sessionId, authUser?.id ?? null],
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
     enabled: youreIn !== null && !!authUser?.id,
     queryFn: async (): Promise<string | null> => {
       const mod = await import("@/lib/lineup/lineup.functions");
@@ -736,6 +746,8 @@ function SessionDetailPageInner() {
 
   const { data: myAccessReq } = useQuery({
     queryKey: ["my-access-request", sessionId, me?.id],
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
     queryFn: async () => {
       try {
         const result = await getMyAccessReqFn({ data: { session_id: sessionId } });
@@ -761,6 +773,8 @@ function SessionDetailPageInner() {
   const fetchMyPayment = useServerFn(getMyPayment);
   const { data: myPayment } = useQuery<any>({
     queryKey: ["my-payment", sessionId, me?.id],
+    staleTime: 15_000,
+    gcTime: 5 * 60_000,
     queryFn: () => fetchMyPayment({ data: { session_id: sessionId } }),
     enabled:
       !!me?.id &&
@@ -782,6 +796,8 @@ function SessionDetailPageInner() {
     isError: accessError,
   } = useQuery({
     queryKey: ["session-access-state", sessionId, me?.id],
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
     queryFn: () => fetchAccessState({ data: { session_id: sessionId } }),
     enabled: !!me?.id && !!s && !isHost && !myPart,
     refetchOnWindowFocus: false,
@@ -793,6 +809,8 @@ function SessionDetailPageInner() {
   // chip when null.
   const { data: queuePosition } = useQuery<number | null>({
     queryKey: ["my-payment-queue-pos", sessionId, myPayment?.id, myPayment?.status],
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
     queryFn: async () => {
       if (!myPayment || myPayment.status !== "pending" || !myPayment.created_at) return null;
       const { count } = await supabase
@@ -2016,24 +2034,33 @@ function SessionDetailPageInner() {
 
       {s.lat != null && s.lng != null && (
         <section id="session-map" className="mt-4 px-5 scroll-mt-24">
-          <PremiumSessionMap
-            sessionId={s.id}
-            lat={s.lat}
-            lng={s.lng}
-            title={s.title}
-            venueName={s.venue_name}
-            venueAddress={s.venue_address}
-            sport={s.sports?.name ?? null}
-            startAt={s.start_at}
-            endAt={s.end_at ?? null}
-            playFormat={s.play_format}
-            joinedCount={joinedCount}
-            capacity={s.capacity}
-            isHost={isHost}
-            joinsLocked={!!s.joins_locked}
-            sessionEnded={isPastSession}
-            height={320}
-          />
+          <DeferredMapMount
+            placeholder={
+              <div
+                className="h-80 rounded-3xl border border-border bg-card/60"
+                aria-hidden
+              />
+            }
+          >
+            <PremiumSessionMap
+              sessionId={s.id}
+              lat={s.lat}
+              lng={s.lng}
+              title={s.title}
+              venueName={s.venue_name}
+              venueAddress={s.venue_address}
+              sport={s.sports?.name ?? null}
+              startAt={s.start_at}
+              endAt={s.end_at ?? null}
+              playFormat={s.play_format}
+              joinedCount={joinedCount}
+              capacity={s.capacity}
+              isHost={isHost}
+              joinsLocked={!!s.joins_locked}
+              sessionEnded={isPastSession}
+              height={320}
+            />
+          </DeferredMapMount>
         </section>
       )}
 

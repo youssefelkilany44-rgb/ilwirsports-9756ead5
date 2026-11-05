@@ -6,3 +6,4 @@
 - 2026-11-05 21:10 MYT · hy-20261105-2130-030 · C/ReleaseA · pushed 96e271861..0188d3dfe ff after PRE-PUSH GUARD: OK; GitHub + Lovable SHA agree; Publish d8abc103-e137-4580-b230-08614b08652c.
 - 2026-11-05 22:22 MYT · hy-20261105-2130-030 · B/R0 · ledger regenerated (402 rows), R0_AUDIT.md written, T060 ticked; 030-r0-audit.test.ts 5/5 green; loose --grep false positives documented.
 - 2026-11-05 23:13 MYT · hy-20261105-2130-030 · B/COMPASS · T030/T031 implemented: luxury 3D dial, auto GPS bearing with venue fallback, haptics, session-anchored nearest mosque. 25/25 focused + existing map suites; negative control 5 fail without the change.
+- 2026-11-05 23:23 MYT · hy-20261105-2130-030 · B/PERF · T050: 8 detail queries cached, DeferredMapMount, deriveMapMarkers wired into sessions.map; 40/40 focused incl. the previously red 022 perf suite.

@@ -12,6 +12,7 @@ import { MapChip as Chip } from "@/components/map/MapChip";
 import { cn } from "@/lib/utils";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
+import { deriveMapMarkers } from "@/lib/sessions-list-derive";
 import { useGeoStore } from "@/lib/geo";
 import { useAuth } from "@/lib/auth";
 import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
@@ -193,22 +194,24 @@ function SessionsMapPage() {
     return "open";
   };
 
-  const markers = useMemo<Marker[]>(
-    () =>
-      sessions
-        .filter((s: any) => s.lat != null && s.lng != null)
-        .map((s: any) => ({
-          id: s.id,
-          lat: s.lat,
-          lng: s.lng,
-          title: s.title,
-          sportSlug: s.sports?.slug ?? null,
-          hostId: s.host_id ?? null,
-          tone: toneFor(s),
-        })),
+  const markers = useMemo<Marker[]>(() => {
+    // T050 — the pure derivation owns the "has coordinates" filter; the route
+    // only enriches the resulting pins with display-only fields.
+    const byId = new Map(sessions.map((s: any) => [s.id, s]));
+    return deriveMapMarkers(sessions).map((marker) => {
+      const s: any = byId.get(marker.id);
+      return {
+        id: String(marker.id),
+        lat: marker.lat,
+        lng: marker.lng,
+        title: String(marker.title ?? ""),
+        sportSlug: s?.sports?.slug ?? null,
+        hostId: s?.host_id ?? null,
+        tone: toneFor(s),
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, mode, user?.id],
-  );
+  }, [sessions, mode, user?.id]);
 
   // Mark only map sessions whose own participation row is confirmed. The
   // query selects the current user's session IDs/statuses only and stays

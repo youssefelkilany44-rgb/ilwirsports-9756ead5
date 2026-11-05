@@ -284,9 +284,15 @@ describe("T020 the derivation preserves the /sessions filter semantics", () => {
 
 describe("T020 the /sessions route memoises the derivation", () => {
   it("calls the pure derive functions from inside useMemo blocks", () => {
-    for (const fn of ["deriveNearbyList", "deriveMineList", "deriveMapMarkers"]) {
+    // The list derivations belong to /sessions; map pins belong to /sessions/map
+    // (T050 wired the previously-unused deriveMapMarkers into its real owner).
+    for (const fn of ["deriveNearbyList", "deriveMineList"]) {
       expect(routeSrc, `${fn} must be used by the route`).toContain(fn);
     }
+    const mapSrc = readFileSync("src/routes/sessions.map.tsx", "utf8");
+    expect(mapSrc, "deriveMapMarkers must be used by the map route").toContain(
+      "deriveMapMarkers",
+    );
   });
 
   it("keeps an explicit dependency array on every useMemo", () => {
