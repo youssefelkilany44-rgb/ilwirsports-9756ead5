@@ -4,3 +4,4 @@
 - 2026-11-05 21:35 MYT · hy-20261105-2130-030 · A · Spec Kit chain complete: spec, plan, research, data-model, quickstart, contracts, 2 checklists, tasks (15 rows), analyze 0 CRITICAL/HIGH.
 - 2026-11-05 21:38 MYT · hy-20261105-2130-030 · A · bus initialised: STATE, 7 lane files, REQUESTS, JOURNAL. Shared-route token defined.
 - 2026-11-05 21:10 MYT · hy-20261105-2130-030 · C/ReleaseA · pushed 96e271861..0188d3dfe ff after PRE-PUSH GUARD: OK; GitHub + Lovable SHA agree; Publish d8abc103-e137-4580-b230-08614b08652c.
+- 2026-11-05 22:22 MYT · hy-20261105-2130-030 · B/R0 · ledger regenerated (402 rows), R0_AUDIT.md written, T060 ticked; 030-r0-audit.test.ts 5/5 green; loose --grep false positives documented.

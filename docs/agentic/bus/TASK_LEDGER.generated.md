@@ -4,16 +4,16 @@
 
 **Unchecked does not mean not done.** Lane R0 verifies each row before anyone builds it: `git log --all --oneline --grep <ID>`, grep the code, run the named test. Done → tick the box in the spec file with `— done <sha>`; not done → append `— open: <reason>` and build it in its lane. Then re-run `node scripts/build-task-ledger.mjs`. The claimable priority queue is `TASK_LEDGER.md`.
 
-Total open: **364**
+Total open: **401**
 
 | Lane | Open |
 |---|---|
-| P0-sessions | 23 |
+| P0-sessions | 40 |
 | P1-store | 89 |
 | P2-leagues | 15 |
 | P3-surfaces | 43 |
 | P4-other | 113 |
-| OWNER | 81 |
+| OWNER | 101 |
 
 | Spec | Open |
 |---|---|
@@ -36,11 +36,14 @@ Total open: **364**
 | 025-store-future-proof | 7 |
 | 026-owner-requests-1028 | 6 |
 | 027-safe-release-convergence | 7 |
+| 028-unified-commerce-sessions-release | 25 |
+| 029-auth-session-reliability | 1 |
+| 030-session-compass-venue-release | 11 |
 | club-page-rebuild | 1 |
 | supabase-env-hotfix | 2 |
 | tier-ranker | 10 |
 
-## P0-sessions (23)
+## P0-sessions (40)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -67,6 +70,23 @@ Total open: **364**
 | `specs/026-owner-requests-1028/tasks.md:80` | T071 | T071+ [N7] One fix task per audit finding (appended by T070). Each: focused test in `src/test/026-store-fix-<n>.test.tsx`. HitPay stays sandbox; money paths need `security-review`  |
 | `specs/027-safe-release-convergence/tasks.md:173` | T045 | T045 [US6] Run US6 focused tests and rendered populated/empty/failed/restricted/success journeys at `375x812x3` with reduced motion, measuring DOM overflow and recording screenshot |
 | `specs/027-safe-release-convergence/tasks.md:248` | T01 | C-T01 [FR-024] Render the populated recap, session and worship journeys at `375x812x3` with reduced motion on a deployed build whose `/version.json` equals the pushed SHA; measure  |
+| `specs/028-unified-commerce-sessions-release/tasks.md:360` | R028 | R028-23 [P1] Bound remote digital-asset reads before allocating the complete response, preserving URL safety and published-size validation. The first capped-buffer repair passed 12 |
+| `specs/028-unified-commerce-sessions-release/tasks.md:377` | R028 | R028-40 [P1] Make product-launch promotions honor explicit per-channel consent, quiet hours and a durable per-recipient frequency cap across queued and direct delivery paths. LOCAL |
+| `specs/028-unified-commerce-sessions-release/tasks.md:379` | R028 | R028-42 [P1] Fail closed when public payment availability is loading, unavailable, offline or stale after a failed refresh. Show retry controls and preserve free league registratio |
+| `specs/028-unified-commerce-sessions-release/tasks.md:384` | R028 | R028-47 [P1] Enforce existing session visibility before `getVenuePrayerContext` reads its session-only cache or uses the service role. Source review found no viewer access check; l |
+| `specs/028-unified-commerce-sessions-release/tasks.md:385` | R028 | R028-48 [P1] Prevent the player prayer card's session-only localStorage fallback from showing stale private venue/prayer context after access is lost, the actor changes, or venue c |
+| `specs/028-unified-commerce-sessions-release/tasks.md:392` | R028 | R028-50 [P1] Release 2 — trace payment credential save through secure storage, runtime resolution and health; verify sandbox/live separation, Flex effective rails and per-product p |
+| `specs/028-unified-commerce-sessions-release/tasks.md:394` | R028 | R028-52 [P2] Release 2 — prevent public display of internal article markers while retaining update idempotency; verify real sport/country/author relationships, links, approved imag |
+| `specs/029-auth-session-reliability/tasks.md:22` | T014 | T014 [US1] [RELEASE] Record real email confirmation and available Google/Apple provider results on approved QA identities in `specs/028-unified-commerce-sessions-release/evidence/p |
+| `specs/030-session-compass-venue-release/tasks.md:26` | T030 | T030 [P] [US3] [COMPASS] Build `LuxuryQiblaCompass.tsx` + `compass.css`: a presentational CSS-3D dial (perspective, rotateX/rotateY, conic-gradient ring, layered shadows) with fram |
+| `specs/030-session-compass-venue-release/tasks.md:31` | T020 | T020 [P] [US2] [VENUE-MAP] Create `VenuePrayerSurface.tsx` and replace the six separate mounts on `sessions.$sessionId.tsx` with ONE surface: one fetch, one truthful Retry, one err |
+| `specs/030-session-compass-venue-release/tasks.md:32` | T021 | T021 [P] [US2] [VENUE-MAP] Implement R028-57: distinguish `unavailable` from `empty` with a short (~60s) scoped failure cache, never cache unavailable as empty, preserve old ambigu |
+| `specs/030-session-compass-venue-release/tasks.md:33` | T022 | T022 [P] [US2] [VENUE-MAP] Implement R028-59: key the prayer cache by `sessionId + actor + lat + lng + start_at`, invalidate on venue/kickoff edit and revalidate visibility before  |
+| `specs/030-session-compass-venue-release/tasks.md:41` | T050 | T050 [P] [US5] [PERF] Add `staleTime` / `gcTime` / `placeholderData` to all 8 detail `useQuery` calls, coalesce realtime invalidation, lazy-mount the Leaflet map and repair the pre |
+| `specs/030-session-compass-venue-release/tasks.md:46` | T061 | T061 [DOCS] Lane self-audit: no TODOs, no stale callers, no duplicate systems, every box honest, `analyze.md` 0 CRITICAL/HIGH. **Surface:** all lane files. **Test:** `git diff --ch |
+| `specs/030-session-compass-venue-release/tasks.md:50` | T070 | T070 [COORD] Merge lanes in order with the shared-route token; `/speckit-converge`; line-by-line `origin..HEAD` review; full gate ONCE; `PRE-PUSH GUARD: OK`. **Test:** `tsc --noEmi |
+| `specs/030-session-compass-venue-release/tasks.md:51` | T071 | T071 [COORD] Push fast-forward, verify GitHub main SHA = Lovable `latest_commit_sha`, Publish (pre-authorised), record `deployment_id`, snapshot bus. **Test:** `git ls-remote`, `mc |
+| `specs/030-session-compass-venue-release/tasks.md:55` | T080 | T080 [COORD] Live 375px QA on the published SHA: home feed, position removal, unified venue surface, compass auto/live/reduced-motion, mosque markers, creation map drag/search/geo, |
 
 ## P1-store (89)
 
@@ -348,7 +368,7 @@ Total open: **364**
 | `specs/tier-ranker/tasks.md:14` | — | `sessions.functions.ts` Sessions-tab list |
 | `specs/tier-ranker/tasks.md:18` | — | "Featured" chip on boosted cards (brand-guardian checked) |
 
-## OWNER (81)
+## OWNER (101)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -430,6 +450,26 @@ Total open: **364**
 | `specs/026-owner-requests-1028/tasks.md:197` | T080 | T080 [N8] "Export TikTok Shop template (.xlsx)" button in admin store products — owner-gated: the exporter must refuse a row when parcel weight/length/width/height is missing, and  |
 | `specs/026-owner-requests-1028/tasks.md:223` | T101 | T101 Apply `20261028100000` after review (lock-timeout method), regenerate `src/integrations/supabase/types.ts`. — open: migration not applied; owner-gated release action |
 | `specs/027-safe-release-convergence/tasks.md:251` | T04 | C-T04 [FR-025] Probe the target schema read-only, then apply any pending migration only after explicit owner approval; record the applied version and the rollback path. Blocked by  |
+| `specs/028-unified-commerce-sessions-release/tasks.md:350` | R028 | R028-13 [P1] Repair product-launch audience mapping and report only channels actually queued by a supported dispatcher. Owner: launch_audience_fix; source commit `f7d886115` plus a |
+| `specs/028-unified-commerce-sessions-release/tasks.md:352` | R028 | R028-15 [P2] Correct historical payment-mode labels, double-subtracted refund analytics and unsupported deterministic product-copy claims. Owner: pending. |
+| `specs/028-unified-commerce-sessions-release/tasks.md:353` | R028 | R028-16 [P1] Repair and review required p2 carry-over before integration, with compatibility, authorization and concurrency proof. Owner: pending. |
+| `specs/028-unified-commerce-sessions-release/tasks.md:354` | R028 | R028-17 [P1] Complete and record seven-day candidate review, cross-spec task dispositions, migration reconciliation and remaining Phase C/D evidence. Owner: coordinator and indepen |
+| `specs/028-unified-commerce-sessions-release/tasks.md:365` | R028 | R028-28 [P1] Reconcile the live membership-tier getter's anonymous/arbitrary-user access with owner-only app access while preserving trusted internal membership synchronization and |
+| `specs/028-unified-commerce-sessions-release/tasks.md:366` | R028 | R028-29 [P2] Reconcile lineup realtime DELETE handling and privacy with the actual RLS/publication behavior; establish a safe fallback and deployed two-device evidence before relyi |
+| `specs/028-unified-commerce-sessions-release/tasks.md:380` | R028 | R028-43 [P1] Repair session join, leave, host lineup tick, position presentation and post-join sharing without weakening attendance, authorization, payment or waitlist authority. O |
+| `specs/028-unified-commerce-sessions-release/tasks.md:381` | R028 | R028-44 [P1] Reconcile permitted session, lineup and host/payment console updates across UI and MCP, including disconnect and DELETE recovery, without exposing private payment data |
+| `specs/028-unified-commerce-sessions-release/tasks.md:383` | R028 | R028-46 [P1] Remove unsupported session motivation claims and repair session back navigation using safe in-app destinations; serialize shared route changes after R028-43. Owner: co |
+| `specs/028-unified-commerce-sessions-release/tasks.md:393` | R028 | R028-51 [P1] Release 2 — reproduce the supplied DuitNow image decoding failure; validate payload integrity, country/currency and supported merchant structures, reject ambiguous mul |
+| `specs/028-unified-commerce-sessions-release/tasks.md:395` | R028 | R028-53 [P1] Release 2 — audit Store Brain and the existing abandonment scheduler for consent, purchase suppression, quiet hours, retries, idempotency, delivery and attribution. Ke |
+| `specs/028-unified-commerce-sessions-release/tasks.md:396` | R028 | R028-54 [P2] Release 2 — inventory and preserve QA personas for required roles/tiers including Plus and a truly unauthenticated guest. Owner: coordinator; source SHA: not applicabl |
+| `specs/028-unified-commerce-sessions-release/tasks.md:397` | R028 | R028-55 [P1] Release 1 — keep lineup and order-inquiry text, private links and phone numbers out of blocked WhatsApp-launch analytics while retaining the retry and clipboard behavi |
+| `specs/028-unified-commerce-sessions-release/tasks.md:398` | R028 | R028-56 [P1] Release 1 — reconcile host and payment consoles when RLS-filtered DELETE events are missed, without background full-session reads or false view counts for unidentified |
+| `specs/028-unified-commerce-sessions-release/tasks.md:399` | R028 | R028-57 [P2] Release 1 — distinguish unavailable mosque-directory lookups from a genuine empty result, use a short failure cache and provide truthful retry; preserve old ambiguous  |
+| `specs/028-unified-commerce-sessions-release/tasks.md:400` | R028 | R028-58 [P1] Release 1 — do not claim a WhatsApp caption or order inquiry was copied until the clipboard operation succeeds; preserve a usable retry and recoverable text on denial. |
+| `specs/028-unified-commerce-sessions-release/tasks.md:401` | R028 | R028-59 [P1] Release 1 — invalidate or key the server prayer cache by the current authorized session's kickoff and venue inputs so edits do not return the prior venue/time for 15 m |
+| `specs/028-unified-commerce-sessions-release/tasks.md:403` | R028 | R028-60 [P1] Preserve the private link-invite flow when an authenticated existence probe is RLS-hidden before token redemption. Owner: coordinator. LOCAL_TESTED: invite decision an |
+| `specs/030-session-compass-venue-release/tasks.md:27` | T031 | T031 [P] [US3] [COMPASS] Add a 24/7 automatic Qibla bearing from geolocation (venue fallback), nearest-mosque ranking and mosque markers on the Leaflet layer in `PremiumSessionMap. |
+| `specs/030-session-compass-venue-release/tasks.md:37` | T040 | T040 [P] [US4] [CREATE-MAP] Add draggable Leaflet pin, venue search, "Use my location", `flyTo` easing, 375px bottom sheet, skeleton pin and lazy mount to the Basics venue field. * |
 | `specs/club-page-rebuild/tasks.md:161` | T058 | T058 **OWNER ACTION** — republish so any of this reaches customers; do not publish (Principle VI) |
 | `specs/supabase-env-hotfix/tasks.md:22` | — | Owner Publish — makes fix live on `ilwirsports.app` (GIT ≠ LIVE) |
 | `specs/tier-ranker/tasks.md:15` | G-01 | live render: Pro/Elite host outranks equal free host — open: not built; Phase 1 helper `src/lib/tier-ranker.ts` was added at `cd3befaed` then removed at `75bc3d9ce`, Phase 2 migrat |
