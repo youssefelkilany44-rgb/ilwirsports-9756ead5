@@ -9567,7 +9567,7 @@
       {
         "name": "host_set_lineup",
         "title": "Host: set the lineup (teams, formation, team names, bench size)",
-        "description": "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation (for example 4-3-3 or futsal 1-2-1, from host_session_options), team names, on/off (enabled; omit to keep) and bench size per team (bench_per_team, 0-99; omit for the capacity-derived default). First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed, or if the bench would be smaller than the players already on it. Audited.",
+        "description": "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation (for example 4-3-3 or futsal 1-2-1, from host_session_options), team names, on/off (enabled; omit to keep) and bench size per team (bench_per_team, 0-99; omit for the capacity-derived default). Active lineup capacity is derived from starters and bench and cannot exceed 200. First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it atomically. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed, or if the bench would be smaller than the players already on it. Audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
