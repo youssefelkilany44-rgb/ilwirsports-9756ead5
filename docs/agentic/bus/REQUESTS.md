@@ -18,3 +18,32 @@ Format: `[open|done] <from lane> -> <to lane>: <file>: <change>`
 - [open?] sec -> **REQUEST to lane MCP** — none.
 - [open?] se -> **REQUEST to lane SEC** — none pending.
 - [open?] se -> **REQUEST to lane DX** — the "Account changed while loading sessions" error is worth a DiagnosticsCard
+
+## SESSION_UPGRADE — owner questions answered from connectors + docs (2026-11-06)
+
+1. **Quotes/duas** — no list supplied. Safe path with no invention: 15–30 Qur'an verses
+   only, cited `surah:ayah`, from the Pickthall translation (public domain; alquran.cloud
+   edition `en.pickthall`). Each entry carries `needs_owner_review: true`. Until Yusuf
+   approves, the UI shows only "Pray on time. Play with ikhlas." with no source claim.
+   No hadith until approved. **Owner decision still needed:** approve or replace the list.
+2. **Mapbox token** — `list_connectors` shows the Mapbox connector enabled in the
+   workspace catalog, but `list_custom_connectors` lists only the app's own MCP as
+   connected. A `pk.` token is therefore NOT proven. Code already falls back to CARTO
+   (`tile-provider.ts:52-54`). Runtime provider class decides; CARTO + "Basic map" is the
+   honest outcome, not a blocker. **Owner decision:** connect Mapbox if premium tiles are wanted.
+3. **Mosque keyed backup** — Mapbox Search Box `/category` is free up to 25,000
+   requests/month (2,500 sessions) and needs a token. Viable opt-in fallback, NOT built
+   without approval (Law 4). **Owner decision:** approve or stay on Overpass.
+4. **Server cache table / migration** — NOT needed. `nearest_mosque_cache` already covers
+   mosque hits; weather/air/prayer use in-memory TTL + React Query stale-if-error. No new
+   table. Stop and ask only if cross-worker persistence becomes necessary.
+5. **Hijri date** — no dependency: `Intl.DateTimeFormat("en-MY-u-ca-islamic-umalqura")`.
+   Plan: small text inside the strip's Details fold, not the main row.
+
+Sources checked 2026-11-06:
+- https://open-meteo.com/en/docs/air-quality-api — `us_aqi` and `european_aqi` both exist;
+  US breakpoints 0–50 good / 50–100 moderate / 100–150 USG / 150–200 unhealthy / 200–300
+  very unhealthy / 300–500 hazardous.
+- Mapbox Search Box pricing — 25,000 free `/category` requests per month.
+- Overpass mirror measurement — a sequential list is a latency trap (one mirror took 35.5 s
+  to return 500); racing the top two cut cold requests from 33.6 s to 2.2–4.6 s.

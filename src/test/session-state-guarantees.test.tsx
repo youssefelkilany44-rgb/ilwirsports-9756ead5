@@ -156,8 +156,13 @@ describe("T081 — prayer data is approximate, sourced, and timestamped (FR-079h
     expect(src).toContain("Verify with a local timetable");
   });
 
-  it("the qibla compass carries the Approximate badge", () => {
-    const src = readSrc("src/components/sessions/PremiumSessionMap.tsx");
-    expect(src).toContain("Approximate direction");
+  it("the qibla compass carries ONE Approximate badge, owned by the luxury dial", () => {
+    const dial = readSrc("src/components/sessions/LuxuryQiblaCompass.tsx");
+    const card = readSrc("src/components/sessions/PremiumSessionMap.tsx");
+    expect(dial).toContain("Approximate direction");
+    // 030 T020 follow-up: the card must not render a second badge or a second
+    // "Enable compass" button; the dial owns both.
+    expect(card).not.toContain("aria-label=\"Approximate direction\"");
+    expect(card).not.toContain("Enable compass");
   });
 });

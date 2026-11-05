@@ -71,7 +71,7 @@ describe("session map compass permission and cleanup", () => {
         ([name]) => name === "deviceorientation" || name === "deviceorientationabsolute",
       ).length;
     expect(count()).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: /enable device compass/i }));
+    fireEvent.click(screen.getByTestId("lqc-cta"));
     expect(count()).toBeGreaterThan(0);
     view.unmount();
     expect(remove.mock.calls.some(([name]) => name === "deviceorientation")).toBe(true);
@@ -92,7 +92,7 @@ describe("session map compass permission and cleanup", () => {
     const view = mount();
     const add = vi.spyOn(window, "addEventListener");
     expect(requestPermission).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /enable device compass/i }));
+    fireEvent.click(screen.getByTestId("lqc-cta"));
     view.unmount();
     await act(async () => {
       finish("granted");
@@ -111,7 +111,7 @@ describe("session map compass permission and cleanup", () => {
       value: class {},
     });
     mount();
-    fireEvent.click(screen.getByRole("button", { name: /enable device compass/i }));
+    fireEvent.click(screen.getByTestId("lqc-cta"));
     const relative = new Event("deviceorientation");
     Object.defineProperties(relative, { alpha: { value: 90 }, absolute: { value: false } });
     act(() => window.dispatchEvent(relative));
