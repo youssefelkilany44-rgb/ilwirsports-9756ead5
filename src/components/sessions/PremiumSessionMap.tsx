@@ -5,6 +5,8 @@ import { attachResizeListeners, createInvalidator, installModalLock } from "@/li
 import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
+import { isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
+import { LuxuryQiblaCompass } from "@/components/sessions/LuxuryQiblaCompass";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import type { PrayerMethod } from "@/lib/prayer-reference";
 import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
@@ -55,6 +57,47 @@ function qiblaBearing(from: { lat: number; lng: number }) {
   const y = Math.sin(Δλ) * Math.cos(φ2);
   const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+export type MosqueLike = { lat: number; lng: number };
+
+/**
+ * Rank mosques by straight-line (haversine) distance from the SESSION's
+ * coordinates. The nearest is index 0, and every returned entry is also a
+ * marker the Leaflet layer renders. Pure: no Leaflet, no network — so the
+ * "nearest mosque" selection can be unit-tested without mounting a map and is
+ * always anchored to the session, never to an arbitrary / fabricated origin.
+ */
+export function rankNearestMosque<T extends MosqueLike>(
+  mosques: T[],
+  sessionLat: number,
+  sessionLng: number,
+): Array<T & { distanceKm: number }> {
+  if (!Number.isFinite(sessionLat) || !Number.isFinite(sessionLng) || !Array.isArray(mosques)) {
+    return [];
+  }
+  return mosques
+    .map((m) => ({
+      ...m,
+      distanceKm:
+        Number.isFinite(m.lat) && Number.isFinite(m.lng)
+          ? haversineKm({ lat: sessionLat, lng: sessionLng }, { lat: m.lat, lng: m.lng })
+          : Number.POSITIVE_INFINITY,
+    }))
+    .filter((m) => Number.isFinite(m.distanceKm))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+/**
+ * A missing provider / "unavailable" result is NOT the same as a legitimate
+ * empty result. The UI shows an error + Retry for the former and "no markers
+ * yet" for the latter — never collapses the two into one empty state.
+ */
+export function isUnavailableResult(res: unknown): boolean {
+  if (res == null || typeof res !== "object") return true;
+  const r = res as { mosques?: unknown; reason?: unknown };
+  if (!Array.isArray(r.mosques)) return true;
+  return r.reason === "unavailable";
 }
 
 // ── Weather code mapping (Open-Meteo WMO codes) ────────────────────────
@@ -486,10 +529,11 @@ export function PremiumSessionMap(props: Props) {
       : "idle",
   );
 
-  // Explicit, opt-in GPS source for Qibla. We never auto-use the ambient
-  // geolocation from mount effect for Qibla — user must tap the button, so
-  // the source label ("From your current location" vs "From session venue")
-  // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
+  // Qibla GPS source. A 24/7 automatic bearing is attempted from the user's
+  // coordinates on mount (see the auto effect below); the explicit
+  // "Use my location" button remains a conscious manual re-request. The source
+  // label ("From your current location" vs "From session venue") always reflects
+  // whichever origin actually drives the bearing — never a fabricated one.
   const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
   const [qiblaGpsAccuracy, setQiblaGpsAccuracy] = useState<number | null>(null);
   const [qiblaConfirmOpen, setQiblaConfirmOpen] = useState(false);
@@ -562,9 +606,43 @@ export function PremiumSessionMap(props: Props) {
     };
   }, [lat, lng]);
 
-  // Geolocation is intentionally NOT auto-requested. It only runs when the
-  // user taps the explicit "Use my location" button in the Qibla card, so
-  // the browser prompt is always a conscious choice — never silent.
+  // T031 — 24/7 automatic Qibla bearing from the user's coordinates. One
+  // low-power fix on mount / whenever the venue changes; compute the bearing
+  // with the shared great-circle helper and populate the existing GPS origin +
+  // accuracy state automatically. On denial or no support we silently keep the
+  // SESSION VENUE origin — never fabricate a fix, never log raw coordinates.
+  // The explicit "Use my location" button stays a manual re-request.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    let cancelled = false;
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (cancelled) return;
+          const la = pos?.coords?.latitude;
+          const ln = pos?.coords?.longitude;
+          if (typeof la !== "number" || typeof ln !== "number" || !isValidCoord(la, ln)) return;
+          const bearing = qiblaBearingDeg(la, ln);
+          if (!Number.isFinite(bearing)) return;
+          setQiblaGpsPos({ lat: la, lng: ln });
+          setQiblaGpsAccuracy(
+            typeof pos?.coords?.accuracy === "number" ? pos.coords.accuracy : null,
+          );
+          setQiblaGpsStatus("granted");
+        },
+        () => {
+          // Denied / unavailable → silent venue fallback, manual retry still there.
+          if (!cancelled) setQiblaGpsStatus("denied");
+        },
+        { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 8000 },
+      );
+    } catch {
+      // Engine exposes geolocation but refuses access → venue fallback.
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [lat, lng]);
 
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
@@ -718,7 +796,7 @@ export function PremiumSessionMap(props: Props) {
           data: { lat, lng, radius_m: 3000, limit: 12 },
         });
         if (cancelled) return;
-        if (!res || !Array.isArray(res.mosques) || res.reason === "unavailable") {
+        if (isUnavailableResult(res)) {
           throw new Error("Mosque directory unavailable");
         }
         const mapped = (res?.mosques ?? []).map((m) => ({
@@ -729,11 +807,14 @@ export function PremiumSessionMap(props: Props) {
           osm_url: m.osm_url,
           address: m.address,
         }));
-        setMosques(mapped);
-        setMosque(mapped[0] ?? null);
+        // Anchor the nearest-mosque selection to the SESSION coordinates, not
+        // merely to the provider's ordering. Pure + testable via the helper.
+        const ranked = rankNearestMosque(mapped, lat, lng);
+        setMosques(ranked);
+        setMosque(ranked[0] ?? null);
         setMosquesStatus(
-          mapped.length
-            ? `${mapped.length} nearby mosque${mapped.length === 1 ? "" : "s"} loaded.`
+          ranked.length
+            ? `${ranked.length} nearby mosque${ranked.length === 1 ? "" : "s"} loaded.`
             : "No mosque markers available yet.",
         );
       } catch {
@@ -948,6 +1029,16 @@ export function PremiumSessionMap(props: Props) {
   // give walkers a usable cardinal direction instead of a raw bearing.
   const cardinal = useMemo(() => cardinalFromBearing(qibla), [qibla]);
   const guidance = heading != null ? qiblaGuidance(arrowDeg) : `Face ${cardinal}`;
+  // Drive the luxury dial: "live" only once an absolute device heading exists;
+  // otherwise the 24/7 automatic bearing, with honest denied/unsupported modes.
+  const compassMode: "auto" | "live" | "denied" | "unsupported" =
+    heading != null
+      ? "live"
+      : compassStatus === "denied"
+        ? "denied"
+        : compassStatus === "unsupported"
+          ? "unsupported"
+          : "auto";
 
   const outdoor = isOutdoorContext(sport, venueName, venueAddress);
 
@@ -1627,56 +1718,20 @@ export function PremiumSessionMap(props: Props) {
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <div className="psm-compass-ring shrink-0">
-              <div
-                className="psm-compass-face relative grid h-20 w-20 place-items-center"
-                role="img"
-                aria-label={
-                  orientReady
-                    ? `Live Qibla bearing ${qiblaRound} degrees, phone heading ${Math.round(heading ?? 0)} degrees`
-                    : `Qibla ${qiblaRound} degrees from true north, ${cardinal}. Approximate — compass not enabled.`
-                }
-              >
-                {/* Cardinal markers */}
-                <span className="absolute top-1 text-[8px] font-bold text-mist">N</span>
-                <span className="absolute bottom-1 text-[8px] font-bold text-mist">S</span>
-                <span className="absolute left-1 text-[8px] font-bold text-mist">W</span>
-                <span className="absolute right-1 text-[8px] font-bold text-mist">E</span>
-
-                {/* Kaabah glyph at top (Qibla target) */}
-                <div
-                  className="psm-arrow absolute inset-0 transition-transform duration-500 ease-out"
-                  style={{ transform: `rotate(${arrowDeg}deg)` }}
-                  aria-hidden
-                >
-                  <div className="absolute left-1/2 top-1 -translate-x-1/2">
-                    <div className="psm-kaaba-glow psm-kaaba-breathe grid h-4 w-4 place-items-center rounded-sm bg-gradient-to-b from-amber-200 to-amber-500 text-[9px] font-black text-black">
-                      ﷽
-                    </div>
-                  </div>
-                  {/* Arrow shaft from center → Kaabah */}
-                  <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full">
-                    <defs>
-                      <linearGradient id="qiblaArrow" x1="0" y1="1" x2="0" y2="0">
-                        <stop offset="0%" stopColor="rgba(52,211,153,0.0)" />
-                        <stop offset="60%" stopColor="rgba(52,211,153,0.9)" />
-                        <stop offset="100%" stopColor="rgba(245,200,99,1)" />
-                      </linearGradient>
-                    </defs>
-                    <line
-                      x1="40"
-                      y1="42"
-                      x2="40"
-                      y2="12"
-                      stroke="url(#qiblaArrow)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="40" cy="42" r="2.5" fill="rgba(52,211,153,0.9)" />
-                  </svg>
-                </div>
-              </div>
-            </div>
+            <LuxuryQiblaCompass
+              bearingDeg={qiblaRound}
+              cardinal={cardinal}
+              headingDeg={heading}
+              mode={compassMode}
+              approximate={
+                !orientReady || (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 20))
+              }
+              origin={qiblaFromGps ? "gps" : "venue"}
+              accuracyM={qiblaGpsAccuracy}
+              onEnableLive={enableCompass}
+              onUseMyLocation={() => setQiblaConfirmOpen(true)}
+              compassEnabled={orientReady}
+            />
 
             <div className="min-w-0 flex-1">
               <div className="text-[12px] font-semibold text-pearl" aria-live="polite">

@@ -1,0 +1,242 @@
+/* LuxuryQiblaCompass — 3D Qibla dial. 375px-first, prayer gold + emerald.
+   tokens fall back to literal values so the dial still reads correctly when
+   rendered outside the global theme. */
+.lqc-root {
+  --lqc-emerald: var(--emerald-core, #0fae72);
+  --lqc-emerald-glow: var(--emerald-glow, #36d399);
+  --lqc-gold: var(--gold, #d4a857);
+  --lqc-gold-soft: var(--gold-soft, #e8c987);
+  --lqc-pearl: var(--pearl, #f5f5f2);
+  --lqc-mist: var(--mist, #a3a3a3);
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  color: var(--lqc-pearl);
+  font-family: inherit;
+}
+
+/* perspective gives the dial real 3D depth. */
+.lqc-stage {
+  perspective: 640px;
+  perspective-origin: 50% 40%;
+  width: 96px;
+  height: 96px;
+}
+
+/* rotateX/rotateY tilt + layered shadows + conic-gradient ring below. */
+.lqc-dial {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  transform: rotateX(16deg) rotateY(-9deg);
+  transform-style: preserve-3d;
+  background: radial-gradient(circle at 50% 28%, rgba(16, 185, 129, 0.18), rgba(0, 0, 0, 0.78) 72%);
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.35),
+    inset 0 2px 6px rgba(255, 255, 255, 0.08),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.7),
+    0 10px 22px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(15, 174, 114, 0.22);
+}
+
+.lqc-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  padding: 3px;
+  background: conic-gradient(
+    from 0deg,
+    var(--lqc-emerald-glow),
+    var(--lqc-gold) 25%,
+    var(--lqc-emerald) 50%,
+    var(--lqc-gold-soft) 75%,
+    var(--lqc-emerald-glow)
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  opacity: 0.85;
+  animation: lqc-ring-shimmer 14s linear infinite;
+}
+
+.lqc-cardinal {
+  position: absolute;
+  color: var(--lqc-mist);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.lqc-cardinal--n { top: 5px; left: 50%; transform: translateX(-50%); color: var(--lqc-gold-soft); }
+.lqc-cardinal--s { bottom: 5px; left: 50%; transform: translateX(-50%); }
+.lqc-cardinal--e { right: 6px; top: 50%; transform: translateY(-50%); }
+.lqc-cardinal--w { left: 6px; top: 50%; transform: translateY(-50%); }
+
+/* Kaaba arrow — rotation follows the bearing / heading. framer-motion sets an
+   inline transform with a spring; this var is the no-JS / reduced-motion value. */
+.lqc-needle {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  transform: rotate(var(--lqc-arrow, 0deg));
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.lqc-kaaba {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%) translateZ(14px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--lqc-gold-soft), var(--lqc-gold));
+  color: #0b0b0b;
+  font-size: 10px;
+  font-weight: 900;
+  box-shadow: 0 0 14px 3px rgba(212, 175, 55, 0.55), 0 0 0 1px rgba(212, 175, 55, 0.7);
+  animation: lqc-kaaba-breathe 3.6s ease-in-out infinite;
+}
+.lqc-needle-shaft {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--lqc-gold), rgba(54, 211, 153, 0.1));
+}
+.lqc-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%) translateZ(16px);
+  border-radius: 9999px;
+  background: var(--lqc-emerald-glow);
+  box-shadow: 0 0 8px 2px rgba(54, 211, 153, 0.7);
+}
+
+.lqc-meta { min-width: 0; }
+.lqc-approx {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 7px;
+  border: 1px solid rgba(245, 200, 99, 0.45);
+  border-radius: 9999px;
+  background: rgba(245, 200, 99, 0.12);
+  color: var(--lqc-gold-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lqc-guidance {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--lqc-pearl);
+}
+.lqc-north-note {
+  margin: 3px 0 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--lqc-mist);
+}
+
+.lqc-cta {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 16px;
+  border: 1px solid rgba(54, 211, 153, 0.45);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(15, 174, 114, 0.22), rgba(15, 174, 114, 0.08));
+  color: var(--lqc-emerald-glow);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.lqc-cta[aria-pressed="true"] {
+  border-color: rgba(212, 175, 55, 0.6);
+  color: var(--lqc-gold-soft);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.25);
+}
+.lqc-cta:active { transform: scale(0.98); }
+
+.lqc-lock-pulse {
+  display: block;
+  width: 0;
+  height: 0;
+  border-radius: 9999px;
+  opacity: 0;
+}
+.lqc-lock-pulse[data-haptic-fallback="true"] {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  background: var(--lqc-gold);
+  box-shadow: 0 0 12px 4px rgba(212, 175, 55, 0.6);
+  animation: lqc-lock-pulse 900ms ease-out 2;
+}
+
+.lqc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes lqc-ring-shimmer { to { transform: rotate(360deg); } }
+@keyframes lqc-kaaba-breathe {
+  0%, 100% { opacity: 0.9; filter: brightness(1); }
+  50% { opacity: 1; filter: brightness(1.25); }
+}
+@keyframes lqc-lock-pulse {
+  0% { opacity: 0.9; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+/* 375px-first: shrink the dial, keep the guidance column readable. */
+@media (max-width: 380px) {
+  .lqc-root { grid-template-columns: 84px minmax(0, 1fr); }
+  .lqc-stage, .lqc-dial { width: 84px; height: 84px; }
+}
+
+/* All decorative motion is dropped for reduced-motion users. The static 3D
+   tilt, conic gradient and layered shadows remain — structure, not motion. */
+@media (prefers-reduced-motion: reduce) {
+  .lqc-ring,
+  .lqc-kaaba,
+  .lqc-lock-pulse,
+  .lqc-cta {
+    animation: none !important;
+    transition: none !important;
+  }
+  .lqc-lock-pulse[data-haptic-fallback="true"] { opacity: 0.8; transform: none; }
+}
+
+/* The JS-side reduced-motion signal also disables decorative motion. */
+.lqc--reduced .lqc-ring,
+.lqc--reduced .lqc-kaaba,
+.lqc--reduced .lqc-lock-pulse,
+.lqc--reduced .lqc-cta {
+  animation: none;
+  transition: none;
+}
