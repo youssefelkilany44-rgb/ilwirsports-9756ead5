@@ -10,3 +10,4 @@
 - 2026-11-05 23:37 MYT · hy-20261105-2130-030 · B/VENUE-MAP · T020 one surface + one retry; T021/T022 verified already implemented (unavailable vs no_results, fingerprint incl. kickoff/venue/coords, visibility recheck). 39/39 focused; negative control fails on the old route.
 - 2026-11-05 23:39 MYT · hy-20261105-2130-030 · B/DONE · T061 self-audit green; 40/40 030 tests; STATE phase=C.
 - 2026-11-05 23:42 MYT · hy-20261105-2130-030 · B/CREATE-MAP · T040 geolocation + deferred preview; 56/56 venue/wizard tests.
+- 2026-11-05 23:50 MYT · hy-20261105-2130-030 · C/CONVERGE · speckit-converge found FR-030-005 draggable-pin gap; fixed with negative control; stale doc test names cleaned; all 7 FRs assessed; T070 ticked.\n

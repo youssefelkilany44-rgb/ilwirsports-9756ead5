@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { validateSessionVenueDetailed } from "@/components/sessions/SessionVenueField";
 
 const FIELD = "src/components/sessions/SessionVenueField.tsx";
+const CARD = "src/components/sessions/VenueLiveMapCard.tsx";
 const WIZARD = "src/routes/sessions.new.tsx";
 
 describe("030 T040 — creation venue map", () => {
@@ -38,6 +39,22 @@ describe("030 T040 — creation venue map", () => {
     expect(start).toBeGreaterThan(-1);
     expect(map).toBeGreaterThan(start);
     expect(close).toBeGreaterThan(map);
+  });
+
+  it("lets the host drag the pin and holds a skeleton pin while Leaflet loads", () => {
+    const card = readFileSync(CARD, "utf8");
+    const field = readFileSync(FIELD, "utf8");
+    // Real Leaflet dragging, not a "drop at map centre" substitute.
+    expect(card).toContain("draggable");
+    expect(card).toContain('on("dragend"');
+    expect(card).toContain("onPinMoveRef.current?.(next.lat, next.lng)");
+    expect(card).toContain("data-draggable-pin");
+    expect(card).toContain('data-testid="venue-pin-skeleton"');
+    // The field owns the value: a drag writes through the controlled onChange,
+    // clears the stale searched venue id, and tells the host what happened.
+    expect(field).toContain("onPinMove={(la, ln) =>");
+    expect(field).toContain("venue_id: null");
+    expect(field).toContain("Drag the pin on the map");
   });
 
   it("keeps the Basics step gated on real coordinates", () => {

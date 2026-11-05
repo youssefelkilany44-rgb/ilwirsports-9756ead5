@@ -4,16 +4,16 @@
 
 **Unchecked does not mean not done.** Lane R0 verifies each row before anyone builds it: `git log --all --oneline --grep <ID>`, grep the code, run the named test. Done → tick the box in the spec file with `— done <sha>`; not done → append `— open: <reason>` and build it in its lane. Then re-run `node scripts/build-task-ledger.mjs`. The claimable priority queue is `TASK_LEDGER.md`.
 
-Total open: **395**
+Total open: **392**
 
 | Lane | Open |
 |---|---|
-| P0-sessions | 35 |
+| P0-sessions | 33 |
 | P1-store | 89 |
 | P2-leagues | 15 |
 | P3-surfaces | 43 |
 | P4-other | 113 |
-| OWNER | 100 |
+| OWNER | 99 |
 
 | Spec | Open |
 |---|---|
@@ -38,12 +38,12 @@ Total open: **395**
 | 027-safe-release-convergence | 7 |
 | 028-unified-commerce-sessions-release | 25 |
 | 029-auth-session-reliability | 1 |
-| 030-session-compass-venue-release | 5 |
+| 030-session-compass-venue-release | 2 |
 | club-page-rebuild | 1 |
 | supabase-env-hotfix | 2 |
 | tier-ranker | 10 |
 
-## P0-sessions (35)
+## P0-sessions (33)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -78,8 +78,6 @@ Total open: **395**
 | `specs/028-unified-commerce-sessions-release/tasks.md:392` | R028 | R028-50 [P1] Release 2 — trace payment credential save through secure storage, runtime resolution and health; verify sandbox/live separation, Flex effective rails and per-product p |
 | `specs/028-unified-commerce-sessions-release/tasks.md:394` | R028 | R028-52 [P2] Release 2 — prevent public display of internal article markers while retaining update idempotency; verify real sport/country/author relationships, links, approved imag |
 | `specs/029-auth-session-reliability/tasks.md:22` | T014 | T014 [US1] [RELEASE] Record real email confirmation and available Google/Apple provider results on approved QA identities in `specs/028-unified-commerce-sessions-release/evidence/p |
-| `specs/030-session-compass-venue-release/tasks.md:46` | T061 | T061 [DOCS] Lane self-audit: no TODOs, no stale callers, no duplicate systems, every box honest, `analyze.md` 0 CRITICAL/HIGH. **Surface:** all lane files. **Test:** `git diff --ch |
-| `specs/030-session-compass-venue-release/tasks.md:50` | T070 | T070 [COORD] Merge lanes in order with the shared-route token; `/speckit-converge`; line-by-line `origin..HEAD` review; full gate ONCE; `PRE-PUSH GUARD: OK`. **Test:** `tsc --noEmi |
 | `specs/030-session-compass-venue-release/tasks.md:51` | T071 | T071 [COORD] Push fast-forward, verify GitHub main SHA = Lovable `latest_commit_sha`, Publish (pre-authorised), record `deployment_id`, snapshot bus. **Test:** `git ls-remote`, `mc |
 | `specs/030-session-compass-venue-release/tasks.md:55` | T080 | T080 [COORD] Live 375px QA on the published SHA: home feed, position removal, unified venue surface, compass auto/live/reduced-motion, mosque markers, creation map drag/search/geo, |
 
@@ -363,7 +361,7 @@ Total open: **395**
 | `specs/tier-ranker/tasks.md:14` | — | `sessions.functions.ts` Sessions-tab list |
 | `specs/tier-ranker/tasks.md:18` | — | "Featured" chip on boosted cards (brand-guardian checked) |
 
-## OWNER (100)
+## OWNER (99)
 
 | Source | ID | Task (truncated) |
 |---|---|---|
@@ -463,7 +461,6 @@ Total open: **395**
 | `specs/028-unified-commerce-sessions-release/tasks.md:400` | R028 | R028-58 [P1] Release 1 — do not claim a WhatsApp caption or order inquiry was copied until the clipboard operation succeeds; preserve a usable retry and recoverable text on denial. |
 | `specs/028-unified-commerce-sessions-release/tasks.md:401` | R028 | R028-59 [P1] Release 1 — invalidate or key the server prayer cache by the current authorized session's kickoff and venue inputs so edits do not return the prior venue/time for 15 m |
 | `specs/028-unified-commerce-sessions-release/tasks.md:403` | R028 | R028-60 [P1] Preserve the private link-invite flow when an authenticated existence probe is RLS-hidden before token redemption. Owner: coordinator. LOCAL_TESTED: invite decision an |
-| `specs/030-session-compass-venue-release/tasks.md:37` | T040 | T040 [P] [US4] [CREATE-MAP] Add draggable Leaflet pin, venue search, "Use my location", `flyTo` easing, 375px bottom sheet, skeleton pin and lazy mount to the Basics venue field. * |
 | `specs/club-page-rebuild/tasks.md:161` | T058 | T058 **OWNER ACTION** — republish so any of this reaches customers; do not publish (Principle VI) |
 | `specs/supabase-env-hotfix/tasks.md:22` | — | Owner Publish — makes fix live on `ilwirsports.app` (GIT ≠ LIVE) |
 | `specs/tier-ranker/tasks.md:15` | G-01 | live render: Pro/Elite host outranks equal free host — open: not built; Phase 1 helper `src/lib/tier-ranker.ts` was added at `cd3befaed` then removed at `75bc3d9ce`, Phase 2 migrat |

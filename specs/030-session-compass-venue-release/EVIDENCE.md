@@ -47,3 +47,37 @@ Proof classes: **LOCAL_TESTED** (focused unit/source test) ·
 - Deployed Overpass/mosque provider behaviour — Phase D BLOCKED.
 - Live payments / card entry — never performed by agents.
 - 14 of the 26 matrix cases remain BLOCKED on owner-gated capabilities.
+
+## Converge review — T070 (2026-11-05 23:50 MYT)
+
+`speckit-converge` was run with `.specify/feature.json` pointing at
+`specs/030-session-compass-venue-release`. `spec.md`, `plan.md`, `tasks.md` and
+the constitution were read as the sole source of intent. No `before_converge`
+hook is registered (`.specify/extensions.yml` is absent).
+
+**One real gap was found and fixed, not papered over:** FR-030-005 / T040
+promised a draggable Leaflet pin and a skeleton pin, but the venue flow only had
+"drop at map centre" and T040 had been ticked early. `VenueLiveMapCard.tsx` now
+creates a `draggable` marker with a `dragend` → `onPinMove(lat,lng)` hand-off,
+`data-draggable-pin` for a11y, and a `data-testid="venue-pin-skeleton"` while
+Leaflet boots. `SessionVenueField.tsx` writes the dropped coordinates through
+the existing controlled `onChange`, clears the stale `venue_id`, and shows an
+honest drag hint. Negative control: the new assertion fails against the previous
+two files (1 failed / 4 passed) and passes after (5/5).
+
+FR-by-FR assessment after the fix:
+
+| FR | Verdict | Proof |
+|---|---|---|
+| FR-030-001 | met | all 10 actor-scoped queryFns have shape-correct defined fallbacks |
+| FR-030-002 | met | 0 `PositionPicker` mounts in the detail route; position writes intact |
+| FR-030-003 | met | 1 `<VenuePrayerSurface>` mount, one Retry; R028-57/59 verified in server helpers |
+| FR-030-004 | met | automatic GPS bearing + venue fallback, one-tap live dial retained |
+| FR-030-005 | met | draggable pin, venue search, geolocation, `flyTo`, 375px sheet, skeleton, lazy mount, tile fallback |
+| FR-030-006 | met | 8/8 detail queries have staleTime+gcTime; `createRealtimeInvalidator` already coalesces 100ms/500ms |
+| FR-030-007 | partial by design | Phase 0/A/B/C complete; Phase D (T080) remains |
+
+Stale `030-r028-57-*` / `030-r028-59-*` test names were removed from spec,
+analyze, journeys, PIP and plan; the real `030-venue-unified.test.tsx` is named
+everywhere. `tasks.md` was left otherwise unchanged (no empty Convergence
+section), per the converge contract.

@@ -10,10 +10,10 @@
 |---|---|---|---|---|---|
 | FR-030-001 | P0 | US1 | T001 | `030-feed-never-undefined.test.ts` | DONE (Release A) |
 | FR-030-002 | P0 | US2 | T010 | `030-position-removed.test.tsx` | DONE (Release A) |
-| FR-030-003 | P1 | US2 | T020, T021, T022 | `030-venue-unified`, `030-r028-57-*`, `030-r028-59-*` | OPEN |
-| FR-030-004 | P1 | US3 | T030, T031 | `030-compass-luxury`, `030-nearest-mosque` | OPEN |
-| FR-030-005 | P2 | US4 | T040 | `030-create-map-pin` | OPEN |
-| FR-030-006 | P1 | US5 | T050 | `030-session-perf` | OPEN |
+| FR-030-003 | P1 | US2 | T020, T021, T022 | `030-venue-unified.test.tsx` | DONE |
+| FR-030-004 | P1 | US3 | T030, T031 | `030-compass-luxury`, `030-nearest-mosque` | DONE |
+| FR-030-005 | P2 | US4 | T040 | `030-create-map-pin` | DONE (incl. draggable pin) |
+| FR-030-006 | P1 | US5 | T050 | `030-session-perf` | DONE |
 | FR-030-007 | P0 | US6 | T000, T060, T061, T070, T071, T080 | `030-r0-audit` + bus ledger | PARTIAL |
 
 Every FR maps to ≥1 task; every task names exactly ONE focused test.

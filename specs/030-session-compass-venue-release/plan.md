@@ -46,7 +46,7 @@ applied migration. Never TRUNCATE cron refresh tables.
 | FEED | `codex/030-feed` | `src/lib/session-query-actor.ts`, `query-client.ts`, `discovery.functions.ts`, `src/routes/_tabs.index.tsx`, `_tabs.chats.tsx`, `sessions.map.tsx`, `src/test/030-feed-*` | submits hunks for shared routes via `REQUESTS.md` |
 | POSITION | `codex/030-position` | `src/test/030-position-removed.test.tsx` | source fix already in Release A |
 | COMPASS | `codex/030-compass` | `PremiumSessionMap.tsx`, `QiblaCompass.tsx`, `QiblaFullScreen.tsx`, `src/lib/qibla.ts`, NEW `LuxuryQiblaCompass.tsx` + `compass.css`, `src/test/030-compass-*`, `030-nearest-mosque.test.ts` | `sessions.$sessionId.tsx` token step 3 |
-| VENUE-MAP | `codex/030-venue` | NEW `VenuePrayerSurface.tsx`, prayer/mosque server libs, `src/test/030-venue-*`, `030-r028-57-*`, `030-r028-59-*` | `sessions.$sessionId.tsx` token step 2 |
+| VENUE-MAP | `codex/030-venue` | NEW `VenuePrayerSurface.tsx`, prayer/mosque server libs, `src/test/030-venue-unified.test.tsx` (R028-57/59 verified in server helpers) | `sessions.$sessionId.tsx` token step 2 |
 | CREATE-MAP | `codex/030-create-map` | `src/routes/sessions.new.tsx`, `SessionVenueField.tsx`, `VenueLiveMapCard.tsx`, `VenuePickerSheet.tsx`, `sessions.new.pin.tsx`, `src/lib/map/tile-provider.ts`, `src/test/030-create-map-*` | sole writer of `sessions.new.tsx` |
 | PERF | `codex/030-perf` | `src/routes/_tabs.sessions.tsx`, `src/lib/perf.ts`, `use-session-detail-realtime.ts`, `leaflet-resize.ts`, `src/test/030-perf-*` | `sessions.$sessionId.tsx` token step 4 |
 | DOCS/AUDIT | `codex/030-docs` | `specs/030-*/**`, `docs/agentic/bus/**`, `.specify/feature.json` | bus writer |

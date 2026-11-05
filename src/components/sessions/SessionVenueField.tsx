@@ -175,8 +175,25 @@ export function SessionVenueField({
             barakahMode={barakah}
             onMapStatusChange={setMapStatus}
             onOpenDropPin={requestDropPin}
+            onPinMove={(la, ln) => {
+              // Dragging the pin no longer matches a searched venue id. Keep
+              // the name the host typed, but make the coordinates authoritative.
+              onChange({
+                ...value,
+                lat: la,
+                lng: ln,
+                venue_id: null,
+                venue_address:
+                  value.venue_address || `${la.toFixed(5)}, ${ln.toFixed(5)}`,
+              });
+            }}
           />
         </DeferredMapMount>
+        {value.lat != null && value.lng != null && (
+          <p className="mt-2 text-[11px] text-mist/80">
+            Drag the pin on the map to fine-tune the exact meeting point.
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"

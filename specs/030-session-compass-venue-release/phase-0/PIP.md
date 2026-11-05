@@ -29,7 +29,7 @@ M0 is **DONE**. M1 is this document set. M2–M6 follow.
 | M4 FEED | `src/lib/session-query-actor.ts`, `query-client.ts`, `discovery.functions.ts`, `_tabs.index.tsx`, `_tabs.chats.tsx`, `sessions.map.tsx` | none | `030-feed-*` |
 | M4 POSITION | `src/test/030-position-removed.test.tsx` (source fix already in M0) | none | existing squad/position suites |
 | M4 COMPASS | `PremiumSessionMap.tsx`, `QiblaCompass.tsx`, `QiblaFullScreen.tsx`, `src/lib/qibla.ts`, NEW `LuxuryQiblaCompass.tsx` + `compass.css` | none | `030-compass-*`, `030-nearest-mosque.test.ts`, `028-session-map-compass.test.tsx`, `028-qibla-lifecycle.test.tsx` |
-| M4 VENUE-MAP | NEW `VenuePrayerSurface.tsx`, prayer/mosque server libs | none (in-memory/scoped caches) | `030-venue-unified.test.tsx`, `030-r028-57-*`, `030-r028-59-*`, `028-nearby-mosque-unavailable.test.ts`, `028-prayer-cache-privacy.test.tsx` |
+| M4 VENUE-MAP | NEW `VenuePrayerSurface.tsx`, prayer/mosque server libs | none (in-memory/scoped caches) | `030-venue-unified.test.tsx` (R028-57/59 contracts), `028-nearby-mosque-unavailable.test.ts`, `028-prayer-cache-privacy.test.tsx` |
 | M4 CREATE-MAP | `sessions.new.tsx`, `SessionVenueField.tsx`, `VenueLiveMapCard.tsx`, `VenuePickerSheet.tsx`, `sessions.new.pin.tsx`, `tile-provider.ts` | none | `030-create-map-*`, `028-session-venue-location-prompt.test.tsx`, `028-session-pin-back.test.tsx`, `venue-picker-*` |
 | M4 PERF | `_tabs.sessions.tsx`, `src/lib/perf.ts`, `use-session-detail-realtime.ts`, `leaflet-resize.ts` | none | `030-session-perf.test.tsx`, `022-se-sessions-filter-perf.test.tsx` (fix pre-existing `deriveMapMarkers` gap) |
 | M4 DOCS | `specs/030-.../**`, bus | none | self-audit task |

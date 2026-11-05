@@ -37,9 +37,9 @@ A host, player or permitted guest opens a session and sees ONE coherent card for
 weather, prayer windows, Qibla, nearest mosque and the map — not six cards with
 three Retry buttons.
 
-**Independent test**: `src/test/030-venue-unified.test.tsx`,
-`030-r028-57-unavailable.test.ts`, `030-r028-59-cache-key.test.ts`, plus the
-existing 028 prayer/mosque/privacy suites.
+**Independent test**: `src/test/030-venue-unified.test.tsx` (which also asserts the R028-57
+unavailable-vs-empty and R028-59 cache-key contracts already implemented in the
+server helpers), plus the existing 028 prayer/mosque/privacy suites.
 
 1. **Given** the mosque directory is unavailable, **when** the card renders,
    **then** it says unavailable with one Retry and never claims "no mosques
@@ -160,9 +160,9 @@ owner-gated 025/026 rows; deleting QA accounts.
 
 | FR | User story | Phase B task | Focused test |
 |---|---|---|---|
-| FR-030-001 | US1 | T001 (done in Release A), T002 | `030-feed-never-undefined.test.ts` |
+| FR-030-001 | US1 | T001 (done in Release A) | `030-feed-never-undefined.test.ts` |
 | FR-030-002 | US2 | T010 (done in Release A) | `030-position-removed.test.tsx` |
-| FR-030-003 | US2 | T020, T021, T022 | `030-venue-unified.test.tsx`, `030-r028-57-*`, `030-r028-59-*` |
+| FR-030-003 | US2 | T020, T021, T022 | `030-venue-unified.test.tsx` (R028-57/59 were verified as already implemented in the server helpers, not new test files) |
 | FR-030-004 | US3 | T030, T031 | `030-compass-luxury.test.tsx`, `030-nearest-mosque.test.ts` |
 | FR-030-005 | US4 | T040 | `030-create-map-pin.test.tsx` |
 | FR-030-006 | US5 | T050 | `030-session-perf.test.tsx` |

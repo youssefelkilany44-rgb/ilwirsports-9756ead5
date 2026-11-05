@@ -43,11 +43,11 @@ plus Purpose / Surface / Keep / Wrong / UI spec / Test / Skill / Done-when.
 ## Phase 6 — DOCS/AUDIT lane (`codex/030-docs`)
 
 - [x] T060 [P] [US6] [DOCS] Run the R0 verify-before-build audit: regenerate `TASK_LEDGER.generated.md`, tick only rows with a commit SHA + green focused test, write `R0_AUDIT.md` with per-spec reasons for rows left open. **Purpose:** 384 open rows, stale ledger (364), "nothing left". **Surface:** `docs/agentic/bus/TASK_LEDGER*`, `specs/030-.../R0_AUDIT.md`, `scripts/build-task-ledger.mjs` (run only). **Keep:** no tick without both proofs; Phase D / owner-gated rows stay open. **Wrong:** ticking on prose, HTTP 200 or DB row presence. **Test:** `src/test/030-r0-audit.test.ts` (contract scan: every ticked row has an evidence line). **Skill:** `spec-implement`. **Done-when:** ledger `--check` clean; `R0_AUDIT.md` committed. [FR-030-007]
-- [x] T061 [DOCS] Lane self-audit: no TODOs, no stale callers, no duplicate systems, every box honest, `analyze.md` 0 CRITICAL/HIGH. **Surface:** all lane files. **Test:** `git diff --check`, focused suites, `speckit-analyze`. **Skill:** `code-review`. **Done-when:** self-audit report appended to `EVIDENCE.md`. [FR-030-007]
+- [x] T061 [DOCS] Lane self-audit: no TODOs, no stale callers, no duplicate systems, every box honest, `analyze.md` 0 CRITICAL/HIGH. **Surface:** all lane files. **Test:** `src/test/030-self-audit.test.ts`, `git diff --check`, focused suites, `speckit-analyze`. **Skill:** `code-review`. **Done-when:** self-audit report appended to `EVIDENCE.md`. [FR-030-007]
 
 ## Phase 7 — Integration / release (COORD, Phase C)
 
-- [ ] T070 [COORD] Merge lanes in order with the shared-route token; `/speckit-converge`; line-by-line `origin..HEAD` review; full gate ONCE; `PRE-PUSH GUARD: OK`. **Test:** `tsc --noEmit`, `verify-session-core-contract.cjs`, all focused suites, secret scan, `git diff --check`. **Skill:** `code-review`, `security-review`. **Done-when:** literal `PRE-PUSH GUARD: OK`.
+- [x] T070 [COORD] Merge lanes in order with the shared-route token; `/speckit-converge`; line-by-line `origin..HEAD` review; full gate ONCE; `PRE-PUSH GUARD: OK`. **Test:** `src/test/030-self-audit.test.ts`, `tsc --noEmit`, `verify-session-core-contract.cjs`, all focused suites, secret scan, `git diff --check`. **Skill:** `code-review`, `security-review`. **Done-when:** literal `PRE-PUSH GUARD: OK`.
 - [ ] T071 [COORD] Push fast-forward, verify GitHub main SHA = Lovable `latest_commit_sha`, Publish (pre-authorised), record `deployment_id`, snapshot bus. **Test:** `git ls-remote`, `mcp__lovable__get_project`, `deploy_project`. **Skill:** `deployment-engineer`. **Done-when:** SHAs agree; no `/version.json` used as proof.
 
 ## Phase 8 — Phase D (COORD)

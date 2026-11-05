@@ -78,6 +78,12 @@ type Props = {
   barakahMode?: boolean;
   /** Open the existing venue picker directly at its drop-pin map. */
   onOpenDropPin?: () => void;
+  /**
+   * 030 FR-030-005: when supplied, the venue marker is draggable and reports
+   * the dropped coordinates. The creator owns the value; this component never
+   * keeps a second source of truth for lat/lng.
+   */
+  onPinMove?: (lat: number, lng: number) => void;
   onMapStatusChange?: (status: "idle" | "loading" | "ready" | "error") => void;
 };
 
@@ -94,8 +100,13 @@ export function VenueLiveMapCard({
   userLng,
   barakahMode = false,
   onOpenDropPin,
+  onPinMove,
   onMapStatusChange,
 }: Props) {
+  // Keep the latest callback without re-creating the Leaflet marker on every
+  // parent render; the marker effect already re-runs when lat/lng change.
+  const onPinMoveRef = useRef(onPinMove);
+  onPinMoveRef.current = onPinMove;
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const venueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
@@ -295,23 +306,38 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
+    const draggable = typeof onPinMoveRef.current === "function";
     const marker = L.marker([lat!, lng!], {
       icon,
       interactive: true,
       keyboard: true,
       riseOnHover: true,
       zIndexOffset: 1000,
+      // 030 FR-030-005: the creator can fine-tune the pin directly on the map.
+      draggable,
+      autoPan: true,
+      autoPanPadding: [60, 60],
     })
       .addTo(venueLayerRef.current)
       .on("click", () => {
         haptic(12);
         setSheetOpen(true);
+      })
+      .on("dragend", () => {
+        const next = marker.getLatLng();
+        if (!Number.isFinite(next.lat) || !Number.isFinite(next.lng)) return;
+        haptic(12);
+        onPinMoveRef.current?.(next.lat, next.lng);
       });
     if (marker.getElement()) {
       marker.getElement()!.setAttribute("aria-label", `Open details for ${venueName ?? "venue"}`);
       marker.getElement()!.setAttribute("role", "button");
+      if (draggable) {
+        marker.getElement()!.setAttribute("data-draggable-pin", "true");
+        marker.getElement()!.setAttribute("tabindex", "0");
+      }
     }
-  }, [hasVenue, lat, lng, sportEmoji, venueName, mapStatus]);
+  }, [hasVenue, lat, lng, sportEmoji, venueName, mapStatus, onPinMove]);
 
   // User position marker + ambient route line
   useEffect(() => {
@@ -447,6 +473,18 @@ export function VenueLiveMapCard({
         {mapStatus === "loading" && (
           <div role="status" className="absolute inset-0 z-[20] grid place-items-center bg-card/75 text-sm text-pearl">
             Loading venue map…
+          </div>
+        )}
+        {/* 030 FR-030-005: a stationary skeleton pin holds the venue position
+            while Leaflet boots, so the real marker never appears to jump. */}
+        {hasVenue && mapStatus !== "ready" && (
+          <div
+            data-testid="venue-pin-skeleton"
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/2 z-[21] -translate-x-1/2 -translate-y-1/2"
+          >
+            <div className="h-6 w-6 animate-pulse rounded-full border-2 border-emerald-core/70 bg-emerald-core/20 shadow-[0_0_24px_rgba(52,211,153,0.35)]" />
+            <div className="mx-auto -mt-1 h-2 w-1 rounded-b bg-emerald-core/50" />
           </div>
         )}
         {mapStatus === "error" && (

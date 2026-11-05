@@ -31,7 +31,7 @@ gated by `isHost`; prayer pills gated by `isHost || isJoinedPlayer`.
 **YOUR POSITION:** absent, with `position`/`savePosition` still available to the
 lineup flow.
 **Exit:** role-appropriate controls preserved; no fabricated prayer times.
-**Proof:** `030-venue-unified`, `030-r028-57-*`, `030-r028-59-*`,
+**Proof:** `030-venue-unified.test.tsx` (covers R028-57/59 contracts),
 `030-position-removed`, `029-session-error-recovery`, `029-session-prayer-mount`.
 
 ## J3 — Compass
