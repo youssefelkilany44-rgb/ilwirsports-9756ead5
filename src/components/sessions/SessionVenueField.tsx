@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
 import { VenueConfirmationCard } from "@/components/sessions/VenueConfirmationCard";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
@@ -96,6 +97,9 @@ export function SessionVenueField({
   const sportEmoji = getSportMeta(sportLabel ?? (undefined as any))?.emoji ?? null;
 
   const [mapStatus, setMapStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [geoStatus, setGeoStatus] = useState<"idle" | "loading" | "denied" | "unsupported">(
+    "idle",
+  );
   const [openDropPinRequest, setOpenDropPinRequest] = useState(0);
   const hasCoords = value.lat != null && value.lng != null;
   const venueUiReady = !hasCoords || mapStatus === "ready" || mapStatus === "error";
@@ -149,21 +153,79 @@ export function SessionVenueField({
       <div
         className={`relative rounded-3xl ${hasIssue("coords") ? "ring-2 ring-destructive/60" : ""}`}
       >
-        <VenueLiveMapCard
-          venueName={value.venue_name}
-          venueCity={value.venue_city}
-          venueAddress={value.venue_address}
-          lat={value.lat}
-          lng={value.lng}
-          sportId={sportId}
-          sportLabel={sportLabel}
-          sportEmoji={sportEmoji}
-          userLat={null}
-          userLng={null}
-          barakahMode={barakah}
-          onMapStatusChange={setMapStatus}
-          onOpenDropPin={requestDropPin}
-        />
+        <DeferredMapMount
+          placeholder={
+            <div
+              className="h-56 rounded-3xl border border-border bg-card/60"
+              aria-hidden
+            />
+          }
+        >
+          <VenueLiveMapCard
+            venueName={value.venue_name}
+            venueCity={value.venue_city}
+            venueAddress={value.venue_address}
+            lat={value.lat}
+            lng={value.lng}
+            sportId={sportId}
+            sportLabel={sportLabel}
+            sportEmoji={sportEmoji}
+            userLat={null}
+            userLng={null}
+            barakahMode={barakah}
+            onMapStatusChange={setMapStatus}
+            onOpenDropPin={requestDropPin}
+          />
+        </DeferredMapMount>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof navigator === "undefined" || !navigator.geolocation) {
+                setGeoStatus("unsupported");
+                return;
+              }
+              setGeoStatus("loading");
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  const la = pos?.coords?.latitude;
+                  const ln = pos?.coords?.longitude;
+                  if (typeof la !== "number" || typeof ln !== "number") {
+                    setGeoStatus("denied");
+                    return;
+                  }
+                  setGeoStatus("idle");
+                  onChange({
+                    ...value,
+                    lat: la,
+                    lng: ln,
+                    venue_name: value.venue_name || "Current location",
+                    venue_address:
+                      value.venue_address ||
+                      `${la.toFixed(5)}, ${ln.toFixed(5)}`,
+                  });
+                },
+                () => setGeoStatus("denied"),
+                { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 8000 },
+              );
+            }}
+            disabled={geoStatus === "loading"}
+            aria-busy={geoStatus === "loading"}
+            className="min-h-11 rounded-full border border-border px-4 text-[11px] font-bold uppercase tracking-[0.18em] text-mist disabled:opacity-50"
+          >
+            {geoStatus === "loading" ? "Locating…" : "Use my location"}
+          </button>
+          {geoStatus === "denied" && (
+            <span role="status" className="text-[11px] text-mist">
+              Location permission was denied. Drop a pin or pick a venue instead.
+            </span>
+          )}
+          {geoStatus === "unsupported" && (
+            <span role="status" className="text-[11px] text-mist">
+              This device cannot share a location. Drop a pin or pick a venue instead.
+            </span>
+          )}
+        </div>
         {hasIssue("coords") && (
           <p className="mt-1.5 text-[11px] text-destructive">
             Drop a pin or pick a nearby venue to set coordinates.
