@@ -121,6 +121,21 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
   const [view, setView] = useState<View>("menu");
   const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
 
+  // An enabled lineup owns the booking capacity. The Essentials editor must
+  // not offer a raw number the database will refuse, and while the lineup is
+  // still unknown it fails closed. Same query key as FormatView, so the two
+  // views share one fetch.
+  const lineupSport = session.sport_name === "Football" || session.sport_name === "Futsal";
+  const getLineup = useServerFn(getSessionLineup);
+  const lineupQ = useQuery({
+    queryKey: ["session-lineup", session.id],
+    queryFn: () => getLineup({ data: { session_id: session.id } }),
+    enabled: open && lineupSport,
+    staleTime: 0,
+  });
+  const capacityManagedByLineup =
+    lineupSport && (lineupQ.isPending || lineupQ.data?.lineup?.enabled === true);
+
   // A caller that opened the sheet to fix ONE thing overrides the remembered
   // sub-view below — landing on the root menu would make the host hunt for the
   // control the banner just told them to use.
@@ -202,6 +217,7 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
           <UnifiedEditorView
             session={session}
             initialSection={editorFocus}
+            capacityManagedByLineup={capacityManagedByLineup}
             onDone={onClose}
             onBack={() => setView("menu")}
           />
@@ -684,11 +700,18 @@ function durationLabel(startIso: string, endIso: string | null): string {
 function UnifiedEditorView({
   session,
   initialSection,
+  capacityManagedByLineup,
   onBack,
   onDone,
 }: {
   session: SessionLite;
   initialSection: EditorSection;
+  /**
+   * True while an enabled lineup owns the booking capacity, or while the
+   * lineup settings are still unknown. The raw number input must not offer a
+   * value the database will refuse.
+   */
+  capacityManagedByLineup: boolean;
   onBack: () => void;
   onDone: () => void;
 }) {
@@ -810,6 +833,21 @@ function UnifiedEditorView({
     },
     onError: (e: any) => {
       console.error("[manage-session] save error", e);
+      const message = String(e?.message ?? e ?? "");
+      if (message.includes("CAPACITY_BELOW_OCCUPIED")) {
+        toast.error("Couldn't update the session", {
+          description:
+            "Capacity can't drop below the players who already joined or attended. Remove them first or pick a larger number.",
+        });
+        return;
+      }
+      if (message.includes("CAPACITY_MANAGED_BY_LINEUP")) {
+        toast.error("Couldn't update the session", {
+          description:
+            "Capacity follows the active lineup. Change the team count or bench per team in Format instead.",
+        });
+        return;
+      }
       toast.error("Couldn't update the session", { description: "Please try again." });
     },
   });
@@ -1037,19 +1075,31 @@ function UnifiedEditorView({
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Capacity">
-              <Input
-                type="number"
-                min={2}
-                max={200}
-                value={capacity}
-                onChange={(e) => setCapacity(e.target.value)}
-                aria-invalid={!!fieldErrors.capacity}
-              />
-              {fieldErrors.capacity && (
-                <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
+            <div>
+              <Field label="Capacity">
+                <Input
+                  type="number"
+                  min={2}
+                  max={200}
+                  value={capacity}
+                  onChange={(e) => setCapacity(e.target.value)}
+                  disabled={capacityManagedByLineup}
+                  aria-invalid={!!fieldErrors.capacity}
+                  aria-describedby={
+                    capacityManagedByLineup ? "capacity-lineup-hint" : undefined
+                  }
+                />
+                {fieldErrors.capacity && (
+                  <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
+                )}
+              </Field>
+              {/* Outside the <label> so it stays out of the input's accessible name. */}
+              {capacityManagedByLineup && (
+                <p id="capacity-lineup-hint" className="mt-1 text-[10px] text-mist/80">
+                  Capacity follows the active lineup.
+                </p>
               )}
-            </Field>
+            </div>
             <Field label={`Fee (${session.currency})`}>
               <Input
                 type="number"

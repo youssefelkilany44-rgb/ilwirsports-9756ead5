@@ -89,6 +89,7 @@ import {
 } from "@/components/lineup/TeamsLineupStep";
 import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSeatPicker";
 import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
+import { capacityForLineup } from "@/lib/lineup/capacity";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
 
@@ -191,6 +192,26 @@ const DEFAULT_FORM = {
   host_slot_key: null as string | null,
 };
 
+function canonicalizeLineupCapacity<T extends Record<string, any>>(form: T): T {
+  const lineup = form.lineup ?? DEFAULT_TEAMS_LINEUP;
+  if (!lineup.enabled || !lineupSportSupported(form.sport_name)) return form;
+  const formation = resolveTeamsLineup(form.sport_name, form.play_format, lineup);
+  const resolved = capacityForLineup(
+    formation,
+    lineup.teamCount,
+    Number(form.capacity) || 0,
+    lineup.benchPerTeam,
+  );
+  if (!resolved) return form;
+  // Only the capacity is pinned. Leaving `benchPerTeam` untouched keeps the
+  // "explicit host choice only" contract: a create-time lineup save omits the
+  // bench and the server derives the same value from this capacity.
+  return {
+    ...form,
+    capacity: resolved.capacity,
+  };
+}
+
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -250,7 +271,8 @@ function NewSessionPage() {
   // back/forward between steps cannot drop title, venue, sport_settings,
   // payment QR, etc. Each step remounts on transition for animation, but
   // its inputs read straight from this parent state.
-  const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
+  const update = (p: Partial<typeof form>) =>
+    setForm((f: any) => canonicalizeLineupCapacity({ ...f, ...p }));
 
   // ---- Venue preloading ----
   // Reuse the globally warmed geolocation + region so the venues query key
@@ -293,7 +315,7 @@ function NewSessionPage() {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object" && parsed.form) {
-          setForm({ ...DEFAULT_FORM, ...parsed.form });
+          setForm(canonicalizeLineupCapacity({ ...DEFAULT_FORM, ...parsed.form }));
           setStep(Math.min(STEPS.length - 1, Math.max(0, parsed.step ?? 0)));
           setDraftRestored(true);
         }
@@ -375,7 +397,7 @@ function NewSessionPage() {
       const sanitized = sanitizeSportSettings(sportMeta.name, current);
       next.sport_settings =
         Object.keys(sanitized).length === 0 ? getDefaultSportSettings(sportMeta.name) : sanitized;
-      return next;
+      return canonicalizeLineupCapacity(next);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sportMeta?.name]);
@@ -422,11 +444,12 @@ function NewSessionPage() {
   }
 
   function canAdvance(s: number) {
+    const current = canonicalizeLineupCapacity(form);
     // 0 Basics: title + sport + start + venue picked
     if (s === 0)
       return !!form.title && !!form.sport_id && !!form.start_at && !!form.lat && !!form.lng;
     // 1 Format: capacity valid, play format (if required), min games valid
-    if (s === 1) return form.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid();
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
     // 3 Community & Access: fee and QR are one setting. Everything else on
@@ -434,7 +457,7 @@ function NewSessionPage() {
     // shows them nothing to pay to.
     if (s === 3)
       return checkSessionPayment({
-        fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
+        fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(current.capacity) || 1),
         payment_qr_url: form.payment_qr_url,
       }).ok;
     return true;
@@ -462,10 +485,25 @@ function NewSessionPage() {
   useEffect(() => () => clearRecoveryTimer(), []);
 
   async function submit() {
+    const createForm = canonicalizeLineupCapacity(form);
+    const requestedFormation = createForm.lineup?.enabled
+      ? resolveTeamsLineup(createForm.sport_name, createForm.play_format, createForm.lineup)
+      : null;
+    if (
+      requestedFormation &&
+      !capacityForLineup(
+        requestedFormation,
+        createForm.lineup.teamCount,
+        Number(createForm.capacity) || 0,
+        createForm.lineup.benchPerTeam,
+      )
+    ) {
+      return toast.error("This lineup exceeds the 200-player limit. Reduce the bench size first.");
+    }
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
     const payCheck = checkSessionPayment({
-      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
+      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(createForm.capacity) || 1),
       payment_qr_url: form.payment_qr_url,
     });
     if (!payCheck.ok) return toast.error(payCheck.reason!);
@@ -484,9 +522,9 @@ function NewSessionPage() {
     createSucceededRef.current = false;
     setCreateOutcome("submitting");
     armRecoveryTimer();
-    const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, form.lineup);
+    const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, createForm.lineup);
     const lineupTeams = lineupPayload
-      ? lineupTeamsPayload(form.lineup ?? DEFAULT_TEAMS_LINEUP, lineupPayload.team_count)
+      ? lineupTeamsPayload(createForm.lineup ?? DEFAULT_TEAMS_LINEUP, lineupPayload.team_count)
       : undefined;
 
     // Build optimistic row used to inject into list caches before the server responds.
@@ -504,10 +542,10 @@ function NewSessionPage() {
       venue_type: form.venue_type ?? "outdoor",
       lat: form.lat,
       lng: form.lng,
-      capacity: Number(form.capacity) || 10,
+      capacity: Number(createForm.capacity) || 10,
       // "Split equally" means the host typed the WHOLE bill; the column is
       // per person ("Join cost: MYR 12.00 per person"), so divide here.
-      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
+      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(createForm.capacity) || 1),
       currency: form.currency,
       visibility: form.visibility,
       access: form.access,
@@ -672,7 +710,7 @@ function NewSessionPage() {
             const seat = hostSeatFromDraft(
               form.sport_name,
               form.play_format,
-              form.lineup,
+              createForm.lineup,
               form.host_team_index,
               form.host_slot_key,
             );
@@ -1399,18 +1437,30 @@ function FormatStep({
   const tooFew = sportMeta && form.capacity < min;
   const tooMany = sportMeta && form.capacity > max;
   const isFootballish = form.sport_name === "Football" || form.sport_name === "Futsal";
+  const lineupManagesCapacity =
+    form.lineup?.enabled === true &&
+    lineupSportSupported(form.sport_name) &&
+    !!resolveTeamsLineup(form.sport_name, form.play_format, form.lineup);
 
   return (
     <div className="space-y-5">
       <Field
         label="Capacity"
-        hint={sportMeta ? `Recommended: ${sportMeta.recommendedCapacity}` : undefined}
+        hint={
+          lineupManagesCapacity
+            ? "Capacity follows the selected formation, team count and bench size. Adjust the bench below."
+            : sportMeta
+              ? `Recommended: ${sportMeta.recommendedCapacity}`
+              : undefined
+        }
       >
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
           <button
             type="button"
+            aria-label="Decrease session capacity"
+            disabled={lineupManagesCapacity}
             onClick={() => update({ capacity: Math.max(2, Number(form.capacity) - 1) })}
-            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -1429,8 +1479,10 @@ function FormatStep({
           </div>
           <button
             type="button"
+            aria-label="Increase session capacity"
+            disabled={lineupManagesCapacity}
             onClick={() => update({ capacity: Math.min(200, Number(form.capacity) + 1) })}
-            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-4 w-4" />
           </button>

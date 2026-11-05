@@ -13,6 +13,7 @@ import { writeAdminAudit } from "@/lib/admin-audit.server";
 import { JOIN_REFUSAL_CODES } from "@/lib/sessions/join-refusal";
 import { notifyUsers } from "@/lib/notify.server";
 import { defaultLimits, formationsFor, type Formation } from "./formations";
+import { canonicalLineupCapacity, MAX_SESSION_CAPACITY } from "./capacity";
 import { tickFor, type TickPayment, type TickResult } from "./payment-tick";
 
 export type {
@@ -83,7 +84,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_TEAM_COUNT: "Choose 2 to 4 teams",
   INVALID_FORMATION: "That formation does not fit this sport and format",
   INVALID_BENCH: "Choose 0 to 99 bench players per team",
-  INVALID_CAPACITY: "Choose a capacity between 1 and 999",
+  INVALID_CAPACITY: "Choose a capacity between 2 and 200",
+  CAPACITY_MANAGED_BY_LINEUP: "Change capacity using the lineup controls.",
   CAPACITY_BELOW_OCCUPIED: "Capacity cannot drop below the players already in. Free a seat first",
   INVALID_LIMITS: "Those position limits are not valid",
   INVALID_TEAMS: "Check the team names and try again",
@@ -159,7 +161,7 @@ type SettingsRow = {
   enabled: boolean;
   team_count: number;
   formation: string;
-  position_limits: unknown;
+  position_limits: Record<string, unknown>;
   teams: unknown;
 };
 
@@ -619,6 +621,7 @@ export async function saveLineupSettings(
   }
   const formation = await resolveFormation(client, session, input.formation);
   if (!formation) return fail("INVALID_FORMATION");
+  const current = await readSettings(client, input.sessionId);
   const effectiveCapacity = input.capacity ?? Number(session.capacity ?? 0);
   const limits = defaultLimits(formation, effectiveCapacity, input.teamCount);
   if (!limits) return fail("INVALID_FORMATION");
@@ -633,17 +636,14 @@ export async function saveLineupSettings(
     }
   }
   if (input.capacity !== undefined) {
-    if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > 999) {
+    if (!Number.isInteger(input.capacity) || input.capacity < 2 || input.capacity > MAX_SESSION_CAPACITY) {
       return fail("INVALID_CAPACITY");
     }
   }
+  // An omitted bench keeps the documented contract: the server derives the
+  // SUB cap from the booking capacity and the team count. A stored value never
+  // silently overrides it, so the lineup and the join limit cannot drift apart.
   const benchPerTeam = input.benchPerTeam ?? limits.subCap;
-
-  const positionLimits: Record<string, number> = {
-    ...Object.fromEntries(formation.slots.map((slot) => [slot.key, 1])),
-    SUB: benchPerTeam,
-  };
-  const current = await readSettings(client, input.sessionId);
   const saved = current ? normalizeTeams(current.teams, 4) : null;
   const teams = buildTeams(input.teams, input.teamCount, saved);
   if (!teams) return fail("INVALID_TEAMS");
@@ -652,8 +652,32 @@ export async function saveLineupSettings(
   const enabled =
     typeof input.enabled === "boolean" ? input.enabled : current ? current.enabled === true : true;
 
+  // The formation is the source of truth for the position limits. Rebuilding
+  // them on every save keeps a legacy or drifted row consistent with the shape
+  // the host is looking at, and the SUB cap always matches the booking capacity.
+  const positionLimits: Record<string, number> = {
+    ...Object.fromEntries(formation.slots.map((slot) => [slot.key, 1])),
+    SUB: benchPerTeam,
+  };
+
+  const canonicalCapacity = canonicalLineupCapacity(formation, input.teamCount, benchPerTeam);
+  if (enabled && canonicalCapacity === null) return fail("INVALID_CAPACITY");
+  if (input.capacity !== undefined && enabled && input.capacity !== canonicalCapacity) {
+    return fail("CAPACITY_MANAGED_BY_LINEUP");
+  }
+  const sessionCapacity = Number(session.capacity ?? 0);
+  // Write the booking capacity only when the lineup actually moves it, so an
+  // unrelated save (names, link, or turning the lineup back on with an already
+  // matching limit) stays on the plain settings RPC.
+  const capacityToWrite =
+    input.capacity ??
+    (enabled && canonicalCapacity !== null && canonicalCapacity !== sessionCapacity
+      ? canonicalCapacity
+      : undefined);
+  const savedCapacity = capacityToWrite ?? sessionCapacity;
+
   const rpcName =
-    input.capacity === undefined
+    capacityToWrite === undefined
       ? "host_set_lineup_settings"
       : "host_set_lineup_settings_with_capacity";
   const rpcParams: Record<string, unknown> = {
@@ -664,7 +688,7 @@ export async function saveLineupSettings(
     p_position_limits: positionLimits,
     p_teams: teams,
   };
-  if (input.capacity !== undefined) rpcParams.p_capacity = input.capacity;
+  if (capacityToWrite !== undefined) rpcParams.p_capacity = capacityToWrite;
   const { data, error } = await client.rpc(rpcName, rpcParams);
   if (error) return fromRpcError(error);
 
@@ -681,7 +705,7 @@ export async function saveLineupSettings(
       position_limits: positionLimits,
       bench_per_team: benchPerTeam,
       // Only record a capacity when this save actually changed it.
-      ...(input.capacity === undefined ? {} : { capacity: input.capacity }),
+      ...(capacityToWrite === undefined ? {} : { capacity: capacityToWrite }),
     },
     metadata: { moved_count: moved.length },
   });
@@ -695,7 +719,7 @@ export async function saveLineupSettings(
     teamCount: input.teamCount,
     formation: formation.name,
     moved: moved.map((row) => ({ userId: row.userId, teamIndex: row.teamIndex })),
-    capacity: effectiveCapacity,
+    capacity: savedCapacity,
   };
 }
 

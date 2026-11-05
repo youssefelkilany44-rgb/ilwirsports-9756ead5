@@ -19,6 +19,8 @@ import {
   type LineupPlan,
 } from "@/lib/session-create-guide";
 import { toMalaysiaIso } from "@/lib/format-datetime";
+import { capacityForLineup } from "@/lib/lineup/capacity";
+import { formationsFor } from "@/lib/lineup/formations";
 import { classifyToolError } from "../_telemetry";
 import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 import { saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
@@ -249,14 +251,9 @@ export default defineTool({
     if (Date.parse(end) <= Date.parse(start)) {
       return errorResult("The end time must be after the start time.", "bad_end");
     }
-    const feeCents = perPlayerCents(input.fee_mode, input.fee_myr, input.capacity!);
-    if (feeCents > 0 && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url ?? "")) {
-      return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
-    }
-
     // 023 FR-011: the lineup is checked before anything is created, so a bad formation or team count never
     // leaves a half-made session behind.
-    const lineup = planLineup({
+    const plan = planLineup({
       sport: sportName,
       playFormat: input.play_format,
       enabled: input.lineup,
@@ -264,7 +261,28 @@ export default defineTool({
       formation: input.lineup_formation,
       teamNames: input.lineup_team_names,
     });
-    if (!lineup.ok) return errorResult(lineup.message, lineup.code);
+    if (!plan.ok) return errorResult(plan.message, plan.code);
+
+    // An enabled lineup owns the booking capacity: the preview, the split fee,
+    // the confirmation fingerprint and the created row all use this one number.
+    // The host's requested number rides along so changing it always invalidates
+    // the confirm token, even when the lineup derives the same final capacity.
+    const requestedCapacity = input.capacity!;
+    const lineup = { ...plan, requestedCapacity };
+    const lineupFormation =
+      lineup.applicable && lineup.enabled
+        ? (formationsFor(sportName, input.play_format).find((f) => f.name === lineup.formation) ??
+          null)
+        : null;
+    const lineupCapacity = lineupFormation
+      ? capacityForLineup(lineupFormation, lineup.teamCount, requestedCapacity)
+      : null;
+    const capacity = lineupCapacity?.capacity ?? requestedCapacity;
+
+    const feeCents = perPlayerCents(input.fee_mode, input.fee_myr, capacity);
+    if (feeCents > 0 && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url ?? "")) {
+      return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
+    }
     const whatsappUrl = input.whatsapp_group_url ? input.whatsapp_group_url.trim() : null;
     if (whatsappUrl && !WHATSAPP_INVITE_PATTERN.test(whatsappUrl)) {
       return errorResult("Enter a valid WhatsApp group invite link.", "INVALID_LINK");
@@ -282,7 +300,7 @@ export default defineTool({
       venue_type: input.venue_type!,
       lat: input.lat!,
       lng: input.lng!,
-      capacity: input.capacity!,
+      capacity,
       fee_cents: feeCents,
       currency: "MYR",
       visibility: input.visibility!,
@@ -318,6 +336,11 @@ export default defineTool({
             venue: `${payload.venue_name}${payload.venue_address ? ` — ${payload.venue_address}` : ""} (${payload.venue_type})`,
             map: mapsUrl(payload.lat, payload.lng, payload.venue_name),
             players: `${payload.capacity} total${payload.include_host ? " including you" : ""} · ${spots} open spots`,
+            ...(capacity !== requestedCapacity
+              ? {
+                  capacity_adjustment: `The selected lineup requires ${capacity} total places (you requested ${requestedCapacity}).`,
+                }
+              : {}),
             price:
               feeCents > 0
                 ? `RM ${(feeCents / 100).toFixed(2)} per player${input.fee_mode === "split" ? ` (RM ${input.fee_myr} split ${payload.capacity} ways)` : ""} · paid to your verified DuitNow QR`

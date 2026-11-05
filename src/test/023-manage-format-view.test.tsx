@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import { renderInLocale } from "./support/locale-provider";
@@ -138,8 +139,22 @@ function renderFormatView(sportName: (typeof FORMATS)[number]["sportName"]) {
   return session;
 }
 
+function renderGenericEditor(sportName: (typeof FORMATS)[number]["sportName"]) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const session = sessionFor(sportName);
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+  renderInLocale(
+    <QueryClientProvider client={queryClient}>
+      <ManageSessionSheet open onClose={vi.fn()} session={session} focusView="editor" />
+    </QueryClientProvider>,
+    "en",
+  );
+  return session;
+}
+
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  vi.mocked(toast.error).mockClear();
   mocks.getSessionEditableExtras.mockImplementation(
     async ({ data }: { data: { session_id: string } }) => {
       const format = data.session_id.endsWith("football") ? "7v7" : "5v5";
@@ -175,7 +190,7 @@ afterEach(() => {
 });
 
 describe.each(FORMATS)("ManageSessionSheet FormatView — $sportName", ({ sportName, formation }) => {
-  it("offers only 2–4 teams and saves the selected count at 375px", async () => {
+  it("offers only 2–4 teams and previews before saving the selected count at 375px", async () => {
     const session = renderFormatView(sportName);
     expect(window.innerWidth).toBe(375);
     const team2 = await screen.findByRole("button", { name: "2 teams" });
@@ -192,25 +207,73 @@ describe.each(FORMATS)("ManageSessionSheet FormatView — $sportName", ({ sportN
     expect(team4.className).toContain("min-h-11");
     await screen.findByRole("button", { name: new RegExp(`GK \\+ ${formation}`) });
 
-    // 28 booked seats. The team count changes the bench the server derives,
-    // and the bench is part of the capacity, so the save carries both.
-    const capacityAfter = { 2: 28, 3: 27, 4: 28 } as const;
-    for (const [button, teamCount] of [
-      [team3, 3],
-      [team4, 4],
-      [team2, 2],
-    ] as const) {
-      fireEvent.click(button);
-      await waitFor(() =>
-        expect(mocks.saveSessionLineupSettings).toHaveBeenLastCalledWith({
-          data: {
-            session_id: session.id,
-            team_count: teamCount,
-            formation,
-            capacity: capacityAfter[teamCount],
-          },
-        }),
-      );
-    }
+    fireEvent.click(team3);
+    expect(mocks.saveSessionLineupSettings).not.toHaveBeenCalled();
+    expect(screen.getByTestId("bench-capacity-preview").textContent).toBe("Capacity: 28 → 27");
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
+
+    // 28 seats across 3 teams leaves 9 per team; the sub cap is what remains
+    // after that shape's starters (7 for 7v7, 5 for 5v5).
+    const startersPerTeam = sportName === "Football" ? 7 : 5;
+    await waitFor(() =>
+      expect(mocks.saveSessionLineupSettings).toHaveBeenCalledWith({
+        data: {
+          session_id: session.id,
+          team_count: 3,
+          formation,
+          bench_per_team: Math.floor(28 / 3) - startersPerTeam,
+          capacity: 27,
+        },
+      }),
+    );
   });
+
+  it("locks generic capacity when an enabled lineup is confirmed", async () => {
+    renderGenericEditor(sportName);
+    const capacity = await screen.findByRole("spinbutton", { name: "Capacity" });
+
+    expect((capacity as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/capacity follows the active lineup/i)).toBeTruthy();
+  });
+});
+
+it("fails closed on generic capacity while lineup settings are still loading", async () => {
+  mocks.getSessionLineup.mockReturnValue(new Promise(() => undefined));
+  renderGenericEditor("Football");
+
+  const capacity = await screen.findByRole("spinbutton", { name: "Capacity" });
+  expect((capacity as HTMLInputElement).disabled).toBe(true);
+});
+
+it("keeps generic capacity editable for a verified disabled lineup", async () => {
+  mocks.getSessionLineup.mockResolvedValue({
+    lineup: { enabled: false, teamCount: 2, formation: "2-3-1", teams: [] },
+  });
+  renderGenericEditor("Football");
+
+  const capacity = await screen.findByRole("spinbutton", { name: "Capacity" });
+  // The editor fails closed until the lineup settings settle, so wait for the
+  // confirmed "lineup disabled" answer before asserting the input unlocked.
+  await waitFor(() => expect((capacity as HTMLInputElement).disabled).toBe(false));
+  fireEvent.change(capacity, { target: { value: "21" } });
+  expect((capacity as HTMLInputElement).value).toBe("21");
+});
+
+it("shows an actionable message when the database refuses an occupied-seat reduction", async () => {
+  mocks.getSessionLineup.mockResolvedValue({
+    lineup: { enabled: false, teamCount: 2, formation: "2-3-1", teams: [] },
+  });
+  mocks.updateSessionFields.mockRejectedValue(new Error("CAPACITY_BELOW_OCCUPIED"));
+  renderGenericEditor("Football");
+
+  const capacity = await screen.findByRole("spinbutton", { name: "Capacity" });
+  fireEvent.change(capacity, { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn't update the session",
+      expect.objectContaining({ description: expect.stringMatching(/joined or attended/i) }),
+    ),
+  );
 });

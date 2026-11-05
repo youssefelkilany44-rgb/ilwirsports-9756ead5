@@ -10,8 +10,9 @@
  *   that is saved now). Lineup changes save at once; team names save on blur;
  *   the WhatsApp link saves with its own button.
  *
- * Capacity never blocks. A team count that needs more starters than the
- * capacity shows a plain warning and the choice still saves.
+ * An enabled lineup derives booking capacity from its canonical formation,
+ * bench size and team count. Capacity stays at or below 200; occupied players
+ * are protected by the atomic server RPC.
  *
  * Lineup off = today's app. The wizard sends nothing when off, so no settings
  * row exists and the join flow is unchanged. The edit sheet saves enabled:false.
@@ -22,6 +23,7 @@ import { toast } from "sonner";
 import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { defaultLimits, formationsFor, type Formation } from "@/lib/lineup/formations";
+import { capacityForLineup, maxLineupBench } from "@/lib/lineup/capacity";
 import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { useI18n } from "@/lib/i18n";
 
@@ -215,8 +217,20 @@ export function TeamsLineupStep({
   const saveFn = useServerFn(saveSessionLineupSettings);
   const linkFn = useServerFn(setSessionWhatsappLink);
   const [inner, setInner] = useState<TeamsLineupDraft>(savedDraft ?? DEFAULT_TEAMS_LINEUP);
+  const confirmedDraftRef = useRef<TeamsLineupDraft>(savedDraft ?? DEFAULT_TEAMS_LINEUP);
+  const [confirmedCapacity, setConfirmedCapacity] = useState(capacity);
   const savedNamesRef = useRef<string>(namesKey(savedDraft ?? DEFAULT_TEAMS_LINEUP));
-  const savedBenchRef = useRef<number | undefined>(savedDraft?.benchPerTeam);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const saveRevisionRef = useRef(0);
+  const [capacityPreview, setCapacityPreview] = useState<{ from: number; to: number } | null>(null);
+  const [pendingCapacitySave, setPendingCapacitySave] = useState(false);
+  const [capacitySaveError, setCapacitySaveError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const stagedSaveInFlightRef = useRef(false);
+  const failedCapacitySaveRef = useRef<{
+    draft: TeamsLineupDraft;
+    extra: { enabled?: boolean; capacity?: boolean };
+  } | null>(null);
   const [linkTouched, setLinkTouched] = useState(false);
   const uid = useId();
   const { t } = useI18n();
@@ -224,20 +238,45 @@ export function TeamsLineupStep({
   if (!lineupSportSupported(sportName)) return null;
 
   const draft = value ?? inner;
+  const currentCapacity = saveSessionId ? confirmedCapacity : capacity;
   const formations = formationsFor(sportName, playFormat);
   const formation = resolveTeamsLineup(sportName, playFormat, draft);
-  const limits = formation ? defaultLimits(formation, capacity, draft.teamCount) : null;
+  const limits = formation ? defaultLimits(formation, currentCapacity, draft.teamCount) : null;
   const linkError =
     linkTouched && whatsappLinkProblem(draft.whatsappUrl)
       ? t("sessions.lineup.setup.linkInvalid")
       : null;
   // The host sees the value that will be saved: their own choice, or the
   // capacity-derived default the server uses when none is sent.
-  const benchValue = draft.benchPerTeam ?? limits?.subCap ?? 0;
+  const maxBench = maxLineupBench(formation, draft.teamCount);
+  const benchValue = Math.min(maxBench, draft.benchPerTeam ?? limits?.subCap ?? 0);
+  const benchExceedsCapacityLimit =
+    draft.benchPerTeam !== undefined && draft.benchPerTeam > maxBench;
 
   function patch(next: TeamsLineupDraft) {
     if (value === undefined) setInner(next);
     onChange?.(next);
+  }
+
+  function stageCapacityChange(next: TeamsLineupDraft) {
+    const nextFormation = resolveTeamsLineup(sportName, playFormat, next);
+    // `undefined` means "derive the bench for this shape" — never carry the
+    // previous team count's derived sub cap into a new team count.
+    const nextCapacity = capacityForLineup(
+      nextFormation,
+      next.teamCount,
+      currentCapacity,
+      next.benchPerTeam,
+    );
+    patch(next);
+    if (nextCapacity) {
+      setCapacityPreview({ from: currentCapacity, to: nextCapacity.capacity });
+      if (saveSessionId) {
+        setPendingCapacitySave(true);
+        setCapacitySaveError(false);
+        failedCapacitySaveRef.current = null;
+      }
+    }
   }
 
   /** Saves the lineup settings. `enabled` is sent only for the on/off switch; `names` only for team names. */
@@ -246,44 +285,140 @@ export function TeamsLineupStep({
     extra: { enabled?: boolean; names?: boolean; capacity?: boolean } = {},
   ): Promise<boolean> {
     if (!saveSessionId) return false;
-    const fields = lineupSaveFields(sportName, playFormat, next);
+    const requestDraft =
+      extra.names && pendingCapacitySave
+        ? { ...confirmedDraftRef.current, teamNames: next.teamNames }
+        : next;
+    const fields = lineupSaveFields(sportName, playFormat, requestDraft);
     if (!fields) {
       toast.error(t("sessions.lineup.setup.needFormat"));
       return false;
     }
+    if (!extra.capacity) delete fields.bench_per_team;
     const data: Record<string, unknown> = { session_id: saveSessionId, ...fields };
     // Only a bench, team-count or formation change is a capacity change. A name,
     // link or on/off save must never rewrite the host's booking capacity.
-    const nextLimits =
-      extra.capacity && formation ? defaultLimits(formation, capacity, next.teamCount) : null;
-    if (nextLimits) {
-      const nextBench = next.benchPerTeam ?? nextLimits.subCap;
-      data.capacity = (nextLimits.startersPerTeam + nextBench) * next.teamCount;
+    const nextFormation = resolveTeamsLineup(sportName, playFormat, requestDraft);
+    const nextCapacity = extra.capacity
+      ? capacityForLineup(
+          nextFormation,
+          requestDraft.teamCount,
+          currentCapacity,
+          requestDraft.benchPerTeam,
+        )
+      : null;
+    if (extra.capacity) {
+      if (!nextCapacity) {
+        toast.error("This lineup would exceed the 200-player session limit.");
+        return false;
+      }
+      data.bench_per_team = nextCapacity.benchPerTeam;
+      data.capacity = nextCapacity.capacity;
     }
     if (extra.enabled !== undefined) data.enabled = extra.enabled;
-    if (extra.names) data.teams = namesForSave(next);
-    try {
-      const res: any = await saveFn({ data: data as any });
-      if (res?.ok) {
-        toast.success(t("sessions.lineup.setup.saved"));
-        return true;
+    if (extra.names) data.teams = namesForSave(requestDraft);
+    const revision = ++saveRevisionRef.current;
+    setIsSaving(true);
+    setCapacitySaveError(false);
+    failedCapacitySaveRef.current = null;
+    const job = saveQueueRef.current.then(async () => {
+      try {
+        const res: any = await saveFn({ data: data as any });
+        return { ok: res?.ok === true, message: res?.message as string | undefined };
+      } catch {
+        return { ok: false, message: undefined };
       }
-      toast.error(res?.message ?? t("sessions.lineup.setup.saveFailed"));
-      return false;
-    } catch {
-      toast.error(t("sessions.lineup.setup.saveFailed"), {
-        description: t("sessions.lineup.setup.retry"),
-      });
-      return false;
+    });
+    saveQueueRef.current = job.then(() => undefined, () => undefined);
+    const result = await job;
+    if (revision === saveRevisionRef.current) {
+      setIsSaving(false);
+      if (result.ok) {
+        toast.success(t("sessions.lineup.setup.saved"));
+        if (extra.capacity) {
+          const savedCapacity = capacityForLineup(
+            nextFormation,
+            requestDraft.teamCount,
+            currentCapacity,
+            requestDraft.benchPerTeam,
+          );
+          if (savedCapacity) setConfirmedCapacity(savedCapacity.capacity);
+          setPendingCapacitySave(false);
+          setCapacityPreview(null);
+          confirmedDraftRef.current = next;
+        } else if (extra.enabled !== undefined) {
+          confirmedDraftRef.current = next;
+        } else if (extra.names) {
+          confirmedDraftRef.current = {
+            ...confirmedDraftRef.current,
+            teamNames: next.teamNames,
+          };
+        }
+      } else {
+        if (extra.capacity) {
+          setCapacitySaveError(true);
+          failedCapacitySaveRef.current = { draft: next, extra };
+        }
+        if (result.message) toast.error(result.message);
+        else toast.error(t("sessions.lineup.setup.saveFailed"), {
+          description: t("sessions.lineup.setup.retry"),
+        });
+      }
     }
+    return result.ok;
   }
 
   function commit(
     next: TeamsLineupDraft,
     extra: { enabled?: boolean; names?: boolean; capacity?: boolean } = {},
   ) {
-    patch(next);
+    if (extra.capacity) {
+      stageCapacityChange(next);
+      if (saveSessionId) return;
+    } else {
+      patch(next);
+    }
     void saveNow(next, extra);
+  }
+
+  function capacityDraft(next: TeamsLineupDraft): TeamsLineupDraft {
+    // Only an explicit bench (the host's +/- choice or the saved row) travels
+    // with a team-count or formation change. A derived bench stays undefined
+    // so the new shape recomputes it from the current booking capacity.
+    if (next.benchPerTeam === undefined) return next;
+    const nextFormation = resolveTeamsLineup(sportName, playFormat, next);
+    const max = maxLineupBench(nextFormation, next.teamCount);
+    return { ...next, benchPerTeam: Math.min(max, next.benchPerTeam) };
+  }
+
+  function discardCapacityChange() {
+    const confirmed = confirmedDraftRef.current;
+    patch(confirmed);
+    setPendingCapacitySave(false);
+    setCapacitySaveError(false);
+    setCapacityPreview(null);
+    failedCapacitySaveRef.current = null;
+  }
+
+  function saveCapacityChange() {
+    if (!pendingCapacitySave || isSaving || stagedSaveInFlightRef.current) return;
+    stagedSaveInFlightRef.current = true;
+    const extra = {
+      capacity: true,
+      ...(draft.enabled !== confirmedDraftRef.current.enabled ? { enabled: draft.enabled } : {}),
+    };
+    void saveNow(draft, extra).finally(() => {
+      stagedSaveInFlightRef.current = false;
+    });
+  }
+
+  function retryCapacityChange() {
+    if (!failedCapacitySaveRef.current || isSaving || stagedSaveInFlightRef.current) return;
+    const failed = failedCapacitySaveRef.current;
+    stagedSaveInFlightRef.current = true;
+    void saveNow(failed.draft, failed.extra).finally(() => {
+      stagedSaveInFlightRef.current = false;
+    });
   }
 
   /** Team names save on blur, and only when they differ from what is saved. */
@@ -295,25 +430,16 @@ export function TeamsLineupStep({
     if (ok) savedNamesRef.current = key;
   }
 
-  /** Bench size saves when the stepper changes it, and only when the host changed it. */
-  async function saveBench(next: TeamsLineupDraft = draft) {
-    if (!saveSessionId) return;
-    if (next.benchPerTeam === undefined || next.benchPerTeam === savedBenchRef.current) return;
-    const ok = await saveNow(next, { capacity: true });
-    if (ok) savedBenchRef.current = next.benchPerTeam;
-  }
-
   /**
    * Plus/minus step. The booking capacity is (starters + bench) x teams, so a
    * bench change is a capacity change. The host editor sends it to the server
    * in the same authorized call; the creation wizard keeps it in form state.
    */
   function stepBench(delta: number) {
-    const nextValue = Math.max(0, Math.min(99, benchValue + delta));
+    const nextValue = Math.max(0, Math.min(maxBench, benchValue + delta));
     if (nextValue === benchValue) return;
     const next = { ...draft, benchPerTeam: nextValue };
-    patch(next);
-    if (saveSessionId) void saveBench(next);
+    stageCapacityChange(next);
   }
 
   async function saveLink() {
@@ -358,7 +484,27 @@ export function TeamsLineupStep({
           role="switch"
           aria-checked={draft.enabled}
           aria-labelledby={headingId}
-          onClick={() => commit({ ...draft, enabled: !draft.enabled }, { enabled: !draft.enabled })}
+          disabled={isSaving || pendingCapacitySave}
+          onClick={() => {
+            const enabled = !draft.enabled;
+            const next = enabled ? capacityDraft({ ...draft, enabled }) : { ...draft, enabled };
+            if (enabled && saveSessionId) {
+              const target = capacityForLineup(
+                resolveTeamsLineup(sportName, playFormat, next),
+                next.teamCount,
+                currentCapacity,
+                next.benchPerTeam,
+              );
+              if (target && target.capacity !== currentCapacity) {
+                stageCapacityChange(next);
+                return;
+              }
+              patch(next);
+              void saveNow(next, { enabled: true });
+              return;
+            }
+            commit(next, { enabled, ...(enabled && !saveSessionId ? { capacity: true } : {}) });
+          }}
           className={cn(
             "min-h-11 min-w-11 rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow motion-reduce:transition-none",
             draft.enabled ? pillOn : pillOff,
@@ -380,7 +526,8 @@ export function TeamsLineupStep({
                   key={n}
                   type="button"
                   aria-pressed={draft.teamCount === n}
-                  onClick={() => commit({ ...draft, teamCount: n }, { capacity: true })}
+                  disabled={isSaving}
+                  onClick={() => commit(capacityDraft({ ...draft, teamCount: n }), { capacity: true })}
                   className={cn(pillBase, draft.teamCount === n ? pillOn : pillOff)}
                 >
                   {t("sessions.lineup.setup.teamCount", { n })}
@@ -405,6 +552,7 @@ export function TeamsLineupStep({
                   <input
                     type="text"
                     aria-label={t("sessions.lineup.setup.teamNameAria", { n: index + 1 })}
+                    disabled={isSaving}
                     placeholder={
                       DEFAULT_TEAM_NAME_KEYS[index] ? t(DEFAULT_TEAM_NAME_KEYS[index]) : undefined
                     }
@@ -444,8 +592,9 @@ export function TeamsLineupStep({
                       key={f.name}
                       type="button"
                       aria-pressed={active}
+                      disabled={isSaving}
                       onClick={() =>
-                        commit({ ...draft, formationName: f.name }, { capacity: true })
+                        commit(capacityDraft({ ...draft, formationName: f.name }), { capacity: true })
                       }
                       className={cn(
                         pillBase,
@@ -474,7 +623,7 @@ export function TeamsLineupStep({
                   type="button"
                   aria-label="Fewer bench players"
                   aria-describedby={benchId}
-                  disabled={benchValue <= 0}
+                  disabled={benchValue <= 0 || isSaving}
                   onClick={() => stepBench(-1)}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
                 >
@@ -491,7 +640,7 @@ export function TeamsLineupStep({
                   type="button"
                   aria-label="More bench players"
                   aria-describedby={benchId}
-                  disabled={benchValue >= 99}
+                  disabled={benchValue >= maxBench || isSaving}
                   onClick={() => stepBench(1)}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
                 >
@@ -502,12 +651,51 @@ export function TeamsLineupStep({
                 </span>
               </div>
               <p className="text-[11px] text-mist" data-testid="bench-capacity-preview">
-                Capacity: {capacity} → {(limits.startersPerTeam + benchValue) * limits.teamCount}
+                Capacity: {capacityPreview?.from ?? currentCapacity} → {capacityPreview?.to ?? (limits.startersPerTeam + benchValue) * limits.teamCount}
               </p>
+              {benchExceedsCapacityLimit && (
+                <p role="alert" className="text-[11px] text-amber-300">
+                  The saved bench size exceeds the 200-player limit. Reduce it before saving.
+                </p>
+              )}
               {(limits.startersPerTeam + benchValue) * limits.teamCount < limits.startersNeeded && (
                 <p className="text-[11px] text-amber-400">
                   Capacity is below the {limits.startersNeeded} starting spots.
                 </p>
+              )}
+              {saveSessionId && pendingCapacitySave && (
+                <div className="space-y-2 rounded-xl border border-emerald-core/30 bg-emerald-core/5 p-3">
+                  <p className="text-xs text-pearl">
+                    Review the capacity change, then save the lineup and booking limit together.
+                  </p>
+                  {capacitySaveError && (
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-300">
+                      <span>The last save did not complete. Your confirmed lineup is unchanged.</span>
+                      <button type="button" onClick={retryCapacityChange} disabled={isSaving} className="min-h-11 rounded-xl border border-amber-300/40 px-3 font-semibold disabled:opacity-40">
+                        Retry save
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={saveCapacityChange}
+                      disabled={isSaving}
+                      aria-busy={isSaving}
+                      className="min-h-11 rounded-xl bg-emerald-core px-4 text-sm font-bold text-background disabled:opacity-50"
+                    >
+                      Save lineup changes
+                    </button>
+                    <button type="button" onClick={discardCapacityChange} disabled={isSaving} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold text-mist disabled:opacity-50">
+                      Discard changes
+                    </button>
+                  </div>
+                  {isSaving && (
+                    <span role="status" className="sr-only">
+                      Saving lineup…
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           )}

@@ -16,14 +16,14 @@ const TOOL_NAME = "host_set_lineup";
  * (the lineup server's own host check, RPC and audit row `lineup.settings.update`).
  * Optional `enabled` turns spot picking on or off (omitted keeps the saved flag). Optional
  * `bench_per_team` (0..99) sets how many substitutes each team may hold; omitted keeps the
- * capacity-derived default. Bench places never change sessions.capacity, and the RPC refuses a
- * bench smaller than the players already sitting on it.
+ * capacity-derived default. Active lineup capacity is derived from starters and bench in the same
+ * atomic RPC, and the RPC refuses a bench smaller than the players already sitting on it.
  */
 export default defineTool({
   name: "host_set_lineup",
   title: "Host: set the lineup (teams, formation, team names, bench size)",
   description:
-    "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation (for example 4-3-3 or futsal 1-2-1, from host_session_options), team names, on/off (enabled; omit to keep) and bench size per team (bench_per_team, 0-99; omit for the capacity-derived default). First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed, or if the bench would be smaller than the players already on it. Audited.",
+    "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation (for example 4-3-3 or futsal 1-2-1, from host_session_options), team names, on/off (enabled; omit to keep) and bench size per team (bench_per_team, 0-99; omit for the capacity-derived default). Active lineup capacity is derived from starters and bench and cannot exceed 200. First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it atomically. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed, or if the bench would be smaller than the players already on it. Audited.",
   inputSchema: {
     session_id: z.string().uuid(),
     team_count: z.number().int().min(2).max(4),
@@ -96,6 +96,12 @@ export default defineTool({
     // Bench and team count are the booking capacity, not just a pitch label.
     // The same value goes to the atomic capacity RPC as the browser path.
     const capacityAfter = (picked.slots.length + effectiveBench) * team_count;
+    if (capacityAfter < 2 || capacityAfter > 200) {
+      return errorResult(
+        "This lineup would exceed the 200-player session limit. Reduce the bench size first.",
+        "INVALID_CAPACITY",
+      );
+    }
     const target = `lineup-settings:${session_id}`;
     const fingerprint = fingerprintConfirmState({
       session_id,

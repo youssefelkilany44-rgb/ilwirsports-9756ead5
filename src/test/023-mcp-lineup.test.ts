@@ -1011,7 +1011,7 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
           sport_id: FUTSAL,
           play_format: payload.play_format,
           capacity: payload.capacity,
-          fee_cents: 0,
+          fee_cents: payload.fee_cents,
           access: "open",
           visibility: "public",
           slug: "new-futsal",
@@ -1022,8 +1022,8 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
           slug: "new-futsal",
           start_at: payload.start_at,
           end_at: payload.end_at,
-          payment_qr_url: null,
-          payment_qr_verified: false,
+          payment_qr_url: payload.payment_qr_url ?? null,
+          payment_qr_verified: payload.payment_qr_verified === true,
         };
       },
     );
@@ -1034,6 +1034,45 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
     expect(body(result).status).toBe("ready_to_confirm");
     expect(body(result).summary.lineup).toBe("Lineup on · 2 teams · 1-2-1");
     expect(H.state.createSessionCore).not.toHaveBeenCalled();
+  });
+
+  it("uses one lineup-derived capacity for preview, split fee, confirmation, and created roster", async () => {
+    mockCreate();
+    const answers = {
+      ...base,
+      fee_mode: "split",
+      fee_myr: 30,
+      payment_qr_url: "https://example.test/storage/v1/object/sign/manual-payments/futsal.png",
+      lineup_team_count: 3,
+      lineup_formation: "1-2-1",
+    };
+
+    const preview = await (hostCreateSession as any).handler(answers, ctxFor(HOST));
+    expect(body(preview).summary.players).toBe("15 total including you · 14 open spots");
+    expect(body(preview).summary.price).toContain("RM 2.00 per player (RM 30 split 15 ways)");
+    expect(body(preview).summary.capacity_adjustment).toBe(
+      "The selected lineup requires 15 total places (you requested 10).",
+    );
+
+    const changedAnswer = await (hostCreateSession as any).handler(
+      { ...answers, capacity: 11, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    expect(errorCode(changedAnswer)).toBe("confirm_token_stale");
+    expect(H.state.createSessionCore).not.toHaveBeenCalled();
+
+    const confirm = await (hostCreateSession as any).handler(
+      { ...answers, confirm_token: body(preview).confirm_token },
+      ctxFor(HOST),
+    );
+    const created = body(confirm);
+    const createPayload = H.state.createSessionCore.mock.calls[0][2] as Record<string, unknown>;
+    const stored = H.state.db.sessions.find((session) => session.id === created.session_id);
+
+    expect(created.status).toBe("created");
+    expect(createPayload).toMatchObject({ capacity: 15, fee_cents: 200 });
+    expect(stored).toMatchObject({ capacity: 15, fee_cents: 200 });
+    expect(created.roster).toBe("1 / 15");
   });
 
   it("confirm with lineup fields saves the lineup and the WhatsApp link, and returns them", async () => {

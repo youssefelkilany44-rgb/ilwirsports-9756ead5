@@ -162,6 +162,14 @@ vi.mock("framer-motion", () => {
 const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve: (value: T) => resolve(value) };
+}
+
 function futsalForm(over: Record<string, unknown> = {}) {
   return {
     title: "Futsal Night",
@@ -342,23 +350,89 @@ describe("023 T16 TeamsLineupStep (controlled)", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ teamCount: 3 }));
   });
 
-  it("edit sheet mode saves at once through the same server fn", async () => {
+  it("edit sheet mode stages the canonical capacity and saves it atomically on confirmation", async () => {
     render(
       <TeamsLineupStep
         sportName="Football"
         playFormat="11v11"
         capacity={33}
         saveSessionId={SESSION_ID}
+        savedDraft={{ ...DEFAULT_TEAMS_LINEUP, benchPerTeam: 5 }}
       />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "3 teams" }));
 
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId("bench-capacity-preview").textContent).toBe("Capacity: 33 → 48");
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
     await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(saveSpy.mock.calls[0][0]).toEqual({
-      // 33 seats, 11 starters x 3 teams = 33, so the derived bench is 0.
-      data: { session_id: SESSION_ID, team_count: 3, formation: "4-3-3", capacity: 33 },
+      data: {
+        session_id: SESSION_ID,
+        team_count: 3,
+        formation: "4-3-3",
+        bench_per_team: 5,
+        capacity: 48,
+      },
     });
+  });
+
+  it("serializes repeated host confirmations and suppresses stale completion UI", async () => {
+    const first = deferred<{ ok: boolean }>();
+    const second = deferred<{ ok: boolean }>();
+    saveSpy.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise);
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+        savedDraft={{ ...DEFAULT_TEAMS_LINEUP, benchPerTeam: 0 }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More bench players" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+    expect((saveSpy.mock.calls[0][0] as any).data.capacity).toBe(24);
+
+    first.resolve({ ok: true });
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "More bench players" }));
+    expect(screen.getByTestId("bench-capacity-preview").textContent).toBe("Capacity: 24 → 26");
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+    expect((saveSpy.mock.calls[1][0] as any).data.capacity).toBe(26);
+    second.resolve({ ok: true });
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps an unsaved host capacity draft visible and offers retry after a failed save", async () => {
+    saveSpy
+      .mockImplementationOnce(async () => ({ ok: false, message: "Try again" }))
+      .mockImplementationOnce(async () => ({ ok: true }));
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+        savedDraft={{ ...DEFAULT_TEAMS_LINEUP, benchPerTeam: 0 }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More bench players" }));
+    expect(saveSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save lineup changes" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/confirmed lineup is unchanged/i));
+    expect(screen.getByTestId("bench-capacity-preview").textContent).toBe("Capacity: 22 → 24");
+    fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+    expect((saveSpy.mock.calls[1][0] as any).data.capacity).toBe(24);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save lineup changes" })).toBeNull());
+    expect(toastMock.success).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -371,11 +445,16 @@ describe("023 T16 wizard integration (/sessions/new)", () => {
     expect(screen.getByRole("heading", { name: "Teams & lineup" })).toBeTruthy();
   });
 
-  it("after create succeeds, saves the futsal 5v5 x 4 lineup and still creates when 20 starters exceed capacity", async () => {
-    // The wizard's sport effect snaps capacity to the futsal range (10 here), so 4 teams x 5 = 20 is over capacity.
+  it("creates with canonical 4-team capacity and splits the fee across the same capacity", async () => {
     seedDraft(
       4,
-      futsalForm({ capacity: 10, lineup: { enabled: true, teamCount: 4, formationName: null } }),
+      futsalForm({
+        capacity: 14,
+        fee_mode: "split",
+        fee_cents: 2400,
+        payment_qr_url: "data:image/png;base64,ZmFrZQ==",
+        lineup: { enabled: true, teamCount: 4, formationName: null, benchPerTeam: 1 },
+      }),
     );
     await renderWizard();
 
@@ -385,9 +464,15 @@ describe("023 T16 wizard integration (/sessions/new)", () => {
     await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy.mock.invocationCallOrder[0]).toBeLessThan(saveSpy.mock.invocationCallOrder[0]);
-    expect((createSpy.mock.calls[0][0] as any).data.capacity).toBe(10);
+    expect((createSpy.mock.calls[0][0] as any).data.capacity).toBe(24);
+    expect((createSpy.mock.calls[0][0] as any).data.fee_cents).toBe(100);
     expect(saveSpy.mock.calls[0][0]).toEqual({
-      data: { session_id: SESSION_ID, team_count: 4, formation: "1-2-1" },
+      data: {
+        session_id: SESSION_ID,
+        team_count: 4,
+        formation: "1-2-1",
+        bench_per_team: 1,
+      },
     });
     await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull());
   });

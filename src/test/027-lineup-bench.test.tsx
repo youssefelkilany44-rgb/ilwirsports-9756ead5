@@ -215,12 +215,12 @@ describe("027 T010 bench payload", () => {
 });
 
 describe("027 T010 bench server contract", () => {
-  it("stores an explicit bench as position_limits.SUB and never touches join capacity", async () => {
+  it("stores an explicit bench as position_limits.SUB and moves the join capacity with it", async () => {
     const { client, rpcCalls } = makeDb({
       tables: baseTables({ capacity: 30 }),
       user: HOST,
       rpc: (name) =>
-        name === "host_set_lineup_settings"
+        name === "host_set_lineup_settings_with_capacity"
           ? { data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }
           : { data: null, error: null },
     });
@@ -228,12 +228,13 @@ describe("027 T010 bench server contract", () => {
     const result = await saveLineupSettings(client, HOST, { ...SETTINGS_INPUT, benchPerTeam: 3 });
 
     expect(result).toMatchObject({ ok: true });
-    const call = rpcCalls.find((c) => c.name === "host_set_lineup_settings");
+    const call = rpcCalls.find((c) => c.name === "host_set_lineup_settings_with_capacity");
     expect(call).toBeTruthy();
     expect((call!.args.p_position_limits as Record<string, number>).SUB).toBe(3);
-    expect(Object.keys(call!.args)).not.toContain("p_capacity");
+    // (11 starters + 3 bench) × 2 teams — the bench is part of the join limit.
+    expect(call!.args.p_capacity).toBe(28);
     expect(h.audits.at(-1)).toMatchObject({
-      after: { position_limits: expect.objectContaining({ SUB: 3 }) },
+      after: { position_limits: expect.objectContaining({ SUB: 3 }), capacity: 28 },
     });
   });
 
@@ -259,15 +260,17 @@ describe("027 T010 bench server contract", () => {
       tables: baseTables(),
       user: HOST,
       rpc: (name) =>
-        name === "host_set_lineup_settings"
+        name === "host_set_lineup_settings_with_capacity"
           ? { data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }
           : { data: null, error: null },
     });
 
     const result = await saveLineupSettings(client, HOST, { ...SETTINGS_INPUT, benchPerTeam: 0 });
     expect(result).toMatchObject({ ok: true });
-    const call = rpcCalls.find((c) => c.name === "host_set_lineup_settings");
+    const call = rpcCalls.find((c) => c.name === "host_set_lineup_settings_with_capacity");
     expect((call!.args.p_position_limits as Record<string, number>).SUB).toBe(0);
+    // 11 starters × 2 teams, no bench.
+    expect(call!.args.p_capacity).toBe(22);
   });
 
   it.each([-1, 100, 2.5])("refuses the out-of-range bench %s before any write", async (bench) => {
@@ -300,7 +303,7 @@ describe("027 T010 bench server contract", () => {
       tables: baseTables(),
       user: HOST,
       rpc: (name) =>
-        name === "host_set_lineup_settings"
+        name === "host_set_lineup_settings_with_capacity"
           ? { data: null, error: { message: "SUB_CAP_FULL" } }
           : { data: null, error: null },
     });
@@ -403,6 +406,8 @@ describe("027 T010 bench control", () => {
 
     const group = screen.getByRole("group", { name: /bench players per team/i });
     fireEvent.click(within(group).getByRole("button", { name: /more bench players/i }));
+    // A bench change is a capacity change: the host reviews it, then confirms.
+    fireEvent.click(await screen.findByRole("button", { name: "Save lineup changes" }));
 
     await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(saveSpy.mock.calls[0][0]).toMatchObject({
