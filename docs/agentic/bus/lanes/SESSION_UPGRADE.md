@@ -76,3 +76,26 @@ Also observed and recorded as defects:
 
 Code-side hardening shipped in this step: fallback after **2 tile errors in 3 s**
 (was 7 in 5 s) and a visible **"Basic map"** label whenever CARTO serves the tiles.
+
+## STEP 2 mosque fix — 2026-11-06 02:30 MYT
+
+Live evidence: the card showed "Couldn't reach the mosque directory." + Retry, and a
+second identical error rendered below the map. Retry could not work because failures were
+cached (`UNAVAILABLE_TTL_MS` 5 min in memory **and** upserted into
+`nearest_mosque_cache`), and there was no bypass input.
+
+Shipped:
+- failure TTL 5 min → **60 s**, miss TTL 30 min → **60 s** (memory only);
+- failures are **no longer written** to `nearest_mosque_cache` (only hits and genuine
+  empty results are persisted);
+- new optional `refresh: boolean` on both `getNearestMosque` and `listNearbyMosques`; when
+  true the memory and DB caches are skipped;
+- both Retry paths pass it: `PremiumSessionMap.tsx` uses `mosquesAttempt > 0`,
+  `PlayerPrayerCard.tsx` uses `mosqueNonce > 0`.
+
+Tests: `028-nearby-mosque-unavailable` 2/2 now asserts the failure is NOT persisted and
+that `refresh: true` reaches upstream again; mosque set 22/22; `tsc --noEmit` silent.
+
+Still open in this step: racing the top two Overpass mirrors (sequential fallback is a
+latency trap — one mirror took 35.5 s to return 500), nearest-3 list UI with Navigate, and
+crescent markers.

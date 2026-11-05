@@ -42,10 +42,10 @@ export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 //     move, so hits are cached for 30 days; misses / failures use a
 //     shorter TTL so a transient Overpass outage clears quickly.
 const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes — a genuine "nothing here"
+const MISS_TTL_MS = 60 * 1000; // 60 seconds — a genuine "nothing here"
 // A failed lookup is not evidence that no mosque exists. Cache outages briefly
 // so one Overpass wobble does not hide the mosque for half an hour.
-const UNAVAILABLE_TTL_MS = 5 * 60 * 1000;
+const UNAVAILABLE_TTL_MS = 60 * 1000;
 
 /**
  * Overpass is a shared free API and each instance goes down independently.
@@ -126,6 +126,8 @@ export const getNearestMosque = createServerFn({ method: "GET" })
         lat: z.number().finite().min(-90).max(90),
         lng: z.number().finite().min(-180).max(180),
         radius_m: z.number().int().min(200).max(10000).optional(),
+        /** Retry bypass: skip the memory and DB caches and ask upstream again. */
+        refresh: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -134,16 +136,20 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     const key = cacheKey(data.lat, data.lng, radius);
     const now = Date.now();
 
-    // 1. In-process cache
-    const mem = cache.get(key);
-    if (mem && now - mem.at < mem.ttl) {
-      return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
-    }
+    // 1. In-process cache. `refresh` skips it so Retry really retries.
+    if (!data.refresh) {
+      const mem = cache.get(key);
+      if (mem && now - mem.at < mem.ttl) {
+        return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
+      }
 
-    // De-duplicate concurrent identical lookups.
-    const pending = inflight.get(key);
-    if (pending) return pending;
-    const p = runLookup(data.lat, data.lng, radius, key, now).finally(() => inflight.delete(key));
+      // De-duplicate concurrent identical lookups.
+      const pending = inflight.get(key);
+      if (pending) return pending;
+    }
+    const p = runLookup(data.lat, data.lng, radius, key, now, data.refresh === true).finally(
+      () => inflight.delete(key),
+    );
     inflight.set(key, p);
     return p;
   });
@@ -154,6 +160,7 @@ async function runLookup(
   radius: number,
   key: string,
   now: number,
+  refresh = false,
 ): Promise<NearestMosqueResult> {
   const data = { lat, lng };
 
@@ -169,7 +176,7 @@ async function runLookup(
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
       .maybeSingle();
-    if (row) {
+    if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
       if (ageMs < Number(row.ttl_ms)) {
         const value = row.payload as NearestMosqueResult;
@@ -238,26 +245,9 @@ async function runLookup(
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
     };
+    // Failures are NOT persisted. A 60s in-memory TTL absorbs a blip; writing a
+    // failure to the shared table would make every Retry serve the same failure.
     cache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
-    // Best-effort persist the miss so the next server also sees it.
-    if (admin) {
-      await (admin as any)
-        .from("nearest_mosque_cache")
-        .upsert(
-          {
-            cache_key: key,
-            found: false,
-            payload: miss,
-            fetched_at: new Date(now).toISOString(),
-            ttl_ms: UNAVAILABLE_TTL_MS,
-          },
-          { onConflict: "cache_key" },
-        )
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
     return miss;
   }
 
@@ -374,6 +364,8 @@ export const listNearbyMosques = createServerFn({ method: "GET" })
         lng: z.number().finite().min(-180).max(180),
         radius_m: z.number().int().min(200).max(10000).optional(),
         limit: z.number().int().min(1).max(25).optional(),
+        /** Retry bypass: skip the memory and DB caches and ask upstream again. */
+        refresh: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -383,14 +375,16 @@ export const listNearbyMosques = createServerFn({ method: "GET" })
     const key = `list:${cacheKey(data.lat, data.lng, radius)}:${limit}`;
     const now = Date.now();
 
-    const mem = listCache.get(key);
-    if (mem && now - mem.at < mem.ttl) {
-      return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
+    if (!data.refresh) {
+      const mem = listCache.get(key);
+      if (mem && now - mem.at < mem.ttl) {
+        return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
+      }
+      const pending = listInflight.get(key);
+      if (pending) return pending;
     }
-    const pending = listInflight.get(key);
-    if (pending) return pending;
-    const p = runList(data.lat, data.lng, radius, limit, key, now).finally(() =>
-      listInflight.delete(key),
+    const p = runList(data.lat, data.lng, radius, limit, key, now, data.refresh === true).finally(
+      () => listInflight.delete(key),
     );
     listInflight.set(key, p);
     return p;
@@ -403,6 +397,7 @@ async function runList(
   limit: number,
   key: string,
   now: number,
+  refresh = false,
 ): Promise<NearbyMosquesResult> {
   let admin:
     | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
@@ -415,7 +410,7 @@ async function runList(
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
       .maybeSingle();
-    if (row) {
+    if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
       if (ageMs < Number(row.ttl_ms)) {
         const value = row.payload as NearbyMosquesResult;
@@ -488,25 +483,8 @@ async function runList(
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
     };
+    // Failures are NOT persisted (see runLookup).
     listCache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
-    if (admin) {
-      await (admin as any)
-        .from("nearest_mosque_cache")
-        .upsert(
-          {
-            cache_key: key,
-            found: false,
-            payload: miss,
-            fetched_at: new Date(now).toISOString(),
-            ttl_ms: UNAVAILABLE_TTL_MS,
-          },
-          { onConflict: "cache_key" },
-        )
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
     return miss;
   }
 

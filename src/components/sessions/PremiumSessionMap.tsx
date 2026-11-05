@@ -796,7 +796,8 @@ export function PremiumSessionMap(props: Props) {
     (async () => {
       try {
         const res = await listNearbyMosques({
-          data: { lat, lng, radius_m: 3000, limit: 12 },
+          // A retry must reach Overpass: skip the 60s miss cache.
+          data: { lat, lng, radius_m: 3000, limit: 12, refresh: mosquesAttempt > 0 },
         });
         if (cancelled) return;
         if (isUnavailableResult(res)) {

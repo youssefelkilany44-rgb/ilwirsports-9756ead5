@@ -29,8 +29,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 const QUERY = { lat: 3.139, lng: 101.6869, radius_m: 3000, limit: 12 };
 const NOW = new Date("2026-11-04T00:00:00.000Z");
-const UNAVAILABLE_TTL_MS = 5 * 60 * 1000;
-const EMPTY_RESULT_TTL_MS = 30 * 60 * 1000;
+const UNAVAILABLE_TTL_MS = 60 * 1000;
+const EMPTY_RESULT_TTL_MS = 60 * 1000;
 
 function response(elements: unknown[] = []) {
   return {
@@ -47,7 +47,11 @@ async function loadListNearbyMosques() {
 }
 
 async function callListNearbyMosques(listNearbyMosques: any) {
-  const pending = listNearbyMosques({ data: QUERY });
+  return callListNearbyMosquesWith(listNearbyMosques, QUERY);
+}
+
+async function callListNearbyMosquesWith(listNearbyMosques: any, data: unknown) {
+  const pending = listNearbyMosques({ data });
   await vi.runAllTimersAsync();
   return pending;
 }
@@ -74,7 +78,7 @@ afterEach(() => {
 });
 
 describe("nearby mosque provider failure cache truth", () => {
-  it("marks provider failure unavailable and retries after the short memory and DB TTL", async () => {
+  it("marks provider failure unavailable, never persists it, and a refresh really retries", async () => {
     mocks.fetch.mockRejectedValue(new Error("Overpass unavailable"));
     const listNearbyMosques = await loadListNearbyMosques();
 
@@ -85,18 +89,19 @@ describe("nearby mosque provider failure cache truth", () => {
       reason: "unavailable",
       cache_source: "overpass",
     });
-    expect(mocks.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ttl_ms: UNAVAILABLE_TTL_MS,
-        payload: expect.objectContaining({ reason: "unavailable" }),
-      }),
-      { onConflict: "cache_key" },
-    );
+    // A failure must NOT be written to the shared table: doing so made every
+    // Retry (and every other worker) serve the same failure for minutes.
+    expect(mocks.upsert).not.toHaveBeenCalled();
 
     const fetchCallsAfterFailure = mocks.fetch.mock.calls.length;
     const cached = await callListNearbyMosques(listNearbyMosques);
     expect(cached).toMatchObject({ reason: "unavailable", cache_source: "memory" });
     expect(mocks.fetch).toHaveBeenCalledTimes(fetchCallsAfterFailure);
+
+    // `refresh: true` skips the 60s miss cache and reaches Overpass at once.
+    mocks.fetch.mockRejectedValueOnce(new Error("Overpass still down"));
+    await callListNearbyMosquesWith(listNearbyMosques, { ...QUERY, refresh: true });
+    expect(mocks.fetch.mock.calls.length).toBeGreaterThan(fetchCallsAfterFailure);
 
     await vi.advanceTimersByTimeAsync(UNAVAILABLE_TTL_MS + 1);
     mocks.fetch.mockReset().mockResolvedValue(response());

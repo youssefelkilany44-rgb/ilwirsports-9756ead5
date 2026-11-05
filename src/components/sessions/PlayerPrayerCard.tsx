@@ -231,7 +231,10 @@ export function PlayerPrayerCard({
     setMosqueLoading(true);
     setMosqueError(false);
     const t0 = Date.now();
-    fetchMosque({ data: { lat: lat as number, lng: lng as number } })
+    fetchMosque({
+      // A retry must reach Overpass: skip the 60s miss cache.
+      data: { lat: lat as number, lng: lng as number, refresh: mosqueNonce > 0 },
+    })
       .then((r) => {
         if (cancelled) return;
         const err = !r.found && r.reason === "unavailable";
