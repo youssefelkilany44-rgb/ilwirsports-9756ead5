@@ -79,7 +79,7 @@ describe("formatSquadCounts", () => {
   });
 });
 
-describe("position picker is mounted on the real RSVP flow", () => {
+describe("position data contract survives the 030 YOUR POSITION panel removal", () => {
   const route = readFileSync(
     join(process.cwd(), "src/routes/sessions.$sessionId.tsx"),
     "utf8",
@@ -90,9 +90,14 @@ describe("position picker is mounted on the real RSVP flow", () => {
     "utf8",
   );
 
-  it("renders only for pitch sports", () => {
-    expect(route).toContain("sportUsesPositions(s.sports?.name ?? null)");
-    expect(route).toContain("<PositionPicker");
+  it("the detail page no longer mounts the panel, but still owns the position write path", () => {
+    // 030: the owner removed the "YOUR POSITION" panel from session detail.
+    // The server contract, optimistic update and rollback must survive for the
+    // lineup flow, and the settings page keeps its own separate picker.
+    expect(route).not.toContain("<PositionPicker");
+    expect(route).not.toContain("sportUsesPositions(s.sports?.name ?? null)");
+    expect(route).toContain("async function savePosition(");
+    expect(route).toContain("setPosition({ data: { sessionId, position: pos } })");
   });
 
   it("persists the pick through setMySessionPosition", () => {

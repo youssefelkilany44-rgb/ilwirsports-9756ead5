@@ -96,8 +96,7 @@ import { SessionDetailActionBar } from "@/components/sessions/SessionDetailActio
 import { HostQuickActions } from "@/components/sessions/HostQuickActions";
 import { useSessionDetailRealtime } from "@/hooks/use-session-detail-realtime";
 import { sessionPaymentGap } from "@/lib/session-payment-rules";
-import { PositionPicker } from "@/components/sessions/PositionPicker";
-import { sportUsesPositions } from "@/lib/squad-composition";
+
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { AddPhoneToJoinSheet } from "@/components/sessions/AddPhoneToJoinSheet";
@@ -410,9 +409,9 @@ function SessionDetailPageInner() {
     // when it has none; query functions must never resolve to undefined.
     queryFn: async () => {
       try {
-        return await readForSessionActor(authUser?.id ?? null, () =>
+        return (await readForSessionActor(authUser?.id ?? null, () =>
           fetchDetail({ data: { id: sessionId } }),
-        );
+        )) ?? { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
       } catch (err) {
         if (isActorChangedError(err)) {
           return actorChangedQueryResult(
@@ -1849,20 +1848,6 @@ function SessionDetailPageInner() {
             myReconfirmedAt={(myPart as any)?.reconfirmed_at ?? null}
           />
 
-          {/* Pitch sports only — a position pick is meaningless for badminton.
-              The squad pill counts ACTIVE seats (joined/attended); a waitlisted
-              player may still tag a position (the server keeps it through
-              promotion) but must not inflate the shape of the actual squad. */}
-          {sportUsesPositions(s.sports?.name ?? null) && (
-            <PositionPicker
-              value={(myPart as any)?.position ?? null}
-              disabled={positionBusy}
-              squad={participants
-                .filter((p) => p.status === "joined" || p.status === "attended")
-                .map((p) => (p as any).position ?? null)}
-              onChange={(pos) => savePosition(pos)}
-            />
-          )}
         </section>
       )}
 

@@ -1198,7 +1198,7 @@ function DiscoveryFeed() {
     enabled: isAuthenticated && !!actor,
     queryFn: async () => {
       try {
-        return await readForSessionActor(actor, () => fetchFeed({ data: { lat, lng, area } as any }));
+        return (await readForSessionActor(actor, () => fetchFeed({ data: { lat, lng, area } as any }))) ?? null;
       } catch (err) {
         if (isAuthError(err)) return null;
         logQueryError(["discovery-feed"], err, { source: "discovery-feed.query" });
@@ -1271,7 +1271,7 @@ function DiscoveryFeed() {
     enabled: isAuthenticated && !!actor && candidates.length >= 3,
     queryFn: async () => {
       try {
-        return await readForSessionActor(actor, () => fetchAi({ data: { candidates } }));
+        return (await readForSessionActor(actor, () => fetchAi({ data: { candidates } }))) ?? null;
       } catch (err) {
         if (isAuthError(err)) return null;
         logQueryError(["discovery-ai"], err, { source: "discovery-ai.query" });

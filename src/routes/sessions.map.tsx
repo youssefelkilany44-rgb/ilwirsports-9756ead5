@@ -136,7 +136,7 @@ function SessionsMapPage() {
       // new actor-scoped key.
       queryFn: async ({ pageParam }) => {
         try {
-          return (await readForSessionActor(user?.id ?? null, () => fetchNearby({
+          return ((await readForSessionActor(user?.id ?? null, () => fetchNearby({
             data: {
               lat: geo.lat,
               lng: geo.lng,
@@ -148,7 +148,7 @@ function SessionsMapPage() {
               limit: 30,
               cursor: pageParam,
             },
-          }))) as any;
+          }))) as any) ?? { items: [], nextCursor: null };
         } catch (err) {
           if (isActorChangedError(err)) return { items: [], nextCursor: null };
           throw err;
@@ -222,7 +222,7 @@ function SessionsMapPage() {
     queryFn: async () => {
       const viewerId = user?.id;
       if (!viewerId) return new Set<string>();
-      return readForSessionActor(viewerId, async () => {
+      return (await readForSessionActor(viewerId, async () => {
         const { data: rows, error } = await supabase
           .from("session_participants")
           .select("session_id, status")
@@ -240,7 +240,7 @@ function SessionsMapPage() {
             .map((row) => row.session_id)
             .filter((sessionId): sessionId is string => mapSessionIds.includes(sessionId)),
         );
-      });
+      })) ?? new Set<string>();
     },
   });
   const ownMapParticipationAvailable =

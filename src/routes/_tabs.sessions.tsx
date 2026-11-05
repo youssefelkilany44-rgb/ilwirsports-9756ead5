@@ -453,7 +453,7 @@ function SessionsPage() {
       const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
       if (isAuthLapsed()) return { items: [], nextCursor: null };
       try {
-        return (await readForSessionActor(viewerId ?? null, () => fetchNearby({
+        return ((await readForSessionActor(viewerId ?? null, () => fetchNearby({
           data: {
             lat: geo.lat,
             lng: geo.lng,
@@ -466,7 +466,7 @@ function SessionsPage() {
             limit: 30,
             cursor: pageParam,
           },
-        }))) as any;
+        }))) as any) ?? { items: [], nextCursor: null };
       } catch (err) {
         if (isAuthError(err)) {
           if (authBoot.getState().user) {
@@ -526,7 +526,7 @@ function SessionsPage() {
       const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
       if (isAuthLapsed()) return null;
       try {
-        return (await readForSessionActor(viewerId ?? null, () => fetchGrouped({ data: {} }))) as any;
+        return ((await readForSessionActor(viewerId ?? null, () => fetchGrouped({ data: {} }))) as any) ?? null;
       } catch (err) {
         if (isAuthError(err)) {
           markAuthLapse();

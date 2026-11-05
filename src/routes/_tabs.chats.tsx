@@ -82,7 +82,7 @@ function ChatsPage() {
   const listRequestsFn = useServerFn(listIncomingFriendRequests);
   const { data: requestsList } = useQuery({
     queryKey: ["friend-requests-incoming", uid],
-    queryFn: () => readForActor(uid ?? null, () => listRequestsFn()),
+    queryFn: async () => (await readForActor(uid ?? null, () => listRequestsFn())) ?? null,
     enabled: !!uid,
     staleTime: 30_000,
   });
@@ -94,7 +94,7 @@ function ChatsPage() {
     refetch,
   } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview", uid],
-    queryFn: ({ signal }) => readForActor(uid ?? null, () => fetchChats(uid!, signal)),
+    queryFn: async ({ signal }) => (await readForActor(uid ?? null, () => fetchChats(uid!, signal))) ?? [],
     enabled: !!uid,
     staleTime: 15_000,
     refetchOnMount: "always",
@@ -112,7 +112,7 @@ function ChatsPage() {
   const runSearch = useServerFn(searchChatsUniverse);
   const { data: searchResults, isFetching: searchLoading } = useQuery<ChatSearchResults>({
     queryKey: ["chats-universal-search", uid, debouncedQ],
-    queryFn: () => readForActor(uid ?? null, () => runSearch({ data: { q: debouncedQ } })),
+    queryFn: async () => (await readForActor(uid ?? null, () => runSearch({ data: { q: debouncedQ } }))) ?? { players: [], clubs: [], sessions: [] },
     enabled: searchActive && !!uid,
     staleTime: 30_000,
   });
