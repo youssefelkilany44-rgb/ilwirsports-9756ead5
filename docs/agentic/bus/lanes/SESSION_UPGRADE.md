@@ -44,3 +44,35 @@ was read from `origin/main`, not from an older worktree HEAD.
 
 No new database table or migration is planned. If one becomes necessary, work
 stops and the owner is asked (Law 6 / STEP 8 Q4).
+
+## STEP 1 runtime proof — 2026-11-06 01:50 MYT (375×812, live build)
+
+Mapbox is connected to Lovable with the owner's own credentials (screenshot) and the
+documented env var is `VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN`
+(https://docs.lovable.dev/integrations/mapbox), exactly what `tile-provider.ts:52` reads.
+
+Measured on the live session page:
+
+- container class `ilwir-map-provider-mapbox` → Mapbox is the active provider;
+- tile request `api.mapbox.com/styles/v1/mapbox/dark-v11/...@2x` → **HTTP 200**;
+- 1 tile in the layer, 1 loaded, 0 broken; container 257×318.
+
+So the map is NOT empty. The visual "glow dot" has three real causes:
+
+1. **The map is inside the collapsed MATCHDAY INFO accordion** by default, so the
+   section looks like a heading with no map until tapped.
+2. **Overlay cards cover most of the map** at 375 px: the LIVE VENUE card, the weather
+   chips (24° · Rain, feels 29°, 98%, 1 km/h) and the "Showers possible…" badge sit on
+   top of the tiles, leaving a small strip visible. This matches the owner's screenshot.
+3. A **second mosque error** renders below the map ("Mosque directory is unavailable.
+   Try again in a few minutes.") in addition to the card's "Couldn't reach the mosque
+   directory." + Retry.
+
+Also observed and recorded as defects:
+- the prayer card prints **raw coordinates** `(3.193, 101.717)`, which the project
+  knowledge explicitly forbids ("no raw coordinates");
+- the mosque Retry cannot work because failures are cached for 5 minutes
+  (`UNAVAILABLE_TTL_MS`) and there is no `refresh` bypass — Step 2 fixes this.
+
+Code-side hardening shipped in this step: fallback after **2 tile errors in 3 s**
+(was 7 in 5 s) and a visible **"Basic map"** label whenever CARTO serves the tiles.

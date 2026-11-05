@@ -1279,7 +1279,18 @@ export function PremiumSessionMap(props: Props) {
           >
             © OpenStreetMap contributors
           </a>
-          {tileProvider === "carto-dark" && <span> · © CARTO</span>}
+          {tileProvider === "carto-dark" && (
+            <>
+              <span> · © CARTO</span>
+              {/* Honest fallback label: the premium Mapbox style is not active. */}
+              <span
+                data-testid="basic-map-label"
+                className="ml-1 rounded bg-white/10 px-1 font-semibold text-pearl/90"
+              >
+                Basic map
+              </span>
+            </>
+          )}
         </div>
 
         {/* Loading pill — appears while nearby mosques are being fetched */}

@@ -101,13 +101,13 @@ describe("map tile provider", () => {
     expect(base.getActiveProvider()).toBe("carto-dark");
   });
 
-  it("switches to CARTO after more than six tile errors within five seconds", () => {
+  it("switches to CARTO after two tile errors within three seconds", () => {
     vi.useFakeTimers();
     const { L, tileLayers } = fakeLeaflet();
     const providers: string[] = [];
     const base = createBaseLayer(L, { onProviderChange: (provider) => providers.push(provider) });
 
-    for (let count = 0; count < 7; count += 1) tileLayers[0]?.fire("tileerror");
+    for (let count = 0; count < 2; count += 1) tileLayers[0]?.fire("tileerror");
 
     expect(tileLayers).toHaveLength(2);
     expect(tileLayers[1]?.url).toBe(
@@ -117,11 +117,11 @@ describe("map tile provider", () => {
     expect(providers).toEqual(["mapbox", "carto-dark"]);
   });
 
-  it("does not switch after only three tile errors", () => {
+  it("does not switch after a single isolated tile error", () => {
     const { L, tileLayers } = fakeLeaflet();
     const base = createBaseLayer(L);
 
-    for (let count = 0; count < 3; count += 1) tileLayers[0]?.fire("tileerror");
+    tileLayers[0]?.fire("tileerror");
 
     expect(tileLayers).toHaveLength(1);
     expect(base.getActiveProvider()).toBe("mapbox");
@@ -137,15 +137,14 @@ describe("map tile provider", () => {
     expect(tileLayers[0]?.url).not.toContain("sk.fixture");
     expect(base.getActiveProvider()).toBe("carto-dark");
   });
-  it("does not switch when seven tile errors span more than five seconds", () => {
+  it("does not switch when two tile errors are more than three seconds apart", () => {
     vi.useFakeTimers();
     const { L, tileLayers } = fakeLeaflet();
     const base = createBaseLayer(L);
 
-    for (let count = 0; count < 7; count += 1) {
-      tileLayers[0]?.fire("tileerror");
-      if (count < 6) vi.advanceTimersByTime(1_001);
-    }
+    tileLayers[0]?.fire("tileerror");
+    vi.advanceTimersByTime(3_001);
+    tileLayers[0]?.fire("tileerror");
 
     expect(tileLayers).toHaveLength(1);
     expect(base.getActiveProvider()).toBe("mapbox");

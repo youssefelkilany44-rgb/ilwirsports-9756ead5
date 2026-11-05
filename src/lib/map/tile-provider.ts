@@ -61,9 +61,12 @@ export function createBaseLayer(
     if (activeProvider !== "mapbox") return;
 
     const now = Date.now();
-    tileErrors = tileErrors.filter((timestamp) => now - timestamp <= 5_000);
+    tileErrors = tileErrors.filter((timestamp) => now - timestamp <= 3_000);
     tileErrors.push(now);
-    if (tileErrors.length <= 6) return;
+    // Two failures inside three seconds is enough. A missing/blocked token fails
+    // every tile, and waiting for seven errors leaves the user looking at an
+    // empty box for seconds. One isolated failure still keeps Mapbox.
+    if (tileErrors.length < 2) return;
 
     activeTileLayer.off("tileerror", onTileError);
     group.removeLayer(activeTileLayer);
