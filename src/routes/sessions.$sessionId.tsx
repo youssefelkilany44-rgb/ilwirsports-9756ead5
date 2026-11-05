@@ -9,9 +9,6 @@ import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSett
 import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOverview";
 import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
-import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
-import { SessionPrayerWindowPills } from "@/components/sessions/SessionPrayerWindowPills";
-import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
 import { SessionReviewSection } from "@/components/reviews/SessionReviewSection";
@@ -106,8 +103,6 @@ import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
-import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import {
@@ -115,7 +110,6 @@ import {
   SessionChipsGrouped,
   toSessionChipInput,
 } from "@/components/sessions/SessionChips";
-import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
 import { CompletionScene } from "@/components/ui/ilwir";
@@ -151,6 +145,7 @@ import { reviewCardsFor } from "@/components/sessions/review/review-nudge-utils"
 import { REVIEW_WINDOW_MS } from "@/lib/session-review/window";
 import { HowThisSessionWorks } from "@/components/sessions/HowThisSessionWorks";
 import { MatchdayInfo } from "@/components/sessions/MatchdayInfo";
+import { VenuePrayerSurface } from "@/components/sessions/VenuePrayerSurface";
 import { HostToolsSection } from "@/components/sessions/HostToolsSection";
 import {
   SessionLineupBlock,
@@ -1994,75 +1989,29 @@ function SessionDetailPageInner() {
 
       <SessionSectionBoundary section="matchday-info" label="Matchday details">
       <MatchdayInfo>
-            {!isPastSession && (
-              <WeatherCompanion
-                venueType={(s as any).venue_type ?? "outdoor"}
-                lat={s.lat}
-                lng={s.lng}
-                startAt={s.start_at}
-              />
-            )}
-
-      <SessionSectionBoundary section="prayer-context" label="Prayer times">
-      {s.start_at && !isPastSession && (
-        <section className="mt-4 px-5">
-          <PrayerAwareCallout key={prayerContextKey} sessionId={sessionId} isHost={isHost} />
-        </section>
-      )}
-
-      {s.start_at && !isPastSession && !isHost && (
-        <section className="mt-4 px-5">
-          <PlayerPrayerCard key={prayerContextKey}
-            sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null}
-            viewerId={authUser?.id ?? null} startAt={s.start_at ?? null} />
-        </section>
-      )}
-
-      {/* 029 T022: prayer windows around kickoff, for the host and joined players
-          only. The MAP worker owns the component; this route owns the mount. */}
-      {s.start_at && !isPastSession && (isHost || isJoinedPlayer) && (
-        <SessionPrayerWindowPills
-          sessionId={sessionId}
-          viewerId={authUser?.id ?? null}
-          lat={s.lat ?? null}
-          lng={s.lng ?? null}
-          startAt={s.start_at ?? null}
-          endAt={s.end_at ?? null}
-        />
-      )}
-      </SessionSectionBoundary>
-
-      {s.lat != null && s.lng != null && (
-        <section id="session-map" className="mt-4 px-5 scroll-mt-24">
-          <DeferredMapMount
-            placeholder={
-              <div
-                className="h-80 rounded-3xl border border-border bg-card/60"
-                aria-hidden
-              />
-            }
-          >
-            <PremiumSessionMap
-              sessionId={s.id}
-              lat={s.lat}
-              lng={s.lng}
-              title={s.title}
-              venueName={s.venue_name}
-              venueAddress={s.venue_address}
-              sport={s.sports?.name ?? null}
-              startAt={s.start_at}
-              endAt={s.end_at ?? null}
-              playFormat={s.play_format}
-              joinedCount={joinedCount}
-              capacity={s.capacity}
-              isHost={isHost}
-              joinsLocked={!!s.joins_locked}
-              sessionEnded={isPastSession}
-              height={320}
-            />
-          </DeferredMapMount>
-        </section>
-      )}
+      {/* 030 T020 — one venue/prayer/Qibla surface with ONE retry. Role gates
+          (host callout vs player card, host/joined prayer windows) live inside
+          the surface, so the route no longer mounts six independent cards. */}
+      <VenuePrayerSurface
+        sessionId={sessionId}
+        viewerId={authUser?.id ?? null}
+        lat={s.lat ?? null}
+        lng={s.lng ?? null}
+        startAt={s.start_at ?? null}
+        endAt={s.end_at ?? null}
+        venueType={(s as any).venue_type ?? null}
+        title={s.title ?? null}
+        venueName={s.venue_name ?? null}
+        venueAddress={s.venue_address ?? null}
+        sport={s.sports?.name ?? null}
+        playFormat={s.play_format ?? null}
+        joinedCount={joinedCount}
+        capacity={s.capacity ?? null}
+        isHost={isHost}
+        isJoinedPlayer={isJoinedPlayer}
+        isPastSession={isPastSession}
+        joinsLocked={!!s.joins_locked}
+      />
 
       <section className="mt-4 px-5">
         <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">

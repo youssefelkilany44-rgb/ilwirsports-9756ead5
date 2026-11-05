@@ -23,6 +23,12 @@ vi.mock("@/lib/rsvp.functions", () => ({ getVenuePrayerContext: "getVenuePrayerC
 vi.mock("@/lib/prayer-canonical", () => ({ getCanonicalPrayerTimes: mocks.canonical }));
 
 const ROUTE = readFileSync(join(process.cwd(), "src/routes/sessions.$sessionId.tsx"), "utf8");
+// 030 T020 moved the mount into the single VenuePrayerSurface; the role gate and
+// the real props are now asserted on that owner, not on the route.
+const SURFACE = readFileSync(
+  join(process.cwd(), "src/components/sessions/VenuePrayerSurface.tsx"),
+  "utf8",
+);
 
 const canonicalDay = (at: Date) => ({
   date: at.toISOString().slice(0, 10),
@@ -47,16 +53,21 @@ afterEach(cleanup);
 describe("029 session prayer mount", () => {
   it("mounts the pills for the host and joined players only", () => {
     // Role guard: host OR joined player, never a bare visitor or waitlisted user.
-    expect(ROUTE).toMatch(
-      /\(isHost \|\| isJoinedPlayer\)[\s\S]{0,400}<SessionPrayerWindowPills/,
+    expect(SURFACE).toMatch(
+      /\(isHost \|\| isJoinedPlayer\)[\s\S]{0,300}<SessionPrayerWindowPills/,
     );
-    expect(ROUTE).toContain('import { SessionPrayerWindowPills } from "@/components/sessions/SessionPrayerWindowPills"');
-    // Not rendered for a past session.
-    expect(ROUTE).toMatch(/s\.start_at && !isPastSession && \(isHost \|\| isJoinedPlayer\)/);
+    expect(SURFACE).toContain(
+      'import { SessionPrayerWindowPills } from "@/components/sessions/SessionPrayerWindowPills"',
+    );
+    // Not rendered for a past session, and only when a kickoff exists.
+    expect(SURFACE).toContain("showPrayer && (isHost || isJoinedPlayer)");
+    expect(SURFACE).toContain("const showPrayer = !!startAt && !isPastSession;");
+    // The route mounts the single surface once.
+    expect(ROUTE.match(/<VenuePrayerSurface/g) ?? []).toHaveLength(1);
   });
 
   it("passes the component's real props from the route", () => {
-    const mount = ROUTE.slice(ROUTE.indexOf("<SessionPrayerWindowPills"));
+    const mount = SURFACE.slice(SURFACE.indexOf("<SessionPrayerWindowPills"));
     const block = mount.slice(0, mount.indexOf("/>"));
     for (const prop of ["sessionId", "viewerId", "lat", "lng", "startAt", "endAt"]) {
       expect(block).toContain(`${prop}=`);

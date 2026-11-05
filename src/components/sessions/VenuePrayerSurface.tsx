@@ -1,0 +1,162 @@
+import { useState } from "react";
+import { RotateCw } from "lucide-react";
+import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
+import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
+import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
+import { SessionPrayerWindowPills } from "@/components/sessions/SessionPrayerWindowPills";
+import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
+import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
+
+/**
+ * 030 T020 — ONE venue, prayer and Qibla surface.
+ *
+ * The session-detail page used to mount up to six independent cards, each with
+ * its own fetch and Retry. A single provider failure therefore produced three
+ * "unavailable" messages and three Retry buttons. This surface keeps the same
+ * role-gated content but presents it as one card with ONE retry control, and
+ * mounts the map only when it is about to be visible.
+ *
+ * Role gates preserved:
+ *  - weather: everyone, outdoor/indoor handled by the component itself;
+ *  - prayer card: host sees the host callout, a player sees the player card —
+ *    never both;
+ *  - prayer windows: host or joined player only (029 T022);
+ *  - map: anyone with valid coordinates.
+ */
+export type VenuePrayerSurfaceProps = {
+  sessionId: string;
+  viewerId: string | null;
+  lat: number | null | undefined;
+  lng: number | null | undefined;
+  startAt: string | null | undefined;
+  endAt: string | null | undefined;
+  venueType: string | null | undefined;
+  title: string | null;
+  venueName: string | null;
+  venueAddress: string | null;
+  sport: string | null;
+  playFormat: string | null | undefined;
+  joinedCount: number | null | undefined;
+  capacity: number | null | undefined;
+  isHost: boolean;
+  isJoinedPlayer: boolean;
+  isPastSession: boolean;
+  joinsLocked: boolean;
+};
+
+export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
+  const {
+    sessionId,
+    viewerId,
+    lat,
+    lng,
+    startAt,
+    endAt,
+    venueType,
+    title,
+    venueName,
+    venueAddress,
+    sport,
+    playFormat,
+    joinedCount,
+    capacity,
+    isHost,
+    isJoinedPlayer,
+    isPastSession,
+    joinsLocked,
+  } = props;
+
+  // One retry control remounts every child, so a provider blip is recovered
+  // from one place instead of three separate buttons.
+  const [retryKey, setRetryKey] = useState(0);
+  const showPrayer = !!startAt && !isPastSession;
+  const hasCoords = lat != null && lng != null;
+
+  return (
+    <section className="mt-4 px-5" data-venue-prayer-surface>
+      <div className="rounded-3xl border border-border bg-card/60 p-4 shadow-elegant">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            Venue &amp; prayer
+          </p>
+          <button
+            type="button"
+            onClick={() => setRetryKey((n) => n + 1)}
+            className="min-h-11 rounded-full border border-border px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
+            aria-label="Retry venue and prayer data"
+          >
+            <RotateCw className="mr-1 inline h-3 w-3" aria-hidden />
+            Retry
+          </button>
+        </div>
+
+        <div key={retryKey} className="space-y-3">
+          {!isPastSession && (
+            <WeatherCompanion
+              venueType={(venueType as "indoor" | "outdoor" | null) ?? "outdoor"}
+              lat={lat ?? null}
+              lng={lng ?? null}
+              startAt={startAt ?? null}
+            />
+          )}
+
+          {showPrayer &&
+            (isHost ? (
+              <PrayerAwareCallout sessionId={sessionId} isHost />
+            ) : (
+              <PlayerPrayerCard
+                sessionId={sessionId}
+                lat={lat ?? null}
+                lng={lng ?? null}
+                viewerId={viewerId}
+                startAt={startAt ?? null}
+              />
+            ))}
+
+          {showPrayer && (isHost || isJoinedPlayer) && (
+            <SessionPrayerWindowPills
+              sessionId={sessionId}
+              viewerId={viewerId}
+              lat={lat ?? null}
+              lng={lng ?? null}
+              startAt={startAt ?? null}
+              endAt={endAt ?? null}
+            />
+          )}
+
+          {hasCoords && (
+            <div id="session-map" className="scroll-mt-24">
+              <DeferredMapMount
+                placeholder={
+                  <div
+                    className="h-80 rounded-3xl border border-border bg-card/60"
+                    aria-hidden
+                  />
+                }
+              >
+                <PremiumSessionMap
+                  sessionId={sessionId}
+                  lat={lat as number}
+                  lng={lng as number}
+                  title={title ?? ""}
+                  venueName={venueName}
+                  venueAddress={venueAddress}
+                  sport={sport}
+                  startAt={startAt ?? null}
+                  endAt={endAt ?? null}
+                  playFormat={playFormat ?? null}
+                  joinedCount={joinedCount ?? 0}
+                  capacity={capacity ?? undefined}
+                  isHost={isHost}
+                  joinsLocked={joinsLocked}
+                  sessionEnded={isPastSession}
+                  height={320}
+                />
+              </DeferredMapMount>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
