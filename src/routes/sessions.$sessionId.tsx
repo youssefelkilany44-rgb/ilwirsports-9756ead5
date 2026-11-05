@@ -10,6 +10,7 @@ import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOver
 import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
+import { SessionPrayerWindowPills } from "@/components/sessions/SessionPrayerWindowPills";
 import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
@@ -2012,6 +2013,19 @@ function SessionDetailPageInner() {
             sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null}
             viewerId={authUser?.id ?? null} startAt={s.start_at ?? null} />
         </section>
+      )}
+
+      {/* 029 T022: prayer windows around kickoff, for the host and joined players
+          only. The MAP worker owns the component; this route owns the mount. */}
+      {s.start_at && !isPastSession && (isHost || isJoinedPlayer) && (
+        <SessionPrayerWindowPills
+          sessionId={sessionId}
+          viewerId={authUser?.id ?? null}
+          lat={s.lat ?? null}
+          lng={s.lng ?? null}
+          startAt={s.start_at ?? null}
+          endAt={s.end_at ?? null}
+        />
       )}
       </SessionSectionBoundary>
 
