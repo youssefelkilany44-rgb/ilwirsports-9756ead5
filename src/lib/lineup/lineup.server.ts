@@ -669,9 +669,18 @@ export async function saveLineupSettings(
   // Write the booking capacity only when the lineup actually moves it, so an
   // unrelated save (names, link, or turning the lineup back on with an already
   // matching limit) stays on the plain settings RPC.
+  // A save that leaves the shape unchanged (same formation, team count and
+  // on/off state, no explicit bench) preserves a legacy capacity mismatch,
+  // matching host_set_lineup_settings' contract.
+  const shapeChanged =
+    !current ||
+    current.enabled !== true ||
+    Number(current.team_count) !== input.teamCount ||
+    current.formation !== formation.name ||
+    input.benchPerTeam !== undefined;
   const capacityToWrite =
     input.capacity ??
-    (enabled && canonicalCapacity !== null && canonicalCapacity !== sessionCapacity
+    (shapeChanged && enabled && canonicalCapacity !== null && canonicalCapacity !== sessionCapacity
       ? canonicalCapacity
       : undefined);
   const savedCapacity = capacityToWrite ?? sessionCapacity;
