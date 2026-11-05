@@ -76,6 +76,9 @@ type Props = {
   userLng?: number | null;
   /** When true, fetch + show mosque + prayer-friendly chips. */
   barakahMode?: boolean;
+  /** Open the existing venue picker directly at its drop-pin map. */
+  onOpenDropPin?: () => void;
+  onMapStatusChange?: (status: "idle" | "loading" | "ready" | "error") => void;
 };
 
 export function VenueLiveMapCard({
@@ -90,6 +93,8 @@ export function VenueLiveMapCard({
   userLat,
   userLng,
   barakahMode = false,
+  onOpenDropPin,
+  onMapStatusChange,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
@@ -102,6 +107,12 @@ export function VenueLiveMapCard({
   const [expanded, setExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
+  const [mapStatus, setMapStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [mapRetryKey, setMapRetryKey] = useState(0);
+
+  useEffect(() => {
+    onMapStatusChange?.(mapStatus);
+  }, [mapStatus, onMapStatusChange]);
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
@@ -171,58 +182,83 @@ export function VenueLiveMapCard({
 
   // ── Map lifecycle ────────────────────────────────────────────────
   useEffect(() => {
-    if (typeof window === "undefined" || !wrapRef.current || !hasVenue) return;
+    if (typeof window === "undefined") return;
+    if (!hasVenue || !wrapRef.current) {
+      if (!hasVenue) {
+        mapRef.current?.remove();
+        mapRef.current = null;
+        LRef.current = null;
+        venueLayerRef.current = null;
+        userLayerRef.current = null;
+        mosqueLayerRef.current = null;
+        setMapStatus("idle");
+      }
+      return;
+    }
     let cancelled = false;
     let cleanup: (() => void) | undefined;
+    setMapStatus("loading");
 
     (async () => {
-      const [{ default: L }] = await Promise.all([
-        import("leaflet"),
-        import("leaflet/dist/leaflet.css"),
-      ]);
-      if (cancelled || !wrapRef.current) return;
-      LRef.current = L;
+      try {
+        const [{ default: L }] = await Promise.all([
+          import("leaflet"),
+          import("leaflet/dist/leaflet.css"),
+        ]);
+        if (cancelled || !wrapRef.current) return;
+        LRef.current = L;
 
-      if (!mapRef.current) {
-        mapRef.current = L.map(wrapRef.current, {
-          zoomControl: false,
-          attributionControl: false,
-          dragging: true,
-          scrollWheelZoom: true,
-          doubleClickZoom: true,
-          boxZoom: false,
-          touchZoom: true,
-          keyboard: true,
-          inertia: true,
-          inertiaDeceleration: 2200,
-          worldCopyJump: true,
-          zoomSnap: 0.25,
-          wheelPxPerZoomLevel: 80,
-        }).setView([lat!, lng!], 15);
+        if (!mapRef.current) {
+          mapRef.current = L.map(wrapRef.current, {
+            zoomControl: false,
+            attributionControl: false,
+            dragging: true,
+            scrollWheelZoom: true,
+            doubleClickZoom: true,
+            boxZoom: false,
+            touchZoom: true,
+            keyboard: true,
+            inertia: true,
+            inertiaDeceleration: 2200,
+            worldCopyJump: true,
+            zoomSnap: 0.25,
+            wheelPxPerZoomLevel: 80,
+          }).setView([lat!, lng!], 15);
 
-        // Two-finger pan on mobile keeps single-finger gestures available
-        // for vertical page scroll, but we still allow drag for desktop.
-        L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
+          // Two-finger pan on mobile keeps single-finger gestures available
+          // for vertical page scroll, but we still allow drag for desktop.
+          L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
-        createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
+          createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
+        }
+
+        const invalidate = createInvalidator(() => mapRef.current);
+        const detach = attachResizeListeners(wrapRef.current, invalidate);
+        cleanup = () => detach();
+        mapRef.current.whenReady(() => {
+          if (!cancelled) setMapStatus("ready");
+        });
+      } catch {
+        if (!cancelled) {
+          mapRef.current?.remove();
+          mapRef.current = null;
+          LRef.current = null;
+          setMapStatus("error");
+        }
       }
-
-      const invalidate = createInvalidator(() => mapRef.current);
-      const detach = attachResizeListeners(wrapRef.current, invalidate);
-      cleanup = () => detach();
     })();
 
     return () => {
       cancelled = true;
       cleanup?.();
     };
-  }, [hasVenue, lat, lng]);
+  }, [hasVenue, lat, lng, mapRetryKey]);
 
   // Smooth fly when venue changes
   useEffect(() => {
     const map = mapRef.current;
     const L = LRef.current;
-    if (!map || !L || !hasVenue) return;
+    if (!map || !L || !hasVenue || mapStatus !== "ready") return;
 
     map.flyTo([lat!, lng!], 15, { animate: true, duration: 1.0, easeLinearity: 0.25 });
 
@@ -275,13 +311,13 @@ export function VenueLiveMapCard({
       marker.getElement()!.setAttribute("aria-label", `Open details for ${venueName ?? "venue"}`);
       marker.getElement()!.setAttribute("role", "button");
     }
-  }, [hasVenue, lat, lng, sportEmoji, venueName]);
+  }, [hasVenue, lat, lng, sportEmoji, venueName, mapStatus]);
 
   // User position marker + ambient route line
   useEffect(() => {
     const map = mapRef.current;
     const L = LRef.current;
-    if (!map || !L || !hasVenue) return;
+    if (!map || !L || !hasVenue || mapStatus !== "ready") return;
     if (userLayerRef.current) userLayerRef.current.remove();
     if (userLat == null || userLng == null) return;
 
@@ -321,13 +357,13 @@ export function VenueLiveMapCard({
       duration: 1.0,
       easeLinearity: 0.25,
     });
-  }, [hasVenue, lat, lng, userLat, userLng, routeChoice]);
+  }, [hasVenue, lat, lng, userLat, userLng, routeChoice, mapStatus]);
 
   // Mosque marker — only when Barakah is on AND OSM actually returned one.
   useEffect(() => {
     const map = mapRef.current;
     const L = LRef.current;
-    if (!map || !L) return;
+    if (!map || !L || mapStatus !== "ready") return;
     if (mosqueLayerRef.current) {
       mosqueLayerRef.current.remove();
       mosqueLayerRef.current = null;
@@ -345,7 +381,7 @@ export function VenueLiveMapCard({
       iconAnchor: [14, 14],
     });
     L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(mosqueLayerRef.current);
-  }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng]);
+  }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng, mapStatus]);
 
   // Final teardown
   useEffect(() => {
@@ -367,16 +403,26 @@ export function VenueLiveMapCard({
           <div className="absolute -top-10 -left-10 h-48 w-48 rounded-full bg-emerald-core/15 blur-3xl" />
           <div className="absolute -bottom-12 -right-12 h-56 w-56 rounded-full bg-amber-300/10 blur-3xl" />
         </div>
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <div className="grid h-12 w-12 place-items-center rounded-2xl border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
             <MapPin className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-pearl">Pick a venue to light up the map</p>
             <p className="text-[11px] text-mist">
-              Straight-line distance and source-backed venue signals appear once you choose.
+              No venue selected. Open the map to place a pin or search for a real venue.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={onOpenDropPin}
+            data-testid="session-venue-open-map"
+            disabled={!onOpenDropPin}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-core/40 bg-emerald-core/15 px-4 text-sm font-semibold text-emerald-glow transition hover:bg-emerald-core/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          >
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Open map and drop a pin
+          </button>
         </div>
       </div>
     );
@@ -398,6 +444,24 @@ export function VenueLiveMapCard({
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-[0_30px_60px_-30px_oklch(0.78_0.16_156/0.45)]"
       >
+        {mapStatus === "loading" && (
+          <div role="status" className="absolute inset-0 z-[20] grid place-items-center bg-card/75 text-sm text-pearl">
+            Loading venue map…
+          </div>
+        )}
+        {mapStatus === "error" && (
+          <div role="alert" className="absolute inset-x-3 top-12 z-[401] mx-auto flex max-w-sm flex-col items-center gap-2 rounded-2xl border border-destructive/40 bg-background/95 p-4 text-center shadow-xl">
+            <p className="text-sm font-semibold text-pearl">The venue map could not load.</p>
+            <p className="text-xs text-mist">Your selected venue is still saved. Retry to load the map.</p>
+            <button
+              type="button"
+              onClick={() => setMapRetryKey((key) => key + 1)}
+              className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-pearl hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            >
+              Retry map
+            </button>
+          </div>
+        )}
         {/* the map */}
         <motion.div
           ref={wrapRef}

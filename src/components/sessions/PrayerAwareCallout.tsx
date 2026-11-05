@@ -38,9 +38,20 @@ function formatIn(mins: number): string {
 export function PrayerAwareCallout({ sessionId, isHost }: Props) {
   const fetcher = useServerFn(getVenuePrayerContext);
   const [ctx, setCtx] = useState<VenuePrayerContext | null>(null);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setCtx(null);
+      setRefresh((value) => value + 1);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    setCtx(null);
     fetcher({ data: { session_id: sessionId } })
       .then((c) => {
         if (!cancelled) setCtx(c);
@@ -51,7 +62,7 @@ export function PrayerAwareCallout({ sessionId, isHost }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [fetcher, sessionId]);
+  }, [fetcher, sessionId, refresh]);
 
   if (!ctx) return null;
 

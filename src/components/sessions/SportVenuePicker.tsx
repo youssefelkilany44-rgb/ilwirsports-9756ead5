@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronRight, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -28,21 +28,48 @@ export function SportVenuePicker({
   sportLabel,
   value,
   onChange,
+  openDropPinRequest = 0,
 }: {
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
   value: SportVenuePickerValue;
   onChange: (v: SportVenuePickerValue) => void;
+  /** Increment to open the picker directly at its existing drop-pin map. */
+  openDropPinRequest?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const seenDropPinRequest = useRef(openDropPinRequest);
   const { region } = useRegionContext();
   // Reuse the globally warmed geolocation (cached + live) so the venue sheet
   // gets nearby→far ranking without re-prompting for permission.
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
+  const geoStatus = useGeoStore((s) => s.status);
+  const lastGeoRequestedAt = useGeoStore((s) => s.lastRequestedAt);
+  const requestLocation = useGeoStore((s) => s.request);
   const geo = useMemo(() => (lat != null && lng != null ? { lat, lng } : null), [lat, lng]);
   const hasVenue = !!(value.lat != null && value.lng != null);
+  const requestedLocationOnEntry = useRef(false);
+
+  useEffect(() => {
+    if (requestedLocationOnEntry.current) return;
+    requestedLocationOnEntry.current = true;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      useGeoStore.setState({ status: "unavailable" });
+      return;
+    }
+    // A shared request may already have been made by the application shell or
+    // this flow. Do not prompt twice on the sheet / pin panel's first render.
+    if (lastGeoRequestedAt != null && Date.now() - lastGeoRequestedAt < 5 * 60_000) return;
+    requestLocation();
+  }, [lastGeoRequestedAt, requestLocation]);
+
+  useEffect(() => {
+    if (openDropPinRequest <= seenDropPinRequest.current) return;
+    seenDropPinRequest.current = openDropPinRequest;
+    setOpen(true);
+  }, [openDropPinRequest]);
 
   // Re-apply a venue created via the fullscreen /sessions/new/pin route.
   useEffect(() => {
@@ -173,6 +200,30 @@ export function SportVenuePicker({
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </motion.button>
 
+      {(geoStatus === "denied" || geoStatus === "unavailable") && (
+        <div
+          role="status"
+          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-[11px] text-amber-100"
+          data-testid="venue-location-recovery"
+        >
+          <span>
+            {geoStatus === "denied"
+              ? "Location permission was denied. Search or drop a pin manually, or retry location."
+              : "Location is unavailable on this device. Search or drop a pin manually."}
+          </span>
+          {geoStatus === "denied" && (
+            <button
+              type="button"
+              onClick={requestLocation}
+              className="min-h-11 rounded-lg border border-amber-200/30 px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              data-testid="venue-location-retry"
+            >
+              Retry location
+            </button>
+          )}
+        </div>
+      )}
+
       <VenuePickerSheet
         open={open}
         onOpenChange={setOpen}
@@ -184,6 +235,7 @@ export function SportVenuePicker({
         city={region.city}
         selectedId={value.venue_id}
         onSelect={handleSelect}
+        openDropPinRequest={openDropPinRequest}
       />
     </div>
   );

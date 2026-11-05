@@ -200,6 +200,7 @@ export function VenuePickerSheet({
   city,
   selectedId,
   onSelect,
+  openDropPinRequest = 0,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -211,6 +212,8 @@ export function VenuePickerSheet({
   city?: string | null;
   selectedId: string | null;
   onSelect: (v: SelectedVenue) => void;
+  /** Increment to open directly at the existing drop-pin map. */
+  openDropPinRequest?: number;
 }) {
   const motionMode = useMotionPreference();
   const reduced = motionMode.reduced;
@@ -271,6 +274,7 @@ export function VenuePickerSheet({
   const dropPinPanelRef = useRef<HTMLDivElement | null>(null);
   const dropPinScrollState = useRef<{ el: HTMLElement; top: number } | null>(null);
   const dropPinOpenedAtRef = useRef<number | null>(null);
+  const seenDropPinRequest = useRef(openDropPinRequest);
 
   /** Walk up the DOM to find the nearest scrollable ancestor. */
   function findScrollParent(node: HTMLElement | null): HTMLElement | null {
@@ -307,6 +311,12 @@ export function VenuePickerSheet({
       } catch {}
     }, 320);
   }
+
+  useEffect(() => {
+    if (!open || openDropPinRequest <= seenDropPinRequest.current) return;
+    seenDropPinRequest.current = openDropPinRequest;
+    goToPinDrop("");
+  }, [open, openDropPinRequest, goToPinDrop]);
 
   function closeDropPin(reason: "user" | "esc" | "confirmed" = "user") {
     setDropPinOpen(false);

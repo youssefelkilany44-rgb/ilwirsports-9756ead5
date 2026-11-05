@@ -15,7 +15,6 @@ import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
 import { VenueConfirmationCard } from "@/components/sessions/VenueConfirmationCard";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { venueDraftFromSessionValue, type VenueDraftSnapshot } from "@/lib/venue-model";
@@ -96,30 +95,17 @@ export function SessionVenueField({
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? (undefined as any))?.emoji ?? null;
 
-  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
-  const [mapReady, setMapReady] = useState(false);
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => {},
-      { maximumAge: 5 * 60 * 1000, timeout: 4000 },
-    );
-  }, [geo]);
-
-  // Map initialisation grace window. Becomes ready after a paint tick so the
-  // skeleton overlay surfaces just long enough to feel intentional.
-  useEffect(() => {
-    if (mapReady) return;
-    const t = setTimeout(() => setMapReady(true), 450);
-    return () => clearTimeout(t);
-  }, [mapReady]);
+  const [mapStatus, setMapStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [openDropPinRequest, setOpenDropPinRequest] = useState(0);
+  const hasCoords = value.lat != null && value.lng != null;
+  const venueUiReady = !hasCoords || mapStatus === "ready" || mapStatus === "error";
+  const requestDropPin = () => setOpenDropPinRequest((request) => request + 1);
 
   const validation = useMemo(() => validateSessionVenueDetailed(value), [value]);
   const { message: error, issues } = validation;
   useEffect(() => {
-    onValidityChange?.({ valid: validation.valid, ready: mapReady, error, issues });
-  }, [validation.valid, error, issues, mapReady, onValidityChange]);
+    onValidityChange?.({ valid: validation.valid, ready: venueUiReady, error, issues });
+  }, [validation.valid, error, issues, venueUiReady, onValidityChange]);
   const hasIssue = (k: VenueFieldIssue) => showError && issues.includes(k);
 
   if (!sportId) {
@@ -145,6 +131,7 @@ export function SessionVenueField({
           lat: value.lat,
           lng: value.lng,
         }}
+        openDropPinRequest={openDropPinRequest}
         onChange={(v) =>
           onChange({
             ...value,
@@ -171,19 +158,12 @@ export function SessionVenueField({
           sportId={sportId}
           sportLabel={sportLabel}
           sportEmoji={sportEmoji}
-          userLat={geo?.lat ?? null}
-          userLng={geo?.lng ?? null}
+          userLat={null}
+          userLng={null}
           barakahMode={barakah}
+          onMapStatusChange={setMapStatus}
+          onOpenDropPin={requestDropPin}
         />
-        {!mapReady && (
-          <div
-            aria-busy="true"
-            aria-label="Loading map"
-            className="absolute inset-0 z-10 overflow-hidden rounded-3xl"
-          >
-            <Skeleton className="h-full w-full rounded-3xl bg-card/70" />
-          </div>
-        )}
         {hasIssue("coords") && (
           <p className="mt-1.5 text-[11px] text-destructive">
             Drop a pin or pick a nearby venue to set coordinates.

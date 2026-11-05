@@ -33,9 +33,21 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const onOnline = () => {
+      setCtx(null);
+      setError(null);
+      setLoading(true);
+      setAttempt((value) => value + 1);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setCtx(null);
     fetcher({ data: { session_id: sessionId } })
       .then((c) => {
         if (cancelled) return;
@@ -44,7 +56,11 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
           setError("Prayer context is unavailable. Please retry.");
         } else setCtx(c);
       })
-      .catch(() => !cancelled && setError("Prayer context is unavailable. Please retry."))
+      .catch(() => {
+        if (cancelled) return;
+        setCtx(null);
+        setError("Prayer context is unavailable. Please retry.");
+      })
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;

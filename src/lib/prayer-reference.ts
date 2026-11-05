@@ -158,17 +158,10 @@ export function resolvePrayerMethod(lat: number, lng: number): PrayerMethod {
 /**
  * Verify a string is a plausible IANA timezone the browser can format with.
  * AlAdhan's meta.timezone is usually IANA (e.g. "Asia/Kuala_Lumpur") but we
- * do not trust it blindly.
+ * do not trust it blindly. Delegates to the shared helper so weather and
+ * prayer agree on one rule without importing this module's zone polygons.
  */
-export function isValidIanaTimezone(tz: string | null | undefined): tz is string {
-  if (!tz || typeof tz !== "string") return false;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isValidIanaTimezone } from "./timezone";
 
 // ── Batch 1D · Malaysia JAKIM zone mapping ─────────────────────────────
 //

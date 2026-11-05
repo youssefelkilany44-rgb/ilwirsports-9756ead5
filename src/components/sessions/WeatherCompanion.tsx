@@ -12,7 +12,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PerkGate } from "@/components/feature/PerkGate";
-import { Cloud, CloudRain, Home, Leaf, Sun, Thermometer, Wind } from "lucide-react";
+import { isValidIanaTimezone } from "@/lib/timezone";
+import { Cloud, CloudRain, Home, Leaf, RefreshCw, Sun, Thermometer, Wind } from "lucide-react";
 import {
   type AqiScale,
   type VenueAirQuality,
@@ -20,7 +21,6 @@ import {
   aqiLabel,
   fetchVenueAirQuality,
   fetchVenueForecast,
-  getAirQualityCopy,
   getWeatherCopy,
   pickAqi,
   toneAccent,
@@ -40,6 +40,43 @@ function readUnitPref(locale: string): UnitSystem {
     /* storage unavailable — locale default still applies */
   }
   return defaultUnitForLocale(locale);
+}
+
+function formatSourceTime(value: string | number | undefined, timezone?: string | null): string {
+  if (value == null) return "time unavailable";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "time unavailable";
+  // A provider-supplied zone we cannot format is untrustworthy. Printing the
+  // exact instant is truthful; re-using the invalid zone in the fallback (as
+  // this used to) threw a second RangeError and blanked the whole card.
+  if (timezone && !isValidIanaTimezone(timezone)) return date.toISOString();
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "numeric",
+    month: "short",
+    ...(timezone ? { timeZone: timezone } : {}),
+  };
+  try {
+    return new Intl.DateTimeFormat(undefined, options).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function formatHour(value: string, timezone?: string | null): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const zone = isValidIanaTimezone(timezone) ? timezone : null;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      ...(zone ? { timeZone: zone } : {}),
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
 }
 
 type Props = {
@@ -92,7 +129,7 @@ function IndoorWeather({
   startAt: string | null | undefined;
 }) {
   const [scale, setScale] = useState<AqiScale>("eu");
-  const { data: air, isLoading } = useVenueAirQuality(lat, lng, startAt);
+  const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
   const showAir = lat != null && lng != null && !!startAt;
 
   return (
@@ -116,11 +153,34 @@ function IndoorWeather({
           <div className="flex items-center gap-2.5 min-w-0">
             <Leaf className="h-3.5 w-3.5 text-mist shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-              Air near venue
+              Outdoor air near venue
             </span>
             <AirReadout air={air ?? null} scale={scale} isLoading={isLoading} compact />
           </div>
           <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+        </div>
+      ) : null}
+      {showAir ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/20 px-3.5 py-2.5">
+          <p className="min-w-0 text-[10px] leading-relaxed text-mist">
+            {air
+              ? `Open-Meteo CAMS forecast for ${formatSourceTime(air.forecastFor, air.timezone)} · retrieved ${formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.`
+              : isLoading
+                ? "Loading outdoor air-quality forecast…"
+                : "Outdoor air-quality forecast unavailable for this venue or time."}
+          </p>
+          {!isLoading && !air && (
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
+              data-testid="aqi-retry"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
+              {isFetching ? "Retrying…" : "Retry AQI"}
+            </button>
+          )}
         </div>
       ) : null}
     </div>
@@ -156,7 +216,12 @@ function OutdoorWeather({
   };
   const [scale, setScale] = useState<AqiScale>("eu");
 
-  const { data, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching: weatherFetching,
+    refetch: refetchWeather,
+  } = useQuery({
     queryKey: ["venue-weather", lat.toFixed(2), lng.toFixed(2), startAt.slice(0, 13)],
     queryFn: ({ signal }) => fetchVenueForecast({ lat, lng, at: startAt, signal }),
     staleTime: 10 * 60 * 1000,
@@ -164,19 +229,54 @@ function OutdoorWeather({
     retry: 1,
   });
 
-  const { data: air, isLoading: airLoading } = useVenueAirQuality(lat, lng, startAt);
+  const airQuery = useVenueAirQuality(lat, lng, startAt);
+  const {
+    data: air,
+    isLoading: airLoading,
+    isFetching: airFetching,
+    refetch: refetchAir,
+  } = airQuery;
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return (
-      <div className="mt-4 h-[112px] animate-pulse rounded-2xl border border-border bg-card/40" />
+      <div role="status" aria-label="Loading weather and air-quality forecast" className="mt-4 h-[112px] animate-pulse rounded-2xl border border-border bg-card/40" />
     );
   }
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="mt-4 space-y-2">
+        <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-pearl">Weather forecast unavailable</p>
+            <p className="mt-1 text-xs leading-relaxed text-mist">
+              We could not load weather for this venue and kickoff time.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refetchWeather()}
+            disabled={weatherFetching}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/30 px-4 text-sm font-semibold text-pearl hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
+          >
+            <RefreshCw className={cn("h-4 w-4", weatherFetching && "animate-spin")} aria-hidden="true" />
+            {weatherFetching ? "Retrying…" : "Retry weather"}
+          </button>
+        </div>
+        <AirQualityPanel
+          scale={scale}
+          setScale={setScale}
+          air={air ?? null}
+          isLoading={airLoading}
+          isFetching={airFetching}
+          onRetry={() => void refetchAir()}
+        />
+      </div>
+    );
+  }
 
   const accent = toneAccent(data.tone);
   const copy = getWeatherCopy({ tone: data.tone, isRamadan });
   const picked = air ? pickAqi(air, scale) : null;
-  const airCopy = picked ? getAirQualityCopy(picked.band) : null;
   const airAcc = picked ? aqiAccent(picked.band) : null;
 
   return (
@@ -223,61 +323,122 @@ function OutdoorWeather({
       </div>
       <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>{copy}</p>
 
-      {/* Outdoor-only AQI footer: unit toggle + AQI scale toggle + advisory.
-          The unit toggle sits beside the existing AQI toggle — the established
-          control pattern on this card (FR-076). The footer also carries the
-          forecast source and its update time (FR-077). */}
-      <div className="flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2">
+      <div className="flex flex-col gap-2 border-t border-white/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
-          {airLoading && !air ? (
-            <AqiAdvisorySkeleton />
-          ) : airCopy ? (
-            <p className={cn("flex items-center gap-1.5 text-[11px] leading-snug", airAcc?.text)}>
-              <span className={cn("inline-block h-1.5 w-1.5 rounded-full", airAcc?.dot)} />
-              {airCopy}
+          <p className="text-[10px] leading-relaxed text-mist">
+            Weather forecast for {formatSourceTime(data.forecastFor, data.timezone)} · Open-Meteo ·
+            {" "}retrieved {formatSourceTime(data.fetchedAt, data.timezone)}.
+          </p>
+          {air ? (
+            <p className="mt-1 text-[10px] leading-relaxed text-mist" data-testid="aqi-source-freshness">
+              {scale.toUpperCase()} AQI {picked?.value == null ? "unavailable" : Math.round(picked.value)}
+              {picked?.value != null ? ` · ${aqiLabel(picked.band, scale, picked.value)}` : ""} · Open-Meteo CAMS air-quality forecast for {formatSourceTime(air.forecastFor, air.timezone)}; retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
             </p>
           ) : (
-            <p className="text-[11px] text-mist">Air quality looks healthy near kickoff.</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-mist" role={airLoading ? "status" : "alert"}>
+              <span>{airLoading ? "Loading air-quality forecast…" : "Air-quality forecast unavailable for this time."}</span>
+              {!airLoading && (
+                <button type="button" onClick={() => void refetchAir()} disabled={airFetching} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60" data-testid="aqi-retry">
+                  <RefreshCw className={cn("h-3.5 w-3.5", airFetching && "animate-spin")} aria-hidden="true" />
+                  {airFetching ? "Retrying…" : "Retry AQI"}
+                </button>
+              )}
+            </div>
           )}
-          <p className="mt-1 truncate text-[10px] text-mist">
-            Forecast · Open-Meteo · updated{" "}
-            {new Date(data.forecastFor).toLocaleString(undefined, {
-              hour: "2-digit",
-              minute: "2-digit",
-              day: "numeric",
-              month: "short",
-            })}
-          </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
           <UnitToggle unit={unit} onChange={changeUnit} />
           <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
         </div>
       </div>
 
-      {/* MEM-5 — Members-only hour-by-hour forecast teaser. Snapshot + alerts above stay free. */}
-      <PerkGate perk="weather.advanced">
-        <div className="border-t border-white/5 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-            Hour-by-hour & nowcast
-          </p>
-          <div className="mt-2 grid grid-cols-6 gap-1.5">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center"
-              >
-                <div className="text-[9px] text-mist">+{i + 1}h</div>
-                <div className="font-display text-sm font-bold text-pearl">
-                  {formatTemp(null, unit)}
+      {(data.hourlyForecast?.length ?? 0) > 0 ? (
+        <PerkGate perk="weather.advanced">
+          <div className="border-t border-white/5 px-4 py-3" data-testid="weather-hourly-forecast">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              Hourly weather forecast
+            </p>
+            <p className="mt-1 text-[10px] text-mist">Following hours from the kickoff forecast · Open-Meteo</p>
+            <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {data.hourlyForecast!.map((hour) => (
+                <div key={hour.at} className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center">
+                  <div className="text-[9px] text-mist">{formatHour(hour.at, data.timezone)}</div>
+                  <div className="font-display text-sm font-bold text-pearl">{formatTemp(hour.tempC, unit)}</div>
+                  <div className="text-[9px] text-mist">Rain {hour.precipitationProb == null ? "—" : `${Math.round(hour.precipitationProb)}%`}</div>
                 </div>
-                <div className="text-[9px] text-mist">—%</div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      </PerkGate>
+        </PerkGate>
+      ) : (
+        <p role="status" className="border-t border-white/5 px-4 py-3 text-[11px] text-mist" data-testid="weather-hourly-unavailable">
+          Hourly forecast is unavailable for the hours after this kickoff time.
+        </p>
+      )}
     </div>
+  );
+}
+
+function AirQualityPanel({
+  scale,
+  setScale,
+  air,
+  isLoading,
+  isFetching,
+  onRetry,
+}: {
+  scale: AqiScale;
+  setScale: (scale: AqiScale) => void;
+  air: VenueAirQuality | null;
+  isLoading: boolean;
+  isFetching: boolean;
+  onRetry: () => void;
+}) {
+  const picked = air ? pickAqi(air, scale) : null;
+  const hasValue = picked?.value != null;
+  return (
+    <section
+      aria-label="Outdoor air-quality forecast near venue"
+      className="rounded-2xl border border-border bg-card/25 px-3.5 py-3"
+      data-testid="aqi-forecast-panel"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+            <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> Outdoor air near venue
+          </p>
+          <p className="mt-1 text-sm font-semibold text-pearl" aria-live="polite">
+            {hasValue
+              ? `${scale.toUpperCase()} AQI ${Math.round(picked!.value!)} · ${aqiLabel(picked!.band, scale, picked!.value)}`
+              : isLoading
+                ? "Loading AQI forecast…"
+                : "AQI forecast unavailable for this scale and time."}
+          </p>
+          {air ? (
+            <p className="mt-1 text-[10px] leading-relaxed text-mist">
+              Open-Meteo CAMS forecast for {formatSourceTime(air.forecastFor, air.timezone)} · retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+            </p>
+          ) : (
+            <p className="mt-1 text-[10px] text-mist">A forecast value may not be available for every AQI scale.</p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+          {!isLoading && !air && (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={isFetching}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
+              data-testid="aqi-retry"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
+              {isFetching ? "Retrying…" : "Retry AQI"}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -293,19 +454,24 @@ function AirCell({
   accentText?: string;
 }) {
   const picked = air ? pickAqi(air, scale) : null;
+  const hasValue = picked?.value != null;
   return (
     <div className="flex flex-col items-center gap-0.5 px-2 py-3">
       <span className="text-mist">
         <Leaf className="h-3.5 w-3.5" />
       </span>
-      {isLoading && !picked ? (
+      {isLoading && !hasValue ? (
         <span className="mt-1 h-3 w-9 animate-pulse rounded bg-mist/15" />
       ) : (
-        <span className={cn("font-display text-base font-bold text-pearl", accentText)}>
-          {picked ? aqiLabel(picked.band) : "—"}
+        <span
+          className={cn("font-display text-base font-bold text-pearl", accentText)}
+          aria-label={hasValue ? `${scale.toUpperCase()} AQI ${Math.round(picked!.value!)}: ${aqiLabel(picked!.band, scale, picked!.value)}` : `${scale.toUpperCase()} AQI unavailable`}
+          title={hasValue ? aqiLabel(picked!.band, scale, picked!.value) : "AQI unavailable"}
+        >
+          {hasValue ? Math.round(picked!.value!) : "—"}
         </span>
       )}
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Air</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">{scale.toUpperCase()} AQI</span>
     </div>
   );
 }
@@ -337,11 +503,15 @@ function AirReadout({
     return <span className="text-[12px] text-mist">Unavailable</span>;
   }
 
+  if (picked.value == null) {
+    return <span className="text-[12px] text-mist">{scale.toUpperCase()} AQI unavailable</span>;
+  }
+
   return (
     <span className={cn("inline-flex items-center gap-1.5", acc?.text)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", acc?.dot)} />
       <span className={cn("font-semibold", compact ? "text-[12px]" : "text-sm")}>
-        {aqiLabel(picked.band)}
+        {aqiLabel(picked.band, scale, picked.value)}
       </span>
       {picked.value != null ? (
         <span className="text-[11px] text-mist">{Math.round(picked.value)}</span>

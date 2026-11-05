@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, ArrowLeft, CheckCircle2, Crosshair, Layers, Loader2, LocateFixed, MapPin, Navigation, RefreshCw, Satellite, Search } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Crosshair, Layers, Loader2, MapPin, Navigation, RefreshCw, Satellite, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
@@ -120,7 +120,6 @@ export function DropPinPanel({
   const lastUpdated = useGeoStore((s) => s.lastUpdated);
   const area = useGeoStore((s) => s.area);
   const geoStatus = useGeoStore((s) => s.status);
-  const requestGeo = useGeoStore((s) => s.request);
   const setGeo = useGeoStore((s) => s.set);
 
   const [name, setName] = useState(initialName);
@@ -147,12 +146,16 @@ export function DropPinPanel({
   const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
   const [geocoding, setGeocoding] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [geoPromptError, setGeoPromptError] = useState<string | null>(null);
+  const [locationActionPending, setLocationActionPending] = useState(false);
+  const locationRequestSequenceRef = useRef(0);
   const [geocodeRetryKey, setGeocodeRetryKey] = useState(0);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
 
   useEffect(() => {
     return () => {
+      locationRequestSequenceRef.current += 1;
       if (centerFrameRef.current != null) window.cancelAnimationFrame(centerFrameRef.current);
     };
   }, []);
@@ -160,7 +163,6 @@ export function DropPinPanel({
   // Esc closes the overlay; focus the back button on open.
   useEffect(() => {
     track("venues.drop_pin_overlay_opened", { sport_id: sportId ?? null });
-    requestGeo();
     closeButtonRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -405,25 +407,63 @@ export function DropPinPanel({
 
   function locateMe() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("Location not available on this device");
+      const requestedAt = Date.now();
+      useGeoStore.setState({ status: "unavailable", lastRequestedAt: requestedAt });
+      setGeoPromptError("Location isn't available on this device. Drop a pin manually or choose a nearby venue.");
       return;
     }
+    if (locationActionPending) return;
+
+    const requestId = ++locationRequestSequenceRef.current;
+    const requestedAt = Date.now();
+    setGeoPromptError(null);
+    setLocationActionPending(true);
+    useGeoStore.setState({ status: "loading", lastRequestedAt: requestedAt });
     track("venues.pin_overlay_locate_me_tapped", {});
-    requestGeo();
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        if (requestId !== locationRequestSequenceRef.current) return;
         const lat = p.coords.latitude;
         const lng = p.coords.longitude;
+        if (
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lng) ||
+          lat < -90 || lat > 90 ||
+          lng < -180 || lng > 180
+        ) {
+          useGeoStore.setState({ status: "unavailable" });
+          setGeoPromptError("We couldn't read a valid location. Retry location or drop a pin manually.");
+          setLocationActionPending(false);
+          return;
+        }
         setGeo(lat, lng);
+        const accuracyM = p.coords.accuracy;
+        if (Number.isFinite(accuracyM) && accuracyM >= 0) {
+          useGeoStore.setState({
+            accuracy: accuracyM,
+            confidence: accuracyM <= 100 ? "precise" : "approximate",
+          });
+        }
         programmaticMoveRef.current = true;
         try {
           const m = mapInstanceRef.current;
           if (m) m.setView([lat, lng], Math.max(m.getZoom?.() ?? 14, 15));
         } catch {}
         selectCoordinates(lat, lng, "locate");
+        setLocationActionPending(false);
       },
-      () => toast.error("Couldn't read your location"),
-      { enableHighAccuracy: true, timeout: 8_000, maximumAge: 5_000 },
+      (reason) => {
+        if (requestId !== locationRequestSequenceRef.current) return;
+        const denied = reason.code === reason.PERMISSION_DENIED || reason.code === 1;
+        useGeoStore.setState({ status: denied ? "denied" : "unavailable" });
+        setGeoPromptError(
+          denied
+            ? "Location access was denied. Allow location for this site in your browser settings, then tap Retry location. You can still drop a pin manually or choose a nearby venue."
+            : "We couldn't get your location. Tap Retry location, or drop a pin manually or choose a nearby venue.",
+        );
+        setLocationActionPending(false);
+      },
+      { enableHighAccuracy: true, timeout: 8_000, maximumAge: 5 * 60_000 },
     );
   }
 
@@ -547,6 +587,11 @@ export function DropPinPanel({
           : confidence === "cached"
             ? "Cached"
             : "No GPS";
+  const locationActionLabel = locationActionPending
+    ? "Locating…"
+    : geoStatus === "denied" || geoStatus === "unavailable"
+      ? "Retry location"
+      : "Use my location";
   const accuracyLabel = accuracy != null ? `±${Math.round(accuracy)} m` : null;
 
   const canConfirm = hasSelection && name.trim().length >= 2 && !saving && !!sportId;
@@ -652,13 +697,14 @@ export function DropPinPanel({
             </div>
             <button
               type="button"
-              onClick={() => requestGeo()}
+              onClick={locateMe}
+              disabled={locationActionPending}
               data-testid="venue-pin-gps-chip"
-              aria-label={`GPS status: ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}. Tap to refresh.`}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur-md shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6)] ${gpsTone}`}
+              aria-label={`${locationActionLabel}. Current GPS status: ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}.`}
+              className={`min-h-11 shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur-md shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6)] disabled:cursor-wait disabled:opacity-70 ${gpsTone}`}
             >
               <Satellite className="h-3 w-3" aria-hidden="true" />
-              {gpsLabel}
+              {locationActionLabel}
             </button>
           </div>
 
@@ -697,13 +743,16 @@ export function DropPinPanel({
             </p>
           </div>
 
-          {(geoStatus === "denied" || geoStatus === "unavailable") && (
+          {(geoPromptError || geoStatus === "denied" || geoStatus === "unavailable") && (
             <p
               role="status"
               className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200"
               data-testid="venue-pin-gps-fallback"
             >
-              GPS unavailable — drop a pin manually on the map or pick a nearby venue.
+              {geoPromptError ??
+                (geoStatus === "denied"
+                  ? "Location access was denied. Allow it for this site, then tap Retry location. You can drop a pin manually or choose a nearby venue."
+                  : "Location is unavailable on this device. Drop a pin manually or choose a nearby venue.")}
             </p>
           )}
 
@@ -821,6 +870,16 @@ export function DropPinPanel({
           </section>
         )}
 
+        <p
+          id="venue-pin-map-default"
+          role="note"
+          className={`mx-4 ${embedded ? "mt-2" : "mt-3"} text-[11px] leading-relaxed text-mist`}
+          data-testid="venue-pin-map-default"
+        >
+          {pin.lat == null || pin.lng == null
+            ? "Map starts in Kuala Lumpur, Malaysia. This is only a default view; no venue is selected until you place a pin or choose a venue."
+            : "Map is centered on your selected pin. Confirm its details below to save this venue."}
+        </p>
         <div
           data-testid="venue-pin-map-box"
           className={`relative ${
@@ -844,6 +903,7 @@ export function DropPinPanel({
             key={mapRetryKey}
             retryKey={mapRetryKey}
             chromeless
+          mapDescriptionId="venue-pin-map-default"
             className="relative h-full w-full overflow-hidden"
             mapClassName="leaflet-active absolute inset-0 z-0 h-full w-full"
             hintClassName="sr-only"
@@ -892,15 +952,6 @@ export function DropPinPanel({
 
           {mapReady && (
             <div className="absolute right-4 top-4 z-[7] flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={locateMe}
-                data-testid="venue-pin-locate-me"
-                aria-label="Use my current location"
-                className="h-11 w-11 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl hover:bg-black/85 active:scale-95 transition"
-              >
-                <LocateFixed className="h-5 w-5" aria-hidden="true" />
-              </button>
               <button
                 type="button"
                 onClick={toggleMapMode}
@@ -1041,7 +1092,7 @@ export function DropPinPanel({
                         setPin((cur) => ({ ...cur, address: null }));
                         setGeocodeRetryKey((n) => n + 1);
                       }
-                      if (distanceResult.error) requestGeo();
+                      if (distanceResult.error) locateMe();
                     }}
                     className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow"
                     data-testid="venue-pin-location-retry"

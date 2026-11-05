@@ -72,6 +72,7 @@ export function VenueMapPicker({
   retryKey = 0,
   onReady,
   onInitError,
+  mapDescriptionId,
   chromeless = false,
 }: {
   value: { lat: number | null; lng: number | null; address?: string | null };
@@ -82,6 +83,7 @@ export function VenueMapPicker({
   retryKey?: number;
   onReady?: (map: LeafletNS.Map) => void;
   onInitError?: (error: unknown) => void;
+  mapDescriptionId?: string;
   /** Hide built-in search + hint so the parent can render its own chrome. */
   chromeless?: boolean;
 }) {
@@ -237,16 +239,6 @@ export function VenueMapPicker({
       m.setView([value.lat, value.lng], Math.max(m.getZoom(), 14));
     } catch {}
   }, [value.lat, value.lng]);
-
-  // Try to capture user location once for distance hints (silently fails)
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setUserLoc({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => {},
-      { maximumAge: 60_000, timeout: 5_000 },
-    );
-  }, []);
 
   // Debounce the query
   useEffect(() => {
@@ -577,7 +569,17 @@ export function VenueMapPicker({
         </div>
       )}
 
-      <div ref={ref} className={mapClassName} />
+      <div
+        ref={ref}
+        className={mapClassName}
+        role="application"
+        aria-describedby={mapDescriptionId}
+        aria-label={
+          value.lat == null || value.lng == null
+            ? "Venue map starting in Kuala Lumpur, Malaysia. No venue selected."
+            : "Venue map for selected pin."
+        }
+      />
       {!chromeless && <p className={hintClassName}>Tap on the map to drop a pin.</p>}
     </div>
   );

@@ -16,7 +16,24 @@ export type VenueForecast = {
   weatherCode: number | null;
   tone: RainTone;
   forecastFor: string; // ISO timestamp of the hour returned
+  timezone?: string | null;
+  fetchedAt?: number;
+  /** The next available forecast hours after the kickoff-aligned hour. */
+  hourlyForecast?: Array<{
+    at: string;
+    tempC: number | null;
+    precipitationProb: number | null;
+  }>;
 };
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function openMeteoTimeMs(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value * 1000;
+}
 
 /** WMO weather code → short human label. */
 function describeCode(code: number | null): string {
@@ -49,7 +66,7 @@ export function deriveRainTone(
 }
 
 const OPEN_METEO =
-  "https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&forecast_days=3&timezone=auto";
+  "https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&forecast_days=3&timezone=auto&timeformat=unixtime";
 
 export async function fetchVenueForecast({
   lat,
@@ -74,13 +91,14 @@ export async function fetchVenueForecast({
   if (!res.ok) return null;
   const json = (await res.json()) as {
     hourly?: {
-      time?: string[];
-      temperature_2m?: number[];
-      precipitation_probability?: number[];
-      wind_speed_10m?: number[];
-      uv_index?: number[];
-      weather_code?: number[];
+      time?: number[];
+      temperature_2m?: (number | null)[];
+      precipitation_probability?: (number | null)[];
+      wind_speed_10m?: (number | null)[];
+      uv_index?: (number | null)[];
+      weather_code?: (number | null)[];
     };
+    timezone?: string;
   };
   const h = json.hourly;
   if (!h?.time?.length) return null;
@@ -89,29 +107,49 @@ export async function fetchVenueForecast({
   const target = when.getTime();
   let bestIdx = 0;
   let bestDelta = Number.POSITIVE_INFINITY;
+  let targetHourMs: number | null = null;
   for (let i = 0; i < h.time.length; i += 1) {
-    const t = new Date(h.time[i]!).getTime();
+    const t = openMeteoTimeMs(h.time[i]);
+    if (t == null) continue;
     const d = Math.abs(t - target);
     if (d < bestDelta) {
       bestDelta = d;
       bestIdx = i;
+      targetHourMs = t;
     }
   }
-  // Stale forecast (>24h away) — return null so the UI hides the card.
-  if (bestDelta > 24 * 60 * 60 * 1000) return null;
+  // Keep kickoff conditions tied to a nearby hourly point. Never show a
+  // previous-day forecast as though it described kickoff.
+  if (targetHourMs == null || bestDelta > 90 * 60 * 1000) return null;
 
-  const code = h.weather_code?.[bestIdx] ?? null;
-  const prob = h.precipitation_probability?.[bestIdx] ?? null;
-  const wind = h.wind_speed_10m?.[bestIdx] ?? null;
+  const code = finiteNumber(h.weather_code?.[bestIdx]);
+  const prob = finiteNumber(h.precipitation_probability?.[bestIdx]);
+  const wind = finiteNumber(h.wind_speed_10m?.[bestIdx]);
+  // The summary tone is based on the weather code / rain probability. If
+  // neither exists, keep the card unavailable instead of saying "ideal".
+  if (code == null && prob == null) return null;
+  const hourlyForecast = h.time.slice(bestIdx + 1, bestIdx + 7).flatMap((at, offset) => {
+    const timeMs = openMeteoTimeMs(at);
+    if (timeMs == null) return [];
+    const idx = bestIdx + 1 + offset;
+    return [{
+      at: new Date(timeMs).toISOString(),
+      tempC: finiteNumber(h.temperature_2m?.[idx]),
+      precipitationProb: finiteNumber(h.precipitation_probability?.[idx]),
+    }];
+  });
   return {
-    tempC: h.temperature_2m?.[bestIdx] ?? null,
+    tempC: finiteNumber(h.temperature_2m?.[bestIdx]),
     precipitationProb: prob,
     windKph: wind,
-    uvIndex: h.uv_index?.[bestIdx] ?? null,
+    uvIndex: finiteNumber(h.uv_index?.[bestIdx]),
     weatherCode: code,
     condition: describeCode(code),
     tone: deriveRainTone(prob, code, wind),
-    forecastFor: h.time[bestIdx]!,
+    forecastFor: new Date(targetHourMs).toISOString(),
+    timezone: json.timezone ?? null,
+    fetchedAt: Date.now(),
+    hourlyForecast,
   };
 }
 
@@ -126,7 +164,7 @@ export function getWeatherCopy({
   if (isRamadan) {
     switch (tone) {
       case "ideal":
-        return "Clear conditions — travel safely and arrive prepared.";
+        return "No major weather disruption indicated near session time. Travel safely.";
       case "light":
         return "A light layer wouldn't hurt. Travel safely.";
       case "medium":
@@ -139,7 +177,7 @@ export function getWeatherCopy({
   }
   switch (tone) {
     case "ideal":
-      return "Clear skies expected near kickoff.";
+      return "No major weather disruption indicated near kickoff.";
     case "light":
       return "Possible rain near kickoff — bring a light layer.";
     case "medium":
@@ -201,7 +239,7 @@ export function toneAccent(tone: RainTone): {
 /*  Air quality                                                               */
 /* -------------------------------------------------------------------------- */
 
-export type AqiBand = "good" | "fair" | "moderate" | "poor" | "very_poor";
+export type AqiBand = "good" | "fair" | "moderate" | "poor" | "very_poor" | "extremely_poor";
 export type AqiScale = "eu" | "us";
 
 export type VenueAirQuality = {
@@ -209,34 +247,54 @@ export type VenueAirQuality = {
   aqi: number | null;
   /** US AQI (0–500 scale). Higher = worse. May be null if upstream omitted. */
   usAqi: number | null;
-  band: AqiBand;
+  band: AqiBand | null;
   /** US-scale band, derived independently from US AQI cutoffs. */
-  usBand: AqiBand;
+  usBand: AqiBand | null;
   forecastFor: string;
+  timezone?: string | null;
+  /** Browser retrieval time, distinct from the forecast timestamp. */
+  fetchedAt?: number;
 };
 
-/** EU AQI banding — see https://aqicn.org/scale/ (European Environment Agency). */
-export function deriveAqiBand(aqi: number | null): AqiBand {
-  if (aqi == null) return "good";
+/** EU AQI bands published by Open-Meteo from EEA thresholds. */
+export function deriveAqiBand(aqi: number | null): AqiBand | null {
+  if (aqi == null || !Number.isFinite(aqi) || aqi < 0) return null;
   if (aqi <= 20) return "good";
   if (aqi <= 40) return "fair";
   if (aqi <= 60) return "moderate";
   if (aqi <= 80) return "poor";
-  return "very_poor";
+  if (aqi <= 100) return "very_poor";
+  return "extremely_poor";
 }
 
-/** US AQI banding — EPA breakpoints, collapsed to our 5-band scale. */
-export function deriveUsAqiBand(aqi: number | null): AqiBand {
-  if (aqi == null) return "good";
+/** US AQI ranges aligned to the EPA categories. */
+export function deriveUsAqiBand(aqi: number | null): AqiBand | null {
+  if (aqi == null || !Number.isFinite(aqi) || aqi < 0) return null;
   if (aqi <= 50) return "good";
   if (aqi <= 100) return "fair";
   if (aqi <= 150) return "moderate";
   if (aqi <= 200) return "poor";
-  return "very_poor";
+  if (aqi <= 300) return "very_poor";
+  return "extremely_poor";
 }
 
-export function aqiLabel(band: AqiBand): string {
+export function aqiLabel(
+  band: AqiBand | null,
+  scale: AqiScale = "eu",
+  value: number | null = null,
+): string {
+  if (value == null || band == null) return "Unavailable";
+  if (scale === "us") {
+    if (value <= 50) return "Good";
+    if (value <= 100) return "Moderate";
+    if (value <= 150) return "Unhealthy for sensitive groups";
+    if (value <= 200) return "Unhealthy";
+    if (value <= 300) return "Very unhealthy";
+    return "Hazardous";
+  }
   switch (band) {
+    case "extremely_poor":
+      return "Extremely poor";
     case "very_poor":
       return "Very poor";
     case "poor":
@@ -255,13 +313,13 @@ export function aqiLabel(band: AqiBand): string {
 export function pickAqi(
   air: VenueAirQuality,
   scale: AqiScale,
-): { value: number | null; band: AqiBand } {
+): { value: number | null; band: AqiBand | null } {
   if (scale === "us") return { value: air.usAqi, band: air.usBand };
   return { value: air.aqi, band: air.band };
 }
 
 const OPEN_METEO_AQI =
-  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi,us_aqi&forecast_days=3&timezone=auto";
+  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi,us_aqi&forecast_days=3&timezone=auto&timeformat=unixtime";
 
 export async function fetchVenueAirQuality({
   lat,
@@ -286,10 +344,11 @@ export async function fetchVenueAirQuality({
   if (!res.ok) return null;
   const json = (await res.json()) as {
     hourly?: {
-      time?: string[];
+      time?: number[];
       european_aqi?: (number | null)[];
       us_aqi?: (number | null)[];
     };
+    timezone?: string;
   };
   const h = json.hourly;
   if (!h?.time?.length) return null;
@@ -298,31 +357,37 @@ export async function fetchVenueAirQuality({
   let bestIdx = 0;
   let bestDelta = Number.POSITIVE_INFINITY;
   for (let i = 0; i < h.time.length; i += 1) {
-    const t = new Date(h.time[i]!).getTime();
+    const t = openMeteoTimeMs(h.time[i]);
+    if (t == null) continue;
     const d = Math.abs(t - target);
     if (d < bestDelta) {
       bestDelta = d;
       bestIdx = i;
     }
   }
-  if (bestDelta > 24 * 60 * 60 * 1000) return null;
+  if (bestDelta > 90 * 60 * 1000) return null;
 
-  const aqi = h.european_aqi?.[bestIdx] ?? null;
-  const usAqi = h.us_aqi?.[bestIdx] ?? null;
+  const aqi = finiteNumber(h.european_aqi?.[bestIdx]);
+  const usAqi = finiteNumber(h.us_aqi?.[bestIdx]);
+  if (aqi == null && usAqi == null) return null;
   return {
     aqi,
     usAqi,
     band: deriveAqiBand(aqi),
     usBand: deriveUsAqiBand(usAqi),
-    forecastFor: h.time[bestIdx]!,
+    forecastFor: new Date(openMeteoTimeMs(h.time[bestIdx])!).toISOString(),
+    timezone: json.timezone ?? null,
+    fetchedAt: Date.now(),
   };
 }
 
 /** Calm, athlete-tone advisory when AQI is unhealthy. Returns null when air is fine. */
-export function getAirQualityCopy(band: AqiBand): string | null {
+export function getAirQualityCopy(band: AqiBand | null): string | null {
+  if (band == null) return null;
   switch (band) {
+    case "extremely_poor":
     case "very_poor":
-      return "Air quality is very poor — sensitive athletes should sit this one out.";
+      return "Air quality is very poor near kickoff — check local public-health guidance.";
     case "poor":
       return "Air quality is poor near kickoff — ease your pace and hydrate well.";
     case "moderate":
@@ -334,8 +399,11 @@ export function getAirQualityCopy(band: AqiBand): string | null {
   }
 }
 
-export function aqiAccent(band: AqiBand): { text: string; dot: string } {
+export function aqiAccent(band: AqiBand | null): { text: string; dot: string } {
+  if (band == null) return { text: "text-mist", dot: "bg-mist/40" };
   switch (band) {
+    case "extremely_poor":
+      return { text: "text-rose-100", dot: "bg-rose-300" };
     case "very_poor":
       return { text: "text-rose-200", dot: "bg-rose-400" };
     case "poor":
