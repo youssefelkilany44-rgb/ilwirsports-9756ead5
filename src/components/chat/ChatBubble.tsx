@@ -56,6 +56,7 @@ export type ChatBubbleMsg = {
   } | null;
   pending?: boolean;
   failed?: boolean;
+  deliveryUnknown?: boolean;
 };
 
 export type Reader = { display_name: string | null };
@@ -254,6 +255,20 @@ export function ChatBubble({
                         className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-rose-300 cursor-pointer"
                       >
                         Tap to retry
+                      </button>
+                    )}
+                  </span>
+                ) : msg.deliveryUnknown ? (
+                  <span className="flex items-center gap-1 text-amber-300 normal-case tracking-normal">
+                    <span className="text-[10px] font-medium">Delivery not confirmed</span>
+                    <span>·</span>
+                    {onRetry && (
+                      <button
+                        type="button"
+                        onClick={onRetry}
+                        className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-amber-200 cursor-pointer"
+                      >
+                        Retry safely
                       </button>
                     )}
                   </span>

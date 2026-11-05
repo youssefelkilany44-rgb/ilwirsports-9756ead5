@@ -43,6 +43,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
  * chat shows a read-only "closed" screen instead.
  */
 const CHAT_GRACE_MS = 3 * 60 * 60 * 1000;
+const CHAT_TEXT_SEND_UNCONFIRMED_MS = 15_000;
 
 function formatGraceCountdown(ms: number): string {
   if (ms <= 0) return "any moment";
@@ -77,6 +78,7 @@ type Profile = {
 };
 type Msg = {
   id: string;
+  session_id?: string;
   user_id: string;
   body: string | null;
   media_url: string | null;
@@ -92,6 +94,7 @@ type Msg = {
   /** Optimistic state for messages not yet confirmed by the backend. */
   pending?: boolean;
   failed?: boolean;
+  deliveryUnknown?: boolean;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 
@@ -173,8 +176,23 @@ function ChatPage() {
   const [mounted, setMounted] = useState(false);
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
   const firstUnreadScrolledRef = useRef(false);
+  const textSendAttemptRef = useRef(new Map<string, number>());
+  const textSendTimerRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const composerSendTokenRef = useRef(0);
   useEffect(() => {
     setMounted(true);
+  }, []);
+  // Leaving the screen must not leave a 15s unconfirmed timer or a late
+  // resolution writing state into an unmounted tree. Clearing the attempt
+  // ledger also makes every in-flight send stale, so its callbacks no-op.
+  useEffect(() => {
+    const timers = textSendTimerRef.current;
+    const attempts = textSendAttemptRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+      attempts.clear();
+    };
   }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -326,7 +344,7 @@ function ChatPage() {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
+          "id, session_id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .order("created_at", { ascending: true })
@@ -577,16 +595,150 @@ function ChatPage() {
     });
   }
 
+  function updateTextMessage(target: Msg, changes: Partial<Msg>) {
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === target.id && message.user_id === target.user_id
+          ? { ...message, ...changes }
+          : message,
+      ),
+    );
+  }
+
+  function markTextMessageSent(target: Msg, row?: Record<string, unknown>) {
+    setMessages((prev) => {
+      const index = prev.findIndex(
+        (message) => message.id === target.id && message.user_id === target.user_id,
+      );
+      const current = index >= 0 ? prev[index] : target;
+      const confirmed: Msg = {
+        ...current,
+        ...(row as Partial<Msg> | undefined),
+        profiles: profileCache.current.get(target.user_id) ?? current.profiles ?? null,
+        pending: false,
+        failed: false,
+        deliveryUnknown: false,
+      };
+      if (index < 0) return [...prev, confirmed];
+      const next = prev.slice();
+      next[index] = confirmed;
+      return next;
+    });
+  }
+
+  async function reconcileTextMessage(target: Msg): Promise<"confirmed" | "absent" | "unavailable" | "mismatch"> {
+    try {
+      const { data: row, error } = await supabase
+        .from("session_chat_messages")
+        .select("id, session_id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id")
+        .eq("id", target.id)
+        .eq("session_id", sessionId)
+        .eq("user_id", target.user_id)
+        .maybeSingle();
+      if (error) return "unavailable";
+      if (!row) return "absent";
+      const matchesIntent =
+        row.id === target.id &&
+        row.session_id === sessionId &&
+        row.user_id === target.user_id &&
+        row.kind === target.kind &&
+        row.body === target.body &&
+        (row.reply_to_id ?? null) === (target.reply_to_id ?? null);
+      if (!matchesIntent) return "mismatch";
+      markTextMessageSent(target, row as unknown as Record<string, unknown>);
+      return "confirmed";
+    } catch {
+      return "unavailable";
+    }
+  }
+
+  async function deliverTextMessage(target: Msg, lockComposer: boolean) {
+    const attempt = (textSendAttemptRef.current.get(target.id) ?? 0) + 1;
+    textSendAttemptRef.current.set(target.id, attempt);
+    const isCurrentAttempt = () => textSendAttemptRef.current.get(target.id) === attempt;
+    const previousTimer = textSendTimerRef.current.get(target.id);
+    if (previousTimer) clearTimeout(previousTimer);
+
+    const composerToken = lockComposer ? ++composerSendTokenRef.current : null;
+    if (lockComposer) setSending(true);
+    const releaseComposer = () => {
+      if (composerToken !== null && composerSendTokenRef.current === composerToken) {
+        setSending(false);
+      }
+    };
+    const timer = setTimeout(() => {
+      if (textSendTimerRef.current.get(target.id) === timer) {
+        textSendTimerRef.current.delete(target.id);
+      }
+      if (!isCurrentAttempt()) return;
+      updateTextMessage(target, { pending: false, failed: false, deliveryUnknown: true });
+      releaseComposer();
+    }, CHAT_TEXT_SEND_UNCONFIRMED_MS);
+    textSendTimerRef.current.set(target.id, timer);
+
+    const clearOwnTimer = () => {
+      if (textSendTimerRef.current.get(target.id) === timer) {
+        clearTimeout(timer);
+        textSendTimerRef.current.delete(target.id);
+      }
+    };
+
+    try {
+      const { error } = await supabase.from("session_chat_messages").insert({
+        id: target.id,
+        session_id: sessionId,
+        user_id: target.user_id,
+        body: target.body,
+        kind: "text",
+        reply_to_id: target.reply_to_id ?? null,
+      });
+
+      if (!error) {
+        if (isCurrentAttempt()) {
+          markTextMessageSent(target);
+          textSendAttemptRef.current.delete(target.id);
+        }
+        return;
+      }
+
+      if (error.code === "23505") {
+        const outcome = await reconcileTextMessage(target);
+        if (outcome === "confirmed") {
+          if (isCurrentAttempt()) textSendAttemptRef.current.delete(target.id);
+        } else if (isCurrentAttempt()) {
+          updateTextMessage(target, { pending: false, failed: false, deliveryUnknown: true });
+        }
+        return;
+      }
+
+      if (isCurrentAttempt()) {
+        updateTextMessage(target, { pending: false, failed: true, deliveryUnknown: false });
+        textSendAttemptRef.current.delete(target.id);
+        toast.error(error.message);
+      }
+    } catch {
+      const outcome = await reconcileTextMessage(target);
+      if (outcome === "confirmed") {
+        if (isCurrentAttempt()) textSendAttemptRef.current.delete(target.id);
+        return;
+      }
+      if (isCurrentAttempt()) {
+        updateTextMessage(target, { pending: false, failed: false, deliveryUnknown: true });
+      }
+    } finally {
+      clearOwnTimer();
+      releaseComposer();
+    }
+  }
+
   async function send() {
     const body = text.trim();
     if (!body || !meId || sending) return;
-    setSending(true);
-    // Optimistic: render bubble immediately so the user gets WhatsApp-grade
-    // instant feedback. Realtime INSERT will reconcile by replacing this
-    // pending row with the server row (matched on user_id + body + kind).
-    const tempId = `temp-${crypto.randomUUID()}`;
+    const id = crypto.randomUUID();
+    const currentReplyTo = replyTo?.id ?? null;
     const optimistic: Msg = {
-      id: tempId,
+      id,
+      session_id: sessionId,
       user_id: meId,
       body,
       media_url: null,
@@ -596,135 +748,21 @@ function ChatPage() {
       media_height: null,
       deleted_at: null,
       created_at: new Date().toISOString(),
+      reply_to_id: currentReplyTo,
       profiles: profileCache.current.get(meId) ?? { display_name: meName, avatar_url: null },
       pending: true,
     };
     setMessages((prev) => [...prev, optimistic]);
     setText("");
-    const currentReplyTo = replyTo?.id ?? null;
     setReplyTo(null);
-    optimistic.reply_to_id = currentReplyTo;
-    const { error } = await supabase.from("session_chat_messages").insert({
-      session_id: sessionId,
-      user_id: meId,
-      body,
-      kind: "text",
-      reply_to_id: currentReplyTo,
-    });
-    setSending(false);
-    if (error) {
-      // Mark the optimistic bubble as failed so the user can see + retry.
-      setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
-      );
-      toast.error(error.message);
-      return;
-    }
-    // Safety net: if realtime hasn't reconciled within 4s (e.g. socket
-    // hiccup), refetch from the DB by (user_id, body, created_at) and
-    // replace the optimistic row with the persisted server row instead of
-    // dropping it — otherwise the bubble would vanish even though the
-    // message was successfully written.
-    setTimeout(async () => {
-      let stillPending = false;
-      setMessages((prev) => {
-        stillPending = prev.some((m) => m.id === tempId && m.pending);
-        return prev;
-      });
-      if (!stillPending) return;
-      const { data: row } = await supabase
-        .from("session_chat_messages")
-        .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
-        )
-        .eq("session_id", sessionId)
-        .eq("user_id", meId)
-        .eq("kind", "text")
-        .eq("body", body)
-        .gte("created_at", optimistic.created_at)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!row) return; // leave optimistic bubble alone; realtime may still arrive
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === row.id)) {
-          // Real row already inserted via realtime — just drop our pending stub.
-          return prev.filter((m) => m.id !== tempId);
-        }
-        return prev.map((m) =>
-          m.id === tempId
-            ? {
-                ...(row as Msg),
-                profiles: profileCache.current.get(meId!) ?? m.profiles ?? null,
-                pending: false,
-              }
-            : m,
-        );
-      });
-    }, 4000);
+    await deliverTextMessage(optimistic, true);
   }
 
-  async function retryTextMessage(tempId: string) {
-    const target = messages.find((m) => m.id === tempId);
-    if (!target || !meId || !target.body) return;
-
-    setMessages((prev) =>
-      prev.map((m) => (m.id === tempId ? { ...m, pending: true, failed: false } : m)),
-    );
-
-    const { error } = await supabase.from("session_chat_messages").insert({
-      session_id: sessionId,
-      user_id: meId,
-      body: target.body,
-      kind: target.kind ?? "text",
-      reply_to_id: target.reply_to_id ?? null,
-    });
-
-    if (error) {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
-      );
-      toast.error(error.message);
-      return;
-    }
-
-    setTimeout(async () => {
-      let stillPending = false;
-      setMessages((prev) => {
-        stillPending = prev.some((m) => m.id === tempId && m.pending);
-        return prev;
-      });
-      if (!stillPending) return;
-      const { data: row } = await supabase
-        .from("session_chat_messages")
-        .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
-        )
-        .eq("session_id", sessionId)
-        .eq("user_id", meId)
-        .eq("kind", target.kind ?? "text")
-        .eq("body", target.body!)
-        .gte("created_at", target.created_at)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!row) return;
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === row.id)) {
-          return prev.filter((m) => m.id !== tempId);
-        }
-        return prev.map((m) =>
-          m.id === tempId
-            ? {
-                ...(row as Msg),
-                profiles: profileCache.current.get(meId!) ?? m.profiles ?? null,
-                pending: false,
-                failed: false,
-              }
-            : m,
-        );
-      });
-    }, 4000);
+  async function retryTextMessage(messageId: string) {
+    const target = messages.find((message) => message.id === messageId);
+    if (!target || !meId || !target.body || target.user_id !== meId || target.kind !== "text") return;
+    updateTextMessage(target, { pending: true, failed: false, deliveryUnknown: false });
+    await deliverTextMessage(target, false);
   }
 
   const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -922,7 +960,7 @@ function ChatPage() {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
+          "id, session_id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .order("created_at", { ascending: true })
@@ -950,13 +988,13 @@ function ChatPage() {
         profiles: profileCache.current.get(m.user_id) ?? null,
       })) as Msg[];
       setMessages((prev) => {
-        // Preserve still-pending/failed optimistic rows + any local-only rows
+        // Preserve still-pending/failed/uncertain rows + any local-only rows
         // (e.g. realtime INSERTs that arrived after our select snapshot).
         const knownIds = new Set(hydrated.map((h) => h.id));
         const extras = prev.filter(
           (p) =>
             !knownIds.has(p.id) &&
-            (p.pending || p.failed || p.id.startsWith("temp-") || p.id.startsWith("tmp_")),
+            (p.pending || p.failed || p.deliveryUnknown || p.id.startsWith("temp-") || p.id.startsWith("tmp_")),
         );
         // Client ID dedupe: ensure no duplicate IDs exist
         const seen = new Set<string>();
@@ -999,21 +1037,21 @@ function ChatPage() {
             if (prof) profileCache.current.set(m.user_id, prof);
           }
           setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            if (meId && m.user_id === meId) {
-              const idx = prev.findIndex(
-                (x) =>
-                  (x.pending || x.failed || x.id.startsWith("temp-") || x.id.startsWith("tmp_")) &&
-                  x.user_id === meId &&
-                  x.kind === m.kind &&
-                  (x.body ?? "") === (m.body ?? "") &&
-                  (x.media_url ?? "") === (m.media_url ?? ""),
-              );
-              if (idx >= 0) {
-                const next = prev.slice();
-                next[idx] = { ...m, profiles: prof, pending: false, failed: false };
-                return next;
-              }
+            if (m.session_id !== sessionId) return prev;
+            const existingIndex = prev.findIndex((message) => message.id === m.id);
+            if (existingIndex >= 0) {
+              const existing = prev[existingIndex];
+              if (existing.user_id !== m.user_id) return prev;
+              const next = prev.slice();
+              next[existingIndex] = {
+                ...existing,
+                ...m,
+                profiles: prof ?? existing.profiles ?? null,
+                pending: false,
+                failed: false,
+                deliveryUnknown: false,
+              };
+              return next;
             }
             return [...prev, { ...m, profiles: prof }];
           });
@@ -1544,7 +1582,7 @@ function ChatPage() {
                         ref={(element) => {
                           rowVirtualizer.measureElement(element);
                           registerSeen(element, { id: m.id, created_at: m.created_at, sender_id: m.user_id,
-                            eligible: !m.deleted_at && m.kind !== "system" && !m.pending && !m.failed });
+                            eligible: !m.deleted_at && m.kind !== "system" && !m.pending && !m.failed && !m.deliveryUnknown });
                         }}
                         style={{
                           position: "absolute",
@@ -1599,7 +1637,7 @@ function ChatPage() {
                                 authorName: m.profiles?.display_name ?? null,
                               })
                             }
-                            onRetry={m.failed ? () => void retryTextMessage(m.id) : undefined}
+                            onRetry={m.failed || m.deliveryUnknown ? () => void retryTextMessage(m.id) : undefined}
                             onJumpToQuoted={quoted ? () => jumpToMessage(quoted.id) : undefined}
                             bubbleRef={(el) => {
                               if (el) msgRefs.current.set(m.id, el);
