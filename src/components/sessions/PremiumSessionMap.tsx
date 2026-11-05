@@ -36,6 +36,8 @@ type Props = {
   joinsLocked?: boolean | null;
   sessionEnded?: boolean;
   height?: number;
+  /** 030 T020: inside VenuePrayerSurface the parent owns the single Retry. */
+  embedded?: boolean;
 };
 
 const MECCA = { lat: 21.4225, lng: 39.8262 };
@@ -477,6 +479,7 @@ export function PremiumSessionMap(props: Props) {
     isHost = false,
     sessionEnded = false,
     height = 320,
+    embedded = false,
   } = props;
 
   const ref = useRef<HTMLDivElement>(null);
@@ -1499,14 +1502,16 @@ export function PremiumSessionMap(props: Props) {
             <div className="text-[12px] font-semibold text-pearl/90">
               Weather forecast unavailable
             </div>
-            <button
-              type="button"
-              onClick={() => setWxAttempt((attempt) => attempt + 1)}
-              aria-label="Retry weather"
-              className="min-h-11 text-[10.5px] text-mist underline"
-            >
-              Retry
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={() => setWxAttempt((attempt) => attempt + 1)}
+                aria-label="Retry weather"
+                className="min-h-11 text-[10.5px] text-mist underline"
+              >
+                Retry
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1667,10 +1672,12 @@ export function PremiumSessionMap(props: Props) {
             ) : mosquesError ? (
               <>
                 <p>Mosque directory is unavailable. Try again in a few minutes.</p>
-                <button type="button" onClick={() => setMosquesAttempt((n) => n + 1)}
-                  aria-label="Retry mosque lookup" className="min-h-11 underline">
-                  Retry
-                </button>
+                {!embedded && (
+                  <button type="button" onClick={() => setMosquesAttempt((n) => n + 1)}
+                    aria-label="Retry mosque lookup" className="min-h-11 underline">
+                    Retry
+                  </button>
+                )}
               </>
             ) : (
               "No mosque markers available yet."

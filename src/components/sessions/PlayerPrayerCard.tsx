@@ -110,6 +110,7 @@ export function PlayerPrayerCard({
   viewerId,
   startAt,
   venueHasPrayerSpace,
+  embedded = false,
 }: {
   sessionId: string;
   lat: number | null | undefined;
@@ -119,6 +120,8 @@ export function PlayerPrayerCard({
   /** Only pass `true` when the venue payload proves it (e.g. a real
    *  `prayer_area` / `has_musallah` field). Otherwise leave undefined. */
   venueHasPrayerSpace?: boolean;
+  /** 030 T020: inside VenuePrayerSurface the parent owns the single Retry. */
+  embedded?: boolean;
 }) {
   const fetchPrayer = useServerFn(getVenuePrayerContext);
   const fetchMosque = useServerFn(getNearestMosque);
@@ -370,7 +373,7 @@ export function PlayerPrayerCard({
           ) : prayerError ? (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
               <span>Prayer times unavailable right now.</span>
-              <button
+              {!embedded && (<button
                 type="button"
                 onClick={retryPrayer}
                 disabled={prayerLoading}
@@ -387,7 +390,7 @@ export function PlayerPrayerCard({
                   aria-hidden
                 />
                 {prayerLoading ? "Retrying…" : "Retry"}
-              </button>
+              </button>)}
               {prayerAttemptAt ? (
                 <span className="text-[10px] text-indigo-200/70">
                   Last tried {formatAttempt(prayerAttemptAt)}
@@ -453,7 +456,7 @@ export function PlayerPrayerCard({
             ) : mosqueError ? (
               <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
                 <span>Couldn’t reach the mosque directory.</span>
-                <button
+                {!embedded && (<button
                   type="button"
                   onClick={retryMosque}
                   disabled={mosqueLoading}
@@ -470,7 +473,7 @@ export function PlayerPrayerCard({
                     aria-hidden
                   />
                   {mosqueLoading ? "Retrying…" : "Retry"}
-                </button>
+                </button>)}
                 {mosqueAttemptAt ? (
                   <span className="text-[10px] text-indigo-200/70">
                     Last tried {formatAttempt(mosqueAttemptAt)}

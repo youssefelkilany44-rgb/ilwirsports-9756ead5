@@ -85,6 +85,8 @@ type Props = {
   lng: number | null | undefined;
   startAt: string | null | undefined;
   isRamadan?: boolean;
+  /** 030 T020: inside VenuePrayerSurface the parent owns the single Retry. */
+  embedded?: boolean;
 };
 
 /* AQI query is shared across indoor + outdoor variants. */
@@ -105,28 +107,30 @@ function useVenueAirQuality(
   });
 }
 
-export function WeatherCompanion({ venueType, lat, lng, startAt, isRamadan = false }: Props) {
+export function WeatherCompanion({ venueType, lat, lng, startAt, isRamadan = false, embedded = false }: Props) {
   const isIndoor = venueType === "indoor";
 
   if (isIndoor) {
-    return <IndoorWeather lat={lat} lng={lng} startAt={startAt} />;
+    return <IndoorWeather lat={lat} lng={lng} startAt={startAt} embedded={embedded} />;
   }
 
   if (venueType !== "outdoor" || lat == null || lng == null || !startAt) {
     return null;
   }
 
-  return <OutdoorWeather lat={lat} lng={lng} startAt={startAt} isRamadan={isRamadan} />;
+  return <OutdoorWeather lat={lat} lng={lng} startAt={startAt} isRamadan={isRamadan} embedded={embedded} />;
 }
 
 function IndoorWeather({
   lat,
   lng,
   startAt,
+  embedded,
 }: {
   lat: number | null | undefined;
   lng: number | null | undefined;
   startAt: string | null | undefined;
+  embedded?: boolean;
 }) {
   const [scale, setScale] = useState<AqiScale>("eu");
   const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
@@ -169,7 +173,7 @@ function IndoorWeather({
                 ? "Loading outdoor air-quality forecast…"
                 : "Outdoor air-quality forecast unavailable for this venue or time."}
           </p>
-          {!isLoading && !air && (
+          {!embedded && !isLoading && !air && (
             <button
               type="button"
               onClick={() => void refetch()}
@@ -192,11 +196,13 @@ function OutdoorWeather({
   lng,
   startAt,
   isRamadan,
+  embedded,
 }: {
   lat: number;
   lng: number;
   startAt: string;
   isRamadan: boolean;
+  embedded?: boolean;
 }) {
   const { locale } = useI18n();
   // Temperature unit: visible toggle at the point of use (FR-076), persisted
@@ -252,7 +258,7 @@ function OutdoorWeather({
               We could not load weather for this venue and kickoff time.
             </p>
           </div>
-          <button
+          {!embedded && <button
             type="button"
             onClick={() => void refetchWeather()}
             disabled={weatherFetching}
@@ -260,7 +266,7 @@ function OutdoorWeather({
           >
             <RefreshCw className={cn("h-4 w-4", weatherFetching && "animate-spin")} aria-hidden="true" />
             {weatherFetching ? "Retrying…" : "Retry weather"}
-          </button>
+          </button>}
         </div>
         <AirQualityPanel
           scale={scale}
@@ -269,6 +275,7 @@ function OutdoorWeather({
           isLoading={airLoading}
           isFetching={airFetching}
           onRetry={() => void refetchAir()}
+          embedded={embedded}
         />
       </div>
     );
@@ -337,7 +344,7 @@ function OutdoorWeather({
           ) : (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-mist" role={airLoading ? "status" : "alert"}>
               <span>{airLoading ? "Loading air-quality forecast…" : "Air-quality forecast unavailable for this time."}</span>
-              {!airLoading && (
+              {!embedded && !airLoading && (
                 <button type="button" onClick={() => void refetchAir()} disabled={airFetching} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60" data-testid="aqi-retry">
                   <RefreshCw className={cn("h-3.5 w-3.5", airFetching && "animate-spin")} aria-hidden="true" />
                   {airFetching ? "Retrying…" : "Retry AQI"}
@@ -386,6 +393,7 @@ function AirQualityPanel({
   isLoading,
   isFetching,
   onRetry,
+  embedded,
 }: {
   scale: AqiScale;
   setScale: (scale: AqiScale) => void;
@@ -393,6 +401,7 @@ function AirQualityPanel({
   isLoading: boolean;
   isFetching: boolean;
   onRetry: () => void;
+  embedded?: boolean;
 }) {
   const picked = air ? pickAqi(air, scale) : null;
   const hasValue = picked?.value != null;
@@ -424,7 +433,7 @@ function AirQualityPanel({
         </div>
         <div className="flex items-center gap-2">
           <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
-          {!isLoading && !air && (
+          {!embedded && !isLoading && !air && (
             <button
               type="button"
               onClick={onRetry}

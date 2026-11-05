@@ -145,6 +145,7 @@ export function SessionPrayerWindowPills({
   lng,
   startAt,
   endAt,
+  embedded = false,
 }: {
   sessionId: string;
   viewerId?: string | null;
@@ -152,6 +153,8 @@ export function SessionPrayerWindowPills({
   lng: number | null | undefined;
   startAt: string | null | undefined;
   endAt: string | null | undefined;
+  /** 030 T020: inside VenuePrayerSurface the parent owns the single Retry. */
+  embedded?: boolean;
 }) {
   const fetchContext = useServerFn(getVenuePrayerContext);
   const [refresh, setRefresh] = useState(0);
@@ -272,9 +275,11 @@ export function SessionPrayerWindowPills({
     return (
       <span role="alert" className="inline-flex flex-wrap items-center gap-2 text-[10px] text-mist">
         Prayer times unavailable.
-        <button type="button" onClick={() => setRefresh((value) => value + 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
-        </button>
+        {!embedded && (
+          <button type="button" onClick={() => setRefresh((value) => value + 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
+          </button>
+        )}
       </span>
     );
   }

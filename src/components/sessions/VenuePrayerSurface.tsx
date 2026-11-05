@@ -67,7 +67,9 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
   } = props;
 
   // One retry control remounts every child, so a provider blip is recovered
-  // from one place instead of three separate buttons.
+  // from one place instead of three separate buttons. `embedded` tells every
+  // child to keep its honest message but drop its own Retry; the keyed wrapper
+  // below remounts all children on the single Retry.
   const [retryKey, setRetryKey] = useState(0);
   const showPrayer = !!startAt && !isPastSession;
   const hasCoords = lat != null && lng != null;
@@ -97,6 +99,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
               lat={lat ?? null}
               lng={lng ?? null}
               startAt={startAt ?? null}
+              embedded
             />
           )}
 
@@ -110,6 +113,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                 lng={lng ?? null}
                 viewerId={viewerId}
                 startAt={startAt ?? null}
+                embedded
               />
             ))}
 
@@ -121,6 +125,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
               lng={lng ?? null}
               startAt={startAt ?? null}
               endAt={endAt ?? null}
+              embedded
             />
           )}
 
@@ -151,6 +156,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                   joinsLocked={joinsLocked}
                   sessionEnded={isPastSession}
                   height={320}
+                  embedded
                 />
               </DeferredMapMount>
             </div>
