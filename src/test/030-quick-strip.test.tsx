@@ -92,12 +92,13 @@ describe("countdown wording", () => {
 });
 
 describe("quick strip", () => {
-  it("is one 56px scrollable row with prayer, countdown, Navigate and the line", async () => {
+  it("is a wrapping prayer-and-arrival panel (never horizontal-scroll-only) with prayer, countdown, Navigate and the line", async () => {
     renderStrip();
 
-    const row = screen.getByRole("group");
-    expect(row.className).toContain("h-14");
-    expect(row.className).toContain("overflow-x-auto");
+    const panel = screen.getByRole("group");
+    // Owner report 2026-11-06: the old h-14 overflow-x-auto row clipped text at 375px.
+    expect(panel.className).not.toContain("h-14");
+    expect(panel.className).not.toContain("overflow-x-auto");
 
     const prayer = await screen.findByTestId("quick-strip-prayer");
     expect(prayer.textContent).toContain("Maghrib");

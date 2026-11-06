@@ -7171,3 +7171,10 @@ DID: Step 7 source, route, regression tests and four React Query mocks were comm
 EVIDENCE: Focused session tests 43 passed / 6 skipped, `tsc --noEmit` passed, targeted ESLint passed, committed-closure and diff review passed, frozen lockfile passed, full pre-push guard exit 0. GitHub remote branch and main were checked separately.
 
 BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73cb412978c487613f51f`, while `deploy_project` exposes only `project_id` and optional `name` (no branch/ref). Reading `src/lib/session-quick-strip.ts` through the Lovable project at the new branch ref or exact source SHA returns 404. Publishing through that tool cannot be proven to target the requested branch, so no deploy was triggered. NOT DONE: branch-scoped Lovable publish, served `/version.json` binding, server-side weather/AQI persistence cache. NEXT: establish a Lovable branch-scoped deployment route, deploy the verified branch SHA, read the deployed version and deployment ID independently.
+
+## 2026-11-06 — Session-detail UI/reliability repair (Lovable agent, uncommitted for review)
+- Quick strip → wrapping "Prayer & arrival" panel + compact hero line (prayer, Get directions, ikhlas line once).
+- Map: dark tiles were run through the light-tile invert filter (near-black map) — filter removed for mapbox/carto-dark; tile status + 10s timeout fallback card; sport marker; routed polyline only with granted GPS + real Mapbox route; venue card moved below map.
+- Mosque: one auto retry, Google Maps search fallback, server serves last verified list labelled "saved" on Overpass outage.
+- Qibla: GPS auto-read only when permission already granted; compass auto-subscribes where no prompt is needed, iOS keeps one-tap CTA.
+- Tests: src/test/031-session-detail-repair.test.tsx (15) + 030/026/028 suites green. Not published, not pushed.

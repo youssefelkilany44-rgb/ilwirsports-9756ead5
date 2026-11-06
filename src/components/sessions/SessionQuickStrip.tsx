@@ -1,7 +1,7 @@
 /**
  * SessionQuickStrip — the one-row glance strip above matchday info.
  *
- * 56 px tall and horizontally scrollable: verified prayer, kickoff countdown,
+ * A wrapping prayer-and-arrival card (never horizontal-scroll-only): verified prayer, kickoff countdown,
  * kickoff weather / US AQI, and the nearest named mosque with walking directions.
  * Reuses the weather card's React Query keys and the existing prayer / mosque
  * server functions; it introduces no new endpoint or persistent storage.
@@ -36,10 +36,11 @@ export type SessionQuickStripProps = {
   viewerId?: string | null;
   venueType?: string | null;
   isPastSession: boolean;
+  /** "panel" (default) = the prayer & arrival card; "hero" = compact line in the session header. */
+  variant?: "panel" | "hero";
+  /** Show the ikhlas line in the panel (off when the hero already shows it). */
+  showLine?: boolean;
 };
-
-const CHIP =
-  "inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] font-medium text-pearl";
 
 function isNamedMosque(value: NearestMosqueResult | null | undefined): value is NearestMosqueHit {
   return value?.found === true && isValidCoord(value.lat, value.lng);
@@ -54,6 +55,8 @@ export function SessionQuickStrip({
   viewerId,
   venueType,
   isPastSession,
+  variant = "panel",
+  showLine = true,
 }: SessionQuickStripProps) {
   const fetchContext = useServerFn(getVenuePrayerContext);
   const fetchMosque = useServerFn(getNearestMosque);
@@ -168,51 +171,128 @@ export function SessionQuickStrip({
   )
     return null;
 
+  const venueTz = accessVerified && typeof context?.tz === "string" ? context.tz : null;
+  // Prayer times are venue-local. Flag it only after mount (browser zone is
+  // unknown during SSR, so the first paint must not depend on it).
+  const showVenueTimeNote =
+    mounted && !!venueTz && Intl.DateTimeFormat().resolvedOptions().timeZone !== venueTz;
+  const navLabel = venueName ? `Get directions to ${venueName}` : "Get directions to the venue";
+
+  if (variant === "hero") {
+    if (!showPrayer && !showDirections) return null;
+    return (
+      <div
+        className="mt-4 flex flex-col gap-3 rounded-2xl border border-gold/20 bg-background/40 p-3 sm:flex-row sm:items-center sm:justify-between"
+        data-session-hero-prayer
+      >
+        <div className="min-w-0">
+          {showPrayer && (
+            <p
+              className="flex flex-wrap items-center gap-x-1.5 text-sm text-pearl"
+              data-testid="hero-prayer"
+            >
+              <MoonStar className="h-4 w-4 shrink-0 text-gold" aria-hidden />
+              <span className="text-mist">Next prayer</span>
+              <span className="font-semibold">{prayerName}</span>
+              {prayerTime ? <span className="font-semibold text-gold">{prayerTime}</span> : null}
+              {showVenueTimeNote ? <span className="text-[11px] text-mist">(venue time)</span> : null}
+            </p>
+          )}
+          <p className="mt-1 text-[12px] italic text-mist" data-testid="hero-ikhlas-line">
+            {QUICK_STRIP_LINE}
+          </p>
+        </div>
+        {showDirections && (
+          <a
+            href={directions as string}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${navLabel} in Google Maps (opens in new tab)`}
+            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-emerald-core px-4 text-sm font-bold text-primary-foreground transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:w-auto"
+            data-testid="hero-navigate"
+          >
+            <Navigation className="h-4 w-4" aria-hidden />
+            Get directions
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  const hasConditions = showWeather || showRain || showAqi;
+  const ITEM = "min-w-0 rounded-2xl border border-border bg-background/40 px-3 py-2.5";
+  const LABEL = "text-[10px] font-bold uppercase tracking-[0.18em] text-mist";
+
   return (
-    <section aria-label="Session quick facts" className="mt-4 px-5" data-session-quick-strip>
+    <section aria-label="Prayer and arrival" className="mt-4 px-5" data-session-quick-strip>
       <div
         role="group"
-        tabIndex={0}
-        className="flex h-14 snap-x snap-mandatory items-center gap-2 overflow-x-auto rounded-2xl border border-border bg-card/60 px-3 shadow-elegant [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow [&::-webkit-scrollbar]:hidden"
+        aria-label="Prayer and arrival details"
+        className="rounded-3xl border border-border bg-card/70 p-4 shadow-elegant"
+        data-quick-strip-panel
       >
-        {showPrayer && (
-          <span className={CHIP} data-testid="quick-strip-prayer">
-            <MoonStar className="h-3 w-3 text-gold" aria-hidden />
-            <span className="font-semibold">{prayerName}</span>
-            {prayerTime ? <span className="text-mist">{prayerTime}</span> : null}
-          </span>
-        )}
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+          Prayer &amp; arrival
+        </p>
 
-        {showCountdown && (
-          <span className={CHIP} data-testid="quick-strip-countdown">
-            <Clock className="h-3 w-3 text-emerald-glow" aria-hidden />
-            <span>{countdown}</span>
-          </span>
-        )}
+        {(showPrayer || showCountdown || hasConditions) && (
+          <dl className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+            {showPrayer && (
+              <div className={ITEM}>
+                <dt className={LABEL}>Next prayer</dt>
+                <dd
+                  className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-pearl"
+                  data-testid="quick-strip-prayer"
+                >
+                  <MoonStar className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden />
+                  <span className="font-semibold">{prayerName}</span>
+                  {prayerTime ? <span className="font-semibold text-gold">{prayerTime}</span> : null}
+                  {showVenueTimeNote ? (
+                    <span className="text-[11px] text-mist">venue time</span>
+                  ) : null}
+                </dd>
+              </div>
+            )}
 
-        {showWeather && (
-          <span className={CHIP} data-testid="quick-strip-weather">
-            <CloudSun className="h-3 w-3 text-gold" aria-hidden />
-            {typeof temperature === "number" && Number.isFinite(temperature)
-              ? `${Math.round(temperature)}°C`
-              : null}
-            {weather?.condition && weather.condition !== "—" ? (
-              <span>{weather.condition}</span>
-            ) : null}
-          </span>
-        )}
+            {showCountdown && (
+              <div className={ITEM}>
+                <dt className={LABEL}>Kickoff</dt>
+                <dd
+                  className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-pearl"
+                  data-testid="quick-strip-countdown"
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden />
+                  <span>{countdown}</span>
+                </dd>
+              </div>
+            )}
 
-        {showRain && (
-          <span className={CHIP} data-testid="quick-strip-rain">
-            Rain {Math.round(rain!)}%
-          </span>
-        )}
-
-        {showAqi && (
-          <span className={CHIP} data-testid="quick-strip-aqi">
-            <Leaf className="h-3 w-3 text-emerald-glow" aria-hidden />
-            US AQI {Math.round(usAqi!)} · {aqiLabel(usAqi!)}
-          </span>
+            {hasConditions && (
+              <div className={`${ITEM} min-[360px]:col-span-2`}>
+                <dt className={LABEL}>Conditions at kickoff</dt>
+                <dd className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-pearl">
+                  {showWeather && (
+                    <span className="inline-flex items-center gap-1.5" data-testid="quick-strip-weather">
+                      <CloudSun className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden />
+                      {typeof temperature === "number" && Number.isFinite(temperature)
+                        ? `${Math.round(temperature)}°C`
+                        : null}
+                      {weather?.condition && weather.condition !== "—" ? (
+                        <span>{weather.condition}</span>
+                      ) : null}
+                    </span>
+                  )}
+                  {showRain && <span data-testid="quick-strip-rain">Rain {Math.round(rain!)}%</span>}
+                  {showAqi && (
+                    <span className="inline-flex items-center gap-1.5" data-testid="quick-strip-aqi">
+                      <Leaf className="h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden />
+                      US AQI {Math.round(usAqi!)} · {aqiLabel(usAqi!)}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
         )}
 
         {mosqueHit && mosqueDirections && (
@@ -222,13 +302,14 @@ export function SessionQuickStrip({
             rel="noopener noreferrer"
             aria-label={`Walking directions to ${mosqueHit.name}${mosqueWalk != null ? `, approximately ${mosqueWalk} minutes at straight-line distance` : ""} (opens in new tab)`}
             title="Walking time is estimated from straight-line distance; actual route may take longer."
-            className={`${CHIP} min-h-11 border-emerald-core/25`}
+            className="mt-2 flex min-h-11 items-center gap-2 rounded-2xl border border-emerald-core/25 bg-background/40 px-3 py-2 text-[13px] text-pearl"
             data-testid="quick-strip-mosque"
           >
-            <MapPin className="h-3 w-3 text-emerald-glow" aria-hidden />
-            <span className="max-w-28 truncate">{mosqueHit.name}</span>
-            {mosqueWalk != null ? <span>≈{mosqueWalk} min walk</span> : null}
-            <span className="font-semibold text-gold">· Navigate</span>
+            <MapPin className="h-4 w-4 shrink-0 text-emerald-glow" aria-hidden />
+            <span className="min-w-0 flex-1 break-words font-semibold">{mosqueHit.name}</span>
+            {mosqueWalk != null ? (
+              <span className="shrink-0 text-[12px] text-mist">≈{mosqueWalk} min walk</span>
+            ) : null}
           </a>
         )}
 
@@ -237,18 +318,18 @@ export function SessionQuickStrip({
             href={directions as string}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={venueName ? `Navigate to ${venueName}` : "Navigate to the venue"}
-            className={`${CHIP} min-h-11 border-gold/30 text-gold`}
+            aria-label={`${navLabel} in Google Maps (opens in new tab)`}
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-emerald-core px-4 text-sm font-bold text-primary-foreground transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             data-testid="quick-strip-navigate"
           >
-            <Navigation className="h-3 w-3" aria-hidden />
-            Navigate
+            <Navigation className="h-4 w-4" aria-hidden />
+            Get directions
           </a>
         )}
 
-        <span className={`${CHIP} border-transparent bg-transparent text-mist`}>
-          {QUICK_STRIP_LINE}
-        </span>
+        {showLine && (
+          <p className="mt-3 text-center text-[12px] italic text-mist">{QUICK_STRIP_LINE}</p>
+        )}
       </div>
     </section>
   );
