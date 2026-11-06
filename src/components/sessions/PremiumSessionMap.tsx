@@ -1294,7 +1294,7 @@ export function PremiumSessionMap(props: Props) {
           position: absolute; inset: 0; margin: auto; width: 56px; height: 56px;
           border-radius: 9999px; border: 2px solid rgba(52,211,153,0.55);
           box-shadow: 0 0 24px 4px rgba(52,211,153,0.35);
-          animation: psm-pulse 2.4s ease-out infinite;
+          transform: scale(1.15); opacity: 0.8;
         }
         .psm-sport { display:grid; place-items:center; width:100%; height:100%; font-size:16px; line-height:1; }
         .psm-pulse-2 { animation-delay: 1.2s; border-color: rgba(245,200,99,0.55); box-shadow: 0 0 22px 4px rgba(245,200,99,0.30); }
@@ -1505,7 +1505,18 @@ export function PremiumSessionMap(props: Props) {
               <span>{sunsetHint}</span>
             </div>
           )}
-          {dist != null && (
+          {route && routedSummary(route.distanceM, route.durationS) && (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-black/60 px-3 py-1 text-[11px] font-semibold text-emerald-glow"
+              data-testid="psm-routed"
+              title="Road route from your location (Mapbox Directions)"
+            >
+              <Navigation className="h-3 w-3" aria-hidden />
+              <span>{routedSummary(route.distanceM, route.durationS)}</span>
+              <span className="opacity-70">· routed</span>
+            </div>
+          )}
+          {dist != null && !route && (
             <div
               className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold backdrop-blur-xl"
               title="Straight-line distance from your location"
@@ -1527,8 +1538,38 @@ export function PremiumSessionMap(props: Props) {
           ) : null}
         </div>
 
-        {/* Floating glass venue card */}
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/10 bg-black/55 p-3 backdrop-blur-md">
+        {/* Tile failure / timeout — never leave a blank black box. */}
+        {tileStatus === "failed" && (
+          <div
+            role="status"
+            data-testid="psm-tile-fallback"
+            className="absolute inset-0 z-[850] grid place-items-center bg-card p-5 text-center"
+          >
+            <div className="max-w-xs">
+              <MapPin className="mx-auto h-6 w-6 text-gold" aria-hidden />
+              <p className="mt-2 text-sm font-semibold text-pearl">Map couldn't load right now</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">
+                {venueName ?? title}
+                {venueAddress ? ` · ${venueAddress}` : ""}
+              </p>
+              {directionsHref && (
+                <a
+                  href={directionsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 px-4 text-[12px] font-bold text-gold"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  Open in Google Maps
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+        {/* Venue card — sits BELOW the map so it never hides the venue pin. */}
+        <div className="mt-3 rounded-2xl border border-border bg-card/80 p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
@@ -1598,7 +1639,6 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
         </div>
-      </div>
 
       {/* ─── Outdoor Session Intelligence ─── */}
       {!risk && wxStatus === "loading" && (
@@ -1812,6 +1852,16 @@ export function PremiumSessionMap(props: Props) {
                 );
               })}
             </ul>
+            {mosquesStaleSince && (
+              <p className="mt-1.5 text-[10px] text-mist" data-testid="psm-mosque-saved">
+                Saved list from{" "}
+                {new Date(mosquesStaleSince).toLocaleDateString([], {
+                  day: "numeric",
+                  month: "short",
+                })}{" "}
+                — live directory is offline.
+              </p>
+            )}
             <p className="mt-1.5 text-[9px] text-mist/70">Data © OpenStreetMap contributors</p>
           </div>
         )}
@@ -1821,7 +1871,22 @@ export function PremiumSessionMap(props: Props) {
               "Loading nearby mosques…"
             ) : mosquesError ? (
               <>
-                <p>Mosque directory is unavailable. Try again in a few minutes.</p>
+                <p>
+                  Our mosque directory isn't responding right now. You can still search
+                  Google Maps for mosques near this venue.
+                </p>
+                {nearbyMosquesSearchUrl(lat, lng) && (
+                  <a
+                    href={nearbyMosquesSearchUrl(lat, lng) as string}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="psm-mosque-google-fallback"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/30 px-3 text-[11px] font-semibold text-gold"
+                  >
+                    <ExternalLink className="h-3 w-3" aria-hidden />
+                    Search nearby mosques on Google Maps
+                  </a>
+                )}
                 {!embedded && (
                   <button type="button" onClick={() => setMosquesAttempt((n) => n + 1)}
                     aria-label="Retry mosque lookup" className="min-h-11 underline">
@@ -1868,6 +1933,8 @@ export function PremiumSessionMap(props: Props) {
               onEnableLive={enableCompass}
               onUseMyLocation={() => setQiblaConfirmOpen(true)}
               compassEnabled={orientReady}
+              liveNeedsGesture={compassSupport === "needs-gesture"}
+              locationDenied={qiblaGpsStatus === "denied"}
             />
 
             <div className="min-w-0 flex-1">
@@ -1899,7 +1966,9 @@ export function PremiumSessionMap(props: Props) {
                 >
                   {qiblaFromGps ? "From your current location" : "From session venue"}
                 </span>
-                {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
+                {!qiblaFromGps &&
+                  qiblaGpsStatus !== "unsupported" &&
+                  compassSupport === "needs-gesture" && (
                   <button
                     type="button"
                     onClick={() => setQiblaConfirmOpen(true)}
