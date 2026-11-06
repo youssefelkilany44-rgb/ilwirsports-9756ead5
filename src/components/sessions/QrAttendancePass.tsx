@@ -698,12 +698,12 @@ function LockedPass({
   const copy = {
     no_payment: {
       title: "Choose a payment method",
-      sub: "Select Upload Receipt or Pay at Venue below to lock your spot and unlock the QR pass.",
+      sub: "Choose Upload Receipt or Pay at Venue in the payment section. Your QR pass unlocks after the host confirms payment.",
       icon: Lock,
     },
     pending_payment: {
       title: "Awaiting host approval",
-      sub: "Your receipt is in. The host usually responds within an hour — your QR unlocks the moment they approve.",
+      sub: "Your receipt is submitted. Your QR pass unlocks once the host approves payment.",
       icon: Clock,
     },
     pay_at_venue_pending: {
@@ -713,7 +713,7 @@ function LockedPass({
     },
     waitlist: {
       title: "You're on the waitlist",
-      sub: "Your QR pass unlocks the moment a spot opens up and you're moved to confirmed.",
+      sub: "If a spot opens, you'll move onto the roster. Paid sessions still need host payment confirmation before QR access.",
       icon: Clock,
     },
   }[reason];
@@ -735,7 +735,7 @@ function LockedPass({
           animate={{ opacity: [1, 0.3, 1] }}
           transition={{ duration: 1.6, repeat: Infinity }}
         />
-        Listening for approval in realtime
+        Status updates refresh automatically
       </p>
       {onRefresh && reason !== "no_payment" && (
         <button

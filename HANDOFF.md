@@ -7179,7 +7179,7 @@ BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73c
 - Qibla: GPS auto-read only when permission already granted; compass auto-subscribes where no prompt is needed, iOS keeps one-tap CTA.
 - Tests: src/test/031-session-detail-repair.test.tsx (15) + 030/026/028 suites green. Not published, not pushed.
 
-## 2026-11-06 — Session page release guard restoration
+## 2026-11-06 ï¿½ Session page release guard restoration
 - Lovable commit b156ca779 completed responsive session prayer, map and compass UI repairs. Existing previewAuthStorage.ts A-B-A broker revision guard was unintentionally removed by the bot; restored byte-for-byte from 742a304eb in isolated review worktree.
 - Local validation: 47 focused tests across 6 suites pass; 39 disposable PGlite session-core contract assertions pass. No production data changes. Still require guarded push, Lovable publish, live identity and browser smoke.
 
@@ -7194,3 +7194,11 @@ LIVE READ ONLY: Lovable reports GitHub SHA `8f63fe14d` published. Live DB lists 
 BLOCKED / HONEST GAP: ILWIR MCP get-profile/find-sessions/echo failed internally; Desktop Commander rejected an attempted password-bearing terminal call. No authenticated browser journey was claimed. An owner-exported Playwright `ILWIR_STORAGE_STATE` or staging-only QA account fixture is required for signed-in UI and actual join/waitlist/payment end-to-end proof. Public PGlite tests do not prove simultaneous last-seat concurrency.
 
 NEXT: Validate a dedicated future free/paid QA session pair in isolated staging, verify sign-in and 320/375/424px screens with owner-provided storage state, exercise money-free status transitions including waitlist and QR check-in. Do NOT join real paid public games or charge production cards merely for QA; no Lovable agent messages. Test-mock fix is local only and intentionally not published.
+
+## 2026-11-07 02:05 MYT â€” Paid attendance QR copy truthfulness follow-up
+
+DID: Reviewed `getMyAttendancePass` in `src/lib/attendance.functions.ts:485-613`: only joined/attended participants can progress; server `is_session_unlocked` governs credential minting; payment status and check-in window are independent guards. In `src/components/sessions/QrAttendancePass.tsx:696-744`, corrected four misleading promises: selecting a method is NOT instant QR unlock; no unmeasured "host usually responds within an hour" SLA; waitlist promotion does NOT waive payment approval; status updates are not all host approvals. The payment section's position is not assumed.
+
+EVIDENCE: Focused 4-suite attendance/payment/lineup Vitest run passed 67/67; `git diff --check` passed. No payment backend, RLS, attendance or migrations touched. Live payment state remains not browser-verified because safe login via remote terminal was blocked. No local Vite build, GitHub push or Lovable publish.
+
+CAVEAT: The full 8 GB TypeScript check exceeded three minutes and was stopped to protect the PC; no compiler pass is claimed for this copy-only change. Targeted lint was not completed in that attempt. For owner QA, use a secured Playwright storage-state fixture in an isolated environment; never write passwords to repo files.
