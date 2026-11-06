@@ -47,7 +47,9 @@ const createConfig = defineConfig({
   // The nitro (server) environment takes sourcemap/minify from nitro's own
   // options, not from vite build options. Both were the peak-memory step
   // that OOM'd the hosted builder while "rendering chunks".
-  nitro: { sourcemap: false, minify: false },
+  // The wrapper's type is narrower than what it forwards to nitro (it spreads
+  // the whole object into nitro()), so these runtime options are cast through.
+  nitro: { sourcemap: false, minify: false } as unknown as { preset?: string },
   tanstackStart: {
     server: { entry: "server" },
     router: {
