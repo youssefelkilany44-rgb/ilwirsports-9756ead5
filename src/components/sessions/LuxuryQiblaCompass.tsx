@@ -36,6 +36,14 @@ export type LuxuryQiblaCompassProps = {
   onUseMyLocation?: () => void;
   /** Whether the live sensor is currently active. */
   compassEnabled: boolean;
+  /**
+   * True on iOS Safari, where DeviceOrientationEvent.requestPermission must be
+   * called from a tap. Elsewhere the parent subscribes automatically, so the
+   * CTA is the explicit location request instead of a pretend "activate".
+   */
+  liveNeedsGesture?: boolean;
+  /** True when the browser refused location: origin note says so. */
+  locationDenied?: boolean;
 };
 
 function prefersReducedMotion(): boolean {
@@ -68,6 +76,8 @@ export function LuxuryQiblaCompass(props: LuxuryQiblaCompassProps) {
     onEnableLive,
     onUseMyLocation,
     compassEnabled,
+    liveNeedsGesture,
+    locationDenied = false,
   } = props;
 
   const reduced = prefersReducedMotion();
@@ -113,19 +123,38 @@ export function LuxuryQiblaCompass(props: LuxuryQiblaCompassProps) {
     `. ${GUIDANCE[mode]}`;
 
   // ONE primary CTA. Its action and label adapt to the mode, never two buttons.
+  // `liveNeedsGesture === undefined` keeps the legacy behaviour for callers that
+  // do not report sensor support.
+  const gestureCta = mode === "auto" && liveNeedsGesture !== false && !!onEnableLive;
   const primaryAction =
     mode === "live"
       ? (onUseMyLocation ?? onEnableLive)
-      : (onEnableLive ?? onUseMyLocation);
+      : gestureCta
+        ? onEnableLive
+        : liveNeedsGesture === undefined
+          ? (onEnableLive ?? onUseMyLocation)
+          : origin === "gps"
+            ? undefined
+            : onUseMyLocation;
 
   const ctaLabel =
-    mode === "live"
+    mode === "live" || (origin === "gps" && primaryAction === onUseMyLocation)
       ? "Update my location"
-      : mode === "denied"
-        ? "Retry live compass"
-        : mode === "unsupported"
-          ? "Enable live compass"
-          : "Activate live compass";
+      : gestureCta
+        ? "Activate live compass"
+        : liveNeedsGesture !== undefined
+          ? "Use my location"
+          : mode === "denied"
+            ? "Retry live compass"
+            : mode === "unsupported"
+              ? "Enable live compass"
+              : "Activate live compass";
+  const originNote =
+    origin === "gps"
+      ? "From your current location"
+      : locationDenied
+        ? "Location denied — using the session venue"
+        : "Using the session venue";
 
   // CSS custom property is the no-JS / reduced-motion rotation of the Kaaba
   // arrow; framer-motion animates the same rotation with a spring when allowed.
@@ -177,6 +206,7 @@ export function LuxuryQiblaCompass(props: LuxuryQiblaCompassProps) {
           </span>
         )}
         <p className="lqc-guidance" data-testid="lqc-guidance">{GUIDANCE[mode]}</p>
+        <p className="lqc-north-note" data-testid="lqc-origin-note">{originNote}</p>
         <p className="lqc-north-note">Bearing from true north; live dial follows magnetic north.</p>
         <p className="lqc-sr-only" aria-live="polite" data-testid="lqc-bearing-live">
           {bearingInWords}
