@@ -1811,6 +1811,19 @@ function SessionDetailPageInner() {
               </Row>
             </div>
 
+            {/* Compact prayer line + working Google directions in the header. */}
+            <SessionQuickStrip
+              variant="hero"
+              sessionId={sessionId}
+              startAt={s.start_at ?? null}
+              lat={s.lat ?? null}
+              lng={s.lng ?? null}
+              venueName={s.venue_name ?? null}
+              viewerId={authUser?.id ?? null}
+              venueType={(s as any).venue_type ?? null}
+              isPastSession={isPastSession}
+            />
+
 
             <div className="mt-4">
               <CapacityBar taken={joinedCount} total={s.capacity} />
@@ -1997,6 +2010,7 @@ function SessionDetailPageInner() {
         viewerId={authUser?.id ?? null}
         venueType={(s as any).venue_type ?? null}
         isPastSession={isPastSession}
+        showLine={false}
       />
 
       <SessionSectionBoundary section="matchday-info" label="Matchday details">
