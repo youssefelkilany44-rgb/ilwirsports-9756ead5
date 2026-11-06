@@ -7155,3 +7155,11 @@ as deployment proof; confirm the timestamp advances, then run the 26-case matrix
 
 NOTE: this addendum is committed locally and intentionally **not pushed**, so `origin/main` stays at the
 published `96e271861`.
+
+## 2026-11-06 15:50 MYT — Session Page Upgrade Step 7 checkpoint (`work/session-upgrade`)
+
+DID: Added the 56px mobile-first `SessionQuickStrip` above MATCHDAY INFO with verified prayer/time, kickoff countdown, current provider weather and US AQI, and a nearest named mosque with walking directions. Shared existing weather/AQI query keys, gated prayer/mosque by verified session access, and marked walking minutes as a straight-line estimate. Added an indoor-venue cache isolation regression, a pure formatting helper, and four React Query boundary test-mock fixes. No migrations, tables, or endpoints were added.
+
+EVIDENCE: `src/test/030-quick-strip.test.tsx` 12/12 and the selected session-page regression suite 43 passed / 6 skipped; fresh ESLint for the three new sources 0 errors / 0 warnings; `git diff --check` clean. Full TypeScript passed before the final indoor/cache helper change; the final check belongs to the full pre-push guard. See `docs/agentic/bus/lanes/SESSION_UPGRADE.md` for the detailed Step 0–7 file map.
+
+NOT DONE (at this timestamp): final committed-source guard, `work/session-upgrade` push, Lovable branch deploy and served `/version.json` proof; no server-side weather/AQI persistence cache. NEXT: commit scoped Step 7 sources and test fixes, run the standard pre-push guard without bypass, push only `work/session-upgrade`, then publish and independently verify deployment identity.

@@ -47,6 +47,7 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: () => {},
     invalidateQueries: () => {},
   }),
+  QueryErrorResetBoundary: ({ children }: any) => children({ reset: vi.fn() }),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({

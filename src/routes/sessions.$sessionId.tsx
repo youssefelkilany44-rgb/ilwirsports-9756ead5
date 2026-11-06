@@ -146,6 +146,7 @@ import { REVIEW_WINDOW_MS } from "@/lib/session-review/window";
 import { HowThisSessionWorks } from "@/components/sessions/HowThisSessionWorks";
 import { MatchdayInfo } from "@/components/sessions/MatchdayInfo";
 import { VenuePrayerSurface } from "@/components/sessions/VenuePrayerSurface";
+import { SessionQuickStrip } from "@/components/sessions/SessionQuickStrip";
 import { HostToolsSection } from "@/components/sessions/HostToolsSection";
 import {
   SessionLineupBlock,
@@ -1986,6 +1987,17 @@ function SessionDetailPageInner() {
           </Link>
         </section>
       )}
+
+      <SessionQuickStrip
+        sessionId={sessionId}
+        startAt={s.start_at ?? null}
+        lat={s.lat ?? null}
+        lng={s.lng ?? null}
+        venueName={s.venue_name ?? null}
+        viewerId={authUser?.id ?? null}
+        venueType={(s as any).venue_type ?? null}
+        isPastSession={isPastSession}
+      />
 
       <SessionSectionBoundary section="matchday-info" label="Matchday details">
       <MatchdayInfo>

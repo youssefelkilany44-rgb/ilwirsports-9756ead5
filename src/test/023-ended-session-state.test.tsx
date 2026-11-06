@@ -34,6 +34,7 @@ vi.mock("@tanstack/react-query", () => ({
     return { data: null, isLoading: false, isError: false, refetch: vi.fn() };
   },
   useQueryClient: () => ({ getQueryData: () => null, setQueryData: vi.fn(), invalidateQueries: vi.fn() }),
+  QueryErrorResetBoundary: ({ children }: any) => children({ reset: vi.fn() }),
 }));
 
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: state.userId }, authConfirmed: true }) }));

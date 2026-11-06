@@ -55,6 +55,9 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: vi.fn(),
     invalidateQueries: state.invalidate,
   }),
+  // QueryErrorBoundary (used by the venue/prayer surface) needs this render-prop
+  // wrapper; provide a no-op reset so the boundary stays transparent in tests.
+  QueryErrorResetBoundary: ({ children }: any) => children({ reset: vi.fn() }),
 }));
 
 vi.mock("@/lib/auth", () => ({

@@ -344,3 +344,9 @@ DID: repaired unverified public payment availability and guarded paid league sub
 
 ### CHECKPOINT 2026-11-03 — Spec 028 promo migration
 DID: integrated R028-40 source as `51f3527ae` and applied production migration `20261102170000`. EVIDENCE: 72 worker-focused tests, final-SQL two-connection PG17 proof, rollback rehearsal, fresh Q16=0, empty queues, and independent exact-hash/RLS/grant readback; hash `38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32`. Post-DDL Q16=2. NOT DONE: final guard, main push, Publish and deployed/provider proof. Old app promo bypass persists until Publish; owner was asked to avoid promotional sends. NEXT: integrate final harness, run final combined gate, push and verify Lovable SHA.
+
+### CHECK-IN 2026-11-06 — Session Page Upgrade Step 7, isolated worker
+TASK: Complete Step 7 only in `session-upgrade` on `work/session-upgrade`; preserve other agents' worktrees. Scope: UI strip, supporting tests/mocks and handoff. No `main` push, migrations or Lovable AI-agent chat. This is file-based asynchronous coordination.
+
+### CHECK-OUT checkpoint 2026-11-06 15:50 MYT — Session Page Upgrade Step 7
+DID: implemented the prayer/kickoff/weather/US AQI/mosque quick strip above MATCHDAY INFO with verified access and an honest straight-line walking estimate, added 12 tests and repaired four boundary mocks. EVIDENCE: 43 passed / 6 skipped across six session suites, focused ESLint clean and `git diff --check` clean. NOT DONE: full committed-source pre-push guard, branch push, Lovable deploy and served-SHA proof (pending after this checkpoint). NEXT: commit and run the standard guard, push only `work/session-upgrade`, publish on that branch and bind `/version.json` to the Lovable deployment ID. No claim of live sync.
