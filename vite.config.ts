@@ -44,6 +44,12 @@ function clientOnlyPlugins(plugins: PluginOption): PluginOption {
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
 const createConfig = defineConfig({
+  // The nitro (server) environment takes sourcemap/minify from nitro's own
+  // options, not from vite build options. Both were the peak-memory step
+  // that OOM'd the hosted builder while "rendering chunks".
+  // The wrapper's type is narrower than what it forwards to nitro (it spreads
+  // the whole object into nitro()), so these runtime options are cast through.
+  nitro: { sourcemap: false, minify: false } as unknown as { preset?: string },
   tanstackStart: {
     server: { entry: "server" },
     router: {
