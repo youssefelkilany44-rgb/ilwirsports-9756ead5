@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
@@ -43,6 +43,17 @@ function CardFailure({ label, reset }: { label: string; reset: () => void }) {
         Try again
       </button>
     </div>
+  );
+}
+
+function GroupHeading({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h3
+      id={id}
+      className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold"
+    >
+      {children}
+    </h3>
   );
 }
 
@@ -98,8 +109,11 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
   const hasCoords = lat != null && lng != null;
 
   return (
-    <section className="mt-4 px-5" data-venue-prayer-surface>
-      <div className="rounded-3xl border border-border bg-card/60 p-4 shadow-elegant">
+    <section
+      className="mt-4 scroll-mb-[calc(var(--bottom-nav-h,4rem)+env(safe-area-inset-bottom)+5rem)] px-5"
+      data-venue-prayer-surface
+    >
+      <div className="rounded-3xl border border-border bg-card/70 p-4 shadow-elegant sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
             Venue &amp; prayer
@@ -115,8 +129,10 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
           </button>
         </div>
 
-        <div key={retryKey} className="space-y-3">
+        <div key={retryKey} className="space-y-5">
           {!isPastSession && (
+            <div role="group" aria-labelledby="vps-conditions">
+            <GroupHeading id="vps-conditions">Conditions</GroupHeading>
             <QueryErrorBoundary fallback={(reset) => <CardFailure label="Weather" reset={reset} />}>
               <WeatherCompanion
                 venueType={(venueType as "indoor" | "outdoor" | null) ?? "outdoor"}
@@ -126,10 +142,13 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                 embedded
               />
             </QueryErrorBoundary>
+            </div>
           )}
 
-          {showPrayer &&
-            (isHost ? (
+          {showPrayer && (
+            <div role="group" aria-labelledby="vps-prayer" className="space-y-3">
+            <GroupHeading id="vps-prayer">Prayer</GroupHeading>
+            {isHost ? (
               <QueryErrorBoundary
                 fallback={(reset) => <CardFailure label="Prayer reminder" reset={reset} />}
               >
@@ -148,9 +167,9 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                   embedded
                 />
               </QueryErrorBoundary>
-            ))}
+            )}
 
-          {showPrayer && (isHost || isJoinedPlayer) && (
+          {(isHost || isJoinedPlayer) && (
             <QueryErrorBoundary
               fallback={(reset) => <CardFailure label="Prayer windows" reset={reset} />}
             >
@@ -165,9 +184,12 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
               />
             </QueryErrorBoundary>
           )}
+            </div>
+          )}
 
           {hasCoords && (
-            <div id="session-map" className="scroll-mt-24">
+            <div id="session-map" className="scroll-mt-24" role="group" aria-labelledby="vps-venue">
+              <GroupHeading id="vps-venue">Venue, mosques &amp; Qibla</GroupHeading>
               <DeferredMapMount
                 placeholder={
                   <div
