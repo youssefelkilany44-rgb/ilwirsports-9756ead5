@@ -7178,3 +7178,15 @@ BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73c
 - Mosque: one auto retry, Google Maps search fallback, server serves last verified list labelled "saved" on Overpass outage.
 - Qibla: GPS auto-read only when permission already granted; compass auto-subscribes where no prompt is needed, iOS keeps one-tap CTA.
 - Tests: src/test/031-session-detail-repair.test.tsx (15) + 030/026/028 suites green. Not published, not pushed.
+
+## 2026-11-06 — Session detail annotations checkpoint
+
+DID: Audited all nine annotated browser comments. A first local UI patch passed 43/43 focused tests, then Lovable bot advanced GitHub main 15 commits from 742a304eb to b156ca779. The new bot commits already implement a responsive prayer/arrival card, hero navigation and prayer links, mapping routes, sport marker, mosque fallback, tiles, and sensor state improvements. Preserved the earlier local patch in stash@{0}, then fast-forwarded this worktree cleanly to b156ca779 rather than overwriting newer changes.
+
+SECURITY: The bot had removed the per-key preview-auth A-B-A revision guard. Restored the GET/SET/REMOVE revision checks in src/integrations/supabase/previewAuthStorage.ts. Updated legacy compass/map regression assertions for permissionless auto-start, iOS gesture, and the new truthful mosque fallback wording.
+
+EVIDENCE: Bot revision plus guard and legacy-test fixes passed 56/56 focused Vitest assertions in six files. scripts/review-diff.cjs passed with zero findings. scripts/verify-session-core-contract.cjs passed 39 disposable PGlite contract assertions. No live database writes or payment changes.
+
+BLOCKERS: Full TypeScript tsc --noEmit exhausted Node 4096 MB heap after about 206 seconds, so full typecheck was NOT proven. Do not repeat with a higher heap on this laptop without a resource plan. Current GitHub main has many failed CI runs; inspect CI independently. Live version.json reports build unknown so the exact production revision remains unverified. No main push or production publish from this session yet.
+
+NEXT: Review the restoration commit/PR, obtain off-machine full typecheck and CI, and only then merge into main and publish Lovable. Perform live QA at 375px and desktop. Keep stash@{0} until sign-off.
