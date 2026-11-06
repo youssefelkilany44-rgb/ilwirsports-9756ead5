@@ -1653,29 +1653,55 @@ export function PremiumSessionMap(props: Props) {
       {/* Prayer chip removed — PrayerContextPanel on the detail page is the
           single prayer surface (avoids duplicate "next prayer" display). */}
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {/* Mosque */}
+        {/* Mosque — the three closest, each with its own Navigate action.
+            The card used to be one link to the single nearest masjid, which
+            hid the other options a visitor can actually walk to. */}
         {mosque && (
-          <a
-            href={
-              buildVenueDirectionsUrl({
-                latitude: mosque.lat,
-                longitude: mosque.lng,
-                venueName: "Nearest masjid",
-              }) ?? "#"
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-2xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-3 active:scale-[0.99]"
-          >
+          <div className="rounded-2xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-3">
             <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-gold">
               <MoonStar className="h-3 w-3" />
-              Nearest masjid
+              Nearest masjids
             </div>
-            <div className="mt-1 truncate font-display text-sm font-bold text-pearl">
-              {mosque.name}
-            </div>
-            <div className="text-[11px] text-mist">{mosque.km.toFixed(1)} km away</div>
-          </a>
+            <ul className="mt-1.5 space-y-1.5">
+              {(mosques.length ? mosques.slice(0, 3) : [mosque]).map((m, index) => {
+                const href =
+                  buildVenueDirectionsUrl({
+                    latitude: m.lat,
+                    longitude: m.lng,
+                    venueName: m.name,
+                  }) ?? "#";
+                const distance =
+                  m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
+                return (
+                  <li
+                    key={`${m.lat}:${m.lng}:${m.name}`}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-display text-sm font-bold text-pearl">
+                        {m.name}
+                      </div>
+                      <div className="text-[11px] text-mist">
+                        {distance}
+                        {index === 0 ? " · nearest" : ""}
+                      </div>
+                    </div>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Navigate to ${m.name}`}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-gold/30 px-2.5 text-[11px] font-semibold text-gold transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                    >
+                      <Navigation className="h-3 w-3" aria-hidden />
+                      Navigate
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-1.5 text-[9px] text-mist/70">Data © OpenStreetMap contributors</p>
+          </div>
         )}
         {!sessionEnded && !mosque && (
           <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist">
