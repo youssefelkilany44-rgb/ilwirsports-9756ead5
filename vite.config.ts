@@ -147,6 +147,22 @@ export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
   }
   const config = await createConfig(env);
 
+  // The hosted builder hit a V8 heap OOM while rendering the server (nitro)
+  // chunks. Cut peak memory: no sourcemaps, no gzip size pass, and fewer
+  // concurrent file operations. Top-level build options are inherited by
+  // every environment (client, ssr, nitro).
+  if (env.command === "build") {
+    config.build = {
+      ...config.build,
+      sourcemap: false,
+      reportCompressedSize: false,
+      rollupOptions: {
+        ...config.build?.rollupOptions,
+        maxParallelFileOps: 2,
+      },
+    };
+  }
+
   // Lovable and TanStack both inject development source locations. Keeping
   // both writes different data-tsd-source columns into SSR and client markup,
   // which React reports as a hydration mismatch. Lovable's tagger remains.
