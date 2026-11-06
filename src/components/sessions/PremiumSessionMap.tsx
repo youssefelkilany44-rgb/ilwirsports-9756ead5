@@ -29,7 +29,28 @@ import {
   toVenueCoordinates,
   VENUE_DIRECTIONS_UNAVAILABLE_COPY,
 } from "@/lib/venue-model";
-import { Navigation, ExternalLink, Compass, MoonStar, Wind, Flame, MapPin, Droplets, Sunset, Sun, Thermometer, ShieldAlert, ShieldCheck, CloudRain, CloudLightning, Cloud, CloudSnow, CloudFog, CloudSun, BellRing } from "lucide-react";
+import {
+  Navigation,
+  ExternalLink,
+  Compass,
+  MoonStar,
+  Wind,
+  Flame,
+  MapPin,
+  Droplets,
+  Sunset,
+  Sun,
+  Thermometer,
+  ShieldAlert,
+  ShieldCheck,
+  CloudRain,
+  CloudLightning,
+  Cloud,
+  CloudSnow,
+  CloudFog,
+  CloudSun,
+  BellRing,
+} from "lucide-react";
 
 type Props = {
   sessionId: string;
@@ -452,8 +473,10 @@ function qiblaGuidance(deltaDeg: number): string {
  *  builders below interpolate live data (session title, mosque name) into
  *  Leaflet divIcon HTML, which is injected as raw markup. */
 function escapeAttr(s: string): string {
-  return String(s ?? "")
-    .replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] as string);
+  return String(s ?? "").replace(
+    /[<>&"]/g,
+    (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] as string,
+  );
 }
 
 /**
@@ -495,10 +518,11 @@ export function PremiumSessionMap(props: Props) {
   } = props;
 
   const ref = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<any>(null);
-  const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
+  const mapRef = useRef<import("leaflet").Map | null>(null);
+  const [mapInitialized, setMapInitialized] = useState(false);
+  const [tileProvider, setTileProvider] = useState<MapTileProvider>("osm");
   const [tileStatus, setTileStatus] = useState<BaseLayerStatus>("loading");
-  const routeLayerRef = useRef<any>(null);
+  const routeLayerRef = useRef<import("leaflet").Polyline | null>(null);
   const fetchRoute = useServerFn(getMapDirections);
   const [route, setRoute] = useState<{ distanceM: number; durationS: number } | null>(null);
 
@@ -535,7 +559,7 @@ export function PremiumSessionMap(props: Props) {
       address: string | null;
     }>
   >([]);
-  const mosqueLayerRef = useRef<any>(null);
+  const mosqueLayerRef = useRef<import("leaflet").LayerGroup | null>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
   const [heading, setHeading] = useState<number | null>(null);
@@ -607,6 +631,7 @@ export function PremiumSessionMap(props: Props) {
           iconAnchor: [28, 28],
         });
         L.marker([lat, lng], { icon }).addTo(mapRef.current);
+        setMapInitialized(true);
 
         mapRef.current.on("dblclick", () =>
           mapRef.current?.flyTo([lat, lng], 16, { duration: 0.8 }),
@@ -620,6 +645,7 @@ export function PremiumSessionMap(props: Props) {
         detachLock();
         mapRef.current?.remove();
         mapRef.current = null;
+        setMapInitialized(false);
       };
     })();
     return () => {
@@ -796,8 +822,8 @@ export function PremiumSessionMap(props: Props) {
           h.weather_code.every((code: number) => WX_CODES.has(code));
         setHourly(complete ? { ...h, time: times } : null);
         setWxStatus("ready");
-      } catch (e: any) {
-        if (ctrl.signal.aborted || e?.name === "AbortError") return;
+      } catch (e: unknown) {
+        if (ctrl.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
         setWxStatus("error");
       }
     })();
@@ -856,7 +882,8 @@ export function PremiumSessionMap(props: Props) {
   const [mosquesAttempt, setMosquesAttempt] = useState(0);
   const [mosquesStatus, setMosquesStatus] = useState<string>("");
   const [mosquesStaleSince, setMosquesStaleSince] = useState<string | null>(null);
-  const mosquesAutoRetried = useRef(false);
+  const mosquesRetryCount = useRef(0);
+  const mosqueVenueKey = useRef<string | null>(null);
 
   // Nearby mosques — via cached/rate-limited server fn (Overpass source).
   // Guard: only run when venue lat/lng are valid finite numbers.
@@ -873,11 +900,18 @@ export function PremiumSessionMap(props: Props) {
     }
     let cancelled = false;
     let autoRetryTimer: number | undefined;
+    const venueKey = `${lat.toFixed(4)}:${lng.toFixed(4)}`;
+    if (mosqueVenueKey.current !== venueKey) {
+      // Don't show a previous venue's places under a new venue marker.
+      mosqueVenueKey.current = venueKey;
+      mosquesRetryCount.current = 0;
+      setMosques([]);
+      setMosque(null);
+      setMosquesStaleSince(null);
+    }
     setMosquesLoading(true);
     setMosquesError(false);
-    setMosques([]);
-    setMosque(null);
-    setMosquesStatus("Loading nearby mosques…");
+    setMosquesStatus("Finding nearby mosques…");
     (async () => {
       try {
         const res = await listNearbyMosques({
@@ -888,6 +922,7 @@ export function PremiumSessionMap(props: Props) {
         if (isUnavailableResult(res)) {
           throw new Error("Mosque directory unavailable");
         }
+        mosquesRetryCount.current = 0;
         setMosquesStaleSince(
           typeof (res as { stale_since?: unknown }).stale_since === "string"
             ? (res as { stale_since: string }).stale_since
@@ -913,14 +948,26 @@ export function PremiumSessionMap(props: Props) {
         );
       } catch {
         if (!cancelled) {
-          setMosques([]);
-          setMosque(null);
+          // Preserve previously VERIFIED markers through a temporary upstream
+          // outage, but never fabricate or copy markers from another venue.
           setMosquesError(true);
-          setMosquesStatus("Could not load nearby mosques.");
-          // ONE automatic, delayed retry per mount (finite — never a loop).
-          if (!mosquesAutoRetried.current) {
-            mosquesAutoRetried.current = true;
-            autoRetryTimer = window.setTimeout(() => setMosquesAttempt((n) => n + 1), 4000);
+          setMosquesStatus(
+            "Mosque directory unavailable; previously verified markers remain when available.",
+          );
+          // Bounded, staggered automatic retries. No refresh button required;
+          // never continuously hammer community-funded Overpass endpoints.
+          if (mosquesRetryCount.current < 3) {
+            const delayMs = [4_000, 15_000, 60_000][mosquesRetryCount.current];
+            mosquesRetryCount.current += 1;
+            autoRetryTimer = window.setTimeout(() => {
+              if (
+                !cancelled &&
+                document.visibilityState !== "hidden" &&
+                navigator.onLine !== false
+              ) {
+                setMosquesAttempt((n) => n + 1);
+              }
+            }, delayMs);
           }
         }
       } finally {
@@ -932,6 +979,23 @@ export function PremiumSessionMap(props: Props) {
       if (autoRetryTimer) window.clearTimeout(autoRetryTimer);
     };
   }, [lat, lng, hasVenueCoords, mosquesAttempt]);
+
+  // Recheck automatically after the player returns online or the tab resumes.
+  // Never repeatedly poll while hidden or offline.
+  useEffect(() => {
+    if (!mosquesError) return;
+    const resume = () => {
+      if (document.visibilityState !== "hidden" && navigator.onLine !== false) {
+        setMosquesAttempt((n) => n + 1);
+      }
+    };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [mosquesError]);
 
   // Render mosque markers as a distinct layer on the map
   useEffect(() => {
@@ -1006,7 +1070,7 @@ export function PremiumSessionMap(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [mosques, showMosques, hasVenueCoords]);
+  }, [mosques, showMosques, hasVenueCoords, mapInitialized]);
 
   // Sensor use starts only after the Qibla compass action. A pending browser
   // permission response must not attach a listener after this map unmounts.
@@ -1213,8 +1277,8 @@ export function PremiumSessionMap(props: Props) {
       } else {
         toast("No one to notify yet.");
       }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not send alert.");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Could not send alert.");
     } finally {
       setAlerting(false);
     }
@@ -1568,77 +1632,77 @@ export function PremiumSessionMap(props: Props) {
         )}
       </div>
 
-        {/* Venue card — sits BELOW the map so it never hides the venue pin. */}
-        <div className="mt-3 rounded-2xl border border-border bg-card/80 p-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                <Flame className="h-3 w-3" />
-                <span>Live venue</span>
-                {playFormat && (
-                  <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[9px] text-emerald-glow">
-                    {playFormat}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 truncate text-sm font-semibold text-pearl">
-                {venueName ?? title}
-              </div>
-              {venueAddress && (
-                <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-mist">
-                  <MapPin className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{venueAddress}</span>
-                </div>
-              )}
-              {risk && (
-                <p
-                  className={`mt-2 flex items-start gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[10px] font-medium ${t.chip}`}
-                >
-                  {riskTone === "storm" ? (
-                    <ShieldAlert className="mt-px h-3 w-3 shrink-0" />
-                  ) : riskTone === "moderate" ? (
-                    <CloudRain className="mt-px h-3 w-3 shrink-0" />
-                  ) : (
-                    <ShieldCheck className="mt-px h-3 w-3 shrink-0" />
-                  )}
-                  {/* Chips must never truncate (DESIGN.md) — this one carries a full
-                      weather sentence, so it wraps inside the pill instead. */}
-                  <span className="min-w-0 whitespace-normal break-words leading-snug">
-                    {risk.message}
-                  </span>
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 flex-col gap-1.5">
-              {directionsHref ? (
-                <a
-                  href={directionsHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Open directions to ${venueName ?? title} in Google Maps (opens in new tab)`}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
-                >
-                  <Navigation className="h-3 w-3" />
-                  Navigate
-                </a>
-              ) : (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist"
-                  title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
-                >
-                  <Navigation className="h-3 w-3" />
-                  Directions unavailable
+      {/* Venue card — sits BELOW the map so it never hides the venue pin. */}
+      <div className="mt-3 rounded-2xl border border-border bg-card/80 p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              <Flame className="h-3 w-3" />
+              <span>Live venue</span>
+              {playFormat && (
+                <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[9px] text-emerald-glow">
+                  {playFormat}
                 </span>
               )}
             </div>
-          </div>
-          {isHost && dist != null && (
-            <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
-              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-glow" />
-              Active roster · {joinedCount ?? "—"}/{capacity}
+            <div className="mt-1 truncate text-sm font-semibold text-pearl">
+              {venueName ?? title}
             </div>
-          )}
+            {venueAddress && (
+              <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-mist">
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{venueAddress}</span>
+              </div>
+            )}
+            {risk && (
+              <p
+                className={`mt-2 flex items-start gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[10px] font-medium ${t.chip}`}
+              >
+                {riskTone === "storm" ? (
+                  <ShieldAlert className="mt-px h-3 w-3 shrink-0" />
+                ) : riskTone === "moderate" ? (
+                  <CloudRain className="mt-px h-3 w-3 shrink-0" />
+                ) : (
+                  <ShieldCheck className="mt-px h-3 w-3 shrink-0" />
+                )}
+                {/* Chips must never truncate (DESIGN.md) — this one carries a full
+                      weather sentence, so it wraps inside the pill instead. */}
+                <span className="min-w-0 whitespace-normal break-words leading-snug">
+                  {risk.message}
+                </span>
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col gap-1.5">
+            {directionsHref ? (
+              <a
+                href={directionsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open directions to ${venueName ?? title} in Google Maps (opens in new tab)`}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
+              >
+                <Navigation className="h-3 w-3" />
+                Navigate
+              </a>
+            ) : (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist"
+                title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
+              >
+                <Navigation className="h-3 w-3" />
+                Directions unavailable
+              </span>
+            )}
+          </div>
         </div>
+        {isHost && dist != null && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
+            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-glow" />
+            Active roster · {joinedCount ?? "—"}/{capacity}
+          </div>
+        )}
+      </div>
 
       {/* ─── Outdoor Session Intelligence ─── */}
       {!risk && wxStatus === "loading" && (
@@ -1872,8 +1936,8 @@ export function PremiumSessionMap(props: Props) {
             ) : mosquesError ? (
               <>
                 <p>
-                  Our mosque directory isn't responding right now. You can still search
-                  Google Maps for mosques near this venue.
+                  Our mosque directory isn't responding right now. You can still search Google Maps
+                  for mosques near this venue.
                 </p>
                 {nearbyMosquesSearchUrl(lat, lng) && (
                   <a
@@ -1888,8 +1952,12 @@ export function PremiumSessionMap(props: Props) {
                   </a>
                 )}
                 {!embedded && (
-                  <button type="button" onClick={() => setMosquesAttempt((n) => n + 1)}
-                    aria-label="Retry mosque lookup" className="min-h-11 underline">
+                  <button
+                    type="button"
+                    onClick={() => setMosquesAttempt((n) => n + 1)}
+                    aria-label="Retry mosque lookup"
+                    className="min-h-11 underline"
+                  >
                     Retry
                   </button>
                 )}
@@ -1916,7 +1984,6 @@ export function PremiumSessionMap(props: Props) {
               <Compass className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">Qibla</span>
             </div>
-
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -1926,7 +1993,8 @@ export function PremiumSessionMap(props: Props) {
               headingDeg={heading}
               mode={compassMode}
               approximate={
-                !orientReady || (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 20))
+                !orientReady ||
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 20))
               }
               origin={qiblaFromGps ? "gps" : "venue"}
               accuracyM={qiblaGpsAccuracy}
@@ -1969,17 +2037,17 @@ export function PremiumSessionMap(props: Props) {
                 {!qiblaFromGps &&
                   qiblaGpsStatus !== "unsupported" &&
                   compassSupport === "needs-gesture" && (
-                  <button
-                    type="button"
-                    onClick={() => setQiblaConfirmOpen(true)}
-                    disabled={qiblaGpsStatus === "requesting"}
-                    aria-label="Use my current location for Qibla direction — opens a permission confirmation"
-                    aria-haspopup="dialog"
-                    className="min-h-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
-                  >
-                    {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
-                  </button>
-                )}
+                    <button
+                      type="button"
+                      onClick={() => setQiblaConfirmOpen(true)}
+                      disabled={qiblaGpsStatus === "requesting"}
+                      aria-label="Use my current location for Qibla direction — opens a permission confirmation"
+                      aria-haspopup="dialog"
+                      className="min-h-11 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
+                    >
+                      {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
+                    </button>
+                  )}
 
                 {qiblaFromGps && (
                   <button
@@ -2085,8 +2153,8 @@ export function PremiumSessionMap(props: Props) {
                       : mosquesError
                         ? "Scroll to the session map — mosque directory unavailable"
                         : mosques.length > 0
-                        ? `Scroll to the session map to see ${mosques.length} nearby mosque markers`
-                        : "Scroll to the session map — no mosque markers available yet"
+                          ? `Scroll to the session map to see ${mosques.length} nearby mosque markers`
+                          : "Scroll to the session map — no mosque markers available yet"
                   }
                   className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-gold underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
                 >
@@ -2096,8 +2164,8 @@ export function PremiumSessionMap(props: Props) {
                     : mosquesError
                       ? "Mosque directory unavailable — open map"
                       : mosques.length > 0
-                      ? `See ${mosques.length} nearby mosque${mosques.length === 1 ? "" : "s"} on the map`
-                      : "No nearby mosque markers yet — open the map"}
+                        ? `See ${mosques.length} nearby mosque${mosques.length === 1 ? "" : "s"} on the map`
+                        : "No nearby mosque markers yet — open the map"}
                 </a>
               )}
             </div>

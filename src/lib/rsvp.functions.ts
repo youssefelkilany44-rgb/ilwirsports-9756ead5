@@ -13,6 +13,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PrayerName } from "@/lib/prayer-times.functions";
 import type { JakimZone, PrayerMethod } from "@/lib/prayer-reference";
 import { isValidCoord } from "@/lib/qibla";
+import { selectSessionWindowPrayer, type SessionPrayerRelation } from "@/lib/prayer-next";
 
 const SetRsvpInput = z.object({
   session_id: z.string().uuid(),
@@ -64,14 +65,18 @@ export const setRsvp = createServerFn({ method: "POST" })
         },
       );
       if (releaseErr) {
-        if (releaseErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
+        if (releaseErr.code === "55P03")
+          throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
         if (releaseErr.code === "42501" && releaseErr.message?.includes("PARTICIPANT_MODERATED")) {
           return { ok: false, error: "MODERATED" as const };
         }
         throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
       }
       const result = releaseResult as { updated?: boolean; promoted_user_id?: unknown } | null;
-      if (!result?.updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
+      if (!result?.updated)
+        throw new Error(
+          "[session_release_failed] Your seat changed — refresh and retry your RSVP.",
+        );
       promotedUserId = typeof result.promoted_user_id === "string" ? result.promoted_user_id : null;
     } else {
       const { data: updated, error: updErr } = await admin
@@ -83,10 +88,14 @@ export const setRsvp = createServerFn({ method: "POST" })
         .select("id")
         .maybeSingle();
       if (updErr) {
-        if (updErr.code === "55P03") throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
+        if (updErr.code === "55P03")
+          throw new Error("[session_busy_retry] This session is being updated — retry your RSVP.");
         throw new Error("[session_release_failed] Your RSVP could not be saved — retry your RSVP.");
       }
-      if (!updated) throw new Error("[session_release_failed] Your seat changed — refresh and retry your RSVP.");
+      if (!updated)
+        throw new Error(
+          "[session_release_failed] Your seat changed — refresh and retry your RSVP.",
+        );
     }
 
     try {
@@ -249,7 +258,9 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
 
     const { data: parts } = await admin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at, attended_at")
+      .select(
+        "user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at, attended_at",
+      )
       .eq("session_id", data.session_id);
 
     const joined = (parts ?? []).filter(
@@ -279,11 +290,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
     for (const p of joined) {
       const prof = profiles.get(p.user_id) ?? {};
       const provenance =
-        p.status === "attended"
-          ? p.attended_at
-            ? "verified"
-            : "host_attested"
-          : "not_attended";
+        p.status === "attended" ? (p.attended_at ? "verified" : "host_attested") : "not_attended";
       const face: RsvpFace = {
         user_id: p.user_id,
         display_name: prof.display_name ?? null,
@@ -339,6 +346,14 @@ export interface VenuePrayerContext {
   label: string | null;
   time: string | null; // HH:mm — wall-clock in venue tz
   before_kickoff: boolean;
+  /** Display-only session timeline prayer; RSVP/reminders still use `prayer` above. */
+  display_prayer?: {
+    name: PrayerName;
+    label: string;
+    time: string;
+    relation: SessionPrayerRelation;
+    minutes_gap: number;
+  } | null;
   venue_name: string | null;
   reason?: "no_venue" | "no_coords" | "unavailable" | null;
   /** True only after the caller's current session visibility was verified. */
@@ -379,19 +394,26 @@ export interface VenuePrayerContext {
 // outage clears quickly while good data stays warm.
 const PRAYER_HIT_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const PRAYER_MISS_TTL_MS = 60 * 1000; // 60 seconds
-const prayerCache = new Map<string, {
-  at: number;
-  ttl: number;
-  fingerprint: string;
-  value: VenuePrayerContext;
-}>();
+const prayerCache = new Map<
+  string,
+  {
+    at: number;
+    ttl: number;
+    fingerprint: string;
+    value: VenuePrayerContext;
+  }
+>();
 
 function prayerCountdown(kickoff: number, now: number) {
   const minutes = Math.round((kickoff - now) / 60_000);
   const window: VenuePrayerContext["matched_reminder_window"] =
-    minutes <= 50 && minutes >= 30 ? "T-45m" :
-    minutes <= 75 && minutes > 50 ? "T-60m" :
-    minutes <= 105 && minutes > 75 ? "T-90m" : null;
+    minutes <= 50 && minutes >= 30
+      ? "T-45m"
+      : minutes <= 75 && minutes > 50
+        ? "T-60m"
+        : minutes <= 105 && minutes > 75
+          ? "T-90m"
+          : null;
   return { minutes_until_kickoff: minutes, matched_reminder_window: window };
 }
 
@@ -430,7 +452,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
 
     const { data: sess, error: sessionReadError } = await admin
       .from("sessions")
-      .select("start_at, lat, lng, venue_id, venue_name, venue_address")
+      .select("start_at, end_at, lat, lng, venue_id, venue_name, venue_address")
       .eq("id", data.session_id)
       .maybeSingle();
 
@@ -480,7 +502,15 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     // after the caller's visibility check, then cache the expensive composer.
     const cacheKey = data.session_id;
     const now = Date.now();
-    const fingerprint = JSON.stringify([sess.start_at, sess.venue_id, lat, lng, venueName, venueCity]);
+    const fingerprint = JSON.stringify([
+      sess.start_at,
+      sess.end_at,
+      sess.venue_id,
+      lat,
+      lng,
+      venueName,
+      venueCity,
+    ]);
     const cached = prayerCache.get(cacheKey);
     if (cached && cached.fingerprint === fingerprint && now - cached.at < cached.ttl) {
       const kickoff = new Date(sess.start_at).getTime();
@@ -493,7 +523,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       };
     }
     const remember = (v: VenuePrayerContext): VenuePrayerContext => {
-      const good = v.before_kickoff && !!v.time && !v.reason;
+      const good = (v.before_kickoff && !!v.time && !v.reason) || !!v.display_prayer;
       const verified = { ...v, access_verified: true };
       prayerCache.set(cacheKey, {
         at: now,
@@ -525,6 +555,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     >;
     let resultDay: ComposerResult;
     let resultPrev: ComposerResult | null = null;
+    let resultAfter: ComposerResult | null = null;
     try {
       const { composeCanonicalTimings } = await import("@/lib/prayer-canonical.server");
       resultDay = await composeCanonicalTimings({ lat, lng, at: start });
@@ -539,6 +570,28 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         });
       } catch {
         resultPrev = null;
+      }
+      // Overnight sessions may include the next venue-local day's Fajr.
+      // Only fetch that calendar day when the real session end crosses it.
+      if (sess.end_at) {
+        const endAt = new Date(sess.end_at);
+        if (Number.isFinite(endAt.getTime()) && endAt > start) {
+          const timezone = resultDay.timezone || "UTC";
+          const ymd = (when: Date) =>
+            new Intl.DateTimeFormat("en-CA", {
+              timeZone: timezone,
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+            }).format(when);
+          if (ymd(endAt) !== ymd(start)) {
+            try {
+              resultAfter = await composeCanonicalTimings({ lat, lng, at: endAt });
+            } catch {
+              resultAfter = null;
+            }
+          }
+        }
       }
     } catch {
       return remember({
@@ -626,6 +679,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     };
     if (resultPrev) pushDay(resultPrev);
     pushDay(resultDay);
+    if (resultAfter) pushDay(resultAfter);
 
     // Prefer Maghrib/Isha inside the 6h window; otherwise the fard closest
     // BEFORE kickoff within 6h.
@@ -637,10 +691,26 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       inWindow.sort((a, b) => b.dt - a.dt)[0] ??
       null;
 
+    // Display selection is distinct from pre-kickoff reminder selection.
+    // A verified prayer DURING the game is more actionable than an older
+    // one before kickoff; otherwise show the closest before or shortly after.
+    const rawEnd = sess.end_at ? new Date(sess.end_at).getTime() : kickoff;
+    const end = Number.isFinite(rawEnd) && rawEnd > kickoff ? rawEnd : kickoff;
+    const display = selectSessionWindowPrayer(candidates, kickoff, end);
+    const displayPrayer: VenuePrayerContext["display_prayer"] = display
+      ? {
+          name: display.candidate.key,
+          label: display.candidate.label,
+          time: display.candidate.time,
+          relation: display.relation,
+          minutes_gap: display.minutesGap,
+        }
+      : null;
+
     const { minutes_until_kickoff: minsUntilKickoff, matched_reminder_window: matchedWindow } =
       prayerCountdown(kickoff, Date.now());
 
-    const source = preferred?.source ?? resultDay;
+    const source = display?.candidate.source ?? preferred?.source ?? resultDay;
     const zone = source.zoneAssignment;
     const provenance = {
       authority: source.authority,
@@ -663,6 +733,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         label: null,
         time: null,
         before_kickoff: false,
+        display_prayer: displayPrayer,
         venue_name: venueName,
         minutes_before_kickoff: null,
         matched_reminder_window: matchedWindow,
@@ -676,6 +747,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       label: preferred.label,
       time: preferred.time,
       before_kickoff: true,
+      display_prayer: displayPrayer,
       venue_name: venueName,
       minutes_before_kickoff: Math.round((kickoff - preferred.dt) / 60_000),
       matched_reminder_window: matchedWindow,

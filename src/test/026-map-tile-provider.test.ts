@@ -10,7 +10,7 @@ type FakeTileLayer = {
 };
 
 function fakeLeaflet() {
-  const tileLayers: FakeTileLayer[] = [];
+  const layers: FakeTileLayer[] = [];
   const L = {
     tileLayer(url: string, options: Record<string, unknown>) {
       const handlers = new Map<string, Set<() => void>>();
@@ -18,9 +18,9 @@ function fakeLeaflet() {
         url,
         options,
         on(event, handler) {
-          const listeners = handlers.get(event) ?? new Set<() => void>();
-          listeners.add(handler);
-          handlers.set(event, listeners);
+          const h = handlers.get(event) ?? new Set<() => void>();
+          h.add(handler);
+          handlers.set(event, h);
           return layer;
         },
         off(event, handler) {
@@ -28,125 +28,117 @@ function fakeLeaflet() {
           return layer;
         },
         fire(event) {
-          for (const handler of handlers.get(event) ?? []) handler();
+          for (const f of handlers.get(event) ?? []) f();
         },
       };
-      tileLayers.push(layer);
+      layers.push(layer);
       return layer;
     },
     layerGroup() {
-      const layers: FakeTileLayer[] = [];
+      const contained: FakeTileLayer[] = [];
       return {
-        layers,
         addLayer(layer: FakeTileLayer) {
-          layers.push(layer);
+          contained.push(layer);
           return this;
         },
         removeLayer(layer: FakeTileLayer) {
-          const index = layers.indexOf(layer);
-          if (index >= 0) layers.splice(index, 1);
-          return this;
-        },
-        addTo() {
-          return this;
-        },
-        remove() {
-          layers.length = 0;
+          const i = contained.indexOf(layer);
+          if (i >= 0) contained.splice(i, 1);
           return this;
         },
       };
     },
   };
-  return { L: L as never, tileLayers };
+  return { L: L as never, layers };
 }
 
-describe("map tile provider", () => {
+describe("OSM-first session basemap — provider health, attribution and fallback", () => {
   beforeEach(() => {
-    vi.stubEnv("VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN", "pk.fixture");
+    vi.stubEnv("VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN", "pk.configured-but-not-used");
+    vi.stubEnv("VITE_CARTO_BASEMAP_PUBLIC_KEY", "");
   });
-
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
-  it("uses the Mapbox dark raster when a public token is present", () => {
-    const { L, tileLayers } = fakeLeaflet();
+  it("always starts with OpenStreetMap even when a Mapbox token exists", () => {
+    const { L, layers } = fakeLeaflet();
     const providers: string[] = [];
-    const base = createBaseLayer(L, { onProviderChange: (provider) => providers.push(provider) });
-
-    expect(tileLayers[0]?.url).toBe(
-      "https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token=pk.fixture",
-    );
-    expect(tileLayers[0]?.options).toMatchObject({
-      attribution: "© Mapbox © OpenStreetMap",
-      tileSize: 512,
-      zoomOffset: -1,
+    const states: string[] = [];
+    const base = createBaseLayer(L, {
+      onProviderChange: (p) => providers.push(p),
+      onStatusChange: (s) => states.push(s),
     });
-    expect(base.getActiveProvider()).toBe("mapbox");
-    expect(providers).toEqual(["mapbox"]);
+    expect(layers[0]?.url).toBe("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+    expect(layers[0]?.options.attribution).toBe("© OpenStreetMap contributors");
+    expect(base.getActiveProvider()).toBe("osm");
+    expect(providers).toEqual(["osm"]);
+    expect(states).toEqual([]);
+    layers[0].fire("tileload");
+    expect(states).toEqual(["ready"]);
   });
 
-  it("uses CARTO Dark Matter when the public token is absent", () => {
-    vi.stubEnv("VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN", "");
-    const { L, tileLayers } = fakeLeaflet();
+  it("does not request unlicensed keyless CARTO or Mapbox on an OSM outage", () => {
+    const { L, layers } = fakeLeaflet();
+    const states: string[] = [];
+    createBaseLayer(L, { onStatusChange: (s) => states.push(s) });
+    for (let i = 0; i < 3; i++) layers[0].fire("tileerror");
+    expect(states).toEqual([]);
+    layers[0].fire("tileerror");
+    expect(states).toEqual(["failed"]);
+    expect(layers).toHaveLength(1);
+  });
+
+  it("falls from OSM to keyed CARTO on repeated tile errors", () => {
+    vi.stubEnv("VITE_CARTO_BASEMAP_PUBLIC_KEY", "pub fixture+1");
+    const { L, layers } = fakeLeaflet();
     const base = createBaseLayer(L);
-
-    expect(tileLayers[0]?.url).toBe(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    );
-    expect(tileLayers[0]?.options).toMatchObject({
-      attribution: "© OpenStreetMap contributors © CARTO",
-    });
+    for (let i = 0; i < 4; i++) layers[0].fire("tileerror");
     expect(base.getActiveProvider()).toBe("carto-dark");
+    expect(layers[1]?.url).toBe(
+      "https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=pub%20fixture%2B1",
+    );
   });
 
-  it("switches to CARTO after two tile errors within three seconds", () => {
+  it("surfaces failure after the secondary keyed provider also fails", () => {
+    vi.stubEnv("VITE_CARTO_BASEMAP_PUBLIC_KEY", "fixture");
+    const { L, layers } = fakeLeaflet();
+    const status: string[] = [];
+    createBaseLayer(L, { onStatusChange: (s) => status.push(s) });
+    for (let i = 0; i < 4; i++) layers[0].fire("tileerror");
+    for (let i = 0; i < 3; i++) layers[1].fire("tileerror");
+    expect(status).toEqual(["failed"]);
+    expect(layers).toHaveLength(2);
+  });
+
+  it("never reports ready from Leaflet initialisation alone", () => {
+    const { L, layers } = fakeLeaflet();
+    const states: string[] = [];
+    createBaseLayer(L, { onStatusChange: (s) => states.push(s) });
+    expect(states).toEqual([]);
+    layers[0].fire("tileload");
+    expect(states).toEqual(["ready"]);
+  });
+
+  it("a healthy loaded tile is not invalidated by one later transient failure", () => {
+    const { L, layers } = fakeLeaflet();
+    const states: string[] = [];
+    createBaseLayer(L, { onStatusChange: (s) => states.push(s) });
+    layers[0].fire("tileload");
+    layers[0].fire("tileerror");
+    expect(states).toEqual(["ready"]);
+    expect(layers).toHaveLength(1);
+  });
+
+  it("resets isolated failures after the error time window", () => {
     vi.useFakeTimers();
-    const { L, tileLayers } = fakeLeaflet();
-    const providers: string[] = [];
-    const base = createBaseLayer(L, { onProviderChange: (provider) => providers.push(provider) });
-
-    for (let count = 0; count < 2; count += 1) tileLayers[0]?.fire("tileerror");
-
-    expect(tileLayers).toHaveLength(2);
-    expect(tileLayers[1]?.url).toBe(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    );
-    expect(base.getActiveProvider()).toBe("carto-dark");
-    expect(providers).toEqual(["mapbox", "carto-dark"]);
-  });
-
-  it("does not switch after a single isolated tile error", () => {
-    const { L, tileLayers } = fakeLeaflet();
-    const base = createBaseLayer(L);
-
-    tileLayers[0]?.fire("tileerror");
-
-    expect(tileLayers).toHaveLength(1);
-    expect(base.getActiveProvider()).toBe("mapbox");
-  });
-  it("does not expose a token that is not a public Mapbox token", () => {
-    vi.stubEnv("VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN", "sk.fixture");
-    const { L, tileLayers } = fakeLeaflet();
-    const base = createBaseLayer(L);
-
-    expect(tileLayers[0]?.url).toBe(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    );
-    expect(tileLayers[0]?.url).not.toContain("sk.fixture");
-    expect(base.getActiveProvider()).toBe("carto-dark");
-  });
-  it("does not switch when two tile errors are more than three seconds apart", () => {
-    vi.useFakeTimers();
-    const { L, tileLayers } = fakeLeaflet();
-    const base = createBaseLayer(L);
-
-    tileLayers[0]?.fire("tileerror");
-    vi.advanceTimersByTime(3_001);
-    tileLayers[0]?.fire("tileerror");
-
-    expect(tileLayers).toHaveLength(1);
-    expect(base.getActiveProvider()).toBe("mapbox");
+    const { L, layers } = fakeLeaflet();
+    const states: string[] = [];
+    createBaseLayer(L, { onStatusChange: (s) => states.push(s) });
+    layers[0].fire("tileerror");
+    vi.advanceTimersByTime(5_001);
+    layers[0].fire("tileerror");
+    expect(states).toEqual([]);
   });
 });

@@ -122,9 +122,7 @@ async function firstSuccess<T>(
   timeoutMs: number,
 ): Promise<T> {
   const controllers = tasks.map(() => new AbortController());
-  const timers = controllers.map((controller) =>
-    setTimeout(() => controller.abort(), timeoutMs),
-  );
+  const timers = controllers.map((controller) => setTimeout(() => controller.abort(), timeoutMs));
   try {
     return await new Promise<T>((resolve, reject) => {
       let failures = 0;
@@ -245,8 +243,8 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       const pending = inflight.get(key);
       if (pending) return pending;
     }
-    const p = runLookup(data.lat, data.lng, radius, key, now, data.refresh === true).finally(
-      () => inflight.delete(key),
+    const p = runLookup(data.lat, data.lng, radius, key, now, data.refresh === true).finally(() =>
+      inflight.delete(key),
     );
     inflight.set(key, p);
     return p;
@@ -272,7 +270,7 @@ async function runLookup(
   try {
     const mod = await import("@/integrations/supabase/client.server");
     admin = mod.supabaseAdmin;
-    const { data: row } = await (admin as any)
+    const { data: row } = await admin
       .from("nearest_mosque_cache")
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
@@ -283,7 +281,10 @@ async function runLookup(
       (row.payload as NearbyMosquesResult).mosques.length > 0 &&
       !(row.payload as NearbyMosquesResult).reason
     ) {
-      lastGood = { payload: row.payload as NearbyMosquesResult, fetched_at: row.fetched_at as string };
+      lastGood = {
+        payload: row.payload as NearbyMosquesResult,
+        fetched_at: row.fetched_at as string,
+      };
     }
     if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
@@ -301,19 +302,17 @@ async function runLookup(
   const query = `
       [out:json][timeout:10];
       (
-        node["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${data.lat},${data.lng});
-        way["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${data.lat},${data.lng});
+        nwr["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${data.lat},${data.lng});
+        nwr["building"="mosque"](around:${radius},${data.lat},${data.lng});
       );
-      out center tags 25;
+      out center tags 100;
     `.trim();
 
   let json: { elements?: OverpassElement[] } | null = null;
   const startedAt = Date.now();
   let latencyMs = 0;
   try {
-    json = await scheduleOverpass(() =>
-      raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"),
-    );
+    json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"));
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
@@ -359,7 +358,7 @@ async function runLookup(
   const ttl = value.found ? HIT_TTL_MS : MISS_TTL_MS;
   cache.set(key, { at: now, ttl, value });
   if (admin) {
-    await (admin as any)
+    await admin
       .from("nearest_mosque_cache")
       .upsert(
         {
@@ -419,7 +418,11 @@ export function normaliseNearbyMosques(
   limit: number,
 ): NearbyMosque[] {
   const mosques: NearbyMosque[] = [];
+  const seen = new Set<string>();
   for (const el of elements) {
+    const id = `${el.type}/${el.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
     const mlat = el.lat ?? el.center?.lat;
     const mlng = el.lon ?? el.center?.lon;
     const name = el.tags?.name?.trim();
@@ -492,7 +495,7 @@ async function runList(
   try {
     const mod = await import("@/integrations/supabase/client.server");
     admin = mod.supabaseAdmin;
-    const { data: row } = await (admin as any)
+    const { data: row } = await admin
       .from("nearest_mosque_cache")
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
@@ -503,7 +506,10 @@ async function runList(
       (row.payload as NearbyMosquesResult).mosques.length > 0 &&
       !(row.payload as NearbyMosquesResult).reason
     ) {
-      lastGood = { payload: row.payload as NearbyMosquesResult, fetched_at: row.fetched_at as string };
+      lastGood = {
+        payload: row.payload as NearbyMosquesResult,
+        fetched_at: row.fetched_at as string,
+      };
     }
     if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
@@ -524,19 +530,17 @@ async function runList(
   const query = `
     [out:json][timeout:10];
     (
-      node["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
-      way["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
+      nwr["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
+      nwr["building"="mosque"](around:${radius},${lat},${lng});
     );
-    out center tags 25;
+    out center tags 100;
   `.trim();
 
   const startedAt = Date.now();
   let latencyMs = 0;
   let json: { elements?: OverpassElement[] } | null = null;
   try {
-    json = await scheduleOverpass(() =>
-      raceOverpass(query, "ilwir-sports/1.0 (mosque list)"),
-    );
+    json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque list)"));
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
@@ -573,7 +577,7 @@ async function runList(
   const ttl = trimmed.length > 0 ? HIT_TTL_MS : MISS_TTL_MS;
   listCache.set(key, { at: now, ttl, value });
   if (admin) {
-    await (admin as any)
+    await admin
       .from("nearest_mosque_cache")
       .upsert(
         {

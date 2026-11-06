@@ -22,9 +22,10 @@ import {
   type NearestMosqueResult,
 } from "@/lib/nearest-mosque.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
-import { to12h } from "@/lib/prayer-next";
+import { formatMinutesGap, to12h } from "@/lib/prayer-next";
+import { RotatingSessionDua } from "@/components/sessions/RotatingSessionDua";
 import { isValidCoord } from "@/lib/qibla";
-import { QUICK_STRIP_LINE, countdownLabel, estimatedWalkMinutes } from "@/lib/session-quick-strip";
+import { countdownLabel, estimatedWalkMinutes } from "@/lib/session-quick-strip";
 import { aqiLabel, fetchVenueAirQuality, fetchVenueForecast } from "@/lib/weather";
 
 export type SessionQuickStripProps = {
@@ -99,8 +100,27 @@ export function SessionQuickStrip({
     : null;
 
   const accessVerified = context?.access_verified === true;
-  const prayerName = accessVerified && context?.prayer ? context.prayer : null;
-  const prayerTime = prayerName ? to12h(context?.time ?? null) : null;
+  // The canonical display prayer belongs to the SESSION window, not the
+  // visitor's current day. The server keeps RSVP reminder selection separate.
+  const displayPrayer = accessVerified ? context?.display_prayer : null;
+  const legacyName =
+    accessVerified && context?.before_kickoff === true && context?.prayer
+      ? context.label || context.prayer.charAt(0).toUpperCase() + context.prayer.slice(1)
+      : null;
+  const prayerName = displayPrayer?.label ?? legacyName;
+  const prayerTime = prayerName ? to12h(displayPrayer?.time ?? context?.time ?? null) : null;
+  const relation = displayPrayer?.relation ?? (legacyName ? "before" : null);
+  const prayerHeading =
+    relation === "during"
+      ? "Prayer during session"
+      : relation === "after"
+        ? "Prayer after session"
+        : "Prayer before kickoff";
+  const minutesGap = displayPrayer?.minutes_gap ?? context?.minutes_before_kickoff;
+  const prayerGap =
+    prayerName && typeof minutesGap === "number" && Number.isFinite(minutesGap) && minutesGap >= 0
+      ? `${formatMinutesGap(minutesGap)} ${relation === "during" ? "after kickoff" : relation === "after" ? "after session ends" : "before kickoff"}`
+      : null;
 
   const canFetchForecast = hasCoords && !!startAt && !isPastSession;
   const { data: weather } = useQuery({
@@ -192,15 +212,18 @@ export function SessionQuickStrip({
               data-testid="hero-prayer"
             >
               <MoonStar className="h-4 w-4 shrink-0 text-gold" aria-hidden />
-              <span className="text-mist">Next prayer</span>
+              <span className="text-mist">{prayerHeading}</span>
               <span className="font-semibold">{prayerName}</span>
               {prayerTime ? <span className="font-semibold text-gold">{prayerTime}</span> : null}
-              {showVenueTimeNote ? <span className="text-[11px] text-mist">(venue time)</span> : null}
+              {showVenueTimeNote ? (
+                <span className="text-[11px] text-mist">(venue time)</span>
+              ) : null}
+              {prayerGap ? <span className="text-[11px] text-mist">· {prayerGap}</span> : null}
             </p>
           )}
-          <p className="mt-1 text-[12px] italic text-mist" data-testid="hero-ikhlas-line">
-            {QUICK_STRIP_LINE}
-          </p>
+          <div className="mt-2" data-testid="hero-ikhlas-line">
+            <RotatingSessionDua compact />
+          </div>
         </div>
         {showDirections && (
           <a
@@ -239,16 +262,21 @@ export function SessionQuickStrip({
           <dl className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             {showPrayer && (
               <div className={ITEM}>
-                <dt className={LABEL}>Next prayer</dt>
+                <dt className={LABEL}>{prayerHeading}</dt>
                 <dd
                   className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-pearl"
                   data-testid="quick-strip-prayer"
                 >
                   <MoonStar className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden />
                   <span className="font-semibold">{prayerName}</span>
-                  {prayerTime ? <span className="font-semibold text-gold">{prayerTime}</span> : null}
+                  {prayerTime ? (
+                    <span className="font-semibold text-gold">{prayerTime}</span>
+                  ) : null}
                   {showVenueTimeNote ? (
                     <span className="text-[11px] text-mist">venue time</span>
+                  ) : null}
+                  {prayerGap ? (
+                    <span className="basis-full text-[11px] text-mist">{prayerGap}</span>
                   ) : null}
                 </dd>
               </div>
@@ -272,7 +300,10 @@ export function SessionQuickStrip({
                 <dt className={LABEL}>Conditions at kickoff</dt>
                 <dd className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-pearl">
                   {showWeather && (
-                    <span className="inline-flex items-center gap-1.5" data-testid="quick-strip-weather">
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      data-testid="quick-strip-weather"
+                    >
                       <CloudSun className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden />
                       {typeof temperature === "number" && Number.isFinite(temperature)
                         ? `${Math.round(temperature)}°C`
@@ -282,9 +313,14 @@ export function SessionQuickStrip({
                       ) : null}
                     </span>
                   )}
-                  {showRain && <span data-testid="quick-strip-rain">Rain {Math.round(rain!)}%</span>}
+                  {showRain && (
+                    <span data-testid="quick-strip-rain">Rain {Math.round(rain!)}%</span>
+                  )}
                   {showAqi && (
-                    <span className="inline-flex items-center gap-1.5" data-testid="quick-strip-aqi">
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      data-testid="quick-strip-aqi"
+                    >
                       <Leaf className="h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden />
                       US AQI {Math.round(usAqi!)} · {aqiLabel(usAqi!)}
                     </span>
@@ -328,7 +364,9 @@ export function SessionQuickStrip({
         )}
 
         {showLine && (
-          <p className="mt-3 text-center text-[12px] italic text-mist">{QUICK_STRIP_LINE}</p>
+          <div className="mt-3 text-center">
+            <RotatingSessionDua />
+          </div>
         )}
       </div>
     </section>

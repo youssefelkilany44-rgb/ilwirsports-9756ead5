@@ -27,9 +27,13 @@ vi.mock("@/lib/weather", async (importOriginal) => ({
 }));
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, animate: _a, initial: _i, transition: _t, ...rest }: Record<string, unknown>) => (
-      <div {...(rest as object)}>{children as React.ReactNode}</div>
-    ),
+    div: ({
+      children,
+      animate: _a,
+      initial: _i,
+      transition: _t,
+      ...rest
+    }: Record<string, unknown>) => <div {...(rest as object)}>{children as React.ReactNode}</div>,
   },
 }));
 
@@ -48,6 +52,8 @@ const CONTEXT = {
   time: "20:31",
   tz: "Asia/Kuala_Lumpur",
   access_verified: true,
+  before_kickoff: true,
+  minutes_before_kickoff: 50,
 };
 
 function renderStrip(props: Partial<Parameters<typeof SessionQuickStrip>[0]> = {}) {
@@ -90,10 +96,52 @@ describe("prayer & arrival panel", () => {
   it("hero variant shows prayer, the ikhlas line once and a Google directions link", async () => {
     renderStrip({ variant: "hero" });
     expect((await screen.findByTestId("hero-prayer")).textContent).toContain("Isha");
-    expect(screen.getByTestId("hero-ikhlas-line").textContent).toBe("Pray on time. Play with ikhlas.");
+    expect(screen.getByTestId("hero-ikhlas-line").textContent).toContain(
+      "Pray on time. Play with ikhlas.",
+    );
+    expect(screen.getByTestId("hero-prayer").textContent).toContain("50m before kickoff");
     const href = screen.getByTestId("hero-navigate").getAttribute("href")!;
     expect(href.startsWith("https://www.google.com/maps/dir/?api=1&destination=")).toBe(true);
     expect(screen.getByTestId("hero-navigate").className).toContain("min-h-11");
+  });
+
+  it("uses a prayer DURING a session instead of calling the earlier one next", async () => {
+    mocks.context = {
+      ...CONTEXT,
+      display_prayer: {
+        name: "isha",
+        label: "Isha",
+        time: "20:31",
+        relation: "during",
+        minutes_gap: 31,
+      },
+    };
+    renderStrip({ variant: "hero" });
+    const prayer = await screen.findByTestId("hero-prayer");
+    expect(prayer.textContent).toContain("Prayer during session");
+    expect(prayer.textContent).toContain("31m after kickoff");
+  });
+
+  it("explains a prayer shortly AFTER the session ends", async () => {
+    mocks.context = {
+      ...CONTEXT,
+      prayer: null,
+      before_kickoff: false,
+      display_prayer: {
+        name: "fajr",
+        label: "Fajr",
+        time: "05:48",
+        relation: "after",
+        minutes_gap: 40,
+      },
+    };
+    renderStrip();
+    const prayer = await screen.findByTestId("quick-strip-prayer");
+    expect(prayer.textContent).toContain("Fajr");
+    expect(prayer.textContent).toContain("40m after session ends");
+    expect(prayer.closest("div")?.querySelector("dt")?.textContent).toContain(
+      "Prayer after session",
+    );
   });
 
   it("panel can drop the line when the hero already shows it", async () => {
@@ -152,7 +200,14 @@ describe("tile status", () => {
         return layer;
       },
       layerGroup() {
-        return { addLayer() { return this; }, removeLayer() { return this; } };
+        return {
+          addLayer() {
+            return this;
+          },
+          removeLayer() {
+            return this;
+          },
+        };
       },
     };
     return { L: L as never, layers };
@@ -169,22 +224,25 @@ describe("tile status", () => {
     expect(statuses).toEqual(["ready"]);
   });
 
-  it("falls back Mapbox → CARTO, then reports failed when CARTO also keeps erroring", () => {
+  it("tries OpenStreetMap first, falls back to keyed CARTO, then reports failure", () => {
     vi.stubEnv("VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN", "pk.fixture");
+    vi.stubEnv("VITE_CARTO_BASEMAP_PUBLIC_KEY", "public-key");
     const { L, layers } = fakeL();
     const statuses: string[] = [];
     createBaseLayer(L, { onStatusChange: (s) => statuses.push(s) });
-    layers[0].fire("tileerror");
-    layers[0].fire("tileerror");
+    expect(layers[0].url).toContain("tile.openstreetmap.org");
+    for (let i = 0; i < 4; i++) layers[0].fire("tileerror");
     expect(layers).toHaveLength(2);
-    for (let i = 0; i < 4; i++) layers[1].fire("tileerror");
+    expect(layers[1].url).toContain("basemaps.cartocdn.com");
+    for (let i = 0; i < 3; i++) layers[1].fire("tileerror");
     expect(statuses).toEqual(["failed"]);
   });
 
-  it("dark providers are no longer run through the light-tile inversion filter", () => {
+  it("OpenStreetMap labels stay readable without dark inversion", () => {
     const css = readFileSync("src/styles.css", "utf8");
-    expect(css).toMatch(/\.ilwir-dark-map\.ilwir-map-provider-mapbox \.leaflet-tile/);
-    expect(css).toMatch(/\.ilwir-dark-map\.ilwir-map-provider-carto-dark \.leaflet-tile/);
+    expect(css).toContain("filter: saturate(0.96) contrast(1.04)");
+    expect(css).not.toContain("invert(0.92)");
+    expect(css).toContain(".ilwir-map-provider-carto-dark .leaflet-tile");
   });
 
   it("the session map renders a labelled fallback card with an external map link", () => {
@@ -231,12 +289,18 @@ describe("Qibla sensor permission states", () => {
   it("unsupported sensor stays in fallback mode and never claims live", () => {
     render(<LuxuryQiblaCompass {...base} mode="unsupported" liveNeedsGesture={false} />);
     expect(screen.getByTestId("lqc-root").getAttribute("data-mode")).toBe("unsupported");
-    expect(screen.getByTestId("lqc-dial").getAttribute("aria-label")).toMatch(/live compass not enabled/);
+    expect(screen.getByTestId("lqc-dial").getAttribute("aria-label")).toMatch(
+      /live compass not enabled/,
+    );
   });
 
   it("states location denied vs venue default", () => {
-    const { unmount } = render(<LuxuryQiblaCompass {...base} mode="auto" liveNeedsGesture={false} locationDenied />);
-    expect(screen.getByTestId("lqc-origin-note").textContent).toBe("Location denied — using the session venue");
+    const { unmount } = render(
+      <LuxuryQiblaCompass {...base} mode="auto" liveNeedsGesture={false} locationDenied />,
+    );
+    expect(screen.getByTestId("lqc-origin-note").textContent).toBe(
+      "Location denied — using the session venue",
+    );
     unmount();
     render(<LuxuryQiblaCompass {...base} mode="auto" liveNeedsGesture={false} />);
     expect(screen.getByTestId("lqc-origin-note").textContent).toBe("Using the session venue");

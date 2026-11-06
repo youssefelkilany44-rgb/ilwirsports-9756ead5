@@ -1059,7 +1059,8 @@
 
 /* Luxury dark basemap styling for OSM tiles across discovery and venue maps */
 .ilwir-dark-map .leaflet-tile {
-  filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
+  /* OSM-first: preserve readable roads, labels and place colours; no dark inversion. */
+  filter: saturate(0.96) contrast(1.04);
 }
 /* Mapbox dark-v11 and CARTO Dark Matter are ALREADY dark styles. Running the
    light-tile inversion filter above on them crushed streets and labels into a
@@ -1619,4 +1620,40 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
     animation: none;
     stroke-dasharray: none;
   }
+}
+
+/* Session detail: gentle bilingual reflection rotation; Arabic text remains RTL,
+   English text remains LTR. No movement for reduced-motion visitors. */
+@keyframes session-dua-arrive-left {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes session-dua-arrive-right {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.session-dua-slide[data-motion-direction="ltr"] {
+  animation: session-dua-arrive-left 620ms ease-out both;
+}
+.session-dua-slide[data-motion-direction="rtl"] {
+  animation: session-dua-arrive-right 620ms ease-out both;
+}
+/* One soft visual cue every 12 seconds, not a flashing CTA. */
+.matchday-invite:not([data-open="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(37, 211, 148, 0.32), 0 0 16px rgba(37, 211, 148, 0.12);
+  animation: matchday-invite-halo 12s ease-in-out infinite;
+}
+@keyframes matchday-invite-halo {
+  0%, 73%, 100% { opacity: 0; }
+  81% { opacity: 0.65; }
+  90% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-dua-slide, .matchday-invite::after { animation: none !important; }
 }

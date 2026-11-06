@@ -195,3 +195,52 @@ export function matchedReminderWindow(minsUntilKickoff: number): ReminderWindow 
   if (minsUntilKickoff <= 105 && minsUntilKickoff > 75) return "T-90m";
   return null;
 }
+
+/**
+ * Display choice for a session timeline; independent from the server's
+ * pre-kickoff RSVP reminder choice. Prioritize a prayer DURING the session,
+ * then one shortly BEFORE kickoff, then one shortly AFTER the session.
+ * `dt` is an absolute timestamp already resolved in the venue timezone.
+ * No prayer is invented when the verified schedule lacks a nearby match.
+ */
+export type SessionPrayerRelation = "before" | "during" | "after";
+export function selectSessionWindowPrayer<T extends { dt: number }>(
+  candidates: readonly T[],
+  kickoffMs: number,
+  endMs: number,
+): { candidate: T; relation: SessionPrayerRelation; minutesGap: number } | null {
+  if (!Number.isFinite(kickoffMs)) return null;
+  const end = Number.isFinite(endMs) && endMs > kickoffMs ? endMs : kickoffMs;
+  const valid = candidates.filter((c) => Number.isFinite(c.dt));
+  const during = valid
+    .filter((c) => c.dt >= kickoffMs && c.dt <= end)
+    .sort((a, b) => a.dt - b.dt)[0];
+  if (during) {
+    return {
+      candidate: during,
+      relation: "during",
+      minutesGap: Math.round((during.dt - kickoffMs) / 60_000),
+    };
+  }
+  const before = valid
+    .filter((c) => c.dt < kickoffMs && kickoffMs - c.dt <= 6 * 3_600_000)
+    .sort((a, b) => b.dt - a.dt)[0];
+  if (before) {
+    return {
+      candidate: before,
+      relation: "before",
+      minutesGap: Math.round((kickoffMs - before.dt) / 60_000),
+    };
+  }
+  const after = valid
+    .filter((c) => c.dt > end && c.dt - end <= 2 * 3_600_000)
+    .sort((a, b) => a.dt - b.dt)[0];
+  if (after) {
+    return {
+      candidate: after,
+      relation: "after",
+      minutesGap: Math.round((after.dt - end) / 60_000),
+    };
+  }
+  return null;
+}

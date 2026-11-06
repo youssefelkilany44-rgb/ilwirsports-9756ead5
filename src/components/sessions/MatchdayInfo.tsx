@@ -27,13 +27,16 @@ export function MatchdayInfo({ children }: { children: ReactNode }) {
 
   return (
     <section data-session-section="matchday" className="mt-4 px-5">
-      <div className="overflow-hidden rounded-3xl border border-border bg-card/60 shadow-elegant transition-colors duration-300 focus-within:border-emerald-core/40">
+      <div
+        data-open={open}
+        className="matchday-invite relative overflow-hidden rounded-3xl border border-border bg-card/60 shadow-elegant transition-colors duration-300 focus-within:border-emerald-core/40"
+      >
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="group flex min-h-11 w-full items-center justify-between gap-3 px-5 py-4 text-left"
+          className="group relative flex min-h-11 w-full items-center justify-between gap-3 px-5 py-4 text-left"
         >
           <span className="min-w-0">
             <span className="block text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
