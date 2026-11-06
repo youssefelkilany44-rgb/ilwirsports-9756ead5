@@ -39,10 +39,11 @@ vi.mock("@tanstack/react-start", () => {
   chain.middleware = () => chain;
   chain.inputValidator = () => chain;
   chain.handler = (fn: unknown) => fn;
-  return { createServerFn: () => chain, useServerFn: (fn: unknown) => fn };
+  return { createMiddleware: () => ({ server: (fn: unknown) => fn }), createServerFn: () => chain, useServerFn: (fn: unknown) => fn };
 });
 
 vi.mock("@tanstack/react-query", () => ({
+  QueryErrorResetBoundary: ({ children }: { children: (args: { reset: () => void }) => unknown }) => children({ reset: vi.fn() }),
   useQuery: ({ queryKey }: any) => {
     if (queryKey[0] === "session")
       return { data: state.sessionData, isLoading: false, isError: false, refetch: vi.fn() };

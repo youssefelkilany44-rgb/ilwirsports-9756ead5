@@ -7182,3 +7182,15 @@ BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73c
 ## 2026-11-06 — Session page release guard restoration
 - Lovable commit b156ca779 completed responsive session prayer, map and compass UI repairs. Existing previewAuthStorage.ts A-B-A broker revision guard was unintentionally removed by the bot; restored byte-for-byte from 742a304eb in isolated review worktree.
 - Local validation: 47 focused tests across 6 suites pass; 39 disposable PGlite session-core contract assertions pass. No production data changes. Still require guarded push, Lovable publish, live identity and browser smoke.
+
+## 2026-11-07 02:00 MYT â€” Session joining & payment QA audit checkpoint (read-only production)
+
+DID: Reviewed the actual free/paid journey implementation in `src/lib/sessions.functions.ts`, `src/routes/sessions.$sessionId.tsx`, `src/components/lineup/PickSpotSheet.tsx`, `CinematicPaymentStage.tsx`, and source tests. Repaired two stale mocked exports in `src/test/023-join-pick-confirm.test.tsx` (`createMiddleware` and `QueryErrorResetBoundary`), with no product runtime code altered.
+
+EVIDENCE: The repaired pick-and-confirm suite passed 46/46. The full targeted 9-suite rerun passed 134/134 with 2 pre-existing TODOs; disposable PGlite session-core guard passed all 39 assertions; `git diff --check` passed. Evidence logs are in ignored `qa-tools/join-journey-*-1107.log` locally. The repo's `webapp-testing` and `engineering-payments-billing-engineer` skills were read; event ticketing checkout/PSP idempotency references were researched.
+
+LIVE READ ONLY: Lovable reports GitHub SHA `8f63fe14d` published. Live DB lists three future public paid sessions, no future free or QA-labelled session. QR codes are verified on all three; AI verification is controlled by a separate disabled rollout flag. Two titles' weekday words disagree with actual MYT schedule: "Sunday Kickabout" starts Sat 7 Nov 23:12; "Friday Night Futsal" starts Mon 9 Nov 18:17. No roster, payment, payment approval, refund, user, or host record was mutated.
+
+BLOCKED / HONEST GAP: ILWIR MCP get-profile/find-sessions/echo failed internally; Desktop Commander rejected an attempted password-bearing terminal call. No authenticated browser journey was claimed. An owner-exported Playwright `ILWIR_STORAGE_STATE` or staging-only QA account fixture is required for signed-in UI and actual join/waitlist/payment end-to-end proof. Public PGlite tests do not prove simultaneous last-seat concurrency.
+
+NEXT: Validate a dedicated future free/paid QA session pair in isolated staging, verify sign-in and 320/375/424px screens with owner-provided storage state, exercise money-free status transitions including waitlist and QR check-in. Do NOT join real paid public games or charge production cards merely for QA; no Lovable agent messages. Test-mock fix is local only and intentionally not published.
