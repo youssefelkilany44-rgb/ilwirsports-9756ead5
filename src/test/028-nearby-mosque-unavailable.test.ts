@@ -109,7 +109,8 @@ describe("nearby mosque provider failure cache truth", () => {
 
     expect(recovered).toMatchObject({ mosques: [], cache_source: "overpass" });
     expect(recovered).not.toHaveProperty("reason");
-    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    // One successful round = the two fastest mirrors raced in parallel.
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
     expect(mocks.upsert).toHaveBeenLastCalledWith(
       expect.objectContaining({ ttl_ms: EMPTY_RESULT_TTL_MS }),
       { onConflict: "cache_key" },

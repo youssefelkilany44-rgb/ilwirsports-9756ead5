@@ -64,7 +64,10 @@ const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueRes
 // simple token bucket (max 1 concurrent request, 1 req / 1.5s sustained)
 // plus in-flight de-duplication so bursts of identical lookups collapse.
 const RATE_INTERVAL_MS = 1500;
-const MAX_RETRIES = 2;
+/** Per-mirror ceiling. A mirror slower than this is not worth waiting for. */
+const OVERPASS_TIMEOUT_MS = 6000;
+/** Breathing room before falling back to the last mirror. */
+const OVERPASS_GAP_MS = 2000;
 let lastOverpassAt = 0;
 let overpassChain: Promise<unknown> = Promise.resolve();
 const inflight = new Map<string, Promise<NearestMosqueResult>>();
@@ -81,6 +84,101 @@ function scheduleOverpass<T>(fn: () => Promise<T>): Promise<T> {
   });
   overpassChain = run.catch(() => undefined);
   return run;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function fetchOverpass(
+  endpoint: string,
+  query: string,
+  userAgent: string,
+  signal: AbortSignal,
+): Promise<{ elements?: OverpassElement[] }> {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": userAgent,
+    },
+    body: `data=${encodeURIComponent(query)}`,
+    signal,
+  });
+  if (!res.ok) throw new Error(`overpass ${res.status}`);
+  return (await res.json()) as { elements?: OverpassElement[] };
+}
+
+/**
+ * Settle on the first success and abort the losers.
+ *
+ * A sequential mirror walk is a latency trap: one mirror took 35.5 s to answer
+ * 500, so the "fallback" cost the visitor more than the failure it was hiding.
+ * Every racer carries its own abort timer so a hung mirror cannot hold the
+ * whole lookup open.
+ */
+async function firstSuccess<T>(
+  tasks: Array<(signal: AbortSignal) => Promise<T>>,
+  timeoutMs: number,
+): Promise<T> {
+  const controllers = tasks.map(() => new AbortController());
+  const timers = controllers.map((controller) =>
+    setTimeout(() => controller.abort(), timeoutMs),
+  );
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      let failures = 0;
+      let lastError: unknown;
+      tasks.forEach((task, index) => {
+        task(controllers[index]!.signal).then(
+          (value) => {
+            controllers.forEach((c, i) => {
+              if (i !== index) c.abort();
+            });
+            resolve(value);
+          },
+          (error) => {
+            lastError = error;
+            failures += 1;
+            if (failures === tasks.length) reject(lastError);
+          },
+        );
+      });
+    });
+  } finally {
+    timers.forEach(clearTimeout);
+  }
+}
+
+/**
+ * Ask the two fastest mirrors at once, each with its own 6 s ceiling. Only if
+ * both fail do we spend a second window on the last mirror. Worst case is
+ * 6 s + 2 s + 6 s instead of three sequential 8 s waits plus backoff.
+ */
+async function raceOverpass(
+  query: string,
+  userAgent: string,
+): Promise<{ elements?: OverpassElement[] }> {
+  const [primary, secondary, tertiary] = OVERPASS_ENDPOINTS;
+  try {
+    return await firstSuccess(
+      [
+        (signal) => fetchOverpass(primary, query, userAgent, signal),
+        (signal) => fetchOverpass(secondary, query, userAgent, signal),
+      ],
+      OVERPASS_TIMEOUT_MS,
+    );
+  } catch {
+    // Both fast mirrors are down or throttled — give the last one a window.
+  }
+  await delay(OVERPASS_GAP_MS);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
+  try {
+    return await fetchOverpass(tertiary, query, userAgent, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function cacheKey(lat: number, lng: number, radiusM: number): string {
@@ -202,40 +300,9 @@ async function runLookup(
   const startedAt = Date.now();
   let latencyMs = 0;
   try {
-    json = await scheduleOverpass(async () => {
-      let lastErr: unknown = null;
-      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 8000);
-        const endpoint = OVERPASS_ENDPOINTS[attempt % OVERPASS_ENDPOINTS.length]!;
-        try {
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "content-type": "application/x-www-form-urlencoded",
-              "user-agent": "ilwir-sports/1.0 (mosque lookup)",
-            },
-            body: `data=${encodeURIComponent(query)}`,
-            signal: controller.signal,
-          });
-          clearTimeout(t);
-          if (res.status === 429 || res.status === 504 || res.status === 503) {
-            throw new Error(`overpass ${res.status}`);
-          }
-          if (!res.ok) throw new Error(`overpass ${res.status}`);
-          return (await res.json()) as { elements?: OverpassElement[] };
-        } catch (err) {
-          clearTimeout(t);
-          lastErr = err;
-          if (attempt < MAX_RETRIES) {
-            const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
-            await new Promise((r) => setTimeout(r, backoff));
-            continue;
-          }
-        }
-      }
-      throw lastErr ?? new Error("overpass failed");
-    });
+    json = await scheduleOverpass(() =>
+      raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"),
+    );
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
@@ -439,40 +506,9 @@ async function runList(
   let latencyMs = 0;
   let json: { elements?: OverpassElement[] } | null = null;
   try {
-    json = await scheduleOverpass(async () => {
-      let lastErr: unknown = null;
-      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 8000);
-        const endpoint = OVERPASS_ENDPOINTS[attempt % OVERPASS_ENDPOINTS.length]!;
-        try {
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "content-type": "application/x-www-form-urlencoded",
-              "user-agent": "ilwir-sports/1.0 (mosque list)",
-            },
-            body: `data=${encodeURIComponent(query)}`,
-            signal: controller.signal,
-          });
-          clearTimeout(t);
-          if (res.status === 429 || res.status === 503 || res.status === 504) {
-            throw new Error(`overpass ${res.status}`);
-          }
-          if (!res.ok) throw new Error(`overpass ${res.status}`);
-          return (await res.json()) as { elements?: OverpassElement[] };
-        } catch (err) {
-          clearTimeout(t);
-          lastErr = err;
-          if (attempt < MAX_RETRIES) {
-            const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
-            await new Promise((r) => setTimeout(r, backoff));
-            continue;
-          }
-        }
-      }
-      throw lastErr ?? new Error("overpass failed");
-    });
+    json = await scheduleOverpass(() =>
+      raceOverpass(query, "ilwir-sports/1.0 (mosque list)"),
+    );
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
