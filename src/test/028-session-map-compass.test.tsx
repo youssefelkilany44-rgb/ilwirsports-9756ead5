@@ -58,10 +58,10 @@ describe("session map compass permission and cleanup", () => {
   const mount = () =>
     render(<PremiumSessionMap sessionId="session" lat={3.139} lng={101.6869} title="Match" />);
 
-  it("starts permissionless sensor listeners automatically and removes them on unmount", () => {
+  it("starts sensor listeners only on the explicit compass action (iOS gesture) and removes them on unmount", async () => {
     Object.defineProperty(window, "DeviceOrientationEvent", {
       configurable: true,
-      value: class {},
+      value: class { static requestPermission = () => Promise.resolve("granted"); },
     });
     const add = vi.spyOn(window, "addEventListener");
     const remove = vi.spyOn(window, "removeEventListener");
@@ -70,7 +70,9 @@ describe("session map compass permission and cleanup", () => {
       add.mock.calls.filter(
         ([name]) => name === "deviceorientation" || name === "deviceorientationabsolute",
       ).length;
-    expect(count()).toBeGreaterThan(0);
+    expect(count()).toBe(0);
+    fireEvent.click(screen.getByTestId("lqc-cta"));
+    await waitFor(() => expect(count()).toBeGreaterThan(0));
     view.unmount();
     expect(remove.mock.calls.some(([name]) => name === "deviceorientation")).toBe(true);
   });
@@ -228,11 +230,12 @@ describe("session map compass permission and cleanup", () => {
         mosques: [], attribution: "OpenStreetMap", cache_source: "overpass", overpass_latency_ms: null,
       });
     mount();
-    expect(await screen.findByText(/our mosque directory isn't responding right now/i)).toBeTruthy();
+    expect(await screen.findByText(/mosque directory isn't responding/i)).toBeTruthy();
+    expect(screen.getByTestId("psm-mosque-google-fallback").getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.queryByText(/no nearby mosque markers found/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /retry mosque lookup/i }));
     await waitFor(() => expect(listNearbyMosques).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/no mosque markers available yet/i, { selector: "div" })).toBeTruthy();
-    expect(screen.queryByText(/our mosque directory isn't responding right now/i)).toBeNull();
+    expect(screen.queryByText(/mosque directory isn't responding/i)).toBeNull();
   });
 });
