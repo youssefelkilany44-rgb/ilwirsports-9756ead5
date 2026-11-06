@@ -9,8 +9,16 @@ export type BaseLayerControl = LeafletLayerGroup & {
   getActiveProvider: () => MapTileProvider;
 };
 
+/** Whether ANY tile has painted: "failed" means every licensed provider errored. */
+export type BaseLayerStatus = "loading" | "ready" | "failed";
+
 export interface CreateBaseLayerOptions {
   onProviderChange?: (provider: MapTileProvider) => void;
+  /**
+   * Reports tile health so callers can replace a blank/black box with a
+   * labelled fallback destination card instead of an empty map.
+   */
+  onStatusChange?: (status: BaseLayerStatus) => void;
 }
 
 const CARTO_DARK_TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
@@ -56,9 +64,27 @@ export function createBaseLayer(
   const group = L.layerGroup();
   let tileErrors: number[] = [];
 
+  let status: BaseLayerStatus = "loading";
+  let fallbackErrors: number[] = [];
+  const setStatus = (next: BaseLayerStatus) => {
+    if (status === next) return;
+    status = next;
+    options.onStatusChange?.(next);
+  };
+  const onTileLoad = () => setStatus("ready");
+
   const reportProvider = () => options.onProviderChange?.(activeProvider);
   const onTileError = () => {
-    if (activeProvider !== "mapbox") return;
+    if (activeProvider !== "mapbox") {
+      // Last licensed provider. If nothing has painted and errors keep
+      // coming, say so honestly — callers show the fallback card.
+      if (status === "ready") return;
+      const now = Date.now();
+      fallbackErrors = fallbackErrors.filter((t) => now - t <= 5_000);
+      fallbackErrors.push(now);
+      if (fallbackErrors.length >= 4) setStatus("failed");
+      return;
+    }
 
     const now = Date.now();
     tileErrors = tileErrors.filter((timestamp) => now - timestamp <= 3_000);
@@ -69,16 +95,20 @@ export function createBaseLayer(
     if (tileErrors.length < 2) return;
 
     activeTileLayer.off("tileerror", onTileError);
+    activeTileLayer.off("tileload", onTileLoad);
     group.removeLayer(activeTileLayer);
     activeProvider = "carto-dark";
     activeTileLayer = createTileLayer(L, activeProvider, publicToken);
+    activeTileLayer.on("tileerror", onTileError);
+    activeTileLayer.on("tileload", onTileLoad);
     group.addLayer(activeTileLayer);
     tileErrors = [];
     reportProvider();
   };
 
   group.addLayer(activeTileLayer);
-  if (activeProvider === "mapbox") activeTileLayer.on("tileerror", onTileError);
+  activeTileLayer.on("tileerror", onTileError);
+  activeTileLayer.on("tileload", onTileLoad);
   reportProvider();
 
   return Object.assign(group, {

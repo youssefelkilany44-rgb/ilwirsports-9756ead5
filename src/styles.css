@@ -1061,6 +1061,14 @@
 .ilwir-dark-map .leaflet-tile {
   filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
 }
+/* Mapbox dark-v11 and CARTO Dark Matter are ALREADY dark styles. Running the
+   light-tile inversion filter above on them crushed streets and labels into a
+   near-black, empty-looking box (owner report 2026-11-06). Dark providers
+   render unfiltered, with a gentle lift so streets stay legible. */
+.ilwir-dark-map.ilwir-map-provider-mapbox .leaflet-tile,
+.ilwir-dark-map.ilwir-map-provider-carto-dark .leaflet-tile {
+  filter: brightness(1.25) contrast(1.05);
+}
 .ilwir-dark-map .leaflet-container {
   background: #05070A;
 }
