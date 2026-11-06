@@ -42,6 +42,8 @@ export type LineupPitchProps = {
   /** Sport and format name, for example "Futsal" and "5v5". Optional. */
   sport?: string | null;
   format?: string | null;
+  /** Local selection awaiting confirmation; never reserves server-side space. */
+  selected?: { teamIndex: number; slot: string } | null;
   onPick?: (teamIndex: number, slot: string) => void;
   /** The viewer tapped their own filled spot. Makes that badge a button. */
   onMineTap?: (teamIndex: number, slot: string) => void;
@@ -55,6 +57,16 @@ const FIELD_BACKGROUND =
 
 /** The badge size in px. Matches the 56px brief and the AvatarTier size. */
 const BADGE = 56;
+
+/** Display-only abbreviations; the RPC and existing lineup rows keep their stable slot keys. */
+export function lineupPitchAbbreviation(sport: string | null | undefined, slotKey: string, full: string): string {
+  if (sport !== "Futsal") return full;
+  const futsal: Record<string, string> = {
+    PIVO: "ST", ALA: "LW", ALA2: "RW", FIXO: "DF", FIXO2: "DF", GK: "GK",
+  };
+  return futsal[slotKey] ?? full;
+}
+
 
 /**
  * The formation to draw. Prefers the sport and format when given. Otherwise it
@@ -103,6 +115,7 @@ export function LineupPitch({
   anonymous = false,
   sport,
   format,
+  selected,
   onPick,
   onMineTap,
   onHostTap,
@@ -114,6 +127,7 @@ export function LineupPitch({
   const teamName = team?.name ?? t("sessions.lineup.teamFallback", { n: teamIndex + 1 });
   const tone = TONE_CLASSES[teamTone(team?.color)];
   const pickable = mode === "pick" && canPick && typeof onPick === "function";
+  const displaySport = sport ?? view.sport;
 
   const teamSpots = view.spots.filter((s) => s.teamIndex === teamIndex);
   const bySlot = new Map<string, LineupSpot>();
@@ -193,6 +207,7 @@ export function LineupPitch({
           const mineHere = isMine(slot.key);
           if (spot) {
             const name = nameOf(spot);
+            const shortLabel = lineupPitchAbbreviation(displaySport, slot.key, slot.label);
             const badge = anonymous ? (
               <span
                 aria-hidden="true"
@@ -256,7 +271,7 @@ export function LineupPitch({
                   {name}
                 </span>
                 <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                  {slot.label}
+                  {shortLabel}
                 </span>
                 {onHostTap && (
                   <button
@@ -271,11 +286,14 @@ export function LineupPitch({
               </div>
             );
           }
+          const selectedHere = pickable && selected?.teamIndex === teamIndex && selected.slot === slot.key;
+          const shortLabel = lineupPitchAbbreviation(displaySport, slot.key, slot.label);
           return (
             <div
               key={slot.key}
               data-pitch-slot={slot.key}
               data-state="open"
+              data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
               className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
               style={slotStyle(slot.x, slot.y)}
@@ -285,10 +303,13 @@ export function LineupPitch({
                   type="button"
                   aria-label={t("sessions.lineup.pickIn", { slot: slot.label, team: teamName })}
                   onClick={() => onPick?.(teamIndex, slot.key)}
+                  aria-pressed={selectedHere}
                   style={{ width: BADGE, height: BADGE }}
-                  className="grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-xl text-pearl motion-safe:transition-colors motion-safe:active:scale-95 hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  className={selectedHere
+                    ? "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-solid border-emerald-glow bg-emerald-core/30 text-xl font-bold text-emerald-glow shadow-[0_0_0_3px_rgba(52,211,153,0.18),0_0_24px_rgba(16,185,129,0.35)] motion-safe:animate-[pulse_1.5s_ease-in-out_1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                    : "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-xl text-pearl motion-safe:transition-colors motion-safe:active:scale-95 hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"}
                 >
-                  <span aria-hidden="true">+</span>
+                  <span aria-hidden="true">{selectedHere ? "✓" : "+"}</span>
                 </button>
               ) : (
                 <span
@@ -298,8 +319,8 @@ export function LineupPitch({
                   {t("sessions.lineup.open")}
                 </span>
               )}
-              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                {slot.label}
+              <span className={selectedHere ? "text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow" : "text-[10px] uppercase tracking-[0.18em] text-mist"}>
+                {shortLabel}
               </span>
             </div>
           );

@@ -8,7 +8,7 @@
  * depend on animation).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { rainWord, uvWord } from "@/lib/weather";
@@ -51,14 +51,14 @@ const air = {
   fetchedAt: Date.parse("2026-11-05T12:00:00.000Z"),
 };
 
-function renderWeather() {
+function renderWeather(venueType: "indoor" | "outdoor" = "outdoor") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, refetchOnWindowFocus: false } },
   });
   return render(
     <QueryClientProvider client={client}>
       <WeatherCompanion
-        venueType="outdoor"
+        venueType={venueType}
         lat={3.139}
         lng={101.6869}
         startAt="2026-11-05T13:00:00.000Z"
@@ -106,17 +106,24 @@ describe("UV index as a word", () => {
 });
 
 describe("kickoff forecast card", () => {
-  it("shows exactly five facts and no raw probability or index", async () => {
+  it("shows exactly five facts with a readable rain percentage and word, without raw UV index", async () => {
     renderWeather();
 
     const facts = await screen.findByTestId("weather-facts");
     expect(facts.children).toHaveLength(5);
 
-    // Words, not numbers, for the two probabilistic facts.
-    expect(facts.textContent).toContain("Unlikely");
+    // A forecast probability needs its percentage AND human wording for decisions.
+    expect(facts.textContent).toContain("20% · Unlikely");
     expect(facts.textContent).toContain("Moderate");
-    expect(facts.textContent).not.toContain("20%");
     expect(facts.textContent).not.toMatch(/\bUV\b\s*4\b/);
+  });
+
+  it("shows measured arrival rain probability for indoor play without claiming indoor air quality", async () => {
+    renderWeather("indoor");
+    const guidance = await screen.findByTestId("indoor-arrival-weather");
+    await waitFor(() => expect(guidance.textContent).toContain("20%"));
+    expect(guidance.textContent).toContain("Indoor air is not measured here");
+    expect(screen.getByText("Outdoor air on journey")).toBeInTheDocument();
   });
 
   it("labels the condition with a static glyph", async () => {

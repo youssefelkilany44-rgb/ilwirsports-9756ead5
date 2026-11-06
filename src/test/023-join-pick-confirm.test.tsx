@@ -253,8 +253,14 @@ vi.mock("@/components/sessions/DuaBeforeLeavingModal", () => ({
       </button>
     ) : null,
 }));
-vi.mock("@/components/sessions/AddPhoneToJoinSheet", () => nullNamed("AddPhoneToJoinSheet"));
-vi.mock("@/components/sessions/SetCategoryToJoinSheet", () => nullNamed("SetCategoryToJoinSheet"));
+vi.mock("@/components/sessions/AddPhoneToJoinSheet", () => ({
+  AddPhoneToJoinSheet: ({ open, onSavedJoin }: any) =>
+    open ? <button type="button" data-testid="complete-phone-to-join" onClick={onSavedJoin}>Save phone and continue</button> : null,
+}));
+vi.mock("@/components/sessions/SetCategoryToJoinSheet", () => ({
+  SetCategoryToJoinSheet: ({ open, onSavedJoin }: any) =>
+    open ? <button type="button" data-testid="complete-category-to-join" onClick={onSavedJoin}>Save category and continue</button> : null,
+}));
 vi.mock("@/components/sessions/ShareSheet", () => nullNamed("ShareSheet"));
 vi.mock("@/components/sessions/PlayerShareSheet", () => nullNamed("PlayerShareSheet"));
 vi.mock("@/components/sessions/YourTeamCallout", () => ({ __esModule: true, default: () => null }));
@@ -423,6 +429,7 @@ function sheetProps(over: Record<string, unknown> = {}) {
     isSessionFull: false,
     initial: null,
     onJoinPaid: vi.fn(async () => true),
+    onProfileRequired: vi.fn(),
     onJoinWaitlist: vi.fn(async () => undefined),
     onDone: vi.fn(),
     onRefresh: vi.fn(),
@@ -634,18 +641,54 @@ describe("023 T14 PickSpotSheet", () => {
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 
-  it.each(["PHONE_REQUIRED", "CATEGORY_RESTRICTED"])(
-    "free join refused with %s: closes the sheet and hands over to the existing join flow (its phone/category sheet)",
-    async (code) => {
+  it.each([
+    ["PHONE_REQUIRED", "phone"],
+    ["CATEGORY_RESTRICTED", "category"],
+  ])(
+    "free join refused with %s: closes the picker, opens the profile sheet and preserves the selected position",
+    async (code, requirement) => {
       vi.mocked(joinAndClaimLineupSpot).mockResolvedValue({ ok: false, code, message: "" } as any);
       const props = sheetProps({ isFree: true });
       render(<PickSpotSheet {...(props as any)} />);
 
       pickFixoAndConfirm();
 
-      await vi.waitFor(() => expect(props.onJoinPaid).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() =>
+        expect(props.onProfileRequired).toHaveBeenCalledWith(requirement, {
+          teamIndex: 0,
+          slot: "FIXO",
+        }),
+      );
+      expect(props.onOpenChange).toHaveBeenCalledWith(false);
+      expect(props.onJoinPaid).not.toHaveBeenCalled();
+      expect(props.onDone).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["phone_required", "phone"],
+    ["category_required", "category"],
+  ])(
+    "paid join blocked by %s: closes the picker for inline profile recovery without showing generic join error",
+    async (outcome, requirement) => {
+      const props = sheetProps({
+        isFree: false,
+        onJoinPaid: vi.fn(async () => outcome),
+      });
+      render(<PickSpotSheet {...(props as any)} />);
+
+      pickFixoAndConfirm();
+
+      await vi.waitFor(() =>
+        expect(props.onProfileRequired).toHaveBeenCalledWith(requirement, {
+          teamIndex: 0,
+          slot: "FIXO",
+        }),
+      );
       expect(props.onOpenChange).toHaveBeenCalledWith(false);
       expect(props.onDone).not.toHaveBeenCalled();
+      expect(claimLineupSpot).not.toHaveBeenCalled();
+      expect(screen.queryByText("Couldn't join just now. Nothing was held. Try again.")).toBeNull();
     },
   );
 
@@ -1024,6 +1067,61 @@ describe("023 T14 session page wiring", () => {
     expect(joinAndClaimLineupSpot).not.toHaveBeenCalled();
   });
 
+  it("033: new free player completes phone and restricted category inline, preserving the chosen slot", async () => {
+    vi.mocked(joinAndClaimLineupSpot)
+      .mockResolvedValueOnce({ ok: false, code: "PHONE_REQUIRED" } as any)
+      .mockResolvedValueOnce({ ok: false, code: "CATEGORY_RESTRICTED" } as any)
+      .mockResolvedValueOnce({ ok: true, status: "joined", teamIndex: 0, slot: "FIXO" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    pickFixoAndConfirm();
+
+    fireEvent.click(await screen.findByTestId("complete-phone-to-join"));
+    fireEvent.click(await screen.findByTestId("complete-category-to-join"));
+
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(joinAndClaimLineupSpot).toHaveBeenCalledTimes(3);
+    expect(joinAndClaimLineupSpot).toHaveBeenNthCalledWith(
+      3,
+      { data: { session_id: "session-023", team_index: 0, slot: "FIXO" } },
+    );
+    expect(joinSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("session-payment-choice")).toBeNull();
+  });
+
+  it("033: new paid player completes phone then category and sees payment choices after the spot is claimed", async () => {
+    setSession({ fee_cents: 1500 });
+    vi.mocked(joinSession)
+      .mockResolvedValueOnce({ error: "PHONE_REQUIRED" } as any)
+      .mockResolvedValueOnce({ error: "CATEGORY_RESTRICTED" } as any)
+      .mockResolvedValueOnce({ ok: true, status: "joined" } as any);
+    vi.mocked(claimLineupSpot).mockResolvedValue({ ok: true, teamIndex: 0, slot: "FIXO" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    pickFixoAndConfirm();
+
+    fireEvent.click(await screen.findByTestId("complete-phone-to-join"));
+    fireEvent.click(await screen.findByTestId("complete-category-to-join"));
+
+    expect(await screen.findByTestId("session-payment-choice")).toBeInTheDocument();
+    expect(joinSession).toHaveBeenCalledTimes(3);
+    expect(claimLineupSpot).toHaveBeenCalledTimes(1);
+    expect(claimLineupSpot).toHaveBeenCalledWith({
+      data: { session_id: "session-023", team_index: 0, slot: "FIXO" },
+    });
+    expect(screen.queryByText("Couldn't join just now. Nothing was held. Try again.")).toBeNull();
+  });
+
+  it("033: ordinary signed-in player can share lineup from directly beside the pitch", () => {
+    render(<SessionDetailPage />);
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share lineup" })).toBeInTheDocument();
+  });
+
   it("host sees Share lineup only when the lineup is enabled", () => {
     state.userId = "host-023";
     render(<SessionDetailPage />);
@@ -1124,7 +1222,7 @@ describe("023 FR-013 paid You're in sheet", () => {
     expect(screen.queryByText("Paid")).toBeNull();
   });
 
-  it("paid join with no receipt yet keeps the toast and opens no sheet", async () => {
+  it("paid join with no receipt opens payment choices after the position is confirmed", async () => {
     setSession({ fee_cents: 1500 });
     vi.mocked(joinSession).mockImplementation(async () => {
       state.sessionData.participants = [{ user_id: "player-023", status: "joined" }];
@@ -1137,11 +1235,9 @@ describe("023 FR-013 paid You're in sheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
     pickFixoAndConfirm();
 
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "You're in the lineup. Finish the payment below.",
-      ),
-    );
+    expect(await screen.findByTestId("session-payment-choice")).toBeInTheDocument();
+    expect(screen.getByText("Choose how to pay")).toBeInTheDocument();
+    expect(screen.getByText("Payment stage")).toBeInTheDocument();
     expect(screen.queryByText("You're in")).toBeNull();
   });
 

@@ -523,6 +523,8 @@ export function PremiumSessionMap(props: Props) {
   const [tileProvider, setTileProvider] = useState<MapTileProvider>("osm");
   const [tileStatus, setTileStatus] = useState<BaseLayerStatus>("loading");
   const routeLayerRef = useRef<import("leaflet").Polyline | null>(null);
+  const gpsMarkerRef = useRef<import("leaflet").CircleMarker | null>(null);
+  const leafletLibRef = useRef<typeof import("leaflet") | null>(null);
   const fetchRoute = useServerFn(getMapDirections);
   const [route, setRoute] = useState<{ distanceM: number; durationS: number } | null>(null);
 
@@ -608,6 +610,7 @@ export function PremiumSessionMap(props: Props) {
     (async () => {
       if (!ref.current) return;
       const L = (await import("leaflet")).default;
+      leafletLibRef.current = L;
       await import("leaflet/dist/leaflet.css");
       if (cancelled || !ref.current) return;
       if (!mapRef.current) {
@@ -647,7 +650,9 @@ export function PremiumSessionMap(props: Props) {
         mapRef.current = null;
         setMapInitialized(false);
       };
-    })();
+    })().catch(() => {
+      if (!cancelled) setTileStatus("failed");
+    });
     return () => {
       cancelled = true;
       cleanup?.();
@@ -719,6 +724,28 @@ export function PremiumSessionMap(props: Props) {
     );
     return () => window.clearTimeout(id);
   }, [tileStatus, lat, lng]);
+
+  // A consented GPS position gets its own visible pin even when the external
+  // road-routing service is down. It is never a guessed start point.
+  useEffect(() => {
+    const L = leafletLibRef.current;
+    const map = mapRef.current;
+    gpsMarkerRef.current?.remove();
+    gpsMarkerRef.current = null;
+    if (mapInitialized && map && L && qiblaGpsPos) {
+      gpsMarkerRef.current = L.circleMarker([qiblaGpsPos.lat, qiblaGpsPos.lng], {
+        radius: 8,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#3b82f6",
+        fillOpacity: 1,
+      }).addTo(map).bindTooltip("You · GPS location");
+    }
+    return () => {
+      gpsMarkerRef.current?.remove();
+      gpsMarkerRef.current = null;
+    };
+  }, [mapInitialized, qiblaGpsPos?.lat, qiblaGpsPos?.lng]);
 
   // Routed path from the viewer — ONLY when the browser granted location and
   // the signed-in Mapbox route returns real geometry. No route → nothing is
@@ -1066,7 +1093,9 @@ export function PremiumSessionMap(props: Props) {
           });
       }
       mosqueLayerRef.current = group;
-    })();
+    })().catch(() => {
+      if (!cancelled) setMosquesStatus("Mosque markers could not be drawn. Try reopening the map.");
+    });
     return () => {
       cancelled = true;
     };
@@ -1387,6 +1416,11 @@ export function PremiumSessionMap(props: Props) {
         }
         .psm-shell { box-shadow: inset 0 0 0 1px rgba(245,200,99,0.18), 0 20px 60px -20px rgba(16,185,129,0.35); }
 
+        /* Real road route: gentle flowing dashes, never a fake path; reduced motion respected. */
+        @keyframes psm-route-flow { to { stroke-dashoffset: -20; } }
+        .psm-route { stroke-dasharray: 12 8; animation: psm-route-flow 1.2s linear infinite; }
+        @media (prefers-reduced-motion: reduce) { .psm-route { stroke-dasharray: none; animation: none; } }
+
         /* Weather animations */
         @keyframes psm-cloud-drift { 0%,100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
         @keyframes psm-rain-fall   { 0% { transform: translateY(-2px); opacity: 0.4 } 50% { opacity: 1 } 100% { transform: translateY(3px); opacity: 0.4 } }
@@ -1443,32 +1477,7 @@ export function PremiumSessionMap(props: Props) {
           aria-label={`Live map for ${title}`}
         />
 
-        {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
-        <div className="pointer-events-none absolute bottom-2 right-2 z-[800] select-none rounded bg-onyx/85 px-2 py-0.5 text-[10px] text-pearl/90">
-          {tileProvider === "mapbox" && <span>© Mapbox · </span>}
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto underline text-pearl/80 hover:text-pearl"
-          >
-            © OpenStreetMap contributors
-          </a>
-          {tileProvider === "carto-dark" && (
-            <>
-              <span> · © CARTO</span>
-              {/* Honest fallback label: the premium Mapbox style is not active. */}
-              <span
-                data-testid="basic-map-label"
-                className="ml-1 rounded bg-white/10 px-1 font-semibold text-pearl/90"
-              >
-                Basic map
-              </span>
-            </>
-          )}
-        </div>
+        {/* Attribution sits immediately under the map, instead of covering an active marker. */}
 
         {/* Loading pill — appears while nearby mosques are being fetched */}
         {hasVenueCoords && mosquesLoading && (
@@ -1528,7 +1537,7 @@ export function PremiumSessionMap(props: Props) {
         <div className="pointer-events-none absolute right-3 top-12 z-[800] flex max-w-[calc(100%_-_1.5rem)] flex-col items-end gap-2">
           {current && wxKind && (
             <div
-              className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}
+              className={`hidden pointer-events-auto items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}
             >
               <span className={wxAnimClass}>
                 <WeatherGlyph kind={wxKind} className="" />
@@ -1545,7 +1554,7 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
           {current && (
-            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
+            <div className="hidden pointer-events-auto items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <span className="inline-flex items-center gap-1">
                 <Thermometer className="h-3 w-3 text-emerald-glow/80" />
                 feels {current.feels}°
@@ -1558,7 +1567,7 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
           {current && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
+            <div className="hidden pointer-events-auto items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <Wind className="h-3 w-3 text-emerald-glow/80" />
               <span>{current.wind} km/h</span>
             </div>
@@ -1631,6 +1640,45 @@ export function PremiumSessionMap(props: Props) {
           </div>
         )}
       </div>
+
+      <div data-testid="map-attribution" className="mt-1 flex flex-wrap items-center justify-end gap-1 rounded-lg bg-[#0a1114] px-2 py-1.5 text-[11px] font-medium text-pearl">
+        {tileProvider === "mapbox" && <span>© Mapbox ·</span>}
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 text-emerald-glow hover:text-pearl"
+        >
+          © OpenStreetMap contributors
+        </a>
+        {tileProvider === "carto-dark" && (
+          <>
+            <span>· © CARTO</span>
+            <span data-testid="basic-map-label" className="rounded bg-white/10 px-1 font-semibold">Basic map</span>
+          </>
+        )}
+      </div>
+      {/* Weather belongs BELOW the map, never across player route / venue pins.
+          The values retain the provider's observed-at timestamp. */}
+      {current && (
+        <div
+          data-testid="map-weather-summary"
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-core/35 bg-[#0b1716] px-3.5 py-3 text-xs font-medium leading-relaxed text-pearl shadow-[0_8px_22px_rgba(0,0,0,0.25)]"
+          role="group"
+          aria-label="Weather at session venue"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-glow">
+            {wxKind && <WeatherGlyph kind={wxKind} className="" />}
+            {current.temp}° {wxLabel}
+          </span>
+          <span>Feels {current.feels}°</span>
+          <span>Humidity {current.humidity}%</span>
+          <span>Wind {current.wind} km/h</span>
+          <span className="w-full text-[11px] text-pearl/85 sm:w-auto" data-weather-observed-at={current.observedAt}>
+            Observed at {new Date(current.observedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          </span>
+        </div>
+      )}
 
       {/* Venue card — sits BELOW the map so it never hides the venue pin. */}
       <div className="mt-3 rounded-2xl border border-border bg-card/80 p-3">

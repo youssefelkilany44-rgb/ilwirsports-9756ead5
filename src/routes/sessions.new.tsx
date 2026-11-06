@@ -839,7 +839,7 @@ function NewSessionPage() {
   }, [step, router]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+7.5rem)]">
+    <div data-session-create-wizard className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+7.5rem)]">
       <Outlet />
       {/* Ambient atmosphere */}
       <div
@@ -1113,7 +1113,7 @@ function NewSessionPage() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <StickyActionBar>
+      <StickyActionBar data-create-session-next-bar>
         {step > 0 && (
           <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
             <ArrowLeft className="h-4 w-4" /> Back

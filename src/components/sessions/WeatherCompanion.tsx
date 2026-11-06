@@ -151,6 +151,13 @@ function IndoorWeather({
   embedded?: boolean;
 }) {
   const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
+  const { data: arrivalWeather } = useQuery({
+    enabled: lat != null && lng != null && !!startAt,
+    queryKey: ["venue-weather", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
+    queryFn: ({ signal }) => fetchVenueForecast({ lat: lat!, lng: lng!, at: startAt!, signal }),
+    staleTime: 15 * 60 * 1000,
+    retry: 1,
+  });
   const showAir = lat != null && lng != null && !!startAt;
 
   return (
@@ -164,7 +171,12 @@ function IndoorWeather({
             Indoor venue
           </p>
           <p className="mt-0.5 text-sm leading-snug text-pearl">
-            Protected from weather — session continues regardless of rain.
+            Play is under cover, but rain and poor visibility can still affect your journey.
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-pearl/85" data-testid="indoor-arrival-weather">
+            {arrivalWeather?.precipitationProb == null
+              ? "Check travel conditions before leaving. Indoor air quality is not measured here."
+              : `Forecast rain chance at arrival: ${Math.round(arrivalWeather.precipitationProb)}%. Allow time for the journey. Indoor air is not measured here.`}
           </p>
         </div>
       </div>
@@ -174,13 +186,13 @@ function IndoorWeather({
           <div className="flex items-center gap-2.5 min-w-0">
             <Leaf className="h-3.5 w-3.5 text-mist shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-              Outdoor air near venue
+              Outdoor air on journey
             </span>
             <AirReadout air={air ?? null} isLoading={isLoading} compact />
           </div>
         </div>
       ) : null}
-      {showAir ? (
+      {showAir && air ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/20 px-3.5 py-2.5">
           <p className="min-w-0 text-[10px] leading-relaxed text-mist">
             {air
@@ -328,7 +340,7 @@ function OutdoorWeather({
         <Cell
           icon={<CloudRain className="h-3.5 w-3.5" />}
           label="Rain"
-          value={rainWord(data.precipitationProb)}
+          value={data.precipitationProb == null ? "—" : `${Math.round(data.precipitationProb)}% · ${rainWord(data.precipitationProb)}`}
         />
         <Cell
           icon={<Wind className="h-3.5 w-3.5" />}

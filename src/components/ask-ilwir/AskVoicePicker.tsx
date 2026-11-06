@@ -44,6 +44,30 @@ export type AskVoicePickerProps = {
   limit?: number;
 };
 
+/** Browser voice locale codes can look like "BS_BA_#CYRL".
+ * Surface a human-language description instead of unreadable platform codes. */
+export function describeVoiceLocale(raw: string): string {
+  const parts = raw.trim().replace(/_#/g, "_").replace(/_/g, "-").split("-").filter(Boolean);
+  const language = parts[0]?.toLowerCase();
+  if (!language) return "Unknown language";
+  const region = parts.slice(1).find((part) => /^[A-Za-z]{2}$/.test(part) || /^\d{3}$/.test(part));
+  const script = parts.slice(1).find((part) => /^[A-Za-z]{4}$/.test(part));
+  try {
+    const langName = new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language;
+    const regionName = region
+      ? new Intl.DisplayNames(["en"], { type: "region" }).of(region.toUpperCase())
+      : null;
+    const scriptName = script
+      ? new Intl.DisplayNames(["en"], { type: "script" }).of(
+          script[0].toUpperCase() + script.slice(1).toLowerCase(),
+        )
+      : null;
+    return [langName, regionName, scriptName].filter(Boolean).join(" · ");
+  } catch {
+    return parts.join(" · ");
+  }
+}
+
 const ROW_CLASS =
   "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition";
 
@@ -82,6 +106,22 @@ export function AskVoicePicker({
 
   return (
     <div className="space-y-1.5">
+      {showAll && (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={labels.search}
+            placeholder={labels.search}
+            className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/[0.04] pl-7 pr-2 text-xs text-white placeholder:text-white/40"
+          />
+        </div>
+      )}
       <fieldset data-testid="ask-voice-picker" className="min-w-0">
         <legend className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">
           {labels.label}
@@ -117,9 +157,11 @@ export function AskVoicePicker({
                       onChange={() => onSelect(v.voiceURI)}
                       className="h-3.5 w-3.5 shrink-0 accent-emerald-400"
                     />
-                    <span className="min-w-0 flex-1 truncate">{v.name}</span>
-                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-white/40">
-                      {v.lang}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{v.name}</span>
+                      <span className="block truncate text-[10px] text-white/50">
+                        {describeVoiceLocale(v.lang)}
+                      </span>
                     </span>
                   </label>
                 </li>
@@ -144,22 +186,6 @@ export function AskVoicePicker({
         </button>
       )}
 
-      {showAll && (
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40"
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={labels.search}
-            placeholder={labels.search}
-            className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/[0.04] pl-7 pr-2 text-xs text-white placeholder:text-white/40"
-          />
-        </div>
-      )}
     </div>
   );
 }

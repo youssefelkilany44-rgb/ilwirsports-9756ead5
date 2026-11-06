@@ -15,7 +15,6 @@
  * the atomic join rolls back.
  */
 import { useEffect, useRef, useState } from "react";
-import { isJoinRefusalCode } from "@/lib/sessions/join-refusal";
 import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
@@ -26,6 +25,8 @@ import { lineupSlotLabel } from "@/lib/lineup/formations";
 export type PickSpot = { teamIndex: number; slot: string };
 
 export type PickSpotDone = PickSpot & { mode: "join" | "claim"; free: boolean };
+export type JoinProfileRequirement = "phone" | "category";
+export type PaidJoinOutcome = boolean | "waitlist" | "phone_required" | "category_required";
 
 export type PickSpotSheetProps = {
   open: boolean;
@@ -38,7 +39,9 @@ export type PickSpotSheetProps = {
   /** Preselected spot (for example, a "+" tapped on the pitch). */
   initial?: PickSpot | null;
   /** Paid join: the page runs the existing join path. A waitlisted player is not ready to claim or pay. */
-  onJoinPaid: () => Promise<boolean | "waitlist">;
+  onJoinPaid: () => Promise<PaidJoinOutcome>;
+  /** The current confirm must continue in an inline profile sheet without losing the chosen slot. */
+  onProfileRequired: (requirement: JoinProfileRequirement, spot: PickSpot) => void;
   /** The player explicitly chooses to continue through the page's authenticated join path. */
   onJoinWaitlist: () => Promise<void>;
   /** Called once the spot is held (or, for paid join, once the join succeeded). */
@@ -71,6 +74,7 @@ export function PickSpotSheet({
   isSessionFull,
   initial = null,
   onJoinPaid,
+  onProfileRequired,
   onJoinWaitlist,
   onDone,
   onRefresh,
@@ -142,6 +146,11 @@ export function PickSpotSheet({
         onOpenChange(false);
         return;
       }
+      if (joined === "phone_required" || joined === "category_required") {
+        onOpenChange(false);
+        onProfileRequired(joined === "phone_required" ? "phone" : "category", pick);
+        return;
+      }
       if (!joined) {
         setError(t("sessions.lineup.spot.joinFailed"));
         return;
@@ -182,12 +191,12 @@ export function PickSpotSheet({
       onRefresh();
       return;
     }
-    // A join refusal (missing phone number, player category, closed or locked
-    // session) belongs to the page's existing join flow, which has its own
-    // sheets for these. Hand over instead of showing a dead-end message.
-    if (free && isJoinRefusalCode(outcome.code)) {
+    // Profile refusals belong to the owning page's sheets. Preserve the
+    // *confirmed* position; calling plain doJoin here would discard the spot.
+    if (free && (outcome.code === "PHONE_REQUIRED" || outcome.code === "CATEGORY_RESTRICTED")) {
+      if (!pick) return;
       onOpenChange(false);
-      void onJoinPaid();
+      onProfileRequired(outcome.code === "PHONE_REQUIRED" ? "phone" : "category", pick);
       return;
     }
     if (outcome.code === "SLOT_TAKEN") {
@@ -277,6 +286,7 @@ export function PickSpotSheet({
               canPick
               sport={view.sport}
               format={view.format}
+              selected={pick}
               onPick={(teamIndex, slot) => {
                 setPick({ teamIndex, slot });
                 setError(null);

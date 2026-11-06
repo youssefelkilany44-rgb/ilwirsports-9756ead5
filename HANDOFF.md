@@ -7202,3 +7202,21 @@ DID: Reviewed `getMyAttendancePass` in `src/lib/attendance.functions.ts:485-613`
 EVIDENCE: Focused 4-suite attendance/payment/lineup Vitest run passed 67/67; `git diff --check` passed. No payment backend, RLS, attendance or migrations touched. Live payment state remains not browser-verified because safe login via remote terminal was blocked. No local Vite build, GitHub push or Lovable publish.
 
 CAVEAT: The full 8 GB TypeScript check exceeded three minutes and was stopped to protect the PC; no compiler pass is claimed for this copy-only change. Targeted lint was not completed in that attempt. For owner QA, use a secured Playwright storage-state fixture in an isolated environment; never write passwords to repo files.
+
+## 2026-11-07 Phase A — annotated session join + map/mosque/weather/lineup repair
+
+DID: Preserved branch fix/033-session-new-player-join-share and existing 033 profile/paid/WhatsApp work; appended all 15 annotated browser comments to Spec 033 Phase A with requirements/tasks/plan/analysis. Implemented localized ST/LW/RW/DF/GK futsal pitch labels and selected state, moved map weather/status and OSM attribution below map, consented GPS pin + real-route animation, indoor arrival rain guidance and explicit outdoor kickoff rain probability, actionable venue/prayer refresh. Updated isolated .specify/feature.json to Spec 033; unrelated Specs 030/032 untouched.
+
+EVIDENCE: 9 focused Phase A suites 125/125 passing (qa-tools/033-phase-a-smoke-v2.log), 5-suite new acceptance 41/41 passing (qa-tools/033-phase-a-acceptance-v2.log), 7-suite join baseline 102/102, session-core disposable PGlite 39 assertions, focused safety lint 0 errors/23 warnings with baseline Prettier and no-explicit-any rules off, diff review 0 findings, diff --check clean. See specs/033-session-join-recovery-and-sharing/QA.md and annotations.md.
+
+FAILED: Initial old snapshot tests for weather percentage and prayer fingerprint were updated to the new truthful requirements; new tests then passed. Initial indoor test async race corrected with waitFor.
+
+BLOCKED: Updated source not authenticated-browser-tested on real Android; mosque directory uptime and live Mapbox route not guaranteed; full TypeScript and release build not run for PC memory safety. No real join/payment mutation or Lovable agent prompts.
+
+NOT DONE: Mobile/production screenshots; signed-in new account free/paid QA; provider outage and nearest verified mosque live proof; CI and guarded GitHub/Lovable deployment. Do NOT claim a live publish.
+
+NEXT: Check git status, run the push/review gates, inspect source and tests rather than trusting report, then isolated QA fixture. Do not touch ignored qa-tools files or production payment state.
+
+SKILLS TABLE: spec-specify/spec-clarify/spec-plan/spec-tasks/spec-analyze/spec-implement/spec-converge loaded from local .claude/skills/SKILL.md in this conversation and used for the Phase A documents. Self-score 7.5/10 local implementation; not live readiness.
+## Spec 033 Phase B verification 2026-11-07
+Full tsc 8GB passed second run after fixing missing PickSpotSheet callback in src/test/028-join-repair-labels.test.tsx. Its regression 30/30. New src/test/033-phase-a-map-contract.test.ts 4/4. Final eight-suite focused 112/112, disposable PGlite contract 39/39, diff review zero findings across 25 files. No local production build or real join/payment writes; see specs/033-session-join-recovery-and-sharing/QA.md. Active branch fix/033-session-new-player-join-share, preserve untracked qa-tools/032-live-session-smoke.mjs and qa-tools/map-repair-tests-1106.json. Phase C/D live publication and auth QA remain unverified.

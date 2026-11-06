@@ -17,7 +17,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { AskVoicePicker, type VoiceOption } from "@/components/ask-ilwir/AskVoicePicker";
+import { AskVoicePicker, describeVoiceLocale, type VoiceOption } from "@/components/ask-ilwir/AskVoicePicker";
 import { rankVoices } from "@/lib/ask-ilwir/voice-locale";
 import type { Locale } from "@/lib/i18n";
 
@@ -123,6 +123,24 @@ function renderPicker(over: Partial<React.ComponentProps<typeof AskVoicePicker>>
 function radios() {
   return screen.queryAllByRole("radio") as HTMLInputElement[];
 }
+
+describe("033 Android voice picker clarity", () => {
+  it("translates raw TTS locale codes to human-readable language and region", () => {
+    expect(describeVoiceLocale("BS_BA_#CYRL")).toMatch(/Bosnian.*Bosnia.*Cyrillic/i);
+    expect(describeVoiceLocale("AS_IN")).toMatch(/Assamese.*India/i);
+    expect(describeVoiceLocale("BG_BG")).toMatch(/Bulgarian.*Bulgaria/i);
+    expect(describeVoiceLocale("BN_BD")).toMatch(/(?:Bangla|Bengali).*Bangladesh/i);
+  });
+
+  it("keeps voice search above the expanded list on Android-sized screens", () => {
+    renderPicker();
+    fireEvent.click(screen.getByRole("button", { name: "More voices" }));
+    const search = screen.getByRole("searchbox", { name: "Search voices" });
+    const picker = screen.getByTestId("ask-voice-picker");
+    expect(search.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/English · Malaysia/).length).toBeGreaterThan(0);
+  });
+});
 
 describe("026 T033 — the default list is short and ordered", () => {
   it("shows at most five of sixty voices for en-MY", () => {

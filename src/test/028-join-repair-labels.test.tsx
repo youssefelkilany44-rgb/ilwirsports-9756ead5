@@ -90,7 +90,7 @@ describe("028 join repair: futsal slot presentation", () => {
       "Defender",
       "Left Wing",
       "Right Wing",
-      "Pivot",
+      "Striker",
     ]);
     expect(formation?.slots.map((slot) => slot.key)).toEqual([
       "GK",
@@ -107,14 +107,14 @@ describe("028 join repair: futsal slot presentation", () => {
       {
         format: "4v4",
         name: "2-1",
-        labels: ["Goalkeeper", "Left Wing", "Right Wing", "Pivot"],
+        labels: ["Goalkeeper", "Left Wing", "Right Wing", "Striker"],
         keys: ["GK", "ALA", "ALA2", "PIVO"],
         roles: ["GK", "DEF", "DEF", "FWD"],
       },
       {
         format: "6v6",
         name: "2-2-1",
-        labels: ["Goalkeeper", "Defender", "Defender 2", "Left Wing", "Right Wing", "Pivot"],
+        labels: ["Goalkeeper", "Defender", "Defender 2", "Left Wing", "Right Wing", "Striker"],
         keys: ["GK", "FIXO", "FIXO2", "ALA", "ALA2", "PIVO"],
         roles: ["GK", "DEF", "DEF", "MID", "MID", "FWD"],
       },
@@ -140,6 +140,7 @@ describe("028 join repair: futsal slot presentation", () => {
         isSessionFull={false}
         initial={null}
         onJoinPaid={vi.fn(async () => true)}
+        onProfileRequired={vi.fn()}
         onJoinWaitlist={vi.fn(async () => undefined)}
         onDone={onDone}
         onRefresh={vi.fn()}

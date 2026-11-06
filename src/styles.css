@@ -1657,3 +1657,14 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
 @media (prefers-reduced-motion: reduce) {
   .session-dua-slide, .matchday-invite::after { animation: none !important; }
 }
+
+/* Spec 033: The Android keyboard must never place a 72px wizard Next bar over
+   the title, sport choices or active input. The globally maintained kbOpen flag
+   comes from visualViewport or Capacitor Keyboard; :focus covers browsers
+   where the visualViewport event arrives after the focus event. */
+@media (max-width: 640px) {
+  html[data-kb-open="true"] [data-create-session-next-bar],
+  [data-session-create-wizard]:has(input:focus, textarea:focus, select:focus) [data-create-session-next-bar] {
+    display: none;
+  }
+}

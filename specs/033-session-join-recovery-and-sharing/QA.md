@@ -1,0 +1,73 @@
+# Spec 033 / Phase A local QA & convergence — 7 November 2026
+
+**Status: LOCAL_TESTED, not deployed.** Browser screenshots and current source correspond to the user's 23 annotated visual observations (8 mobile + 15 browser comments). This report never treats a visual mockup as shipped evidence.
+
+## DID
+
+- In-session new-account phone/category recovery retains exact selected slot; free atomic join+claim and paid join+claim separate; payment choice opens after position; WhatsApp share is beside lineup for signed-in member views; keyboard Next hides while editing; friendly speech locale names.
+- Added visible futsal short role labels ST/LW/RW/DF/GK and selected-spot emerald check, without changing stable keys PIVO, ALA, ALA2 or FIXO.
+- Moved weather stats and linked OpenStreetMap attribution below map so they do not cover the session pin. Dark, readable surface retains forecast/observed time.
+- Added blue user GPS pin only after permission; existing Mapbox route geometry and distance remain authoritative; animated real route respects reduced motion.
+- Added indoor arrival rain forecast with source and honest indoor-air limitation; outdoor kickoff rain now includes numeric probability plus human wording. Refresher invalidates actual weather/AQI/mosque cached queries and exposes pending/result status.
+- Preserved Overpass three-mirror verified mosque lookup, DB cache and nearest-by-session-coordinates directions; when unavailable, map opens Google Maps search explicitly labelled as search, not a false verified nearest mosque.
+- Switched isolated .specify/feature.json pointer to Spec 033; older Specs 030/032 unchanged. All 15 new browser comments mapped to T033-A01..A10 in tasks.md.
+
+## EVIDENCE
+
+- Phase A broad run: 9 suites, **125/125 passed** — qa-tools/033-phase-a-smoke-v2.log.
+- Legacy formation/picker repair after TypeScript found missing `onProfileRequired`: 2 suites, **30/30 passed** — qa-tools/033-join-legacy-repair-v2.log. New source contract: **4/4 passed** — qa-tools/033-map-contract.log.
+- Phase A focused acceptance rerun after new cases: 5 suites, **41/41 passed** — qa-tools/033-phase-a-acceptance-v2.log. These overlap broad suite; do not sum test counts as distinct.
+- Existing direct join/WhatsApp/voice/manual pay/contract review: 7 suites, **102/102 passed** — qa-tools/033-regression-full.log.
+- First full TS run FAILED with one test-prop type error (`src/test/028-join-repair-labels.test.tsx:133`, missing `onProfileRequired`), now FIXED; second full TS run PASSED with zero errors — `qa-tools/033-typescript-20261107-v2.log`.
+- Focused ESLint with inherited Prettier and explicit-any checks disabled: **0 errors, 23 warnings**. Unmodified inherited formatting debt is NOT a full lint pass; qa-tools/033-phase-a-lint.log.
+- Repository diff reviewer: **0 findings**, qa-tools/033-phase-a-diff-review.log.
+- Disposable PGlite contract: **39 assertions passed**, qa-tools/033-phase-a-contract.log; not live DB evidence.
+- git diff --check: PASS.
+- Source: Open-Meteo forecast / air-quality docs and OpenStreetMap attribution/tile policies linked in analysis.md.
+
+## FAILED
+
+- Initial Phase A run: 2/123 tests failed — one prior static prayer fingerprint expectation omitted current end_at; one prior weather wording test prohibited rain percentage. Both requirements updated and rerun 125/125 passed.
+- An added indoor arrival test initially checked before async forecast query settled. Corrected to waitFor; acceptance rerun 41/41 passed.
+- Original concurrent map test displayed Leaflet import/window teardown warnings; one-worker rerun passed after mapping async rejections were caught. Treat cross-worker teardown as a remaining browser/harness risk.
+
+## BLOCKED / UNVERIFIED
+
+- No authenticated browser QA on a real new player account or QA free/paid session. Browser tool did not expose connected current session context for click control. Do not claim live phone/category/seat/payment success.
+- Real Overpass/Google Maps provider response and actual nearest named mosque cannot be guaranteed; cached verified locations only. No provider-independent mosque pin is invented.
+- GPS origin/routing on real Android devices and actual driving ETA unverified (Mapbox returns authoritative route only on success; fallback is straight-line).
+- Actual mobile 320/375/493px visual overlap and keyboard have no fresh screenshots from updated build.
+- Full project TypeScript check PASSED on 2026-11-07 using an 8 GB Node heap after repairing the stale legacy test fixture (`qa-tools/033-typescript-20261107-v2.log`, exit 0). Local production build NOT run under the owner's no-local-build rule; full default lint retains inherited debt, focused safety lint cleared.
+- No database migrations, production joining, payment status changes, main merge, Lovable agent prompt, GitHub deploy or live publish.
+
+## NOT DONE / NEXT
+
+1. Owner-supplied isolated authenticated QA storage state / staging accounts and free+paid QA fixtures. Verify deep link → phone → category → same position → payment QR/venue → pending→approved QR; real WhatsApp handoff.
+2. Visual Android QA for map overlay, attribution and GPS/mosque status (320/375/493px), plus keyboard, voice options and reduce-motion.
+3. Real provider testing for cached/outage/online transition, plus directions to nearest verified mosque; only then tick pending A01/A02/A03/A04/A06/A09/A10 boxes.
+4. Safe CI type/build and production release gates; ensure latest origin/main and Lovable SHA before any publish.
+
+## SKILLS TABLE
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| spec-specify | Read repo .claude/skills/spec-specify/SKILL.md | spec.md requirements |
+| spec-clarify | Read repo .claude/skills/spec-clarify/SKILL.md | analysis clarifications |
+| spec-plan | Read repo .claude/skills/spec-plan/SKILL.md | plan.md Phase A sequence |
+| spec-tasks | Read repo .claude/skills/spec-tasks/SKILL.md | Phase A ledger tasks |
+| spec-analyze | Read repo .claude/skills/spec-analyze/SKILL.md | coverage matrix, truth constraints |
+| spec-implement | Read repo .claude/skills/spec-implement/SKILL.md | scoped source/tests repairs |
+| spec-converge | Read repo .claude/skills/spec-converge/SKILL.md | QA and blocked task reconciliation |
+
+These instructions were loaded as local skill documents and followed manually; slash commands were not executed via a dedicated Spec-Kit runner.
+
+**Self-score: 7.5/10 local implementation; production readiness UNVERIFIED.**
+## 2026-11-07 Phase B final focused gate (additional evidence)
+
+- Full tsc --noEmit -p tsconfig.json PASSED with Node 8 GB: qa-tools/033-typescript-20261107-v2.log, exit 0. Initial TS failure was one obsolete test prop, now fixed.
+- src/test/028-join-repair-labels.test.tsx added missing profile-required callback and updated Striker label without changing stable lineup keys.
+- New static map contract src/test/033-phase-a-map-contract.test.ts 4/4 green; checks map placement, attribution, GPS route truth, verified mosque pins and cache invalidation. Source guard does NOT prove visual contrast or provider uptime.
+- Final combined eight-suite focused bundle: 112/112 PASSED — qa-tools/033-final-core-regression.log.
+- Local disposable PGlite session-core contract: 39/39 PASSED — qa-tools/033-final-contract.log. Not live DB proof.
+- Diff review across 25 changed files: zero findings — qa-tools/033-final-diff-review.log. Staged and worktree diff --check PASS.
+- No local production build per AGENTS.md; no real player/payment QA mutations. Branch-only release candidate; Lovable publication unverified.

@@ -155,7 +155,8 @@ import {
 } from "@/components/lineup/SessionLineupBlock";
 import { PickSpotSheet, type PickSpot, type PickSpotDone } from "@/components/lineup/PickSpotSheet";
 import { lineupSportSupported } from "@/components/lineup/TeamsLineupStep";
-import { YoureInSheet } from "@/components/lineup/YoureInSheet";
+import { ShareLineupButton, YoureInSheet } from "@/components/lineup/YoureInSheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { tickFor, type TickPayment } from "@/lib/lineup/payment-tick";
 import { lineupSlotLabel } from "@/lib/lineup/formations";
 
@@ -334,6 +335,7 @@ function SessionDetailPageInner() {
   // Spec 017 FR-017-60: PHONE_REQUIRED opens an inline add-number sheet.
   const [showPhoneSheet, setShowPhoneSheet] = useState(false);
   const [showCategorySheet, setShowCategorySheet] = useState(false);
+  const [paymentChoiceOpen, setPaymentChoiceOpen] = useState(false);
   const [acting, setActing] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
@@ -351,10 +353,12 @@ function SessionDetailPageInner() {
   const [pickMode, setPickMode] = useState<"join" | "claim">("join");
   const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
   const [pendingJoinPick, setPendingJoinPick] = useState<PickSpot | null>(null);
+  const pendingProfileJoinPickRef = useRef<PickSpot | null>(null);
+  const profileJoinResumeBusyRef = useRef(false);
   const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
   const lastJoinOkRef = useRef(false);
   const lastJoinStatusRef = useRef<"joined" | "waitlist" | null>(null);
-  const lastJoinOutcomeRef = useRef<"joined" | "waitlist" | "refused" | "unknown" | null>(null);
+  const lastJoinOutcomeRef = useRef<"joined" | "waitlist" | "refused" | "unknown" | "phone_required" | "category_required" | null>(null);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -1007,7 +1011,7 @@ function SessionDetailPageInner() {
     }
   }
 
-  async function doJoin(options: { suppressUnknownToast?: boolean } = {}) {
+  async function doJoin(options: { suppressUnknownToast?: boolean; deferProfileSheet?: boolean; deferPaymentChoice?: boolean } = {}) {
     // Reentrance guard: prevents double-fire of join_attempt/join_success when
     // realtime invalidations or rapid taps re-enter doJoin before the first
     // call resolves.
@@ -1055,15 +1059,15 @@ function SessionDetailPageInner() {
         // Spec 017 FR-017-60: no error for a missing number — capture it
         // inline on this page, then let the player join from the same sheet.
         if (refusalCode === "PHONE_REQUIRED") {
-          lastJoinOutcomeRef.current = "refused";
-          setShowPhoneSheet(true);
+          lastJoinOutcomeRef.current = "phone_required";
+          if (!options.deferProfileSheet) setShowPhoneSheet(true);
           return;
         }
         // Same pattern for a missing/mismatched player category: resolve it in
         // a sheet on this page instead of a dead-end toast.
         if (refusalCode === "CATEGORY_RESTRICTED") {
-          lastJoinOutcomeRef.current = "refused";
-          setShowCategorySheet(true);
+          lastJoinOutcomeRef.current = "category_required";
+          if (!options.deferProfileSheet) setShowCategorySheet(true);
           return;
         }
         if (isJoinRefusalCode(refusalCode)) {
@@ -1104,7 +1108,9 @@ function SessionDetailPageInner() {
       if (confirmedStatus === "waitlist") {
         setJoinedScene("waitlist");
       } else if ((s.fee_cents ?? 0) > 0) {
-        // Paid: stay on page, scroll to payment selector and pulse it.
+        // A paid booking is not a paid payment. Present the existing choice
+        // after the spot is actually claimed; standalone joins open it now.
+        if (!options.deferPaymentChoice) setPaymentChoiceOpen(true);
         setPaymentHighlight(true);
         track("payment_selector_focused", {
           session_id: sessionId,
@@ -1162,10 +1168,123 @@ function SessionDetailPageInner() {
   }
 
   // Paid join from the sheet runs the existing doJoin unchanged. The payment stage opens on this page.
-  async function joinPaidFromPicker(): Promise<boolean | "waitlist"> {
-    await doJoin();
+  async function joinPaidFromPicker(): Promise<boolean | "waitlist" | "phone_required" | "category_required"> {
+    await doJoin({ deferProfileSheet: true, deferPaymentChoice: true });
+    if (lastJoinOutcomeRef.current === "phone_required" || lastJoinOutcomeRef.current === "category_required") return lastJoinOutcomeRef.current;
     if (lastJoinOkRef.current && lastJoinStatusRef.current === "waitlist") return "waitlist";
     return lastJoinOkRef.current;
+  }
+
+  function requestProfileForSpot(requirement: "phone" | "category", spot: PickSpot) {
+    pendingProfileJoinPickRef.current = spot;
+    setPickOpen(false);
+    setShowPhoneSheet(requirement === "phone");
+    setShowCategorySheet(requirement === "category");
+  }
+
+  // A new player must never lose a previously confirmed position when the
+  // backend asks for phone/category. Retry the same join intent after save.
+  // Free: one atomic join+claim RPC. Paid: join once, then claim before payment.
+  async function resumeJoinAfterProfile() {
+    setShowPhoneSheet(false);
+    setShowCategorySheet(false);
+    const selected = pendingProfileJoinPickRef.current;
+    if (!selected) {
+      await doJoin();
+      return;
+    }
+    if (profileJoinResumeBusyRef.current) return;
+    profileJoinResumeBusyRef.current = true;
+    const data = {
+      session_id: sessionId,
+      team_index: selected.teamIndex,
+      slot: selected.slot,
+    };
+    try {
+      const { claimLineupSpot, joinAndClaimLineupSpot } =
+        await import("@/lib/lineup/lineup.functions");
+      if ((s.fee_cents ?? 0) > 0) {
+        await doJoin({ deferProfileSheet: true, deferPaymentChoice: true });
+        if (lastJoinOutcomeRef.current === "phone_required") {
+          setShowPhoneSheet(true);
+          return;
+        }
+        if (lastJoinOutcomeRef.current === "category_required") {
+          setShowCategorySheet(true);
+          return;
+        }
+        if (lastJoinStatusRef.current === "waitlist") {
+          pendingProfileJoinPickRef.current = null;
+          return;
+        }
+        if (!lastJoinOkRef.current || lastJoinStatusRef.current !== "joined") {
+          pendingProfileJoinPickRef.current = null;
+          void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          return;
+        }
+        const claimed = await claimLineupSpot({ data });
+        pendingProfileJoinPickRef.current = null;
+        if (claimed.ok) {
+          await onPickerDone({ ...selected, mode: "join", free: false });
+        } else {
+          // Booking may already exist. Never retry joining merely to grab a
+          // seat; allow only a claim-mode pick and show the real failure.
+          openPicker("claim", claimed.code === "SLOT_TAKEN" ? null : selected);
+          toast.message("You've joined, but this position wasn't held", {
+            description: "Choose an available position. Your payment is still due.",
+          });
+        }
+        return;
+      }
+
+      const claimed = await joinAndClaimLineupSpot({ data });
+      if (!claimed.ok) {
+        if (claimed.code === "PHONE_REQUIRED") {
+          setShowPhoneSheet(true);
+          return;
+        }
+        if (claimed.code === "CATEGORY_RESTRICTED") {
+          setShowCategorySheet(true);
+          return;
+        }
+        pendingProfileJoinPickRef.current = null;
+        if (claimed.code === "SLOT_TAKEN" || claimed.code === "NO_FREE_SPOT") {
+          openPicker("join");
+          toast.message("That position is no longer available", {
+            description: "Pick another open spot, or join the waitlist if full.",
+          });
+        } else {
+          toast.error(claimed.message ?? "Could not confirm whether you joined");
+          void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        }
+        return;
+      }
+      if (claimed.status === "waitlist") {
+        pendingProfileJoinPickRef.current = null;
+        setJoinedScene("waitlist");
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        return;
+      }
+      if (claimed.status !== "joined" && claimed.status !== "attended") {
+        pendingProfileJoinPickRef.current = null;
+        toast.error("Could not confirm whether you joined", {
+          description: "Check your session status before retrying.",
+        });
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        return;
+      }
+      pendingProfileJoinPickRef.current = null;
+      await onPickerDone({ ...selected, mode: "join", free: true });
+    } catch (error) {
+      pendingProfileJoinPickRef.current = null;
+      console.error("[session-detail] profile join resume failed", error);
+      toast.error("Could not confirm whether you joined", {
+        description: "Check the session status before retrying.",
+      });
+      void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    } finally {
+      profileJoinResumeBusyRef.current = false;
+    }
   }
 
   async function joinWaitlistFromPicker(): Promise<void> {
@@ -1182,7 +1301,7 @@ function SessionDetailPageInner() {
     if (result.free || result.mode === "claim") {
       setYoureIn(result);
     } else {
-      toast.success(t("sessions.lineup.paidInLineup"));
+      setPaymentChoiceOpen(true);
     }
   }
 
@@ -1491,6 +1610,28 @@ function SessionDetailPageInner() {
         open={showApprovalCelebration}
         onClose={() => setShowApprovalCelebration(false)}
       />
+      <Dialog open={paymentChoiceOpen} onOpenChange={setPaymentChoiceOpen}>
+        <DialogContent
+          data-testid="session-payment-choice"
+          className="max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto p-4"
+        >
+          <DialogHeader>
+            <DialogTitle>Choose how to pay</DialogTitle>
+            <DialogDescription>
+              Your session booking is recorded. Payment still needs host confirmation.
+              Pay now with the host's QR and a receipt, or choose Pay at Venue.
+            </DialogDescription>
+          </DialogHeader>
+          {s.fee_cents > 0 && (
+            <CinematicPaymentStage
+              sessionId={sessionId}
+              feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
+              paymentQrUrl={(s as any).payment_qr_url ?? null}
+              onDone={() => setPaymentChoiceOpen(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo="/sessions" />
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl flex items-center gap-2 min-w-0">
@@ -1888,7 +2029,7 @@ function SessionDetailPageInner() {
               : ""
           }`}
         >
-          {s.fee_cents > 0 && (
+          {s.fee_cents > 0 && !paymentChoiceOpen && (
             <CinematicPaymentStage
               sessionId={sessionId}
               feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
@@ -1945,6 +2086,13 @@ function SessionDetailPageInner() {
             isHost={isHost}
             sessionId={sessionId}
           />
+        )}
+        {authUser?.id && lineupText !== null && (
+          <div data-testid="lineup-share-cta" className="mt-4 space-y-2 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-4">
+            <p className="text-sm font-semibold text-pearl">Let your WhatsApp group see who joined</p>
+            <p className="text-xs text-mist">Share the current lineup and invite your teammates to fill open spots.</p>
+            <ShareLineupButton shareText={lineupText} />
+          </div>
         )}
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
@@ -2121,7 +2269,7 @@ function SessionDetailPageInner() {
       </SessionSectionBoundary>
 
       <SessionSectionBoundary section="host-tools" label="Host controls">
-      <HostToolsSection isHost={isHost} shareLineupText={lineupText}>
+      <HostToolsSection isHost={isHost}>
       {/* Sessions created before the paid-needs-a-QR rule existed can still be
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
@@ -2334,6 +2482,7 @@ function SessionDetailPageInner() {
           isSessionFull={sessionIsFull}
           initial={pickInitial}
           onJoinPaid={joinPaidFromPicker}
+          onProfileRequired={requestProfileForSpot}
           onJoinWaitlist={joinWaitlistFromPicker}
           onDone={(result) => void onPickerDone(result)}
           onRefresh={() => {
@@ -2363,20 +2512,14 @@ function SessionDetailPageInner() {
             ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)} per person`
             : null
         }
-        onSavedJoin={async () => {
-          await doJoin();
-          setShowPhoneSheet(false);
-        }}
+        onSavedJoin={() => void resumeJoinAfterProfile()}
       />
 
       <SetCategoryToJoinSheet
         open={showCategorySheet}
         onOpenChange={setShowCategorySheet}
         joining={acting}
-        onSavedJoin={async () => {
-          setShowCategorySheet(false);
-          await doJoin();
-        }}
+        onSavedJoin={() => void resumeJoinAfterProfile()}
       />
 
       <SessionDetailActionBar

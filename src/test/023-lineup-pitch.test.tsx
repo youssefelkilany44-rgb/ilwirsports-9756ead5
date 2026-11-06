@@ -133,6 +133,30 @@ describe("T13 — LineupPitch geometry and slots", () => {
   });
 });
 
+describe("033 Phase A — futsal abbreviations and chosen spot", () => {
+  it("shows ST/LW/RW/DF/GK while preserving stable lineup slot keys", () => {
+    const { container } = render(<LineupPitch view={lineup({ spots: [] })} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={() => {}} />);
+    const labels = (["GK", "FIXO", "ALA", "ALA2", "PIVO"] as const).map((key) =>
+      container.querySelector(`[data-pitch-slot="${key}"]`)?.textContent,
+    );
+    expect(labels).toEqual(expect.arrayContaining([expect.stringContaining("GK"), expect.stringContaining("DF"), expect.stringContaining("LW"), expect.stringContaining("RW"), expect.stringContaining("ST")]));
+    expect(container.querySelector('[data-pitch-slot="PIVO"]')?.textContent).not.toContain("Pivot");
+    expect(screen.getByRole("button", { name: "Pick Striker in Team Green" })).toBeInTheDocument();
+  });
+
+  it("shows a clear, reversible emerald selection without writing a server spot", () => {
+    const onPick = vi.fn();
+    const { container } = render(
+      <LineupPitch view={lineup({ spots: [] })} teamIndex={0} mode="pick" canPick {...FUTSAL} selected={{ teamIndex: 0, slot: "FIXO" }} onPick={onPick} />,
+    );
+    const selected = container.querySelector('[data-pitch-slot="FIXO"]') as HTMLElement;
+    expect(selected.dataset.selected).toBe("true");
+    expect(within(selected).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    expect(selected.textContent).toContain("✓");
+    expect(onPick).not.toHaveBeenCalled();
+  });
+});
+
 describe("T13 — accessible list fallback", () => {
   it("lists every pitch slot with a role list, including open slots", () => {
     render(<LineupPitch view={lineup()} teamIndex={0} mode="view" {...FUTSAL} />);

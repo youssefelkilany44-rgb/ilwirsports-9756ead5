@@ -38,6 +38,9 @@ describe("030 T020 — one venue and prayer surface", () => {
     expect(src).toContain("data-venue-prayer-surface");
     expect(src.match(/aria-label="Retry venue and prayer data"/g) ?? []).toHaveLength(1);
     expect(src).toContain("setRetryKey((n) => n + 1)");
+    expect(src).toContain('qc.invalidateQueries({ queryKey: ["venue-weather"] })');
+    expect(src).toContain('qc.invalidateQueries({ queryKey: ["venue-aqi"] })');
+    expect(src).toContain('Refreshing session conditions');
   });
 
   it("preserves the role gates: host callout XOR player card, host/joined prayer windows", () => {
@@ -64,7 +67,8 @@ describe("030 T020 — one venue and prayer surface", () => {
   it("keys the prayer cache by kickoff, venue and coordinates and revalidates visibility", () => {
     const src = readFileSync(PRAYER, "utf8");
     expect(src).toContain("fingerprint");
-    expect(src).toContain("[sess.start_at, sess.venue_id, lat, lng, venueName, venueCity]");
+    // The cache fingerprint now also includes end_at; this is stricter than the old key.
+    expect(src).toMatch(/const fingerprint = JSON\.stringify\(\[\s*sess\.start_at,\s*sess\.end_at,\s*sess\.venue_id,\s*lat,\s*lng,\s*venueName,\s*venueCity,\s*\]\)/);
     expect(src).toContain("callerSupabase");
     expect(src).toContain("visibilityError || !visibleSession");
     // A miss is cached for a minute, never for the 15-minute hit TTL.

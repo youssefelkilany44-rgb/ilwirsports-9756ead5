@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { RotateCw } from "lucide-react";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
@@ -105,6 +106,27 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
   // child to keep its honest message but drop its own Retry; the keyed wrapper
   // below remounts all children on the single Retry.
   const [retryKey, setRetryKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFeedback, setRefreshFeedback] = useState<string | null>(null);
+  const qc = useQueryClient();
+  async function refreshConditions() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshFeedback("Refreshing session conditions…");
+    try {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["venue-weather"] }),
+        qc.invalidateQueries({ queryKey: ["venue-aqi"] }),
+        qc.invalidateQueries({ queryKey: ["venue-nearest-mosque"] }),
+      ]);
+      setRetryKey((n) => n + 1);
+      setRefreshFeedback("Refresh requested. Provider data may still be unavailable.");
+    } catch {
+      setRefreshFeedback("Could not refresh just now. Try again when connected.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const showPrayer = !!startAt && !isPastSession;
   const hasCoords = lat != null && lng != null;
 
@@ -120,14 +142,17 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
           </p>
           <button
             type="button"
-            onClick={() => setRetryKey((n) => n + 1)}
+            onClick={() => void refreshConditions()}
+            disabled={refreshing}
             className="min-h-11 rounded-full border border-border px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
             aria-label="Retry venue and prayer data"
           >
-            <RotateCw className="mr-1 inline h-3 w-3" aria-hidden />
-            Retry
+            <RotateCw className={`mr-1 inline h-3 w-3 ${refreshing ? "motion-safe:animate-spin" : ""}`} aria-hidden />
+            {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         </div>
+
+        {refreshFeedback && <p role="status" aria-live="polite" className="mb-3 text-[11px] leading-relaxed text-pearl/85">{refreshFeedback}</p>}
 
         <div key={retryKey} className="space-y-5">
           {!isPastSession && (
