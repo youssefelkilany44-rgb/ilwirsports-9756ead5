@@ -44,6 +44,12 @@ function clientOnlyPlugins(plugins: PluginOption): PluginOption {
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
 const createConfig = defineConfig({
+  // The nitro (server) environment takes sourcemap/minify from nitro's own
+  // options, not from vite build options. Both were the peak-memory step
+  // that OOM'd the hosted builder while "rendering chunks".
+  // The wrapper's type is narrower than what it forwards to nitro (it spreads
+  // the whole object into nitro()), so these runtime options are cast through.
+  nitro: { sourcemap: false, minify: false } as unknown as { preset?: string },
   tanstackStart: {
     server: { entry: "server" },
     router: {
@@ -146,6 +152,22 @@ export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
     }
   }
   const config = await createConfig(env);
+
+  // The hosted builder hit a V8 heap OOM while rendering the server (nitro)
+  // chunks. Cut peak memory: no sourcemaps, no gzip size pass, and fewer
+  // concurrent file operations. Top-level build options are inherited by
+  // every environment (client, ssr, nitro).
+  if (env.command === "build") {
+    config.build = {
+      ...config.build,
+      sourcemap: false,
+      reportCompressedSize: false,
+      rollupOptions: {
+        ...config.build?.rollupOptions,
+        maxParallelFileOps: 2,
+      },
+    };
+  }
 
   // Lovable and TanStack both inject development source locations. Keeping
   // both writes different data-tsd-source columns into SSR and client markup,
