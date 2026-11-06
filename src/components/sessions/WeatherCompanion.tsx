@@ -116,10 +116,11 @@ function useVenueAirQuality(
     enabled: lat != null && lng != null && !!startAt,
     queryKey: ["venue-aqi", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
     queryFn: ({ signal }) => fetchVenueAirQuality({ lat: lat!, lng: lng!, at: startAt!, signal }),
-    // Air quality moves slowly — cache aggressively so the cell + toggle feel
-    // instant and we avoid hammering the upstream endpoint.
-    staleTime: 2 * 60 * 60 * 1000,
-    gcTime: 6 * 60 * 60 * 1000,
+    // 30 min matches the design TTL table. `data` is retained across a failed
+    // refetch, so a provider blip keeps the last good reading on screen
+    // (stale-if-error) instead of replacing it with an error card.
+    staleTime: 30 * 60 * 1000,
+    gcTime: 2 * 60 * 60 * 1000,
     retry: 1,
   });
 }
@@ -244,8 +245,8 @@ function OutdoorWeather({
   } = useQuery({
     queryKey: ["venue-weather", lat.toFixed(2), lng.toFixed(2), startAt.slice(0, 13)],
     queryFn: ({ signal }) => fetchVenueForecast({ lat, lng, at: startAt, signal }),
-    staleTime: 10 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
+    staleTime: 15 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
     retry: 1,
   });
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { RotateCw } from "lucide-react";
+import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
@@ -23,6 +24,28 @@ import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
  *  - prayer windows: host or joined player only (029 T022);
  *  - map: anyone with valid coordinates.
  */
+/**
+ * Per-card failure surface. A render-time throw inside one card must not take
+ * the venue, prayer and map cards down with it.
+ */
+function CardFailure({ label, reset }: { label: string; reset: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] px-3.5 py-3"
+    >
+      <p className="text-[11px] leading-relaxed text-mist">{label} could not be displayed.</p>
+      <button
+        type="button"
+        onClick={reset}
+        className="mt-1 min-h-11 text-[11px] font-semibold text-pearl underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 export type VenuePrayerSurfaceProps = {
   sessionId: string;
   viewerId: string | null;
@@ -94,39 +117,53 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
 
         <div key={retryKey} className="space-y-3">
           {!isPastSession && (
-            <WeatherCompanion
-              venueType={(venueType as "indoor" | "outdoor" | null) ?? "outdoor"}
-              lat={lat ?? null}
-              lng={lng ?? null}
-              startAt={startAt ?? null}
-              embedded
-            />
+            <QueryErrorBoundary fallback={(reset) => <CardFailure label="Weather" reset={reset} />}>
+              <WeatherCompanion
+                venueType={(venueType as "indoor" | "outdoor" | null) ?? "outdoor"}
+                lat={lat ?? null}
+                lng={lng ?? null}
+                startAt={startAt ?? null}
+                embedded
+              />
+            </QueryErrorBoundary>
           )}
 
           {showPrayer &&
             (isHost ? (
-              <PrayerAwareCallout sessionId={sessionId} isHost />
+              <QueryErrorBoundary
+                fallback={(reset) => <CardFailure label="Prayer reminder" reset={reset} />}
+              >
+                <PrayerAwareCallout sessionId={sessionId} isHost />
+              </QueryErrorBoundary>
             ) : (
-              <PlayerPrayerCard
-                sessionId={sessionId}
-                lat={lat ?? null}
-                lng={lng ?? null}
-                viewerId={viewerId}
-                startAt={startAt ?? null}
-                embedded
-              />
+              <QueryErrorBoundary
+                fallback={(reset) => <CardFailure label="Prayer times" reset={reset} />}
+              >
+                <PlayerPrayerCard
+                  sessionId={sessionId}
+                  lat={lat ?? null}
+                  lng={lng ?? null}
+                  viewerId={viewerId}
+                  startAt={startAt ?? null}
+                  embedded
+                />
+              </QueryErrorBoundary>
             ))}
 
           {showPrayer && (isHost || isJoinedPlayer) && (
-            <SessionPrayerWindowPills
-              sessionId={sessionId}
-              viewerId={viewerId}
-              lat={lat ?? null}
-              lng={lng ?? null}
-              startAt={startAt ?? null}
-              endAt={endAt ?? null}
-              embedded
-            />
+            <QueryErrorBoundary
+              fallback={(reset) => <CardFailure label="Prayer windows" reset={reset} />}
+            >
+              <SessionPrayerWindowPills
+                sessionId={sessionId}
+                viewerId={viewerId}
+                lat={lat ?? null}
+                lng={lng ?? null}
+                startAt={startAt ?? null}
+                endAt={endAt ?? null}
+                embedded
+              />
+            </QueryErrorBoundary>
           )}
 
           {hasCoords && (
@@ -139,25 +176,29 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                   />
                 }
               >
-                <PremiumSessionMap
-                  sessionId={sessionId}
-                  lat={lat as number}
-                  lng={lng as number}
-                  title={title ?? ""}
-                  venueName={venueName}
-                  venueAddress={venueAddress}
-                  sport={sport}
-                  startAt={startAt ?? null}
-                  endAt={endAt ?? null}
-                  playFormat={playFormat ?? null}
-                  joinedCount={joinedCount ?? 0}
-                  capacity={capacity ?? undefined}
-                  isHost={isHost}
-                  joinsLocked={joinsLocked}
-                  sessionEnded={isPastSession}
-                  height={320}
-                  embedded
-                />
+                <QueryErrorBoundary
+                  fallback={(reset) => <CardFailure label="Venue map" reset={reset} />}
+                >
+                  <PremiumSessionMap
+                    sessionId={sessionId}
+                    lat={lat as number}
+                    lng={lng as number}
+                    title={title ?? ""}
+                    venueName={venueName}
+                    venueAddress={venueAddress}
+                    sport={sport}
+                    startAt={startAt ?? null}
+                    endAt={endAt ?? null}
+                    playFormat={playFormat ?? null}
+                    joinedCount={joinedCount ?? 0}
+                    capacity={capacity ?? undefined}
+                    isHost={isHost}
+                    joinsLocked={joinsLocked}
+                    sessionEnded={isPastSession}
+                    height={320}
+                    embedded
+                  />
+                </QueryErrorBoundary>
               </DeferredMapMount>
             </div>
           )}
