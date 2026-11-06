@@ -266,6 +266,9 @@ async function runLookup(
   let admin:
     | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
     | null = null;
+  // Last verified list for this key (even if expired) — served, clearly
+  // labelled, only when the live directory is down.
+  let lastGood: { payload: NearbyMosquesResult; fetched_at: string } | null = null;
   try {
     const mod = await import("@/integrations/supabase/client.server");
     admin = mod.supabaseAdmin;
@@ -274,6 +277,14 @@ async function runLookup(
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
       .maybeSingle();
+    if (
+      row &&
+      Array.isArray((row.payload as NearbyMosquesResult | null)?.mosques) &&
+      (row.payload as NearbyMosquesResult).mosques.length > 0 &&
+      !(row.payload as NearbyMosquesResult).reason
+    ) {
+      lastGood = { payload: row.payload as NearbyMosquesResult, fetched_at: row.fetched_at as string };
+    }
     if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
       if (ageMs < Number(row.ttl_ms)) {
@@ -388,6 +399,12 @@ export type NearbyMosquesResult = {
   attribution: "OpenStreetMap";
   cache_source: "memory" | "db" | "overpass";
   overpass_latency_ms: number | null;
+  /**
+   * ISO time of the last successful directory read when the live lookup
+   * failed and a previously verified (expired) list is served instead. The UI
+   * must label it as saved, never as live.
+   */
+  stale_since?: string;
 };
 
 /**
@@ -469,6 +486,9 @@ async function runList(
   let admin:
     | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
     | null = null;
+  // Last verified list for this key (even if expired) — served, clearly
+  // labelled, only when the live directory is down.
+  let lastGood: { payload: NearbyMosquesResult; fetched_at: string } | null = null;
   try {
     const mod = await import("@/integrations/supabase/client.server");
     admin = mod.supabaseAdmin;
@@ -477,6 +497,14 @@ async function runList(
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
       .maybeSingle();
+    if (
+      row &&
+      Array.isArray((row.payload as NearbyMosquesResult | null)?.mosques) &&
+      (row.payload as NearbyMosquesResult).mosques.length > 0 &&
+      !(row.payload as NearbyMosquesResult).reason
+    ) {
+      lastGood = { payload: row.payload as NearbyMosquesResult, fetched_at: row.fetched_at as string };
+    }
     if (!refresh && row) {
       const ageMs = now - new Date(row.fetched_at as string).getTime();
       if (ageMs < Number(row.ttl_ms)) {
@@ -512,6 +540,16 @@ async function runList(
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
+    if (lastGood) {
+      const saved: NearbyMosquesResult = {
+        ...lastGood.payload,
+        cache_source: "db",
+        overpass_latency_ms: latencyMs,
+        stale_since: lastGood.fetched_at,
+      };
+      listCache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: saved });
+      return saved;
+    }
     const miss: NearbyMosquesResult = {
       mosques: [],
       reason: "unavailable",
