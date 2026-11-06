@@ -99,15 +99,11 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   const RETRY_DELAY = 250;
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
-  // A broker reply must never overwrite a newer local auth transition, even
-  // after the value cycles back to its original value (A -> B -> A).
+  // A broker reply that arrives after a newer local set/remove for the same key
+  // must never overwrite it, including when the account value returns to A.
   const revisions = new Map<string, number>();
   const revision = (key: string): number => revisions.get(key) ?? 0;
-  const changed = (key: string): number => {
-    const next = revision(key) + 1;
-    revisions.set(key, next);
-    return next;
-  };
+  const changed = (key: string): number => { const next = revision(key) + 1; revisions.set(key, next); return next; };
 
   return {
     getItem: async (key) => {
