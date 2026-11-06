@@ -169,7 +169,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
               </QueryErrorBoundary>
             )}
 
-          {(isHost || isJoinedPlayer) && (
+          {showPrayer && (isHost || isJoinedPlayer) && (
             <QueryErrorBoundary
               fallback={(reset) => <CardFailure label="Prayer windows" reset={reset} />}
             >
