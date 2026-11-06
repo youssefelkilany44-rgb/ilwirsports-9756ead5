@@ -198,3 +198,10 @@ whole surface.
 
 ## If you get a 429 from the model
 Stop and hand back. Do not retry in a sleep loop. The work is on disk; resuming is cheap.
+
+## 2026-11-06 remote checkpoint (supersedes the uncommitted/next-action statuses above)
+
+- Step 7 committed as `19ea9fd790beac139a6313ff1db2046b678d0960` and pushed to `origin/work/session-upgrade` after a passing complete pre-push guard (with 8 GB Node heap). Remote `origin/main` remains `a3c56233c7e1af568ba73cb412978c487613f51f`.
+- Final focused session suite: 43 passed / 6 skipped (12/12 strip tests); TypeScript and targeted ESLint passed; review, lockfile, closure and guard tests passed.
+- Lovable project `30f83fcd-12f5-4c50-9ee3-df47d5332543` still reports `latest_commit_sha` equal to main, and `deploy_project` has no `branch` or `ref` parameter. Lovable `read_file` on the branch/new SHA cannot find `src/lib/session-quick-strip.ts`. To avoid publishing a different revision, no deployment was initiated.
+- NOT DONE: Lovable publish of the exact session-upgrade ref, served `/version.json` and `deployment_id` evidence, server-side weather/AQI persistent cache. NEXT: target the exact branch through a supported Lovable deployment mechanism; inspect its published commit and version endpoint.

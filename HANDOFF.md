@@ -7163,3 +7163,11 @@ DID: Added the 56px mobile-first `SessionQuickStrip` above MATCHDAY INFO with ve
 EVIDENCE: `src/test/030-quick-strip.test.tsx` 12/12 and the selected session-page regression suite 43 passed / 6 skipped; fresh ESLint for the three new sources 0 errors / 0 warnings; `git diff --check` clean. Full TypeScript passed before the final indoor/cache helper change; the final check belongs to the full pre-push guard. See `docs/agentic/bus/lanes/SESSION_UPGRADE.md` for the detailed Step 0–7 file map.
 
 NOT DONE (at this timestamp): final committed-source guard, `work/session-upgrade` push, Lovable branch deploy and served `/version.json` proof; no server-side weather/AQI persistence cache. NEXT: commit scoped Step 7 sources and test fixes, run the standard pre-push guard without bypass, push only `work/session-upgrade`, then publish and independently verify deployment identity.
+
+## 2026-11-06 — Session Page Upgrade Step 7 remote checkpoint
+
+DID: Step 7 source, route, regression tests and four React Query mocks were committed as `19ea9fd790beac139a6313ff1db2046b678d0960`. The full pre-push guard passed using the 8 GB Node heap and the branch was pushed to `origin/work/session-upgrade`; a fresh remote read returned that exact SHA while `origin/main` remained `a3c56233c7e1af568ba73cb412978c487613f51f`. No build was executed locally (the guard labels this as an owner rule).
+
+EVIDENCE: Focused session tests 43 passed / 6 skipped, `tsc --noEmit` passed, targeted ESLint passed, committed-closure and diff review passed, frozen lockfile passed, full pre-push guard exit 0. GitHub remote branch and main were checked separately.
+
+BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73cb412978c487613f51f`, while `deploy_project` exposes only `project_id` and optional `name` (no branch/ref). Reading `src/lib/session-quick-strip.ts` through the Lovable project at the new branch ref or exact source SHA returns 404. Publishing through that tool cannot be proven to target the requested branch, so no deploy was triggered. NOT DONE: branch-scoped Lovable publish, served `/version.json` binding, server-side weather/AQI persistence cache. NEXT: establish a Lovable branch-scoped deployment route, deploy the verified branch SHA, read the deployed version and deployment ID independently.
