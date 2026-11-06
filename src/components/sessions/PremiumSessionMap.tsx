@@ -2,7 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
-import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
+import {
+  createBaseLayer,
+  type BaseLayerStatus,
+  type MapTileProvider,
+} from "@/lib/map/tile-provider";
+import { getMapDirections } from "@/lib/map-directions.functions";
+import { sportIcon } from "@/lib/sport-icons";
+import {
+  TILE_LOAD_TIMEOUT_MS,
+  detectCompassSupport,
+  nearbyMosquesSearchUrl,
+  routedSummary,
+} from "@/lib/map/session-map-links";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
@@ -454,12 +466,12 @@ function escapeAttr(s: string): string {
  * `VenueMapPicker`'s `ilwir-venue-pin` already do. A pulsing dot on a map is
  * an image to assistive tech: `role="img"` plus the session title.
  */
-function pulseIconHTML(title: string) {
+function pulseIconHTML(title: string, sport?: string | null) {
+  // Sport-specific glyph from the shared sport-icons map (📍 when unknown).
   return `
   <div class="psm-marker" role="img" aria-label="${escapeAttr(title)}">
     <span class="psm-pulse psm-pulse-1"></span>
-    <span class="psm-pulse psm-pulse-2"></span>
-    <span class="psm-core"></span>
+    <span class="psm-core"><span class="psm-sport" aria-hidden="true">${sportIcon(sport)}</span></span>
   </div>`;
 }
 
@@ -485,6 +497,10 @@ export function PremiumSessionMap(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
+  const [tileStatus, setTileStatus] = useState<BaseLayerStatus>("loading");
+  const routeLayerRef = useRef<any>(null);
+  const fetchRoute = useServerFn(getMapDirections);
+  const [route, setRoute] = useState<{ distanceM: number; durationS: number } | null>(null);
 
   // userPos is derived from the explicit Qibla GPS opt-in below — see
   // `qiblaGpsPos`. Kept as a variable so distance-to-venue math still works
@@ -579,11 +595,14 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
+        createBaseLayer(L, {
+          onProviderChange: setTileProvider,
+          onStatusChange: setTileStatus,
+        }).addTo(mapRef.current);
 
         const icon = L.divIcon({
           className: "psm-divicon",
-          html: pulseIconHTML(title),
+          html: pulseIconHTML(title, sport),
           iconSize: [56, 56],
           iconAnchor: [28, 28],
         });
@@ -618,7 +637,8 @@ export function PremiumSessionMap(props: Props) {
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
     let cancelled = false;
-    try {
+    const readFix = () => {
+      if (cancelled) return;
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (cancelled) return;
@@ -639,13 +659,75 @@ export function PremiumSessionMap(props: Props) {
         },
         { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 8000 },
       );
+    };
+    // Only read GPS automatically when the browser ALREADY granted it — never
+    // trigger a permission prompt on page load. Otherwise the venue origin
+    // stays, and "Use my location" remains the explicit, conscious request.
+    try {
+      const perms = (navigator as Navigator & { permissions?: Permissions }).permissions;
+      if (perms?.query) {
+        perms
+          .query({ name: "geolocation" as PermissionName })
+          .then((st) => {
+            if (cancelled) return;
+            if (st.state === "granted") readFix();
+            else if (st.state === "denied") setQiblaGpsStatus("denied");
+          })
+          .catch(() => undefined);
+      }
     } catch {
-      // Engine exposes geolocation but refuses access → venue fallback.
+      // Engine refuses the Permissions API → venue fallback, manual button stays.
     }
     return () => {
       cancelled = true;
     };
   }, [lat, lng]);
+
+  // A map that never paints a tile must not stay a black box: after the
+  // timeout the labelled fallback destination card replaces it.
+  useEffect(() => {
+    if (tileStatus !== "loading") return;
+    const id = window.setTimeout(
+      () => setTileStatus((s) => (s === "loading" ? "failed" : s)),
+      TILE_LOAD_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [tileStatus, lat, lng]);
+
+  // Routed path from the viewer — ONLY when the browser granted location and
+  // the signed-in Mapbox route returns real geometry. No route → nothing is
+  // drawn (no straight line dressed up as a route) and no ETA is shown.
+  useEffect(() => {
+    setRoute(null);
+    if (!qiblaGpsPos || sessionEnded) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchRoute({
+          data: { from: qiblaGpsPos, to: { lat, lng }, profile: "driving" },
+        });
+        if (cancelled || !res?.ok || res.coords.length < 2) return;
+        const L = (await import("leaflet")).default;
+        if (cancelled || !mapRef.current) return;
+        routeLayerRef.current?.remove();
+        routeLayerRef.current = L.polyline(res.coords, {
+          color: "#34d399",
+          weight: 4,
+          opacity: 0.9,
+          className: "psm-route",
+        }).addTo(mapRef.current);
+        mapRef.current.fitBounds(routeLayerRef.current.getBounds(), { padding: [32, 32] });
+        setRoute({ distanceM: res.distanceM, durationS: res.durationS });
+      } catch {
+        // Signed-out viewers and provider failures simply get no route.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      routeLayerRef.current?.remove();
+      routeLayerRef.current = null;
+    };
+  }, [qiblaGpsPos?.lat, qiblaGpsPos?.lng, lat, lng, sessionEnded]);
 
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
@@ -773,6 +855,8 @@ export function PremiumSessionMap(props: Props) {
   const [mosquesError, setMosquesError] = useState(false);
   const [mosquesAttempt, setMosquesAttempt] = useState(0);
   const [mosquesStatus, setMosquesStatus] = useState<string>("");
+  const [mosquesStaleSince, setMosquesStaleSince] = useState<string | null>(null);
+  const mosquesAutoRetried = useRef(false);
 
   // Nearby mosques — via cached/rate-limited server fn (Overpass source).
   // Guard: only run when venue lat/lng are valid finite numbers.
@@ -788,6 +872,7 @@ export function PremiumSessionMap(props: Props) {
       return;
     }
     let cancelled = false;
+    let autoRetryTimer: number | undefined;
     setMosquesLoading(true);
     setMosquesError(false);
     setMosques([]);
@@ -803,6 +888,11 @@ export function PremiumSessionMap(props: Props) {
         if (isUnavailableResult(res)) {
           throw new Error("Mosque directory unavailable");
         }
+        setMosquesStaleSince(
+          typeof (res as { stale_since?: unknown }).stale_since === "string"
+            ? (res as { stale_since: string }).stale_since
+            : null,
+        );
         const mapped = (res?.mosques ?? []).map((m) => ({
           name: m.name,
           lat: m.lat,
@@ -827,6 +917,11 @@ export function PremiumSessionMap(props: Props) {
           setMosque(null);
           setMosquesError(true);
           setMosquesStatus("Could not load nearby mosques.");
+          // ONE automatic, delayed retry per mount (finite — never a loop).
+          if (!mosquesAutoRetried.current) {
+            mosquesAutoRetried.current = true;
+            autoRetryTimer = window.setTimeout(() => setMosquesAttempt((n) => n + 1), 4000);
+          }
         }
       } finally {
         if (!cancelled) setMosquesLoading(false);
@@ -834,6 +929,7 @@ export function PremiumSessionMap(props: Props) {
     })();
     return () => {
       cancelled = true;
+      if (autoRetryTimer) window.clearTimeout(autoRetryTimer);
     };
   }, [lat, lng, hasVenueCoords, mosquesAttempt]);
 
@@ -1000,6 +1096,21 @@ export function PremiumSessionMap(props: Props) {
       compassEnabling.current = false;
     }
   };
+
+  // Browsers that deliver orientation without a prompt (Android Chrome's
+  // deviceorientationabsolute) subscribe automatically on mount. iOS Safari
+  // requires a user gesture for requestPermission, so it keeps the one-tap CTA.
+  // Runs once per mount — no re-request loop; cleanup is the unmount effect.
+  const [compassSupport, setCompassSupport] = useState<"auto" | "needs-gesture" | "unsupported">(
+    "unsupported",
+  );
+  useEffect(() => {
+    const support = detectCompassSupport(typeof window === "undefined" ? null : window);
+    setCompassSupport(support);
+    if (support === "auto") void enableCompass();
+    else if (support === "unsupported") setCompassStatus("unsupported");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Derived
   const dist = qiblaGpsPos ? haversineKm(qiblaGpsPos, { lat, lng }) : null;
@@ -1185,9 +1296,10 @@ export function PremiumSessionMap(props: Props) {
           box-shadow: 0 0 24px 4px rgba(52,211,153,0.35);
           animation: psm-pulse 2.4s ease-out infinite;
         }
+        .psm-sport { display:grid; place-items:center; width:100%; height:100%; font-size:16px; line-height:1; }
         .psm-pulse-2 { animation-delay: 1.2s; border-color: rgba(245,200,99,0.55); box-shadow: 0 0 22px 4px rgba(245,200,99,0.30); }
         .psm-core {
-          position: absolute; inset: 0; margin: auto; width: 18px; height: 18px;
+          position: absolute; inset: 0; margin: auto; width: 30px; height: 30px;
           border-radius: 9999px;
           background: radial-gradient(circle at 30% 30%, #fef3c7, #f5c863 45%, #10b981 100%);
           box-shadow: 0 0 14px 3px rgba(245,200,99,0.7), 0 0 28px 6px rgba(16,185,129,0.45);
@@ -1255,8 +1367,9 @@ export function PremiumSessionMap(props: Props) {
 
       {/* Map shell */}
       <div
-        className="psm-shell relative overflow-hidden rounded-3xl border border-white/5 bg-black"
-        style={{ height }}
+        className="psm-shell relative w-full overflow-hidden rounded-3xl border border-border bg-card"
+        style={{ height, minHeight: 300 }}
+        data-tile-status={tileStatus}
       >
         <div
           ref={ref}
@@ -1265,10 +1378,9 @@ export function PremiumSessionMap(props: Props) {
           role="region"
           aria-label={`Live map for ${title}`}
         />
-        <div className="psm-ambient" aria-hidden />
 
         {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
-        <div className="pointer-events-none absolute left-3 top-3 z-[800] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-2 right-2 z-[800] select-none rounded bg-onyx/85 px-2 py-0.5 text-[10px] text-pearl/90">
           {tileProvider === "mapbox" && <span>© Mapbox · </span>}
           <a
             href="https://www.openstreetmap.org/copyright"
