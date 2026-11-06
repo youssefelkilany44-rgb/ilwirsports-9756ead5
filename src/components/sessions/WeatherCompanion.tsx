@@ -4,26 +4,43 @@
  * Indoor variant: emerald reassurance card. Air cell is still rendered as an
  *   informational chip below (no advisory line — indoor athletes are sheltered).
  * Outdoor variant: 5-cell snapshot (temp / rain / wind / UV / air) + athlete-tone
- *   guidance. Air supports EU / US AQI scales via a small inline toggle.
+ *   guidance. Air is reported on ONE scale — US AQI — with a breathing ring,
+ *   one category word and one sentence. There is no EU/US toggle.
  *
  * AQI caching is long-lived (2h staleTime, 6h gcTime) — air quality changes
- * slowly relative to a session window and the toggle should feel instant.
+ * slowly relative to a session window.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { isValidIanaTimezone } from "@/lib/timezone";
-import { Cloud, CloudRain, Home, Leaf, RefreshCw, Sun, Thermometer, Wind } from "lucide-react";
 import {
-  type AqiScale,
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  Home,
+  Leaf,
+  RefreshCw,
+  Sun,
+  Thermometer,
+  Wind,
+} from "lucide-react";
+import {
+  type AqiBand,
   type VenueAirQuality,
   aqiAccent,
   aqiLabel,
+  aqiRingFraction,
   fetchVenueAirQuality,
   fetchVenueForecast,
+  getAirQualityCopy,
   getWeatherCopy,
-  pickAqi,
+  rainWord,
   toneAccent,
+  uvWord,
 } from "@/lib/weather";
 import { defaultUnitForLocale, formatTemp, formatWind, type UnitSystem } from "@/lib/weather-units";
 import { useI18n } from "@/lib/i18n";
@@ -132,7 +149,6 @@ function IndoorWeather({
   startAt: string | null | undefined;
   embedded?: boolean;
 }) {
-  const [scale, setScale] = useState<AqiScale>("eu");
   const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
   const showAir = lat != null && lng != null && !!startAt;
 
@@ -159,9 +175,8 @@ function IndoorWeather({
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
               Outdoor air near venue
             </span>
-            <AirReadout air={air ?? null} scale={scale} isLoading={isLoading} compact />
+            <AirReadout air={air ?? null} isLoading={isLoading} compact />
           </div>
-          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
         </div>
       ) : null}
       {showAir ? (
@@ -220,7 +235,6 @@ function OutdoorWeather({
       /* preference is best-effort; the toggle still works this session */
     }
   };
-  const [scale, setScale] = useState<AqiScale>("eu");
 
   const {
     data,
@@ -245,7 +259,7 @@ function OutdoorWeather({
 
   if (isLoading && !data) {
     return (
-      <div role="status" aria-label="Loading weather and air-quality forecast" className="mt-4 h-[112px] animate-pulse rounded-2xl border border-border bg-card/40" />
+      <div role="status" aria-label="Loading weather and air-quality forecast" className="mt-4 h-[112px] animate-pulse rounded-2xl border border-border bg-card/40 motion-reduce:animate-none" />
     );
   }
   if (!data) {
@@ -269,8 +283,6 @@ function OutdoorWeather({
           </button>}
         </div>
         <AirQualityPanel
-          scale={scale}
-          setScale={setScale}
           air={air ?? null}
           isLoading={airLoading}
           isFetching={airFetching}
@@ -283,8 +295,7 @@ function OutdoorWeather({
 
   const accent = toneAccent(data.tone);
   const copy = getWeatherCopy({ tone: data.tone, isRamadan });
-  const picked = air ? pickAqi(air, scale) : null;
-  const airAcc = picked ? aqiAccent(picked.band) : null;
+  const airAcc = air ? aqiAccent(air.usBand) : null;
 
   return (
     <div className={cn("mt-4 overflow-hidden rounded-2xl border bg-card/30", accent.ring)}>
@@ -296,16 +307,18 @@ function OutdoorWeather({
           </p>
         </div>
         <span
+          data-testid="weather-condition"
           className={cn(
-            "rounded-full border px-2.5 py-0.5 text-[10px] font-semibold capitalize",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold",
             accent.ring,
             accent.text,
           )}
         >
+          <WeatherGlyph code={data.weatherCode} className="h-3.5 w-3.5" />
           {data.condition}
         </span>
       </div>
-      <div className="grid grid-cols-5 divide-x divide-white/5">
+      <div className="flex flex-wrap gap-1.5 px-3 py-3" data-testid="weather-facts">
         <Cell
           icon={<Thermometer className="h-3.5 w-3.5" />}
           label="Temp"
@@ -314,7 +327,7 @@ function OutdoorWeather({
         <Cell
           icon={<CloudRain className="h-3.5 w-3.5" />}
           label="Rain"
-          value={data.precipitationProb != null ? `${Math.round(data.precipitationProb)}%` : "—"}
+          value={rainWord(data.precipitationProb)}
         />
         <Cell
           icon={<Wind className="h-3.5 w-3.5" />}
@@ -324,9 +337,9 @@ function OutdoorWeather({
         <Cell
           icon={<Sun className="h-3.5 w-3.5" />}
           label="UV"
-          value={data.uvIndex != null ? `${Math.round(data.uvIndex)}` : "—"}
+          value={uvWord(data.uvIndex)}
         />
-        <AirCell air={air ?? null} scale={scale} isLoading={airLoading} accentText={airAcc?.text} />
+        <AirCell air={air ?? null} isLoading={airLoading} accentText={airAcc?.text} />
       </div>
       <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>{copy}</p>
 
@@ -338,8 +351,8 @@ function OutdoorWeather({
           </p>
           {air ? (
             <p className="mt-1 text-[10px] leading-relaxed text-mist" data-testid="aqi-source-freshness">
-              {scale.toUpperCase()} AQI {picked?.value == null ? "unavailable" : Math.round(picked.value)}
-              {picked?.value != null ? ` · ${aqiLabel(picked.band, scale, picked.value)}` : ""} · Open-Meteo CAMS air-quality forecast for {formatSourceTime(air.forecastFor, air.timezone)}; retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+              US AQI {air.usAqi == null ? "unavailable" : Math.round(air.usAqi)}
+              {air.usAqi != null ? ` · ${aqiLabel(air.usAqi)}` : ""} · Open-Meteo CAMS air-quality forecast for {formatSourceTime(air.forecastFor, air.timezone)}; retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
             </p>
           ) : (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-mist" role={airLoading ? "status" : "alert"}>
@@ -355,7 +368,6 @@ function OutdoorWeather({
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
           <UnitToggle unit={unit} onChange={changeUnit} />
-          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
         </div>
       </div>
 
@@ -387,24 +399,30 @@ function OutdoorWeather({
 }
 
 function AirQualityPanel({
-  scale,
-  setScale,
   air,
   isLoading,
   isFetching,
   onRetry,
   embedded,
 }: {
-  scale: AqiScale;
-  setScale: (scale: AqiScale) => void;
   air: VenueAirQuality | null;
   isLoading: boolean;
   isFetching: boolean;
   onRetry: () => void;
   embedded?: boolean;
 }) {
-  const picked = air ? pickAqi(air, scale) : null;
-  const hasValue = picked?.value != null;
+  const value = air?.usAqi ?? null;
+  const band = air?.usBand ?? null;
+  const hasValue = value != null;
+  const acc = aqiAccent(band);
+  // One sentence: the advisory when the air warrants one, otherwise a plain
+  // statement that no advisory applies. Never a number-and-jargon wall.
+  const sentence = hasValue
+    ? getAirQualityCopy(band) ?? "No air-quality advisory for this time."
+    : isLoading
+      ? "Loading the air-quality forecast…"
+      : "We could not load air quality for this venue and time.";
+
   return (
     <section
       aria-label="Outdoor air-quality forecast near venue"
@@ -412,161 +430,186 @@ function AirQualityPanel({
       data-testid="aqi-forecast-panel"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-            <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> Outdoor air near venue
-          </p>
-          <p className="mt-1 text-sm font-semibold text-pearl" aria-live="polite">
-            {hasValue
-              ? `${scale.toUpperCase()} AQI ${Math.round(picked!.value!)} · ${aqiLabel(picked!.band, scale, picked!.value)}`
-              : isLoading
-                ? "Loading AQI forecast…"
-                : "AQI forecast unavailable for this scale and time."}
-          </p>
-          {air ? (
-            <p className="mt-1 text-[10px] leading-relaxed text-mist">
-              Open-Meteo CAMS forecast for {formatSourceTime(air.forecastFor, air.timezone)} · retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+        <div className="flex min-w-0 items-center gap-3">
+          <AqiRing value={value} band={band} size={48} />
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+              <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> Outdoor air near venue
             </p>
-          ) : (
-            <p className="mt-1 text-[10px] text-mist">A forecast value may not be available for every AQI scale.</p>
-          )}
+            <p className={cn("mt-1 text-sm font-semibold", acc.text)} aria-live="polite">
+              {hasValue ? aqiLabel(value) : isLoading ? "Checking air quality…" : "Air quality unavailable"}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-mist">{sentence}</p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
-          {!embedded && !isLoading && !air && (
-            <button
-              type="button"
-              onClick={onRetry}
-              disabled={isFetching}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
-              data-testid="aqi-retry"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
-              {isFetching ? "Retrying…" : "Retry AQI"}
-            </button>
-          )}
-        </div>
+        {!embedded && !isLoading && !air && (
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={isFetching}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
+            data-testid="aqi-retry"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
+            {isFetching ? "Retrying…" : "Retry AQI"}
+          </button>
+        )}
       </div>
+      {air ? (
+        <p className="mt-2 text-[10px] leading-relaxed text-mist">
+          US AQI · Open-Meteo CAMS forecast for {formatSourceTime(air.forecastFor, air.timezone)} ·
+          retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+/**
+ * Breathing US-AQI ring. The arc fills across the 0–300 range; the soft glow
+ * behind it pulses only when the visitor allows motion.
+ */
+function AqiRing({
+  value,
+  band,
+  size,
+  valueClass,
+}: {
+  value: number | null;
+  band: AqiBand | null;
+  size: number;
+  valueClass?: string;
+}) {
+  const fraction = aqiRingFraction(value);
+  const acc = aqiAccent(band);
+  const stroke = size >= 44 ? 3 : 2.5;
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const hasValue = value != null;
+
+  return (
+    <span
+      className="relative inline-grid shrink-0 place-items-center"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={
+        hasValue
+          ? `US AQI ${Math.round(value!)}: ${aqiLabel(value)}`
+          : "US AQI unavailable"
+      }
+    >
+      {hasValue ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-1 rounded-full opacity-20 blur-[6px] motion-safe:animate-pulse",
+            acc.dot,
+          )}
+        />
+      ) : null}
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+        className="-rotate-90"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          className="stroke-white/10"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - fraction)}
+          className={cn(
+            acc.stroke,
+            "transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
+          )}
+        />
+      </svg>
+      <span
+        className={cn(
+          "absolute font-display font-bold text-pearl",
+          size >= 44 ? "text-sm" : "text-[11px]",
+          valueClass,
+        )}
+      >
+        {hasValue ? Math.round(value!) : "—"}
+      </span>
+    </span>
   );
 }
 
 function AirCell({
   air,
-  scale,
   isLoading,
   accentText,
 }: {
   air: VenueAirQuality | null;
-  scale: AqiScale;
   isLoading: boolean;
   accentText?: string;
 }) {
-  const picked = air ? pickAqi(air, scale) : null;
-  const hasValue = picked?.value != null;
+  const value = air?.usAqi ?? null;
+  const hasValue = value != null;
   return (
-    <div className="flex flex-col items-center gap-0.5 px-2 py-3">
-      <span className="text-mist">
-        <Leaf className="h-3.5 w-3.5" />
-      </span>
+    <div className="flex min-w-[4.25rem] flex-1 basis-[calc(33.333%-0.375rem)] flex-col items-center gap-0.5 rounded-xl border border-white/5 bg-white/[0.03] px-2 py-2">
       {isLoading && !hasValue ? (
-        <span className="mt-1 h-3 w-9 animate-pulse rounded bg-mist/15" />
+        <span className="h-9 w-9 animate-pulse rounded-full bg-mist/15 motion-reduce:animate-none" />
       ) : (
-        <span
-          className={cn("font-display text-base font-bold text-pearl", accentText)}
-          aria-label={hasValue ? `${scale.toUpperCase()} AQI ${Math.round(picked!.value!)}: ${aqiLabel(picked!.band, scale, picked!.value)}` : `${scale.toUpperCase()} AQI unavailable`}
-          title={hasValue ? aqiLabel(picked!.band, scale, picked!.value) : "AQI unavailable"}
-        >
-          {hasValue ? Math.round(picked!.value!) : "—"}
-        </span>
+        <AqiRing value={value} band={air?.usBand ?? null} size={36} valueClass={accentText} />
       )}
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">{scale.toUpperCase()} AQI</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-mist">US AQI</span>
     </div>
   );
 }
 
 function AirReadout({
   air,
-  scale,
   isLoading,
   compact,
 }: {
   air: VenueAirQuality | null;
-  scale: AqiScale;
   isLoading: boolean;
   compact?: boolean;
 }) {
-  const picked = air ? pickAqi(air, scale) : null;
-  const acc = picked ? aqiAccent(picked.band) : null;
+  const value = air?.usAqi ?? null;
+  const acc = aqiAccent(air?.usBand ?? null);
 
-  if (isLoading && !picked) {
+  if (isLoading && !air) {
     return (
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-1.5 w-1.5 rounded-full bg-mist/30 animate-pulse" />
-        <span className="h-3 w-12 animate-pulse rounded bg-mist/15" />
+        <span className="h-1.5 w-1.5 rounded-full bg-mist/30 animate-pulse motion-reduce:animate-none" />
+        <span className="h-3 w-12 animate-pulse rounded bg-mist/15 motion-reduce:animate-none" />
       </span>
     );
   }
 
-  if (!picked) {
+  if (!air) {
     return <span className="text-[12px] text-mist">Unavailable</span>;
   }
 
-  if (picked.value == null) {
-    return <span className="text-[12px] text-mist">{scale.toUpperCase()} AQI unavailable</span>;
+  if (value == null) {
+    return <span className="text-[12px] text-mist">US AQI unavailable</span>;
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5", acc?.text)}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", acc?.dot)} />
+    <span className={cn("inline-flex items-center gap-1.5", acc.text)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", acc.dot)} />
       <span className={cn("font-semibold", compact ? "text-[12px]" : "text-sm")}>
-        {aqiLabel(picked.band, scale, picked.value)}
+        {aqiLabel(value)}
       </span>
-      {picked.value != null ? (
-        <span className="text-[11px] text-mist">{Math.round(picked.value)}</span>
-      ) : null}
+      <span className="text-[11px] text-mist">{Math.round(value)}</span>
     </span>
-  );
-}
-
-function AqiScaleToggle({
-  scale,
-  onChange,
-  disabled,
-}: {
-  scale: AqiScale;
-  onChange: (s: AqiScale) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="AQI scale"
-      className={cn(
-        "inline-flex shrink-0 rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px] font-bold uppercase tracking-[0.18em]",
-        disabled && "opacity-50",
-      )}
-    >
-      {(["eu", "us"] as const).map((s) => {
-        const active = scale === s;
-        return (
-          <button
-            key={s}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            disabled={disabled}
-            onClick={() => onChange(s)}
-            className={cn(
-              "rounded-full px-2.5 py-1 transition-colors",
-              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist hover:text-pearl",
-            )}
-          >
-            {s === "eu" ? "EU" : "US"}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -614,6 +657,34 @@ function AqiAdvisorySkeleton() {
   );
 }
 
+/**
+ * WMO weather code → icon. Deliberately static: the glyph carries meaning, so
+ * it must never depend on animation, and reduced-motion visitors lose nothing.
+ */
+function WeatherGlyph({ code, className }: { code: number | null; className?: string }) {
+  const Icon =
+    code == null
+      ? Cloud
+      : code === 0
+        ? Sun
+        : code <= 2
+          ? CloudSun
+          : code === 3
+            ? Cloud
+            : code <= 48
+              ? CloudFog
+              : code <= 67
+                ? CloudRain
+                : code <= 77
+                  ? CloudSnow
+                  : code <= 82
+                    ? CloudRain
+                    : code <= 86
+                      ? CloudSnow
+                      : CloudLightning;
+  return <Icon className={className} aria-hidden="true" />;
+}
+
 function Cell({
   icon,
   label,
@@ -626,10 +697,10 @@ function Cell({
   valueClass?: string;
 }) {
   return (
-    <div className="flex flex-col items-center gap-0.5 px-2 py-3">
+    <div className="flex min-w-[4.25rem] flex-1 basis-[calc(33.333%-0.375rem)] flex-col items-center gap-0.5 rounded-xl border border-white/5 bg-white/[0.03] px-2 py-2">
       <span className="text-mist">{icon}</span>
-      <span className={cn("font-display text-base font-bold text-pearl", valueClass)}>{value}</span>
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
+      <span className={cn("font-display text-sm font-bold text-pearl", valueClass)}>{value}</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-mist">{label}</span>
     </div>
   );
 }

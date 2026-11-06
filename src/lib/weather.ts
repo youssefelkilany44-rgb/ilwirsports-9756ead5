@@ -65,6 +65,29 @@ export function deriveRainTone(
   return "ideal";
 }
 
+/**
+ * Rain chance as a word. A percentage is a probability, not a measurement, and
+ * "20%" reads as noise at a glance — the band boundaries match `deriveRainTone`
+ * so the word and the card tone can never disagree.
+ */
+export function rainWord(prob: number | null): string {
+  if (prob == null || !Number.isFinite(prob)) return "—";
+  if (prob < 30) return "Unlikely";
+  if (prob < 55) return "Slight";
+  if (prob < 80) return "Likely";
+  return "Very likely";
+}
+
+/** UV index as a word, using the WHO exposure categories. */
+export function uvWord(uv: number | null): string {
+  if (uv == null || !Number.isFinite(uv) || uv < 0) return "—";
+  if (uv < 3) return "Low";
+  if (uv < 6) return "Moderate";
+  if (uv < 8) return "High";
+  if (uv < 11) return "Very high";
+  return "Extreme";
+}
+
 const OPEN_METEO =
   "https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&forecast_days=3&timezone=auto&timeformat=unixtime";
 
@@ -240,32 +263,25 @@ export function toneAccent(tone: RainTone): {
 /* -------------------------------------------------------------------------- */
 
 export type AqiBand = "good" | "fair" | "moderate" | "poor" | "very_poor" | "extremely_poor";
-export type AqiScale = "eu" | "us";
 
+/**
+ * Air quality is reported on ONE scale: US AQI (EPA), 0–500.
+ *
+ * The EU scale toggle was removed because two scales for one number made the
+ * card ambiguous — the same air read "34 · Fair" on one tab and "125 ·
+ * Unhealthy for sensitive groups" on the other. US AQI is the scale the
+ * upstream model supplies directly and the one a 0–500 ring can draw.
+ */
 export type VenueAirQuality = {
-  /** European AQI (0–100+ scale). Higher = worse. */
-  aqi: number | null;
-  /** US AQI (0–500 scale). Higher = worse. May be null if upstream omitted. */
+  /** US AQI (0–500). Higher = worse. Null when upstream omitted it. */
   usAqi: number | null;
-  band: AqiBand | null;
-  /** US-scale band, derived independently from US AQI cutoffs. */
+  /** US-scale band, derived from US AQI cutoffs. */
   usBand: AqiBand | null;
   forecastFor: string;
   timezone?: string | null;
   /** Browser retrieval time, distinct from the forecast timestamp. */
   fetchedAt?: number;
 };
-
-/** EU AQI bands published by Open-Meteo from EEA thresholds. */
-export function deriveAqiBand(aqi: number | null): AqiBand | null {
-  if (aqi == null || !Number.isFinite(aqi) || aqi < 0) return null;
-  if (aqi <= 20) return "good";
-  if (aqi <= 40) return "fair";
-  if (aqi <= 60) return "moderate";
-  if (aqi <= 80) return "poor";
-  if (aqi <= 100) return "very_poor";
-  return "extremely_poor";
-}
 
 /** US AQI ranges aligned to the EPA categories. */
 export function deriveUsAqiBand(aqi: number | null): AqiBand | null {
@@ -278,48 +294,28 @@ export function deriveUsAqiBand(aqi: number | null): AqiBand | null {
   return "extremely_poor";
 }
 
-export function aqiLabel(
-  band: AqiBand | null,
-  scale: AqiScale = "eu",
-  value: number | null = null,
-): string {
-  if (value == null || band == null) return "Unavailable";
-  if (scale === "us") {
-    if (value <= 50) return "Good";
-    if (value <= 100) return "Moderate";
-    if (value <= 150) return "Unhealthy for sensitive groups";
-    if (value <= 200) return "Unhealthy";
-    if (value <= 300) return "Very unhealthy";
-    return "Hazardous";
-  }
-  switch (band) {
-    case "extremely_poor":
-      return "Extremely poor";
-    case "very_poor":
-      return "Very poor";
-    case "poor":
-      return "Poor";
-    case "moderate":
-      return "Moderate";
-    case "fair":
-      return "Fair";
-    case "good":
-    default:
-      return "Good";
-  }
+/** EPA category name for a US AQI value. One scale, one label. */
+export function aqiLabel(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "Unavailable";
+  if (value <= 50) return "Good";
+  if (value <= 100) return "Moderate";
+  if (value <= 150) return "Unhealthy for sensitive groups";
+  if (value <= 200) return "Unhealthy";
+  if (value <= 300) return "Very unhealthy";
+  return "Hazardous";
 }
 
-/** Resolve the active band + numeric value for a chosen scale. */
-export function pickAqi(
-  air: VenueAirQuality,
-  scale: AqiScale,
-): { value: number | null; band: AqiBand | null } {
-  if (scale === "us") return { value: air.usAqi, band: air.usBand };
-  return { value: air.aqi, band: air.band };
+/**
+ * Ring fill for the breathing AQI ring, 0–1 across the 0–300 US AQI span.
+ * Values above 300 clamp to a full ring rather than overflowing the arc.
+ */
+export function aqiRingFraction(value: number | null): number {
+  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(value, 300) / 300;
 }
 
 const OPEN_METEO_AQI =
-  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi,us_aqi&forecast_days=3&timezone=auto&timeformat=unixtime";
+  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=us_aqi&forecast_days=3&timezone=auto&timeformat=unixtime";
 
 export async function fetchVenueAirQuality({
   lat,
@@ -345,7 +341,6 @@ export async function fetchVenueAirQuality({
   const json = (await res.json()) as {
     hourly?: {
       time?: number[];
-      european_aqi?: (number | null)[];
       us_aqi?: (number | null)[];
     };
     timezone?: string;
@@ -367,13 +362,12 @@ export async function fetchVenueAirQuality({
   }
   if (bestDelta > 90 * 60 * 1000) return null;
 
-  const aqi = finiteNumber(h.european_aqi?.[bestIdx]);
   const usAqi = finiteNumber(h.us_aqi?.[bestIdx]);
-  if (aqi == null && usAqi == null) return null;
+  // One scale: without a US AQI there is no number to show, so the card stays
+  // unavailable rather than silently falling back to a different scale.
+  if (usAqi == null) return null;
   return {
-    aqi,
     usAqi,
-    band: deriveAqiBand(aqi),
     usBand: deriveUsAqiBand(usAqi),
     forecastFor: new Date(openMeteoTimeMs(h.time[bestIdx])!).toISOString(),
     timezone: json.timezone ?? null,
@@ -399,21 +393,26 @@ export function getAirQualityCopy(band: AqiBand | null): string | null {
   }
 }
 
-export function aqiAccent(band: AqiBand | null): { text: string; dot: string } {
-  if (band == null) return { text: "text-mist", dot: "bg-mist/40" };
+/**
+ * Accent classes for the AQI readout. `stroke` is a literal Tailwind class so
+ * the ring SVG gets a real colour — building it with string replacement at
+ * runtime would produce a class Tailwind never generates.
+ */
+export function aqiAccent(band: AqiBand | null): { text: string; dot: string; stroke: string } {
+  if (band == null) return { text: "text-mist", dot: "bg-mist/40", stroke: "stroke-mist/40" };
   switch (band) {
     case "extremely_poor":
-      return { text: "text-rose-100", dot: "bg-rose-300" };
+      return { text: "text-rose-100", dot: "bg-rose-300", stroke: "stroke-rose-300" };
     case "very_poor":
-      return { text: "text-rose-200", dot: "bg-rose-400" };
+      return { text: "text-rose-200", dot: "bg-rose-400", stroke: "stroke-rose-400" };
     case "poor":
-      return { text: "text-amber-200", dot: "bg-amber-300" };
+      return { text: "text-amber-200", dot: "bg-amber-300", stroke: "stroke-amber-300" };
     case "moderate":
-      return { text: "text-amber-100", dot: "bg-amber-200" };
+      return { text: "text-amber-100", dot: "bg-amber-200", stroke: "stroke-amber-200" };
     case "fair":
-      return { text: "text-sky-100", dot: "bg-sky-300" };
+      return { text: "text-sky-100", dot: "bg-sky-300", stroke: "stroke-sky-300" };
     case "good":
     default:
-      return { text: "text-emerald-glow", dot: "bg-emerald-core" };
+      return { text: "text-emerald-glow", dot: "bg-emerald-core", stroke: "stroke-emerald-core" };
   }
 }
