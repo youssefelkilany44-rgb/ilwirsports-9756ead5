@@ -56,10 +56,20 @@ export function preferStaticWebp(url: string): string {
 const DPR_STEPS = [1, 2];
 
 /** Build a srcset string at 1x/2x for a given base width. */
-export function buildSrcSet(url: string, width: number, quality = 70) {
+export function buildSrcSet(
+  url: string,
+  width: number,
+  quality = 70,
+  opts?: { height?: number; resize?: "cover" | "contain" | "fill" },
+) {
   if (!isSupabaseStorageUrl(url)) return undefined;
   return DPR_STEPS.map(
-    (d) => `${transformSupabaseImage(url, { width: width * d, quality })} ${d}x`,
+    (d) => `${transformSupabaseImage(url, {
+      width: width * d,
+      height: opts?.height ? opts.height * d : undefined,
+      resize: opts?.resize,
+      quality,
+    })} ${d}x`,
   ).join(", ");
 }
 
@@ -70,6 +80,8 @@ export interface ImgPropsOptions {
   height?: number;
   /** Quality 1-100. Defaults to 70 for photos. */
   quality?: number;
+  /** Server resize mode. "contain" keeps the entire uploaded avatar visible. */
+  resize?: "cover" | "contain" | "fill";
   /** Optional sizes attribute. */
   sizes?: string;
   /** loading attr (default lazy). */
@@ -90,8 +102,9 @@ export function imgProps(
   const width = opts.width;
   const quality = opts.quality ?? 70;
   const effective = preferStaticWebp(url);
-  const base = width ? transformSupabaseImage(effective, { width, quality }) : effective;
-  const srcSet = width ? buildSrcSet(effective, width, quality) : undefined;
+  const transform = { width, height: opts.resize ? opts.height : undefined, resize: opts.resize, quality };
+  const base = width ? transformSupabaseImage(effective, transform) : effective;
+  const srcSet = width ? buildSrcSet(effective, width, quality, { height: transform.height, resize: transform.resize }) : undefined;
   return {
     src: base,
     srcSet,

@@ -75,6 +75,7 @@ function PlayerAvatarInner({
           width={renderW}
           height={renderW}
           quality={75}
+          resizeMode="contain"
           loading="lazy"
           className="h-full w-full aspect-square shrink-0 object-cover object-center"
         />

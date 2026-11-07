@@ -13,6 +13,8 @@ type Props = Omit<
   width?: number;
   height?: number;
   quality?: number;
+  /** Optional Supabase resizing mode; default remains unchanged for other images. */
+  resizeMode?: ImgPropsOptions["resize"];
   sizes?: string;
   loading?: "lazy" | "eager";
   fetchPriority?: ImgPropsOptions["fetchPriority"];
@@ -35,6 +37,7 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
     width,
     height,
     quality,
+    resizeMode,
     sizes,
     loading,
     fetchPriority,
@@ -54,6 +57,7 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
     width,
     height,
     quality,
+    resize: resizeMode,
     sizes,
     loading,
     fetchPriority,
@@ -98,6 +102,7 @@ export const SmartImage = memo(SmartImageInner, (prev, next) => {
     prev.width === next.width &&
     prev.height === next.height &&
     prev.quality === next.quality &&
+    prev.resizeMode === next.resizeMode &&
     prev.sizes === next.sizes &&
     prev.loading === next.loading &&
     prev.fetchPriority === next.fetchPriority &&

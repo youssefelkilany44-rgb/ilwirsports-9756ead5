@@ -519,7 +519,7 @@ function SessionsPage() {
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
-  const { data: grouped, isLoading: groupedLoading } = useQuery({
+  const { data: grouped, isLoading: groupedLoading, isError: groupedIsError, refetch: refetchGrouped } = useQuery({
     queryKey: ["my-sessions-grouped", viewerId],
     queryFn: async () => {
       const { isAuthError } = await import("@/lib/query-client");
@@ -983,6 +983,12 @@ function SessionsPage() {
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
+          {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyUnavailable && (
+            <div role="alert" className="mx-5 my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+              Session history is temporarily unavailable. Your current and hosted games are still visible.
+              <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={() => void refetchGrouped()}>Retry history</button>
+            </div>
+          )}
           {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyTruncated && (
             <HistoryTruncatedBanner days={(grouped as any).historyDays ?? 30} />
           )}
@@ -992,7 +998,13 @@ function SessionsPage() {
             mismatch: the new list rendered with the old tab's loading, empty and
             pagination state. The visible pill still reads the raw `subTab` above.
           */}
-          <SessionsList
+          {deferredIsMineTab && groupedIsError ? (
+            <section role="alert" data-testid="my-sessions-load-error" className="mx-5 my-5 rounded-2xl border border-amber-400/40 bg-card p-5 text-sm text-pearl">
+              <p className="font-semibold">Couldn’t load My Sessions.</p>
+              <p className="mt-2 text-mist">Your sessions haven’t been deleted. Check your connection and try again.</p>
+              <button type="button" className="mt-3 min-h-11 rounded-full border border-emerald-core/50 px-4 text-emerald-glow" onClick={() => void refetchGrouped()}>Try again</button>
+            </section>
+          ) : <SessionsList
             list={displayList}
             rawCount={
               deferredIsMineTab
@@ -1042,7 +1054,7 @@ function SessionsPage() {
                 : undefined
             }
             emptyTab={deferredIsMineTab ? deferredSubTab : undefined}
-          />
+          />}
         </motion.div>
       </AnimatePresence>
 

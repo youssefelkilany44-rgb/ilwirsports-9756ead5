@@ -192,7 +192,7 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
         <button
           type="button"
           onClick={() => setView("menu")}
-          className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-semibold text-mist transition-colors hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60 motion-safe:transition-transform motion-safe:active:scale-95"
+          className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-border/70 bg-card/70 px-3 py-1 text-[13px] font-semibold text-pearl/90 transition-colors hover:border-emerald-core/50 hover:bg-emerald-core/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60 motion-safe:transition-transform motion-safe:active:scale-95"
           aria-label="Back to Manage session menu"
         >
           <span aria-hidden="true" className="text-base leading-none">
@@ -1120,7 +1120,7 @@ function UnifiedEditorView({
             <select
               value={minSkill}
               onChange={(e) => setMinSkill(e.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-pearl"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
             >
               <option value="">Any level</option>
               <option value="beginner">Beginner</option>
@@ -1212,7 +1212,7 @@ function UnifiedEditorView({
         )}
 
         {/* STICKY ACTIONS -------------------------------------------------- */}
-        <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-emerald-core/25 bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] shadow-[0_-12px_25px_-18px_rgba(0,0,0,0.9)] backdrop-blur-md">
           {dirty && <p className="mb-2 text-center text-[11px] text-gold">Unsaved changes</p>}
           <Actions
             onBack={() => guard(onBack)}
@@ -1518,14 +1518,14 @@ function NoteView({
         </p>
       </Field>
       {embedded ? (
-        <div className="flex justify-end pt-1">
+        <div className="mt-2 flex w-full justify-stretch border-t border-border/50 pt-3 sm:justify-end">
           <PremiumButton
             variant="primary"
             size="md"
             loading={mut.isPending}
             disabled={disabled}
             onClick={() => mut.mutate()}
-            className="min-h-[44px]"
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <Save className="h-4 w-4" />
             Send update

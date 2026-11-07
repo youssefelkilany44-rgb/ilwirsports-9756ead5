@@ -137,21 +137,26 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     // Pro/Elite see unlimited history; free/plus are capped at the last
     // 30 days. We surface `historyTruncated` so the UI can show an upsell.
     const { hasPerk, FREE_LIMITS } = await import("@/lib/membership-perks");
-    const tierResult = await resolveActiveMembershipTier(supabase, userId);
-    if (!tierResult.ok) {
-      throw new Error(
-        `MEMBERSHIP_RESOLUTION_FAILED: session history refused until membership is verified (${tierResult.reason})`,
-      );
+    // History is tier-gated; ongoing/hosted sessions are NOT. A transient
+    // entitlement lookup failure must never hide a game the host is running.
+    // Fail closed for historical rows only, not for the user's live roster.
+    let historyAvailable = false;
+    let hasFullHistory = false;
+    try {
+      const tierResult = await resolveActiveMembershipTier(supabase, userId);
+      if (tierResult.ok) {
+        historyAvailable = true;
+        hasFullHistory = hasPerk(tierResult.tier, "history.full");
+      }
+    } catch {
+      // Deliberately no history fallback: cannot authorize extra old records.
     }
-    const tier = tierResult.tier;
-    const hasFullHistory = hasPerk(tier, "history.full");
-    const cutoffMs = now - FREE_LIMITS.historyDays * 24 * 60 * 60 * 1000;
-    const inWindow = (s: any) => new Date(s.start_at).getTime() >= cutoffMs;
-    const completedScoped = hasFullHistory ? completed : completed.filter(inWindow);
-    const archivedScoped = hasFullHistory ? archived : archived.filter(inWindow);
-    const historyTruncated =
-      !hasFullHistory &&
-      (completed.length !== completedScoped.length || archived.length !== archivedScoped.length);
+    const { scopeMySessionHistory } = await import("@/lib/sessions-mine-history");
+    const history = scopeMySessionHistory({
+      completed, archived, historyAvailable, hasFullHistory,
+      now, historyDays: FREE_LIMITS.historyDays,
+    });
+    const { completedScoped, archivedScoped, historyTruncated } = history;
 
     return {
       active: withBadge(active).sort(sortAsc),
@@ -162,6 +167,7 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       completed: withBadge(completedScoped).sort(sortDesc),
       archived: withBadge(archivedScoped).sort(sortDesc),
       historyTruncated,
-      historyDays: hasFullHistory ? null : FREE_LIMITS.historyDays,
+      historyUnavailable: !historyAvailable,
+      historyDays: historyAvailable && !hasFullHistory ? FREE_LIMITS.historyDays : null,
     };
   });

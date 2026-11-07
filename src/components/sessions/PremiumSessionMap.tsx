@@ -18,6 +18,7 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { selectVenueRainWindow } from "@/lib/session-rain-window";
+import { validWindDirection, windCardinal } from "@/lib/wind-direction";
 import { isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
 import { LuxuryQiblaCompass } from "@/components/sessions/LuxuryQiblaCompass";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
@@ -242,6 +243,8 @@ type CurrentWx = {
   humidity: number;
   code: number;
   wind: number;
+  /** Open-Meteo current wind direction in degrees *from* North; optional. */
+  windDirection: number | null;
   uv: number;
   sunrise: string | null;
   sunset: string | null;
@@ -793,7 +796,7 @@ export function PremiumSessionMap(props: Props) {
       try {
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-          `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,uv_index` +
+          `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,uv_index` +
           `&hourly=precipitation_probability,weather_code,wind_speed_10m,uv_index,apparent_temperature,relative_humidity_2m` +
           `&daily=sunrise,sunset&forecast_days=2&timezone=auto&timeformat=unixtime`;
         const r = await fetch(url, { signal: ctrl.signal });
@@ -822,6 +825,7 @@ export function PremiumSessionMap(props: Props) {
           humidity: Math.round(c.relative_humidity_2m),
           code: c.weather_code,
           wind: Math.round(c.wind_speed_10m),
+          windDirection: validWindDirection(c.wind_direction_10m),
           uv: c.uv_index,
           sunrise: weatherTimeIso(j.daily?.sunrise?.[0]),
           sunset: weatherTimeIso(j.daily?.sunset?.[0]),
@@ -1697,6 +1701,17 @@ export function PremiumSessionMap(props: Props) {
           <span>Feels {current.feels}°</span>
           <span>Humidity {current.humidity}%</span>
           <span>Wind {current.wind} km/h</span>
+          {current.windDirection !== null && (
+            <span
+              data-testid="wind-direction"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2 py-1 text-emerald-glow"
+              aria-label={`Wind from ${windCardinal(current.windDirection)} (${Math.round(current.windDirection)} degrees)`}
+              title="Wind direction shows where the wind comes from"
+            >
+              <span aria-hidden="true" className="inline-block motion-safe:transition-transform motion-safe:duration-500" style={{ transform: `rotate(${current.windDirection}deg)` }}>↑</span>
+              from {windCardinal(current.windDirection)}
+            </span>
+          )}
           <span className="w-full text-[11px] text-pearl/85 sm:w-auto" data-weather-observed-at={current.observedAt}>
             Observed at {new Date(current.observedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
           </span>
