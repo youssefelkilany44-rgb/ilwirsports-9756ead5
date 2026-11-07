@@ -128,6 +128,10 @@ export function VenueLiveMapCard({
   const userLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const mosqueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const LRef = useRef<typeof LeafletNS | null>(null);
+  // Coordinates are controlled separately from the lifetime of the basemap.
+  // A pin move must not cancel its tile callbacks or reset painted tiles.
+  const coordinatesRef = useRef({ lat, lng });
+  coordinatesRef.current = { lat, lng };
 
   const hasVenue = lat != null && lng != null;
   const [expanded, setExpanded] = useState(false);
@@ -235,6 +239,8 @@ export function VenueLiveMapCard({
         if (cancelled || !wrapRef.current) return;
         LRef.current = L;
 
+        const coordinates = coordinatesRef.current;
+        if (coordinates.lat == null || coordinates.lng == null) return;
         if (!mapRef.current) {
           mapRef.current = L.map(wrapRef.current, {
             zoomControl: false,
@@ -250,7 +256,7 @@ export function VenueLiveMapCard({
             worldCopyJump: true,
             zoomSnap: 0.25,
             wheelPxPerZoomLevel: 80,
-          }).setView([lat!, lng!], 15);
+          }).setView([coordinates.lat, coordinates.lng], 15);
 
           // Two-finger pan on mobile keeps single-finger gestures available
           // for vertical page scroll, but we still allow drag for desktop.
@@ -298,8 +304,14 @@ export function VenueLiveMapCard({
       cancelled = true;
       cleanup?.();
       if (tileTimeout) clearTimeout(tileTimeout);
+      mapRef.current?.remove();
+      mapRef.current = null;
+      LRef.current = null;
+      venueLayerRef.current = null;
+      userLayerRef.current = null;
+      mosqueLayerRef.current = null;
     };
-  }, [hasVenue, lat, lng, mapRetryKey]);
+  }, [hasVenue, mapRetryKey]);
 
   // Smooth fly when venue changes
   useEffect(() => {
@@ -445,14 +457,6 @@ export function VenueLiveMapCard({
     L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(mosqueLayerRef.current);
   }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng, mapStatus]);
 
-  // Final teardown
-  useEffect(() => {
-    return () => {
-      mapRef.current?.remove();
-      mapRef.current = null;
-    };
-  }, []);
-
   // Interpretive context copy removed: `popularity` is a threshold on
   // sessionsThisMonth, not a mood/quality signal. Show the raw count instead.
   const contextLine: string | null = null;
@@ -545,9 +549,6 @@ export function VenueLiveMapCard({
                   <button
                     type="button"
                     onClick={() => {
-                      mapRef.current?.remove();
-                      mapRef.current = null;
-                      LRef.current = null;
                       setMapRetryKey((key) => key + 1);
                     }}
                     className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs font-bold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"

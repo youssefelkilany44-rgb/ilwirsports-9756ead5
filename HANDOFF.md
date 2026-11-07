@@ -1,3 +1,11 @@
+## 2026-11-07 — Venue map lifecycle repair
+
+DID: Confirmed finding 99fc7c35-ec38-573b-81f5-9d070a4309dc with two failing runtime tests. Basemap tile callbacks now survive coordinate changes. Retry owns teardown/recreation and ignores stale replies. Changed: VenueLiveMapCard.tsx, venue-map-lifecycle.test.tsx, AGENTS.md, HANDOFF.md. No auth/payments/migrations/data edits.
+
+EVIDENCE: 4/4 new tests; 38/38 combined focused tests across 6 files; session-core script 39 assertions; patch hygiene passed; preview build OK.
+
+NOT DONE: signed-in create/edit browser journey, live tile/GPS validation, full compiler/lint. No push/publish. NEXT: coordinator independent review and browser validation. SKILLS TABLE: none invoked. Self-score: 8/10.
+
 ## 2026-11-05 — low-usage checkpoint; resume without duplication
 
 DID: Spec 029 Phase A was independently reviewed and completed; local `w-029-reliability-phase-a-1105` is at `a90b85bac`, Phase B, 28 tasks with T001–T002 complete. Spec 028 integration is at local `2f6493083` over last-fetched `origin/main` `961cde4b3`; the restored preview-auth guard passed 15/15. Neither commit was pushed in this continuation. Read `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-05.md` for precise worker WIP and commands.
@@ -7220,3 +7228,8 @@ NEXT: Check git status, run the push/review gates, inspect source and tests rath
 SKILLS TABLE: spec-specify/spec-clarify/spec-plan/spec-tasks/spec-analyze/spec-implement/spec-converge loaded from local .claude/skills/SKILL.md in this conversation and used for the Phase A documents. Self-score 7.5/10 local implementation; not live readiness.
 ## Spec 033 Phase B verification 2026-11-07
 Full tsc 8GB passed second run after fixing missing PickSpotSheet callback in src/test/028-join-repair-labels.test.tsx. Its regression 30/30. New src/test/033-phase-a-map-contract.test.ts 4/4. Final eight-suite focused 112/112, disposable PGlite contract 39/39, diff review zero findings across 25 files. No local production build or real join/payment writes; see specs/033-session-join-recovery-and-sharing/QA.md. Active branch fix/033-session-new-player-join-share, preserve untracked qa-tools/032-live-session-smoke.mjs and qa-tools/map-repair-tests-1106.json. Phase C/D live publication and auth QA remain unverified.
+
+## 2026-11-07 — Hosted build OOM (nitro "rendering chunks"), third occurrence
+- Cause: V8 heap limit (8 GB) reached while Rollup renders the nitro (cloudflare-module) server bundle; client + nitro run in one process. Not a code error; no new deps since 2026-10-21, the app graph (~6.2k modules) grew past the limit.
+- Note: cloudflare-module preset already sets `minify: false`, so the earlier `nitro.minify` tweak was a no-op.
+- Fix: `build` / `build:dev` scripts now use `--max-old-space-size=12288`. Not built locally (owner rule); next Lovable publish is the proof.
