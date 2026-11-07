@@ -254,6 +254,13 @@ export function LineupPitch({
                 style={slotStyle(slot.x, slot.y)}
               >
                 <span className="relative inline-flex">
+                  {onHostTap && (
+                    <button type="button" onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}
+                      aria-label={t("sessions.lineup.host.moveLabel", { name: spot.displayName })}
+                      className="absolute -right-3 -top-5 z-20 grid min-h-11 min-w-11 place-items-center rounded-full border border-black/50 bg-emerald-400 px-2 text-[10px] font-black uppercase tracking-wide text-black shadow-[0_6px_18px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
+                      {t("sessions.lineup.host.move")}
+                    </button>
+                  )}
                   {mineHere && interactiveMine ? (
                     <button
                       type="button"
@@ -284,16 +291,8 @@ export function LineupPitch({
                 <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
                   {shortLabel}
                 </span>
-                {onHostTap && (
-                  <button
-                    type="button"
-                    aria-label={t("sessions.lineup.host.moveLabel", { name: spot.displayName })}
-                    onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}
-                    className="min-h-11 min-w-11 rounded-full px-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-                  >
-                    {t("sessions.lineup.host.move")}
-                  </button>
-                )}
+                {/* Move is inside the pitch-facing photo wrapper above, not below the
+                    GK token where the field's overflow would clip it. */}
               </div>
             );
           }

@@ -348,6 +348,25 @@ export function SessionLineupBlock({
             : undefined
         }
       />
+      {member?.canEdit && member.spots.some((spot) => spot.teamIndex === active) && (
+        <details className="rounded-2xl border border-emerald-core/30 bg-card/80 p-3">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-bold text-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow">
+            Manage player positions
+            <span className="text-xs font-medium text-mist">Tap Move to choose a new slot</span>
+          </summary>
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+            {member.spots.filter((spot) => spot.teamIndex === active).map((spot) => (
+              <button type="button" key={spot.userId + ":" + spot.slot}
+                onClick={() => setHostPlayer({ userId: spot.userId, displayName: spot.displayName, teamIndex: spot.teamIndex, slot: spot.slot })}
+                aria-label={"Move " + spot.displayName}
+                className="flex min-h-11 min-w-[148px] shrink-0 items-center justify-between gap-2 rounded-xl border border-white/20 bg-onyx px-3 text-left text-xs font-bold text-pearl hover:border-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow">
+                <span className="min-w-0 truncate">{spot.displayName}</span>
+                <span className="shrink-0 text-emerald-glow">MOVE</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {member?.canEdit && (
         <HostMoveSheet
           open={hostPlayer !== null}

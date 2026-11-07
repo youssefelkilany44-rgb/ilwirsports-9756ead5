@@ -261,7 +261,7 @@ function SessionsPage() {
   const handleSelectMode = (mode: "nearby" | "trending" | "mine") => {
     if (mode === "mine") {
       void navigate({
-        search: (prev: any) => ({ ...prev, tab: "mine", sub: prev.sub ?? "active" }),
+        search: (prev: any) => ({ ...prev, tab: "mine", sub: prev.tab === "mine" && ["active", "hosting", "history"].includes(prev.sub) ? prev.sub : "active" }),
         replace: true,
         resetScroll: false,
       });
@@ -696,7 +696,7 @@ function SessionsPage() {
     if (!isMineTab || !grouped) return null;
     return {
       active: new Set(
-        [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.invited ?? [])]
+        [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.hosting ?? []), ...(grouped.invited ?? [])]
           .filter((s: any) => s?.id)
           .map((s: any) => s.id),
       ).size,

@@ -19,7 +19,7 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
 
     const [
-      { data: hostingRows },
+      { data: hostingRows, error: hostingError },
       { data: partRows },
       { data: invitedRows },
       { data: pendingRows },
@@ -45,6 +45,8 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
         .eq("status", "pending"),
     ]);
 
+    // Do not convert a failed owner-scoped host query into a false empty-state.
+    if (hostingError) throw new Error("Could not load hosted sessions. Please retry.");
     const now = Date.now();
     const FOUR_H = 4 * 60 * 60 * 1000;
 

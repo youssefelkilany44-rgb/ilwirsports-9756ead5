@@ -170,7 +170,9 @@ export function deriveMineList<T = any>(
   }
 
   // "active" (and the default): joined active + upcoming + invited.
-  return dedupe("active", "upcoming", "invited");
+  // The host must see their ongoing/upcoming session even when they have no participant row.
+  // hosting is already owner-scoped by the authenticated server function.
+  return dedupe("active", "upcoming", "hosting", "invited");
 }
 
 /** Map pins for the rows that actually carry coordinates. */
