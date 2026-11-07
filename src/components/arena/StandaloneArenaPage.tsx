@@ -14,7 +14,7 @@
  * /staff/arena route enforces staff permission at the route boundary.
  */
 import { Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -27,6 +27,10 @@ import {
   Play,
   Pause,
   SlidersHorizontal,
+  Share2,
+  ClipboardCopy,
+  CheckCircle2,
+  Pencil,
   Megaphone,
   MicOff,
   Bell,
@@ -37,7 +41,6 @@ import {
   ensureAC,
   fireBuzzer,
   ArenaDigits,
-  ArenaTeamName,
   ArenaScoreNumber,
   ArenaMotionStyles,
   ArenaMeshBackdrop,
@@ -57,9 +60,14 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { warmPublicArenaOffline } from "@/lib/arena-offline";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { arenaDeadline, arenaSecondsRemaining, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
+import QRCode from "qrcode";
+import { captureArenaGame, upsertArenaGame, restoreArenaGame, arenaStandings, isArenaGameRecord, type ArenaGameRecord } from "@/lib/arena-series";
 
 /* ─────────────────────────────── storage ─────────────────────────────── */
 const LS_KEY = "ilwir.staff-arena.v1";
+const LS_ARCHIVE_KEY = "ilwir.arena.finished-series.v1";
+const ARENA_PLAY_URL = "https://ilwirsports.app/play";
+type ArenaArchive = { finishedAt: number; games: ArenaGameRecord[] };
 
 
 type StaffArenaState = {
@@ -74,6 +82,9 @@ type StaffArenaState = {
   leftReds: number;
   rightReds: number;
   history: ArenaLocalEvent[]; // Local scoreboard only, never an official record
+  gameRecords: ArenaGameRecord[]; // Completed and suspended games; persists offline
+  gameCompleted: boolean;
+  seriesFinalized: boolean;
   duration: number; // seconds
   game: number;
   buzzer: BuzzerKind;
@@ -93,6 +104,9 @@ const DEFAULT_STATE: StaffArenaState = {
   leftReds: 0,
   rightReds: 0,
   history: [],
+  gameRecords: [],
+  gameCompleted: false,
+  seriesFinalized: false,
   duration: 7 * 60,
   game: 1,
   buzzer: "siren",
@@ -106,10 +120,26 @@ function loadState(): StaffArenaState {
     const raw = window.localStorage.getItem(LS_KEY);
     if (!raw) return DEFAULT_STATE;
     const saved = JSON.parse(raw) as Partial<StaffArenaState>;
-    return { ...DEFAULT_STATE, ...saved, history: Array.isArray(saved.history) ? saved.history.slice(-100) : [] };
+    return { ...DEFAULT_STATE, ...saved,
+      history: Array.isArray(saved.history) ? saved.history.slice(-100) : [],
+      gameRecords: Array.isArray(saved.gameRecords) ? saved.gameRecords.filter(isArenaGameRecord) : [],
+      gameCompleted: saved.gameCompleted === true,
+      seriesFinalized: saved.seriesFinalized === true,
+    };
   } catch {
     return DEFAULT_STATE;
   }
+}
+function loadArchive(): ArenaArchive[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const data = JSON.parse(window.localStorage.getItem(LS_ARCHIVE_KEY) ?? "[]");
+    return Array.isArray(data) ? data.filter((series: any) => Number.isFinite(series?.finishedAt) && Array.isArray(series?.games)).slice(0, 20) : [];
+  } catch { return []; }
+}
+function saveArchive(archives: ArenaArchive[]) {
+  if (typeof window === "undefined") return;
+  try { window.localStorage.setItem(LS_ARCHIVE_KEY, JSON.stringify(archives.slice(0, 20))); } catch { /* storage full: do not crash the score board */ }
 }
 function saveState(s: StaffArenaState) {
   if (typeof window === "undefined") return;
@@ -139,6 +169,17 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export function StandaloneArenaPage() {
   const [s, setS] = useState<StaffArenaState>(() => loadState());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [qrData, setQrData] = useState<string | null>(null);
+  const [archives, setArchives] = useState<ArenaArchive[]>(loadArchive);
+  const [showArchives, setShowArchives] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void QRCode.toDataURL(ARENA_PLAY_URL, { margin: 1, width: 180, errorCorrectionLevel: "M" })
+      .then((value) => { if (!cancelled) setQrData(value); })
+      .catch(() => { if (!cancelled) setQrData(null); });
+    return () => { cancelled = true; };
+  }, []);
   const { reduced: reducedMotion } = useMotionPreference();
   const [offlineStatus, setOfflineStatus] = useState<"ready" | "unsupported" | "failed" | "warming">("warming");
   useEffect(() => {
@@ -149,11 +190,15 @@ export function StandaloneArenaPage() {
   }, [s]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
+  const savedGames = useMemo(() => upsertArenaGame(s.gameRecords, captureArenaGame(s)), [s]);
+  const standings = useMemo(() => arenaStandings(savedGames), [savedGames]);
 
   // Timer engine — local only.
   const [running, setRunning] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [remaining, setRemaining] = useState(s.duration);
+  // Each stored game has its own clock duration; switching resets only that game clock.
+  useEffect(() => { if (!running) { setRemaining(s.duration); setHasStarted(false); } }, [s.game]);
   const endAtRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -218,12 +263,13 @@ export function StandaloneArenaPage() {
   ]);
 
   const start = useCallback(() => {
+    if (s.seriesFinalized) return;
     ensureAC();
     if (remaining <= 0) setRemaining(s.duration);
     endAtRef.current = arenaDeadline(Date.now(), remaining, s.duration);
     setHasStarted(true);
     setRunning(true);
-  }, [remaining, s.duration]);
+  }, [remaining, s.duration, s.seriesFinalized]);
   const pause = useCallback(() => {
     if (!endAtRef.current) return;
     setRemaining(arenaSecondsRemaining(endAtRef.current, Date.now()));
@@ -238,6 +284,7 @@ export function StandaloneArenaPage() {
   }, [s.duration]);
 
   const bumpScore = (side: "left" | "right", delta: number) => {
+    if (s.seriesFinalized) return;
     ensureAC();
     setS((cur) => {
       const key = side === "left" ? "leftScore" : "rightScore";
@@ -254,25 +301,58 @@ export function StandaloneArenaPage() {
   };
 
   const recordLocalEvent = (side: "left" | "right", kind: "foul" | "red card", delta: -1 | 1) => {
-    setS((cur) => adjustLocalPenalty(cur, side, kind, delta));
+    setS((cur) => cur.seriesFinalized ? cur : adjustLocalPenalty(cur, side, kind, delta));
   };
-  const undoLocalEvent = () => setS(undoLastArenaEvent);
+  const undoLocalEvent = () => setS((cur) => cur.seriesFinalized ? cur : undoLastArenaEvent(cur));
 
   const setDuration = (sec: number) => {
     if (running) return; // The live countdown is authoritative until paused.
+    if (s.seriesFinalized) return;
     const duration = clamp(sec, 30, 3600);
     patch({ duration });
     setRemaining(duration);
     setHasStarted(false);
   };
   const bumpDuration = (delta: number) => setDuration(s.duration + delta);
-  const nextGame = () => {
+  const goToGame = (target: number, completeCurrent = false) => {
+    if (running || s.seriesFinalized || target < 1 || target === s.game) return;
     reset();
-    patch({ game: s.game + 1, leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0, leftReds: 0, rightReds: 0, history: [] });
+    setS((cur) => {
+      const records = upsertArenaGame(cur.gameRecords, captureArenaGame(cur, completeCurrent || cur.gameCompleted));
+      const match = records.find((row) => row.game === target);
+      if (match) return { ...cur, ...restoreArenaGame(match), gameRecords: records };
+      return {
+        ...cur, game: target, gameCompleted: false, gameRecords: records,
+        leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0,
+        leftReds: 0, rightReds: 0, history: [],
+      };
+    });
+  };
+  const nextGame = () => {
+    if (running || s.seriesFinalized) return;
+    goToGame(s.game + 1, true);
     announcer.speak(`Game ${s.game + 1}. Let's play.`, {
       priority: "high",
       dedupeKey: `g-${s.game + 1}`,
     });
+  };
+
+  const finalizeSeries = () => {
+    if (running || s.seriesFinalized) return;
+    if (!window.confirm("Finalize this local game series and save its results in this browser?")) return;
+    const completed = upsertArenaGame(s.gameRecords, captureArenaGame(s, true));
+    const archive: ArenaArchive = { finishedAt: Date.now(), games: completed };
+    const updated = [archive, ...archives].slice(0, 20);
+    saveArchive(updated);
+    setArchives(updated);
+    patch({ seriesFinalized: true, gameCompleted: true, gameRecords: completed });
+  };
+  const startNewSeries = () => {
+    if (!window.confirm("Start a new scoreboard? Finalized results remain in this browser's history.")) return;
+    reset();
+    setS(DEFAULT_STATE);
+    setRemaining(DEFAULT_STATE.duration);
+    setHasStarted(false);
   };
 
   // Fullscreen
@@ -346,18 +426,18 @@ export function StandaloneArenaPage() {
     >
       {/* Ambient breathing team-color accent bar (reduced-motion safe). */}
       <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
-      {/* Name row — editable input on top, degraded display below matches
-          the session Arena for pixel-parity between the two arenas. */}
+      {/* A single named team is editable, without duplicate labels. */}
+      <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80"><Pencil className="h-3 w-3" aria-hidden /> Tap name to rename</div>
       <input
         aria-label={`${side} team name`}
         value={name}
+        disabled={s.seriesFinalized}
         onChange={(e) =>
           patch(side === "left" ? { leftName: e.target.value } : { rightName: e.target.value })
         }
-        className="w-full bg-transparent text-center text-[clamp(14px,2.2vw,22px)] font-bold uppercase tracking-[0.24em] text-white/90 outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md"
+        className="w-full rounded-lg border-b border-white/25 bg-white/5 px-1 py-2 text-center text-[clamp(14px,2.2vw,22px)] font-black uppercase tracking-[0.07em] text-white outline-none focus-visible:border-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-65"
         maxLength={16}
       />
-      <ArenaTeamName name={name} color={color} />
       <div className="relative w-full">
         <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={reducedMotion} />
         <ArenaScoreNumber value={score} color="#ffbf36" />
@@ -427,6 +507,7 @@ export function StandaloneArenaPage() {
       <header className="sticky top-0 z-30 flex shrink-0 items-center gap-2 border-b border-white/15 bg-[#0a141e] px-3 py-2 sm:px-5">
         <Link
           to="/"
+          onClick={() => { if (s.seriesFinalized) window.localStorage.removeItem(LS_KEY); }}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
           aria-label="Close arena"
         >
@@ -571,6 +652,41 @@ export function StandaloneArenaPage() {
         </div>
       </header>
 
+      {/* Game switcher persists local results before changing games. */}
+      <nav aria-label="Arena games" className="relative z-20 flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#071119] px-3 py-2 sm:px-6">
+        <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">Games</span>
+        {savedGames.map((record) => (
+          <button key={record.game} type="button" onClick={() => goToGame(record.game)}
+            disabled={running || s.seriesFinalized}
+            aria-current={record.game === s.game ? "step" : undefined}
+            className={record.game === s.game
+              ? "min-h-11 shrink-0 rounded-xl border border-emerald-400/70 bg-emerald-400 px-3 text-xs font-black text-black"
+              : "min-h-11 shrink-0 rounded-xl border border-white/25 bg-[#182a35] px-3 text-xs font-bold text-white disabled:opacity-55"}>
+            Game {record.game}{record.completed ? " ✓" : ""}
+          </button>
+        ))}
+        <button type="button" onClick={() => setShareOpen((v) => !v)} aria-expanded={shareOpen}
+          className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-bold text-white">
+          <Share2 className="h-4 w-4" aria-hidden /> Share QR
+        </button>
+        <button type="button" onClick={finalizeSeries} disabled={running || s.seriesFinalized}
+          title={running ? "Pause the clock before finalizing" : "Finish this local game series"}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-300/10 px-3 text-xs font-black text-amber-100 disabled:opacity-40">
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> Finalize
+        </button>
+      </nav>
+      {shareOpen && (
+        <section aria-label="Share ILWIR Sports play" className="relative z-20 mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-3 border-b border-emerald-400/20 bg-[#0b1722] px-4 py-4">
+          {qrData ? <img alt="QR code to open ilwirsports.app/play" src={qrData} width={128} height={128} className="h-32 w-32 rounded-xl border-4 border-white bg-white p-1" /> : <span className="text-sm text-white/80">QR unavailable — use the link below.</span>}
+          <div className="max-w-[210px] space-y-2">
+            <p className="text-sm font-black text-white">Scan to play on ILWIR SPORTS</p>
+            <a href={ARENA_PLAY_URL} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-emerald-200 underline">{ARENA_PLAY_URL}</a>
+            <button type="button" onClick={() => { void navigator.clipboard?.writeText(ARENA_PLAY_URL); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 px-3 text-xs font-bold text-white">
+              <ClipboardCopy className="h-4 w-4" aria-hidden /> Copy link
+            </button>
+          </div>
+        </section>
+      )}
       {/* Main grid: clock centered, score columns flanking */}
       <main
         className="relative z-10 grid flex-none grid-cols-2 content-start items-start gap-3 px-3 pb-3 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] landscape:gap-3 xl:px-10 xl:pb-8"
@@ -599,8 +715,11 @@ export function StandaloneArenaPage() {
           {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
               nothing rotates during live play). Seeded by game number. */}
           {!running && (
-            <ArenaPillarQuote gameNumber={s.game} status="idle" reducedMotion={reducedMotion} />
+            <div className="w-full [&_p]:text-base [&_p]:font-extrabold sm:[&_p]:text-xl">
+              <ArenaPillarQuote gameNumber={s.game} status="idle" reducedMotion={reducedMotion} />
+            </div>
           )}
+          <p className="text-center text-sm font-black uppercase tracking-[0.14em] text-emerald-300 sm:text-lg">Play with purpose</p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-white">
             {running ? (
               <button
@@ -615,6 +734,7 @@ export function StandaloneArenaPage() {
               <button
                 type="button"
                 onClick={start}
+                disabled={s.seriesFinalized}
                 className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-400 px-6 py-3 text-sm font-black uppercase tracking-[0.18em] text-black hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
                 aria-label={hasStarted ? "Resume clock" : "Start clock"}
               >
@@ -632,6 +752,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={nextGame}
+              disabled={running || s.seriesFinalized}
               className="min-h-11 rounded-full bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white/85 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               Next game
@@ -642,6 +763,48 @@ export function StandaloneArenaPage() {
 
         {teamCol(s.rightColor, s.rightName, s.rightScore, "right")}
       </main>
+
+      {/* Local-only score archive; two team slots can host different named teams per game. */}
+      <section aria-label="Arena game history and standings" className="relative z-10 mx-auto w-full max-w-6xl border-t border-white/10 bg-[#07121a] px-3 py-3 sm:px-6">
+        <details className="rounded-2xl border border-white/15 bg-white/[0.04] p-3" open={s.seriesFinalized ? true : undefined}>
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-black text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
+            <span>Game history &amp; standings</span>
+            <span className="text-xs font-bold text-emerald-200">{savedGames.length} game(s) · offline</span>
+          </summary>
+          <div className="mt-3 space-y-4">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {savedGames.map((record) => (
+                <div key={record.game} className="rounded-xl border border-white/15 bg-[#122330] p-3 text-sm text-white">
+                  <div className="flex justify-between gap-2 text-xs font-bold uppercase tracking-wide text-white/65"><span>Game {record.game}</span><span>{record.completed ? "Completed" : "In progress"}</span></div>
+                  <div className="mt-2 flex items-center justify-between gap-2 font-bold"><span className="min-w-0 truncate">{record.leftName}</span><span className="shrink-0 text-lg tabular-nums text-amber-300">{record.leftScore} — {record.rightScore}</span><span className="min-w-0 truncate text-right">{record.rightName}</span></div>
+                  <div className="mt-1 text-xs text-white/65">Fouls {record.leftFouls}–{record.rightFouls} · Red cards {record.leftReds}–{record.rightReds}</div>
+                </div>
+              ))}
+            </div>
+            {standings.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[310px] text-left text-xs text-white" aria-label="Arena final standings">
+                  <thead className="border-b border-white/20 text-[10px] uppercase tracking-wide text-emerald-200"><tr><th className="py-2">Team</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>
+                  <tbody>{standings.map((row) => <tr key={row.name} className="border-b border-white/10"><th className="py-2 pr-2 font-bold">{row.name}</th><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.gd}</td><td className="font-black text-emerald-300">{row.points}</td></tr>)}</tbody>
+                </table>
+                <p className="mt-2 text-xs text-white/60">Completed games only · win 3 points, draw 1 point. Teams are grouped by the name you enter.</p>
+              </div>
+            ) : <p className="text-sm text-white/70">Use Next game or Finalize to record a completed result.</p>}
+            {archives.length > 0 && <div>
+              <button type="button" onClick={() => setShowArchives((v) => !v)} aria-expanded={showArchives} className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-bold text-emerald-200">Past finalized series ({archives.length})</button>
+              {showArchives && <ul className="mt-2 space-y-2">{archives.map((archive) => (
+                <li key={archive.finishedAt} className="rounded-lg border border-white/10 p-2 text-xs text-white/80">{new Date(archive.finishedAt).toLocaleString()} · {archive.games.length} game(s) · {arenaStandings(archive.games).map((v) => v.name).join(", ")}</li>
+              ))}</ul>}
+            </div>}
+          </div>
+        </details>
+        {s.seriesFinalized && (
+          <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-4 text-white">
+            <div><p className="text-lg font-black">Series finalized</p><p className="text-xs text-white/75">Saved offline in this browser. Close returns to a neutral scoreboard next time.</p></div>
+            <button type="button" onClick={startNewSeries} className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-black text-black">Start new series</button>
+          </div>
+        )}
+      </section>
 
       {/* Consolidated timer control cluster */}
       <footer className="relative z-10 shrink-0 border-t border-emerald-400/25 bg-[#0b1722] px-2 py-3 shadow-[0_-14px_40px_rgba(0,0,0,0.6)] sm:px-6 sm:py-4">
@@ -656,7 +819,7 @@ export function StandaloneArenaPage() {
               onClick={() => setSettingsOpen((value) => !value)}
               aria-expanded={settingsOpen}
               aria-controls="arena-game-settings"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 lg:hidden"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden />
               {settingsOpen ? "Hide settings" : "Settings"}
@@ -763,17 +926,17 @@ export function StandaloneArenaPage() {
             <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
               Buzzer
             </label>
-            <select
-              value={s.buzzer}
-              onChange={(e) => patch({ buzzer: e.target.value as BuzzerKind })}
-              className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              aria-label="Buzzer sound"
-            >
-              <option value="siren">Siren</option>
-              <option value="horn">Horn</option>
-              <option value="whistle">Whistle</option>
-              <option value="chime">Chime</option>
-            </select>
+            <div role="group" aria-label="Buzzer sound" className="flex flex-wrap justify-center gap-1.5">
+              {(["siren", "horn", "whistle", "chime"] as BuzzerKind[]).map((kind) => (
+                <button key={kind} type="button" aria-pressed={s.buzzer === kind}
+                  onClick={() => patch({ buzzer: kind })}
+                  className={s.buzzer === kind
+                    ? "min-h-11 rounded-full border border-emerald-400 bg-emerald-400 px-3 text-xs font-black capitalize text-black"
+                    : "min-h-11 rounded-full border border-white/30 bg-[#253545] px-3 text-xs font-bold capitalize text-white hover:border-white/60"}>
+                  {kind}
+                </button>
+              ))}
+            </div>
             <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
               Volume
             </label>
