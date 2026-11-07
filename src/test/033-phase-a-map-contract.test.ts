@@ -54,6 +54,17 @@ describe("033 Phase B — map readability and attribution", () => {
     expect(map).toContain('Find mosques · Google Maps');
   });
 
+  it("uses genuine single-nearest OSM cache records when providers fail, with age and Google directions", () => {
+    const card = readFileSync("src/components/sessions/PlayerPrayerCard.tsx", "utf8");
+    expect(mosques).toContain("payload: NearestMosqueHit");
+    expect(mosques).toContain("previous?.found === true");
+    expect(mosques).toContain("stale_since: lastGood.fetched_at");
+    expect(mosques).toContain('cache_source: "db"');
+    expect(card).toContain('data-testid="nearest-mosque-google-directions"');
+    expect(card).toContain('data-testid="nearest-mosque-saved-result"');
+    expect(card).toContain("buildVenueDirectionsUrl({");
+  });
+
   it("a refresh invalidates real cache queries instead of only redrawing unchanged data", () => {
     const surface = readFileSync("src/components/sessions/VenuePrayerSurface.tsx", "utf8");
     expect(surface).toContain('qc.invalidateQueries({ queryKey: ["venue-weather"] })');

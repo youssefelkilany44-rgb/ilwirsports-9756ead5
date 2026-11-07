@@ -1160,6 +1160,14 @@ function BasicsStep({
   sportMeta: ReturnType<typeof getSportMeta>;
 }) {
   const titleSuggestions = sportMeta?.titleSeeds ?? [];
+  // Cloudflare SSR runs in UTC, but datetime-local uses the visitor's wall
+  // clock. An SSR-calculated min was 8 hours behind in Malaysia. Keep SSR and
+  // initial hydration identical, then set the real device-local minimum.
+  const [clientLocalMin, setClientLocalMin] = useState("");
+  useEffect(() => {
+    setClientLocalMin(toLocalInput(new Date()));
+  }, []);
+  const refreshLocalMin = () => setClientLocalMin(toLocalInput(new Date()));
   return (
     <div className="space-y-5">
       <Field label="Session title" hint="AI suggests names from your sport & venue">
@@ -1312,7 +1320,8 @@ function BasicsStep({
             type="datetime-local"
             required
             value={form.start_at}
-            min={toLocalInput(new Date())}
+            min={clientLocalMin}
+            onFocus={refreshLocalMin}
             onChange={(e) => update({ start_at: e.target.value })}
             className="premium-input block min-h-12 w-full min-w-0 text-base"
           />
@@ -1323,7 +1332,8 @@ function BasicsStep({
             type="datetime-local"
             required
             value={form.end_at}
-            min={form.start_at || toLocalInput(new Date())}
+            min={form.start_at && form.start_at > clientLocalMin ? form.start_at : clientLocalMin}
+            onFocus={refreshLocalMin}
             onChange={(e) => update({ end_at: e.target.value })}
             className="premium-input block min-h-12 w-full min-w-0 text-base"
           />

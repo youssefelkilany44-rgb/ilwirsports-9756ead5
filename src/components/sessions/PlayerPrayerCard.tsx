@@ -23,6 +23,7 @@ import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 import { isValidCoord } from "@/lib/qibla";
+import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import { describePrayerProvenance } from "@/lib/prayer-provenance";
 
 const PRAYER_STORAGE_PREFIX = "ilwir:prayer_last_good:";
@@ -484,6 +485,7 @@ export function PlayerPrayerCard({
                 ) : null}
               </div>
             ) : mosque && mosque.found ? (
+              <>
               <a
                 href={mosque.osm_url}
                 target="_blank"
@@ -499,6 +501,32 @@ export function PlayerPrayerCard({
                   <div className="text-[11px] text-indigo-100/70 break-words">{mosque.address}</div>
                 ) : null}
               </a>
+              {buildVenueDirectionsUrl({
+                latitude: mosque.lat,
+                longitude: mosque.lng,
+                travelMode: "walking",
+              }) && (
+                <a
+                  href={buildVenueDirectionsUrl({
+                    latitude: mosque.lat,
+                    longitude: mosque.lng,
+                    travelMode: "walking",
+                  }) as string}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="nearest-mosque-google-directions"
+                  className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border border-indigo-200/30 px-3 text-[11px] font-semibold text-indigo-100 hover:bg-indigo-200/10"
+                >
+                  Walking directions in Google Maps
+                </a>
+              )}
+              {mosque.stale_since && (
+                <p className="mt-1 text-[10px] text-amber-200" data-testid="nearest-mosque-saved-result">
+                  Saved OSM result from {new Date(mosque.stale_since).toLocaleDateString()}.
+                  Please verify before travel.
+                </p>
+              )}
+              </>
             ) : (
               <p className="mt-1 text-mist">No nearby mosque found yet.</p>
             )}

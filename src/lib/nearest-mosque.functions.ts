@@ -26,6 +26,8 @@ export type NearestMosqueHit = {
   cache_source?: "memory" | "db" | "overpass";
   /** Overpass round-trip time in ms (null when served from cache). */
   overpass_latency_ms?: number | null;
+  /** An expired verified OSM result reused during an outage; NOT live. */
+  stale_since?: string;
 };
 export type NearestMosqueMiss = {
   found: false;
@@ -264,9 +266,9 @@ async function runLookup(
   let admin:
     | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
     | null = null;
-  // Last verified list for this key (even if expired) — served, clearly
-  // labelled, only when the live directory is down.
-  let lastGood: { payload: NearbyMosquesResult; fetched_at: string } | null = null;
+  // Single-nearest cache rows contain { found, name, lat, lng }, not a
+  // NearbyMosquesResult.mosques array. Keep verified hits through outages.
+  let lastGood: { payload: NearestMosqueHit; fetched_at: string } | null = null;
   try {
     const mod = await import("@/integrations/supabase/client.server");
     admin = mod.supabaseAdmin;
@@ -275,14 +277,16 @@ async function runLookup(
       .select("payload, fetched_at, ttl_ms")
       .eq("cache_key", key)
       .maybeSingle();
+    const previous = row?.payload as NearestMosqueResult | undefined;
     if (
-      row &&
-      Array.isArray((row.payload as NearbyMosquesResult | null)?.mosques) &&
-      (row.payload as NearbyMosquesResult).mosques.length > 0 &&
-      !(row.payload as NearbyMosquesResult).reason
+      previous?.found === true &&
+      typeof previous.name === "string" &&
+      Number.isFinite(previous.lat) &&
+      Number.isFinite(previous.lng) &&
+      typeof row?.fetched_at === "string"
     ) {
       lastGood = {
-        payload: row.payload as NearbyMosquesResult,
+        payload: previous,
         fetched_at: row.fetched_at as string,
       };
     }
@@ -316,6 +320,18 @@ async function runLookup(
     latencyMs = Date.now() - startedAt;
   } catch {
     latencyMs = Date.now() - startedAt;
+    if (lastGood) {
+      // Show the original OSM identity and timestamp, never as a live lookup.
+      // A previous confirmed cache entry is more useful than an invented pin.
+      const saved: NearestMosqueHit = {
+        ...lastGood.payload,
+        stale_since: lastGood.fetched_at,
+        cache_source: "db",
+        overpass_latency_ms: latencyMs,
+      };
+      cache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: saved });
+      return saved;
+    }
     const miss: NearestMosqueMiss = {
       found: false,
       reason: "unavailable",
