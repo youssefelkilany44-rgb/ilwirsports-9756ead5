@@ -19,3 +19,10 @@
 5. Distinguish indoor/outdoor weather with forecast rain probability and air quality only if available; surface useful conditions without duplicating unavailable banners.
 6. Add useful refresh states and route feedback; preserve permissions and source-of-truth.
 7. Run targeted regression + contract, review diff and mobile screenshots; do not run a local production build or push main.
+
+## Phase R2 implementation plan — Ask ILWIR (2026-11-07)
+1. Baseline Chrome QA on /sessions?chat=open at 320/375/493/desktop: measure sheet/interior bounding boxes after multiple messages, mode labels, keyboard and voice button; preserve screenshots and runtime logs.
+2. Add red tests: trusted ILWIR deep links open/copy safely, reject lookalike hosts; topic chip layout and voice disclosure requirements. Inspect AskMessageList, FloatingAskPill, AskVoicePicker and existing 026 contracts.
+3. Implement small mobile-first layout change only inside Ask UI: reserve unshrinkable header/menus/composer, larger responsive viewport sheet, content scroll, active mode/voice feedback, dark premium contrast, reduced-motion and focus semantics. Avoid chat/thread rewrites, no invented data.
+4. Re-run focused 026/033 suites, TypeScript, security/review diff, disposable session-core contract (shared release gate), Chrome source/live comparison; do not run local production build per AGENTS.md.
+5. Update QA/tasks with evidence, commit scoped changes on existing Phase R branch, pre-push guard before main. Merge FF preserving bot commits, verify Lovable SHA, call deploy_project only when release gates are satisfied; check custom domain and rollback if verified broken.

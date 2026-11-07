@@ -40,3 +40,11 @@ FR-033-A05 Retry shows meaningful state; no dead controls or duplicated warnings
 FR-033-A06 Visible futsal position labels show ST/LW/RW/DF/GK, full accessible names, backend keys unchanged; visible selected state and clear question.
 FR-033-A07 OpenStreetMap credit remains visible, linked, legible on all map providers.
 Success is source-tested plus 320/375/493px screen tests; provider uptime and live geolocation require authenticated/consented QA.
+
+## Phase R2 — Ask ILWIR companion annotations (7 Nov 2026)
+Source: five user-annotated mobile 493×815 screenshots on /sessions. Keep this independent from the joined-session safety boundary.
+- FR-033-R08 [P1]: On 320/375/493px, the Ask sheet must be usable after multiple messages: header, topic chips, history, composer, audio controls and close never overlap or shrink to unreadability. Chat is scrollable, keyboard-safe; prefers-reduced-motion suppresses decorative motion.
+- FR-033-R09 [P1]: Verified internal walkthrough deep links in assistant replies must open inside ILWIR and offer a working copy action. URL must be validated against the exact ilwirsports.app HTTPS origin; no unsafe arbitrary hyperlink, nor exposed customer data.
+- FR-033-R10 [P1]: Voice output must be honestly browser-based, explicitly opt-in, announce on/off/speaking, provide a small voice-choice surface on demand, stop speech when muted, and never fabricate a neural voice service.
+- FR-033-R11 [P2]: Reply chips/topic navigation and feedback should feel focused, bold, sports-oriented and accessible: visible active mode, large touch targets, concise credible contextual suggestions, and no invented live player history. External AI/Lovable gateway integration requires dedicated server authorization, metering, privacy review and separate acceptance; do not route sensitive data to an unreviewed model.
+- FR-033-R12 [P0 release]: Publish only after the existing 033 guarded release gates and focused 026/033 tests pass; compare main and Lovable source and validate live user journeys after publish. The user explicitly authorized pushing/publishing this turn but did not authorize spending Lovable agent prompt credits; use git+deploy connector only.

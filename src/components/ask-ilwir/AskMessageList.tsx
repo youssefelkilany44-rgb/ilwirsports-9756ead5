@@ -29,6 +29,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AskTypingIndicator } from "@/components/ask-ilwir/AskTypingIndicator";
+import { AskMessageText } from "@/components/ask-ilwir/AskMessageText";
 
 /** Within this many pixels of the bottom still counts as "following along". */
 const NEAR_BOTTOM_PX = 48;
@@ -57,6 +58,8 @@ export type AskMessageListProps = {
   suggestions?: readonly { label: string; prompt: string }[];
   /** Label for the "jump to newest" control. */
   newMessagesLabel?: string;
+  /** Close sheet before following an approved in-app link. */
+  onNavigate?: () => void;
 };
 
 function clock(at: number, locale?: string): string {
@@ -78,6 +81,7 @@ export function AskMessageList({
   greeting,
   suggestions = [],
   newMessagesLabel = "New messages",
+  onNavigate,
 }: AskMessageListProps) {
   const empty = messages.length === 0;
 
@@ -160,7 +164,11 @@ export function AskMessageList({
                     : "bg-white/[0.05] text-white/90",
                 )}
               >
-                <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                {m.role === "assistant" ? (
+                  <AskMessageText text={m.text} onNavigate={onNavigate} />
+                ) : (
+                  <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                )}
                 <time
                   dateTime={new Date(m.at).toISOString()}
                   className={cn(

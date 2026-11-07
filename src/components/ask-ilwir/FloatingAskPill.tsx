@@ -7,7 +7,7 @@
  *     via sessionStorage — no constant animation.
  *   - Sheet opens ABOVE the bottom nav using safe-area math and never
  *     covers CTAs. Mode chips + 2-col quick prompts + footer link to
- *     /ask-ilwir/connect. Max-height 62dvh.
+ *     /ask-ilwir/connect. Preview uses 82dvh; conversations expand safely.
  *   - Voice remains opt-in. When speaking we render a small emerald
  *     waveform bar and a gold pulse ring; reduced-motion collapses these
  *     to a static "Speaking" badge. Voice picker appears only when
@@ -253,22 +253,29 @@ const MODES: Array<{ id: Mode; label: string }> = [
   { id: "store", label: "Store" },
 ];
 
+// Every starter must map to an actual registry action, a supported tour, or
+// an honest Deen/Store hand-off. We do not infer friends, GPS or trend metrics.
 const PROMPTS_BY_MODE: Record<Mode, string[]> = {
   session: [
-    "Find a session near me",
-    "Who's hosting tonight?",
-    "What sessions do my friends join?",
-    "Show trending venues",
+    "Find upcoming sessions",
+    "How do I join a session?",
+    "How can I host a session?",
+    "How do I check in?",
   ],
-  match: ["How do I check in?", "Where's the QR?", "What time is warm-up?", "Match day checklist"],
+  match: [
+    "How do I check in?",
+    "Where's my QR?",
+    "How do I join a session?",
+    "Find upcoming sessions",
+  ],
   profile: [
-    "What's my profile status?",
+    "Show my profile",
     "How do I edit my phone?",
-    "Show my XP and level",
-    "What's my reputation?",
+    "How do I join a session?",
+    "Find upcoming sessions",
   ],
-  deen: ["When is Maghrib?", "Nearest mosque to me", "Show Qibla", "Any prayer reminder?"],
-  store: ["Show my orders", "Any active boosts?", "Trending gear", "Where's my receipt?"],
+  deen: ["How do I find a mosque?", "When is Maghrib?", "Show Qibla", "How do I join a session?"],
+  store: ["Show my orders", "Where's my receipt?", "How do I edit my profile?", "Find upcoming sessions"],
 };
 
 /* ---------------------- Session-persisted UX state -------------------------- */
@@ -338,16 +345,8 @@ function SheetHandle({
 }) {
   const { t } = useI18n();
   const startYRef = React.useRef<number | null>(null);
-  const movedRef = React.useRef(false);
-
   const onTouchStart = (e: React.TouchEvent) => {
     startYRef.current = e.touches[0]?.clientY ?? null;
-    movedRef.current = false;
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (startYRef.current == null) return;
-    const dy = (e.touches[0]?.clientY ?? 0) - startYRef.current;
-    if (dy > 8) movedRef.current = true;
   };
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = startYRef.current;
@@ -355,11 +354,13 @@ function SheetHandle({
     if (start == null) return;
     const dy = (e.changedTouches[0]?.clientY ?? 0) - start;
     if (dy > 60) {
+      // A swipe is not a tap; suppress its synthetic click so the dismissed
+      // sheet does not immediately toggle open again on touch browsers.
+      e.preventDefault();
       onDismiss();
-      return;
     }
-    // treat as tap
-    if (!movedRef.current) onToggle();
+    // Ordinary taps are handled by onClick once, including touch-generated
+    // clicks. Running onToggle in both places caused double-toggle on phones.
   };
 
   return (
@@ -367,7 +368,6 @@ function SheetHandle({
       type="button"
       onClick={onToggle}
       onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       aria-label={expanded ? t("ask.pill.collapseHint") : t("ask.pill.expandHint")}
       className="grid min-h-[44px] w-full touch-none place-items-center"
@@ -407,6 +407,7 @@ function FloatingAskPillInner() {
   const [chatLocale, setChatLocaleState] = React.useState<Locale | null>(null);
   const [expanded, setExpanded] = React.useState(false);
   const [showLangMenu, setShowLangMenu] = React.useState(false);
+  const [showVoiceSettings, setShowVoiceSettings] = React.useState(false);
   const recRef = React.useRef<any>(null);
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = React.useRef<HTMLElement | null>(null);
@@ -700,6 +701,8 @@ function FloatingAskPillInner() {
       // already in the thread, so appending it again would read as a new ask.
       const userMsg: Msg = { id: safeUuid(), role: "user", text: clean, at: Date.now() };
       if (!opts?.retry) setMessages((m) => [...m, userMsg]);
+      // Chat deserves more space than the preview sheet once a player writes.
+      setExpanded(true);
       setInput("");
       setErrorNote(null);
       setRetryText(null);
@@ -729,14 +732,14 @@ function FloatingAskPillInner() {
             break;
           case "help":
             answer =
-              "I can find sessions, show your profile, walk you through joining or checking in, and open Deen tools. What would you like?";
+              "I can find upcoming public sessions, show your own profile when signed in, and guide you through joining or check-in. I only use confirmed ILWIR data. What’s your next move?";
             break;
           case "thanks":
             answer = "Anytime — barakah on your game.";
             break;
           case "deen":
             answer =
-              "Open Deen for prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is on.";
+              "Open Deen for prayer times, Qibla and mosque search. Session pages show verified mosque results when the directory is available.";
             break;
           case "store":
             answer =
@@ -761,19 +764,24 @@ function FloatingAskPillInner() {
             }
             if (intent.action === "find_sessions") {
               const sessions = (res.data?.sessions ?? []) as any[];
-              if (sessions.length === 0)
-                answer =
-                  "No upcoming public sessions match that yet. Try a different city or check back soon.";
-              else
-                answer =
-                  `Found ${sessions.length} session${sessions.length === 1 ? "" : "s"}:\n` +
-                  sessions
-                    .slice(0, 5)
-                    .map(
-                      (s) =>
-                        `• ${s.title} — ${new Date(s.start_at).toLocaleString()} · ${s.city ?? s.venue_name ?? ""}`,
-                    )
-                    .join("\n");
+              if (sessions.length === 0) {
+                answer = "No upcoming public sessions match that yet. Try another city or check again later.";
+              } else {
+                const proximityRequested = /\b(?:near me|nearby|closest)\b/i.test(clean);
+                const intro = proximityRequested
+                  ? "These are upcoming public sessions, not ranked by GPS distance. Check each venue before travelling:"
+                  : `Found ${sessions.length} upcoming public session${sessions.length === 1 ? "" : "s"}:`;
+                const list = sessions.slice(0, 5).map((s) =>
+                  `• ${s.title} — ${new Date(s.start_at).toLocaleString()} · ${s.venue_name ?? s.city ?? "Venue not listed"}`,
+                ).join("\n");
+                const first = sessions.find((s) =>
+                  typeof s.id === "string" &&
+                  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.id),
+                );
+                answer = intro + "\n" + list + (first
+                  ? `\n\nOpen the first session: https://ilwirsports.app/sessions/${first.id}`
+                  : "");
+              }
             } else if (intent.action === "my_profile_summary") {
               const d = res.data ?? {};
               answer = `${d.display_name ?? "Player"} · Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
@@ -805,7 +813,7 @@ function FloatingAskPillInner() {
             // Deliberately NOT the greeting's wording. Two identical replies in
             // a row read as a broken bot rather than a bot that missed once.
             answer =
-              "I don't have an answer for that one yet. I can find sessions near you, walk you through booking or checking in, show your profile, or open Deen tools.";
+              "I can’t verify that detail yet. I can find upcoming public sessions, open a joining/check-in walkthrough, or show your own profile. Try a topic above.";
         }
       } catch (err) {
         if (controller.signal.aborted) {
@@ -827,7 +835,8 @@ function FloatingAskPillInner() {
           ...m,
           { id: safeUuid(), role: "assistant", text: answer, at: Date.now() },
         ]);
-        speak(answer);
+        // Speech should describe the action, not recite a long technical URL.
+        speak(answer.replace(/https:\/\/ilwirsports\.app\/[^\s]+/g, "the ILWIR link in chat"));
       }
     },
     [classify, speak, pending, t],
@@ -935,7 +944,7 @@ function FloatingAskPillInner() {
   // The picker owns the "which voices" question: it ranks by locale, shows a
   // shortlist, and has its own honest note for unsupported browsers. The pill
   // only decides whether voice is on at all.
-  const showVoicePicker = speakOn && hydrated;
+  const showVoicePicker = speakOn && hydrated && showVoiceSettings;
 
   return (
     <>
@@ -973,10 +982,13 @@ function FloatingAskPillInner() {
             role="dialog"
             aria-modal="true"
             aria-label={t("ask.pill.companion")}
-            className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
+            data-testid="ask-sheet"
+            className="pointer-events-auto flex w-full max-w-md min-h-0 flex-col overflow-hidden rounded-t-[28px] border border-emerald-400/35 bg-[#070d0c]/98 text-white shadow-[0_-15px_65px_rgba(0,0,0,0.72)]"
             style={{
-              maxHeight: expanded ? "95dvh" : "62dvh",
-              transition: "max-height 240ms ease",
+              maxHeight: expanded
+                ? "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 0.75rem)"
+                : "min(82dvh, 690px)",
+              transition: prefersReducedMotion ? "none" : "max-height 240ms ease",
               marginBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))",
               paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.5rem)",
             }}
@@ -998,12 +1010,12 @@ function FloatingAskPillInner() {
             />
 
             {/* Header */}
-            <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
+            <div className="flex shrink-0 items-start justify-between gap-1.5 px-4 pt-2 sm:pt-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">
                   Companion
                 </p>
-                <h2 className="font-display text-lg font-bold leading-tight">Ask ILWIR</h2>
+                <h2 className="font-display text-xl font-black leading-tight tracking-tight">Ask ILWIR</h2>
                 <p className="mt-0.5 text-[11px] text-white/60 truncate">
                   {LOCALE_META[effectiveLocale].flag} {LOCALE_META[effectiveLocale].native}
                   {chatLocale ? " · custom" : ""}
@@ -1042,6 +1054,11 @@ function FloatingAskPillInner() {
                   onClick={() => {
                     const next = !speakOn;
                     setSpeakOn(next);
+                    if (!next) {
+                      window.speechSynthesis?.cancel?.();
+                      setSpeaking(false);
+                      setShowVoiceSettings(false);
+                    }
                     writePrefs({ speakOn: next });
                     if (prefersReducedMotion && next) {
                       setStatusNote("Reduced motion is on — voice enabled just for this session.");
@@ -1050,6 +1067,8 @@ function FloatingAskPillInner() {
                   }}
                   disabled={!synthesisAvailable}
                   aria-label={speakOn ? t("ask.pill.muteVoice") : t("ask.pill.enableVoice")}
+                  aria-pressed={speakOn}
+                  data-testid="ask-voice-toggle"
                   title={
                     !synthesisAvailable
                       ? "Voice output not supported on this device"
@@ -1057,7 +1076,10 @@ function FloatingAskPillInner() {
                         ? "Reduced motion is on — tap to opt into voice for this session"
                         : "Toggle voice output (browser voice, not human)"
                   }
-                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10 disabled:opacity-40"
+                  className={cn(
+                    "grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 transition-colors disabled:opacity-40",
+                    speakOn ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/45" : "text-white/70 hover:bg-white/10",
+                  )}
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
@@ -1082,6 +1104,40 @@ function FloatingAskPillInner() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            </div>
+
+            {/* The browser voice is opt-in, not a hosted neural service.
+                Keep its state visible without crowding the transcript with a
+                60-voice list until the player asks to change voices. */}
+            <div
+              data-testid="ask-voice-state"
+              role="status"
+              aria-live="polite"
+              className="flex min-h-9 shrink-0 items-center justify-between gap-2 border-b border-emerald-400/10 px-4 py-1.5 text-[11px]"
+            >
+              <span className="inline-flex min-w-0 items-center gap-2 text-white/70">
+                <span className={cn(
+                  "h-1.5 w-1.5 shrink-0 rounded-full",
+                  speakOn ? "bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.8)]" : "bg-white/35",
+                )} aria-hidden />
+                {speakOn
+                  ? speaking
+                    ? "Speaking · browser voice"
+                    : "Voice on · browser speech"
+                  : synthesisAvailable
+                    ? "Voice off · tap speaker to hear replies"
+                    : "Voice output unavailable on this device"}
+              </span>
+              {speakOn && (
+                <button
+                  type="button"
+                  aria-expanded={showVoiceSettings}
+                  onClick={() => setShowVoiceSettings((v) => !v)}
+                  className="min-h-9 shrink-0 rounded-full border border-emerald-400/30 px-3 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  {showVoiceSettings ? "Done" : "Choose voice"}
+                </button>
+              )}
             </div>
 
             {/* Language menu */}
@@ -1130,17 +1186,18 @@ function FloatingAskPillInner() {
             )}
 
             {/* Mode chips */}
-            <div className="flex gap-1.5 overflow-x-auto px-4 pr-8 scroll-px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div data-testid="ask-topic-row" role="group" aria-label="Ask ILWIR topics" className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/10 px-4 py-2 scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id)}
+                  aria-pressed={mode === m.id}
                   className={cn(
-                    "shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition",
+                    "min-h-11 shrink-0 rounded-full border px-3 py-2 font-display text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300",
                     mode === m.id
-                      ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-100"
-                      : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/20",
+                      ? "border-emerald-300/70 bg-gradient-to-r from-emerald-600/80 to-emerald-500/35 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]"
+                      : "border-white/15 bg-white/[0.04] text-white/75 hover:border-emerald-300/40 hover:text-white",
                   )}
                 >
                   {m.label}
@@ -1150,7 +1207,7 @@ function FloatingAskPillInner() {
 
             {/* Voice picker — curated shortlist, full list behind a search */}
             {showVoicePicker && (
-              <div className="px-4 pt-2">
+              <div className="max-h-48 shrink-0 overflow-y-auto border-b border-emerald-400/20 px-4 py-2">
                 <AskVoicePicker
                   voices={voices}
                   locale={effectiveLocale}
@@ -1158,6 +1215,7 @@ function FloatingAskPillInner() {
                   onSelect={(uri) => {
                     setVoiceURI(uri);
                     writePrefs({ voiceURI: uri });
+                    setShowVoiceSettings(false);
                     logCompanion("voice_selected");
                   }}
                   supported={synthesisAvailable}
@@ -1218,6 +1276,10 @@ function FloatingAskPillInner() {
                   locale={locale}
                   typingLabel={t("ask.pill.thinking")}
                   newMessagesLabel={t("ask.pill.newMessages")}
+                  onNavigate={() => {
+                    setOpen(false);
+                    setShowVoiceSettings(false);
+                  }}
                   suggestions={suggestions.map((chip) => ({
                     label: t(chip.labelKey),
                     prompt: chip.prompt,
@@ -1252,7 +1314,7 @@ function FloatingAskPillInner() {
             </div>
 
             {/* Composer & Footer */}
-            <div className="sticky bottom-0 z-10 border-t border-white/10 bg-neutral-950/95 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
+            <div data-testid="ask-composer" className="z-10 shrink-0 border-t border-emerald-400/20 bg-[#08110f]/98 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
               {pending && (
                 <div className="flex justify-end px-4 pt-2">
                   <button
