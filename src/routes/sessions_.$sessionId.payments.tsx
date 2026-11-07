@@ -26,6 +26,7 @@ import {
 } from "@/lib/payments-flow.functions";
 import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
+import { HostPaymentWhatsAppButton } from "@/components/sessions/HostPaymentWhatsAppButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   // Gated on the browser session (localStorage): render on the client, or a
@@ -284,7 +285,7 @@ function PaymentsConsole() {
     queryFn: async () => {
       const { data } = await supabase
         .from("sessions")
-        .select("fee_cents, currency, title")
+        .select("fee_cents, currency, title, slug, visibility")
         .eq("id", sessionId)
         .maybeSingle();
       return data;
@@ -495,6 +496,7 @@ function PaymentsConsole() {
   }
 
   async function seedSample() {
+    if (!window.confirm("Create a TEST payment row in this live session? No money moves, but hosts will see this sample record until it is cleared.")) return;
     setSeeding(true);
     try {
       await sample({
@@ -515,6 +517,7 @@ function PaymentsConsole() {
   }
 
   async function clearAllDemo() {
+    if (!window.confirm("Remove DEMO payment rows for this session? Genuine player payments will remain unchanged.")) return;
     setClearing(true);
     try {
       const res = await clearDemo({ data: { session_id: sessionId } });
@@ -550,6 +553,10 @@ function PaymentsConsole() {
             <ScrollText className="h-4 w-4" />
           </button>
           <button
+            type="button"
+            title="Demo tools create and remove clearly labeled sample payment rows for testing, not real transactions."
+            aria-label="Demo payments — sample records for testing only"
+            aria-expanded={demoOpen}
             onClick={() => setDemoOpen((v) => !v)}
             className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold"
           >
@@ -633,6 +640,7 @@ function PaymentsConsole() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
                   Demo payment
                 </p>
+                <p className="text-xs leading-relaxed text-pearl/80">For host testing only. Creates labeled sample records inside this session; it does not verify or collect real money. Avoid creating samples while players are paying. Clearing Demo will not remove genuine player payments.</p>
                 <div className="flex gap-2">
                   {(["venue", "upload"] as const).map((m) => (
                     <button
@@ -751,6 +759,9 @@ function PaymentsConsole() {
               >
                 <PaymentRow
                   row={p}
+                  sessionId={sessionId}
+                  sessionTitle={sessionMeta?.title ?? "this session"}
+                  publicJoinSlug={sessionMeta?.visibility === "public" ? sessionMeta?.slug : null}
                   fee={fee}
                   hashCounts={hashCounts}
                   currency={sessionMeta?.currency ?? "MYR"}
@@ -937,6 +948,8 @@ function StatusBadge({ status }: { status: string }) {
 
 function PaymentRow({
   row,
+  sessionId,
+  sessionTitle,
   fee,
   hashCounts,
   currency,
@@ -957,6 +970,8 @@ function PaymentRow({
   pendingAction,
 }: {
   row: any;
+  sessionId: string;
+  sessionTitle: string;
   fee?: number;
   hashCounts?: Map<string, number>;
   currency: string;
@@ -1235,10 +1250,17 @@ function PaymentRow({
         )}
         <button
           onClick={onOpenThread}
-          className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
         >
           <MessageCircle className="h-3.5 w-3.5" /> Chat
         </button>
+        <HostPaymentWhatsAppButton
+          sessionId={sessionId}
+          participantUserId={row.user_id}
+          playerName={name}
+          sessionTitle={sessionTitle}
+          onOpenThread={onOpenThread}
+        />
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2 border-t border-border/40 pt-2.5">

@@ -101,6 +101,7 @@ import { SetCategoryToJoinSheet } from "@/components/sessions/SetCategoryToJoinS
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
+import { PlayerHostWhatsAppConsent } from "@/components/sessions/PlayerHostWhatsAppConsent";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
@@ -2093,6 +2094,9 @@ function SessionDetailPageInner() {
             <p className="text-xs text-mist">Share the current lineup and invite your teammates to fill open spots.</p>
             <ShareLineupButton shareText={lineupText} />
           </div>
+        )}
+        {!isHost && isJoinedPlayer && s.host_id && me?.id && (
+          <PlayerHostWhatsAppConsent sessionId={sessionId} />
         )}
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
