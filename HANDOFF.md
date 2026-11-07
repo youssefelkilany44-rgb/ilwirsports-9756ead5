@@ -1,3 +1,11 @@
+## 2026-11-07 — Venue map lifecycle repair
+
+DID: Confirmed finding 99fc7c35-ec38-573b-81f5-9d070a4309dc with two failing runtime tests. Basemap tile callbacks now survive coordinate changes. Retry owns teardown/recreation and ignores stale replies. Changed: VenueLiveMapCard.tsx, venue-map-lifecycle.test.tsx, AGENTS.md, HANDOFF.md. No auth/payments/migrations/data edits.
+
+EVIDENCE: 4/4 new tests; 38/38 combined focused tests across 6 files; session-core script 39 assertions; patch hygiene passed; preview build OK.
+
+NOT DONE: signed-in create/edit browser journey, live tile/GPS validation, full compiler/lint. No push/publish. NEXT: coordinator independent review and browser validation. SKILLS TABLE: none invoked. Self-score: 8/10.
+
 ## 2026-11-05 — low-usage checkpoint; resume without duplication
 
 DID: Spec 029 Phase A was independently reviewed and completed; local `w-029-reliability-phase-a-1105` is at `a90b85bac`, Phase B, 28 tasks with T001–T002 complete. Spec 028 integration is at local `2f6493083` over last-fetched `origin/main` `961cde4b3`; the restored preview-auth guard passed 15/15. Neither commit was pushed in this continuation. Read `specs/028-unified-commerce-sessions-release/evidence/phase-c/SWITCH_PROMPT_2026-11-05.md` for precise worker WIP and commands.
