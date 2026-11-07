@@ -90,3 +90,22 @@ These instructions were loaded as local skill documents and followed manually; s
 - origin/main 717dad813 is an ancestor of the branch (0 behind / 5 ahead). No supabase/migrations changes vs main, so nothing to apply.
 - GitHub Actions: 21 workflows still fail before executing steps; logs not readable from this environment. Local gates above are the only correctness evidence.
 - Checkboxes: no additional task ticked in this step. T033-05/06, A01-A04, A06, A09, A10 still need device/provider/visual proof; T033-08/09 are Phase D/release.
+
+## 2026-11-07 Phase R repair checkpoint — latest user browser comments 1–6
+
+- **Branch:** `fix/033-phase-r-mosque-wizard-qa`, created from tested Spec 033 `f34bad61b`. Existing unrelated untracked `qa-tools/` files preserved.
+- **Locally patched:** Responsive 1-column mobile Start/End native datetime inputs in `sessions.new.tsx`, strict future-start/later-end guard in `session-wizard-window.ts`, higher-contrast sunset badge, prominent indoor arrival-rain forecast with time/source, map-side Google mosque search during provider outages (explicitly **not** a verified mosque marker). These are not yet live.
+- **Focused unit tests:** `033-wizard-window` 7/7; `030-weather-words` 5/5; `033-phase-a-map-contract` 4/4, 16/16 total before new map-fallback assertion. Re-run after any further edits.
+- **TypeScript:** Full `tsc --noEmit -p tsconfig.json` with 8 GB Node heap PASS, exit 0. **DB contract:** disposable PGlite 39/39 PASS, not live DB proof.
+- **Lint:** Focused eslint with inherited formatting and explicit-any excluded still reports 3 pre-existing `no-empty` in `sessions.new.tsx` at 324/343/351 and 10 warnings; do not call full lint green.
+- **Provider diagnostic:** A single read-only nearby-venue Overpass query from Windows timed out after ~11s on `overpass.private.coffee` and `maps.mail.ru`. This is host-side evidence only; production/Cloudflare reachability and actual named mosque markers remain **UNVERIFIED**. Never invent an OSM marker. Sustainable production-grade provider/cache is still T033-R01.
+- **Connector diagnostic:** `ilwir_sports.find_sessions` returns an internal connector tool error from ChatGPT. MCP read-only health/runtime tests remain blocked; not an app-code verdict.
+- **Deployment gate:** GitHub main / Lovable source previously `f34bad61b`; live `/version.json` currently responds `build: unknown`. By `docs/agentic/PROMPT_TEMPLATE.md` Phase D, mark release scenarios **BLOCKED-ON-PUBLISH**, not passed or failed. Do not treat 200 status or screenshots as exact deployed SHA proof.
+- **Evidence:** User-attached browser-comment-1..6 screenshots; `PHASE_D_PROMPT.md` runnable role/QA matrix. No new migrations, no production writes, no Lovable AI messages, no payment charges, no actual joins.
+- **NOT DONE:** Live data provider recovery, actual mosque coordinates/markers, real Android/iOS keyboard, 5-step host creation and new-account deep-link free/paid joins with isolated QA fixtures, MCP health and all Phase D GO gates. T033-R01..R07 stay unticked.
+
+### Phase R final focused gate update (after map-fallback contract)
+- Four suites: 68/68 PASS, including 51 existing join-picker tests, 7 new session-window tests, 5 weather UI tests and 5 map composition contracts. The logged network-loss exception is the expected negative-control assertion in the joining suite.
+- Full TypeScript: PASS with 8 GB heap, exit 0. Disposable session-core contract: 39/39 PASS.
+- Scoped lint with formatting, inherited any, and pre-existing empty-block checks excluded: 0 errors, 10 existing warnings; default lint still not declared green.
+- No real mosque marker confirmed, no live new-account join, no five-step signed-in host submission, and no Chrome/Android mobile visual QA. All corresponding Phase R acceptance boxes remain unchecked.

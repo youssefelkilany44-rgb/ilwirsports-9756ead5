@@ -28,3 +28,15 @@ New browser comments 1–15 map to tasks below. None of these tasks authorizes p
 - [ ] T033-A10 [P0] [CONVERGE] Update all annotations and requirements; run map/mosque/weather/lineup focused tests, 39 session-core assertions, mobile 320/375/493px and static checks, record evidence and blocked live QA. No silent task checkbox claims.
 
 Mapping: comments 1–3/11–12=A01; 4/15=A02/A03; 5–6=A04; 7–8=A05; 9=A06; 10=A07; 13=A09; 14=A08.
+
+## Phase R — new live browser annotations 1–6 (7 Nov 2026)
+
+This is the Phase D → B repair backlog. Keep release and real-device evidence distinct. Do not tick any item merely because a component compiles.
+
+- [ ] T033-R01 [P0] [MOSQUE] Live nearest *verified named* mosque with precise OSM-backed map pins, visible on desktop and mobile. Diagnose Overpass 429/timeout from production runtime, inspect cache hits/stale age, implement an approved reliable provider or server-side indexed POI source; never fabricate pins or claim an unverified Google result is nearest. Evidence: source API responses, coordinates, map screenshots at 320/375/493/desktop; Google Maps directions to real selected coordinates. Browser comments 1,3.
+- [ ] T033-R02 [P1] [WEATHER] Weather panel must distinguish indoor travel arrival rain from outdoor session-window probability/comfort, show forecast timezone and timestamp, readable unavailable/retry states and no invented indoor AQI. Existing indoor forecast panel was made more prominent locally; browser/provider evidence still needed. Browser comments 2,4.
+- [ ] T033-R03 [P1] [CONTRAST] Sunset/countdown pill readable over bright OSM tiles, reduced-motion and 320/375/493px visual screenshots; local dark-pill change requires browser verification. Browser comment 4.
+- [ ] T033-R04 [P1] [WIZARD] Premium full-width mobile Start/End date+time pickers; future start and strictly later end; stage preservation, keyboard safe, accessible native calendar. Local validation/helper with 7 unit assertions requires Android Chrome/iOS Safari and 320/375/493px proof. Browser comment 5.
+- [ ] T033-R05 [P0] [JOIN E2E] Isolated WhatsApp deep-link → sign up or sign in → same session → phone/category completion → seat selection → free confirmation or paid QR/receipt OCR vs Pay at Venue; waitlist, network retry, WhatsApp share and host approval/QR authorization. Read-only external baseline is not a pass. Browser comment 6 and Spec 033 US1-4.
+- [ ] T033-R06 [P1] [CREATE/MCP] All five host creation steps (Basics, Format, Sport, Community, Review), venue selection, mobile sticky action bar and role gates; MCP connector read-only health/permissions/error inspection. Connected ilwir_sports tool currently responds with internal error, so actual MCP health is unresolved. Browser comments 5,6.
+- [ ] T033-R07 [P0] [RELEASE] Verify exact live /version.json SHA equals GitHub/Lovable pushed SHA and deployment ID, check CI and rollback path before declaring Phase D GO. Current /version.json returns build unknown: BLOCKED-ON-PUBLISH until independently proven. Do not mark T033-08/T033-09 complete.

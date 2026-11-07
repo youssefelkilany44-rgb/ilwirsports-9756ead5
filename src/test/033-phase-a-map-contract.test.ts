@@ -46,6 +46,14 @@ describe("033 Phase B — map readability and attribution", () => {
     expect(map).toContain("Search nearby mosques on Google Maps");
   });
 
+  it("keeps sunset contrast and offers an honest map-side mosque search on directory outage", () => {
+    expect(map).toContain('bg-[#12191b]/95');
+    expect(map).toContain('data-testid="psm-map-mosque-search"');
+    expect(map).toContain('mosquesError && mosques.length === 0');
+    expect(map).toContain('results are not verified by ILWIR');
+    expect(map).toContain('Find mosques · Google Maps');
+  });
+
   it("a refresh invalidates real cache queries instead of only redrawing unchanged data", () => {
     const surface = readFileSync("src/components/sessions/VenuePrayerSurface.tsx", "utf8");
     expect(surface).toContain('qc.invalidateQueries({ queryKey: ["venue-weather"] })');

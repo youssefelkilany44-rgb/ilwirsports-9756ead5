@@ -77,6 +77,7 @@ import {
   validateSportSettings,
 } from "@/lib/sport-settings";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { isValidSessionWindow } from "@/lib/session-wizard-window";
 import {
   TeamsLineupStep,
   DEFAULT_TEAMS_LINEUP,
@@ -447,7 +448,8 @@ function NewSessionPage() {
     const current = canonicalizeLineupCapacity(form);
     // 0 Basics: title + sport + start + venue picked
     if (s === 0)
-      return !!form.title && !!form.sport_id && !!form.start_at && !!form.lat && !!form.lng;
+      return !!form.title && !!form.sport_id && form.lat != null && form.lng != null &&
+        isValidSessionWindow(form.start_at, form.end_at, Date.now());
     // 1 Format: capacity valid, play format (if required), min games valid
     if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid();
     // 2 Sport settings: schema-level validation
@@ -1301,26 +1303,41 @@ function BasicsStep({
         />
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Starts">
+      {/* Keep native calendar/time pickers full-width on phones. Two cramped
+          datetime-local fields side by side clipped the date at 493px. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="wizard-date-fields">
+        <Field label="Starts" hint="Date and local time">
           <input
+            aria-label="Session start date and time"
             type="datetime-local"
+            required
             value={form.start_at}
             min={toLocalInput(new Date())}
             onChange={(e) => update({ start_at: e.target.value })}
-            className="premium-input"
+            className="premium-input block min-h-12 w-full min-w-0 text-base"
           />
         </Field>
-        <Field label="Ends">
+        <Field label="Ends" hint="Must be after the start">
           <input
+            aria-label="Session end date and time"
             type="datetime-local"
+            required
             value={form.end_at}
             min={form.start_at || toLocalInput(new Date())}
             onChange={(e) => update({ end_at: e.target.value })}
-            className="premium-input"
+            className="premium-input block min-h-12 w-full min-w-0 text-base"
           />
         </Field>
       </div>
+      {form.start_at && form.end_at &&
+        new Date(form.end_at).getTime() <= new Date(form.start_at).getTime() && (
+          <p role="alert" className="text-xs font-medium text-amber-200">
+            End time must be later than the start.
+          </p>
+        )}
+      <p className="text-[11px] text-mist">
+        Times use your device’s local time zone. Check both before publishing.
+      </p>
       {sportMeta && (
         <p className="flex items-center gap-1.5 text-[11px] text-mist">
           <DiamondIcon className="h-3 w-3" still />

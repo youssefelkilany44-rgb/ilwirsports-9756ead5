@@ -173,11 +173,21 @@ function IndoorWeather({
           <p className="mt-0.5 text-sm leading-snug text-pearl">
             Play is under cover, but rain and poor visibility can still affect your journey.
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-pearl/85" data-testid="indoor-arrival-weather">
-            {arrivalWeather?.precipitationProb == null
-              ? "Check travel conditions before leaving. Indoor air quality is not measured here."
-              : `Forecast rain chance at arrival: ${Math.round(arrivalWeather.precipitationProb)}%. Allow time for the journey. Indoor air is not measured here.`}
-          </p>
+          <div className="mt-3 rounded-xl border border-sky-300/25 bg-[#10252b] p-3" data-testid="indoor-travel-forecast">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200">
+              Travel weather · near kickoff
+            </p>
+            <p className="mt-1 text-xs font-medium leading-relaxed text-pearl" data-testid="indoor-arrival-weather">
+              {arrivalWeather?.precipitationProb == null
+                ? "Arrival rain forecast unavailable. Check local travel conditions before leaving. Indoor air is not measured here."
+                : `Forecast rain chance at arrival: ${Math.round(arrivalWeather.precipitationProb)}%. ${rainWord(arrivalWeather.precipitationProb)} rain during the journey; allow extra travel time if needed. Indoor air is not measured here.`}
+            </p>
+            {arrivalWeather?.forecastFor && (
+              <p className="mt-1 text-[10px] text-sky-100/80">
+                Forecast for {formatSourceTime(arrivalWeather.forecastFor, arrivalWeather.timezone)} · model estimate
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

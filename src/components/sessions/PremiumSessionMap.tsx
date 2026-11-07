@@ -1494,6 +1494,22 @@ export function PremiumSessionMap(props: Props) {
           </div>
         )}
 
+        {/* Keep a usable map-side way to find a mosque during a directory outage.
+            A Google search is not a verified nearest mosque or map pin. */}
+        {hasVenueCoords && mosquesError && mosques.length === 0 && nearbyMosquesSearchUrl(lat, lng) && (
+          <a
+            href={nearbyMosquesSearchUrl(lat, lng) as string}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Search mosques near the venue on Google Maps; results are not verified by ILWIR"
+            data-testid="psm-map-mosque-search"
+            className="pointer-events-auto absolute bottom-3 left-3 z-[800] inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/70 bg-[#101b1d]/95 px-3 py-2 text-[11px] font-semibold text-amber-100 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+          >
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Find mosques · Google Maps
+          </a>
+        )}
+
         {/* Screen-reader-only status for mosque layer state */}
         <span className="sr-only" role="status" aria-live="polite">
           {mosquesStatus}
@@ -1573,7 +1589,7 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
           {sunsetHint && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[11px] text-amber-100 backdrop-blur-xl">
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-[#12191b]/95 px-3 py-1.5 text-[11px] font-bold text-amber-100 shadow-[0_2px_12px_rgba(0,0,0,0.7)] backdrop-blur-xl">
               <Sunset className="h-3 w-3" />
               <span>{sunsetHint}</span>
             </div>
