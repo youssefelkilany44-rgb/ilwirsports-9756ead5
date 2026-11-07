@@ -26,6 +26,7 @@ import {
   RotateCcw,
   Play,
   Pause,
+  SlidersHorizontal,
   Megaphone,
   MicOff,
   Bell,
@@ -137,6 +138,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /* ─────────────────────────────── component ─────────────────────────────── */
 export function StandaloneArenaPage() {
   const [s, setS] = useState<StaffArenaState>(() => loadState());
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { reduced: reducedMotion } = useMotionPreference();
   const [offlineStatus, setOfflineStatus] = useState<"ready" | "unsupported" | "failed" | "warming">("warming");
   useEffect(() => {
@@ -571,7 +573,7 @@ export function StandaloneArenaPage() {
 
       {/* Main grid: clock centered, score columns flanking */}
       <main
-        className="relative z-10 grid flex-1 min-h-[260px] grid-cols-2 items-center gap-3 px-3 pb-3 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] landscape:gap-3 xl:px-10 xl:pb-8"
+        className="relative z-10 grid flex-none grid-cols-2 content-start items-start gap-3 px-3 pb-3 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] landscape:gap-3 xl:px-10 xl:pb-8"
         style={{
           paddingLeft: "max(0.75rem, env(safe-area-inset-left))",
           paddingRight: "max(0.75rem, env(safe-area-inset-right))",
@@ -643,10 +645,24 @@ export function StandaloneArenaPage() {
 
       {/* Consolidated timer control cluster */}
       <footer className="relative z-10 shrink-0 border-t border-emerald-400/25 bg-[#0b1722] px-2 py-3 shadow-[0_-14px_40px_rgba(0,0,0,0.6)] sm:px-6 sm:py-4">
-        <div className="mx-auto flex max-w-4xl flex-col items-center gap-3">
-          <div className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">
-            Game length
+        <div className="mx-auto flex max-w-4xl flex-col gap-3">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/90">Game length</span>
+              <strong className="text-base font-black tabular-nums text-white">{fmt(s.duration)}</strong>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((value) => !value)}
+              aria-expanded={settingsOpen}
+              aria-controls="arena-game-settings"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              {settingsOpen ? "Hide settings" : "Settings"}
+            </button>
           </div>
+          <div id="arena-game-settings" className={`${settingsOpen ? "flex" : "hidden lg:flex"} w-full flex-col items-center gap-3`}>
           <div role="toolbar" aria-label="Game length steppers" className="flex max-w-full items-center justify-center gap-1 sm:gap-2">
             <button
               type="button"
@@ -771,6 +787,7 @@ export function StandaloneArenaPage() {
               aria-label="Buzzer volume"
               className="w-28 accent-emerald-400"
             />
+          </div>
           </div>
         </div>
       </footer>

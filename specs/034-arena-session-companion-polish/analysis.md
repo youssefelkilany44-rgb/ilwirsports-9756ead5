@@ -1,5 +1,14 @@
 # Spec 034 — Preliminary consistency and risk review
 
+## R034-01 Phase D mobile interaction blocker (8 Nov 2026)
+- Source: production Playwright 375x812, after eb3bb7c14 deployed; screenshot qa-tools/034-live-screenshots/arena-375x812.png.
+- Observed: Page/clock loaded and JS clean; foul increment button was visible in accessibility tree but tap timed out: footer intercepted pointer events. At screenshot y=481 opaque game-length footer began while team cards continued underneath and Start/Reset overlapped team row.
+- Severity: P1 functional mobile blocker (foul/red action cannot be tapped in normal layout), not a payment or server-permission failure.
+- Root cause: main grid flex-1 shrank below intrinsic content while always-expanded footer consumed ~330px on 375x812; z-10 footer stacked over overflowing controls.
+- Remediation: intrinsic-height flex-none main, compact persistent game-length summary and accessible Settings toggle revealing full steppers/presets/buzzer, preventing footer interaction interception. Keep local-only state; do not touch session server API.
+- Negative controls: show 0 overflow, footer z-layer and isolated root; at 320/375/493/landscape test clickability, no overlay, settings expansion, Start/Pause/Resume, fouls/red +/- and Undo. Never claim solved from source-only tests or old production HTML.
+
+
 ## 8 Nov additional Arena and chat cross-artifact consistency
 - Owner overrides original primary Arena tab: keep seven player tabs and Home/public link; revised spec, plan, tasks and nav tests.
 - Pause originally triggered a duration-reset effect on running=false; now uses a deadline helper and explicit duration selection. Regression asserts Pause and Resume across clock changes.

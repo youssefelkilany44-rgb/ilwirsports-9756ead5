@@ -64,6 +64,9 @@ Unchecked tasks stay unchecked without named source and browser evidence.
 - [ ] T034-C13 Verify 7 bottom tabs and Home Arena entry, direct /arena guest route, no fake auth/redirect, chat avatar current vs raw.
 - [ ] T034-C14 Full source review, dependency gate, session-core, TypeScript and pre-push-main-guard, no local production build.
 
+## R — Phase D 8 Nov mobile release-blocker loop
+- [ ] R034-01 [P1] At 375x812 production /arena, a real Playwright tap on "Record foul for Team A" timed out because the 330px always-expanded game-length footer overlaid the team card and intercepted pointer events. Screenshot: qa-tools/034-live-screenshots/arena-375x812.png (QA evidence untracked, not staged). Root cause: flex-1 main shrank below intrinsic two-row scoreboard content while footer had z-10. Fix in StandaloneArenaPage.tsx: flex-none intrinsic main grid, compact 44px Settings summary and mobile-collapsed settings panel; preserve full control access, desktop settings and local-only scoreboard. Focused source test must assert no flex-1 main + accessible settings controls; final acceptance ONLY after production Chrome 320/375/493 + landscape confirms no overlap, successful foul/red +/- Undo, Start/Pause/Resume and game-length editing. No server/session data writes.
+
 ## D Deploy and proof
 - [ ] T034-D01 Guarded fast-forward push to GitHub main after fetch/merge checks.
 - [ ] T034-D02 Lovable connector publish and matching custom-domain git SHA.

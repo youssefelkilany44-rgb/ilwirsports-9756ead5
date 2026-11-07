@@ -75,7 +75,9 @@ describe("034 owner overrides and responsive hierarchy", () => {
   });
   it("foreground layers and 44px controls are above ambient scoreboard backdrop", () => {
     const code = source();
-    expect(code).toContain('className="relative z-10 grid flex-1');
+    expect(code).toContain('className="relative z-10 grid flex-none');
+    expect(code).toContain('aria-expanded={settingsOpen}');
+    expect(code).toContain('aria-controls="arena-game-settings"');
     expect(code).toContain('<footer className="relative z-10');
     expect(code).toContain('<header className="sticky top-0 z-30');
     expect(code).toContain("disabled={running}");
