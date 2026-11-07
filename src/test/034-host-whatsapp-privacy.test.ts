@@ -10,6 +10,21 @@ describe("Spec 034 host WhatsApp contact — opt-in and security", () => {
     expect(decodeURIComponent(url!.split("text=")[1])).toContain("Assalamu alaikum Alex");
     expect(decodeURIComponent(url!.split("text=")[1])).toContain("I'm hosting *Football Saturday*");
     expect(url).not.toContain("sendMessage");
+    const publicUrl = buildHostWhatsAppLink(
+      "+60123456789", "Alex", "Football Saturday",
+      "c4801cab-5a6b-4475-9a3d-f5800b230cfd",
+      "fun-under-the-sun-11vs11-social-football",
+    );
+    expect(decodeURIComponent(publicUrl!.split("text=")[1]))
+      .toContain("https://ilwirsports.app/join/fun-under-the-sun-11vs11-social-football");
+    const unsafeSlug = buildHostWhatsAppLink(
+      "+60123456789", "Alex", "Football Saturday",
+      "c4801cab-5a6b-4475-9a3d-f5800b230cfd",
+      "javascript:evil",
+    );
+    expect(decodeURIComponent(unsafeSlug!.split("text=")[1]))
+      .toContain("https://ilwirsports.app/sessions/c4801cab-5a6b-4475-9a3d-f5800b230cfd");
+    expect(decodeURIComponent(unsafeSlug!.split("text=")[1])).not.toContain("javascript:evil");
     const message = decodeURIComponent(url!.split("text=")[1]);
     expect(message).toContain("https://ilwirsports.app/sessions/c4801cab-5a6b-4475-9a3d-f5800b230cfd");
     expect(message).toContain("Iman • Leadership • Workrate • Ikhlas • Respect");

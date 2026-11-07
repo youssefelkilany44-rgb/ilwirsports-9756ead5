@@ -950,6 +950,7 @@ function PaymentRow({
   row,
   sessionId,
   sessionTitle,
+  publicJoinSlug,
   fee,
   hashCounts,
   currency,
@@ -972,6 +973,7 @@ function PaymentRow({
   row: any;
   sessionId: string;
   sessionTitle: string;
+  publicJoinSlug?: string | null;
   fee?: number;
   hashCounts?: Map<string, number>;
   currency: string;
@@ -1259,6 +1261,7 @@ function PaymentRow({
           participantUserId={row.user_id}
           playerName={name}
           sessionTitle={sessionTitle}
+          publicJoinSlug={publicJoinSlug}
           onOpenThread={onOpenThread}
         />
       </div>
