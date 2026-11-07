@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageCircle, ExternalLink, Loader2, X } from "lucide-react";
+import { MessageCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getHostPlayerWhatsAppContact } from "@/lib/session-host-whatsapp.functions";
 import { buildHostWhatsAppLink } from "@/lib/session-host-whatsapp-links";
@@ -21,10 +21,8 @@ export function HostPaymentWhatsAppButton({
 }) {
   const lookup = useServerFn(getHostPlayerWhatsAppContact);
   const [loading, setLoading] = useState(false);
-  const [readyUrl, setReadyUrl] = useState<string | null>(null);
   const check = async () => {
     if (loading) return;
-    setReadyUrl(null);
     setLoading(true);
     try {
       const result = await lookup({
@@ -33,7 +31,10 @@ export function HostPaymentWhatsAppButton({
       if (result.ok && "phone_e164" in result) {
         const link = buildHostWhatsAppLink(result.phone_e164, playerName, sessionTitle, sessionId, publicJoinSlug);
         if (!link) throw new Error("No valid WhatsApp number.");
-        setReadyUrl(link);
+        // One tap, one permission check, then a direct WhatsApp universal link.
+        // Navigating the current tab avoids browser popup blockers after the
+        // async server check and never sends the draft automatically.
+        window.location.assign(link);
         return;
       }
       if (result.reason === "not_opted_in") {
@@ -50,6 +51,7 @@ export function HostPaymentWhatsAppButton({
       toast.error("Couldn't open WhatsApp contact", {
         description: error?.message ?? "Use the private session Chat for now.",
       });
+      onOpenThread();
     } finally {
       setLoading(false);
     }
@@ -68,20 +70,7 @@ export function HostPaymentWhatsAppButton({
         {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MessageCircle className="h-4 w-4" aria-hidden />}
         WhatsApp
       </button>
-      {readyUrl && (
-        <div role="status" className="flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-[#0b241b] p-1">
-          <a
-            href={readyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setReadyUrl(null)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-xs font-black text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden /> Open WhatsApp
-          </a>
-          <button type="button" onClick={() => setReadyUrl(null)} aria-label="Cancel WhatsApp contact" className="grid h-11 w-11 place-items-center rounded-lg text-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-200"><X className="h-4 w-4" aria-hidden /></button>
-        </div>
-      )}
+
     </div>
   );
 }

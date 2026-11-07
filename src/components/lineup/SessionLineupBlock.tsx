@@ -325,6 +325,11 @@ export function SessionLineupBlock({
         {t("sessions.lineup.heading")}
       </h2>
       <LineupTeamTabs teams={view.teams} active={active} onChange={setChosenTeam} />
+      {member?.canEdit && (
+        <p role="note" className="rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-xs font-medium text-pearl">
+          Host controls: tap a player's profile photo to move them. Review the destination before confirming.
+        </p>
+      )}
       <LineupPitch
         view={view}
         teamIndex={active}
@@ -352,7 +357,7 @@ export function SessionLineupBlock({
         <details className="rounded-2xl border border-emerald-core/30 bg-card/80 p-3">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-bold text-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow">
             Manage player positions
-            <span className="text-xs font-medium text-mist">Tap Move to choose a new slot</span>
+            <span className="text-xs font-medium text-mist">Tap a profile photo above or choose a player below</span>
           </summary>
           <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
             {member.spots.filter((spot) => spot.teamIndex === active).map((spot) => (

@@ -92,6 +92,11 @@ describe("host move on the pitch (LineupPitch)", () => {
     const moveBilal = screen.getByRole("button", { name: "Move Bilal" });
     expect(moveAli.className).toMatch(/min-h-11/);
     expect(moveBilal.className).toMatch(/min-h-11/);
+    // The full avatar must be inside the tap target, never covered by a MOVE chip.
+    expect(moveAli.closest('[data-pitch-slot="GK"]')).toBeTruthy();
+    expect(moveAli.className).toContain("rounded-full");
+    expect(moveAli.className).not.toMatch(/-top-5|-right-3/);
+    expect(moveAli.getAttribute("title")).toMatch(/choose a position/);
     fireEvent.click(moveAli);
     expect(onHostTap).toHaveBeenCalledWith(0, "GK", "u-Ali");
   });

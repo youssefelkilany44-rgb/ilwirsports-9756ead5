@@ -1,3 +1,11 @@
+## 2026-11-08 06:50 MYT — Screenshot annotations 1-9 follow-up (local edits; release pending)
+
+DID: Changed host/admin lineup Move action to the player's own 56px portrait, removing green pill overlay that obscured ST/GK/CB photo; accessible per-player Move aria-label, host-only hint, existing guarded HostMoveSheet + list fallback preserved. Updated WhatsApp payment contact from two-tap post-consent Open link to a single button: after server check, audit, validated E.164 and explicit per-host consent, navigates current tab to wa.me editable message; missing permission/unverified phone falls back to private Chat. No automatic send, phone listing, or real customer data writes. Preserved exact requested premium invite link/pillars/quote/dua in existing URL helper. MCP echo/admin_list_products/store_overview/recent_errors ALL fail internally; do not change package prices or MY shipping by SQL/code/Lovable workaround.
+
+EVIDENCE: Focused 023 pitch/host movement + 034 annotations/WhatsApp 45/45 Vitest green. This is local proof only. TypeScript, pre-push guard, committed diff, actual host browser check and live release SHA still pending. Store MCP readback unavailable.
+
+NEXT: run session-core contract, TypeScript, review-diff and full pre-push guard; fetch GitHub main and safe commit/push only if passing. Publish Lovable only verified exact synced commit, custom-domain screenshots on authorized QA host, and leave open acceptance rows unchecked if unavailable. Never edit real payments/participants/lineup.
+
 ## 2026-11-08 — Spec 034 R034-08 consent-backed WhatsApp contact (local; not yet deployed)
 
 DID: Official WhatsApp click-to-chat and Malaysia PDPA documentation reviewed. Added service-only per-session host WhatsApp consent/access-audit SQL migration (new tables only, 8s lock_timeout), authenticated server functions for own opt-in and host-only on-click number resolution, verified E.164 guard, active/unblocked participant check, and audit-before-disclosure; no phone in payments or host roster. Added player consent switch on session detail (off by default; revocable), payment-card WhatsApp action with two-tap editable wa.me draft and existing in-app Chat fallback, plus pure URL helper. Existing platform whatsapp_preferences remains separate. No payment, approval, attendance, join, roster, product prices, shipping or player data mutated.

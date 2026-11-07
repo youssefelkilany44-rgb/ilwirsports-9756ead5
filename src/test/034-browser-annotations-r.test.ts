@@ -34,7 +34,9 @@ describe("034 annotations: host visibility and filter recovery", () => {
 describe("034 annotations: visible host position management", () => {
   it("keeps the host Move control on the player photo rather than clipped under GK", () => {
     const src=pitch();
-    expect(src).toContain('className="absolute -right-3 -top-5 z-20');
+    expect(src).not.toContain('className="absolute -right-3 -top-5 z-20');
+    expect(src).toContain("The host taps the portrait itself");
+    expect(src).toContain("className=\"relative z-10 inline-flex min-h-11 min-w-11");
     expect(src).toContain("onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}");
     expect(src).toContain('aria-label={t("sessions.lineup.host.moveLabel"');
   });

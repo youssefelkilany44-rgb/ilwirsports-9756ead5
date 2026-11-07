@@ -254,14 +254,19 @@ export function LineupPitch({
                 style={slotStyle(slot.x, slot.y)}
               >
                 <span className="relative inline-flex">
-                  {onHostTap && (
-                    <button type="button" onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}
+                  {/* The host taps the portrait itself. A floating MOVE chip obscures
+                      the avatar and can cover the GK/name at the pitch edge. */}
+                  {onHostTap ? (
+                    <button
+                      type="button"
+                      onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}
                       aria-label={t("sessions.lineup.host.moveLabel", { name: spot.displayName })}
-                      className="absolute -right-3 -top-5 z-20 grid min-h-11 min-w-11 place-items-center rounded-full border border-black/50 bg-emerald-400 px-2 text-[10px] font-black uppercase tracking-wide text-black shadow-[0_6px_18px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
-                      {t("sessions.lineup.host.move")}
+                      title={`Move ${spot.displayName} — choose a position`}
+                      className="relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-safe:transition-transform motion-safe:active:scale-95"
+                    >
+                      {mineBadge}
                     </button>
-                  )}
-                  {mineHere && interactiveMine ? (
+                  ) : mineHere && interactiveMine ? (
                     <button
                       type="button"
                       aria-label={t("sessions.lineup.mine.tapLabel", {
@@ -291,8 +296,7 @@ export function LineupPitch({
                 <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
                   {shortLabel}
                 </span>
-                {/* Move is inside the pitch-facing photo wrapper above, not below the
-                    GK token where the field's overflow would clip it. */}
+                {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
               </div>
             );
           }

@@ -72,9 +72,9 @@ describe("Spec 034 host WhatsApp contact — opt-in and security", () => {
     expect(payments.slice(start, end)).not.toMatch(/\.select\(".*phone/);
     const button = read("src/components/sessions/HostPaymentWhatsAppButton.tsx");
     expect(button).toContain("getHostPlayerWhatsAppContact");
+    expect(button).toContain("window.location.assign(link)");
+    expect(button).not.toContain("setReadyUrl(");
     expect(button).toContain("onOpenThread()");
-    expect(button).toContain('target="_blank"');
-    expect(button).toContain("rel=\"noopener noreferrer\"");
     const player = read("src/components/sessions/PlayerHostWhatsAppConsent.tsx");
     expect(player).toContain("checked={enabled}");
     expect(player).toContain("disabled={saving || (!data.phone_verified && !enabled)}");
