@@ -71,3 +71,14 @@ These instructions were loaded as local skill documents and followed manually; s
 - Local disposable PGlite session-core contract: 39/39 PASSED — qa-tools/033-final-contract.log. Not live DB proof.
 - Diff review across 25 changed files: zero findings — qa-tools/033-final-diff-review.log. Staged and worktree diff --check PASS.
 - No local production build per AGENTS.md; no real player/payment QA mutations. Branch-only release candidate; Lovable publication unverified.
+
+## 2026-11-07 — Post-Lovable-bot reconciliation / Phase C checkpoint
+
+- **PUSHED & VERIFIED:** Two-parent merge commit `b747fec7e41c5900527d57707d9c3ae5427140c2` onto `origin/fix/033-session-new-player-join-share`; remote SHA confirmed, PR #19 becomes mergeable but remains **DRAFT**. Parent #1 original Spec 033 `655e6056f`; parent #2 Lovable bot main `717dad813`.
+- **Critical guard:** Latest bot changes removed previewAuthStorage.ts revision guard; restored from last tested good commit and tests green. Bot's map lifecycle file/test preserved.
+- **Post-merge tests:** 10 focused Vitest suites 132/132 PASS; local disposable PGlite 39/39 PASS; full TypeScript `tsc --noEmit` PASS (exit 0); review-diff 0 findings, env secret scan PASS, whitespace check PASS.
+- **CI:** 21 GitHub workflows on b747 all completed `failure` without any job steps; three directly inspected (Push Gate, Typecheck, Session Core) all `steps=null`. No code execution log. Private-repository Actions billing/runner issue **suspected not established**. Required CI still RED/BLOCKED.
+- **Lovable & migrations:** project latest source `717dad813`, not feature `b747fec7`; no new `supabase/migrations` or `drizzle/migrations` introduced by feature/bot reconciliation. No SQL applied, no agent prompted, no production publish, no main merge.
+- **Headed Chrome local source check:** Vite dev HTTP 200 at 320/375/493px, no pageerror/overflow, **but session detail remained loading skeleton**: lineup, map, Join not rendered. This is **NOT a pass** and cannot count as Phase D QA; screenshots under `D:/qa-evidence/spec033/local-preview`. Dev server terminated. Baseline production browser tests are for existing published revision only.
+- **NOT DONE:** New-account deep-link free/paid real journey; real provider/Android keyboard; production exact deployed SHA; full CI runner test/build. Do not check T033-08/T033-09 as complete.
+- **Follow-up scope separate from this release:** existing session/venue error boundaries and chat retry must be measured before adding duplicates; current chat send timeout is 15 seconds, proposed target 6; keyboard inset may double-count viewport resize and requires real device evidence.
