@@ -1,3 +1,13 @@
+## 2026-11-08 — Spec 034 Arena and chat follow-up (local; release proof pending)
+
+DID: Reviewed 12 additional mobile browser annotations plus three photos of a physical sports scoreboard. Extended Spec 034 US7 FR27–35 and phased tasks. Synced four Lovable bot commits through 7c6ab3cdb (already includes prior ae2318711). Restored previewAuthStorage.ts's A-B-A revision guard removed by bot. Returned bottom navigation to original seven destinations while retaining Home Arena card and public /arena. Fixed standalone clock Pause/Resume reset bug, event-logged per-team foul/red +/- and bounded Undo, improved 44px game-length controls and readability by explicit foreground stacking/opaque footer, compact sticky header with existing ILWIR logo near timer, 40px group-chat avatar with same noncropping source. No official session scoreboard writes.
+
+EVIDENCE: 21/21 new nav/arena tests, 80/80 mixed auth/avatar/session tests, TypeScript TSC_CLEAN_034, session-core 39 PGlite assertions + 9 Vitest, diff review 0 findings. Spec-kit and user workflow read. No production build locally, no migration, no player/payment/roster writes.
+
+BLOCKED: Host WhatsApp button needs explicit per-player number disclosure to session host and secure access; platform transactional consent is insufficient. In-app Chat remains. ILWIR MCP store tools still returned internal errors in previous check; pricing/shipping unchanged. Real Chrome 320/375/493 and signed-in persona QA, custom-domain commit proof and Lovable publish are not yet established.
+
+NEXT: commit explicit paths only, run full pre-push-main-guard, fetch/fast-forward push, deploy with Lovable connector and verify custom-domain smoke and exact session state. Do not stage old untracked qa-tools. Never force push or skip checks.
+
 ## 2026-11-08 — Spec 034 live session annotations (local code at checkpoint)
 
 DID: Reviewed browser annotations 1–13 in Sessions, 4-3-3 lineup, payment console, Manage Session. Added US6/FR19–26 and A/B/C/D tasks to Spec 034. Fixed My Sessions membership-history outage: return active/upcoming/hosted games while history fails closed; added query error Retry and history-unavailable banner. PlayerAvatar requests square Supabase resize=contain at 1x/2x, because payment console uses raw photo while SmartImage used server default crop. Open-Meteo current weather requests optional wind_direction_10m, validates degrees and shows cardinal source direction arrow, preserving speed. Manage Session contrast, min 44px selector, mobile full-width Send update and sticky Save improved without altering server mutations. Mosque map and AQI untouched. No live roster/payment writes.

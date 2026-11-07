@@ -128,14 +128,14 @@ export function ChatBubble({
       >
         <div className={`flex max-w-[78%] gap-2 ${mine ? "flex-row-reverse" : ""}`}>
           {isGroup && !mine && (
-            <div className="w-9 shrink-0">
+            <div className="w-11 shrink-0">
               {showAvatar ? (
                 <AvatarTier
                   userId={msg.user_id}
                   avatarUrl={msg.profiles?.avatar_url ?? null}
                   displayName={msg.profiles?.display_name ?? null}
                   tier={asDisplayTier(msg.profiles?.display_tier)}
-                  size={32}
+                  size={40}
                 />
               ) : null}
             </div>

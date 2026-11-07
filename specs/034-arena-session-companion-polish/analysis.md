@@ -1,5 +1,16 @@
 # Spec 034 — Preliminary consistency and risk review
 
+## 8 Nov additional Arena and chat cross-artifact consistency
+- Owner overrides original primary Arena tab: keep seven player tabs and Home/public link; revised spec, plan, tasks and nav tests.
+- Pause originally triggered a duration-reset effect on running=false; now uses a deadline helper and explicit duration selection. Regression asserts Pause and Resume across clock changes.
+- Direct foul/red increment and decrement bounded to zero, local-only history and Undo Last Event. No official session API.
+- Ambient mesh was positioned z=0 with a translucent footer, explaining low-contrast screenshot. Foreground main/footer now have positive z order; sticky header and opaque footer preserve readable text. Actual 320/375/493 and landscape browser proof pending.
+- Group chat bubble used 32px AvatarTier, which nests shared noncropping PlayerAvatar. Raised to 40px; real photo device inspection pending.
+- Payments WhatsApp stays privacy-gated; platform transactional consent cannot justify host disclosure.
+- Lovable bot stripped A-B-A preview storage guard after main push; restored known-good code; focused auth suite 10/10.
+- No schema, billing, roster or player mutation. Visual concept is not a production screenshot.
+
+
 8 Nov annotation cross-artifact analysis (Spec-Kit):
 - Avatar: payment console uses raw image; PlayerAvatar uses SmartImage width-only Supabase render transform. Supabase provider default crop documented; use avatar-only square resize=contain and ensure width/height 1x/2x, do not alter store images. Real-device photo comparison pending.
 - My Sessions: server previously refused all buckets if membership tier unavailable. Active/Hosting require no paid tier, so restrict only History on outage and return explicit historyUnavailable with no old records; client show retry on grouped query errors, not fake emptiness. Login/auth guards unchanged.

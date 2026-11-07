@@ -10,7 +10,7 @@ Unchecked tasks stay unchecked without named source and browser evidence.
 - [x] T034-A06 Research original-vs-transformed avatar behavior, Open-Meteo wind direction and WhatsApp deep-link transport. Provider availability and consent are separately verified, not inferred from a screenshot.
 
 ## B Implementation
-- [ ] T034-B01 Public standalone /arena, staff alias, homepage card and primary nav, guards preserved.
+- [ ] T034-B01 Public standalone /arena, staff alias and homepage card; Arena removed from bottom nav by 8 Nov owner override, other primary tabs and guards preserved.
 - [ ] T034-B02 Photo-inspired auto-fit portrait/landscape score, 44px controls and animation/reduced-motion.
 - [ ] T034-B03 Offline Arena route and assets after warmup, offline reload truth, no private-data caching.
 - [ ] T034-B04 Local goal/foul/red card tracking and undo, settings persistence; no official result claims.
@@ -37,6 +37,15 @@ Unchecked tasks stay unchecked without named source and browser evidence.
 - [x] T034-B24 LOCAL: clearer Back to menu control, 44px min skill selector, mobile full-width Send update with separator, higher-contrast sticky save actions. No editor mutation logic changed. Runtime viewport/keyboard QA pending.
 - [ ] T034-B25 [FR-26; MCP BLOCKED] Check admin_list_products/read-only tooling and connector transport; store prices/MY shipping exclusively MCP preview/confirm/live readback. Never alternative edits.
 
+- [x] T034-B26 LOCAL: fast-forward synced four bot commits to 7c6ab3cdb, restored exact good A-B-A auth revision guard from ae2318711. Existing auth suite 10/10 plus source negative control passed; live login proof remains Phase D.
+- [x] T034-B27 LOCAL: original seven primary tabs restored, Home Arena link and /arena route unchanged, 44px controls preserved. bottom-nav 9/9 + nav 2/2 + new regression 10/10.
+- [x] T034-B28 LOCAL: removed running->false duration reset effect, absolute wall-clock deadline/pause helper, explicit Start/Resume vs Pause, Reset and pause-required duration edits. Focused 034 test passed; end-to-end real browser stopwatch pending C12.
+- [x] T034-B29 LOCAL: separate per-team foul/red +/- controls with zero-bound and event history; Undo Last restores one event only in current game. Pure local storage helper and negative tests passed; no official server calls added.
+- [x] T034-B30 LOCAL: existing ILWIR asset in compact sticky header and above clock, timer Start/Pause/Resume hierarchy, foreground z-layers, opaque high-contrast footer and 44px duration controls, improved team action buttons. Browser screenshots and actual accessibility checks still C12.
+- [x] T034-B31 LOCAL: ChatBubble AvatarTier now renders at 40px rather than 32px with a 44px wrapper, still delegating photo to proven non-cropping PlayerAvatar. Device/avatar comparison still pending.
+- [ ] T034-B32 [BLOCKED PRIVACY] Existing whatsapp_preferences.opted_in covers platform transactional messages only; host payments endpoint and profile-cache intentionally omit player phone. Needs separate opt-in and host-only authorization before direct WhatsApp button. In-app Chat remains functional and unchanged.
+- [x] T034-B33 Physical scoreboard photo references reviewed; generated a multi-screen ILWIR SPORTS Arena visual concept for design direction only, not as code or a production screenshot.
+
 ## C QA and review
 - [ ] T034-C01 Focused tests, TypeScript, session-core, orientation and offline Chrome screenshots.
 - [ ] T034-C02 Isolated new account deep-link signup and join/leave/paid/free/waitlist/QR.
@@ -49,6 +58,11 @@ Unchecked tasks stay unchecked without named source and browser evidence.
 - [ ] T034-C08 Negative-control tests: grouped-query failure does not produce fake empty; membership outage exposes zero historical rows; wind missing/bad direction never invented; avatar fallback; WhatsApp lack-of-consent cannot reveal a phone.
 - [ ] T034-C09 Runtime browser capture on 320/375/493+desktop of sessions list/My Sessions/session 4-3-3/payment avatar comparison/editor navigation; no user-facing click should change live money, attendance or lineup. Confirm consent gate before WhatsApp.
 - [ ] T034-C10 Review A→B→C consistency, tracked-diff and dependency gates; full pre-push guard, CI failure distinction and asset/route fingerprints.
+
+- [x] T034-C11 LOCAL: bot removed revision map and guard; restoration is byte-for-byte from ae2318711 and existing phase-c-hotfix auth suite passed 10/10. Live signed-in login proof remains D.
+- [ ] T034-C12 Arena 320/375/493/desktop and landscape screen captures: header, Start→Pause→Resume and corrected timer, fouls/red +/- and undo, footer not dimmed; touch keyboard semantics.
+- [ ] T034-C13 Verify 7 bottom tabs and Home Arena entry, direct /arena guest route, no fake auth/redirect, chat avatar current vs raw.
+- [ ] T034-C14 Full source review, dependency gate, session-core, TypeScript and pre-push-main-guard, no local production build.
 
 ## D Deploy and proof
 - [ ] T034-D01 Guarded fast-forward push to GitHub main after fetch/merge checks.

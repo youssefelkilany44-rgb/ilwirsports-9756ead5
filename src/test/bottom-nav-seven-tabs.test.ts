@@ -21,12 +21,11 @@ import { resolve } from "node:path";
 
 const NAV = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
 
-describe("bottom nav: eight primary tabs with scroll-safe touch targets", () => {
-  it("exposes all eight destinations as primary", () => {
-    expect(PRIMARY_NAV_ITEMS).toHaveLength(8);
+describe("bottom nav: seven primary tabs with scroll-safe touch targets", () => {
+  it("exposes all seven destinations as primary", () => {
+    expect(PRIMARY_NAV_ITEMS).toHaveLength(7);
     expect(PRIMARY_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
-      "Arena",
       "Sessions",
       "Chats",
       "Clubs",
@@ -55,13 +54,13 @@ describe("bottom nav: eight primary tabs with scroll-safe touch targets", () => 
    * MEASURED FLOOR: seven 44px targets + six 3px gaps + 8px row padding = 334px.
    * 320px is therefore IMPOSSIBLE for seven tabs at the iOS minimum touch size, and
    * this gate proved it rather than letting the touch target be quietly shrunk to
-   * make a number pass. The supported floor is 360px (the narrowest common Android
-   * width). If 320px ever has to be supported, the honest options are a horizontally
-   * scrollable row or fewer tabs — never a sub-44px target.
+   * make a number pass. The layout supports 320px through horizontal scrolling; this row still cannot
+   * fit seven 44px targets without scrolling. The honest options are horizontal
+   * scrolling or fewer tabs — never a sub-44px target.
    */
-  it("eight 44px targets require a scrollable row at the 360px floor", () => {
+  it("seven 44px targets require a scrollable row at 320px", () => {
     const used = PRIMARY_NAV_ITEMS.length * 44 + (PRIMARY_NAV_ITEMS.length - 1) * 3 + 8;
-    expect(used).toBeGreaterThan(360);
+    expect(used).toBeGreaterThan(320);
     const src = readFileSync(NAV, "utf8");
     expect(src).toContain("overflow-x-auto");
     expect(src).toContain("min-w-[44px]");
@@ -75,8 +74,11 @@ describe("bottom nav: eight primary tabs with scroll-safe touch targets", () => 
     expect(334).toBeGreaterThan(320);
   });
 
-  it("ensures Arena is a directly reachable second primary tab", () => {
-    expect(PRIMARY_NAV_ITEMS[1].to).toBe("/arena");
+  it("keeps Arena available from Home, but never as a bottom tab", () => {
+    expect(PRIMARY_NAV_ITEMS.some((item) => item.to === "/arena")).toBe(false);
+    expect(PRIMARY_NAV_ITEMS[1].to).toBe("/sessions");
+    const home = readFileSync(resolve(process.cwd(), "src/routes/_tabs.index.tsx"), "utf8");
+    expect(home).toContain('to="/arena"');
     expect(MORE_NAV_ITEMS).toHaveLength(0);
   });
 

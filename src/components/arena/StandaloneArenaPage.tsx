@@ -24,11 +24,12 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Play,
+  Pause,
   Megaphone,
   MicOff,
   Bell,
   MoreHorizontal,
-  ChevronLeft,
 } from "lucide-react";
 import {
   fmt,
@@ -53,11 +54,12 @@ import {
 } from "@/hooks/use-arena-announcer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { warmPublicArenaOffline } from "@/lib/arena-offline";
+import ilwirLogo from "@/assets/ilwir-sports-logo.png";
+import { arenaDeadline, arenaSecondsRemaining, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
 
 /* ─────────────────────────────── storage ─────────────────────────────── */
 const LS_KEY = "ilwir.staff-arena.v1";
 
-type ArenaLocalEvent = { kind: "goal" | "score correction" | "foul" | "red card"; side: "left" | "right"; before: number; after: number; game: number; at: number };
 
 type StaffArenaState = {
   leftName: string;
@@ -148,6 +150,7 @@ export function StandaloneArenaPage() {
 
   // Timer engine — local only.
   const [running, setRunning] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [remaining, setRemaining] = useState(s.duration);
   const endAtRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -166,20 +169,16 @@ export function StandaloneArenaPage() {
     });
   }, [announcerOn, announcer]);
 
-  // Reset the displayed clock whenever duration changes and we're not running.
-  useEffect(() => {
-    if (!running) setRemaining(s.duration);
-  }, [s.duration, running]);
-
   // Tick loop
   useEffect(() => {
     if (!running) return;
     const loop = () => {
       const end = endAtRef.current ?? 0;
-      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      const left = arenaSecondsRemaining(end, Date.now());
       setRemaining(left);
       if (left <= 0) {
         setRunning(false);
+        setHasStarted(false);
         endAtRef.current = null;
         try {
           fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
@@ -219,17 +218,19 @@ export function StandaloneArenaPage() {
   const start = useCallback(() => {
     ensureAC();
     if (remaining <= 0) setRemaining(s.duration);
-    endAtRef.current = Date.now() + (remaining > 0 ? remaining : s.duration) * 1000;
+    endAtRef.current = arenaDeadline(Date.now(), remaining, s.duration);
+    setHasStarted(true);
     setRunning(true);
   }, [remaining, s.duration]);
   const pause = useCallback(() => {
     if (!endAtRef.current) return;
-    setRemaining(Math.max(0, Math.round((endAtRef.current - Date.now()) / 1000)));
+    setRemaining(arenaSecondsRemaining(endAtRef.current, Date.now()));
     endAtRef.current = null;
     setRunning(false);
   }, []);
   const reset = useCallback(() => {
     setRunning(false);
+    setHasStarted(false);
     endAtRef.current = null;
     setRemaining(s.duration);
   }, [s.duration]);
@@ -250,21 +251,18 @@ export function StandaloneArenaPage() {
     });
   };
 
-  const recordLocalEvent = (side: "left" | "right", kind: "foul" | "red card") => {
-    setS((cur) => {
-      const key = kind === "foul" ? (side === "left" ? "leftFouls" : "rightFouls") : (side === "left" ? "leftReds" : "rightReds");
-      const nextVal = cur[key] + 1;
-      return { ...cur, [key]: nextVal, history: [...cur.history.slice(-99), { kind, side, before: cur[key], after: nextVal, game: cur.game, at: Date.now() }] };
-    });
+  const recordLocalEvent = (side: "left" | "right", kind: "foul" | "red card", delta: -1 | 1) => {
+    setS((cur) => adjustLocalPenalty(cur, side, kind, delta));
   };
-  const undoLocalEvent = () => setS((cur) => {
-    const event = cur.history.at(-1);
-    if (!event || event.game !== cur.game) return cur;
-    const key = event.kind === "foul" ? (event.side === "left" ? "leftFouls" : "rightFouls") : event.kind === "red card" ? (event.side === "left" ? "leftReds" : "rightReds") : event.side === "left" ? "leftScore" : "rightScore";
-    return { ...cur, [key]: event.before, history: cur.history.slice(0, -1) };
-  });
+  const undoLocalEvent = () => setS(undoLastArenaEvent);
 
-  const setDuration = (sec: number) => patch({ duration: clamp(sec, 30, 3600) });
+  const setDuration = (sec: number) => {
+    if (running) return; // The live countdown is authoritative until paused.
+    const duration = clamp(sec, 30, 3600);
+    patch({ duration });
+    setRemaining(duration);
+    setHasStarted(false);
+  };
   const bumpDuration = (delta: number) => setDuration(s.duration + delta);
   const nextGame = () => {
     reset();
@@ -390,11 +388,13 @@ export function StandaloneArenaPage() {
           className="h-9 w-9 cursor-pointer rounded-full border border-white/20 bg-transparent p-0"
         />
       </div>
-      <div role="group" aria-label={`${name} foul and card controls`} className="flex flex-wrap justify-center gap-1.5">
-        <button type="button" onClick={() => recordLocalEvent(side, "foul")} className="min-h-11 rounded-xl border border-amber-400/25 bg-amber-300/10 px-2.5 py-2 text-[11px] font-bold text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={`Record foul for ${name}`}>
+      <div role="group" aria-label={`${name} foul and card controls`} className="flex w-full flex-wrap items-center justify-center gap-1.5">
+        <button type="button" onClick={() => recordLocalEvent(side, "foul", -1)} disabled={s[side === "left" ? "leftFouls" : "rightFouls"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-amber-400/35 bg-amber-300/10 text-amber-100 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={`Decrease fouls for ${name}`}><Minus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => recordLocalEvent(side, "foul", +1)} className="min-h-11 rounded-xl border border-amber-400/45 bg-amber-300/15 px-2.5 py-2 text-[11px] font-bold text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={`Record foul for ${name}`}>
           Fouls {s[side === "left" ? "leftFouls" : "rightFouls"]}
         </button>
-        <button type="button" onClick={() => recordLocalEvent(side, "red card")} className="min-h-11 rounded-xl border border-red-500/35 bg-red-500/10 px-2.5 py-2 text-[11px] font-bold text-red-200 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={`Record red card for ${name}`}>
+        <button type="button" onClick={() => recordLocalEvent(side, "red card", -1)} disabled={s[side === "left" ? "leftReds" : "rightReds"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-red-500/35 bg-red-500/10 text-red-200 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={`Decrease red cards for ${name}`}><Minus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => recordLocalEvent(side, "red card", +1)} className="min-h-11 rounded-xl border border-red-500/45 bg-red-500/15 px-2.5 py-2 text-[11px] font-bold text-red-200 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={`Record red card for ${name}`}>
           Red {s[side === "left" ? "leftReds" : "rightReds"]}
         </button>
       </div>
@@ -404,7 +404,7 @@ export function StandaloneArenaPage() {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[60] flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-black text-white select-none"
+      className="fixed inset-0 z-[60] isolate flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-black text-white select-none"
     >
       {/* PASS 2 — shared motion styles + luxe mesh backdrop + one-shot
           ignition wipe on Start (deduped by game count). */}
@@ -422,16 +422,20 @@ export function StandaloneArenaPage() {
         volume={s.volume}
       />
       {/* Header */}
-      <header className="flex items-center gap-2 px-3 py-2 sm:px-5">
+      <header className="sticky top-0 z-30 flex shrink-0 items-center gap-2 border-b border-white/15 bg-[#0a141e] px-3 py-2 sm:px-5">
         <Link
           to="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold uppercase tracking-[0.2em] text-white/85 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
           aria-label="Close arena"
         >
           <X className="h-4 w-4" aria-hidden /> Close
         </Link>
-        <div className="ml-2 text-[11px] font-bold uppercase tracking-[0.28em] text-white/60">
-          ILWIR Arena · Game {s.game}
+        <div className="flex min-w-0 items-center gap-2" aria-label={`ILWIR Arena, game ${s.game}`}>
+          <img src={ilwirLogo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-[11px] font-black uppercase tracking-[0.1em] text-white">ILWIR Arena</div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">Game {s.game}</div>
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -499,7 +503,7 @@ export function StandaloneArenaPage() {
               aria-label="More controls"
               aria-haspopup="menu"
               aria-controls="staff-arena-overflow-menu"
-              className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
+              className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden />
             </summary>
@@ -553,7 +557,7 @@ export function StandaloneArenaPage() {
           <button
             type="button"
             onClick={toggleFs}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             aria-label={fs ? "Exit fullscreen" : "Enter fullscreen"}
           >
             {fs ? (
@@ -565,19 +569,9 @@ export function StandaloneArenaPage() {
         </div>
       </header>
 
-      {/* Portrait-mobile floating Back — mirrors /sessions/$id/arena so the
-          exit affordance is always thumb-reachable, not hidden in the header. */}
-      <Link
-        to="/"
-        aria-label="Back to home"
-        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden /> Back
-      </Link>
-
       {/* Main grid: clock centered, score columns flanking */}
       <main
-        className="grid flex-1 min-h-[260px] grid-cols-2 items-center gap-3 px-3 pb-3 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] landscape:gap-3 xl:px-10 xl:pb-8"
+        className="relative z-10 grid flex-1 min-h-[260px] grid-cols-2 items-center gap-3 px-3 pb-3 sm:px-6 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] landscape:gap-3 xl:px-10 xl:pb-8"
         style={{
           paddingLeft: "max(0.75rem, env(safe-area-inset-left))",
           paddingRight: "max(0.75rem, env(safe-area-inset-right))",
@@ -591,10 +585,14 @@ export function StandaloneArenaPage() {
           role="timer"
           aria-atomic="true"
           aria-label={`Time remaining ${fmt(remaining)}`}
-          className="relative order-1 col-span-2 flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl px-1 py-2 font-black tabular-nums leading-none tracking-tight text-[#ff564d] drop-shadow-[0_0_20px_rgba(239,68,68,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:order-none lg:col-span-1 landscape:order-none landscape:col-span-1"
+          className="relative order-1 col-span-2 flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl px-1 py-2 font-black tabular-nums leading-none tracking-tight text-[#ff564d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:order-none lg:col-span-1 landscape:order-none landscape:col-span-1"
         >
           {/* Static ghosted ILWIR monogram behind the clock. */}
           <ArenaMonogram />
+          <div className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-[#11241d] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-200">
+            <img src={ilwirLogo} alt="" width={20} height={20} className="h-5 w-5 rounded object-contain" />
+            ILWIR · Game {s.game}
+          </div>
           <ArenaDigits seconds={remaining} />
           {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
               nothing rotates during live play). Seeded by game number. */}
@@ -606,23 +604,25 @@ export function StandaloneArenaPage() {
               <button
                 type="button"
                 onClick={pause}
-                className="rounded-full bg-white text-black px-5 py-2 text-sm font-black uppercase tracking-[0.28em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-black uppercase tracking-[0.18em] text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="Pause clock"
               >
-                Pause
+                <Pause className="h-4 w-4" aria-hidden /> Pause
               </button>
             ) : (
               <button
                 type="button"
                 onClick={start}
-                className="rounded-full bg-emerald-400 text-black px-6 py-2 text-sm font-black uppercase tracking-[0.28em] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-400 px-6 py-3 text-sm font-black uppercase tracking-[0.18em] text-black hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+                aria-label={hasStarted ? "Resume clock" : "Start clock"}
               >
-                Start
+                <Play className="h-4 w-4" aria-hidden /> {hasStarted ? "Resume" : "Start"}
               </button>
             )}
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-white/85 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-white/20 bg-[#182735] px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               aria-label="Reset clock"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
@@ -642,15 +642,16 @@ export function StandaloneArenaPage() {
       </main>
 
       {/* Consolidated timer control cluster */}
-      <footer className="shrink-0 border-t border-white/10 bg-black/60 px-2 py-2 sm:px-6 sm:py-4">
+      <footer className="relative z-10 shrink-0 border-t border-emerald-400/25 bg-[#0b1722] px-2 py-3 shadow-[0_-14px_40px_rgba(0,0,0,0.6)] sm:px-6 sm:py-4">
         <div className="mx-auto flex max-w-4xl flex-col items-center gap-3">
-          <div className="text-[10px] font-bold uppercase tracking-[0.32em] text-white/50">
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">
             Game length
           </div>
           <div role="toolbar" aria-label="Game length steppers" className="flex max-w-full items-center justify-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={() => bumpDuration(-60)}
+              disabled={running}
               aria-label="Decrease game length by 1 minute"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -666,6 +667,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(-10)}
+              disabled={running}
               aria-label="Decrease game length by 10 seconds"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -687,6 +689,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(+10)}
+              disabled={running}
               aria-label="Increase game length by 10 seconds"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -701,6 +704,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(+60)}
+              disabled={running}
               aria-label="Increase game length by 1 minute"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -725,11 +729,12 @@ export function StandaloneArenaPage() {
                   key={sec}
                   type="button"
                   onClick={() => setDuration(sec)}
+                  disabled={running}
                   aria-pressed={active}
-                  className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold uppercase tracking-[0.22em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                  className={`min-h-11 rounded-full px-3.5 text-xs font-bold uppercase tracking-[0.12em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-55 ${
                     active
                       ? "bg-emerald-400 text-black shadow-[0_6px_20px_-6px_rgba(52,211,153,0.6)]"
-                      : "bg-white/10 text-white/85 hover:bg-white/20"
+                      : "border border-white/20 bg-[#263443] text-white hover:bg-[#34495d]"
                   }`}
                 >
                   {fmt(sec)}
@@ -737,7 +742,8 @@ export function StandaloneArenaPage() {
               );
             })}
           </div>
-          <div className="flex items-center gap-3 pt-1">
+          {running && <p className="text-xs font-semibold text-emerald-200">Pause the clock to change the game length.</p>}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
               Buzzer
             </label>
@@ -763,7 +769,7 @@ export function StandaloneArenaPage() {
               value={s.volume}
               onChange={(e) => patch({ volume: Number(e.target.value) })}
               aria-label="Buzzer volume"
-              className="w-32 accent-emerald-400"
+              className="w-28 accent-emerald-400"
             />
           </div>
         </div>
