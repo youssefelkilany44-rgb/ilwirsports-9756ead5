@@ -60,7 +60,8 @@ describe("T070 — indoor venue keeps sheltered messaging (FR-079)", () => {
       <WeatherCompanion venueType="indoor" lat={null} lng={null} startAt={null} />,
     );
     expect(screen.getByText(/indoor venue/i)).toBeInTheDocument();
-    expect(screen.getByText(/protected from weather/i)).toBeInTheDocument();
+    expect(screen.getByText(/play is under cover/i)).toBeInTheDocument();
+    expect(screen.getByTestId("indoor-arrival-weather")).toBeInTheDocument();
     // No outdoor snapshot cells: temp/rain/wind labels must be absent.
     expect(screen.queryByText(/^temp$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^rain$/i)).not.toBeInTheDocument();

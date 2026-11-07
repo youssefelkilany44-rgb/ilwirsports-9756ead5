@@ -82,3 +82,11 @@ These instructions were loaded as local skill documents and followed manually; s
 - **Headed Chrome local source check:** Vite dev HTTP 200 at 320/375/493px, no pageerror/overflow, **but session detail remained loading skeleton**: lineup, map, Join not rendered. This is **NOT a pass** and cannot count as Phase D QA; screenshots under `D:/qa-evidence/spec033/local-preview`. Dev server terminated. Baseline production browser tests are for existing published revision only.
 - **NOT DONE:** New-account deep-link free/paid real journey; real provider/Android keyboard; production exact deployed SHA; full CI runner test/build. Do not check T033-08/T033-09 as complete.
 - **Follow-up scope separate from this release:** existing session/venue error boundaries and chat retry must be measured before adding duplicates; current chat send timeout is 15 seconds, proposed target 6; keyboard inset may double-count viewport resize and requires real device evidence.
+
+## 2026-11-07 Phase C release gate (owner-directed push/publish)
+
+- Re-ran 12 session suites on 7592fab83: 143 passed, 1 failed, 6 skipped. The failure was src/test/session-state-guarantees.test.tsx expecting the pre-A05 indoor copy 'protected from weather'. WeatherCompanion intentionally shows 'Play is under cover...' plus indoor-arrival-weather. Test updated; file re-run 12/12 PASS.
+- Full tsc --noEmit -p tsconfig.json with 8 GB heap after the test fix: EXIT 0 (171 s).
+- origin/main 717dad813 is an ancestor of the branch (0 behind / 5 ahead). No supabase/migrations changes vs main, so nothing to apply.
+- GitHub Actions: 21 workflows still fail before executing steps; logs not readable from this environment. Local gates above are the only correctness evidence.
+- Checkboxes: no additional task ticked in this step. T033-05/06, A01-A04, A06, A09, A10 still need device/provider/visual proof; T033-08/09 are Phase D/release.
