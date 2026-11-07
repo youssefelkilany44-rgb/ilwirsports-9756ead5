@@ -2,6 +2,7 @@
 
 - Read `HANDOFF.md` before editing and update it before stopping. Use one active writer in this worktree; other agents inspect or work in isolated worktrees. Never force-push or combine unrelated changes.
 - Preserve the existing TanStack Start, React, Supabase, Cloudflare, Capacitor, and Lovable architecture. Inspect the owning boundary first; make the smallest evidence-backed change.
+- Hosted build heap is set in the package.json build scripts (NODE_OPTIONS); the nitro server bundle is the peak-memory step, so raise that limit rather than adding per-environment vite tweaks when it OOMs.
 - Keep venue basemap lifetime independent of controlled pin coordinates; recreate on explicit retry or venue removal so tile callbacks remain valid across moves.
 - Brand name is **ILWIR SPORTS**. Product tone is disciplined, premium, energetic, respectful, and grounded in Iman, Leadership, Workrate, Ikhlas, and Respect.
 - Never invent users, sessions, attendance, venues, mosque or prayer-space claims, stock, prices, reviews, rewards, results, analytics, or product identifiers.
