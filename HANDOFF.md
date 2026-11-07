@@ -7190,3 +7190,8 @@ BLOCKED: Lovable `get_project` reports `latest_commit_sha=a3c56233c7e1af568ba73c
 ## 2026-11-06 — Session page release guard restoration
 - Lovable commit b156ca779 completed responsive session prayer, map and compass UI repairs. Existing previewAuthStorage.ts A-B-A broker revision guard was unintentionally removed by the bot; restored byte-for-byte from 742a304eb in isolated review worktree.
 - Local validation: 47 focused tests across 6 suites pass; 39 disposable PGlite session-core contract assertions pass. No production data changes. Still require guarded push, Lovable publish, live identity and browser smoke.
+
+## 2026-11-07 â€” Hosted build OOM (nitro "rendering chunks"), third occurrence
+- Cause: V8 heap limit (8 GB) reached while Rollup renders the nitro (cloudflare-module) server bundle; client + nitro run in one process. Not a code error; no new deps since 2026-10-21, the app graph (~6.2k modules) grew past the limit.
+- Note: cloudflare-module preset already sets `minify: false`, so the earlier `nitro.minify` tweak was a no-op.
+- Fix: `build` / `build:dev` scripts now use `--max-old-space-size=12288`. Not built locally (owner rule); next Lovable publish is the proof.
