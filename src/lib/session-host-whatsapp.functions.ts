@@ -1,11 +1,10 @@
 /**
- * Spec 034 R034-08 — player-controlled, per-session host WhatsApp consent.
- *
- * Not the existing platform review-link opt-in. Only the verified owner of
- * a phone number can opt in; only the CURRENT host of that session may open
- * a manual WhatsApp chat, and only for an active, unblocked participant.
- * No number is included in listSessionPayments or any roster response.
- * No automated outbound messages and no official payment state change.
+ * Spec 034 — host contact for a saved, valid profile phone.
+ * The current session host may open an editable WhatsApp draft for an active,
+ * unblocked player. No new opt-in switch is required when a number is saved
+ * through onboarding, the join flow or profile settings. An explicit player
+ * opt-out always wins. No phone is included in listings; each access is audited.
+ * This is not platform transactional-message consent and never sends a message.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -34,15 +33,15 @@ async function findPlayer(sessionId: string, userId: string) {
   return data;
 }
 
-async function getVerifiedPhone(userId: string): Promise<string | null> {
+async function getSavedPhone(userId: string): Promise<string | null> {
   const { data, error } = await db.from("profiles")
-    .select("phone, phone_verified_at").eq("id", userId).maybeSingle();
-  if (error || !data?.phone_verified_at || !data.phone) return null;
+    .select("phone").eq("id", userId).maybeSingle();
+  if (error || !data?.phone) return null;
   const normalized = normalizeToE164(String(data.phone));
   return normalized.ok ? normalized.e164 : null;
 }
 
-/** The logged-in player may inspect only their OWN consent (no phone returned). */
+/** The logged-in player may inspect only their OWN saved-phone contact preference (no phone returned). */
 export const getMyHostWhatsAppConsent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => sessionInput.parse(value))
@@ -50,22 +49,23 @@ export const getMyHostWhatsAppConsent = createServerFn({ method: "POST" })
     const userId = (context as any).userId as string;
     const [participant, phone, session] = await Promise.all([
       findPlayer(data.session_id, userId),
-      getVerifiedPhone(userId),
+      getSavedPhone(userId),
       db.from("sessions").select("host_id").eq("id", data.session_id).maybeSingle(),
     ]);
     const { data: row, error } = await db.from("session_host_whatsapp_consents")
-      .select("opted_in, host_user_id, opted_in_at").eq("session_id", data.session_id)
+      .select("opted_in").eq("session_id", data.session_id)
       .eq("user_id", userId).maybeSingle();
-    if (error || session.error || !session.data) return { available: false, eligible: false, opted_in: false, phone_verified: !!phone };
+    if (error || session.error || !session.data) return { available: false, eligible: false, opted_in: false, phone_saved: !!phone };
     return {
       available: true,
       eligible: validParticipant(participant),
-      opted_in: row?.opted_in === true && row?.host_user_id === session.data?.host_id && (!participant?.joined_at || !row?.opted_in_at || new Date(row.opted_in_at) >= new Date(participant.joined_at)),
-      phone_verified: !!phone,
+      // No row = normal host contact for a saved phone. Explicit off always wins.
+      opted_in: Boolean(phone) && row?.opted_in !== false,
+      phone_saved: !!phone,
     };
   });
 
-/** Off by default. Revoking is allowed after leaving a session, too. */
+/** Saved phone is enabled by default; explicit opt-out is persisted and reversible. */
 export const setMyHostWhatsAppConsent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => setInput.parse(value))
@@ -77,7 +77,7 @@ export const setMyHostWhatsAppConsent = createServerFn({ method: "POST" })
     if (data.opted_in) {
       const participant = await findPlayer(data.session_id, userId);
       if (!validParticipant(participant)) throw new Error("Join the session before enabling host contact.");
-      if (!await getVerifiedPhone(userId)) throw new Error("Verify your phone number before enabling WhatsApp contact.");
+      if (!await getSavedPhone(userId)) throw new Error("Save a valid phone number in your profile for WhatsApp contact.");
     }
     const now = new Date().toISOString();
     const { error } = await db.from("session_host_whatsapp_consents").upsert({
@@ -114,16 +114,17 @@ export const getHostPlayerWhatsAppContact = createServerFn({ method: "POST" })
     if (!validParticipant(participant)) {
       return { ok: false as const, reason: "not_participating" as const };
     }
-    const { data: consent, error: consentError } = await db.from("session_host_whatsapp_consents")
-      .select("opted_in, host_user_id, opted_in_at").eq("session_id", data.session_id)
+    // Existing explicit opt-outs are respected, but a missing consent row
+    // does not stop the host using a phone saved for session coordination.
+    const { data: preference, error: preferenceError } = await db.from("session_host_whatsapp_consents")
+      .select("opted_in").eq("session_id", data.session_id)
       .eq("user_id", data.participant_user_id).maybeSingle();
-    if (consentError) return { ok: false as const, reason: "unavailable" as const };
-    if (consent?.opted_in !== true || consent.host_user_id !== hostId ||
-        (participant?.joined_at && consent?.opted_in_at && new Date(consent.opted_in_at) < new Date(participant.joined_at))) {
-      return { ok: false as const, reason: "not_opted_in" as const };
+    if (preferenceError) return { ok: false as const, reason: "unavailable" as const };
+    if (preference?.opted_in === false) {
+      return { ok: false as const, reason: "contact_disabled" as const };
     }
-    const phone = await getVerifiedPhone(data.participant_user_id);
-    if (!phone) return { ok: false as const, reason: "phone_unverified" as const };
+    const phone = await getSavedPhone(data.participant_user_id);
+    if (!phone) return { ok: false as const, reason: "phone_missing" as const };
     const { error: auditError } = await db.from("session_host_whatsapp_contact_audit").insert({
       session_id: data.session_id,
       actor_host_id: hostId,

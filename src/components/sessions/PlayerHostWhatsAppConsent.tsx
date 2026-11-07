@@ -1,6 +1,6 @@
 /**
- * Spec 034 — per-session, player-controlled disclosure to the session host.
- * Never reuse the platform's review-link WhatsApp opt-in as host consent.
+ * Saved phone enables host contact for session coordination without an extra
+ * opt-in step. A player may explicitly disable it for this session any time.
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ export function PlayerHostWhatsAppConsent({ sessionId }: { sessionId: string }) 
     try {
       await update({ data: { session_id: sessionId, opted_in: next } });
       await qc.invalidateQueries({ queryKey });
-      toast.success(next ? "Host WhatsApp contact enabled for this session" : "Host WhatsApp contact turned off");
+      toast.success(next ? "Host WhatsApp contact available" : "Direct host WhatsApp contact disabled");
     } catch (error: any) {
       toast.error(error?.message ?? "Couldn't save your contact preference");
     } finally {
@@ -40,41 +40,41 @@ export function PlayerHostWhatsAppConsent({ sessionId }: { sessionId: string }) 
     }
   };
 
-  if (isLoading) return <div className="mt-3 rounded-xl border border-border/70 p-3 text-xs text-mist">Checking WhatsApp contact setting…</div>;
+  if (isLoading) return <div className="mt-3 rounded-xl border border-border/70 p-3 text-xs text-mist">Checking host contact preference…</div>;
   if (isError || !data?.available) {
-    return <p className="mt-3 text-xs text-mist" role="status">Host WhatsApp contact is unavailable for now. You can still use private session chat.</p>;
+    return <p className="mt-3 text-xs text-mist" role="status">Host contact preference is unavailable for now. You can still use private session chat.</p>;
   }
   if (!data.eligible) return null;
 
   const enabled = data.opted_in === true;
   return (
-    <section aria-label="Host WhatsApp contact consent" className="mt-3 rounded-2xl border border-emerald-core/30 bg-card/70 p-4">
+    <section aria-label="Session host WhatsApp contact preference" className="mt-3 rounded-2xl border border-emerald-core/30 bg-card/70 p-4">
       <div className="flex items-start gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-core/10 text-emerald-glow"><MessageCircle className="h-5 w-5" aria-hidden /></div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-bold text-pearl">Allow this host to WhatsApp me</h3>
+          <h3 className="text-sm font-bold text-pearl">WhatsApp contact from your session host</h3>
           <p className="mt-1 text-xs leading-relaxed text-mist">
-            Optional. When on, only the host of this session can open WhatsApp using your verified phone number for session coordination or payment questions. Your number is not shown on the lineup, other player profiles or public pages. Turn it off any time.
+            When a valid phone number is saved in your profile, this session's host can open a WhatsApp chat to coordinate the match or discuss payment. No extra opt-in is needed. Other players cannot see your number, and you can disable direct host contact below.
           </p>
-          {!data.phone_verified && (
+          {!data.phone_saved && (
             <a href="/settings/phone" className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-bold text-emerald-glow underline">
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Verify your phone to enable
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Add a phone number
             </a>
           )}
         </div>
         <label className="inline-flex min-h-11 shrink-0 items-center gap-2">
-          <span className="sr-only">Allow this session host to contact me on WhatsApp</span>
+          <span className="sr-only">Disable WhatsApp contact from this session host</span>
           <Switch
-            checked={enabled}
-            onCheckedChange={(next) => { void change(next); }}
-            disabled={saving || (!data.phone_verified && !enabled)}
-            aria-label="Allow this session host to contact me on WhatsApp"
+            checked={!enabled && data.phone_saved}
+            onCheckedChange={(blocked) => { void change(!blocked); }}
+            disabled={saving || !data.phone_saved}
+            aria-label="Disable WhatsApp contact from this session host"
           />
         </label>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-glow">
         <ShieldCheck className="h-4 w-4" aria-hidden />
-        {enabled ? "Enabled only for this host · revoke any time" : "Off — your phone remains private"}
+        {!data.phone_saved ? "Add a number in your profile to allow host contact" : enabled ? "Saved phone available only to the session host · switch on above to disable" : "Direct host WhatsApp contact disabled for this session"}
       </div>
     </section>
   );

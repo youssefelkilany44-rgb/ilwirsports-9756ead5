@@ -107,6 +107,23 @@ describe("T13 — LineupPitch geometry and slots", () => {
     expect(within(list).getAllByText(/^Sub \d+ — open$/)).toHaveLength(2);
   });
 
+  it("keeps confirmed and pending ticks above intact portrait tier rings", () => {
+    const { container } = render(<LineupPitch view={lineup()} teamIndex={0} mode="view" {...FUTSAL} onHostTap={() => {}} />);
+    const approved = container.querySelector('[data-pitch-slot="GK"] [data-lineup-tick]') as HTMLElement;
+    const pending = container.querySelector('[data-pitch-slot="ALA"] [data-lineup-tick]') as HTMLElement;
+    expect(approved.dataset.tickStatus).toBe("confirmed");
+    expect(pending.dataset.tickStatus).toBe("pending");
+    expect(approved.getAttribute("title")).toBe("Paid");
+    expect(pending.getAttribute("title")).toBe("Awaiting payment");
+    for (const tick of [approved, pending]) {
+      expect(tick.className).toContain("z-30");
+      expect(tick.className).toContain("pointer-events-none");
+      expect(tick.className).toContain("-right-2");
+      expect(tick.className).toContain("-top-2");
+    }
+    expect(approved.closest('[data-pitch-slot]')?.querySelector('button[title^="Move"]')).toBeTruthy();
+  });
+
   it("marks a full SUB bench disabled in pick mode", () => {
     const view = lineup({
       positionLimits: { SUB: 2 },

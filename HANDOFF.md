@@ -1,3 +1,11 @@
+## 2026-11-08 — Saved-phone host WhatsApp and lineup tick corrections (local, release pending)
+
+OWNER OVERRIDE: A valid phone saved in profiles.phone via onboarding, join or profile settings is sufficient for the CURRENT session host to open an editable WhatsApp draft for a joined/attended, unblocked participant. No separate player enable switch or OTP verification required; existing explicit per-session opt-out still blocks. Host ID and session status are checked on every click, number is returned only to authorized actor (not listing/MCP), E.164 normalized, access audited before return, external wa.me link never auto-sends. Player page shows notice and an opt-out switch. Private Chat fallback for missing/invalid/blocked numbers.
+
+Lineup: approved check / pending hourglass now render in z-30 high-contrast green/amber 24px badges outside top-right of 56px avatar, above clickable portrait and tier ring; source payment-tick semantics, receipt status and host Move sheet unchanged.
+
+EVIDENCE: 59/59 focused tests from 5 suites passed (034 host WhatsApp, 023 payment tick, pitch, host movement, 034 browser annotations). No live player contact or payment mutation. TypeScript/full pre-push guard and deployment proof are separately pending. Do not claim release without verify. Original untracked QA screenshots/scripts remain untouched.
+
 ## 2026-11-08 06:50 MYT — Screenshot annotations 1-9 follow-up (local edits; release pending)
 
 DID: Changed host/admin lineup Move action to the player's own 56px portrait, removing green pill overlay that obscured ST/GK/CB photo; accessible per-player Move aria-label, host-only hint, existing guarded HostMoveSheet + list fallback preserved. Updated WhatsApp payment contact from two-tap post-consent Open link to a single button: after server check, audit, validated E.164 and explicit per-host consent, navigates current tab to wa.me editable message; missing permission/unverified phone falls back to private Chat. No automatic send, phone listing, or real customer data writes. Preserved exact requested premium invite link/pillars/quote/dua in existing URL helper. MCP echo/admin_list_products/store_overview/recent_errors ALL fail internally; do not change package prices or MY shipping by SQL/code/Lovable workaround.

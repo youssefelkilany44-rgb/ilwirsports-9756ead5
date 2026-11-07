@@ -1,5 +1,5 @@
 /**
- * Host-only payment-console WhatsApp contact. Resolve permission on click;
+ * Host-only payment-console WhatsApp contact. Resolve saved phone on click;
  * never include private phone numbers in the payments list or cache.
  */
 import { useState } from "react";
@@ -37,12 +37,12 @@ export function HostPaymentWhatsAppButton({
         window.location.assign(link);
         return;
       }
-      if (result.reason === "not_opted_in") {
-        toast.info("Player has not shared WhatsApp contact", {
-          description: "Ask them in private Chat to turn on 'Allow this host to WhatsApp me' in the session.",
+      if (result.reason === "contact_disabled") {
+        toast.info("Player has disabled direct WhatsApp contact", {
+          description: "Continue in the private session Chat.",
         });
-      } else if (result.reason === "phone_unverified") {
-        toast.info("Player's phone is not verified", { description: "Continue in the private session Chat." });
+      } else if (result.reason === "phone_missing") {
+        toast.info("No usable saved phone number", { description: "Ask the player to save their number in their profile, or use private Chat." });
       } else {
         toast.info("WhatsApp contact unavailable", { description: "Continue in private session Chat." });
       }
@@ -65,7 +65,7 @@ export function HostPaymentWhatsAppButton({
         disabled={loading}
         className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-400/10 px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-emerald-200 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:opacity-50"
         aria-label={"Contact " + playerName + " on WhatsApp"}
-        title="Opens only when this player opted in for this session"
+        title="Open WhatsApp using this player's saved number for session coordination"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MessageCircle className="h-4 w-4" aria-hidden />}
         WhatsApp

@@ -219,6 +219,9 @@ export function LineupPitch({
           if (spot) {
             const name = nameOf(spot);
             const shortLabel = lineupPitchAbbreviation(displaySport, slot.key, slot.label);
+            // A proof scan awaiting host approval is still pending, even when
+            // its source tick is a checkmark. Preserve payment-tick semantics.
+            const pendingTick = !!spot.tick && (spot.tick.symbol === "⏳" || /pending|awaiting|needed/i.test(spot.tick.label));
             const badge = anonymous ? (
               <span
                 aria-hidden="true"
@@ -283,8 +286,11 @@ export function LineupPitch({
                   )}
                   {spot.tick && (
                     <span
+                      data-lineup-tick
+                      data-tick-status={pendingTick ? "pending" : "confirmed"}
+                      title={spot.tick.label}
                       aria-hidden="true"
-                      className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-background/90 px-1 text-[11px] leading-none text-pearl ring-1 ring-white/15"
+                      className={`pointer-events-none absolute -right-2 -top-2 z-30 grid h-6 min-w-6 place-items-center rounded-full border-2 border-[#101318] px-0.5 text-xs leading-none shadow-[0_3px_12px_rgba(0,0,0,0.9)] ring-1 ${pendingTick ? "bg-amber-400 text-black ring-amber-200/70" : "bg-emerald-500 text-white ring-emerald-200/70"}`}
                     >
                       {spot.tick.symbol}
                     </span>

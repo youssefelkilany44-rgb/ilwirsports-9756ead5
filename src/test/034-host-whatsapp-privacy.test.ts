@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { buildHostWhatsAppLink } from "@/lib/session-host-whatsapp-links";
 const read = (path: string) => readFileSync(path, "utf8");
 
-describe("Spec 034 host WhatsApp contact — opt-in and security", () => {
+describe("Spec 034 host WhatsApp contact — saved number and scoped security", () => {
   it("uses official wa.me form with international number and editable prefill", () => {
     const url = buildHostWhatsAppLink("+60123456789", "Alex", "Football Saturday", "c4801cab-5a6b-4475-9a3d-f5800b230cfd");
     expect(url).toMatch(/^https:\/\/wa\.me\/60123456789\?text=/);
@@ -41,15 +41,16 @@ describe("Spec 034 host WhatsApp contact — opt-in and security", () => {
     expect(text).toContain("Match Lah");
     expect(buildHostWhatsAppLink("+60123456789", "Alex", "Match", "not-a-uuid")).toBeNull();
   });
-  it("requires per-session player grant, verified phone, host session ownership and active participant on server", () => {
+  it("uses saved profile phone without a new opt-in, while enforcing host, player and explicit opt-out boundaries", () => {
     const src = read("src/lib/session-host-whatsapp.functions.ts");
     expect(src).toContain('session_host_whatsapp_consents');
     expect(src).toContain('getHostPlayerWhatsAppContact');
     expect(src).toContain("session.host_id !== hostId");
-    expect(src).toContain("consent?.opted_in !== true");
-    expect(src).toContain("consent.host_user_id !== hostId");
-    expect(src).toContain("new Date(consent.opted_in_at) < new Date(participant.joined_at)");
-    expect(src).toContain("!data?.phone_verified_at");
+    expect(src).toContain('select("phone")');
+    expect(src).toContain("row?.opted_in !== false");
+    expect(src).toContain("preference?.opted_in === false");
+    expect(src).toContain("getSavedPhone(data.participant_user_id)");
+    expect(src).not.toContain("phone_verified_at");
     expect(src).toContain("validParticipant(participant)");
     expect(src).toContain("session_host_whatsapp_contact_audit");
     expect(src.indexOf("if (auditError)")).toBeLessThan(src.indexOf('return { ok: true as const, phone_e164: phone }'));
@@ -76,10 +77,10 @@ describe("Spec 034 host WhatsApp contact — opt-in and security", () => {
     expect(button).not.toContain("setReadyUrl(");
     expect(button).toContain("onOpenThread()");
     const player = read("src/components/sessions/PlayerHostWhatsAppConsent.tsx");
-    expect(player).toContain("checked={enabled}");
-    expect(player).toContain("disabled={saving || (!data.phone_verified && !enabled)}");
+    expect(player).toContain("checked={!enabled && data.phone_saved}");
+    expect(player).toContain("disabled={saving || !data.phone_saved}");
     expect(player).toContain("<Switch");
-    expect(player).toContain("onCheckedChange={(next) => { void change(next); }}");
-    expect(player).toContain("only the host of this session");
+    expect(player).toContain("onCheckedChange={(blocked) => { void change(!blocked); }}");
+    expect(player).toContain("No extra opt-in is needed");
   });
 });
