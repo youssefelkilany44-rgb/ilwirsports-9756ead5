@@ -131,11 +131,11 @@ export function BottomNav() {
         <ul
           data-testid="bottom-nav-list"
           data-safe-area="env(safe-area-inset-bottom, 0px)"
-          className="mx-auto flex max-w-screen-sm items-stretch justify-between px-1 py-1.5 gap-[3px] pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
+          className="mx-auto flex max-w-screen-sm snap-x snap-proximity items-stretch justify-between gap-[3px] overflow-x-auto scroll-smooth px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
         >
           {PRIMARY_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
-            const localizedLabel = t(`nav.${accent}`);
+            const localizedLabel = accent === "arena" ? "Arena" : t(`nav.${accent}`);
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = hydrated && fk ? flags[fk] : null;
@@ -148,7 +148,7 @@ export function BottomNav() {
                   : "coming_soon";
 
             return (
-              <li key={to} className="flex-1 flex justify-center min-w-0" data-tab-accent={accent}>
+              <li key={to} className="flex flex-1 shrink-0 snap-start justify-center min-w-[44px]" data-tab-accent={accent}>
                 <Link
                   to={to}
                   onClick={() => {

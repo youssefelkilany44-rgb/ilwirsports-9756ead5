@@ -36,7 +36,9 @@ import {
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { TeamsLineupStep, type TeamsLineupDraft } from "@/components/lineup/TeamsLineupStep";
-import { getSessionLineup, getSessionPrivateLinks } from "@/lib/lineup/lineup.functions";
+import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSeatPicker";
+import { formationsFor } from "@/lib/lineup/formations";
+import { claimLineupSpot, getSessionLineup, getSessionPrivateLinks } from "@/lib/lineup/lineup.functions";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -1999,6 +2001,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
   const sportFn = useServerFn(updateSessionSportSettings);
+  const claimHostSpot = useServerFn(claimLineupSpot);
   const getExtras = useServerFn(getSessionEditableExtras);
 
   const extrasQ = useQuery({
@@ -2050,6 +2053,8 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   const [playFormat, setPlayFormat] = useState<string | null>(null);
   const [minGames, setMinGames] = useState<number | null>(null);
   const [includeHost, setIncludeHost] = useState<boolean>(true);
+  const [hostTeamIndex, setHostTeamIndex] = useState(0);
+  const [hostSlotKey, setHostSlotKey] = useState<string | null>(null);
   const [sportSettings, setSportSettings] = useState<Record<string, any>>({});
   const [hydrated, setHydrated] = useState(false);
 
@@ -2063,6 +2068,35 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
       setHydrated(true);
     }
   }, [extras, hydrated]);
+
+  useEffect(() => {
+    if (!lineupQ.isFetched || !lineup?.mySpot) return;
+    setHostTeamIndex(lineup.mySpot.teamIndex);
+    setHostSlotKey(lineup.mySpot.slot);
+  }, [lineupQ.isFetched, lineup?.mySpot?.teamIndex, lineup?.mySpot?.slot]);
+
+  const hostFormation = formationsFor(sportName, playFormat ?? lineup?.format).find((f) => f.name === lineup?.formation);
+  const hostSeatSlots = hostSeatSlotOptions(hostFormation);
+  const hostSeatMut = useMutation({
+    mutationFn: async () => {
+      if (!includeHost || !lineup?.enabled || !hostSlotKey) throw new Error("Include yourself and choose a lineup position first.");
+      if (extras?.include_host !== true) {
+        await editFn({ data: { session_id: session.id, patch: { include_host: true } } });
+      }
+      const result = await claimHostSpot({ data: { session_id: session.id, team_index: hostTeamIndex, slot: hostSlotKey } });
+      if (!result.ok) throw new Error(result.message);
+      return result;
+    },
+    onSuccess: async () => {
+      toast.success("Your team and position are saved.");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["session-lineup", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
+      ]);
+    },
+    onError: (error: Error) => toast.error("Couldn't claim that position", { description: error.message || "That position may have just been taken." }),
+  });
 
   const invalidateAll = async () => {
     await Promise.all([
@@ -2224,6 +2258,25 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
           </Pill>
         </div>
       </Field>
+
+      {isFootballish && includeHost && lineup?.enabled && (
+        <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/[0.05] p-3" data-testid="host-position-editor">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-glow">Your team &amp; position</p>
+          <p className="mt-1 text-xs leading-relaxed text-mist">Being included in the 28-player squad is not the same as being on the pitch. Choose your own team and position, then save it.</p>
+          <HostSeatPicker
+            teamCount={lineup.teamCount}
+            teamNames={lineup.teams.map((team) => team.name)}
+            slots={hostSeatSlots}
+            teamIndex={hostTeamIndex}
+            slotKey={hostSlotKey}
+            onChange={(next) => { setHostTeamIndex(next.teamIndex); setHostSlotKey(next.slotKey); }}
+          />
+          <button type="button" disabled={!hostSlotKey || hostSeatMut.isPending} onClick={() => hostSeatMut.mutate()} className="mt-3 min-h-11 w-full rounded-xl bg-emerald-core px-4 py-2 text-sm font-bold text-black disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-glow">
+            {hostSeatMut.isPending ? "Saving your place…" : "Save my team & position"}
+          </button>
+          {lineup.mySpot && <p className="mt-2 text-xs text-emerald-glow" role="status">Currently seated: {lineup.teams.find((team) => team.index === lineup.mySpot?.teamIndex)?.name ?? "Team"} · {lineup.mySpot.slot}</p>}
+        </div>
+      )}
 
       {sportName && (
         <div className="rounded-2xl border border-border bg-card/40 p-3">

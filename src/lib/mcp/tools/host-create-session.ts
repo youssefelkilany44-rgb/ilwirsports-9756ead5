@@ -23,7 +23,7 @@ import { capacityForLineup } from "@/lib/lineup/capacity";
 import { formationsFor } from "@/lib/lineup/formations";
 import { classifyToolError } from "../_telemetry";
 import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
-import { saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
+import { claimSpot, saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
 import { digestUrl, WHATSAPP_INVITE_PATTERN } from "@/lib/mcp/session-lineup-mcp";
 
 /**
@@ -172,6 +172,10 @@ const Answers = {
     .max(4)
     .optional()
     .describe("Optional team names. Blank or missing names use the defaults."),
+  host_team_index: z.number().int().min(0).max(3).optional()
+    .describe("If host_plays and lineup is on: the host's team, zero-based (0 = first team). Ask, never assume."),
+  host_slot_key: z.string().regex(/^[A-Z][A-Z0-9]{0,7}$/).optional()
+    .describe("If host_plays and lineup is on: the host's chosen formation slot (GK, CB2, ST or SUB). Ask, never assume."),
   whatsapp_group_url: z
     .string()
     .trim()
@@ -263,6 +267,33 @@ export default defineTool({
     });
     if (!plan.ok) return errorResult(plan.message, plan.code);
 
+    // Spec 034: Including the host in the roster is NOT a pitch assignment.
+    // The MCP wizard must ask the same team + position question as the app
+    // wizard, before issuing a create-confirm token. Never silently choose GK.
+    const hostNeedsSpot = input.host_plays === true && plan.applicable && plan.enabled;
+    const chosenFormation = hostNeedsSpot
+      ? formationsFor(sportName, input.play_format).find((f) => f.name === plan.formation)
+      : null;
+    if (hostNeedsSpot && chosenFormation) {
+      const choices = [...chosenFormation.slots.map((s) => ({ value: s.key, label: `${s.label} (${s.key})` })), { value: "SUB", label: "Substitute / bench (SUB)" }];
+      const questions = [];
+      if (input.host_team_index === undefined) questions.push({
+        step: "Format", field: "host_team_index", ask: "You are playing. Which team will you play for?",
+        choices: Array.from({ length: plan.teamCount }, (_, i) => ({ value: i, label: plan.teamNames?.[i] ?? `Team ${i + 1}` })),
+      });
+      if (!input.host_slot_key) questions.push({
+        step: "Format", field: "host_slot_key", ask: "Which position will you play on the pitch (or SUB for bench)?", choices,
+      });
+      if (questions.length) return jsonResult({
+        status: "needs_input",
+        answered: Object.fromEntries(Object.entries(input).filter(([key, val]) => val !== undefined && key !== "confirm_token")),
+        questions,
+        next_step: "Ask the host to select their actual team and playing position. Keep the existing answers and call host_create_session again. Do not create until both are confirmed.",
+      }, "session_questions");
+      if (input.host_team_index! >= plan.teamCount) return errorResult("That host team is not on this lineup.", "HOST_TEAM_OUT_OF_RANGE");
+      if (!choices.some((c) => c.value === input.host_slot_key)) return errorResult("That host position does not exist in the chosen formation.", "HOST_SLOT_UNKNOWN");
+    }
+
     // An enabled lineup owns the booking capacity: the preview, the split fee,
     // the confirmation fingerprint and the created row all use this one number.
     // The host's requested number rides along so changing it always invalidates
@@ -319,6 +350,7 @@ export default defineTool({
       action: "host_create_session",
       payload,
       lineup,
+      hostSeat: hostNeedsSpot ? { team_index: input.host_team_index, slot: input.host_slot_key } : null,
       whatsapp: digestUrl(whatsappUrl),
     });
     const subject = `create:${userId}`;
@@ -351,6 +383,7 @@ export default defineTool({
             visibility: payload.visibility,
             access: payload.access,
             lineup: lineupSummaryLine(lineup),
+            host_position: hostNeedsSpot ? `${lineup.teamNames?.[input.host_team_index!] ?? `Team ${input.host_team_index! + 1}`} · ${input.host_slot_key}` : (input.host_plays ? "Lineup not applicable" : "Host not playing"),
             whatsapp_group: whatsappUrl ? "Link will be saved" : "None yet",
           },
           confirm_token: issueConfirmToken({ actorId: userId, tool: TOOL_NAME, target: subject, fingerprint }),
@@ -413,14 +446,31 @@ export default defineTool({
         "roster_readback_failed",
       );
     }
-    const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);
+    const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId && ["joined", "attended"].includes(p.status));
     const lineupOutcome = await persistCreateLineup(sb, userId, row.id, lineup, whatsappUrl);
+    let hostPosition: { status: "saved" | "failed" | "not_applicable"; team_index?: number; slot?: string; reason?: string } = { status: "not_applicable" };
+    if (hostNeedsSpot) {
+      if (!hostSeated) {
+        hostPosition = { status: "failed", reason: "Host is not on the joined roster; repair the roster before picking a position." };
+      } else if (lineupOutcome.status !== "saved") {
+        hostPosition = { status: "failed", reason: "Lineup could not be saved; set up the lineup before picking a host position." };
+      } else {
+        try {
+          const claimed = await claimSpot(sb, { sessionId: row.id, teamIndex: input.host_team_index!, slot: input.host_slot_key! });
+          hostPosition = claimed.ok
+            ? { status: "saved", team_index: claimed.teamIndex, slot: claimed.slot }
+            : { status: "failed", reason: claimed.message };
+        } catch {
+          hostPosition = { status: "failed", reason: "Position could not be confirmed. Open the session lineup and choose an open position." };
+        }
+      }
+    }
     const slug = row?.slug ?? null;
     // Spec 023 FR-024: the session story article is written by createSessionCore; null until it exists.
     const article = await getSessionArticleSummary(sb, row.id);
     return jsonResult(
       {
-        status: "created",
+        status: hostPosition.status === "failed" ? "created_needs_host_position" : "created",
         session_id: row.id,
         article_url: article.article_url,
         start_at: row.start_at ?? start,
@@ -429,13 +479,15 @@ export default defineTool({
         end_at_myt: fmtMyt(row.end_at ?? end, false),
         timezone: "Asia/Kuala_Lumpur",
         host_on_roster: hostSeated,
+        host_position: hostPosition,
         lineup: lineupOutcome,
         roster: `${(parts ?? []).length} / ${payload.capacity}`,
         share_link: slug ? `https://ilwirsports.app/join/${slug}` : `https://ilwirsports.app/sessions/${row.id}`,
         session_link: `https://ilwirsports.app/sessions/${row.id}`,
         host_checkin_link: `https://ilwirsports.app/sessions/${row.id}/scan`,
-        next_step:
-          "Celebrate briefly, give the share_link (rich preview card in WhatsApp/IG) and explain: players join from the link, each gets their own rotating check-in QR + backup code in the app (session page → 'My check-in'), and the host scans them at the venue from host_checkin_link. Offer: lock joins, message players, edit, or add a payment QR any time.",
+        next_step: hostPosition.status === "failed"
+          ? "The session exists; DO NOT retry creation or claim it is ready. Tell the host the specific host_position.reason and help select an open spot via pick_my_lineup_spot. Do not circulate the link until lineup placement is repaired."
+          : "Confirm the host team + position were saved. Share the WhatsApp join link and explain individual check-in QR and host scan. Offer edits, payments and roster management.",
       },
       "session_created",
     );

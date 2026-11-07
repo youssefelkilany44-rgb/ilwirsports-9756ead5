@@ -15,6 +15,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ArenaRouteImport } from './routes/arena'
 import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
 import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
@@ -455,6 +456,11 @@ const AboutRoute = AboutRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArenaRoute = ArenaRouteImport.update({
+  id: '/arena',
+  path: '/arena',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AskIlwirRoute = AskIlwirRouteImport.update({
@@ -2628,6 +2634,7 @@ export interface FileRoutesByFullPath {
   '/$sportCity': typeof SportCityRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
+  '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -3045,6 +3052,7 @@ export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
   '/about': typeof AboutRoute
+  '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -3464,6 +3472,7 @@ export interface FileRoutesById {
   '/_tabs': typeof TabsRouteWithChildren
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
+  '/arena': typeof ArenaRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -3886,6 +3895,7 @@ export interface FileRouteTypes {
     | '/$sportCity'
     | '/about'
     | '/admin'
+    | '/arena'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -4303,6 +4313,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$sportCity'
     | '/about'
+    | '/arena'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -4721,6 +4732,7 @@ export interface FileRouteTypes {
     | '/_tabs'
     | '/about'
     | '/admin'
+    | '/arena'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -5143,6 +5155,7 @@ export interface RootRouteChildren {
   TabsRoute: typeof TabsRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
+  ArenaRoute: typeof ArenaRoute
   AskIlwirRoute: typeof AskIlwirRouteWithChildren
   BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
@@ -5402,6 +5415,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/arena': {
+      id: '/arena'
+      path: '/arena'
+      fullPath: '/arena'
+      preLoaderRoute: typeof ArenaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ask-ilwir': {
@@ -8992,6 +9012,7 @@ const rootRouteChildren: RootRouteChildren = {
   TabsRoute: TabsRouteWithChildren,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
+  ArenaRoute: ArenaRoute,
   AskIlwirRoute: AskIlwirRouteWithChildren,
   BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
@@ -9222,13 +9243,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

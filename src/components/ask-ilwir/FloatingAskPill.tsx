@@ -393,6 +393,8 @@ function FloatingAskPillInner() {
   const [speakOn, setSpeakOn] = React.useState(false);
   const [speaking, setSpeaking] = React.useState(false);
   const [mode, setMode] = React.useState<Mode>("session");
+  const [showTopicActions, setShowTopicActions] = React.useState(false);
+  const [topicRevision, setTopicRevision] = React.useState(0);
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const [errorNote, setErrorNote] = React.useState<string | null>(null);
@@ -704,6 +706,7 @@ function FloatingAskPillInner() {
       // Chat deserves more space than the preview sheet once a player writes.
       setExpanded(true);
       setInput("");
+      setShowTopicActions(false);
       setErrorNote(null);
       setRetryText(null);
       setPending(true);
@@ -900,9 +903,15 @@ function FloatingAskPillInner() {
     rec.onerror = (e: any) => {
       const code = e?.error ?? "unknown";
       if (code === "not-allowed" || code === "service-not-allowed") {
-        setStatusNote("Microphone permission denied.");
-      } else if (code !== "no-speech" && code !== "aborted") {
-        setStatusNote("Voice input error — please try again.");
+        setStatusNote("Microphone access is blocked. Allow this site in browser permissions, or type below.");
+      } else if (code === "network") {
+        setStatusNote("Speech recognition needs a working connection on this browser. Reconnect or type below.");
+      } else if (code === "audio-capture") {
+        setStatusNote("No microphone was detected. Check your device microphone or type below.");
+      } else if (code === "no-speech") {
+        setStatusNote("I didn't hear speech. Tap the mic and speak clearly, or type below.");
+      } else if (code !== "aborted") {
+        setStatusNote("Voice input isn't available right now. Type your question below or try again.");
       }
       logCompanion("recognition_error", { code });
       setListening(false);
@@ -1191,7 +1200,11 @@ function FloatingAskPillInner() {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMode(m.id)}
+                  onClick={() => {
+                    setMode(m.id);
+                    setShowTopicActions(true);
+                    setTopicRevision((previous) => previous + 1);
+                  }}
                   aria-pressed={mode === m.id}
                   className={cn(
                     "min-h-11 shrink-0 rounded-full border px-3 py-2 font-display text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300",
@@ -1269,6 +1282,8 @@ function FloatingAskPillInner() {
                 <AskMessageList
                   messages={messages}
                   prompts={promptsForMode}
+                  showTopicActions={showTopicActions}
+                  topicRevision={topicRevision}
                   pending={pending}
                   onPrompt={(prompt) => {
                     void send(prompt);

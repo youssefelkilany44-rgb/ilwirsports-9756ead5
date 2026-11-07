@@ -331,9 +331,12 @@ export function ArenaTeamName({
 export const ArenaScoreNumber = memo(function ArenaScoreNumber({
   value,
   children,
+  color,
 }: {
   value?: string | number;
   children?: React.ReactNode;
+  /** Standalone reference-board scores use amber; session Arena stays white. */
+  color?: string;
 }) {
   return (
     <div
@@ -341,6 +344,7 @@ export const ArenaScoreNumber = memo(function ArenaScoreNumber({
       style={{
         fontSize: "clamp(48px, 42cqw, 260px)",
         textShadow: "0 4px 32px rgba(0,0,0,0.6)",
+        color,
       }}
     >
       {children ?? value}

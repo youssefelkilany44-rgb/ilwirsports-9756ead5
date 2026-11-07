@@ -21,7 +21,7 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
 });
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { LineupPitch } from "@/components/lineup/LineupPitch";
+import { LineupPitch, lineupPitchAbbreviation } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupSpot, LineupView, LineupTeam } from "@/components/lineup/types";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
@@ -134,6 +134,16 @@ describe("T13 — LineupPitch geometry and slots", () => {
 });
 
 describe("033 Phase A — futsal abbreviations and chosen spot", () => {
+  it("normalizes case and retains the ALA slot key and full position title", () => {
+    expect(lineupPitchAbbreviation("futsal", "ALA", "Ala")).toBe("LW");
+    expect(lineupPitchAbbreviation("FUTSAL", "ALA2", "Ala")).toBe("RW");
+    expect(lineupPitchAbbreviation(null, "ALA", "Ala")).toBe("LW");
+    const { container } = render(<LineupPitch view={lineup({ sport: "futsal", spots: [] })} teamIndex={0} mode="pick" canPick onPick={() => {}} />);
+    const slot = container.querySelector('[data-pitch-slot="ALA"]');
+    expect(slot).toBeTruthy();
+    expect(slot?.textContent).toContain("LW");
+    expect(slot?.querySelector("[title]")?.getAttribute("title")).toBeTruthy();
+  });
   it("shows ST/LW/RW/DF/GK while preserving stable lineup slot keys", () => {
     const { container } = render(<LineupPitch view={lineup({ spots: [] })} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={() => {}} />);
     const labels = (["GK", "FIXO", "ALA", "ALA2", "PIVO"] as const).map((key) =>
@@ -429,7 +439,7 @@ describe("023 LINEUP-PREMIUM pitch: avatar badges, tier rings and my spot", () =
     });
     render(<LineupPitch view={view} teamIndex={0} mode="view" onMineTap={onMineTap} />);
     const mine = screen.getByRole("button", {
-      name: "Your spot: GK in Team Green. Tap for options.",
+      name: "Your spot: Goalkeeper in Team Green. Tap for options.",
     });
     await userEvent.click(mine);
     expect(onMineTap).toHaveBeenCalledWith(0, "GK");

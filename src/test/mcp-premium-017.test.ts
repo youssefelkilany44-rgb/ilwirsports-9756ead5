@@ -137,7 +137,7 @@ describe("FR-017-20 guided session creation", () => {
     // Whitespace-normalised: the call is multi-line and also binds the lineup and the
     // WhatsApp link digest, so the assertion is stronger than a single-line match.
     expect(src.replace(/\s+/g, " ")).toContain(
-      'fingerprintConfirmState({ actor: userId, action: "host_create_session", payload, lineup, whatsapp: digestUrl(whatsappUrl), })',
+      'fingerprintConfirmState({ actor: userId, action: "host_create_session", payload, lineup, hostSeat: hostNeedsSpot ? { team_index: input.host_team_index, slot: input.host_slot_key } : null, whatsapp: digestUrl(whatsappUrl), })',
     );
   });
   it("creates through the SAME core as the app wizard, with the user's own client", () => {

@@ -21,11 +21,12 @@ import { resolve } from "node:path";
 
 const NAV = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
 
-describe("bottom nav: seven primary tabs", () => {
-  it("exposes all seven destinations as primary", () => {
-    expect(PRIMARY_NAV_ITEMS).toHaveLength(7);
+describe("bottom nav: eight primary tabs with scroll-safe touch targets", () => {
+  it("exposes all eight destinations as primary", () => {
+    expect(PRIMARY_NAV_ITEMS).toHaveLength(8);
     expect(PRIMARY_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
+      "Arena",
       "Sessions",
       "Chats",
       "Clubs",
@@ -58,13 +59,13 @@ describe("bottom nav: seven primary tabs", () => {
    * width). If 320px ever has to be supported, the honest options are a horizontally
    * scrollable row or fewer tabs — never a sub-44px target.
    */
-  it("seven 44px targets plus real gaps fit inside the 360px supported floor", () => {
-    const VIEWPORT = 360;
-    const ROW_PADDING = 4 * 2; // px-1 on the ul
-    const TARGET = 44;
-    const GAP = 3; // gap-[3px]
-    const used = PRIMARY_NAV_ITEMS.length * TARGET + (PRIMARY_NAV_ITEMS.length - 1) * GAP;
-    expect(used + ROW_PADDING).toBeLessThanOrEqual(VIEWPORT);
+  it("eight 44px targets require a scrollable row at the 360px floor", () => {
+    const used = PRIMARY_NAV_ITEMS.length * 44 + (PRIMARY_NAV_ITEMS.length - 1) * 3 + 8;
+    expect(used).toBeGreaterThan(360);
+    const src = readFileSync(NAV, "utf8");
+    expect(src).toContain("overflow-x-auto");
+    expect(src).toContain("min-w-[44px]");
+    expect(src).toContain("snap-start");
   });
 
   it("NEGATIVE CONTROL: 320px genuinely cannot host seven 44px targets", () => {
@@ -74,8 +75,9 @@ describe("bottom nav: seven primary tabs", () => {
     expect(334).toBeGreaterThan(320);
   });
 
-  it("NEGATIVE CONTROL: an eighth tab would not fit even at 360px", () => {
-    expect(8 * 44 + 7 * 3 + 8).toBeGreaterThan(360);
+  it("ensures Arena is a directly reachable second primary tab", () => {
+    expect(PRIMARY_NAV_ITEMS[1].to).toBe("/arena");
+    expect(MORE_NAV_ITEMS).toHaveLength(0);
   });
 
   it("the row separates its items rather than relying on no-overflow", () => {

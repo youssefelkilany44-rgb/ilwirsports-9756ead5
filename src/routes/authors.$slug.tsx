@@ -268,7 +268,7 @@ function AuthorPage() {
                 Selected projects
               </h2>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {author.projects.map((project) => (
+                {author.projects.map((project: string) => (
                   <li key={project}>{project}</li>
                 ))}
               </ul>

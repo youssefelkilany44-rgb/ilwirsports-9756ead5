@@ -313,13 +313,24 @@ export function rejectVisionOnly(
 }
 
 export async function verifyAndStorePaymentQr(args: {
-  imageUrl: string;
+  imageUrl?: string | null;
+  /** Direct bytes from the MCP caller; same validation/storage as HTTPS image URLs. */
+  imageBytes?: Uint8Array;
   ownerUserId: string;
   supabaseAdmin: any;
 }): Promise<VerifiedPaymentQr | PaymentQrFailure> {
   let img: { bytes: Uint8Array; format: PaymentQrImageFormat };
   try {
-    img = await fetchBytes(args.imageUrl);
+    if (args.imageBytes) {
+      if (args.imageBytes.byteLength > MAX_STORE_QR_BYTES) return { ok: false, code: "image_too_large", reason: "QR image exceeds 5 MB." };
+      const format = imageFormat(args.imageBytes);
+      if (!format) return { ok: false, code: "qr_unreadable", reason: "Upload a PNG, JPEG or WebP QR screenshot." };
+      img = { bytes: args.imageBytes, format };
+    } else if (args.imageUrl) {
+      img = await fetchBytes(args.imageUrl);
+    } else {
+      return { ok: false, code: "image_missing", reason: "Provide an HTTPS QR image URL or base64 screenshot." };
+    }
   } catch (e) {
     return { ok: false, code: "image_unreachable", reason: `Could not fetch the QR image: ${e instanceof Error ? e.message : "error"}` };
   }
@@ -421,9 +432,9 @@ export async function verifyPaymentQrBytes(
  * service client is used ONLY for the private manual-payments bucket path
  * `<callerUserId>/…` and the audit row — never for any other user's data.
  */
-export async function uploadPaymentQrForCaller(imageUrl: string, callerUserId: string) {
+export async function uploadPaymentQrForCaller(imageUrl: string | null, callerUserId: string, imageBytes?: Uint8Array) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const r = await verifyAndStorePaymentQr({ imageUrl, ownerUserId: callerUserId, supabaseAdmin });
+  const r = await verifyAndStorePaymentQr({ imageUrl, imageBytes, ownerUserId: callerUserId, supabaseAdmin });
   if (r.ok) {
     try {
       await (supabaseAdmin as any).from("store_audit_log").insert({

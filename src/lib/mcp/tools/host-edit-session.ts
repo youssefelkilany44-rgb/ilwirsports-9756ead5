@@ -11,7 +11,7 @@ export default defineTool({
   name: "host_edit_session",
   title: "Host: edit my session",
   description:
-    "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity, fee, public/private visibility or the share-link name (slug) of a session you host. Renaming the link never breaks old links — they keep opening this session. When the time changes, offer a matching link like name-9-00pm-to-11-00pm. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
+    "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity, fee, public/private visibility or slug. To change host participation/team/position, use host_seat_myself with team_index and slot (if needed) or pick_my_lineup_spot after get_session_lineup; this tool does NOT silently assign a team or position. For existing sessions, the web app provides Manage Session → Format → Your team & position. Renaming slug preserves old links. Cancelled sessions cannot be edited; after kickoff times/capacity/fee are locked. Capacity cannot drop below joined players. A paid fee needs a verified QR. Edits are logged and material changes notify players. Use dry_run=true to preview first. Only send fields the owner asked to change.",
   inputSchema: {
     session_id: z.string().uuid(),
     patch: z

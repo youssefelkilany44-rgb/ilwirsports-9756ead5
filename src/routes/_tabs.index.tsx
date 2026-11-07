@@ -802,18 +802,17 @@ function HomePage() {
 
       <FriendActivityRail />
 
-      {/* Staff-only: launch the standalone ILWIR Arena (session-independent) */}
-      <StaffOnly>
+      {/* Public, session-independent ILWIR Arena. Staff shortcuts retain their own gate. */}
         <Link
-          to="/staff/arena"
+          to="/arena"
           className="mx-3 my-2 flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gradient-to-br from-emerald-500/15 via-cyan-500/10 to-fuchsia-500/10 p-4 ring-1 ring-white/10 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-          aria-label={t("home.staff.aria")}
+          aria-label="Open ILWIR Arena — a free standalone timer and scoreboard"
         >
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-200/80">
-              {t("home.staff.standalone")}
+              FREE · STANDALONE
             </div>
-            <div className="mt-0.5 text-base font-black text-white">{t("home.staff.arena")}</div>
+            <div className="mt-0.5 text-base font-black text-white">ILWIR Arena</div>
             <div className="mt-0.5 text-xs text-white/70">
               {t("home.staff.timer")}
             </div>
@@ -822,7 +821,6 @@ function HomePage() {
             {t("home.open")}
           </div>
         </Link>
-      </StaffOnly>
 
       {/* Membership spotlight (free users only, flag-gated) */}
       <MembershipHomeSpotlight />

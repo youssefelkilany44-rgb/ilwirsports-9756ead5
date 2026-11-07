@@ -60,11 +60,16 @@ const BADGE = 56;
 
 /** Display-only abbreviations; the RPC and existing lineup rows keep their stable slot keys. */
 export function lineupPitchAbbreviation(sport: string | null | undefined, slotKey: string, full: string): string {
-  if (sport !== "Futsal") return full;
+  // The session API can send either "futsal" or "Futsal" (sometimes the
+  // pitch resolves its sport from the stable slot keys alone). Never mutate
+  // ALA / ALA2 / PIVO in storage: shorten only the painted position label.
   const futsal: Record<string, string> = {
     PIVO: "ST", ALA: "LW", ALA2: "RW", FIXO: "DF", FIXO2: "DF", GK: "GK",
   };
-  return futsal[slotKey] ?? full;
+  const knownFutsalSlot = slotKey === "ALA" || slotKey === "ALA2" || slotKey === "PIVO" || slotKey === "FIXO" || slotKey === "FIXO2";
+  return (sport?.trim().toLowerCase() === "futsal" || knownFutsalSlot)
+    ? (futsal[slotKey] ?? full)
+    : full;
 }
 
 
@@ -79,7 +84,13 @@ function resolveFormation(
   format?: string | null,
 ): Formation | null {
   const spotKeys = new Set(view.spots.map((s) => s.slot).filter((k) => k !== "SUB"));
-  let candidates: Formation[] = formationsFor(sport, format).filter(
+  // The API sometimes stores sports in lowercase; formation catalog keys
+  // are display-cased. Match case-insensitively without changing stored data.
+  const rawSport = sport ?? view.sport;
+  const canonicalSport = Object.keys(FORMATIONS).find(
+    (key) => key.toLowerCase() === rawSport?.trim().toLowerCase(),
+  ) ?? rawSport;
+  let candidates: Formation[] = formationsFor(canonicalSport, format ?? view.format).filter(
     (f) => f.name === view.formation,
   );
   if (candidates.length === 0) {
@@ -270,7 +281,7 @@ export function LineupPitch({
                 <span className="max-w-full truncate text-[11px] font-semibold text-pearl">
                   {name}
                 </span>
-                <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
                   {shortLabel}
                 </span>
                 {onHostTap && (
@@ -319,7 +330,7 @@ export function LineupPitch({
                   {t("sessions.lineup.open")}
                 </span>
               )}
-              <span className={selectedHere ? "text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow" : "text-[10px] uppercase tracking-[0.18em] text-mist"}>
+              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-emerald-glow/50 bg-emerald-glow/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist"}>
                 {shortLabel}
               </span>
             </div>

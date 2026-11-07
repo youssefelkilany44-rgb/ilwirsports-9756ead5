@@ -14,15 +14,31 @@ export default defineTool({
   name: "host_upload_payment_qr",
   title: "Host: add my DuitNow payment QR",
   description:
-    "Required for PAID sessions (fee > 0). Give the URL of the host's DuitNow / bank QR image (a screenshot the user uploaded or shared). The QR is read and verified (checksum, Malaysia, real payment provider), stored privately, and a payment_qr_url is returned to pass to host_create_session or host_set_payment_qr. If verification fails, tell the user the exact reason and ask for a clear, uncropped screenshot of their DuitNow QR — never skip this step for a paid session.",
+    "Paid-session payment QR upload. Accept EITHER a hosted HTTPS PNG/JPEG/WebP screenshot (image_url), OR the same image as direct base64 bytes (image_base64), including a data:image/...;base64 URI. Do not invent hosted URLs or insist a user first publishes a personal QR image. Decode the actual QR image locally; only Malaysian supported payment rails that pass verification can become the paid-session payment_qr_url. Never treat OCR guesses or arbitrary personal QR payloads as verified. An unsupported QR gets an actionable explanation. Never echo the base64 image back.",
   inputSchema: {
-    image_url: z.string().url().max(2048).describe("https URL of the QR image."),
+    image_url: z.string().url().max(2048).optional().describe("Optional HTTPS URL of the QR image; omit when passing base64."),
+    image_base64: z.string().max(7_000_000).optional().describe("Optional PNG/JPEG/WebP screenshot as base64 or data:image/...;base64,...; <= 5 MB decoded. Never expose this in tool responses."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  handler: async ({ image_url }, ctx) => {
+  handler: async ({ image_url, image_base64 }, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
+    if (Boolean(image_url) === Boolean(image_base64)) return errorResult("Supply exactly one of image_url or image_base64.", "image_source_ambiguous");
     const userId = ctx.getUserId() as string;
-    const r = await uploadPaymentQrForCaller(image_url, userId);
+    let bytes: Uint8Array | undefined;
+    if (image_base64) {
+      const source = image_base64.replace(/^data:image\/(?:png|jpeg|webp);base64,/i, "");
+      if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(source)) {
+        return errorResult("Image must be an unmodified base64-encoded PNG, JPEG or WebP screenshot.", "image_base64_invalid");
+      }
+      try {
+        const binary = atob(source);
+        if (binary.length > 5 * 1024 * 1024) return errorResult("QR image exceeds 5 MB.", "image_too_large");
+        bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      } catch {
+        return errorResult("Could not decode the base64 image.", "image_base64_invalid");
+      }
+    }
+    const r = await uploadPaymentQrForCaller(image_url ?? null, userId, bytes);
     if (!r.ok) return errorResult(r.reason, r.code);
     return jsonResult(
       {

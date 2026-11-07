@@ -2,6 +2,7 @@ import {
   BookOpen,
   Calendar,
   Home,
+  Timer,
   MessageCircle,
   Shield,
   ShoppingBag,
@@ -9,22 +10,23 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type MainNavAccent = "home" | "sessions" | "chats" | "clubs" | "deen" | "store" | "profile";
+export type MainNavAccent = "home" | "arena" | "sessions" | "chats" | "clubs" | "deen" | "store" | "profile";
 
 export type MainNavItem = {
-  to: "/" | "/sessions" | "/chats" | "/clubs" | "/deen" | "/store" | "/profile";
-  label: "Home" | "Sessions" | "Chats" | "Clubs" | "Deen" | "Store" | "Profile";
+  to: "/" | "/arena" | "/sessions" | "/chats" | "/clubs" | "/deen" | "/store" | "/profile";
+  label: "Home" | "Arena" | "Sessions" | "Chats" | "Clubs" | "Deen" | "Store" | "Profile";
   icon: LucideIcon;
   exact?: boolean;
   accent: MainNavAccent;
   ariaLabel?: string;
 };
 
-export const MAIN_NAV_TAB_COUNT = 7;
+export const MAIN_NAV_TAB_COUNT = 8;
 export const PRIMARY_NAV_MAX_COUNT = 5;
 
 export const MAIN_NAV_ITEMS: readonly MainNavItem[] = [
   { to: "/", label: "Home", icon: Home, exact: true, accent: "home" },
+  { to: "/arena", label: "Arena", icon: Timer, exact: true, accent: "arena", ariaLabel: "Open the free offline ILWIR Arena scoreboard" },
   { to: "/sessions", label: "Sessions", icon: Calendar, exact: false, accent: "sessions" },
   { to: "/chats", label: "Chats", icon: MessageCircle, exact: false, accent: "chats" },
   { to: "/clubs", label: "Clubs", icon: Shield, exact: false, accent: "clubs" },
@@ -33,7 +35,9 @@ export const MAIN_NAV_ITEMS: readonly MainNavItem[] = [
   { to: "/profile", label: "Profile", icon: User, exact: false, accent: "profile" },
 ];
 
-// OWNER DECISION 2026-09-04: all seven tabs are primary, and Store must be one of them.
+// OWNER UPDATE 2026-11-07: Arena joins the original seven primary tabs, all accessible by a
+// horizontal touch-target-safe scroll strip. Store and Deen remain primary, not behind More.
+// ORIGINAL OWNER DECISION 2026-09-04: seven tabs were primary, Store among them.
 //
 // History, so nobody "fixes" this back. A measured audit at 375px found the seven-item
 // bar rendering with inter-item gaps of 0, 0, -1, 0, 0, -1 — two pairs overlapping by a

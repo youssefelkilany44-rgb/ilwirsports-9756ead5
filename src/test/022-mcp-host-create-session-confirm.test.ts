@@ -78,7 +78,7 @@ function freeAnswers() {
     lat: 3.139,
     lng: 101.6869,
     capacity: 12,
-    host_plays: true,
+    host_plays: false,
     fee_mode: "free" as const,
     play_format: "5v5",
     game_template: "casual" as const,

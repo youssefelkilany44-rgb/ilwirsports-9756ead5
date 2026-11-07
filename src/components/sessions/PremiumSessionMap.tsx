@@ -17,6 +17,7 @@ import {
 } from "@/lib/map/session-map-links";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
+import { selectVenueRainWindow } from "@/lib/session-rain-window";
 import { isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
 import { LuxuryQiblaCompass } from "@/components/sessions/LuxuryQiblaCompass";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
@@ -1053,11 +1054,8 @@ export function PremiumSessionMap(props: Props) {
             `<div style="width:48px;height:48px;display:grid;place-items:center;" role="img" aria-label="${escapeAttr(
               `${m.name}, ${distanceLabel}`,
             )}">` +
-            `<div style="width:28px;height:28px;border-radius:50%;` +
-            `background:radial-gradient(circle at 30% 30%, rgba(212,175,55,0.95), rgba(120,90,20,0.9));` +
-            `border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.5);` +
-            `display:grid;place-items:center;color:#0b0b0b;font-size:14px;font-weight:900;` +
-            `cursor:pointer;touch-action:manipulation;">☪</div></div>`,
+            `<div class="psm-mosque-pin" aria-hidden="true">☪</div></div>`,
+
           iconSize: [48, 48],
           iconAnchor: [24, 24],
         });
@@ -1249,6 +1247,10 @@ export function PremiumSessionMap(props: Props) {
           : "auto";
 
   const outdoor = isOutdoorContext(sport, venueName, venueAddress);
+  const venueRain = useMemo(
+    () => selectVenueRainWindow(hourly, startAt, endAt, outdoor),
+    [hourly, startAt, endAt, outdoor],
+  );
 
   // Session-window relevance: show weather only when the session is
   // happening soon (≤ 12h before start), live, or ended < 2h ago.
@@ -1415,6 +1417,11 @@ export function PremiumSessionMap(props: Props) {
           100% { transform: translate(2%, 2%) scale(1.05); }
         }
         .psm-shell { box-shadow: inset 0 0 0 1px rgba(245,200,99,0.18), 0 20px 60px -20px rgba(16,185,129,0.35); }
+        /* Raised mosque pins; ONLY placed at verified provider coordinates. */
+        .psm-mosque-divicon { background:transparent; border:0; }
+        .psm-mosque-pin { width:32px; height:32px; display:grid; place-items:center; cursor:pointer; touch-action:manipulation; font-size:18px; font-weight:900; color:#173421; border:1px solid rgba(255,255,255,.85); border-radius:10px 10px 45% 45%; background:linear-gradient(135deg,#fff7d5,#e8bd52 46%,#9a641e); box-shadow:inset 0 2px 2px rgba(255,255,255,.85),inset -4px -4px 9px rgba(80,38,0,.24),0 3px 0 #6c4218,0 8px 5px rgba(0,0,0,.42),0 13px 19px rgba(0,0,0,.4); transform:translateY(-3px) rotateX(12deg); transform-origin:bottom center; animation:psm-mosque-breathe 5s ease-in-out infinite; }
+        @keyframes psm-mosque-breathe { 0%,100% { transform:translateY(-3px) rotateX(12deg); } 50% { transform:translateY(-6px) rotateX(12deg); } }
+        @media (prefers-reduced-motion:reduce) { .psm-mosque-pin { animation:none; } }
 
         /* Real road route: gentle flowing dashes, never a fake path; reduced motion respected. */
         @keyframes psm-route-flow { to { stroke-dashoffset: -20; } }
@@ -1851,6 +1858,23 @@ export function PremiumSessionMap(props: Props) {
           </div>
 
           <p className="mt-2.5 text-[12.5px] leading-relaxed text-pearl">{risk.message}</p>
+          {venueRain ? (
+            <div className="mt-3 rounded-xl border border-sky-200/20 bg-sky-300/[0.05] px-3 py-2.5" data-testid="session-venue-rain-meter" aria-label={`${venueRain.label} rain forecast`}>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-sky-100"><CloudRain className="h-4 w-4" aria-hidden />{venueRain.kind === "match" ? "During outdoor session" : "Before indoor arrival"}</span>
+                <span className="font-black tabular-nums text-sky-50">{venueRain.peakHourlyPercent}%</span>
+              </div>
+              <div role="meter" aria-label="Peak hourly chance of rain near venue" aria-valuemin={0} aria-valuemax={100} aria-valuenow={venueRain.peakHourlyPercent} className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-slate-600/40 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]">
+                <div className="h-full rounded-full bg-gradient-to-b from-sky-200 via-sky-400 to-blue-700 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),0_0_12px_rgba(56,189,248,0.45)] motion-safe:transition-[width] motion-safe:duration-700" style={{ width: `${venueRain.peakHourlyPercent}%` }} />
+              </div>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-slate-300">
+                Peak hourly chance near this venue • Open-Meteo. Samples: {new Date(venueRain.firstSampleIso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}–{new Date(venueRain.lastSampleIso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.
+                {venueRain.kind === "arrival" ? " This is the venue approach window, not a personal driving-route forecast." : " Actual conditions may change."}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-[10px] text-mist">Rain probability unavailable for the scheduled {outdoor ? "playing" : "arrival"} window.</p>
+          )}
 
           {/* Comfort meter */}
           <div className="mt-3">

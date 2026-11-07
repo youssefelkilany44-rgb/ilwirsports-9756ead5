@@ -58,6 +58,10 @@ export type AskMessageListProps = {
   suggestions?: readonly { label: string; prompt: string }[];
   /** Label for the "jump to newest" control. */
   newMessagesLabel?: string;
+  /** Topic actions are deliberately opt-in after the first message. */
+  showTopicActions?: boolean;
+  /** Incremented only by an explicit topic-button press. */
+  topicRevision?: number;
   /** Close sheet before following an approved in-app link. */
   onNavigate?: () => void;
 };
@@ -81,6 +85,8 @@ export function AskMessageList({
   greeting,
   suggestions = [],
   newMessagesLabel = "New messages",
+  showTopicActions = false,
+  topicRevision = 0,
   onNavigate,
 }: AskMessageListProps) {
   const empty = messages.length === 0;
@@ -121,6 +127,13 @@ export function AskMessageList({
       setShowNewMessages(true);
     }
   }, [messages.length, pending]);
+
+  // Switching topics is an explicit user action: reveal the new choices even
+  // when the previous conversation is long or the reader was scrolled up.
+  // Normal incoming messages still respect the reader's scroll position.
+  useEffect(() => {
+    if (topicRevision > 0 && !empty) jumpToEnd();
+  }, [topicRevision, empty, jumpToEnd]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -182,6 +195,25 @@ export function AskMessageList({
             ))}
           </ul>
         )}
+
+        {!empty && showTopicActions && prompts.length > 0 ? (
+          <section data-testid="ask-topic-actions" aria-label="Selected topic actions" className="mt-2 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">Choose your next move</p>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => onPrompt(prompt)}
+                  className="min-h-11 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3 py-2 text-left text-[12px] font-semibold text-white/90 transition-colors hover:border-emerald-300/60 hover:bg-emerald-500/15 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {pending ? <AskTypingIndicator label={typingLabel} /> : null}
 

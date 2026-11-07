@@ -993,6 +993,8 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
     venue_type: "indoor",
     capacity: 10,
     host_plays: true,
+    host_team_index: 0,
+    host_slot_key: "GK",
     fee_mode: "free",
     play_format: "5v5",
     game_template: "casual",
@@ -1028,6 +1030,23 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
       },
     );
   }
+
+  it("never creates an unassigned host: asks team and position before preview", async () => {
+    const { host_team_index, host_slot_key, ...withoutSelection } = base;
+    const result = await (hostCreateSession as any).handler(withoutSelection, ctxFor(HOST));
+    expect(body(result).status).toBe("needs_input");
+    expect(body(result).questions.map((q: any) => q.field)).toEqual(["host_team_index", "host_slot_key"]);
+    expect(body(result).questions[1].choices).toEqual(expect.arrayContaining([expect.objectContaining({ value: "GK" }), expect.objectContaining({ value: "SUB" })]));
+    expect(H.state.createSessionCore).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invalid team or position without creating a session", async () => {
+    const badTeam = await (hostCreateSession as any).handler({ ...base, host_team_index: 2 }, ctxFor(HOST));
+    expect(errorCode(badTeam)).toBe("HOST_TEAM_OUT_OF_RANGE");
+    const badSlot = await (hostCreateSession as any).handler({ ...base, host_slot_key: "NOPE" }, ctxFor(HOST));
+    expect(errorCode(badSlot)).toBe("HOST_SLOT_UNKNOWN");
+    expect(H.state.createSessionCore).not.toHaveBeenCalled();
+  });
 
   it("a preview states the default lineup and creates nothing", async () => {
     const result = await (hostCreateSession as any).handler(base, ctxFor(HOST));
@@ -1073,6 +1092,8 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
     expect(createPayload).toMatchObject({ capacity: 15, fee_cents: 200 });
     expect(stored).toMatchObject({ capacity: 15, fee_cents: 200 });
     expect(created.roster).toBe("1 / 15");
+    expect(created.host_position).toEqual({ status: "saved", team_index: 0, slot: "GK" });
+    expect(H.state.db.session_lineup_spots.find((spot) => spot.session_id === created.session_id && spot.user_id === HOST)).toMatchObject({ team_index: 0, slot_key: "GK" });
   });
 
   it("confirm with lineup fields saves the lineup and the WhatsApp link, and returns them", async () => {
@@ -1108,6 +1129,24 @@ describe("host_create_session: lineup fields are accepted, defaults apply, and t
         ?.whatsapp_group_url,
     ).toBe(WHATSAPP);
     expect(JSON.stringify(created)).not.toContain("ABCDEFGHIJK12345");
+  });
+
+  it("reports a partially created session, not false success or a second session, when the host position was taken", async () => {
+    mockCreate();
+    // Another player already owns GK in the just-created session at the moment
+    // the claim runs. The database must refuse the racing second claimant.
+    H.state.db.session_lineup_spots.push({
+      session_id: "44444444-4444-4444-8444-444444444444",
+      user_id: PLAYER_A, team_index: 0, slot_key: "GK",
+    });
+    const preview = await (hostCreateSession as any).handler(base, ctxFor(HOST));
+    const result = await (hostCreateSession as any).handler(
+      { ...base, confirm_token: body(preview).confirm_token }, ctxFor(HOST),
+    );
+    expect(body(result).status).toBe("created_needs_host_position");
+    expect(body(result).host_position.status).toBe("failed");
+    expect(H.state.createSessionCore).toHaveBeenCalledTimes(1);
+    expect(H.state.db.session_lineup_spots.find((s) => s.user_id === PLAYER_A && s.slot_key === "GK")).toBeTruthy();
   });
 
   it("lineup false turns the lineup off for the new session", async () => {
