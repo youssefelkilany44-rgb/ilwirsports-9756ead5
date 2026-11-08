@@ -22,12 +22,12 @@
 - [x] C05 Preserve country-aware server quotes and show only regions with configured rates on live checkout.
 - [x] C06 Disposable PGlite tests: pricing/shipping transaction, stale rollback, idempotent retry, service-role only.
 - [x] C07 Tool-handler preview/confirm and negative auth tests, isolated PostgreSQL transaction tests, 105 payment/checkout regression passes (5 skipped due Docker unavailable), and full TypeScript pass.
-- [ ] C08 Commit only scoped changes, full protected pre-push guard, fast-forward push and Lovable publish.
-- [ ] C09 Apply DDL migration through normal deployment process; no raw price/shipping DML.
-- [ ] C10 Execute new price/shipping tools through installed connected ILWIR MCP and verify actual database/customer/readback.
+- [x] C08 Commit scoped implementation and manifest through protected fast-forward push to main at e3b8ba288; Lovable source matched and reported published. The custom-domain runtime fingerprint is an independent D07 gate.
+- [x] C09 Installed guarded merchant kit/shipping transaction RPC definitions; validated their presence before invoking the connected MCP. Schema-only installation did not write store prices/rates.
+- [x] C10 ILWIR SPORTS2 `store_manage_kit_prices` confirmed product+3 packages+30 variants at RM35/RM75/RM110 (audit c326645a-4696-445e-8ef5-f43f914c905c), and `store_manage_shipping_policy` confirmed MY=RM0, no threshold (audit 4c918fc5-3640-458d-aa33-2fd5bb6dae62); fresh operations-health/shipping/product reads agree. Browser checkout/paid-order totals remain D02/D03.
 
 ## D — Browser and connector acceptance
-- [ ] D01 Confirm new remote tools appear in refreshed connector schema; existing echo remains healthy.
+- [x] D01 New ILWIR SPORTS2 connected client exposes all 160 remote tools, including the three newly added; authenticated echo and health/read tools worked. Older 157-tool client had stale catalog and is not evidence of current connection failure.
 - [ ] D02 Verify on custom domain package cards, size variant prices, MemberPrice 5% logic, cart/quote/checkout pricing and MY free shipping.
 - [ ] D03 Verify MY physical quote has free delivery and configured SG/ID/TH/BN/INTL charges still work, and digital-only orders stay shipping-free.
 - [ ] D04 Hosted quote, stock/preorder and five-pillar SEO/JSON-LD/featured URL read-only QA.
