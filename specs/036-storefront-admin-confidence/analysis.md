@@ -38,7 +38,7 @@ Date: 9 Nov 2026. Source: 19 uploaded screenshots and the owner's comments in Ch
 - Phase A: captured 19/19 annotation comments, code mapping, clarified rules, rights/safety constraints.
 - Phase B: locally implemented PDP source-consistent prices (1–2); Directory responsive controls (3); Globe empty state (4); Apify agent prompt and help (9); feed title comparison (17). Other items remain tracked.
 - Phase C: new price/admin/feed unit and source-contract tests; pre-existing commerce quote regression suite. TypeScript and protected release gate must be checked separately.
-- Phase D: no newly edited source has been published or accepted on custom domain at this point. The prior live merchant price and MY shipping MCP changes remain distinct, confirmed in Spec 035.
+- Phase D: first code release 1048224fd pushed to main, Lovable publish invoked and custom-domain unique `data-price-source` DOM markers observed. Playwright 375/536 guest preview: three package/sticky prices identical; 0 JS errors/5xx/overflow; no checkout submitted. Production raw-catalog ACL migration applied and post-SQL privilege proof passed. Shipping SG/ID/TH RM20 applied via MCP audit. Full details in `phase-d-proof.md`. Member/payment/provider acceptance remains open.
 
 ## Further tasks recovered
 - Explicit role-scoped user activity and error console (source, last_seen, occurrence count, sanitized reason and support follow-up), with retention and no invasive session surveillance.

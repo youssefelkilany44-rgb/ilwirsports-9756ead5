@@ -45,7 +45,7 @@
 - [ ] C036-06 Seller XLSX fixture generation and structural/content validation vs signed current templates; draft import with public rights-cleared fixture; safe URL/SSRF/CAPTCHA refusal.
 - [ ] C036-07 Analytics and notification: event ID dedupe, 24h/7d/30d/60d breakdown, paid vs pending vs sandbox, refunded net; opt-in email/push and unsubscribe integration in disposable accounts.
 - [ ] C036-08 Admin surface review: offers/homepage/health/feed/wishlist/Brain action-permission matrix and audit; no blanket service-role read to normal staff; release-step messaging.
-- [ ] C036-09 [P0 CONFIRMED] Production read-only SQL: `anon` lacks table-level SELECT on products but retains **34 explicit column-level SELECT grants** (`id`, `title`, `price_cents` etc.); RLS on. Design migration revoking column grants, guarantee anon can still read `store_public_products` and variant views, verify direct raw products 401/403 and rollback safety in isolated PostgreSQL/guest browser. Do not weaken health check to accept HTTP 206.
+- [ ] C036-09 [P0 PRODUCTION SQL FIX VERIFIED; EXTERNAL HTTP HEALTH RECHECK OPEN] Transactional migration `20261109033000_revoke_raw_catalog_column_reads.sql` applied. Four raw product tables now have effective SELECT=false for anon AND authenticated at every column, while all four public views remain SELECT=true for both roles. PGlite SET ROLE + catalogue consumer tests passed (27/27 with PDP regression). Direct unauthenticated REST status/health UI recheck and durable GitHub migration release pending; do not silently bless HTTP 206.
 
 ## Phase D — live-proof and release gates
 
