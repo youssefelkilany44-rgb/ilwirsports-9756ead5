@@ -36,7 +36,8 @@ describe("MCP outbound calls are bounded", () => {
       for (const match of source.matchAll(/\bfetch\(/g)) {
         calls += 1;
         const start = match.index ?? 0;
-        const window = source.slice(start, start + 300);
+        // A valid fetch may contain long JSON bodies before its signal option.
+        const window = source.slice(start, start + 1800);
         if (!/signal\s*:\s*AbortSignal\.timeout\(/.test(window)) offenders.push(`${file}@${start}`);
       }
     }

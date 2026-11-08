@@ -7,6 +7,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
+import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
 import { useAuth } from "@/lib/auth";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
@@ -392,6 +393,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
   const product = data?.product;
+  // Browser agents see reversible product-page actions only after live data has rendered.
+  useEffect(() => {
+    if (mode === "sandbox" || !product?.id || typeof document === "undefined") return;
+    return registerProductWebMcpTools(document);
+  }, [mode, product?.id, slug]);
   const reviews = useMemo(() => data?.reviews ?? [], [data?.reviews]);
   const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
@@ -1322,6 +1328,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     <div
       ref={pdpRootRef}
       data-testid="pdp-success"
+      data-webmcp-product-slug={slug}
       // Scroll-end reservation = where the bar docks (0px here: BottomNav is
       // suppressed on /product/*, so styles.css resolves --action-bar-offset
       // to 0) + the bar's MEASURED height (which already includes its own

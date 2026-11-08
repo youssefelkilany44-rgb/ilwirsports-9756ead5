@@ -8,6 +8,7 @@ import listMyOrdersTool from "./tools/list-my-orders";
 import getMyStoreRewardsOrBoostsTool from "./tools/get-my-store-rewards-or-boosts";
 import getMyNotificationsSummaryTool from "./tools/get-my-notifications-summary";
 import adminStoreOverviewTool from "./tools/admin-store-overview";
+import storeOperationsHealthTool from "./tools/store-operations-health";
 import adminListProductsTool from "./tools/admin-list-products";
 import adminGetProductDetailTool from "./tools/admin-get-product-detail";
 import adminDiagnoseProductTool from "./tools/admin-diagnose-product";
@@ -219,6 +220,7 @@ export default defineMcp({
     getMyStoreRewardsOrBoostsTool,
     getMyNotificationsSummaryTool,
     adminStoreOverviewTool,
+    storeOperationsHealthTool,
     adminListProductsTool,
     adminGetProductDetailTool,
     adminDiagnoseProductTool,
