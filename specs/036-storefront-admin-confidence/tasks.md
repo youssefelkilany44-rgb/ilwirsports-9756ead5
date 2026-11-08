@@ -141,4 +141,3 @@ PagePilot reference: https://pagepilot.ai/ai-product-pages
 - [ ] D036-N06 [DEPLOY] Guarded fast-forward push, Lovable build, custom domain fingerprint and authenticated 320/375/473/536/768 recheck with new accurate completion-event wording and relevant error states.
 - [ ] C036-N11 [FUTURE] Determine why 6 event deliveries are absent; distinguish historic event versions/optional client analytics, failed background flush and timezone-window mismatch. No synthetic backfill. `trackOnce` sets dedupe before fire-and-forget DB insert, so delivery is not guaranteed; add a durable acknowledged completion-event contract only after privacy and idempotency review.
 - [ ] D036-N07 [UNRESOLVED] Other original O01–O19 and N01–N14 criteria remain in the ledger; source test ticks are not end-to-end closure.
-
