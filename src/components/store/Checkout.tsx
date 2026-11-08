@@ -632,6 +632,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                 id="country"
                 label={t("checkout.country")}
                 value={form.shipping_country}
+                availableRegions={source === "live" && cart ? cart.shipping_rates.map((r) => r.region) : undefined}
                 error={fieldErrors.shipping_country}
                 onChange={(v) => {
                   setForm({ ...form, shipping_country: v });
@@ -1804,12 +1805,14 @@ function CountrySelect({
   value,
   onChange,
   error,
+  availableRegions,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   error?: string;
+  availableRegions?: string[];
 }) {
   return (
     <div>
@@ -1826,7 +1829,9 @@ function CountrySelect({
           (error ? "border-red-500/70 focus-visible:ring-red-500/40" : "")
         }
       >
-        {SUPPORTED_SHIPPING_COUNTRIES.map((c) => (
+        {SUPPORTED_SHIPPING_COUNTRIES
+          .filter((country) => !availableRegions || availableRegions.includes(country.region))
+          .map((c) => (
           <option key={c.region} value={c.label} className="bg-background text-foreground">
             {c.label}
           </option>

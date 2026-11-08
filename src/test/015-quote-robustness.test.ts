@@ -128,6 +128,21 @@ it("maps a zero-total cart to QUOTE_ZERO_TOTAL_USE_FREE_CLAIM", async () => {
   expect(error?.message).toBe("QUOTE_ZERO_TOTAL_USE_FREE_CLAIM");
 });
 
+it("quotes a configured Singapore rate without treating it as a Malaysian address", async () => {
+  const foreignClient = client({shipping_rates: {data: {region: "SG",rate_cents:2200,free_above_cents:null,currency:"MYR"},error:null}});
+  const quote = await resolveCommerceQuote(foreignClient,
+    {...request, shipping_country: "Singapore"}, null);
+  expect(quote.shipping_region).toBe("SG");
+  expect(quote.payable_shipping_cents).toBe(2200);
+  expect(foreignClient.from).toHaveBeenCalledWith("shipping_rates");
+});
+
+it("continues to quote zero Malaysian delivery when the confirmed rate is free", async () => {
+  const quote = await resolveCommerceQuote(client({shipping_rates: {data: {region:"MY",rate_cents:0,free_above_cents:null,currency:"MYR"},error:null}}),
+    {...request, shipping_country:"Malaysia"}, null);
+  expect(quote.payable_shipping_cents).toBe(0);
+});
+
 it("maps a missing shipping rate to QUOTE_SHIPPING_UNAVAILABLE", async () => {
   const error = await resolveCommerceQuote(
     client({ shipping_rates: { data: null, error: null } }), request, null,

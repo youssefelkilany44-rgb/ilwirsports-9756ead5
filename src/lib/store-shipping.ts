@@ -8,6 +8,8 @@ export interface ShippingCountryOption {
   region: ShippingRegion;
 }
 
+// The checkout lists shipping destinations with configured rates. The active
+// rate and free-shipping threshold are authoritative server-side data.
 export const SUPPORTED_SHIPPING_COUNTRIES: ShippingCountryOption[] = [
   { label: "Malaysia", region: "MY" },
   { label: "Singapore", region: "SG" },
