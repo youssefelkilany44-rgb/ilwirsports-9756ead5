@@ -381,7 +381,7 @@ function NewSessionPage() {
           recurrence_rule: null,
           payment_qr_url: source.payment_qr_url ?? null,
           payment_qr_verified: source.payment_qr_verified === true,
-          lineup: DEFAULT_TEAMS_LINEUP,
+          lineup: source.lineup ?? DEFAULT_TEAMS_LINEUP,
           host_team_index: 0,
           host_slot_key: null,
         });
@@ -1149,7 +1149,7 @@ function NewSessionPage() {
           {reuseStatus === "ready" && (
             <div className="space-y-3">
               <p className="font-bold text-emerald-glow">Ready to host this game again</p>
-              <p>Venue, sport, format, capacity and price are prefilled. Pick a NEW date and time. Your lineup starts empty; previous bookings and payment records are never carried over.</p>
+              <p>Venue, sport, format, capacity, price and saved team labels are prefilled. Pick a NEW date and time. Your lineup has empty player spots; previous bookings and payment records are never carried over.</p>
               {form.fee_mode !== "free" && (
                 <>
                   <p className="font-semibold">Payment QR</p>

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { includeOwnedSessionHistory, scopeMySessionHistory } from "@/lib/sessions-mine-history";
+import { sanitizeReusableLineup } from "@/lib/sessions-reuse-lineup";
 import {
   SESSION_LIST_COLUMNS,
   SESSION_LIST_WITH_SPORT,
@@ -67,16 +68,43 @@ describe("034/036 hosted history — safe session reuse", () => {
     expect(reuse).toContain("uri.origin === expected.origin");
     expect(reuse).toContain("manual-payments/");
     expect(reuse).not.toContain('from("session_participants")');
+    expect(reuse).toContain('.select("enabled,team_count,formation,teams")');
+    expect(reuse).not.toContain('from("session_lineup_spots")');
   });
   it("shows a host-only, past-session reuse action on the history card", () => {
     expect(listing).toContain('isPast && s?.is_host && (');
     expect(listing).toContain('data-testid="reuse-hosted-session"');
     expect(listing).toContain('/sessions/new?reuse=');
   });
-  it("reuses settings but clears dates, lineup, QR and recurrence before create", () => {
+  it("copies team labels and formation but never player positions, captains or invitations", () => {
+    const input = {
+      enabled: true,
+      team_count: 3,
+      formation: "1-2-1",
+      teams: [
+        { name: "Green", user_id: "do-not-copy", captain_user_id: "never-copy" },
+        { name: "Yellow", participant_ids: ["sensitive"] },
+        { name: "White", whatsappUrl: "do-not-copy" },
+      ],
+      user_id: "do-not-copy",
+      whatsappUrl: "do-not-copy",
+    };
+    const result = sanitizeReusableLineup(input);
+    expect(result).toEqual({
+      enabled: true,
+      teamCount: 3,
+      formationName: "1-2-1",
+      teamNames: ["Green", "Yellow", "White"],
+    });
+    expect(JSON.stringify(result)).not.toMatch(/user_id|participant|captain|whatsapp/i);
+    expect(sanitizeReusableLineup({ team_count: 20, teams: input.teams })).toBeNull();
+    expect(sanitizeReusableLineup(null)).toBeNull();
+    expect(wizard).toContain("lineup: source.lineup ?? DEFAULT_TEAMS_LINEUP");
+  });
+  it("reuses settings but clears dates, player assignments, QR verification and recurrence safely", () => {
     expect(wizard).toContain("getHostedSessionReuseTemplate");
     expect(wizard).toContain('new URLSearchParams(window.location.search).get("reuse")');
-    for (const reset of ['start_at: ""','end_at: ""','recurrence_rule: null','payment_qr_url: source.payment_qr_url ?? null','payment_qr_verified: source.payment_qr_verified === true','lineup: DEFAULT_TEAMS_LINEUP','host_slot_key: null']) {
+    for (const reset of ['start_at: ""','end_at: ""','recurrence_rule: null','payment_qr_url: source.payment_qr_url ?? null','payment_qr_verified: source.payment_qr_verified === true','lineup: source.lineup ?? DEFAULT_TEAMS_LINEUP','host_slot_key: null']) {
       expect(wizard).toContain(reset);
     }
     expect(wizard).toContain("previous bookings and payment records are never carried over");

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { sanitizeReusableLineup } from "@/lib/sessions-reuse-lineup";
 
 /**
  * Read-only copy of the current host's own session setup.
@@ -26,13 +27,22 @@ export const getHostedSessionReuseTemplate = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error("Could not load this session template. Try again.");
     if (!row) throw new Error("Only the original host can reuse this session.");
+    // Read team labels/formation only AFTER authorising the original host.
+    // No player slots, user identities, team captains or WhatsApp group links.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: originalLineup, error: lineupError } = await supabaseAdmin
+      .from("session_lineup_settings")
+      .select("enabled,team_count,formation,teams")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (lineupError) throw new Error("Could not load previous team settings.");
+    const reusableLineup = sanitizeReusableLineup(originalLineup);
     // The QR has a deliberate column-level SELECT restriction. After the
     // authenticated, owner-scoped read above, fetch just this column on the
     // server. Never broaden RLS or return other private session fields.
     let paymentQrUrl: string | null = null;
     let paymentQrVerified = false;
     if (Number(row.fee_cents ?? 0) > 0) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: payment, error: paymentError } = await supabaseAdmin
         .from("sessions")
         .select("payment_qr_url, payment_qr_verified")
@@ -72,6 +82,7 @@ export const getHostedSessionReuseTemplate = createServerFn({ method: "POST" })
     return {
       payment_qr_url: paymentQrUrl,
       payment_qr_verified: paymentQrVerified,
+      lineup: reusableLineup,
       title: row.title,
       description: row.description,
       sport_id: row.sport_id,
