@@ -61,7 +61,7 @@ function StoreBrainPanel() {
       "KPIs (7 days):",
       `  • Product views: ${k.views}`,
       `  • Add to cart: ${k.addToCart}`,
-      `  • Checkouts started: ${k.checkoutStarts}`,
+      `  • Orders created (server): ${k.checkoutStarts}`,
       `  • Paid orders: ${k.paidOrders}`,
       `  • Revenue: ${money(k.revenueCents, k.currency)}` +
         (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
@@ -166,7 +166,7 @@ function StoreBrainPanel() {
         body: [
           ["Product views", String(k.views)],
           ["Add to cart", String(k.addToCart)],
-          ["Checkouts started", String(k.checkoutStarts)],
+          ["Orders created (server)", String(k.checkoutStarts)],
           ["Paid orders", String(k.paidOrders)],
           [
             "Revenue",
@@ -346,7 +346,7 @@ function StoreBrainPanel() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <strong>Not enough data for {weekLabel} yet.</strong> We had {data.kpi.views} views,{" "}
-                {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} checkouts, and{" "}
+                {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} server-created orders, and{" "}
                 {data.kpi.paidOrders} paid orders in this window. Numbers and experiments below are
                 directional — the more real activity you accumulate, the sharper this gets. Try a
                 more recent week, or come back after more traffic.
@@ -364,7 +364,7 @@ function StoreBrainPanel() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
               <Kpi label="Add to cart" value={data.kpi.addToCart.toLocaleString()} />
-              <Kpi label="Checkouts started" value={data.kpi.checkoutStarts.toLocaleString()} />
+              <Kpi label="Orders created" value={data.kpi.checkoutStarts.toLocaleString()} />
               <Kpi label="Paid orders" value={data.kpi.paidOrders.toLocaleString()} />
               <Kpi
                 label="Revenue"

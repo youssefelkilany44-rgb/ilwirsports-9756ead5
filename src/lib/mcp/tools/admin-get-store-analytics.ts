@@ -42,7 +42,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: store analytics (read-only live SQL)",
   description:
-    "Admin only. Computes live SQL analytics matching getStoreAnalytics. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Strictly read-only; no confirm_token required.",
+    "Admin only. Computes live SQL analytics matching getStoreAnalytics. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Important: checkout_start is a validated server-created order, NOT a checkout page visit; reached-checkout sessions are not measured by this tool. Strictly read-only; no confirm_token required.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {

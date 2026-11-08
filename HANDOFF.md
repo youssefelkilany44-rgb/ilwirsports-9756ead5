@@ -1,3 +1,7 @@
+## 2026-11-09 ~03:41+08 — Spec036 follow-up analytics truth and live REST QA
+
+GitHub second security commit `6c0d7f917` is now on main with full guarded checks passed. Live raw catalog REST 401 on all four tables and public view 206 with nonempty counts (6 products/35 variants/9 images/3 packages). Live read-only product/sticky price parity at 320/375/536/768, zero browser errors/5xx/overflow. One further source patch (LOCAL pending commit): relabel misleading admin/Store Brain/MCP `checkout_start` KPI as `Orders created`, because backend emits after verified saved order; an actual reached-checkout session metric remains unimplemented. New test `036-checkout-funnel-semantics.test.ts` 4/4 passed. See `specs/036-storefront-admin-confidence/phase-d-proof.md` and annotation #14 task. No real money charged or customer messages sent.
+
 ## 2026-11-09 03:30+08 — Spec036 resumed release / production ACL repair
 
 First code commit `1048224fd` passed push guard and reached GitHub main; Lovable project latest SHA agrees and deploy was invoked (id `1ca6949f-9865-44fd-b5c0-9da620dec077`). Custom domain production Playwright read-only at 375/536 shows exact prices RM35/RM75/RM110 and matching selected-kit sticky prices, unique `data-price-source` markers, no JS/HTTP5xx/overflow. MCP updated shipping SG/ID/TH individually to RM20 and audited, MY remains free, BN RM28, INTL RM50.

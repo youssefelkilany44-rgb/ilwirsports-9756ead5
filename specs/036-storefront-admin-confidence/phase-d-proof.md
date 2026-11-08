@@ -25,6 +25,13 @@ This ledger survives interruption. **Do not convert source proof into paid check
 - Applied transaction through authorized Lovable database tool. Result empty rows, no error; read-only production SQL verified all four raw tables have effective `has_any_column_privilege(...,'SELECT')=false` for BOTH anon/authenticated, and four public views remain SELECT=true for BOTH.
 - Further proof open: external direct anonymous REST should now report 401/403 for raw products and 200 plus rows for public views; re-run live Admin Store Health after publication. Production schema migration must be committed to GitHub to preserve durable source-of-truth (pending next protected push).
 
+## Analytics semantic correction (source-only; deploy pending)
+- The existing `checkout_start` event is written only after `persistCommerceQuote` and a saved order readback, not after opening checkout. The client also emits a separate `begin_checkout` marketing event, which is NOT the authoritative server funnel counter.
+- A new local admin UI copy patch renames this metric **Orders created**; makes the caveat explicit in the funnel; aligns Store Brain UI/PDF/summary and the admin MCP description. Test `036-checkout-funnel-semantics.test.ts` (4/4) confirms source event ordering and truthful copy. Reached-checkout sessions are still not recorded as an independent metric.
+- Read-only post-migration anonymous HTTP proof: all four public catalog views respond HTTP 206 with 6 products / 35 variants / 9 images / 3 packages; direct raw products/variants/images/packages all return HTTP 401. Eight of eight checks passed, no mutations.
+- Custom-domain additional viewport read-only QA 320px and 768px: correct regular kit vs sticky prices, 0 JS errors/5xx/overflow; 0/4 viewport failures across 320/375/536/768.
+- GitHub main security commit `6c0d7f91711508c055605d34492d69283aaa5f21` passed full protected pre-push guard and is verified at origin/main. Lovable latest frontend SHA observed as first release `1048224fd`; this subsequent security commit has only SQL/tests/docs, and production SQL was applied separately.
+
 ## Business truth and open P0 gates
 - MCP `store_operations_health` for Obsidian `fcab8016-5601-4470-92fe-851983087dfb`: active published, preorder=true, 30 variants, stock=0, reserved=0, 0 package-price mismatches. Preorder flag allows stockless sales, but real checkout still untested. No silent stock fabrication.
 - MCP analytics 30 days: 231 store views, 115 product views, 11 cart adds, 0 checkout starts, 0 paid orders. Funnel may be a usability/attribution issue; do not infer its cause from counts alone.

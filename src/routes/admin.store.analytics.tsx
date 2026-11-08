@@ -649,7 +649,7 @@ function FunnelCard({
         />
         <Stage
           icon={CreditCard}
-          label="Checkout starts"
+          label="Orders created"
           value={funnel.checkout_start}
           max={funnel.views}
           accent={accent}
@@ -662,6 +662,11 @@ function FunnelCard({
           accent={accent}
         />
       </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground" data-testid="checkout-metric-definition">
+        Orders created are counted only after a validated order is saved by the server.
+        Opening checkout alone is not counted here. A separate reached-checkout session
+        metric is not yet available; do not interpret this number as checkout page visits.
+      </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-3">
         <div>
@@ -685,7 +690,7 @@ function FunnelCard({
         </div>
         <div>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Checkout &rarr; Pay
+            Order created &rarr; Pay
           </span>
           <p className="font-display text-lg font-bold text-foreground tabular-nums font-mono">
             {funnel.checkout_completion_pct}%
