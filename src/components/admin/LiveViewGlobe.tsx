@@ -346,7 +346,24 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
               : "Polling mode · 20s"}
           </div>
 
-          {geoQ.isLoading || !mounted || globeCapability === null ? (
+          {geoQ.isLoading || !mounted ? (
+            <div className="flex h-[460px] items-center justify-center text-sm text-emerald-200/60">
+              Loading live view…
+            </div>
+          ) : cities.length === 0 ? (
+            <div data-testid="globe-empty-geodata" className="flex min-h-[460px] flex-col items-center justify-center gap-3 px-5 pb-16 pt-32 text-center">
+              <Globe2 className="h-9 w-9 text-emerald-300/50" aria-hidden="true" />
+              <p className="text-base font-semibold text-emerald-100">No mappable cities yet</p>
+              <p className="max-w-xs text-xs leading-relaxed text-emerald-200/70">
+                {geoQ.data?.totals?.unmapped
+                  ? `${geoQ.data.totals.unmapped} accounts have missing or unrecognized city data. No player location is being guessed.`
+                  : "No city group meets the required data and privacy threshold yet."}
+              </p>
+              <a href="/admin/users?tab=directory" className="inline-flex min-h-11 items-center rounded-full border border-emerald-400/40 px-4 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+                Review city data in Directory
+              </a>
+            </div>
+          ) : globeCapability === null ? (
             <div className="flex h-[460px] items-center justify-center text-sm text-emerald-200/60">
               Loading live view…
             </div>
@@ -402,19 +419,6 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
             </GlobeErrorBoundary>
           )}
 
-          {/* A globe with no points looks broken rather than empty. Say which
-              it is, and show how many users we could not place — that number
-              is the actionable one. */}
-          {!geoQ.isLoading && mounted && cities.length === 0 ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-6 mx-auto max-w-sm rounded-xl border border-amber-400/25 bg-black/70 p-3 text-center backdrop-blur-sm">
-              <p className="text-xs font-semibold text-amber-100">No mappable cities yet</p>
-              <p className="mt-1 text-[11px] text-amber-200/75">
-                {geoQ.data?.totals?.unmapped
-                  ? `${geoQ.data.totals.unmapped} user${geoQ.data.totals.unmapped === 1 ? "" : "s"} have a city we can't place.`
-                  : "No user has set a city yet."}
-              </p>
-            </div>
-          ) : null}
         </div>
 
         <LiveEventTicker

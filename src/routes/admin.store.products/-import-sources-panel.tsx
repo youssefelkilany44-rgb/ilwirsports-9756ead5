@@ -18,6 +18,7 @@ import {
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import {
   Download,
+  Copy,
   Loader2,
   Sparkles,
   Trash2,
@@ -25,6 +26,8 @@ import {
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { inputCls } from "./-constants";
 import { defaultImageAlt } from "@/lib/store-product-editor";
+import { copyTextWithFallback } from "@/lib/clipboard";
+import { APIFY_DATASET_AGENT_PROMPT } from "@/lib/apify-agent-prompt";
 
 export type SingleImportPreview = {
   source_url: string;
@@ -420,8 +423,32 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           <Download className="h-3.5 w-3.5" /> Import from Apify dataset
         </div>
         <p className="mt-1 text-[11px] text-amber-200/60">
-          Paste a dataset JSON URL (Shopee · Lazada · AliExpress · Amazon · any actor).
+          Paste an accessible Apify dataset JSON items URL (Shopee · Lazada · AliExpress · Amazon · permitted public actor).
         </p>
+        <details className="mt-2 rounded-lg border border-amber-500/20 bg-black/20 p-3 text-xs text-amber-100/80" data-testid="apify-import-help">
+          <summary className="cursor-pointer font-semibold text-amber-200">
+            How to get the JSON URL with an AI agent
+          </summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4 leading-relaxed">
+            <li>Give your agent the public product URL and the prompt below. It should choose an authorized Apify Actor or compatible public extractor.</li>
+            <li>Run the Actor, open its Dataset, then copy an accessible dataset items link such as <code className="break-all">https://api.apify.com/v2/datasets/ID/items?format=json</code>.</li>
+            <li>Paste that URL above. Fetch the preview, inspect title, variants, price and image rights, then select products to save as inactive drafts.</li>
+          </ol>
+          <p className="mt-2 text-[11px] text-amber-200/70">
+            Private/authenticated datasets need an approved, expiring share method. Never paste API keys or access tokens into URLs or public chats. Some marketplaces cannot be imported without supplier authorization.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await copyTextWithFallback(APIFY_DATASET_AGENT_PROMPT);
+              ok ? toast.success("Agent prompt copied") : toast.error("Could not copy the agent prompt");
+            }}
+            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-400/40 px-4 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
+          >
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            Copy agent prompt
+          </button>
+        </details>
         <div className="mt-2 flex gap-2">
           <input
             value={apifyUrl}

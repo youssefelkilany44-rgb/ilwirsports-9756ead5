@@ -28,7 +28,7 @@ import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DevPdpDebugPanel, useDevNow } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
-import { MemberPrice } from "@/components/membership/MemberPrice";
+import { resolvePdpPricePresentation } from "@/lib/pdp-price-presentation";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { SupportChat } from "@/components/support/SupportChat";
 import { useUserId } from "@/hooks/use-user-id";
@@ -995,9 +995,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
   const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
   const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
-  const effectiveUnitCents = quoted
-    ? Math.round(quoted.merchandise_total_cents / quoteQty)
-    : price;
+  const selectedPricePresentation = resolvePdpPricePresentation(price, quoted, quoteQty);
+  const effectiveUnitCents = selectedPricePresentation.unitPriceCents;
   // Single naming authority shared with the cart/checkout summary.
   const appliedBenefit = dominantBenefit(quoted);
   const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
@@ -1507,7 +1506,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 </div>
               ) : (
                 <div data-testid="pdp-price">
-                  <MemberPrice priceCents={price} currency={product.currency} />
+                  {/* Without a verified quote this is the regular price, not an
+                      assumed membership/XP/promo discount. The server quote
+                      becomes the display authority once personalization resolves. */}
+                  <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold" data-price-source={selectedPricePresentation.source}>
+                    {formatPriceCents(selectedPricePresentation.unitPriceCents, product.currency)}
+                  </span>
                 </div>
               )
             ) : (
@@ -1582,6 +1586,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       );
                       const example = packageVariants[0];
                       const active = selected?.product_packages?.code === pkg.code;
+                      // A kit not currently selected has no validated quote. Never
+                      // advertise a guessed member or promotional price for it.
+                      const kitPrice = active
+                        ? selectedPricePresentation
+                        : resolvePdpPricePresentation(example?.price_cents ?? product.price_cents, null, 1);
                       const badgeKey =
                         pkg.code === "signal-jersey"
                           ? "store.pdp.jerseyOnly"
@@ -1638,17 +1647,30 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                           <span className="mt-1 block text-[11px] leading-relaxed text-mist">
                             {pkg.included_items.join(" · ")}
                           </span>
-                          {/* Package cards show the same member-aware price the
-                              server will charge, so a member never reads one
-                              number here and another on the Buy button. */}
-                          <MemberPrice
-                            className={`mt-1 block text-sm font-semibold ${
-                              active ? "text-pearl" : "text-mist"
-                            }`}
-                            compact
-                            priceCents={example?.price_cents ?? product.price_cents}
-                            currency={product.currency}
-                          />
+                          {/* The card, headline and sticky CTA use the SAME verified
+                              server quote. Without it, show only the real catalog
+                              price, never the optimistic local membership teaser. */}
+                          <span
+                            data-testid={`pdp-kit-price-${pkg.code}`}
+                            data-price-source={kitPrice.source}
+                            className="mt-1 block text-sm font-semibold"
+                          >
+                            <span className="flex flex-wrap items-baseline gap-2">
+                              <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-gold">
+                                {formatPriceCents(kitPrice.unitPriceCents, product.currency)}
+                              </span>
+                              {kitPrice.savedUnitCents > 0 && (
+                                <span className="text-[11px] text-mist line-through">
+                                  {formatPriceCents(kitPrice.regularUnitCents, product.currency)}
+                                </span>
+                              )}
+                            </span>
+                            {kitPrice.savedUnitCents > 0 && (
+                              <span className="block text-[10px] font-medium text-emerald-300">
+                                {t(appliedBenefitLabelKey ?? "store.pdp.memberPriceApplied")}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       );
                     })}

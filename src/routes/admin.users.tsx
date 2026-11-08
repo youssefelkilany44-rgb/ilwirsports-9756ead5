@@ -404,56 +404,56 @@ function PlayerCommandCenterPage() {
       />
 
       <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
-        <TabsList className="bg-card border border-border">
+        <TabsList aria-label="Player Command Center sections" className="flex h-auto min-h-11 w-full max-w-full justify-start gap-1 overflow-x-auto border border-border bg-card p-1">
           <TabsTrigger
             value="directory"
-            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
+            className="min-h-11 shrink-0 data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <ListIcon className="mr-1.5 h-3.5 w-3.5" /> Directory
           </TabsTrigger>
           <TabsTrigger
             value="live"
-            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
+            className="min-h-11 shrink-0 data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <Radio className="mr-1.5 h-3.5 w-3.5" /> Live
           </TabsTrigger>
           <TabsTrigger
             value="atlas"
-            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
+            className="min-h-11 shrink-0 data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Growth Atlas
           </TabsTrigger>
           <TabsTrigger
             value="insights"
-            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
+            className="min-h-11 shrink-0 data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Insights
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="directory" className="space-y-4">
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-emerald-950/30 p-3">
+          <div className="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-emerald-950/30 p-3">
             <form
-              className="flex items-end gap-2"
+              className="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto"
               onSubmit={(e) => {
                 e.preventDefault();
                 commitSearchInput();
               }}
             >
-              <label className="flex flex-col text-xs text-muted-foreground">
+              <label className="flex min-w-0 flex-1 flex-col text-xs text-muted-foreground sm:flex-initial">
                 Search
-                <div className="relative">
+                <div className="relative min-w-0">
                   <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="name or @username"
-                    className="h-9 w-64 pl-8"
+                    className="h-11 w-full min-w-0 pl-8 sm:w-64"
                     data-testid="admin-users-search"
                   />
                 </div>
               </label>
-              <Button type="submit" className="h-9">
+              <Button type="submit" className="h-11 shrink-0">
                 Apply
               </Button>
             </form>
@@ -601,7 +601,9 @@ function PlayerCommandCenterPage() {
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-emerald-950/20">
+          <div className="rounded-lg border border-border bg-emerald-950/20">
+            <p className="px-3 pt-2 text-[11px] text-muted-foreground sm:hidden">Swipe the directory sideways to view account details and actions.</p>
+            <div className="max-w-full overflow-x-auto" role="region" tabIndex={0} aria-label="Player directory table. Scroll horizontally for more columns.">
             <Table data-testid="admin-users-table">
               <TableHeader>
                 <TableRow>
@@ -738,6 +740,7 @@ function PlayerCommandCenterPage() {
                 })}
               </TableBody>
             </Table>
+            </div>
           </div>
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">

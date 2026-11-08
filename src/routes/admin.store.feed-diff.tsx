@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getFeedDiff } from "@/lib/store-feed-diff.functions";
+import { feedTitleMatchesStorefront } from "@/lib/store-feed-storefront";
 import { Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/feed-diff")({
@@ -273,7 +274,7 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
             <Field
               label="Title"
               value={r[k].title}
-              mismatch={!!r.storefront && r[k].title !== r.storefront.title}
+              mismatch={!!r.storefront && !feedTitleMatchesStorefront(r[k].title, r.storefront.title)}
             />
             <Field
               label="Price"
