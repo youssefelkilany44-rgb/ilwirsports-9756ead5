@@ -870,12 +870,12 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
             hint="created − onboarded"
           />
           <TruthCard
-            label="Browser event coverage"
+            label="Completion-event coverage"
             value={c.observed_event_coverage}
             hint={
               c.telemetry_gap > 0
-                ? `Gap: ${c.telemetry_gap} onboarded users with no event`
-                : "In sync"
+                ? `Gap: ${c.telemetry_gap} fewer completion events than completed profiles`
+                : "Completion-event count meets profile total"
             }
             tone={c.telemetry_gap > 0 ? "warn" : "ok"}
           />
@@ -883,8 +883,9 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
       )}
       {c && c.telemetry_gap > 0 && (
         <p className="mt-3 rounded border border-amber-500/25 bg-amber-500/[0.03] px-2 py-1.5 text-[11px] text-amber-100">
-          Telemetry coverage gap detected. Investigate the onboarding step that dropped the event —
-          do NOT emit synthetic events. Retired backfill enforced server-side.
+          Completion-event gap detected. Some completed profiles have no matching
+          <code className="mx-1">onboarding_completed</code> event in this date window.
+          Check event delivery, cohort filters and timezone boundaries; do NOT emit synthetic events.
         </p>
       )}
     </section>

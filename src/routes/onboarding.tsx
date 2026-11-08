@@ -30,7 +30,7 @@ import { getClientUserId } from "@/lib/require-auth-client";
 import { sportPrefsKey } from "@/lib/sport-prefs-scope";
 import { authBoot } from "@/lib/auth-boot";
 import { toast } from "sonner";
-import { track, trackOnce } from "@/lib/analytics";
+import { flushAnalytics, track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/lib/fcm";
@@ -1275,6 +1275,10 @@ function OnboardingPage() {
         ...completedProps,
         already_onboarded: true,
       });
+      // Completion is a high-signal event. Start the authenticated insert now,
+      // before navigation, rather than waiting up to 15s for the batch timer.
+      // Best effort: analytics must never delay or prevent onboarding.
+      void flushAnalytics();
       clearResumeState();
       clearDiagState();
       setBusy(false);
@@ -1523,6 +1527,9 @@ function OnboardingPage() {
     setBusy(false);
     recordDiag("completed");
     trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
+    // Trigger delivery immediately while the authenticated wizard is mounted.
+    // Do not fabricate events or block a successful profile update on telemetry.
+    void flushAnalytics();
     // Drop server-side profile cache so payments/participant lists pick up
     // the freshly-onboarded display name and avatar without TTL delay.
     notifyProfileUpdated({ data: {} }).catch(() => {});
