@@ -179,6 +179,155 @@
         "outputSchema": null
       },
       {
+        "name": "store_operations_health",
+        "title": "Store: inventory, package pricing and shipping health",
+        "description": "Staff-only read-only diagnostic. Inspect real product variant stock/reservations, package price mismatches and configured shipping regions (including destinations outside Malaysia). Does not update products, stock, checkout or shipping.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_kit_prices",
+        "title": "Store: preview and atomically update three ILWIR kit prices",
+        "description": "Staff only (admin/super_admin/store_manager). Update Signal Jersey, Match Kit and Complete Player System base prices in MYR cents consistently across product, all 3 package rows and all 30 existing size variants. First call previews existing/target prices and returns diff_hash; confirm=true with the same input and hash applies ONE atomic server-side transaction with audit and idempotency. Does not alter stock, size, SKU, order history, member discounts, product media or shipping. Never invent requested prices. If blocked, report the error code instead of using arbitrary SQL.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "prices": {
+              "type": "object",
+              "properties": {
+                "signal_jersey_cents": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 10000000
+                },
+                "match_kit_cents": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 10000000
+                },
+                "complete_player_system_cents": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 10000000
+                }
+              },
+              "required": [
+                "signal_jersey_cents",
+                "match_kit_cents",
+                "complete_player_system_cents"
+              ],
+              "additionalProperties": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "product_id",
+            "prices"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_shipping_policy",
+        "title": "List, preview, or change a shipping region rate",
+        "description": "Staff only (admin/super_admin/store_manager). action=list returns current MY, SG, ID, TH, BN, INTL shipping rates in MYR cents and free-shipping thresholds. action=preview takes region, rate_cents, free_above_cents (null = no threshold), shows before/after WITHOUT writing and returns a diff_hash. action=confirm requires the identical inputs and that hash; it atomically upserts exactly ONE region rate, validates a fresh all-region snapshot, audits and supports safe retries. Example: MY rate_cents=0, free_above_cents=null means FREE Malaysian delivery; future MY rate_cents=500 is RM5; SG/ID/TH rate_cents=2000 is RM20 and INTL=5000 is RM50. Existing other regions, completed orders, cart item prices, payment settings and inventory are never changed. Does not change product prices. Use price tool separately. Do not invent owner decisions or use arbitrary SQL when refused.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "preview",
+                "confirm"
+              ],
+              "default": "list"
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "MY",
+                "SG",
+                "ID",
+                "TH",
+                "BN",
+                "INTL"
+              ]
+            },
+            "rate_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "free_above_cents": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "diff_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "admin_list_products",
         "title": "Admin: list products",
         "description": "Staff/Admin. Compact product list with filters.",
