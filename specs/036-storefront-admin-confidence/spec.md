@@ -30,3 +30,22 @@ Status: implementing targeted P0 source fix and comprehensive A/B/C/D tasks. Own
 Price: at qty1 with no valid quote all views show MYR110.00 base; once validated server quote gives MYR104.50 (e.g. Pro 5%), selected card/hero/sticky show that same effective amount and regular price; any other promotion uses quote, not speculative Pro math. At qty>1 distinguish per-unit and total. Front-end tests, guest/Pro/Elite/reward cross-channel QA, international shipping and backend paid quote readback required.
 
 19 separately tracked annotation rows and all missing items in `tasks.md`; source/claim status in `analysis.md`. No checkbox for visual impression alone.
+
+## Extended acceptance — 14 admin/analytics annotations (FR036-34–47)
+
+FR036-34: Join Funnel must use canonical unique (user,session) and correctly distinguish conversion stages, mutually exclusive payment statuses and attendance; never calculate drop-offs between alternative payment states.
+FR036-35: Onboarding analytics must distinguish canonical profile completion from browser wizard telemetry; expose zero-event coverage as missing instrumentation or time window, not zero signups.
+FR036-36: Debug overlay and coverage diagnostic must be staff-scoped, minimal, privacy safe, and show event provenance; no visible telemetry secrets.
+FR036-37: Users tab server read errors must have an actionable role-aware error and Retry, never silently substitute zero.
+FR036-38: Onboarding & Account Analytics must have consistent cohort/filter/timezone, source definitions and freshness for every graph, chart, CSV and truth card.
+FR036-39: Atlas live view cannot infer a person's background GPS without their opt-in. Use privacy-minimized, permissioned coarse city or aggregated visitor geography and provide no-city and bot/VPN/low-confidence fallbacks.
+FR036-40: PCC must be responsive and separate support actions from aggregate analytics; all destructive/admin commands remain guarded and traceable.
+FR036-41: SEO Article publication requires original people-first content, source/author review, duplicate quality gates and testable readiness; no AdSense acceptance guarantees.
+FR036-42: All SEO navigation/actions (Articles, Clusters, Entity Backfill, Insights, Findings, Audit, Scan, Hub QA, Dispatch) require read/write role, preview, progress, validation, retries and reversible operations.
+FR036-43: App Identity admin must clearly distinguish upload saved, activated, deployed, browser-cached and installed-PWA states.
+FR036-44: App Icon rollout must update the actual manifest, favicon/apple touch/maskable and optionally login/splash assets via a source-of-truth, with cache versioning, mobile fallback and rollback; don't assume branding_assets upload updates static paths.
+FR036-45: Client errors distinguish aggregated group rows and per-person occurrence records, correlate contextual failure to support, admin-only secure alerts with threshold/frequency cap and no secrets; user errors and auth failures have separate sources.
+FR036-46: Player Directory supports audited, privacy-safe consent-respecting user journeys from existing 13-source adapter and no blanket tracking of every click or passive GPS.
+FR036-47: All admin screens meet mobile-first 320/375/536px UX, keyboard, tap target, correct source freshness and clear empty/error states. Six evidence classes required for production acceptance.
+
+The full crosswalk including the original 19 items is `new-14-annotations.md`. Phase A source findings are not considered paid-order, provider, or real-browser acceptance.

@@ -1,0 +1,70 @@
+# 9 November 2026 — Annotation convergence register: 19 existing + 14 additional
+
+This is a **durable evidence ledger** for SpecKit phases A/B/C/D. Screen annotations are requests and observed UI, not proof that their backend fails. All source references were inspected in the current Windows repo; live-browser/role/provider verification remains separate. Tick definitions: ✅ narrowly supported by a source fix and tests; ◐ partial; ☐ open/unverified. **Never interpret a code checkbox as end-to-end deployed verification**.
+
+## Historical 19 — preserved crosswalk
+
+| ID | Owner annotation | Current scoped evidence | Overall acceptance |
+|---|---|---|---|
+| O01 | PDP RM104.50 vs RM110.00; memberships/XP/promo | ✅ selected kit now uses same verified quote authority as sticky; price helper+tests; catalog base RM110 | ◐ buyer/cart/checkout multi-tier E2E still open |
+| O02 | Sticky vs kit prices | ✅ locally implemented and pushed earlier; read-only 375/536 browser kit prices RM35/RM75/RM110 | ◐ authenticated tiers, final order receipt untested |
+| O03 | Directory mobile fit | ✅ responsive tabs/search/scroll hint | ◐ all-device QA, row actions still open |
+| O04 | Atlas globe | ✅ zero-city no-map fallback; current 140 unmapped claim is explicit | ◐ real source geo / touch QA unverified |
+| O05 | Player Command Center redesign | ◐ responsive controls improved | ☐ wider IA, permissions, interactions, support workflow |
+| O06 | Users insights accuracy | ◐ backend source discovered; no invented map cities | ☐ source SQL parity, freshness, aggregation and classification tests |
+| O07 | Shopee XLSX | ◐ button wired, provisional export | ☐ current official template + seller-centre acceptance |
+| O08 | TikTok XLSX | ◐ button wired, provisional export | ☐ current official template + seller-centre acceptance |
+| O09 | Apify dataset URL/prompt/MCP | ✅ copyable agent prompt and admin guide | ☐ actual actor/dataset fixture and protected MCP dataset URL action |
+| O10 | Any-product URL importer | ◐ public URL preview/draft pipeline inspected | ☐ platform-by-platform consented fixtures and media rights |
+| O11 | Marketplace preflight | ◐ validates missing fields, rejection risk visible | ☐ 22/22 fixes + official template accepted |
+| O12 | Offers and discount codes | ◐ server quote exists; MCP read/list available | ☐ guest/member/XP stacking matrix and active UI |
+| O13 | Homepage draft builder | ◐ preview/deploy versioning inspected | ☐ operator release/rollback QA and clear mobile design |
+| O14 | Store analytics | ✅ checkout starts relabeled as server orders created in latest source | ☐ session checkout-entry event, paid/refund attribution and freshness |
+| O15 | Store Brain proactive marketing | ◐ draft insights operational | ☐ consent-driven approved send engine, suppression/delivery logs |
+| O16 | Store Health privacy | ✅ production raw-catalog column SELECT grants revoked, four public views readable (Spec036 SQL); role tests pass | ◐ independent HTTP/UI health and future release regression |
+| O17 | Feed vs Storefront | ✅ variant-aware title comparison fixes false red mismatch; MCP feed preview said 0/30 mismatches | ☐ live feeds and external ingestion/approval |
+| O18 | Wishlist alerts | ◐ existing event/queue and admin counts visible | ☐ consenting recipients, deliverability, opt-out and dedupe |
+| O19 | Global Deploy Live | ◐ source versioned draft publish/rollback preserved deliberately | ☐ scoped replacement UI; never remove only publish action |
+
+## New 14 — source mapping, status and acceptance
+
+| ID | Owner annotation | Current evidence / code | Next measurable acceptance | Status |
+|---|---|---|---|---|
+| N01 | Session Join Funnel seems inactive | `admin.funnel.tsx` calls authenticated, admin-scoped `getAdminJoinFunnelTruth` on `session_participants`, payments, attendance; screenshot shows 9 actual (user,session) journeys. Original renderer incorrectly treated mutually exclusive payment statuses as sequential drops | Separate true roster conversion from payment state distribution; validate snapshot date-window/fee classification and free vs paid SQL, unique key and CSV, mobile 320/375/536 | ◐ UI math correction local; backend source inspected; role/browser QA open |
+| N02 | Onboarding per-step bars all zero | `admin.analytics.tsx` reads `analytics_events.onboarding_step_viewed` and `onboarding_completed`, not canonical profile status; screenshot 0/6 over chosen range | Explain zero events vs completed `profiles.onboarded`; verify instrumentation reaches new wizard versions, bounded date cohort, 0-row and status, multi-version/partial sessions | ◐ truthful zero-event wording local; event replay/SQL QA open |
+| N03 | Analytics debug overlay/coverage gap | `DebugOverlayToggle` stores local browser preference, separate `getOnboardingFunnelHealth` compares profile truth with browser events | Staff-only debugger defaults off, no PII/token exposure; sample event IDs and delivery failures, recheck status and alert linkage; 44px touch toggle | ☐ |
+| N04 | Users analytics tab error | `UsersEngagementAnalytics` queries `getAdminUserEngagement`, previous missing data rendered generic Failed to load without retry | Actionable authorization/transport error, Retry and no fake zero; contract test for engagement loading/empty/denied, mobile layout, no sends from QA | ◐ retry/error UX local; actual production error source unverified |
+| N05 | Onboarding & Account Analytics confusing/non-live UI | `admin.analytics.tsx` mixes cohort browser telemetry, truth-card profile data, series, debug/filters; 0 ≠ no registrations | Redesigned overview tabs: account creation/profile completion/step telemetry/diagnostics; consistent date range and last updated, numbers dedupe, badges only when proven | ☐ |
+| N06 | Atlas should automatically detect GPS, Shopify-style globe | Current city grouping lacks resolvable city for 140; Shopify Live View uses coarse visitor IP location which can be wrong; browser GPS requires an affirmative permission and is unsuitable for silent admin background tracking | Privacy-aware consented coarse city in profiles, separate short-lived aggregate visitor geography from IP where appropriate, country-level fallback, minimum privacy threshold, no background covert GPS. Map only known coordinates, never invent location | ☐ (unsafe automatic background GPS rejected; alternative scoped) |
+| N07 | Whole Player Command Center redesign | `admin.users.tsx` has Directory/Live/Growth Atlas/Insights and existing `admin-user-journey.functions.ts` 13-source scoped activity model | Premium mobile first navigation and helpful empty/error/loading states; distinct athlete, account, attendance, payment, incident/audit roles; action sheet and 44px targets | ◐ earlier mobile refinement; full redesign open |
+| N08 | SEO Articles, humanizer, AdSense-readiness | `admin.articles.tsx` supports 55 rows screenshot (48 published, 7 drafts); humanizer skill is editorial guidance, **not runtime proof**. Google Search people-first rules apply | Trace generation/publish backend, readiness score >=60/quality, originality, bylines, credible sourcing, thin/duplicate location articles, human review before publish, AdSense policy review (no guarantee of approval) | ☐ |
+| N09 | SEO navigation/clusters/backfill/audit/scan all functional | Admin side menu routes article clusters, entity backfill, SEO Insights, Findings, Audit, Scan, Hub QA, Dispatch | Route+role+input/outputs each tab incl dry-run and safe actual job, no mass publish or destructive backfill, progress, retry, rollback, crawl metrics proof | ☐ |
+| N10 | App Identity navigation works | `/admin/branding` is routed, icon generator and storage upload present | Staff access, input validation, uploaded file rights and size, error state, route load, preview/publish separation | ◐ source wiring; browser/admin upload test open |
+| N11 | App Icon affects PWA/login/splash | `admin.branding.tsx` saves `branding_assets`/storage; `src/routes/__root.tsx` hardcodes `/manifest.webmanifest`, `/apple-touch-icon.png`, `/icon-512.png`. No active icon screenshot | Versioned manifest+favicon/apple touch/maskable resolution, installability/cache migration on iOS/Android/Chrome, login/splash-specific assets; no broken old installs; test before claiming published | ◐ truthful source UI copy local; actual asset routing open |
+| N12 | Client Error Forensics and admin alerts | `admin.errors.tsx` grouped `client_errors`; `client_error_occurrences` for per-user attribution (group row user ID may be first reporter); errors also via MCP admin tool | Privacy-safe per-user failures/operation and auth/server client categories, route and timestamp, dedupe, threshold severity, SMTP/FCM/in-app admin notifications with opt-in, quiet hours/retention, no tokens or raw contact secrets | ☐ |
+| N13 | Player Directory mobile plus complete user activity/errors | Directory responsive search and scroll hint; `admin-user-journey.functions.ts` merges 13 audited sources; not every tap and not permitted to record sensitive raw browsing | Accessible mobile staff timeline showing verified events, login failure and click outcomes only if properly consented/instrumented; per-user error occurrences, telemetry coverage, retention and strict role checks | ◐ partial mobile and server timeline; QA open |
+| N14 | Full PCC premium mobile UX/IA | Root command center has multiple verbose guide cards and nested tabs; screenshot phone shows crowded headings and controls | Clear hierarchical page overview, compact guide disclosures, sticky/filter toolbar without overflow, 320/375/536 and keyboard tests, performance/rate failure, preserve action semantics | ☐ |
+
+## Critical source distinction and safety
+
+- Session lifecycle payment buckets are **not** an ordered funnel. Payment pending (6) may exceed payment-not-started (2) without implying negative drop-off. Attendance is a later independent outcome.
+- A zero browser onboarding-step cohort with nonzero completed profiles is a telemetry gap, not evidence those users never completed.
+- Shopify Live View visitor-location inference is approximate IP-based and susceptible to VPN/bot proxy imprecision; no live GPS of players in background, especially without a clear opt-in. Use coarse consented aggregates with data minimization.
+- A client error is a caught frontend exception, failed promise or instrumented flow failure. Not every unsuccessful user action automatically creates a client error. User-feedback/help tickets, HTTP and auth failures are separate sources and should be linked, not misrepresented.
+- The app icon admin storage preview does not prove fixed /manifest.webmanifest or public static icon assets update. PWA/browser caches add another acceptance gate.
+- Humanizer can improve the quality of authored prose, but is **not** an AI authorship concealment step or permission to generate duplicate thin SEO pages. Google recommends original, helpful, accurately credited content.
+- Preserve immutable purchase/attendance records, profile privacy, and admin authorization, and never send automated outreach or geolocate specific players without user consent.
+
+## Evidence notes
+
+Research references:
+- Shopify Live View IP location limitations: https://help.shopify.com/en/manual/reports-and-analytics/shopify-reports/live-view
+- GA4 recommended sign_up/tutorial_begin/tutorial_complete vs ecommerce: https://developers.google.com/analytics/devguides/collection/ga4/reference/recommended-events
+- Google helpful, reliable people-first articles: https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+
+Release evidence needs **six separate columns** in Phase D: source unit tests, database/backend truth, connected MCP, deployed bundle, authorized browser (guest/staff/mobile), and provider/service delivery. A number shown in a screenshot cannot satisfy all six.
+
+## Additional finding for N02 — production source mismatch
+- **Confirmed** 9 Nov production aggregate: 196 `onboarding_step_viewed` events and 16 `onboarding_completed` events in 30d, while the screenshot displayed 0 in a materially overlapping date window.
+- **Root cause**: authenticated browser SELECT RLS on `analytics_events` is `user_id=auth.uid()`; the admin dashboard was reading it with the browser Supabase credential. The query can return a successful empty dataset even when other users created events.
+- **Local code correction**: admin-only server read + exact paging + limited event props, 60s refresh, explicit failure/retry, no fake events or broad RLS grants. 5 focused structural regression tests passed. **Phase D staff/browser proof remains open**.

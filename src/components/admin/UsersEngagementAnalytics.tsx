@@ -149,7 +149,20 @@ export function UsersEngagementAnalytics() {
       </div>
     );
   }
-  if (!data) return <div className="p-6 text-rose-300">Failed to load.</div>;
+  if (!data) return (
+    <div role="alert" className="m-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-foreground" data-testid="admin-users-engagement-error">
+      <div>
+        <p className="font-semibold">User engagement data could not be loaded</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          This is a data-request failure, not proof that there are no users. Check your admin access
+          and try again; no engagement counts are shown until the query succeeds.
+        </p>
+      </div>
+      <button type="button" onClick={() => q.refetch()} className="min-h-11 rounded-lg border border-rose-300/40 px-4 font-semibold hover:bg-rose-500/10">
+        Retry
+      </button>
+    </div>
+  );
 
   // ----- CSV exports -----
   const exportPainPoints = () => {

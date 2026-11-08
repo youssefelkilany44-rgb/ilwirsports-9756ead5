@@ -22,3 +22,12 @@ SCREENSHOT / SOURCE_INSPECTED / MOCK_TESTED / DISPOSABLE_DB_TESTED / CONNECTED_M
 - TikTok Shop MY bulk listing: https://seller-my.tiktok.com/university/essay?knowledge_id=7753778887919361&lang=en
 - PagePilot URL-to-draft comparison (not a code dependency): https://pagepilot.ai/ai-product-pages
 - Malaysia PDPA regulator: https://www.pdp.gov.my/
+
+## SpecKit Phase A2/B2/C2/D2 — new 14 annotations
+
+A2: Document 33 source-to-screenshot mappings, separate canonical/backend state from browser telemetry. Record ambiguous data sources, privacy and external acceptance gates. Source reference `new-14-annotations.md`.
+B2: First safe increments repair join payment status visualization; honest zero onboarding event message; user analytics retry; icon publication wording. Follow with source-driven full mobile IA, time-range/provenance, SEO editorial pipeline, app identity manifest/cache resolver, and protected incident alerts.
+C2: Isolated Vitest for payment-state display and truthful onboarding/error/icon copy, TS source lint/security review, PostgreSQL exact-query parity. Browser role and device testing at 320/375/536/desktop; do not send messages, geolocate unconsenting users, publish articles/icons or real-money charge.
+D2: Protected fast-forward push + explicit Lovable publish; confirm served fingerprint. Verify live paid/free session journeys, admin analytics, and PWA icons independently. Update all 33 statuses and HANDOFF; preserve historical gaps.
+Architecture: `session_participants`/participant_payments for joining; `profiles.onboarded` for completion; `analytics_events` only for browser-step coverage; `client_errors` groups and `client_error_occurrences` per-user; `admin-user-journey.functions.ts` 13-source allow-listed telemetry; `branding_assets` is not by itself the public PWA manifest. No read of unauthorized raw product tables.
+Research: https://help.shopify.com/en/manual/reports-and-analytics/shopify-reports/live-view ; https://developers.google.com/analytics/devguides/collection/ga4/reference/recommended-events ; https://developers.google.com/search/docs/fundamentals/creating-helpful-content

@@ -45,3 +45,18 @@ Date: 9 Nov 2026. Source: 19 uploaded screenshots and the owner's comments in Ch
 - Explicit role-scoped user activity and error console (source, last_seen, occurrence count, sanitized reason and support follow-up), with retention and no invasive session surveillance.
 - Post-publish version/fingerprint and authorized mobile persona capture at 320/375/536/desktop for both admin and storefront.
 - The raw catalog permission finding outranks visual redesign on security and checkout readiness.
+
+## New annotation convergence / 9 Nov 2026
+
+Added `new-14-annotations.md` as the 33-row original+new evidence matrix. Source analysis confirms:
+- `admin.funnel.tsx` calls `getAdminJoinFunnelTruth` based on canonical session_participants. Original rendering applied a sequence-like drop formula between alternative payment statuses, so a 2→6 increase appeared nonsensical; a scoped UI fix now limits drop arrows to participant→roster.
+- `admin.analytics.tsx` gets `analytics_events` from browser wizard; its "Class A Empty State — Real Telemetry Active" asserted a positive telemetry state without confirming collection. Replaced with neutral text directing users to profile truth and coverage.
+- `UsersEngagementAnalytics.tsx` called `getAdminUserEngagement` and showed only "Failed to load" on error. New Retry and explanation added; backend fault requires reproduction.
+- `admin.branding.tsx` writes storage/branding_assets and calls success "published" while root files remain static references. Corrected wording only; dynamic icon path migration still open.
+- `client_errors` contains grouped issues, `client_error_occurrences` supports occurrence-level user attribution. `admin-user-journey.functions.ts` merges 13 authorized source types; avoid recording invisible/pervasive clickstream.
+- `admin.articles.tsx` and related MCP article actions exist; 55 screenshot rows are not proof AdSense-quality or current jobs. Require editorial human review.
+- 140 users without resolvable city cannot be placed on map by guessing. Shopify's visitor map documents IP geolocation limitations, so support privacy-preserving coarse analytics rather than silent GPS.
+- No new 14 annotation is marked fully Phase D accepted solely from screenshot or source. Run isolated tests and protected release workflow separately.
+
+### 9 Nov — P0 onboarding real-zero diagnosis, no fake data
+Production aggregate query across analytics_events (last30d) reported `onboarding_step_viewed=196` (step0 unique users 28, then step1 25, step2 22, step3 22, step4 22, step5 22) and `onboarding_completed=16`; all events from Oct11–Nov8. `profiles.onboarded=true` total 70; 30 profiles created in last30d. Screenshot showed all zero for Oct9–Nov8 despite those real events. Policy inspection: `analytics_events` SELECT policy only permits `user_id=auth.uid()`, INSERT policy allows own/anonymous. Browser page used unprivileged `supabase.from("analytics_events")`, so a staff account saw only its own events and interpreted successful 0-row RLS read as missing activity. Fixed **locally** using `getAdminOnboardingEvents` in `admin-truth.functions.ts`: authorize staff admin on each call before server client, limit returned props, exact stable pages and 60s React Query refresh. No changes to RLS, historical event rows or profile truth. Browser role E2E and deployed-proof required.

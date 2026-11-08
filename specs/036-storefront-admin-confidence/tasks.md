@@ -60,3 +60,55 @@ Shopify: https://help.shopify.com/en/manual/products/details/product-pricing/sal
 TikTok: https://seller-my.tiktok.com/university/essay?knowledge_id=7753778887919361&lang=en
 Apify: https://docs.apify.com/storage/dataset
 PagePilot reference: https://pagepilot.ai/ai-product-pages
+
+## Phase A2 — 14 new annotations (9 Nov 2026), additive to the original 19
+
+**33 total**. The precise 33-row evidence register is [new-14-annotations.md](./new-14-annotations.md). Never edit history or flip a task complete solely because a UI rendered. Each new ID below maps to the owner's corresponding screenshot and comments.
+
+- [x] A036-N01 Recover existing 19-item ledger and append the 14 without replacing original specs. Confirmed Spec 034=venue/session, 035=MCP-commerce and 036=store/admin/analytics.
+- [x] A036-N02 Source-map join funnel, onboarding analytics, Users tab, branding, client errors, 13-source user journey and SEO routes; distinguish screenshot text, code truth and external research.
+- [x] A036-N03 Clarify alternative payment states vs ordered join stages; sign-up onboarding browser telemetry vs `profiles.onboarded` outcome, and user location vs visitor analytics. No silently tracked GPS.
+- [x] A036-N04 Clarify app icon storage versus static/public manifest and splash, grouped client error versus per-user occurrence, editorial humanizer versus actual generation pipeline.
+- [ ] A036-N05 Finish authenticated staff and disposable-player browser reproduction of all 14 at 320, 375, 536, tablet and desktop; preserve screenshots/console/network and error sample without sensitive PII.
+- [ ] A036-N06 Count actual user and session analytics per source under identical dates, signed-in role and timezone, measuring event coverage and delayed delivery; distinguish no events from missing analytics.
+- [ ] A036-N07 Confirm App Identity exact static asset/manifest resolver, version hash, installation caching and login artwork. Do not generate or auto-publish master icons without an owner-provided image.
+- [ ] A036-N08 Confirm available SEO article generation model and human editorial review, legal rights, AdSense eligibility policy without promising platform approval.
+
+### Phase B2 — incremental implementation (new 14)
+- [x] B036-N01 **Local source** Join Funnel: corrected misleading sequential drop calculation between mutually exclusive payment buckets; free flow hides n/a payment rows; note distinguishes payment states and attendance.
+- [x] B036-N02 **Local source** Onboarding: replace "Class A Empty State — Real Telemetry Active" claim with truthful zero browser-wizard events, direct profile truth and telemetry-coverage next action.
+- [x] B036-N04 **Local source** Users engagement tab: show explicit request-failure notice, safe retry and no fake empty results.
+- [x] B036-N11 **Local source** App Icon: stop claiming immediate installed/PWA publication merely from branding-storage asset record; explain cache and static asset dependencies.
+- [ ] B036-N03 [P1, ANN 3] Harden diagnostics toggle with staff-only local mode, clear event source, default off and no PII/log tokens; add bounded coverage detail and accessible mobile 44px control.
+- [ ] B036-N05 [P1, ANN 5] Redesign onboarding/account analytics information architecture: profile truth, browser telemetry, cohort selection, coverage, trend and drop-off, deduped metrics and source labels; auto freshness with proven data.
+- [ ] B036-N06 [P1, ANN 6] Privacy-safe city aggregate: user-authorized coarse city (or consent-based event IP-derived aggregate when lawful), provenance, threshold and expiry; no background silent GPS or fictional users on map.
+- [ ] B036-N07 [P1, ANN 7] Player Command Center full UX: separate Directory, Live, Growth Atlas, Insights, support and history; target 320px, 44px touch, accessible tabs and meaningful empty states.
+- [ ] B036-N08 [P1, ANN 8] SEO articles: original people-first content, sources, author/reviewer, AI/disclosure where relevant, human review, schema, duplication, SEO readiness and publication schedule; AdSense policy review but no guarantee.
+- [ ] B036-N09 [P1, ANN 9] Audit all Articles/Clusters/Entity Backfill/SEO Insights/Findings/Audit/Scan/Hub QA/Dispatch routes and action forms; admin role, preview/dry-run, confirmation, error retry, output, job progress, no accidental bulk publish.
+- [ ] B036-N10 [P1, ANN 10] App Identity navigation and role guards, upload-file validation, storage error handling, draft/active markers, preview/upload semantics.
+- [ ] B036-N11B [P0/P1, ANN 11] Versioned source-of-truth icon manifest + favicon + apple touch + Android maskable and existing installed app update; explicit splash/login distinct controls, rollback.
+- [ ] B036-N12 [P1, ANN 12] Client-error incident hub: grouped and per-user occurrences, auth/server/FCM events and failed actions, severity/freshness and safe one-click drilldown. Authorized staff email/in-app/push only for real high-priority cases, opt-in/cooldown/audit, no secrets.
+- [ ] B036-N13 [P1, ANN 13] User Directory responsive premium view plus bounded 13-source activity timeline and per-user errors; label unavailable events, no permanent invasive clickstream or unnoticed GPS; retention and access log.
+- [ ] B036-N14 [P1, ANN 14] Simplify PCC guide-card density, fix sidebar and tab wrap, mobile surfaces and keyboard navigation; UI component design system consistency across all staff routes.
+
+### Phase C2 — verification (new 14)
+- [ ] C036-N01 Tests: payment-state partition and no sequential payment drop; date-scoped session truth and duplicate join key; free vs paid and attendance.
+- [ ] C036-N02 Tests: profile onboarded >0 and browser events 0 shows gap message, not false conversion rate; wizard version 2026-06 and current manifests, CSV consistency and date range timezone.
+- [ ] C036-N03 Tests: Users engagement failures/retry/permission; safe read-only use of analytics; admin-only actions cannot email/push with accidental QA.
+- [ ] C036-N04 Tests: App branding upload storage success versus 404 static icon/manifest case, proper fallback, browser/iOS/Android cache updates and old installation migration.
+- [ ] C036-N05 Tests: real browser guest/staff at 320/375/536/768/desktop for join, onboarding, SEO, errors, player directory and atlas, no clipping and no direct raw DB reads.
+- [ ] C036-N06 Tests: original SEO articles truth/duplicate/author-source checks, publishing readiness, dry-run/rollback; external provider checks separately.
+- [ ] C036-N07 Tests: client error grouped counts versus occurrence per user, authentication failures, alert dedupe and permissions; email/push sandbox only and no sensitive payloads.
+
+### Phase D2 — release gates and convergence
+- [ ] D036-N01 Scope only proven code/docs; TypeScript+Vitest source review and protected fast-forward push, explicit Lovable deploy and served bundle fingerprint.
+- [ ] D036-N02 Role/device screenshot and Network/Console evidence for each of the 14; compare before/after without pretending passed builds mean backend services work.
+- [ ] D036-N03 Production event SQL snapshot/joins, sandbox delivery receipts, app icon manifest fetched directly, alert suppression and failure tests. No real checkout, user messages or background GPS from a smoke test.
+- [ ] D036-N04 Update the 33-row evidence register and .md handoff with PASS / PARTIAL / BLOCKED / NOT_TESTED. Preserve all original 19 and every unresolved issue when the session ends.
+
+### New P0 analytics authority finding and incremental fix
+- [x] A036-N09 [PRODUCTION READ-ONLY SQL] Existing `analytics_events` SELECT RLS is **only** `user_id = auth.uid()` for authenticated browsers. The old `admin.analytics.tsx` direct browser read cannot see every user's onboarding events. Database last30d contains **196 onboarding_step_viewed events (28 distinct step-0 users) and 16 onboarding_completed events**. Thus screenshot zero is a client-RLS reader defect, not no events.
+- [x] B036-N02B [LOCAL CODE] Added `getAdminOnboardingEvents` as role-checked `requireSupabaseAuth` + `assertAdmin` server function with stable exact paging, limited metadata and fail-closed partial reads; `admin.analytics.tsx` uses useServerFn/react-query with 60s refresh, role-aware retry and unchanged cohort/csv semantics. No RLS grant changed, no synthetic events inserted.
+- [x] C036-N08 [SOURCE TEST] New `036-admin-onboarding-rls-source.test.ts`: 5 assertions for admin authority, stable exact read, limited props, no browser .from(analytics_events), reload+retry. 14/14 targeted tests with extended analytics and checkout semantic suites passed. TypeScript and live role-browser QA independent.
+- [ ] C036-N09 [ROLE BROWSER] Log in as authorized staff and new disposable player, open /admin/analytics. Verify actual nonzero last30d counters and expected 196 raw step events/16 browser completions (source values may change with time), CSV parity, admin denial for player, timezone and data freshness; do not expose other user IDs.
+- [ ] D036-N05 [DEPLOY] Confirm deployed served bundle uses admin `getAdminOnboardingEvents`, test network unauthorized 403, staff nonzero chart, CSV and detection of telemetry coverage mismatch after publish. Retain this as open until tested.

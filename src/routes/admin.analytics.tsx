@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/exact-pages";
+
 import {
   TrendingDown,
   Users,
@@ -24,7 +24,7 @@ import {
   setAnalyticsDebugEnabled,
 } from "@/components/AnalyticsDebugOverlay";
 import { getOnboardingFunnelHealth, debugUserOnboarding } from "@/lib/admin.functions";
-import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
+import { getAdminAccountsTruth, getAdminOnboardingEvents } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
@@ -155,10 +155,22 @@ export const Route = createFileRoute("/admin/analytics")({
 });
 
 function AdminAnalyticsPage() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  // 021 T030: the exact number of onboarding events, from the same query as the rows the funnel uses.
-  const [rowTotal, setRowTotal] = useState<number | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  // The browser's analytics_events RLS only exposes the current player's rows.
+  // Founder-wide onboarding telemetry MUST come from the audited admin server
+  // function; it is refreshed regularly and refuses partial exact reads.
+  const adminEventsFn = useServerFn(getAdminOnboardingEvents);
+  const adminEvents = useQuery({
+    queryKey: ["admin-onboarding-events-v2"],
+    queryFn: () => adminEventsFn(),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+  const rows: Row[] | null = (adminEvents.data?.rows as Row[] | undefined) ?? null;
+  const rowTotal: number | null = adminEvents.data?.total ?? null;
+  const err: string | null = adminEvents.error
+    ? "Onboarding analytics could not load from the admin-authorized source."
+    : null;
   const [filterFrom, setFilterFrom] = useState<string>(defaultFromDate);
   const [filterTo, setFilterTo] = useState<string>(defaultToDate);
   const [filterStep, setFilterStep] = useState<string>("all");
@@ -169,37 +181,8 @@ function AdminAnalyticsPage() {
   const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
   const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
 
-  useEffect(() => {
-    (async () => {
-      // 021 T074 / FR-016: this was a 5000-row sample filtered in the browser, so every cohort
-      // number past 5000 was wrong. Read every matching row; `id` breaks created_at ties so the
-      // pages are a total order. The total is the exact count of the same filter.
-      try {
-        const build = () =>
-          supabase
-            .from("analytics_events")
-            .select("name, props, user_id, created_at", { count: "exact" })
-            .in("name", [
-              "onboarding_step_viewed",
-              "onboarding_sport_selected",
-              "onboarding_sport_deselected",
-              "onboarding_sports_shown",
-              "onboarding_completed",
-            ])
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false });
-        const { rows: all, complete } = await fetchAllRows<Row>(build);
-        if (!complete) {
-          setErr("This event table is too large to read exactly; refusing to show a sampled funnel.");
-          return;
-        }
-        setRows(all);
-        setRowTotal(all.length);
-      } catch (e) {
-        setErr((e as Error)?.message ?? "Could not read onboarding events.");
-      }
-    })();
-  }, []);
+  // Server-side read above retains the original exact, stable-ordered cohort
+  // semantics without expanding browser RLS or forging historical events.
 
   // Cohort-based filter: a user belongs to the selected window based on when
   // they FIRST ENTERED the funnel (first onboarding_step_viewed) — NOT on
@@ -293,7 +276,17 @@ function AdminAnalyticsPage() {
   }, [filteredRows, filterSport]);
 
   if (err) {
-    return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
+    return (
+      <div role="alert" className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-foreground">
+        <div>
+          <p className="font-semibold">Onboarding analytics temporarily unavailable</p>
+          <p className="mt-1 text-xs text-muted-foreground">{err} This is not evidence of zero registrations.</p>
+        </div>
+        <button type="button" onClick={() => adminEvents.refetch()} className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold hover:bg-rose-500/10">
+          Retry admin analytics
+        </button>
+      </div>
+    );
   }
   if (!funnel) {
     return (
@@ -651,9 +644,12 @@ function AdminAnalyticsPage() {
                 data-testid="analytics-empty-state"
                 className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 text-center"
               >
-                <p className="text-sm font-semibold text-emerald-400">Class A Empty State — Real Telemetry Active</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  No onboarding events recorded in this date range. Real telemetry active (15 live Supabase database queries, zero Math.random, zero synthetic data). Data appears here once users complete onboarding.
+                <p className="text-sm font-semibold text-amber-200">No wizard-step events in this range</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  These bars measure browser onboarding events only — not completed registrations.
+                  Check the profile-based truth cards above for actual accounts and completed onboarding.
+                  If profiles show completions but this chart is empty, investigate the telemetry-coverage
+                  warning and event delivery before interpreting this as drop-off.
                 </p>
               </div>
             )}

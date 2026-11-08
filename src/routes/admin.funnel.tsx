@@ -193,13 +193,13 @@ function FunnelPage() {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-border bg-card p-1">
             {RANGES.map((r) => (
               <button
                 key={r.key}
                 onClick={() => setRange(r.key)}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                className={`min-h-11 rounded-md px-3 py-1 text-xs font-semibold transition ${
                   range === r.key
                     ? "bg-emerald-500/20 text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -211,7 +211,7 @@ function FunnelPage() {
           </div>
           <button
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -220,7 +220,11 @@ function FunnelPage() {
               if (!data) return;
               const rows: (string | number)[][] = [
                 ["Flow", "Stage", "Count"],
-                ...cols.flatMap((c) => STAGES.map((s) => [c.title, s.label, c.counts[s.key] ?? 0])),
+                ...cols.flatMap((c) =>
+                  STAGES.filter((s) =>
+                    c.title !== "Free flow" || !s.key.startsWith("payment_"),
+                  ).map((s) => [c.title, s.label, c.counts[s.key] ?? 0]),
+                ),
               ];
               if (
                 !confirmAdminExport({
@@ -238,7 +242,7 @@ function FunnelPage() {
               );
             }}
             disabled={!data}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20 disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
@@ -278,17 +282,24 @@ function FunnelPage() {
           <Loader2 className="h-5 w-5 animate-spin text-emerald-300/60" />
         </div>
       ) : error ? null : data ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {cols.map((c) => (
-            <FunnelColumn
-              key={c.title}
-              title={c.title}
-              tone={c.tone}
-              counts={c.counts}
-              icon={c.title === "All" ? <Users className="h-4 w-4" /> : undefined}
-            />
-          ))}
-        </div>
+        <section className="space-y-3">
+          <p className="rounded-lg border border-border/70 bg-emerald-950/20 p-3 text-xs leading-relaxed text-muted-foreground" data-testid="join-funnel-state-explanation">
+            Roster entry and payment outcomes are different kinds of measurements. Payment not started, pending,
+            approved and rejected are <strong>alternative current states</strong> for paid journeys, not consecutive
+            steps. Attendance is a separate outcome, and zero attendance does not mean a failed join.
+          </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {cols.map((c) => (
+              <FunnelColumn
+                key={c.title}
+                title={c.title}
+                tone={c.tone}
+                counts={c.counts}
+                icon={c.title === "All" ? <Users className="h-4 w-4" /> : undefined}
+              />
+            ))}
+          </div>
+        </section>
       ) : (
         <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
           No join records in this period.
@@ -374,9 +385,15 @@ function FunnelColumn({
               s.key === "payment_pending" ||
               s.key === "payment_approved" ||
               s.key === "payment_rejected");
+          if (isPaymentRowForFree) return null;
+          // Only participant -> roster is a true sequential transition. Payment
+          // statuses partition paid participants, while attendance is an outcome.
+          // Treating these as ordered funnel steps produced impossible "drop"
+          // figures when pending was larger than not-started (e.g. 6 > 2).
+          const showSequentialDrop = s.key === "on_roster_or_waitlist";
           return (
             <div key={s.key}>
-              {i > 0 && !isPaymentRowForFree && (
+              {showSequentialDrop && (
                 <div className="ml-4 flex items-center gap-1 py-0.5 text-[10px] text-rose-300/70">
                   <ArrowDown className="h-3 w-3" />
                   {drop > 0 ? (
@@ -401,7 +418,6 @@ function FunnelColumn({
                   <div>
                     <p className="text-xs font-semibold">
                       {s.label}
-                      {isPaymentRowForFree ? " (n/a for free flow)" : ""}
                     </p>
                     <p className="text-[10px] opacity-60">{s.sub}</p>
                   </div>

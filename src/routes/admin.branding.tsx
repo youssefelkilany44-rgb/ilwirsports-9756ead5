@@ -97,7 +97,7 @@ function BrandingPage() {
         });
         if (insErr) throw insErr;
 
-        toast.success("Icon set published");
+        toast.success("Icon assets saved. Verify the public manifest and installed-app icons before considering rollout complete.");
         await loadActive();
       } catch (e: any) {
         console.error(e);
@@ -119,8 +119,9 @@ function BrandingPage() {
         </p>
         <h1 className="mt-1 font-display text-3xl font-black text-foreground">App Icon</h1>
         <p className="mt-2 max-w-2xl text-sm text-foreground/60">
-          Upload one master icon (PNG, ≥512×512). All PWA, iOS, Android, favicon, and maskable
-          variants are generated automatically and published immediately.
+          Upload one master icon (PNG, ≥512×512). The generated assets are saved in branding storage.
+          Installed PWA icons, favicons and login or splash artwork may use separate cached/static files;
+          verify those public URLs before treating the new identity as fully published.
         </p>
       </header>
 

@@ -546,3 +546,71 @@ export const runErrorPipelineVerification = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return res as { label: string; inserted: number; deleted: number; verified_at: string };
   });
+
+/**
+ * Spec036 FR036-35: all-user wizard telemetry for the ADMIN onboarding page.
+ *
+ * analytics_events SELECT RLS deliberately scopes authenticated browsers to
+ * their *own* event rows. The previous admin.analytics.tsx used that browser
+ * client and therefore displayed zero steps even when many players completed
+ * onboarding. Do NOT relax RLS or grant broad browser SELECT.
+ *
+ * Admin auth is checked on every server request, then the server-owned client
+ * reads the full, stable-ordered event stream. Only the metadata the funnel
+ * actually uses is returned (step, sport, version and ephemeral event-session
+ * key); freeform props are never sent to the admin browser or exported.
+ */
+export const getAdminOnboardingEvents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    await assertAdmin(userId, "onboarding_analytics_events");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const names = [
+      "onboarding_step_viewed",
+      "onboarding_sport_selected",
+      "onboarding_sport_deselected",
+      "onboarding_sports_shown",
+      "onboarding_completed",
+    ];
+    const buildQuery = () => supabaseAdmin
+      .from("analytics_events")
+      .select("name, props, user_id, created_at")
+      .in("name", names)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    const { rows, complete } = await fetchAllRows<{
+      name: string;
+      props: Record<string, unknown> | null;
+      user_id: string | null;
+      created_at: string;
+    }>(buildQuery, 1000, 100_000);
+    if (!complete) {
+      throw new Error("Onboarding event count exceeds safe exact-read limit; use a server aggregate.");
+    }
+
+    const safeProps = (raw: unknown): Record<string, string | number> => {
+      const p = raw && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown> : {};
+      const out: Record<string, string | number> = {};
+      for (const key of ["step", "sport", "session_id", "onboarding_version", "version"]) {
+        const v = p[key];
+        if (typeof v === "string" && v.length <= 120) out[key] = v;
+        else if (typeof v === "number" && Number.isFinite(v)) out[key] = v;
+      }
+      return out;
+    };
+    return {
+      rows: rows.map((row) => ({
+        name: row.name,
+        props: safeProps(row.props),
+        user_id: row.user_id,
+        created_at: row.created_at,
+      })),
+      total: rows.length,
+      generated_at: new Date().toISOString(),
+      source: "admin_authorized_analytics_events" as const,
+      complete: true as const,
+    };
+  });
