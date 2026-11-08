@@ -240,7 +240,7 @@ describe("T13 — tap targets and pick mode", () => {
     expect(onPick).toHaveBeenCalledWith(0, "FIXO");
   });
 
-  it("highlights my own spot", () => {
+  it("highlights my own spot with a true circular wrapper, not an orphaned inline span", () => {
     const { container } = render(
       <LineupPitch
         view={lineup({ mySpot: { teamIndex: 0, slot: "ALA" } })}
@@ -249,9 +249,17 @@ describe("T13 — tap targets and pick mode", () => {
         {...FUTSAL}
       />,
     );
-    expect(container.querySelector('[data-pitch-slot="ALA"]')?.getAttribute("data-mine")).toBe(
-      "true",
-    );
+    const own = container.querySelector('[data-pitch-slot="ALA"]');
+    expect(own?.getAttribute("data-mine")).toBe("true");
+    const ring = own?.querySelector("[data-my-player-ring]");
+    expect(ring?.tagName).toBe("DIV");
+    expect(ring?.className).toContain("inline-grid");
+    expect(ring?.className).toContain("rounded-full");
+    expect(ring?.querySelector(".rounded-full")).toBeTruthy();
+    // Status is a sibling over the portrait, not a child flattened by HTML parsing.
+    expect(own?.querySelector("[data-lineup-tick]")).toBeTruthy();
+    expect(ring?.contains(own?.querySelector("[data-lineup-tick]") ?? null)).toBe(false);
+    expect(own?.querySelector('[data-pitch-slot]')).toBeNull();
   });
 });
 

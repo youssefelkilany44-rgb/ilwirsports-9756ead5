@@ -240,10 +240,16 @@ export function LineupPitch({
                 noOpen
               />
             );
+            // AvatarTier renders a block <div>. Do not wrap it in an inline <span>:
+            // invalid nesting splits the node during SSR hydration and leaves an
+            // orphaned pill-shaped glow underneath the portrait.
             const mineBadge = mineHere ? (
-              <span className="rounded-full shadow-[0_0_0_2px_var(--emerald-glow),0_0_24px_-2px_var(--emerald-glow)]">
+              <div
+                data-my-player-ring
+                className="relative inline-grid shrink-0 place-items-center rounded-full shadow-[0_0_0_2px_var(--emerald-glow),0_0_24px_-2px_var(--emerald-glow)]"
+              >
                 {badge}
-              </span>
+              </div>
             ) : (
               badge
             );
@@ -256,7 +262,7 @@ export function LineupPitch({
                 className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
                 style={slotStyle(slot.x, slot.y)}
               >
-                <span className="relative inline-flex">
+                <div className="relative inline-flex shrink-0 items-center justify-center">
                   {/* The host taps the portrait itself. A floating MOVE chip obscures
                       the avatar and can cover the GK/name at the pitch edge. */}
                   {onHostTap ? (
@@ -295,7 +301,7 @@ export function LineupPitch({
                       {spot.tick.symbol}
                     </span>
                   )}
-                </span>
+                </div>
                 <span className="max-w-full truncate text-[11px] font-semibold text-pearl">
                   {name}
                 </span>
