@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 
 /**
  * Returns the current user's sessions grouped into Active / Upcoming /
@@ -26,21 +27,21 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     ] = await Promise.all([
       supabase
         .from("sessions")
-        .select("*, sports(name,slug)")
+        .select(SESSION_LIST_WITH_SPORT)
         .eq("host_id", userId)
         .order("start_at", { ascending: true }),
       supabase
         .from("session_participants")
-        .select("status, session:session_id(*, sports(name,slug))")
+        .select(`status, ${RELATED_SESSION_LIST_SELECT}`)
         .eq("user_id", userId),
       supabase
         .from("session_invites")
-        .select("session:session_id(*, sports(name,slug)), expires_at, revoked_at")
+        .select(`${RELATED_SESSION_LIST_SELECT}, expires_at, revoked_at`)
         .eq("invited_user_id", userId)
         .is("revoked_at", null),
       supabase
         .from("session_access_requests")
-        .select("status, session:session_id(*, sports(name,slug))")
+        .select(`status, ${RELATED_SESSION_LIST_SELECT}`)
         .eq("user_id", userId)
         .eq("status", "pending"),
     ]);
@@ -136,8 +137,9 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       }));
 
     // ── M1: 30-day history cutoff for non-(history.full) tiers. ─────────
-    // Pro/Elite see unlimited history; free/plus are capped at the last
-    // 30 days. We surface `historyTruncated` so the UI can show an upsell.
+    // Pro/Elite see unlimited joined history; free/plus get 30 days.
+    // Host-owned session history is always included for safe reuse.
+    // We surface `historyTruncated` when older joined history is hidden.
     const { hasPerk, FREE_LIMITS } = await import("@/lib/membership-perks");
     // History is tier-gated; ongoing/hosted sessions are NOT. A transient
     // entitlement lookup failure must never hide a game the host is running.
@@ -153,12 +155,20 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     } catch {
       // Deliberately no history fallback: cannot authorize extra old records.
     }
-    const { scopeMySessionHistory } = await import("@/lib/sessions-mine-history");
+    const { scopeMySessionHistory, includeOwnedSessionHistory } = await import("@/lib/sessions-mine-history");
     const history = scopeMySessionHistory({
       completed, archived, historyAvailable, hasFullHistory,
       now, historyDays: FREE_LIMITS.historyDays,
     });
-    const { completedScoped, archivedScoped, historyTruncated } = history;
+    const { completedScoped, archivedScoped } = history;
+    // A host always has access to the history of games they organised.
+    // Membership limits apply only to sessions the user joined as a player:
+    // retaining the host's own records is necessary to safely reuse a game.
+    const hostedCompletedHistory = includeOwnedSessionHistory(completedScoped, completed);
+    const hostedArchivedHistory = includeOwnedSessionHistory(archivedScoped, archived);
+    const historyTruncated =
+      hostedCompletedHistory.length < completed.length ||
+      hostedArchivedHistory.length < archived.length;
 
     return {
       active: withBadge(active).sort(sortAsc),
@@ -166,8 +176,8 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       hosting: withBadge(hosting).sort(sortAsc),
       invited: withBadge(invited).sort(sortAsc),
       pending: withBadge(pending).sort(sortAsc),
-      completed: withBadge(completedScoped).sort(sortDesc),
-      archived: withBadge(archivedScoped).sort(sortDesc),
+      completed: withBadge(hostedCompletedHistory).sort(sortDesc),
+      archived: withBadge(hostedArchivedHistory).sort(sortDesc),
       historyTruncated,
       historyUnavailable: !historyAvailable,
       historyDays: historyAvailable && !hasFullHistory ? FREE_LIMITS.historyDays : null,

@@ -56,6 +56,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
+import { getHostedSessionReuseTemplate } from "@/lib/sessions-reuse.functions";
 import {
   checkSessionPayment,
   perHeadCents,
@@ -265,6 +266,10 @@ function NewSessionPage() {
   // draft we just cleared on the way to the session page.
   const createSucceededRef = useRef(false);
   const [draftRestored, setDraftRestored] = useState(false);
+  const [reuseStatus, setReuseStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [reuseOriginalQr, setReuseOriginalQr] = useState<string | null>(null);
+  const [reuseRetry, setReuseRetry] = useState(0);
+  const getReuseTemplate = useServerFn(getHostedSessionReuseTemplate);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
   // NOTE: `form` is the single source of truth for every step. Step
@@ -323,6 +328,75 @@ function NewSessionPage() {
       }
     } catch {}
   }, []);
+
+  // A host may start a NEW session from one of their history cards.
+  // Restore saved drafts first, then explicitly replace them with the
+  // owner-authorised template. Nothing is created by opening this link.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sourceId = new URLSearchParams(window.location.search).get("reuse");
+    if (!sourceId) return;
+    if (!SESSION_ID_RE.test(sourceId)) {
+      setReuseStatus("error");
+      return;
+    }
+    let cancelled = false;
+    setReuseStatus("loading");
+    void getReuseTemplate({ data: { session_id: sourceId } })
+      .then((source: any) => {
+        if (cancelled) return;
+        const next = canonicalizeLineupCapacity({
+          ...DEFAULT_FORM,
+          title: source.title ?? "",
+          title_locked: true,
+          description: source.description ?? "",
+          sport_id: source.sport_id ?? null,
+          sport_name: source.sport_name ?? null,
+          venue_id: source.venue_id ?? null,
+          venue_name: source.venue_name ?? "",
+          venue_address: source.venue_address ?? "",
+          venue_city: source.venue_city ?? null,
+          venue_type: source.venue_type === "indoor" ? "indoor" : "outdoor",
+          lat: source.lat ?? null,
+          lng: source.lng ?? null,
+          capacity: source.capacity ?? DEFAULT_FORM.capacity,
+          fee_mode: Number(source.fee_cents) > 0 ? "fixed" : "free",
+          fee_cents: Number(source.fee_cents) > 0 ? source.fee_cents : 0,
+          currency: CURRENCIES.includes(source.currency) ? source.currency : "MYR",
+          visibility: VIS.some((x) => x.v === source.visibility) ? source.visibility : "public",
+          min_skill: source.min_skill ?? null,
+          access: source.access === "private" ? "private" : "open",
+          gender: GENDER.some((x) => x.v === source.gender) ? source.gender : "mixed",
+          game_template: source.game_template ?? null,
+          min_games_per_team: source.min_games_per_team ?? null,
+          include_host: source.include_host !== false,
+          play_format: source.play_format ?? null,
+          photographer: source.photographer === true,
+          sport_settings: source.sport_settings ?? {},
+          // The host keeps their verified bank QR by default (re-signed by
+          // the authorised server); no old payment or receipt is copied.
+          // Future dates, recurrence and player spots ALWAYS start fresh.
+          start_at: "",
+          end_at: "",
+          recurrence_rule: null,
+          payment_qr_url: source.payment_qr_url ?? null,
+          payment_qr_verified: source.payment_qr_verified === true,
+          lineup: DEFAULT_TEAMS_LINEUP,
+          host_team_index: 0,
+          host_slot_key: null,
+        });
+        setForm(next);
+        setReuseOriginalQr(source.payment_qr_url ?? null);
+        setStep(0);
+        setDraftRestored(false);
+        try { window.localStorage.removeItem(DRAFT_KEY); } catch {}
+        setReuseStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setReuseStatus("error");
+      });
+    return () => { cancelled = true; };
+  }, [getReuseTemplate, reuseRetry]);
 
   // Persist draft (debounced via timeout)
   useEffect(() => {
@@ -1055,6 +1129,62 @@ function NewSessionPage() {
             Discard
           </button>
         </motion.div>
+      )}
+
+      {reuseStatus !== "idle" && (
+        <div
+          data-testid="session-reuse-status"
+          role={reuseStatus === "error" ? "alert" : "status"}
+          className="relative z-10 mx-5 mt-3 rounded-xl border border-emerald-core/30 bg-card p-3 text-xs text-pearl"
+        >
+          {reuseStatus === "loading" && "Loading your previous session settings…"}
+          {reuseStatus === "error" && (
+            <>
+              <span>The previous session could not be loaded. No new session was created.</span>
+              <button type="button" className="ml-3 min-h-11 font-semibold text-emerald-glow underline" onClick={() => setReuseRetry((n) => n + 1)}>
+                Retry
+              </button>
+            </>
+          )}
+          {reuseStatus === "ready" && (
+            <div className="space-y-3">
+              <p className="font-bold text-emerald-glow">Ready to host this game again</p>
+              <p>Venue, sport, format, capacity and price are prefilled. Pick a NEW date and time. Your lineup starts empty; previous bookings and payment records are never carried over.</p>
+              {form.fee_mode !== "free" && (
+                <>
+                  <p className="font-semibold">Payment QR</p>
+                  {reuseOriginalQr ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Payment QR choice">
+                      <button type="button" aria-pressed={form.payment_qr_url === reuseOriginalQr}
+                        className={cn("min-h-11 rounded-xl border px-3 text-left font-semibold", form.payment_qr_url === reuseOriginalQr ? "border-emerald-glow text-emerald-glow" : "border-border text-mist")}
+                        onClick={() => update({ payment_qr_url: reuseOriginalQr, payment_qr_verified: true })}
+                      >
+                        Keep same QR (recommended)
+                      </button>
+                      <button type="button" aria-pressed={!form.payment_qr_url}
+                        className={cn("min-h-11 rounded-xl border px-3 text-left font-semibold", !form.payment_qr_url ? "border-emerald-glow text-emerald-glow" : "border-border text-mist")}
+                        onClick={() => { update({ payment_qr_url: null, payment_qr_verified: false }); setStep(3); }}
+                      >
+                        Upload a different QR
+                      </button>
+                    </div>
+                  ) : (
+                    <p role="status" className="text-amber-200">The previous QR is missing or no longer available. Upload a verified QR before creating this paid session.</p>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                disabled={![0, 1, 2, 3].every((index) => canAdvance(index))}
+                className="min-h-11 w-full rounded-xl border border-emerald-core/50 bg-emerald-core/20 px-3 font-bold text-emerald-glow disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => setStep(STEPS.length - 1)}
+              >
+                Review reused setup
+              </button>
+              <p className="text-mist">Review unlocks after the new date, time and required fields are valid. You will confirm before anything goes live.</p>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="relative z-10 px-5 pt-6">

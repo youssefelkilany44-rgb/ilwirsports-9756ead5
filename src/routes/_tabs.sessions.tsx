@@ -1228,6 +1228,16 @@ function SessionRow({
       aria-label={isPast ? t("sessions.status.pastSession") : undefined}
     >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
+      {isPast && s?.is_host && (
+        <a
+          href={`/sessions/new?reuse=${encodeURIComponent(s.id)}`}
+          data-testid="reuse-hosted-session"
+          aria-label={`Use ${s.title || "this session"} again as a new session`}
+          className="absolute bottom-3 right-3 z-40 inline-flex min-h-11 items-center rounded-full border border-emerald-core/60 bg-onyx/95 px-4 text-xs font-bold text-emerald-glow shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-glow"
+        >
+          Use again
+        </a>
+      )}
       {isPast && (
         <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full border border-white/15 bg-graphite/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl/80 backdrop-blur-sm">
           {isCancelled ? t("sessions.status.cancelled") : t("sessions.status.ended")}
@@ -1239,7 +1249,10 @@ function SessionRow({
         </span>
       )}
       {isPast && dateTimeLabel && (
-        <span className="pointer-events-none absolute left-3 bottom-3 z-30 line-clamp-2 max-w-[calc(100%-1.5rem)] rounded-2xl border border-white/15 bg-onyx/85 px-2.5 py-1 text-[11px] font-medium leading-snug tracking-wide text-pearl/80 backdrop-blur-sm">
+        <span className={cn(
+            "pointer-events-none absolute left-3 bottom-3 z-30 line-clamp-2 rounded-2xl border border-white/15 bg-onyx/85 px-2.5 py-1 text-[11px] font-medium leading-snug tracking-wide text-pearl/80 backdrop-blur-sm",
+            s?.is_host ? "max-w-[calc(100%-9rem)]" : "max-w-[calc(100%-1.5rem)]",
+          )}>
           {dateTimeLabel}
         </span>
       )}

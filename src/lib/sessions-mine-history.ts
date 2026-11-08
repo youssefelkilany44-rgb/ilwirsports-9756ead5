@@ -23,3 +23,19 @@ export function scopeMySessionHistory<T extends { start_at: string }>(args: {
     historyTruncated: completedScoped.length !== completed.length || archivedScoped.length !== archived.length,
   };
 }
+
+/**
+ * Preserve all of the current host's own historical sessions for re-hosting,
+ * even if joined-player history is tier-limited or the entitlement lookup
+ * temporarily fails. Never expand history for somebody else's session.
+ */
+export function includeOwnedSessionHistory<T extends { id: string; is_host?: boolean }>(
+  permitted: readonly T[],
+  all: readonly T[],
+): T[] {
+  const byId = new Map(permitted.map((row) => [row.id, row]));
+  for (const row of all) {
+    if (row.is_host === true) byId.set(row.id, row);
+  }
+  return [...byId.values()];
+}

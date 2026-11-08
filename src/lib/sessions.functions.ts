@@ -16,6 +16,7 @@ import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
+import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -1953,12 +1954,12 @@ export const listMySessions = createServerFn({ method: "POST" })
     const cmp = data.scope === "past" ? "lt" : "gte";
     const { data: hosting } = await supabase
       .from("sessions")
-      .select("*, sports(name,slug)")
+      .select(SESSION_LIST_WITH_SPORT)
       [cmp]("start_at", new Date().toISOString())
       .eq("host_id", userId);
     const { data: parts } = await supabase
       .from("session_participants")
-      .select("session:session_id(*, sports(name,slug))")
+      .select(RELATED_SESSION_LIST_SELECT)
       .eq("user_id", userId)
       .in("status", ["joined", "attended"]);
     const joined = (parts ?? [])
