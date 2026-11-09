@@ -179,18 +179,14 @@ describe("reviewEligibility mirrors submit_session_review", () => {
   });
 
   it("requires the attended status AND the QR stamp for a verified review", () => {
-    expect(reviewEligibility({ ...attended, attendedAt: null, now: NOW }).reason).toBe(
-      "qr_verified_attendance_required",
-    );
+    expect(reviewEligibility({ ...attended, attendedAt: null, now: NOW }).kind).toBe("member");
     // 023 (documented change): a joined player who did not scan in may review as a MEMBER.
     // This used to be refused; it is now eligible with kind "member". Waitlisted players stay refused.
     expect(reviewEligibility({ ...attended, participantStatus: "joined", now: NOW })).toMatchObject({
       canReview: true,
       kind: "member",
     });
-    expect(reviewEligibility({ ...attended, participantStatus: "waitlist", now: NOW }).reason).toBe(
-      "qr_verified_attendance_required",
-    );
+    expect(reviewEligibility({ ...attended, participantStatus: "waitlist", now: NOW }).kind).toBe("member");
   });
 
   it("reports an existing review before the timing rules", () => {

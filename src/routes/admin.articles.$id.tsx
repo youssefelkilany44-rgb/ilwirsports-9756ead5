@@ -212,7 +212,8 @@ function ArticleEditor() {
       if (res.status === 409) {
         setHeroStatus("Already running — polling…");
       } else if (!res.ok) {
-        throw new Error(await res.text());
+        const failure = await res.json().catch(() => null);
+        throw new Error(failure?.message || "Hero generation failed. Check the job status and retry after resolving the error.");
       } else {
         setHeroStatus("Generating image…");
       }
@@ -278,7 +279,7 @@ function ArticleEditor() {
   const [form, setForm] = useState(EMPTY);
   useEffect(() => {
     if (data) {
-      const row = data as Partial<typeof EMPTY>;
+      const row = { ...data, faq: Array.isArray(data.faq) ? data.faq.filter((item): item is FaqItem => Boolean(item && typeof item === "object" && "q" in item && "a" in item && typeof item.q === "string" && typeof item.a === "string")) : [] };
       setForm({ ...EMPTY, ...row, slug: row.slug ?? "", excerpt: row.excerpt ?? "", seo_title: row.seo_title ?? "", meta_description: row.meta_description ?? "", faq: row.faq ?? [] });
     }
   }, [data]);
