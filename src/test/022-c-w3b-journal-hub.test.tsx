@@ -9,7 +9,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 
@@ -124,6 +124,31 @@ describe("Phase C W3b — directory counts are rendered from the live rows", () 
     const group = screen.getByRole("region", { name: /journal directory/i });
     expect(group.textContent).toContain("futsal");
     expect(group.textContent).toContain("2");
+  });
+});
+
+describe("Spec 036 — journal browse categories", () => {
+  it("filters by source article type without removing links from the default SSR directory", () => {
+    state.loaderData = loaded([
+      article({ id: "session-1", slug: "public-match", title: "Public Match Story", session_id: "match-id" }),
+      article({ id: "product-1", slug: "official-kit", title: "Official Kit Guide", product_id: "product-id" }),
+      article({ id: "guide-1", slug: "playing-advice", title: "Playing Advice" }),
+    ]);
+    const Page = (Route.options as any).component as React.ComponentType;
+    render(<Page />);
+    expect(screen.getByText("Public Match Story")).toBeTruthy();
+    expect(screen.getByText("Official Kit Guide")).toBeTruthy();
+    expect(screen.getByText("Playing Advice")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Session stories/i }));
+    expect(screen.getByText("Public Match Story")).toBeTruthy();
+    expect(screen.queryByText("Official Kit Guide")).toBeNull();
+    expect(screen.queryByText("Playing Advice")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Store & kits/i }));
+    expect(screen.getByText("Official Kit Guide")).toBeTruthy();
+    expect(screen.queryByText("Public Match Story")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Latest & all/i }));
+    expect(screen.getByText("Public Match Story")).toBeTruthy();
+    expect(screen.getByText("Official Kit Guide")).toBeTruthy();
   });
 });
 

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { BackButton } from "@/components/navigation/BackButton";
 import {
@@ -133,7 +134,17 @@ type JournalCatalogItem = {
   date: string | null;
   sportSlug: string | null;
   city: string | null;
+  kind: "session" | "store" | "guide";
 };
+
+export type JournalFilter = "all" | JournalCatalogItem["kind"];
+
+export const JOURNAL_FILTERS: Array<{ key: JournalFilter; title: string }> = [
+  { key: "all", title: "Latest & all" },
+  { key: "session", title: "Session stories" },
+  { key: "store", title: "Store & kits" },
+  { key: "guide", title: "Guides & tips" },
+];
 
 /**
  * The guides the hub lists: live published articles first (newest first, as
@@ -151,6 +162,7 @@ export function buildJournalCatalog(
     date: a.published_at ? a.published_at.slice(0, 10) : null,
     sportSlug: a.sport_slug,
     city: a.city,
+    kind: a.session_id ? "session" : a.product_id ? "store" : "guide",
   }));
   const liveSlugs = new Set(live.map((item) => item.slug));
   const staticGuides: JournalCatalogItem[] = POSTS.filter((p) => !liveSlugs.has(p.slug)).map(
@@ -161,6 +173,7 @@ export function buildJournalCatalog(
       date: p.date,
       sportSlug: null,
       city: null,
+      kind: "guide" as const,
     }),
   );
   return [...live, ...staticGuides];
@@ -285,6 +298,10 @@ function BlogIndex() {
   const counts: JournalCounts | null = overview ? groupJournalCounts(liveArticles) : null;
   const recaps: JournalOverview["recaps"] = overview?.recaps ?? [];
   const catalogItems = buildJournalCatalog(overview);
+  const [activeFilter, setActiveFilter] = useState<JournalFilter>("all");
+  const visibleArticles = activeFilter === "all"
+    ? catalogItems
+    : catalogItems.filter((item) => item.kind === activeFilter);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -395,8 +412,32 @@ function BlogIndex() {
           </section>
         )}
 
-        <ul className="mt-10 space-y-4">
-          {catalogItems.map((p) => (
+        <section aria-label="Browse the ILWIR Journal" className="mt-10">
+          <h2 className="font-display text-2xl font-bold text-pearl">Explore the journal</h2>
+          <p className="mt-2 text-sm text-mist">Find match stories, official kit guides, and practical advice for your next game.</p>
+          <div role="group" aria-label="Filter journal articles" className="mt-4 flex flex-wrap gap-2">
+            {JOURNAL_FILTERS.map((filter) => {
+              const itemCount = filter.key === "all" ? catalogItems.length
+                : catalogItems.filter((item) => item.kind === filter.key).length;
+              return (
+                <button
+                  type="button"
+                  key={filter.key}
+                  onClick={() => setActiveFilter(filter.key)}
+                  aria-pressed={activeFilter === filter.key}
+                  className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${activeFilter === filter.key ? "border-gold bg-gold/15 text-pearl" : "border-border/70 bg-card/50 text-mist hover:border-gold/50 hover:text-pearl"}`}
+                >
+                  {filter.title} <span className="ml-1 font-mono text-xs opacity-70">{itemCount}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p role="status" aria-live="polite" className="mt-3 text-xs text-mist">
+            Showing {visibleArticles.length} {visibleArticles.length === 1 ? "article" : "articles"}
+          </p>
+        </section>
+        <ul className="mt-5 space-y-4">
+          {visibleArticles.map((p) => (
             <li key={p.slug}>
               <Link
                 to={`/blog/${p.slug}` as never}

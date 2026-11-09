@@ -37,6 +37,9 @@ export type JournalArticleSummary = {
   published_at: string | null;
   updated_at: string | null;
   author_name: string | null;
+  /** Public CMS source relationship: used only to group the journal directory. */
+  product_id?: string | null;
+  session_id?: string | null;
 };
 
 export function groupJournalCounts(articles: JournalCountRow[]): JournalCounts {
@@ -116,7 +119,7 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
     const { data: articleRows, error: articleError } = await (supabaseAdmin as any)
       .from("articles")
       .select(
-        "id, slug, title, excerpt, hero_url, sport_slug, city, country_code, published_at, updated_at, author_name",
+        "id, slug, title, excerpt, hero_url, sport_slug, city, country_code, published_at, updated_at, author_name, product_id, session_id",
       )
       .eq("status", "published")
       .or(excludesNonIndexableSessionArticles)
@@ -139,6 +142,8 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
       published_at: row.published_at ?? null,
       updated_at: row.updated_at ?? null,
       author_name: row.author_name ?? null,
+      product_id: row.product_id ?? null,
+      session_id: row.session_id ?? null,
     }));
 
     const counts = groupJournalCounts(articles);

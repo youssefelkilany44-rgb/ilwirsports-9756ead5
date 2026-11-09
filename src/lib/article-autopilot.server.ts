@@ -124,6 +124,10 @@ async function refreshProductDraft(
 
   const originalMeta = (article.metadata && typeof article.metadata === "object" &&
     !Array.isArray(article.metadata)) ? article.metadata as Record<string, unknown> : {};
+  // A passed gate must not carry old failure reasons into the published CMS record.
+  // Keep the original metadata immutable and preserve all source/revision receipts.
+  const publishMetadata = { ...originalMeta };
+  delete publishMetadata.autopilot_blockers;
   const repaired = fillEmptyArticleMetadata({
     title: article.title ?? "",
     slug: article.slug ?? null,
@@ -143,7 +147,7 @@ async function refreshProductDraft(
     seo_title: repaired.seo_title,
     meta_description: repaired.meta_description,
     metadata: {
-      ...originalMeta,
+      ...publishMetadata,
       enriched: true,
       indexable: true,
       autopilot_status: "published",
@@ -223,7 +227,7 @@ export async function runAutopilotTick(
   // *agent-owned* public sales article at the next cron tick. No manually
   // authored post is touched; lifecycle update has its own CAS status guard.
   const { data: liveAuto, error: liveAutoError } = await db.from("articles")
-    .select("id,slug,product_id,metadata")
+    .select("id,slug,product_id,metadata,updated_at")
     .eq("status", "published")
     .contains("metadata", { auto: true, article_agent: "product" })
     .not("product_id", "is", null)
@@ -238,9 +242,24 @@ export async function runAutopilotTick(
     if (error) throw new Error("Agent product lifecycle check unavailable");
     const stillSellable = Boolean(source && source.status === "published" &&
       source.is_active && source.catalog_visible && !source.archived_at);
-    if (stillSellable) continue;
     const meta = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
       ? article.metadata as Record<string, unknown> : {};
+    if (stillSellable) {
+      // Older successful publications may still carry a stale draft blocker.
+      // Repair only agent-owned, unlocked records and CAS on updated_at so
+      // an editor cannot lose concurrent changes during background cleanup.
+      if (!policy.dryRun && meta.manual_lock !== true &&
+          meta.autopilot_status === "published" && typeof meta.autopilot_blockers === "string") {
+        const cleanMeta = { ...meta };
+        delete cleanMeta.autopilot_blockers;
+        const { error: cleanupError } = await db.from("articles")
+          .update({ metadata: cleanMeta as never })
+          .eq("id", article.id).eq("status", "published")
+          .eq("product_id", article.product_id).eq("updated_at", article.updated_at);
+        if (cleanupError) out.blocked.push(`${article.slug}:published_metadata_cleanup_failed`);
+      }
+      continue;
+    }
     if (meta.manual_lock === true) continue;
     if (policy.dryRun) {
       out.blocked.push(`${article.slug}:source_product_no_longer_sellable_dry_run`);

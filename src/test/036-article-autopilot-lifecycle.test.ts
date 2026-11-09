@@ -53,6 +53,19 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     expect(src).toContain('autopilot_status: "withdrawn_source_unavailable"');
     expect(src).toContain('.eq("id", article.id).eq("status", "published").eq("product_id", article.product_id)');
   });
+  it("clears outdated blockers from successful published metadata without changing the original", () => {
+    expect(src).toContain("const publishMetadata = { ...originalMeta }");
+    expect(src).toContain("delete publishMetadata.autopilot_blockers;");
+    expect(src).toContain("...publishMetadata,");
+    expect(src).toContain('autopilot_status: "published"');
+  });
+  it("repairs stale blockers on already-published agent articles without bypassing editor protection", () => {
+    expect(src).toContain('.select("id,slug,product_id,metadata,updated_at")');
+    expect(src).toContain('meta.autopilot_status === "published"');
+    expect(src).toContain('delete cleanMeta.autopilot_blockers;');
+    expect(src).toContain('.eq("product_id", article.product_id).eq("updated_at", article.updated_at)');
+    expect(src).toContain('if (!policy.dryRun && meta.manual_lock !== true');
+  });
   it("keeps its audit reason when dry-run disables public mutations", () => {
     expect(src).toContain("if (policy.dryRun)");
     expect(src).toContain("source_product_no_longer_sellable_dry_run");
