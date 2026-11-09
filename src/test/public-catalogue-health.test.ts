@@ -66,6 +66,45 @@ describe("what a logged-out visitor sees", () => {
     expect(health.summary).toContain("can see the shop");
   });
 
+  it("reports bounded HTTP 206 public reads with the exact catalogue counts", async () => {
+    const { impl } = fakeFetch({
+      ...HEALTHY,
+      store_public_products: { status: 206, count: 6 },
+      store_public_product_variants: { status: 206, count: 35 },
+    });
+    vi.stubGlobal("fetch", impl);
+    const health = await probePublicCatalogue(ENV);
+    expect(health.ok).toBe(true);
+    expect(health.checks[0].actual).toContain("HTTP 206, 6 products");
+    expect(health.checks[1].actual).toContain("HTTP 206, 35 variants");
+    expect(health.checks[0].expected).toContain("200/206");
+  });
+
+  it("fails safely when public HTTP 206 lacks a reliable total count", async () => {
+    const { impl } = fakeFetch({
+      ...HEALTHY,
+      store_public_products: { status: 206, count: null },
+    });
+    vi.stubGlobal("fetch", impl);
+    const health = await probePublicCatalogue(ENV);
+    expect(health.ok).toBe(false);
+    expect(health.checks[0].actual).toContain("unknown products");
+    expect(health.summary).not.toContain("EMPTY for guests");
+  });
+
+  it("identifies a raw-table HTTP 206 with rows as readable, not permission denied", async () => {
+    const { impl } = fakeFetch({
+      ...HEALTHY,
+      products: { status: 206, count: 3 },
+    });
+    vi.stubGlobal("fetch", impl);
+    const health = await probePublicCatalogue(ENV);
+    expect(health.ok).toBe(false);
+    const control = health.checks.find((c) => c.name.includes("denied"));
+    expect(control?.actual).toContain("HTTP 206 and 3 rows");
+    expect(control?.actual).toContain("READABLE");
+  });
+
   it("REPRODUCES the outage: 200 with no rows", async () => {
     // The exact production shape, measured 2026-09-07:
     //   GET /rest/v1/products -> 200 []

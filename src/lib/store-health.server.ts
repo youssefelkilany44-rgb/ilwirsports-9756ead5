@@ -106,19 +106,19 @@ export async function probePublicCatalogue(
   const checks: CatalogueCheck[] = [
     {
       name: "Guests can read the catalogue",
-      expected: "HTTP 200 with at least one product",
+      expected: "HTTP 200/206 with at least one product",
       actual:
-        catalogue.status === 200
-          ? `HTTP 200, ${catalogue.count ?? "unknown"} product${catalogue.count === 1 ? "" : "s"}`
+        (catalogue.status === 200 || catalogue.status === 206)
+          ? `HTTP ${catalogue.status}, ${catalogue.count ?? "unknown"} product${catalogue.count === 1 ? "" : "s"}`
           : `HTTP ${catalogue.status}${catalogue.error ? ` (${catalogue.error})` : ""}`,
       pass: (catalogue.status === 200 || catalogue.status === 206) && (catalogue.count ?? 0) > 0,
     },
     {
       name: "Guests can read variants and prices",
-      expected: "HTTP 200 with at least one variant",
+      expected: "HTTP 200/206 with at least one variant",
       actual:
-        variants.status === 200
-          ? `HTTP 200, ${variants.count ?? "unknown"} variant${variants.count === 1 ? "" : "s"}`
+        (variants.status === 200 || variants.status === 206)
+          ? `HTTP ${variants.status}, ${variants.count ?? "unknown"} variant${variants.count === 1 ? "" : "s"}`
           : `HTTP ${variants.status}${variants.error ? ` (${variants.error})` : ""}`,
       pass: (variants.status === 200 || variants.status === 206) && (variants.count ?? 0) > 0,
     },
@@ -127,21 +127,21 @@ export async function probePublicCatalogue(
       name: "Guests are still denied the private product table",
       expected: "HTTP 401/403 — permission denied",
       actual:
-        rawTable.status === 200
+        (rawTable.status === 200 || rawTable.status === 206)
           ? (rawTable.count ?? 0) > 0
-            ? `HTTP 200 and ${rawTable.count} rows — the private table is READABLE`
+            ? `HTTP ${rawTable.status} and ${rawTable.count} rows — the private table is READABLE`
             : // Measured live on 2026-09-07: exactly this. The grant is still
               // there and only RLS's zero-row filter is hiding the data, which
               // is one policy change away from being a leak. It is also why the
               // storefront is empty: the same silence protects and breaks.
-              "HTTP 200 with 0 rows — the grant is still in place; only RLS is hiding the data"
+              `HTTP ${rawTable.status} with ${rawTable.count ?? "unknown"} rows — the grant is still in place; only RLS may be hiding the data`
           : `HTTP ${rawTable.status}${rawTable.error ? ` (${rawTable.error})` : ""}`,
       pass: rawTable.status === 401 || rawTable.status === 403,
     },
   ];
 
   const failed = checks.filter((check) => !check.pass);
-  const catalogueEmpty = (catalogue.status === 200 || catalogue.status === 206) && (catalogue.count ?? 0) === 0;
+  const catalogueEmpty = (catalogue.status === 200 || catalogue.status === 206) && catalogue.count === 0;
 
   return {
     ok: failed.length === 0,
@@ -151,7 +151,7 @@ export async function probePublicCatalogue(
       failed.length === 0
         ? "A logged-out visitor can see the shop, and cannot see anything private."
         : catalogueEmpty
-          ? "The storefront is EMPTY for guests: the database answered 200 with no rows. This is what a missing policy looks like — it does not raise an error anywhere."
+          ? "The storefront is EMPTY for guests: the database answered HTTP 200/206 with zero rows. This can be a missing policy or no published products — it does not raise an error anywhere."
           : `${failed.length} of ${checks.length} checks failed. ${failed[0].name}: ${failed[0].actual}.`,
   };
 }
