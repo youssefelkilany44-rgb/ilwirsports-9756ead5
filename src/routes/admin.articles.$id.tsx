@@ -14,6 +14,7 @@ import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 import { reportClientError } from "@/lib/error-reporter";
+import { fillEmptyArticleMetadata, hasAuthoredArticleBody, mergeGeneratedIntoBlankArticle } from "@/lib/article-autofix-safe";
 
 export const Route = createFileRoute("/admin/articles/$id")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-article-edit", location.pathname),
@@ -91,24 +92,18 @@ function ArticleEditor() {
   const [aiAngle, setAiAngle] = useState("");
 
   async function autoFixIssues() {
-    if (!form.sport_slug || !form.country_code || !form.city) {
-      toast.error("Pick sport, country, and city first — AI needs them to generate content");
+    const hasBody = hasAuthoredArticleBody(form);
+    // A missing internal link or SEO field must NEVER replace authored prose.
+    // The separate "Generate with AI (Manual)" action already exists for rewrites.
+    if (!hasBody && (!form.sport_slug || !form.country_code || !form.city)) {
+      toast.error("Pick sport, country, and city to generate a new draft");
       return;
     }
     setAutoFixBusy(true);
     try {
-      const wordCount = (form.body_md || "").trim().split(/\s+/).filter(Boolean).length;
-      const needsContent =
-        !form.title ||
-        !form.seo_title ||
-        !form.meta_description ||
-        wordCount < 600 ||
-        (form.faq?.length ?? 0) < 3 ||
-        !(form.body_md || "").includes("](/");
-
-      let next = form;
-      if (needsContent) {
-        setAutoFixStep("Generating title, body, FAQs & internal links…");
+      let next = fillEmptyArticleMetadata(form);
+      if (!hasBody) {
+        setAutoFixStep("Preparing a new, unsaved AI draft…");
         const draft = await aiFn({
           data: {
             sport_slug: form.sport_slug,
@@ -117,23 +112,19 @@ function ArticleEditor() {
             angle: aiAngle || undefined,
           },
         });
-        next = { ...form, ...draft, faq: draft.faq as FaqItem[] } as typeof form;
-        setForm(next);
+        next = mergeGeneratedIntoBlankArticle(next, draft);
       }
 
-      if (!next.id || needsContent) {
-        setAutoFixStep("Saving draft…");
-        await save({});
+      // Preview the exact next snapshot; React's setForm does not update the
+      // 'form' captured by this click handler, even after awaiting an AI call.
+      setForm(next);
+      setAutoFixStep("Checking the proposed SEO fields…");
+      await checkLinksFor(next);
+      if (hasBody) {
+        toast.info("Original article preserved. Review the empty metadata suggestions and SEO gaps, then save manually.");
+      } else {
+        toast.success("Draft suggestions ready in the editor. Verify facts and save manually; nothing was published.");
       }
-
-      if (!next.hero_url) {
-        setAutoFixStep("Generating hero image…");
-        await generateHero();
-      }
-
-      setAutoFixStep("Re-scoring SEO readiness…");
-      await checkLinks();
-      toast.success("Auto-fix complete — review the SEO score below");
     } catch (e: any) {
       toast.error(e.message ?? "Auto-fix failed");
     } finally {
@@ -250,6 +241,9 @@ function ArticleEditor() {
   }
 
   async function aiGenerate() {
+    if (hasAuthoredArticleBody(form) && !window.confirm(
+      "This will replace the current article body in the editor with a new AI suggestion. Your saved article will not change until you save it. Continue?"
+    )) return;
     if (!form.sport_slug || !form.country_code || !form.city) {
       toast.error("Pick sport, country, and city first");
       return;
@@ -382,25 +376,25 @@ function ArticleEditor() {
     }
   }
 
-  function readinessPayload() {
+  function readinessPayload(snapshot: typeof EMPTY = form) {
     return {
-      id: form.id ?? null,
-      slug: form.slug || null,
-      title: form.title || null,
-      body_md: form.body_md || null,
-      hero_url: form.hero_url || null,
-      author_name: form.author_name || null,
-      faq: form.faq ?? null,
-      sport_slug: form.sport_slug || null,
-      country_code: form.country_code || null,
-      city: form.city || null,
+      id: snapshot.id ?? null,
+      slug: snapshot.slug || null,
+      title: snapshot.title || null,
+      body_md: snapshot.body_md || null,
+      hero_url: snapshot.hero_url || null,
+      author_name: snapshot.author_name || null,
+      faq: snapshot.faq ?? null,
+      sport_slug: snapshot.sport_slug || null,
+      country_code: snapshot.country_code || null,
+      city: snapshot.city || null,
     };
   }
 
-  async function checkLinks() {
+  async function checkLinksFor(snapshot: typeof EMPTY) {
     setLinksBusy(true);
     try {
-      const r = await linksFn({ data: readinessPayload() });
+      const r = await linksFn({ data: readinessPayload(snapshot) });
       setLinkReport(r);
       if (r.verdict === "ok") toast.success(`SEO Readiness ${r.score}/100`);
       else if (r.verdict === "warn") toast.warning(`SEO Readiness ${r.score}/100 — fixable issues`);
@@ -410,6 +404,10 @@ function ArticleEditor() {
     } finally {
       setLinksBusy(false);
     }
+  }
+
+  async function checkLinks() {
+    await checkLinksFor(form);
   }
 
   function publish() {
@@ -680,10 +678,12 @@ function ArticleEditor() {
         <button
           onClick={autoFixIssues}
           disabled={autoFixBusy || aiBusy || heroBusy}
-          title="Auto-generates body, FAQs, internal links and hero image, then re-runs SEO readiness"
+          title={hasAuthoredArticleBody(form)
+            ? "Preserves your article and fills only empty SEO metadata. Review before saving."
+            : "Prepares unsaved AI draft suggestions for an empty article. Review before saving."}
           className="min-h-11 rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50"
         >
-          {autoFixBusy ? autoFixStep || "Auto-fixing…" : "Auto-fix issues"}
+          {autoFixBusy ? autoFixStep || "Preparing…" : hasAuthoredArticleBody(form) ? "Fill empty SEO fields" : "Generate draft suggestions"}
         </button>
         <button
           onClick={schedule}
