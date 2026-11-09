@@ -50,9 +50,8 @@ export type ReviewEligibilityInput = {
 /**
  * Which review path the viewer may use.
  * - verified: checked in with the QR code (attended + stamp). Uses submit_session_review.
- * - member: joined the session but did not scan in. Uses submit_member_session_review. The review
- *   records a claim that the player was played, and earns attendance XP once it passes the check
- *   and the session is confirmed (the database decides both).
+ * - member: an eligible account without QR proof. Uses submit_member_session_review.
+ *   Feedback remains moderated and earns distinct review XP, never attendance proof or XP.
  */
 export type ReviewKind = "verified" | "member";
 
