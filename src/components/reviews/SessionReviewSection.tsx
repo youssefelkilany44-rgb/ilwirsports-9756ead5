@@ -87,7 +87,7 @@ export function SessionReviewSection({
     );
   }
 
-  if (!canReview && reviewerKind !== "guest" && reviewerKind !== "member") return null;
+  if (!canReview) return null;
 
   return (
     <section id="leave-review" className="mt-6 space-y-4 px-5 scroll-mt-24" aria-label="Reviews">
