@@ -5,6 +5,9 @@ import { resolve } from "node:path";
 const src = readFileSync(resolve(__dirname, "../lib/article-autopilot.server.ts"), "utf8");
 
 describe("Spec036 Article Autopilot archived product lifecycle", () => {
+  it("loads actual product gallery images in discovery and final readiness checks", () => {
+    expect(src.split("product_images(url,position)").length - 1).toBeGreaterThanOrEqual(2);
+  });
   it("rechecks live agent-owned product articles on every tick", () => {
     expect(src).toContain('const { data: liveAuto');
     expect(src).toContain('.eq("status", "published")');

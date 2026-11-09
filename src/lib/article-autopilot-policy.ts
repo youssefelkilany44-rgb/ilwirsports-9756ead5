@@ -30,6 +30,7 @@ export type AutoProduct = {
   catalog_visible?: boolean | null;
   thumb_url?: string | null;
   primary_media?: string | null;
+  product_images?: Array<{ url?: string | null; position?: number | null }> | null;
 };
 
 export type AutoDecision = {
@@ -37,7 +38,20 @@ export type AutoDecision = {
   reasons: string[];
 };
 
-const claimPattern = /\b(?:UPF\s*\d+|\d+\s*GSM|\d+\s*%\s*(?:cotton|polyester|spandex|nylon)|\d+[- ]way\s*stretch|waterproof|certified|laboratory.tested|guaranteed delivery|ships? in \d+ days)\b/gi;
+/** Source-bound image only. A site icon/logo is not evidence of an actual product. */
+export function verifiedProductHero(source: Pick<AutoProduct, "product_images" | "thumb_url" | "primary_media">): string | null {
+  const photos = (source.product_images ?? []).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  for (const image of [...photos.map((p) => p.url), source.thumb_url, source.primary_media]) {
+    const url = (image ?? "").trim();
+    if (!/^https:\/\/[^\s/]+\/\S+$/i.test(url)) continue;
+    if (/\/(?:icon-\d+|favicon|logo)(?:\.[a-z0-9]+)?(?:[?#]|$)/i.test(url)) continue;
+    if (!/\.(?:png|jpe?g|webp|avif)(?:[?#]|$)/i.test(url)) continue;
+    return url;
+  }
+  return null;
+}
+
+const claimPattern = /\b(?:UPF\s*\d+|\d+\s*GSM|\d+\s*%\s*(?:cotton|polyester|spandex|nylon)|\d+[- ]way\s*stretch|moisture[- ]wicking|quick[- ]dry|anti[- ]odou?r|UV protection|waterproof|sweatproof|flat seams|compression fit|certified|laboratory.tested|guaranteed delivery|ships? in \d+ days)\b/gi;
 export function unsupportedProductClaims(body: string, source: string): string[] {
   const facts = source.toLowerCase();
   const claims = body.match(claimPattern) ?? [];
@@ -50,7 +64,7 @@ export function productEvidenceReady(product: AutoProduct): AutoDecision {
   if (product.status !== "published" && product.status !== "live") reasons.push("product_not_published");
   if (product.is_active === false || product.archived_at || product.catalog_visible === false) reasons.push("product_not_buyable");
   if ((product.description ?? "").trim().length < 180) reasons.push("insufficient_verified_product_description");
-  if (![product.thumb_url, product.primary_media].some((url) => /^https:\/\//i.test(url ?? ""))) {
+  if (!verifiedProductHero(product)) {
     reasons.push("product_hero_not_verified");
   }
   return { publish: reasons.length === 0, reasons };
@@ -70,7 +84,7 @@ export function shouldAutoPublishProduct(
   if (article.product_id !== product.id) reasons.push("source_product_mismatch");
   if (!(article.title ?? "").trim() || !(article.slug ?? "").trim()) reasons.push("missing_article_identity");
   if (!(article.author_name ?? "").trim()) reasons.push("author_not_attributed");
-  if (!/^https:\/\//i.test(article.hero_url ?? "")) reasons.push("missing_real_hero");
+  if (!verifiedProductHero(product) || !/^https:\/\//i.test(article.hero_url ?? "")) reasons.push("missing_real_hero");
   const body = article.body_md ?? "";
   if (body.split(/\s+/).filter(Boolean).length < 600) reasons.push("thin_article");
   if ((body.match(/^##\s+/gm) ?? []).length < 3) reasons.push("missing_readable_sections");
@@ -78,7 +92,11 @@ export function shouldAutoPublishProduct(
   if (!Array.isArray(article.faq) || article.faq.filter((item: any) =>
     item && typeof item.q === "string" && item.q.trim() && typeof item.a === "string" && item.a.trim()
   ).length < 3) reasons.push("insufficient_faq");
-  const unsupported = unsupportedProductClaims(body, `${product.title}\n${product.description ?? ""}`);
+  const faqText = Array.isArray(article.faq) ? article.faq.map((item: any) => `${item?.q ?? ""} ${item?.a ?? ""}`).join(" ") : "";
+  const unsupported = unsupportedProductClaims(
+    [article.title ?? "", body, faqText].join("\n"),
+    `${product.title}\n${product.description ?? ""}`,
+  );
   if (unsupported.length) reasons.push("unsupported_claims:" + unsupported.slice(0, 5).join(","));
   if (readinessScore < 80) reasons.push("readiness_below_autopublish_80");
   return { publish: reasons.length === 0, reasons };

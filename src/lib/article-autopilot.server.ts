@@ -33,7 +33,7 @@ async function refreshProductDraft(
   if (!article.product_id) return { published: null, reason: "missing_source_product_id" };
   const { data: row, error: sourceError } = await db
     .from("products")
-    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible")
+    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,product_images(url,position)")
     .eq("id", article.product_id)
     .maybeSingle();
   if (sourceError || !row) return { published: null, reason: "source_product_unavailable" };
@@ -231,7 +231,7 @@ export async function runAutopilotTick(
     const signals = await readSearchSignals(env);
     out.search = signals.state === "available" ? `available:${signals.keywords.length}_queries` : signals.reason;
     const { data: products, error: sourceError } = await db.from("products")
-      .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media")
+      .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
       .eq("status", "published")
       .eq("is_active", true)
       .eq("catalog_visible", true)

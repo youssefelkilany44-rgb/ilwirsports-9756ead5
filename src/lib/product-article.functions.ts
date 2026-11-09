@@ -27,7 +27,7 @@ import {
 } from "@/lib/article-draft-coercion";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
-import { productEvidenceReady } from "@/lib/article-autopilot-policy";
+import { productEvidenceReady, verifiedProductHero } from "@/lib/article-autopilot-policy";
 
 /** ILWIR athletic values threaded into every product narrative. */
 export const PRODUCT_ARTICLE_PILLARS = [
@@ -124,13 +124,14 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
   // Never infer generic size ranges. Actual SKU variants are the only supported sizes.
   const sizeLine = sizes.length ? sizes.join(", ") : "No verified sizing published";
   const packageLine = (p.packages ?? []).filter(Boolean).join(", ");
+  const isApparel = /\b(?:jersey|shirt|kit|shorts?|trousers?|pants|socks?|apparel|baselayer|base layer|training top)\b/i.test(`${p.title} ${p.description ?? ""}`);
 
   const system =
-    `You are ILWIR Editorial — the publishing voice of ILWIR Sports, a premium Muslim ` +
-    `sportswear brand for football & futsal performance apparel built on modesty-first ` +
-    `athletic engineering. Write SEO-grade English that is premium and motivating, never ` +
+    `You are ILWIR Editorial — the publishing voice of ILWIR Sports, a Malaysian Muslim-values sports community and store. ` +
+    `Match the article to the actual product type, whether apparel, digital training content or in-app rewards. ` +
+    `Write useful English that is premium and motivating, never ` +
     `spammy. Thread the ILWIR values (${PRODUCT_ARTICLE_PILLARS.join(", ")}) naturally. ` +
-    `Use markdown headings (##, ###), short paragraphs, and one markdown size-guide table. ` +
+    `Use markdown headings (##, ###), short paragraphs, and never invent fit measurements. ` +
     `Every article MUST include at least one markdown link to the product page. ` +
     `Output STRICT JSON only — no prose, no code fences.`;
 
@@ -147,9 +148,13 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     `Required structure:`,
     `- Catchy H1-style title (also returned in "title") including the product + a benefit.`,
     `- Explain only the product benefits explicitly supported by the source description and variants.`,
-    `- A "## Fabric & Performance" section only for features stated in the source description. Omit unsupported fabric technology.`,
-    `- A "## Size & Fit" section listing actual catalog variants (${sizeLine}).`,
-    `  Never invent chest/height measurements or a size chart; refer shoppers to verified PDP fit data.`,
+    ...(isApparel ? [
+      `- A "## Fabric & Performance" section ONLY if the supplier actually describes fabric features. Never fabricate them.`,
+      `- A "## Size & Fit" section listing actual variants (${sizeLine}); never invent size measurements.`,
+    ] : [
+      `- Explain the product type, eligibility, duration, redemption and use ONLY when verified by the supplier description.`,
+      `- This is not an apparel product: DO NOT add fabric, clothing sizing, moisture or fit claims.`,
+    ]),
     `- A "## Why ILWIR" section tying the product to the ILWIR values.`,
     `- A closing conversion CTA paragraph with a markdown link to ${pdpPath}.`,
     ``,
@@ -246,17 +251,7 @@ export function pickProductHero(product: {
   thumb_url?: string | null;
   primary_media?: string | null;
 }): string | null {
-  const images = (product.product_images ?? [])
-    .filter((i) => typeof i?.url === "string" && i.url!.trim())
-    .slice()
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  if (images.length) return images[0].url!.trim();
-  const thumb = (product.thumb_url ?? "").trim();
-  if (thumb) return thumb;
-  const primary = (product.primary_media ?? "").trim();
-  // primary_media may hold a non-image kind (video); only use a real URL.
-  if (primary.startsWith("http") || primary.startsWith("/")) return primary;
-  return null;
+  return verifiedProductHero(product);
 }
 
 async function callGatewayJson(system: string, user: string): Promise<unknown> {

@@ -4,6 +4,7 @@ import {
   productEvidenceReady,
   shouldAutoPublishProduct,
   unsupportedProductClaims,
+  verifiedProductHero,
 } from "@/lib/article-autopilot-policy";
 
 const product = {
@@ -33,6 +34,23 @@ describe("Spec036 owner delegated automatic publisher", () => {
   it("automatically publishes genuine sufficiently supported agent work with no per-article human click", () => {
     expect(productEvidenceReady(product).publish).toBe(true);
     expect(shouldAutoPublishProduct(article, product, 84)).toEqual({ publish: true, reasons: [] });
+  });
+  it("reads actual product gallery imagery instead of a fake top-level icon or a video-kind string", () => {
+    const gallery = { ...product, thumb_url: "", primary_media: "video", product_images: [
+      { position: 2, url: "https://ilwirsports.app/store/match-kit.png" },
+      { position: 1, url: "https://ilwirsports.app/store/jersey.webp" },
+    ] };
+    expect(verifiedProductHero(gallery)).toBe("https://ilwirsports.app/store/jersey.webp");
+    expect(productEvidenceReady(gallery).publish).toBe(true);
+    expect(verifiedProductHero({ thumb_url: "https://ilwirsports.app/icon-512.png", primary_media: "image" })).toBeNull();
+    expect(productEvidenceReady({ ...product, thumb_url: "https://ilwirsports.app/icon-512.png" }).publish).toBe(false);
+  });
+  it("blocks FAQ-only invented performance promises", () => {
+    const invented = { ...article, faq: [
+      { q: "Does it wick?", a: "Moisture-wicking technology is guaranteed." },
+      ...article.faq.slice(0, 2),
+    ] };
+    expect(shouldAutoPublishProduct(invented, product, 95).publish).toBe(false);
   });
   it("never auto-publishes manual or unsupported drafts", () => {
     expect(shouldAutoPublishProduct({ ...article, metadata: { auto: false } }, product, 100).reasons).toContain("not_agent_owned");

@@ -338,3 +338,11 @@ Research: React state snapshot https://react.dev/learn/state-as-a-snapshot ; Tan
 - [ ] R16-D5 [OPEN] 37/37 annotation acceptance and previously blocked provider workflows; preserve honest PARTIAL/BLOCKED statuses.
 
 **Release constraint:** Agent autonomy applies only within objectively checked public sources; private drafts, false claims, low-quality bulk pages and unverified provider status are not silently published. A target of 50 useful articles is a candidate plan, not a guarantee of 50 Google-indexed pages or AdSense approval.
+
+### R16 post-push integration follow-up (2026-11-09)
+
+- [x] R16-C5 [RELEASE] Commit `96eae4e46` fast-forward pushed to GitHub `main` after full 8GB TypeScript, local pre-push review, frozen lockfile and migration checks. Lovable project source synced to the same SHA.
+- [ ] R16-C6 [DEPLOYMENT INCOMPLETE] Lovable direct deploy action returned `pending` (deployment `c1d1e421-2172-4caa-aa39-febc5d4a61f7`). Latest public custom domain GET `/admin/article-agent` and POST `/api/public/hooks/article-autopilot` returned 404; **do not register cron** until route is live. No Lovable AI messages sent.
+- [x] R16-B13 [SOURCE+UNIT] Fix product gallery discovery: product hero is in `product_images`, while `thumb_url` may be blank and `primary_media` may be a discriminator (`video`/`image`). Filter site icons and require actual gallery image; remove stale forced fake size table; adapt article instructions to apparel versus digital store products; catch unsupported claims even in FAQs. Tests 22/22 passed after initial changes.
+- [x] R16-A5 [READ-ONLY LIVE DB] 55 total article records, 48 published, 7 nonpublished; 6 live sellable products, but none met old ≥180-character description plus top-level image guard. `ILWIR Obsidian Energy` does have product gallery (4 photos), but also has an existing 1,378-word linked draft with no hero, unsupported technical-sounding meta claims and no agent ownership; do not overwrite/publish it uncritically. Existing draft is not equivalent to an indexed page.
+- [ ] R16-C7 [PENDING] Complete post-image-fix static review, TypeScript and protected follow-up fast-forward push, trigger explicit Lovable deploy if needed, verify released routes and provider-side migration. No live publication or Google indexing receipt yet.
