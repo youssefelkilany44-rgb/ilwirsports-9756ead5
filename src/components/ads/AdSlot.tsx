@@ -10,6 +10,8 @@ type AdSlotProps = {
   className?: string;
   /** Optional runtime override (e.g. admin-configured slot ID from play_page_config). */
   slotId?: string;
+  /** Only for an SSR-approved full public article on a review reading page. */
+  allowPublicReviewArticle?: boolean;
 };
 
 const DEFAULT_AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
@@ -179,7 +181,7 @@ export function isWorshipSurface(pathname?: string): boolean {
 
 type BlockReason = "no-slot" | "blocked" | null;
 
-export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
+export function AdSlot({ paddingX, className, slotId, allowPublicReviewArticle = false }: AdSlotProps) {
   // ADS_ENABLED=false (owner decision 2026-09-19): no ad slot renders anywhere
   // even if a mount site forgets to check the flag. Belt-and-braces with the
   // `adsEnabled() &&` guards at every mount site.
@@ -281,7 +283,9 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
   // 021 FR-006/FR-041 — a non-staff visitor never sees an empty ad frame, and a
   // forbidden route (worship, private messaging, checkout, orders, library,
   // settings, admin) renders no slot at all. Staff keep the diagnostic card.
-  if (!debug && (isAdForbiddenRoute(typeof window !== "undefined" ? window.location.pathname : "/") || blockReason === "no-slot" || collapsed || blockReason)) {
+  const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  const articleOnly = allowPublicReviewArticle && /^\/sessions\/[^/]+\/review\/?$/.test(path);
+  if (!debug && ((isAdForbiddenRoute(path) && !articleOnly) || blockReason === "no-slot" || collapsed || blockReason)) {
     return null;
   }
 
@@ -334,6 +338,9 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
       data-adslot-state={isNonPersonalized ? "non-personalized" : "ready"}
     >
       <div style={cardStyle}>
+        <p aria-label="Advertisements" style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.12em", color: "rgba(255,255,255,0.55)", marginBottom: 8 }}>
+          Advertisements
+        </p>
         <ins
           ref={insRef}
           className="adsbygoogle"

@@ -29,17 +29,19 @@ describe("021 T016 ad route boundary", () => {
     const injectionCall = src.indexOf("const run = () => injectOnce();");
     expect(gate).toBeGreaterThan(-1);
     expect(injectionCall).toBeGreaterThan(gate);
-    expect(src).toContain("}, [pathname]);");
+    expect(src).toContain("}, [pathname, allowPublicReviewArticle]);");
+    expect(src).toContain("isAdForbiddenRoute(currentPath) && !eligibleReviewReader");
   });
 
   it("the root passes the live pathname and never mounts the pixel on a forbidden route", () => {
     const src = readFileSync(join(ROOT, "src/routes/__root.tsx"), "utf8");
-    expect(src).toContain("<AdSenseLoader pathname={pathname} />");
+    expect(src).toContain("<AdSenseLoader pathname={pathname} allowPublicReviewArticle={allowPublicReviewArticleAd} />");
     expect(src).toMatch(/\{adsAllowedOnRoute\(pathname\) \? <MetaPixelLoader \/> : null\}/);
   });
 
   it("AdSlot renders nothing on a forbidden route for non-staff", () => {
     const src = readFileSync(join(ROOT, "src/components/ads/AdSlot.tsx"), "utf8");
-    expect(src).toMatch(/if \(!debug && \(isAdForbiddenRoute\(/);
+    expect(src).toContain("isAdForbiddenRoute(path) && !articleOnly");
+    expect(src).toContain("allowPublicReviewArticle && /^\\/sessions");
   });
 });

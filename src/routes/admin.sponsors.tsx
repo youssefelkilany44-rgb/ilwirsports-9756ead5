@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -94,7 +94,15 @@ function SponsorsPage() {
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-sponsors"], queryFn: () => list() });
   const [editing, setEditing] = useState<SponsorForm | null>(null);
-  const [activeTab, setActiveTab] = useState<"all" | "play">("all");
+  const selectedTab = useRouterState({ select: (state) => (state.location.search as { tab?: string }).tab });
+  const [activeTab, setActiveTab] = useState<"all" | "play">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "play"
+      ? "play"
+      : "all",
+  );
+  useEffect(() => {
+    if (selectedTab === "play") setActiveTab("play");
+  }, [selectedTab]);
   const modalScrollRef = useRef<HTMLDivElement | null>(null);
   const [uploading, setUploading] = useState<{ logo: boolean; banner: boolean }>({
     logo: false,
@@ -1299,6 +1307,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   // Google AdSense (rendered above Adsterra on /play)
   const gAdEnabled = config.google_ad_enabled === true;
+  const gAdApproved = config.google_ad_account_approved === true;
   const gAdSlotId =
     typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
   const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
@@ -1523,6 +1532,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             onChange={(e) => saveKey("google_ad_enabled", e.target.checked)}
             className="h-5 w-5 rounded border-border bg-card accent-emerald-500"
           />
+        </div>
+
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+          <label htmlFor="gads-account-approved" className="flex items-center justify-between gap-3 text-xs leading-6 text-foreground">
+            <span>Confirm Google AdSense has approved this publisher account and website</span>
+            <input
+              id="gads-account-approved"
+              type="checkbox"
+              checked={gAdApproved}
+              disabled={cfg.isLoading}
+              onChange={(e) => saveKey("google_ad_account_approved", e.target.checked)}
+              className="h-5 w-5 rounded accent-emerald-500"
+            />
+          </label>
+          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+            This is an operator attestation, not a Google approval check. Only approved accounts with a real slot may monetize substantial public articles; this switch does not enable ads by itself.
+          </p>
         </div>
 
         {(() => {

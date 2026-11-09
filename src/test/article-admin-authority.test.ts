@@ -160,7 +160,9 @@ describe("Article authorization source contract - no literal admin role checks",
     expect(src).toContain('from "@/lib/require-admin.server"');
     expect(src).toContain("hasAdminAuthority(");
     // Both GET and POST validate the bearer token through the same guard.
-    expect(src.match(/await isAdmin\(token\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    // Newer route uses a shared authorized(request) helper which checks the
+    // bearer and staff role once per GET and POST, not the legacy isAdmin(token).
+    expect(src.match(/await authorized\(request\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
   it("PROVEN: shared assertAdmin itself is wired to hasAdminAuthority", () => {

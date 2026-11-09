@@ -24,7 +24,9 @@ describe("Spec036 N08/N09: article editor route must be reachable", () => {
 
   it("keeps editor action tap targets at least 44px and stacks dates on narrow screens", () => {
     expect(editor).toContain('grid grid-cols-1 gap-3 sm:grid-cols-2');
-    expect(editor).toContain('<button onClick={saveDraft} className="min-h-11');
+    const saveDraftIndex = editor.indexOf("onClick={saveDraft}");
+    expect(saveDraftIndex).toBeGreaterThan(-1);
+    expect(editor.slice(saveDraftIndex, saveDraftIndex + 500)).toContain("min-h-11");
     for (const action of ["runPreview", "checkLinks", "autoFixIssues", "schedule", "publish"]) {
       const start = editor.indexOf(`onClick={${action}}`, editor.indexOf("function ArticleEditor"));
       expect(start, action).toBeGreaterThan(-1);

@@ -258,3 +258,83 @@ Research: React state snapshot https://react.dev/learn/state-as-a-snapshot ; Tan
 - [ ] Deployed review submission/readback and XP ledger proof, private/QR/guest target tests, hero provider/storage proof, automatic quality-gated hero, and 320/375/473/768 browser acceptance remain open.
 - [ ] Release guard: preview-auth per-key guard test fails in untouched source. No auth edits permitted in this slice; block publishing rather than bypass it.
 - [ ] Spec031 not found in tracked spec paths nor all-history name search; 001–030 and 032–036 inventory inspected. This is repository-visible absence only.
+
+## R15 — Public reading page + article brain, integrated on current `origin/main` (2026-11-09)
+
+**Scope:** This is a narrow, forward-compatible addition to the 37-owner-annotation acceptance matrix, not a declaration that all 37 have passed. The `owner-37-acceptance-20261109.md` matrix retains O01–O19, N01–N16 and S01–S02 individually, preserving the original 35 baseline. The source was rebased by integrating into fresh `cd7adba55`; competing older hero/review SQL was NOT added.
+
+### A — Inspect/specify/clarify
+
+- [x] R15-A01 [SOURCE] Compare upstream hero generation, review/XP migration, guest claim, review route and article-auto-fix with older local changes; preserve upstream request-bound hero leases and forward-only feedback-safety migration.
+- [x] R15-A02 [SOURCE] Map original 37 owner IDs and risks; distinguish article-publication content from private review input, QR check-in, verified official rating, guest feedback and AdSense content eligibility.
+- [x] R15-A03 [RESEARCH] Check Google people-first/spam, Search Console Search Analytics/latency, Cloudflare Worker task lifecycle and Semrush Keyword Magic guidance. Record no invented keyword volumes, AdSense approval counts, authorship or 3D performance promises in the editorial brain.
+- [ ] R15-A04 [OPEN] Full SpecKit reviewer checklist remains incomplete (24/36 open historically); confirm Spec 001–036 traceability and the missing Spec 031 folder without guessing requirements.
+
+### B — Implement
+
+- [x] R15-B01 [SOURCE+UNIT] Public review URL now renders a readable matchday journal, a lightweight mobile pitch hero, verified public host write-up, consented verified voices and the entire already-published session article inline. Recap and canonical article links remain visible; the form is independent below. Private/unpublished article data never enters the reader. Focused `036-review-public-reader` + `023-slug-review-route` pass.
+- [x] R15-B02 [SOURCE+UNIT] Hub, product and session writers use the shared `article-agent-system-prompt.ts`; product country/city SEO metadata defaults to Malaysia/KL but inventory, material and cost remain evidence-only. Review editorial rules ready, but automatic review writer remains open.
+- [x] R15-B03 [SOURCE] Admin navigation directly links to existing role-protected Sponsors/Play Page panel (`?tab=play`), without creating a duplicate settings authority. Browser click proof pending.
+- [x] R15-B04 [SOURCE] Review input and recap routes stay ad-forbidden; existing canonical, sufficient public blog articles remain AdSense-gated by enabled/consent, actual slot ID, quality/indexability, and approval. Ad units on the review input surface are not automatically allowed.
+- [x] R15-B05 [PLANNING] Preserve the existing 10-topic active article queue and create a separate `docs/content/article-topic-candidates-50.md` **non-executable** research backlog of exactly 50 candidate topics with explicit source/duplicate gates; do not trigger bulk publishing.
+- [x] R15-B06 [SOURCE+UNIT] Retain upstream `src/lib/article-hero-job.server.ts` and `20261109110000_spec036_review_feedback_safety.sql` instead of merging incompatible earlier drafts. Existing upstream hero/XP tests pass in integrated set; **production apply and provider QA remain open**.
+- [ ] R15-B07 [OPEN] Fix remaining owner annotations: actual product archive/unpublish hooks, daily article planner, GSC signal health, consented paid/free review E2E, human verified author, 50 sourced article drafts, AdSense placement after approval, admin bulk job/cost ceiling and mobile browser review.
+- [ ] R15-B08 [OPEN] Tackle other O/N/S acceptance rows according to their individual blockers; no blanket completion.
+
+### C — Review/guard/release
+
+- [x] R15-C01 [UNIT] Integrated 7 focused files, 61/61 pass including hero/review PostgreSQL fixture, public reader and article brain on latest main. Does not imply full suite.
+- [ ] R15-C02 [PENDING] Full TypeScript after integration, protected pre-push guard, audited migration grant/roles, scoped commit and non-force main push, matching Lovable import and explicit publish. No production mutation before all gates.
+- [ ] R15-C03 [OPEN] Reconcile unapplied `20261109110000_spec036_review_feedback_safety.sql` from installed DB definitions before any `CREATE OR REPLACE` or XP ledger mutation.
+
+### D — Browser/provider live QA
+
+- [ ] R15-D01 [OPEN] Authenticated and signed-out 320/375/473/536/768 review deep-link: entire article, guest/member/verified form, reading focus, no private draft, no mobile overflow or JS/5xx.
+- [ ] R15-D02 [OPEN] Disposable review+QR/XP dedupe audit, article hero live generation/storage, non-destructive auto-fix on disposable draft, GSC connector freshness, AdSense no-fill/approved slot and admin Play Page navigation.
+- [ ] R15-D03 [OPEN] Finish remaining externally gated Shopee/TikTok/HitPay/FCM/Wishlist and analytics acceptance tests with authorized provider sandboxes and truthful PASS/PARTIAL/BLOCKED statuses.
+
+**NEXT:** wait for integrated TypeScript, then pre-push guard and scoped commit/release; compare live /version.json before Phase D; never announce 37/37 without provider evidence.
+
+## R16 — Autonomous Article Autopilot owner correction (2026-11-09)
+
+**Owner requirement:** The editorial agent, not the owner, decides to publish. The agent must run as a server scheduler, automatically examine ILWIR's real products, sessions and consented reviews, use Search Console's actual dated signals, fix safe omissions and publish factual, eligible articles without a per-article approval click. Owner delegates routine editorial publication; source truth, privacy, role, budget and Search/AdSense policies remain hard gates. NO Lovable agent messages in this phase.
+
+### A: research/inspect
+
+- [x] R16-A1 [SOURCE+WEB] Reviewed official Google scaled-content, people-first, sitemap submit, Semrush Keyword Magic, Lovable SEO/AEO and app+chat connector docs; do not misuse ordinary-page Indexing API or invent Semrush access/keyword volumes. See `docs/content/ILWIR_AUTOPILOT_AGENT_SYSTEM_PROMPT.md`.
+- [x] R16-A2 [SOURCE] Inspected actual server article functions, prompt generation, existing 5-min scheduled publish hook, session-story job, product lifecycle, GSC snapshot/URL inspection, admin Play AdSense config and current source review route.
+- [x] R16-A3 [READONLY LIVE DB] Confirmed pg_cron + pg_net, Vault cron secret present; existing `ilwir-publish-scheduled-articles` active every 5min; 147 GSC snapshot records with latest 2026-11-08, but latest 3 snapshots show 0 impressions and 0 clicks (not proof of absent demand).
+- [x] R16-A4 [REPO] All 37 annotations O01–O19,N01–N16,S01–S02 have distinct rows; 31 PARTIAL, 5 BLOCKED_EXTERNAL and 1 NOT_PROVEN. Spec 001–036 folder audit finds 35/36 folders; Spec 031 is absent. Do not assert 37/37.
+
+### B: implementation
+
+- [x] R16-B1 [SOURCE] Add automatic public product publishing worker `article-autopilot.server.ts`, independent from admin editor buttons: discovery of product sources, agent-owned draft review, automatic safe metadata fill, source fact check, readiness 80/100, dedupe and guarded publish, reason ledger. Manual articles remain locked.
+- [x] R16-B2 [SOURCE] Add authenticated cron POST `/api/public/hooks/article-autopilot`, SQL migration `20261109205000_article_autopilot_cron.sql` (unique one MY-day AI claim per kind and hourly pg_cron). **Migration not yet applied; job not live.** No free-running promise.
+- [x] R16-B3 [SOURCE+UNIT] Strengthen product generator against invented size table/fabric details, link concrete source product_id, Malaysia/Kuala Lumpur as SEO metadata only, choose only live/active/visible sourced product, writer auto pipeline bypasses legacy manual flag. Fail incomplete source rather than fabricate.
+- [x] R16-B4 [SOURCE+UNIT] Read real GSC query data from Lovable connector gateway with 3-day lag; prioritize relevant product candidates, explicit unavailable status, submit canonical sitemap through GSC Sitemaps PUT. Do not call restricted Indexing API or claim Google indexed the URL.
+- [x] R16-B5 [SOURCE] Operational system prompt `src/lib/article-autopilot-system-prompt.ts` (+ copy-ready `docs/content/ILWIR_AUTOPILOT_AGENT_SYSTEM_PROMPT.md`) is injected into hub/product full generation prompts and compact session rules remain. No per-article publish click for the autonomous path.
+- [x] R16-B6 [SOURCE] Add Admin → Content → AI Article Agent with private service-role read of run receipts, blocked/generation status, actual published articles and GSC snapshot freshness; no fabricated cron success.
+- [x] R16-B7 [SOURCE] Make public review deep link server-render real public recap and full published CMS article, canonical blog URL/noindex-follow duplicate policy, guest form separate and accessible; reduced-motion CSS pitch and mobile typography.
+- [x] R16-B8 [SOURCE+UNIT] Public review article-only AdSense slot gated by indexable and substantial article (≥600 words), explicit admin confirmed AdSense approval, active config and actual numeric slot; no ad adjacent to form, no empty placeholder preapproval/no-fill, loader isolated from private review-only surfaces. Actual Google approval and fill **not verified**.
+- [x] R16-B9 [SOURCE] Preserve existing Admin → Sponsors → Play Page controls and add direct Play Page & Ads navigation; add explicit one-time operator approval attestation. Do not claim the toggle itself is Google approval.
+- [ ] R16-B10 [OPEN] Autonomous city/sport research HUB article generation and review editorial digest beyond existing session article automation; optional Semrush app+chat credential not verified; 50 topic research briefs are not 50 published articles.
+- [x] R16-B11a [SOURCE+UNIT LOCAL] At hourly tick, withdraw published agent-owned product guides whose linked product is archived, inactive or invisible; preserve manually locked content and do not delete history. Added lifecycle regression contracts; production deployment unverified.
+- [ ] R16-B11b [OPEN] Safety/quality automatic image generation lifecycle for all agent article kinds; new product drafts use verified PDP imagery, other kinds should not publish guessed photos.
+- [ ] R16-B12 [OPEN] All outstanding 37 annotation owner acceptance criteria and full SpecKit 001–036 cross-coverage.
+
+### C: quality/release
+
+- [x] R16-C1 [UNIT] Earlier integrated 61/61 and additional newer 70/70 focused tests passed; source assertions updated for current upstream helper names. New GSC/ad-only tests written. **Final post-change focused/full suite and TypeScript still pending at this checkpoint.**
+- [ ] R16-C2 [PENDING] Run full TypeScript after routeTree regeneration, page/ads/autopilot focused tests, guarded code review, migration privilege/lock preflight, scoped commit and fast-forward main push. Do not force push or overwrite newer upstream bot commits.
+- [ ] R16-C3 [PENDING] Apply reviewed forward migration to production AFTER matching source release, verify hourly `ilwir-article-autopilot` cron job and private SQL ledger; no legacy review/XP migration overlap or payment risk.
+- [ ] R16-C4 [PENDING] Deploy published custom-domain site, verify exact commit/Bundles/SSR and existing 5-min publishing cron still works. No Lovable chat messages.
+
+### D: production evidence
+
+- [ ] R16-D1 [OPEN] 320/375/473/536/768 article review reader in guest/member/verified/expired/rejected states; server HTML contains substantial published body, canonical, no private draft, no overflow/console 5xx; keyboard and reduced-motion.
+- [ ] R16-D2 [OPEN] Disposable product published → auto article created/indexable → product archived → article unpublish, duplicate run no AI cost; show ledger receipt, sitemap provider response and canonical crawler HTML.
+- [ ] R16-D3 [OPEN] GSC runtime connector actually available to deployed app (app+chat vs chat-only), keyword queries, date/country, sitemap submission, crawl/index observation; no indexing guarantee.
+- [ ] R16-D4 [OPEN] Google AdSense site/account approval (external), reviewed content, numeric ad slot, consent, public article ad serving/no-fill, clear label, no ad near form.
+- [ ] R16-D5 [OPEN] 37/37 annotation acceptance and previously blocked provider workflows; preserve honest PARTIAL/BLOCKED statuses.
+
+**Release constraint:** Agent autonomy applies only within objectively checked public sources; private drafts, false claims, low-quality bulk pages and unverified provider status are not silently published. A target of 50 useful articles is a candidate plan, not a guarantee of 50 Google-indexed pages or AdSense approval.

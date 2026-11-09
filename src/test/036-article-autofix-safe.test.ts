@@ -102,6 +102,6 @@ describe("Spec036 FR036-41: safe article auto-fix", () => {
     expect(autoFix).not.toContain("generateHero(");
     expect(autoFix).not.toContain("status: \"published\"");
     const manual = source.slice(source.indexOf("async function aiGenerate()"), source.indexOf("const { data } = useQuery"));
-    expect(manual).toContain("hasAuthoredArticleBody(form) && !window.confirm(");
+    expect(manual).toMatch(/hasAuthoredArticleBody\(form\)\s*&&\s*!window\.confirm\(/);
   });
 });

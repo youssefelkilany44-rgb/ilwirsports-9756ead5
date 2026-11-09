@@ -15,6 +15,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
 import { coerceArticleDraft } from "@/lib/article-draft-coercion";
+import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { assertAdmin } from "@/lib/require-admin.server";
 
 const Input = z.object({
@@ -131,7 +132,7 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
         // for tokens nobody reads.
         max_tokens: 8000,
         messages: [
-          { role: "system", content: system },
+          { role: "system", content: `${system}\n\n${buildArticleAgentSystemPrompt("hub")}` },
           { role: "user", content: user },
         ],
         response_format: { type: "json_object" },

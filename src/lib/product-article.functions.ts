@@ -26,6 +26,8 @@ import {
   DEFAULT_ARTICLE_LIMITS,
 } from "@/lib/article-draft-coercion";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
+import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
+import { productEvidenceReady } from "@/lib/article-autopilot-policy";
 
 /** ILWIR athletic values threaded into every product narrative. */
 export const PRODUCT_ARTICLE_PILLARS = [
@@ -85,6 +87,10 @@ export type ProductArticleInput = {
   packages?: string[];
   /** First product photo, used as the article hero. */
   hero_url?: string | null;
+  status?: string | null;
+  is_active?: boolean | null;
+  archived_at?: string | null;
+  catalog_visible?: boolean | null;
 };
 
 export function slugifyProductArticle(s: string): string {
@@ -115,7 +121,8 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
 } {
   const pdpPath = `/product/${p.slug}`;
   const sizes = (p.sizes ?? []).filter(Boolean);
-  const sizeLine = sizes.length ? sizes.join(", ") : "XS, S, M, L, XL, 2XL, 3XL, 4XL, 5XL, 6XL";
+  // Never infer generic size ranges. Actual SKU variants are the only supported sizes.
+  const sizeLine = sizes.length ? sizes.join(", ") : "No verified sizing published";
   const packageLine = (p.packages ?? []).filter(Boolean).join(", ");
 
   const system =
@@ -128,7 +135,7 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     `Output STRICT JSON only — no prose, no code fences.`;
 
   const user = [
-    `Write a 1000+ word SEO product article for this ILWIR Sports product.`,
+    `Write a specific, sourced product guide. Length must reflect the verified product facts; do not pad to a word count.`,
     ``,
     `Product: ${p.title}`,
     `Price: ${priceLabel(p)}`,
@@ -139,11 +146,10 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     ``,
     `Required structure:`,
     `- Catchy H1-style title (also returned in "title") including the product + a benefit.`,
-    `- Player problem→solution narrative (heat, sweat, modesty, movement on the pitch).`,
-    `- A "## Fabric & Performance" section with real technical detail (moisture-wicking,`,
-    `  4-way stretch, breathable knit, flat seams, full-length compression coverage).`,
-    `- A "## Size Guide" section containing a markdown table mapping ILWIR sizes`,
-    `  (${sizeLine}) to chest/height guidance.`,
+    `- Explain only the product benefits explicitly supported by the source description and variants.`,
+    `- A "## Fabric & Performance" section only for features stated in the source description. Omit unsupported fabric technology.`,
+    `- A "## Size & Fit" section listing actual catalog variants (${sizeLine}).`,
+    `  Never invent chest/height measurements or a size chart; refer shoppers to verified PDP fit data.`,
     `- A "## Why ILWIR" section tying the product to the ILWIR values.`,
     `- A closing conversion CTA paragraph with a markdown link to ${pdpPath}.`,
     ``,
@@ -154,14 +160,14 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     `  excerpt: string;           // ≤240 chars`,
     `  seo_title: string;         // ≤60 chars`,
     `  meta_description: string;  // ≤155 chars`,
-    `  body_md: string;           // 1000+ words markdown, includes the size-guide table and a link to ${pdpPath}`,
+    `  body_md: string;           // useful sourced markdown, no invented specifications, links to ${pdpPath}`,
     `  faq: { q: string; a: string }[]; // 3-6 real buyer questions (sizing, wash care, delivery, modesty)`,
     `}`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  return { system, user, pdpPath };
+  return { system: `${system}\n\n${buildArticleAgentSystemPrompt("product")}`, user, pdpPath };
 }
 
 /**
@@ -198,7 +204,7 @@ async function loadProductForArticle(productId: string): Promise<ProductArticleI
   const { data, error } = await supabaseAdmin
     .from("products")
     .select(
-      "title, slug, description, price_cents, currency, thumb_url, primary_media, product_images(url, position), product_variants(size, product_packages:package_id(title))",
+      "title, slug, description, price_cents, currency, thumb_url, primary_media, is_active, archived_at, catalog_visible, status, product_images(url, position), product_variants(size, product_packages:package_id(title))",
     )
     .eq("id", productId)
     .maybeSingle();
@@ -218,6 +224,10 @@ async function loadProductForArticle(productId: string): Promise<ProductArticleI
     sizes,
     packages,
     hero_url: pickProductHero(data),
+    is_active: data.is_active,
+    archived_at: data.archived_at,
+    catalog_visible: data.catalog_visible,
+    status: data.status,
   };
 }
 
@@ -254,6 +264,9 @@ async function callGatewayJson(system: string, user: string): Promise<unknown> {
   if (!key) throw new Error("Missing LOVABLE_API_KEY");
   const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
+    // A cron request is bounded. Never charge for an AI call still running after
+    // the Worker request has timed out; stop the provider fetch before that.
+    signal: AbortSignal.timeout(68_000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "google/gemini-2.5-flash",
@@ -314,8 +327,9 @@ export function assembleProductArticle(
     body_md,
     hero_url: product.hero_url ?? null,
     sport_slug: "store",
-    country_code: null as string | null,
-    city: null as string | null,
+    // Local SEO context is metadata only, never a claim of KL availability.
+    country_code: "MY" as string | null,
+    city: "Kuala Lumpur" as string | null,
     author_name: "ILWIR Editorial",
     status: "draft" as const,
   };
@@ -340,13 +354,19 @@ export const generateProductArticleDraft = createServerFn({ method: "POST" })
  * Never throws — publishing must never break or slow down on article failure.
  * De-dupes: skips if a store article already exists whose body links to this PDP.
  */
-export async function maybeAutoDraftProductArticle(productId: string): Promise<
+export async function maybeAutoDraftProductArticle(productId: string, options: { fromAutopilot?: boolean } = {}): Promise<
   { created: false; reason: string } | { created: true; slug: string }
 > {
   try {
-    if (process.env.ILWIR_AUTO_PRODUCT_ARTICLE !== "1") return { created: false, reason: "disabled" };
+    if (!options.fromAutopilot && process.env.ILWIR_AUTO_PRODUCT_ARTICLE !== "1") return { created: false, reason: "disabled" };
     if (!process.env.LOVABLE_API_KEY) return { created: false, reason: "no_api_key" };
     const product = await loadProductForArticle(productId);
+    const evidence = productEvidenceReady({
+      id: productId, title: product.title, slug: product.slug, description: product.description,
+      status: product.status, is_active: product.is_active, archived_at: product.archived_at,
+      catalog_visible: product.catalog_visible, thumb_url: product.hero_url,
+    });
+    if (!evidence.publish) return { created: false, reason: evidence.reasons.join(",") };
     const pdpPath = `/product/${product.slug}`;
 
     // De-dupe: an existing store article that references this PDP means we're done.
@@ -355,6 +375,7 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
       .select("id")
       .eq("sport_slug", "store")
       .ilike("body_md", `%${pdpPath}%`)
+      .limit(1)
       .maybeSingle();
     if (dupe) return { created: false, reason: "already_exists" };
 
@@ -378,6 +399,10 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
       hero_url: assembled.hero_url,
       author_name: assembled.author_name,
       sport_slug: assembled.sport_slug,
+      product_id: productId,
+      country_code: assembled.country_code,
+      city: assembled.city,
+      metadata: { auto: true, article_agent: "product", source_product_id: productId, indexable: false, ai_status: "generated" },
       status: "draft",
     });
     if (error) return { created: false, reason: error.message };

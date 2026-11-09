@@ -199,13 +199,17 @@ function injectOnce() {
   document.head.appendChild(s);
 }
 
-export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
+export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { pathname?: string; allowPublicReviewArticle?: boolean } = {}) {
   useEffect(() => {
     // 021 FR-041 — a forbidden route (worship, private messaging, checkout,
     // orders, library, settings, admin) must never load the SDK, whatever the
     // global flag says. This runs before any injection or consent work.
     const currentPath = pathname ?? (typeof location !== "undefined" ? location.pathname : "/");
-    if (isAdForbiddenRoute(currentPath)) {
+    const eligibleReviewReader = allowPublicReviewArticle && /^\/sessions\/[^/]+\/review\/?$/.test(currentPath);
+    // Only the SSR-proven, substantial published article on the public review
+    // reader may host an article ad. The review form and all private routes
+    // stay forbidden to the default loader and root AdSlot.
+    if (isAdForbiddenRoute(currentPath) && !eligibleReviewReader) {
       removeAdSenseScript();
       pushConsentModeUpdate("denied");
       setStatus("denied");
@@ -284,7 +288,7 @@ export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
       tcfHandle.active = false;
       window.removeEventListener("ilwir:ads-consent", onConsent);
     };
-  }, [pathname]);
+  }, [pathname, allowPublicReviewArticle]);
 
   return null;
 }

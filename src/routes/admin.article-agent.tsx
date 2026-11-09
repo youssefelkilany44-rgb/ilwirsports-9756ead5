@@ -1,0 +1,123 @@
+/** Admin read-only operations surface: autonomous articles with honest evidence. */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getArticleAgentStatus } from "@/lib/article-agent-status.functions";
+import { Activity, BookOpen, Clock3, RefreshCw, ShieldCheck } from "lucide-react";
+
+export const Route = createFileRoute("/admin/article-agent")({
+  component: ArticleAgentAdmin,
+  head: () => ({
+    meta: [{ title: "AI Article Agent · ILWIR Admin" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
+});
+
+function ArticleAgentAdmin() {
+  const read = useServerFn(getArticleAgentStatus);
+  const query = useQuery({
+    queryKey: ["admin-ai-article-agent-status"],
+    queryFn: () => read(),
+    staleTime: 30_000,
+    refetchInterval: 90_000,
+  });
+  const data = query.data;
+  return (
+    <main className="mx-auto max-w-5xl space-y-7 px-4 pb-24 pt-8 sm:px-7">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-emerald-300">
+            <Activity className="h-4 w-4" aria-hidden /> Spec 036 / Autonomous publishing
+          </p>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-pearl">AI Article Agent</h1>
+          <p className="max-w-2xl text-sm leading-7 text-muted-foreground">
+            Product stories are generated and published by an authenticated server cron when their
+            source and quality checks pass. No per-article editor click is required. Failed checks
+            leave an unpublished article and a diagnostic reason.
+          </p>
+        </div>
+        <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/30 px-4 text-sm font-semibold text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-300">
+          <RefreshCw aria-hidden className="h-4 w-4" /> Refresh status
+        </button>
+      </header>
+
+      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading the private agent ledger…</p>}
+      {query.isError && (
+        <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-200">
+          The agent status could not be loaded. No run or publication result can be confirmed.
+        </p>
+      )}
+
+      {data && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <section className="rounded-2xl border border-border bg-card/60 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Publisher</p>
+              <p className="mt-3 text-lg font-bold text-pearl">Automatic when eligible</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Daily product AI budget and hourly inspection; existing session-story processing is separate.</p>
+            </section>
+            <section className="rounded-2xl border border-border bg-card/60 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Database ledger</p>
+              <p className="mt-3 text-lg font-bold text-pearl">{data.ledgerAvailable ? "Readable" : "Unavailable"}</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{data.ledgerError ?? "The cron schedule still requires independent verification on the deployed database."}</p>
+            </section>
+            <section className="rounded-2xl border border-border bg-card/60 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Search Console snapshot</p>
+              <p className="mt-3 text-lg font-bold text-pearl">{data.gsc?.captured_for ?? "Not available"}</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                {data.gsc ? `${data.gsc.clicks} clicks, ${data.gsc.impressions} impressions; indexed status is not guaranteed.` : "A connected editor account does not confirm usable runtime credentials."}
+              </p>
+            </section>
+          </div>
+
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><Clock3 className="h-5 w-5 text-gold" aria-hidden /> Recent agent runs</h2>
+            <p className="text-xs text-muted-foreground">
+              Agent schedule: minute 17 of every hour, Asia/Kuala_Lumpur publication-day ledger.
+              Listed runs are actual database receipts, not simulated tasks.
+            </p>
+            {!data.runs.length ? (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                No recorded agent run. New code or scheduler configuration may not yet be deployed.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {data.runs.map((run) => (
+                  <div key={run.id} className="rounded-xl border border-border/80 bg-card/50 p-4">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="font-semibold text-pearl">{run.kind}</span>
+                      <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-mist">{run.status}</span>
+                      <time className="text-xs text-muted-foreground" dateTime={run.claimed_at}>{new Date(run.claimed_at).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT</time>
+                    </div>
+                    {run.detail && <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">{run.detail}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><BookOpen className="h-5 w-5 text-gold" aria-hidden /> Agent-managed articles</h2>
+            {!data.articles.length && <p className="text-sm text-muted-foreground">No recorded product articles owned by this agent.</p>}
+            {data.articles.map((article) => (
+              <div key={article.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+                <div>
+                  <p className="font-semibold text-pearl">{article.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Status: {article.status} · Agent: {article.autopilot_status ?? "not yet evaluated"} · Product: {article.sourceLinked ? "linked" : "missing link"}</p>
+                </div>
+                <Link to="/admin/articles/$id" params={{ id: article.id }}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-emerald-400/30 px-4 text-sm text-emerald-200">
+                  Inspect article
+                </Link>
+              </div>
+            ))}
+          </section>
+          <p className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 text-emerald-300" aria-hidden />
+            Private agent data is restricted to authorized admins; review and payment information are not included.
+          </p>
+        </>
+      )}
+    </main>
+  );
+}

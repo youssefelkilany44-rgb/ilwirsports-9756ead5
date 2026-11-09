@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SessionReviewPublicReader, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
+import { getPublicArticle } from "@/lib/admin-articles.functions";
+import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
+import { getPlayPageConfig } from "@/lib/play-page.functions";
+import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
   SessionReviewSection,
   type SessionReviewSectionProps,
@@ -31,9 +36,34 @@ import type {
   SessionReviewSubmitResult,
 } from "@/components/reviews/SessionReviewForm";
 import { reviewWindowFor } from "@/lib/session-review/window";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 
 export const Route = createFileRoute("/sessions_/$sessionId/review")({
-  head: () => ({
+  loader: async ({ params }) => {
+    // Provide a real SSR reading surface to crawlers and non-JS clients.
+    // Public-only server functions decide content visibility. Never SSR review form state.
+    const recap = await withDeadline(
+      getRecapPublicData({ data: { session_id: params.sessionId } }).catch(() => null),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "public review journal",
+    );
+    const storySlug = publicSessionArticleSlug(recap?.story?.article_url);
+    const article = storySlug
+      ? await withDeadline(
+          getPublicArticle({ data: { slug: storySlug } }).catch(() => null),
+          SSR_LOADER_DEADLINE_MS,
+          null,
+          "public review full article",
+        )
+      : null;
+    const adConfig = article && !article.is_session_article_noindex
+      ? await withDeadline(getPlayPageConfig().catch(() => ({})), SSR_LOADER_DEADLINE_MS, {}, "review public ad settings")
+      : {};
+    const adSlotId = publicReviewArticleAdSlot({ article, story: recap?.story, config: adConfig });
+    return { recap, article, storySlug, adSlotId };
+  },
+  head: ({ loaderData }) => ({
     meta: [
       { title: "Leave a Session Review — ILWIR SPORTS" },
       {
@@ -48,8 +78,13 @@ export const Route = createFileRoute("/sessions_/$sessionId/review")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex,nofollow" },
+      // Keep the review/form URL out of the index to avoid duplicate body
+      // content. Google can follow the canonical published story link.
+      { name: "robots", content: "noindex,follow" },
     ],
+    links: loaderData?.storySlug
+      ? [{ rel: "canonical", href: `https://ilwirsports.app/blog/${loaderData.storySlug}` }]
+      : [],
   }),
   component: SessionReviewRoutePage,
 });
@@ -189,6 +224,7 @@ export type SessionReviewDeepLinkSheetProps = {
   locale?: SupportedReviewLocale;
   onSubmit?: SessionReviewSectionProps["onSubmit"];
   onSignInClick?: () => void;
+  embedded?: boolean;
 };
 
 export function SessionReviewDeepLinkSheet({
@@ -202,6 +238,7 @@ export function SessionReviewDeepLinkSheet({
   locale = "en",
   onSubmit,
   onSignInClick,
+  embedded = false,
 }: SessionReviewDeepLinkSheetProps) {
   const effectiveKind: ReviewerKind =
     reviewerKind ?? (!signedIn ? "guest" : canReview ? "verified" : "member");
@@ -219,7 +256,7 @@ export function SessionReviewDeepLinkSheet({
 
   return (
     <div className="min-h-screen bg-background pb-16">
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur">
+      {!embedded && <header className="flex items-center justify-between gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
           <BackButton fallbackTo={`/sessions/${sessionId}`} />
           <div>
@@ -236,7 +273,7 @@ export function SessionReviewDeepLinkSheet({
         >
           Back to session
         </Link>
-      </header>
+      </header>}
 
       <main className="mx-auto max-w-xl py-4">
         <SessionReviewSection
@@ -275,7 +312,7 @@ function ReviewRouteFrame({
           Session review
         </p>
       </header>
-      <main className="mx-auto max-w-xl px-5 py-6">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
 }
@@ -307,15 +344,30 @@ function ReviewRouteError({ message, onRetry }: { message: string; onRetry: () =
 
 function SessionReviewRoutePage() {
   const { sessionId } = Route.useParams();
-  return <SessionReviewRouteComponent sessionId={sessionId} />;
+  const reading = Route.useLoaderData();
+  return <SessionReviewRouteComponent sessionId={sessionId}
+    initialRecap={reading?.recap ?? null}
+    initialArticle={reading?.article ?? null}
+    initialAdSlotId={reading?.adSlotId ?? null} />;
 }
 
-export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }) {
+export function SessionReviewRouteComponent({
+  sessionId,
+  initialRecap,
+  initialArticle,
+  initialAdSlotId,
+}: {
+  sessionId: string;
+  initialRecap?: Awaited<ReturnType<typeof getRecapPublicData>> | null;
+  initialArticle?: Awaited<ReturnType<typeof getPublicArticle>> | null;
+  initialAdSlotId?: string | null;
+}) {
   const { user, loading: authLoading } = useAuth();
   const { t } = useI18n();
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchReviewState = useServerFn(getSessionReviewState);
   const fetchRecap = useServerFn(getRecapPublicData);
+  const fetchPublicArticle = useServerFn(getPublicArticle);
   const submitReview = useServerFn(submitSessionReview);
   const submitGuestReview = useServerFn(submitGuestSessionReview);
   const claimReview = useServerFn(claimGuestReview);
@@ -339,8 +391,17 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
   const reviewState = reviewStateQ.data;
   const recapQ = useQuery({
     queryKey: ["session-review-public-recap", sessionId],
+    initialData: initialRecap ?? undefined,
     enabled: Boolean(session && session.visibility === "public"),
     queryFn: () => fetchRecap({ data: { session_id: sessionId } }),
+  });
+  const storySlug = publicSessionArticleSlug(recapQ.data?.story?.article_url);
+  const articleQ = useQuery({
+    queryKey: ["session-review-public-full-article", sessionId, storySlug],
+    initialData: initialArticle ?? undefined,
+    enabled: Boolean(storySlug),
+    retry: false,
+    queryFn: () => fetchPublicArticle({ data: { slug: storySlug! } }),
   });
   const windowState = reviewWindowFor({
     endAt: session?.end_at ?? null,
@@ -384,6 +445,14 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
 
   return (
     <ReviewRouteFrame sessionId={sessionId}>
+      <SessionReviewPublicReader
+        sessionId={sessionId}
+        sessionTitle={sessionTitle}
+        recap={recapQ.data as PublicReviewReadingData | null | undefined}
+        publicArticle={articleQ.data ?? null}
+        adSlotId={initialAdSlotId}
+        loading={detailQ.isPending || (Boolean(session && session.visibility === "public") && recapQ.isPending) || Boolean(storySlug && articleQ.isPending)}
+      />
       {recapQ.data ? (
         <nav
           aria-label="Session stories"
@@ -446,6 +515,7 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
         <SessionReviewDeepLinkSheet
           sessionId={sessionId}
           sessionTitle={sessionTitle}
+          embedded
           signedIn={signedIn}
           isHost={Boolean(reviewState?.isHost)}
           canReview={signedIn ? Boolean(reviewState?.canReview) : true}

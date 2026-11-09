@@ -102,6 +102,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAiCallsRouteImport } from './routes/admin.ai-calls'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
+import { Route as AdminArticleAgentRouteImport } from './routes/admin.article-agent'
 import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
 import { Route as AdminAttendanceAnomaliesRouteImport } from './routes/admin.attendance-anomalies'
@@ -378,6 +379,7 @@ import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/adm
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
+import { Route as ApiPublicHooksArticleAutopilotRouteImport } from './routes/api/public/hooks/article-autopilot'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
@@ -897,6 +899,11 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminArticleAgentRoute = AdminArticleAgentRouteImport.update({
+  id: '/article-agent',
+  path: '/article-agent',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminArticleClustersRoute = AdminArticleClustersRouteImport.update({
@@ -2331,6 +2338,12 @@ const AdminStorePreviewCheckoutRoute =
     path: '/checkout',
     getParentRoute: () => AdminStorePreviewRoute,
   } as any)
+const ApiPublicHooksArticleAutopilotRoute =
+  ApiPublicHooksArticleAutopilotRouteImport.update({
+    id: '/api/public/hooks/article-autopilot',
+    path: '/api/public/hooks/article-autopilot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
   id: '/api/public/hooks/bland-call',
   path: '/api/public/hooks/bland-call',
@@ -2718,6 +2731,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-agent': typeof AdminArticleAgentRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/attendance-anomalies': typeof AdminAttendanceAnomaliesRoute
@@ -2995,6 +3009,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -3136,6 +3151,7 @@ export interface FileRoutesByTo {
   '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-agent': typeof AdminArticleAgentRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/attendance-anomalies': typeof AdminAttendanceAnomaliesRoute
@@ -3411,6 +3427,7 @@ export interface FileRoutesByTo {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -3556,6 +3573,7 @@ export interface FileRoutesById {
   '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-agent': typeof AdminArticleAgentRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/attendance-anomalies': typeof AdminAttendanceAnomaliesRoute
@@ -3834,6 +3852,7 @@ export interface FileRoutesById {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -3979,6 +3998,7 @@ export interface FileRouteTypes {
     | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-agent'
     | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/attendance-anomalies'
@@ -4256,6 +4276,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/article-autopilot'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -4397,6 +4418,7 @@ export interface FileRouteTypes {
     | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-agent'
     | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/attendance-anomalies'
@@ -4672,6 +4694,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/article-autopilot'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -4816,6 +4839,7 @@ export interface FileRouteTypes {
     | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-agent'
     | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/attendance-anomalies'
@@ -5094,6 +5118,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/article-autopilot'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -5324,6 +5349,7 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
+  ApiPublicHooksArticleAutopilotRoute: typeof ApiPublicHooksArticleAutopilotRoute
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
@@ -6024,6 +6050,13 @@ declare module '@tanstack/react-router' {
       path: '/announcements'
       fullPath: '/admin/announcements'
       preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/article-agent': {
+      id: '/admin/article-agent'
+      path: '/article-agent'
+      fullPath: '/admin/article-agent'
+      preLoaderRoute: typeof AdminArticleAgentRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/article-clusters': {
@@ -7958,6 +7991,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCheckoutRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
+    '/api/public/hooks/article-autopilot': {
+      id: '/api/public/hooks/article-autopilot'
+      path: '/api/public/hooks/article-autopilot'
+      fullPath: '/api/public/hooks/article-autopilot'
+      preLoaderRoute: typeof ApiPublicHooksArticleAutopilotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/bland-call': {
       id: '/api/public/hooks/bland-call'
       path: '/api/public/hooks/bland-call'
@@ -8586,6 +8626,7 @@ interface AdminRouteChildren {
   AdminAiCallsRoute: typeof AdminAiCallsRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminArticleAgentRoute: typeof AdminArticleAgentRoute
   AdminArticleClustersRoute: typeof AdminArticleClustersRoute
   AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
   AdminAttendanceAnomaliesRoute: typeof AdminAttendanceAnomaliesRoute
@@ -8678,6 +8719,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAiCallsRoute: AdminAiCallsRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminArticleAgentRoute: AdminArticleAgentRoute,
   AdminArticleClustersRoute: AdminArticleClustersRoute,
   AdminArticlesRoute: AdminArticlesRouteWithChildren,
   AdminAttendanceAnomaliesRoute: AdminAttendanceAnomaliesRoute,
@@ -9184,6 +9226,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
+  ApiPublicHooksArticleAutopilotRoute: ApiPublicHooksArticleAutopilotRoute,
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,

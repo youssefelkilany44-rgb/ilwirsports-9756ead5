@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   previewSessionBySlug: vi.fn(),
   getSessionDetail: vi.fn(),
   getSessionReviewState: vi.fn(),
+  getRecapPublicData: vi.fn(),
+  getPublicArticle: vi.fn(),
   submitSessionReview: vi.fn(),
   submitGuestSessionReview: vi.fn(),
 }));
@@ -23,8 +25,10 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: null, loading: false }) }));
 vi.mock("@/lib/slug.functions", () => ({ previewSessionBySlug: mocks.previewSessionBySlug }));
 vi.mock("@/lib/sessions.functions", () => ({ getSessionDetail: mocks.getSessionDetail }));
+vi.mock("@/lib/admin-articles.functions", () => ({ getPublicArticle: mocks.getPublicArticle }));
 vi.mock("@/lib/session-reviews.functions", () => ({
   getSessionReviewState: mocks.getSessionReviewState,
+  getRecapPublicData: mocks.getRecapPublicData,
   reviewRefusalMessage: (code: string) => code,
   submitSessionReview: mocks.submitSessionReview,
   submitGuestSessionReview: mocks.submitGuestSessionReview,
@@ -61,9 +65,11 @@ beforeEach(() => {
     title: "Saturday Futsal KL",
   });
   mocks.getSessionDetail.mockResolvedValue({
-    session: { id: SESSION_ID, title: "Saturday Futsal KL", sports: { name: "Futsal" } },
+    session: { id: SESSION_ID, title: "Saturday Futsal KL", end_at: new Date(Date.now() - 3_600_000).toISOString(), status: "live", visibility: "public", sports: { name: "Futsal" } },
   });
   mocks.getSessionReviewState.mockResolvedValue({ isHost: false, canReview: false, alreadyReviewed: false });
+  mocks.getRecapPublicData.mockResolvedValue(null);
+  mocks.getPublicArticle.mockResolvedValue(null);
 });
 
 afterEach(() => cleanup());

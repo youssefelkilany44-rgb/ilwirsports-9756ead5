@@ -119,6 +119,7 @@ describe("Guard: Lovable bot must not strip the preview-auth A-B-A guard", () =>
     const SRC = read("src/integrations/supabase/previewAuthStorage.ts");
     expect(SRC).toContain("const revisions = new Map<string, number>()");
     expect(SRC).toContain("revision(key) !== startedAt");
-    expect(SRC).toMatch(/revision\(key\) === startedAt && localStorage\.getItem\(key\) === value/);
+    // The safe readLocal wrapper preserves the stronger ABA revision test even when storage access throws.
+    expect(SRC).toMatch(/revision\(key\) === startedAt && (?:localStorage\.getItem|readLocal)\(key\) === value/);
   });
 });

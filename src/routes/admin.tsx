@@ -234,6 +234,7 @@ const NAV_SECTIONS: {
     purpose: "Articles, article clusters, SEO findings and what search engines can index.",
     items: [
       { to: "/admin/articles", label: "Articles", icon: LineChart },
+      { to: "/admin/article-agent", label: "AI Article Agent", icon: Activity },
       { to: "/admin/article-clusters", label: "Article Clusters", icon: LineChart },
       { to: "/admin/entity-backfill", label: "Entity Backfill", icon: LineChart },
       { to: "/admin/seo-insights", label: "SEO Insights", icon: LineChart },
@@ -296,6 +297,7 @@ const NAV_SECTIONS: {
       { to: "/admin/session-edit-emails", label: "Session Edit Emails", icon: Bell },
       { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
       { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
+      { to: "/admin/sponsors?tab=play", label: "Play Page & Ads", icon: Smartphone },
     ],
   },
   {

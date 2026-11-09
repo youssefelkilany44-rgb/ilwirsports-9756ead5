@@ -1,4 +1,5 @@
 import { sha256Hex } from "@/lib/sha256";
+import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { isQaSessionRow } from "@/lib/session-qa";
 import { buildSessionArticleFacts, type SessionArticleFacts } from "@/lib/session-article/facts";
 import { numbersAreGrounded, sessionArticleIndexable, slopLint } from "@/lib/session-article/gates";
@@ -413,7 +414,7 @@ async function generateAiCopy(facts: SessionArticleFacts, fetcher: typeof fetch)
           {
             role: "system",
             content:
-              "Write concise ILWIR SPORTS session-story prose from the supplied facts only. Return strict JSON with intro (one short paragraph) and section_glue (an array of short strings, one per section). Do not add numbers, places, people, prayer claims, promises, hype, rule-of-three filler, em-dash chains, or the phrase delve.",
+              "Write concise ILWIR SPORTS session-story prose from the supplied facts only. Return strict JSON with intro (one short paragraph) and section_glue (an array of short strings, one per section). Do not add numbers, places, people, prayer claims, promises, hype, rule-of-three filler, em-dash chains, or the phrase delve." + "\n\n" + buildArticleAgentSystemPrompt("session", { compact: true }),
           },
           { role: "user", content: JSON.stringify(facts) },
         ],

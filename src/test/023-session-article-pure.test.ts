@@ -229,7 +229,8 @@ describe("session article formation guide (FR-021 item 5)", () => {
     const section = formationSection(body);
     expect(section).toContain("GK + 1-2-1");
     expect(section).toContain("5 players a side");
-    expect(section).toContain("Goalkeeper, Defender, Left Wing, Right Wing, Pivot");
+    // Canonical formation source labels PIVO as "Striker"; do not invent "Pivot" in the article.
+    expect(section).toContain("Goalkeeper, Defender, Left Wing, Right Wing, Striker");
   });
 
   it("renders the football 11v11 default shape as 4-3-3", () => {

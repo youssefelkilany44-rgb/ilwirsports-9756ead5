@@ -163,6 +163,7 @@ import getSessionReviewLinkTool from "./tools/get-session-review-link";
 // Spec 023 FR-024 — session story article status (read) and staff regeneration (preview -> confirm)
 import getSessionArticleTool from "./tools/get-session-article";
 import adminRegenerateSessionArticleTool from "./tools/admin-regenerate-session-article";
+import adminArticleAgentStatusTool from "./tools/admin-article-agent-status";
 // 023 T18 (FR-017): lineup and payment-by-name tools.
 import hostGetLineupTool from "./tools/host-get-lineup";
 import hostSetLineupTool from "./tools/host-set-lineup";
@@ -200,6 +201,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "ADMIN SINGLE-USER PUSH: admin_campaign_action(action=send_user_message) targets one verified profile only, uses category=messages, rejects PII-bearing copy, and sends through the normal opt-out/quiet-hours dispatcher. Preview the exact target and copy, then confirm with confirm_token; no email is sent by this action.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SESSION STORY: get_session_article returns a session's story article status (pending, live_noindex with reason, live_indexed, private_draft, none) and its public URL for the host, a player or staff. Staff regenerate one session story with admin_regenerate_session_article (preview -> confirm_token; locked prose is refused).",
+  "AUTONOMOUS ARTICLE AGENT: Admins can ask what the AI publisher planned, published, blocked or last ran. Call admin_article_agent_status (read-only) to report real ledger receipts, published articles and GSC snapshot freshness; never claim the scheduler is active unless an actual run receipt or cron verification exists. This tool is not a manual Publish button and cannot bypass automatic source/quality gates.",
   "TIMEOUTS: a [timeout] result means the response deadline passed; the operation may still finish. Check its status before retrying a write.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -367,6 +369,7 @@ export default defineMcp({
     getSessionReviewLinkTool,
     getSessionArticleTool,
     adminRegenerateSessionArticleTool,
+    adminArticleAgentStatusTool,
     hostGetLineupTool,
     hostSetLineupTool,
     hostMovePlayerTool,
