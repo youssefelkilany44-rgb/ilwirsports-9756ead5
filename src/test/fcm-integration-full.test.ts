@@ -18,8 +18,16 @@ import { drainAllFcmRetries, flush, freshFcm, useFcmFakeTimers } from "./_helper
 const reportMock = vi.fn().mockResolvedValue(undefined);
 const toastError = vi.fn();
 const toastDefault = vi.fn();
+const nativePermissionMock = vi.fn();
 
 vi.mock("@/lib/error-reporter", () => ({ reportClientError: reportMock }));
+// The native Capacitor path uses an OS plugin, not browser Notification or getToken.
+vi.mock("@/lib/native-push", () => ({
+  enableNativePush: (...args: unknown[]) => nativePermissionMock(...args),
+}));
+vi.mock("@/lib/fcm-claim", () => ({
+  claimFcmToken: vi.fn().mockResolvedValue({ ok: true }),
+}));
 vi.mock("sonner", () => ({
   toast: Object.assign((msg: string, opts?: unknown) => toastDefault(msg, opts), {
     error: (msg: string, opts?: unknown) => toastError(msg, opts),
@@ -78,6 +86,7 @@ beforeEach(() => {
   toastError.mockClear();
   toastDefault.mockClear();
   getTokenMock.mockReset();
+  nativePermissionMock.mockReset();
   requestPermissionMock.mockReset();
   locationAssign.mockClear();
   onMessageHandler = null;
@@ -149,6 +158,7 @@ describe("Notification permission flow — granted / denied / dismissed", () => 
       apply();
       setPermission("granted");
       getTokenMock.mockResolvedValue("tok-ok");
+      if (label === "native (Capacitor)") nativePermissionMock.mockResolvedValue("granted");
       const fcm = await freshFcm();
       const result = await fcm.requestPushPermission();
       await flush();
@@ -160,6 +170,7 @@ describe("Notification permission flow — granted / denied / dismissed", () => 
     it(`${label}: denied → returns "denied", no token attempt`, async () => {
       apply();
       setPermission("denied");
+      if (label === "native (Capacitor)") nativePermissionMock.mockResolvedValue("denied");
       const fcm = await freshFcm();
       const result = await fcm.requestPushPermission();
       expect(result).toBe("denied");
@@ -171,11 +182,13 @@ describe("Notification permission flow — granted / denied / dismissed", () => 
       apply();
       setPermission("default");
       requestPermissionMock.mockResolvedValue("default");
+      if (label === "native (Capacitor)") nativePermissionMock.mockResolvedValue("denied");
       const fcm = await freshFcm();
       const result = await fcm.requestPushPermission();
       await flush();
-      expect(requestPermissionMock).toHaveBeenCalledTimes(1);
-      expect(result).toBe("default");
+      expect(requestPermissionMock).toHaveBeenCalledTimes(label === "native (Capacitor)" ? 0 : 1);
+      // Native plugin maps OS prompt dismissal/denial to denied; browser keeps "default".
+      expect(result).toBe(label === "native (Capacitor)" ? "denied" : "default");
       expect(getTokenMock).not.toHaveBeenCalled();
     });
 
@@ -187,11 +200,12 @@ describe("Notification permission flow — granted / denied / dismissed", () => 
         return "granted";
       });
       getTokenMock.mockResolvedValue("tok-granted");
+      if (label === "native (Capacitor)") nativePermissionMock.mockResolvedValue("granted");
       const fcm = await freshFcm();
       const result = await fcm.requestPushPermission();
       await flush(20);
       expect(result).toBe("granted");
-      expect(getTokenMock).toHaveBeenCalledTimes(1);
+      expect(getTokenMock).toHaveBeenCalledTimes(label === "native (Capacitor)" ? 0 : 1);
     });
   }
 });
