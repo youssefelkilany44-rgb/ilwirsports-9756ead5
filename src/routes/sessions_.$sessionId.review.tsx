@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { getSessionDetail } from "@/lib/sessions.functions";
 import {
   getSessionReviewState,
+  getRecapPublicData,
   reviewRefusalMessage,
   submitGuestSessionReview,
   submitSessionReview,
@@ -29,11 +30,17 @@ import type {
   SessionReviewDraft,
   SessionReviewSubmitResult,
 } from "@/components/reviews/SessionReviewForm";
+import { reviewWindowFor } from "@/lib/session-review/window";
 
 export const Route = createFileRoute("/sessions_/$sessionId/review")({
   head: () => ({
     meta: [
       { title: "Leave a Session Review — ILWIR SPORTS" },
+      { name: "description", content: "Share session feedback with ILWIR SPORTS. Reviews and attendance verification are separate." },
+      { property: "og:title", content: "Session Feedback — ILWIR SPORTS" },
+      { property: "og:description", content: "Share honest session feedback and explore the public recap." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
@@ -52,6 +59,8 @@ export function friendlyReviewError(err: unknown, fallback: string): Error {
   const knownCodes = [
     "host_cannot_review_own_session",
     "session_not_ended",
+    "session_cancelled",
+    "session_participant_required",
     "review_window_closed",
     "qr_verified_attendance_required",
     "already_reviewed",
@@ -227,7 +236,7 @@ export function SessionReviewDeepLinkSheet({
           sessionId={sessionId}
           sessionTitle={sessionTitle}
           isHost={isHost}
-          canReview={signedIn ? canReview : true}
+          canReview={canReview}
           alreadyReviewed={alreadyReviewed}
           reviewerKind={effectiveKind}
           locale={locale}
@@ -235,7 +244,7 @@ export function SessionReviewDeepLinkSheet({
           onSubmit={
             onSubmit ??
             (async () => {
-              /* Default no-op when rendered standalone without server handler */
+              throw new Error("Review submission is unavailable.");
             })
           }
         />
@@ -299,6 +308,7 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
   const { t } = useI18n();
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchReviewState = useServerFn(getSessionReviewState);
+  const fetchRecap = useServerFn(getRecapPublicData);
   const submitReview = useServerFn(submitSessionReview);
   const submitGuestReview = useServerFn(submitGuestSessionReview);
   const claimReview = useServerFn(claimGuestReview);
@@ -320,6 +330,12 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
   const session = (detailQ.data as any)?.session;
   const sessionTitle = String(session?.title ?? "Session");
   const reviewState = reviewStateQ.data;
+  const recapQ = useQuery({
+    queryKey: ["session-review-public-recap", sessionId],
+    enabled: Boolean(session && session.visibility === "public"),
+    queryFn: () => fetchRecap({ data: { session_id: sessionId } }),
+  });
+  const windowState = reviewWindowFor({ endAt: session?.end_at ?? null, status: session?.status ?? null, now: new Date() });
 
   // RV4 — the one-tap link comes back here with `?claim_review=<id>`. The token lives in this tab's
   // sessionStorage, so only the browser that posted the review can finish the claim. Any failure is
@@ -357,6 +373,10 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
 
   return (
     <ReviewRouteFrame sessionId={sessionId}>
+      {recapQ.data ? <nav aria-label="Session stories" className="mb-4 flex flex-wrap gap-4 border-b border-border pb-4">
+        {recapQ.data.story.article_url ? <a className="inline-flex min-h-11 items-center text-sm text-primary underline" href={recapQ.data.story.article_url}>Read session story</a> : null}
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/sessions/$sessionId/recap" params={{ sessionId }}>View recap</Link>
+      </nav> : null}
       {claimResult !== "idle" ? (
         <p
           data-testid="guest-review-claim-result"
@@ -385,13 +405,15 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
         />
       ) : !stateKnown ? (
         <ReviewRouteSkeleton />
+      ) : windowState.state !== "open" ? (
+        <p role="status" className="text-sm text-muted-foreground">{windowState.state === "cancelled" ? "Reviews are unavailable for a cancelled session." : windowState.state === "closed" ? "The 14-day review window has closed." : "Reviews open once the session has ended."}</p>
       ) : (
         <SessionReviewDeepLinkSheet
           sessionId={sessionId}
           sessionTitle={sessionTitle}
           signedIn={signedIn}
           isHost={Boolean(reviewState?.isHost)}
-          canReview={Boolean(reviewState?.canReview)}
+          canReview={signedIn ? Boolean(reviewState?.canReview) : true}
           // A joined player who did not scan in is a MEMBER reviewer: never show the verified tick for them.
           reviewerKind={reviewState?.kind === "member" ? "member" : undefined}
           alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}

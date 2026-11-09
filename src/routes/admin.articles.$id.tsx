@@ -90,9 +90,10 @@ function ArticleEditor() {
   const [autoFixBusy, setAutoFixBusy] = useState(false);
   const [autoFixStep, setAutoFixStep] = useState<string>("");
   const [aiAngle, setAiAngle] = useState("");
+  const [metadataDiff, setMetadataDiff] = useState<{ field: string; before: string; after: string }[]>([]);
 
   async function autoFixIssues() {
-    const hasBody = hasAuthoredArticleBody(form);
+    const hasBody = !isNew || hasAuthoredArticleBody(form);
     // A missing internal link or SEO field must NEVER replace authored prose.
     // The separate "Generate with AI (Manual)" action already exists for rewrites.
     if (!hasBody && (!form.sport_slug || !form.country_code || !form.city)) {
@@ -117,6 +118,9 @@ function ArticleEditor() {
 
       // Preview the exact next snapshot; React's setForm does not update the
       // 'form' captured by this click handler, even after awaiting an AI call.
+      setMetadataDiff((["slug", "seo_title", "meta_description"] as const)
+        .filter((field) => (form[field] ?? "") !== (next[field] ?? ""))
+        .map((field) => ({ field, before: form[field] ?? "", after: next[field] ?? "" })));
       setForm(next);
       setAutoFixStep("Checking the proposed SEO fields…");
       await checkLinksFor(next);
@@ -273,7 +277,10 @@ function ArticleEditor() {
   });
   const [form, setForm] = useState(EMPTY);
   useEffect(() => {
-    if (data) setForm({ ...EMPTY, ...(data as any) });
+    if (data) {
+      const row = data as Partial<typeof EMPTY>;
+      setForm({ ...EMPTY, ...row, slug: row.slug ?? "", excerpt: row.excerpt ?? "", seo_title: row.seo_title ?? "", meta_description: row.meta_description ?? "", faq: row.faq ?? [] });
+    }
   }, [data]);
 
   useEffect(() => {
@@ -365,7 +372,7 @@ function ArticleEditor() {
         duration: 8000,
       });
       try {
-        const r = await linksFn({ data: readinessPayload() });
+        const r = await linksFn({ data: readinessPayload(next) });
         setLinkReport(r);
       } catch {
         void reportClientError({
@@ -655,8 +662,18 @@ function ArticleEditor() {
             onChange={set("meta_description")}
           />
         </Field>
-        <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
+        <FaqEditor faq={form.faq ?? []} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
+      {metadataDiff.length > 0 && (
+        <section aria-label="Proposed metadata changes" className="mt-5 space-y-3 border-t border-border pt-4">
+          <h2 className="text-sm font-semibold text-foreground">Unsaved metadata suggestions</h2>
+          {metadataDiff.map((change) => <div key={change.field} className="break-words text-sm">
+            <p className="font-semibold text-foreground">{change.field === "slug" ? "Page address" : change.field === "seo_title" ? "Search title" : "Search description"}</p>
+            <p className="text-muted-foreground">Before: {change.before || "Empty"}</p>
+            <p className="text-foreground">Suggested: {change.after || "Empty"}</p>
+          </div>)}
+        </section>
+      )}
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <button onClick={saveDraft} className="min-h-11 rounded-md border border-border px-4 py-2 text-sm">
           Save draft
