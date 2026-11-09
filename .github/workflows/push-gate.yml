@@ -43,6 +43,8 @@ jobs:
           node scripts/review-diff.cjs --base "$BASE"
 
       - name: Type check
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: node node_modules/typescript/bin/tsc --noEmit
 
       - name: Gate pins
