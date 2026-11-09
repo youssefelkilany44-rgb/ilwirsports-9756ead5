@@ -6,6 +6,8 @@ import {
   unsupportedProductClaims,
   correctUnverifiedSizingPromises,
   verifiedProductHero,
+  verifiedProductSource,
+  hasRecordedSources,
 } from "@/lib/article-autopilot-policy";
 
 const product = {
@@ -45,6 +47,21 @@ describe("Spec036 owner delegated automatic publisher", () => {
     expect(productEvidenceReady(gallery).publish).toBe(true);
     expect(verifiedProductHero({ thumb_url: "https://ilwirsports.app/icon-512.png", primary_media: "image" })).toBeNull();
     expect(productEvidenceReady({ ...product, thumb_url: "https://ilwirsports.app/icon-512.png" }).publish).toBe(false);
+  });
+  it("records only real catalog source links and preserves existing editorial citations", () => {
+    const source = verifiedProductSource(product);
+    expect(source).toEqual({
+      kind: "public_product",
+      source_product_id: product.id,
+      url: "https://ilwirsports.app/product/training-top",
+    });
+    expect(hasRecordedSources([source])).toBe(true);
+    expect(hasRecordedSources(["https://an-existing-source.example/test"])).toBe(true);
+    expect(hasRecordedSources([])).toBe(false);
+    expect(hasRecordedSources("   ")).toBe(false);
+    expect(hasRecordedSources({})).toBe(false);
+    expect(verifiedProductSource({ id: product.id, slug: "../../bad" })).toBeNull();
+    expect(verifiedProductSource({ id: "", slug: product.slug })).toBeNull();
   });
   it("blocks FAQ-only invented performance promises", () => {
     const invented = { ...article, faq: [

@@ -66,6 +66,14 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     expect(src).toContain('.eq("product_id", article.product_id).eq("updated_at", article.updated_at)');
     expect(src).toContain('if (!policy.dryRun && meta.manual_lock !== true');
   });
+  it("records verified product provenance on a passing draft and safely backfills older published agent content", () => {
+    expect(src).toContain("const verifiedSource = verifiedProductSource(product);");
+    expect(src).toContain("if (!hasRecordedSources(publishMetadata.sources)) publishMetadata.sources = [verifiedSource];");
+    expect(src).toContain("const needsSource = !!sourceReference && !hasRecordedSources(meta.sources);");
+    expect(src).toContain("if (needsSource && sourceReference) cleanMeta.sources = [sourceReference];");
+    expect(src).toContain('meta.autopilot_status === "published" && needsCleanup');
+    expect(src).toContain('meta.manual_lock !== true');
+  });
   it("keeps its audit reason when dry-run disables public mutations", () => {
     expect(src).toContain("if (policy.dryRun)");
     expect(src).toContain("source_product_no_longer_sellable_dry_run");

@@ -51,6 +51,26 @@ export function verifiedProductHero(source: Pick<AutoProduct, "product_images" |
   return null;
 }
 
+/**
+ * The live ILWIR product detail page is the source for an auto product guide.
+ * This is catalog provenance, not an independent review or a guarantee of specs.
+ */
+export function verifiedProductSource(product: Pick<AutoProduct, "id" | "slug">):
+  { kind: "public_product"; source_product_id: string; url: string } | null {
+  if (!product.id || !/^[a-z0-9][a-z0-9-]*$/i.test(product.slug)) return null;
+  return {
+    kind: "public_product",
+    source_product_id: product.id,
+    url: `https://ilwirsports.app/product/${product.slug}`,
+  };
+}
+
+export function hasRecordedSources(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "string") return value.trim().length > 0;
+  return value !== null && typeof value === "object" && Object.keys(value).length > 0;
+}
+
 const claimPattern = /\b(?:UPF\s*\d+|\d+\s*GSM|\d+\s*%\s*(?:cotton|polyester|spandex|nylon)|\d+[- ]way\s*stretch|moisture[- ]wicking|quick[- ]dry|anti[- ]odou?r|UV protection|waterproof|sweatproof|flat seams|compression fit|certified|laboratory.tested|guaranteed delivery|ships? in \d+ days)\b/gi;
 export function unsupportedProductClaims(body: string, source: string): string[] {
   const facts = source.toLowerCase();

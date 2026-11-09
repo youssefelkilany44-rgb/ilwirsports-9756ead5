@@ -16,6 +16,8 @@ import {
   autopilotPolicy,
   productEvidenceReady,
   correctUnverifiedSizingPromises,
+  verifiedProductSource,
+  hasRecordedSources,
   shouldAutoPublishProduct,
   type AutoArticle,
   type AutoProduct,
@@ -128,6 +130,11 @@ async function refreshProductDraft(
   // Keep the original metadata immutable and preserve all source/revision receipts.
   const publishMetadata = { ...originalMeta };
   delete publishMetadata.autopilot_blockers;
+  const verifiedSource = verifiedProductSource(product);
+  if (!verifiedSource) return { published: null, reason: "invalid_product_source_url" };
+  // Record a REAL product-source reference. Do not manufacture third-party
+  // citations or replace any source references already curated by an editor.
+  if (!hasRecordedSources(publishMetadata.sources)) publishMetadata.sources = [verifiedSource];
   const repaired = fillEmptyArticleMetadata({
     title: article.title ?? "",
     slug: article.slug ?? null,
@@ -237,7 +244,7 @@ export async function runAutopilotTick(
   for (const article of liveAuto ?? []) {
     if (!article.product_id) continue;
     const { data: source, error } = await db.from("products")
-      .select("id,status,is_active,catalog_visible,archived_at")
+      .select("id,slug,status,is_active,catalog_visible,archived_at")
       .eq("id", article.product_id).maybeSingle();
     if (error) throw new Error("Agent product lifecycle check unavailable");
     const stillSellable = Boolean(source && source.status === "published" &&
@@ -245,13 +252,17 @@ export async function runAutopilotTick(
     const meta = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
       ? article.metadata as Record<string, unknown> : {};
     if (stillSellable) {
-      // Older successful publications may still carry a stale draft blocker.
-      // Repair only agent-owned, unlocked records and CAS on updated_at so
-      // an editor cannot lose concurrent changes during background cleanup.
+      // Older successful publications may still carry a stale draft blocker
+      // or lack an explicit reference to their LIVE catalog source. Repair
+      // only unlocked agent-owned records; never synthesize outside citations.
+      const sourceReference = source ? verifiedProductSource(source) : null;
+      const needsSource = !!sourceReference && !hasRecordedSources(meta.sources);
+      const needsCleanup = typeof meta.autopilot_blockers === "string" || needsSource;
       if (!policy.dryRun && meta.manual_lock !== true &&
-          meta.autopilot_status === "published" && typeof meta.autopilot_blockers === "string") {
+          meta.autopilot_status === "published" && needsCleanup) {
         const cleanMeta = { ...meta };
         delete cleanMeta.autopilot_blockers;
+        if (needsSource && sourceReference) cleanMeta.sources = [sourceReference];
         const { error: cleanupError } = await db.from("articles")
           .update({ metadata: cleanMeta as never })
           .eq("id", article.id).eq("status", "published")

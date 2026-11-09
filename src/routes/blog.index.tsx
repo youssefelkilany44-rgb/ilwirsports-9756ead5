@@ -474,6 +474,23 @@ function BlogIndex() {
             </li>
           ))}
         </ul>
+        {visibleArticles.length === 0 && (
+          <div className="mt-6 rounded-2xl border border-gold/20 bg-card/50 p-6 text-center">
+            <h3 className="font-display text-xl font-bold text-pearl">New stories are on the way</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mist">
+              This section has no source-verified public articles yet. You can explore published guides or find a game while the journal grows.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={() => setActiveFilter("all")}
+                className="min-h-11 rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
+                Explore all articles
+              </button>
+              <Link to="/sessions" className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/40 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/10">
+                Find a session
+              </Link>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

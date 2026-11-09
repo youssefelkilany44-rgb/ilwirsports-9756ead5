@@ -150,6 +150,17 @@ describe("Spec 036 — journal browse categories", () => {
     expect(screen.getByText("Public Match Story")).toBeTruthy();
     expect(screen.getByText("Official Kit Guide")).toBeTruthy();
   });
+  it("has a functional way out of a category without indexable stories", () => {
+    state.loaderData = loaded([article({ slug: "catalog-kit", title: "Catalog Kit", product_id: "product-only" })]);
+    const Page = (Route.options as any).component as React.ComponentType;
+    render(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: /Session stories/i }));
+    expect(screen.getByText("New stories are on the way")).toBeTruthy();
+    expect(screen.getByText("Find a session").closest("a")?.getAttribute("href")).toBe("/sessions");
+    fireEvent.click(screen.getByRole("button", { name: "Explore all articles" }));
+    expect(screen.getByText("Catalog Kit")).toBeTruthy();
+    expect(screen.queryByText("New stories are on the way")).toBeNull();
+  });
 });
 
 describe("Phase C W3b — verified review rows are paged, not capped at 1000", () => {
