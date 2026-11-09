@@ -8,7 +8,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals, heroJobs] = await Promise.all([
+    const [runs, recent, signals, heroJobs, manualDrafts] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -23,6 +23,11 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
         .in("hero_job_status", ["failed", "processing", "completed"])
         .order("hero_job_started_at", { ascending: false }).limit(30),
+      supabaseAdmin.from("articles")
+        .select("id,title,slug,metadata,product_id,updated_at")
+        .eq("status", "draft")
+        .not("product_id", "is", null)
+        .order("updated_at", { ascending: false }).limit(40),
     ]);
     return {
       ledgerAvailable: !runs.error,
@@ -42,6 +47,19 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
           sourceLinked: Boolean(r.product_id),
         };
       }),
+      // Read-only explanations for pre-existing authored product drafts. Never
+      // adopt their content into the automation or rewrite it from this route.
+      manualDraftMonitoringAvailable: !manualDrafts.error,
+      manualDrafts: (manualDrafts.data ?? []).flatMap((draft) => {
+        const m = draft.metadata && typeof draft.metadata === "object" && !Array.isArray(draft.metadata)
+          ? draft.metadata as Record<string, unknown> : {};
+        if (m.auto === true && m.article_agent === "product" && m.manual_lock !== true) return [];
+        return [{
+          id: draft.id, title: draft.title, slug: draft.slug,
+          reason: m.manual_lock === true ? "Editor lock protects this draft"
+            : "Not marked as agent-owned; automatic publisher will not publish it",
+        }];
+      }).slice(0, 20),
       heroMonitoringAvailable: !heroJobs.error,
       heroJobs: (heroJobs.data ?? []).map((a) => {
         const m = a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)

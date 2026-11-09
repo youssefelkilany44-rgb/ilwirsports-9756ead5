@@ -26,6 +26,21 @@ describe("Spec036 Article Agent MCP read-only interface", () => {
     expect(source).toContain('cron_status: "not_independently_verified"');
     expect(source).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
   });
+  it("shows authored product drafts in private diagnostics without adopting or publishing them", () => {
+    const source = read("lib/article-agent-status.functions.ts");
+    const dashboard = read("routes/admin.article-agent.tsx");
+    expect(source).toContain("await assertAdmin(");
+    expect(source).toContain('.eq("status", "draft")');
+    expect(source).toContain('.not("product_id", "is", null)');
+    expect(source).toContain('m.auto === true && m.article_agent === "product"');
+    expect(source).toContain("Not marked as agent-owned; automatic publisher will not publish it");
+    expect(source).not.toContain('.update(');
+    expect(source).not.toContain('.insert(');
+    expect(dashboard).toContain("Authored drafts outside autopilot");
+    expect(dashboard).toContain("Inspect facts");
+    expect(dashboard).toContain("data.manualDrafts.map");
+  });
+
   it("never gives MCP callers an unguarded publish or generator action", () => {
     const source = read("lib/mcp/tools/admin-article-agent-status.ts");
     expect(source).not.toContain("runAutopilotTick(");

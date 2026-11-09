@@ -71,6 +71,33 @@ function ArticleAgentAdmin() {
           </div>
 
           <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><AlertTriangle className="h-5 w-5 text-gold" aria-hidden /> Authored drafts outside autopilot</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              Existing product drafts without agent ownership are never silently published. These are real
+              editorial exceptions, not a scheduler failure. Confirm the product facts and unsupported claims
+              before changing publication authority; filling empty SEO fields alone does not grant that authority.
+            </p>
+            {!data.manualDraftMonitoringAvailable && (
+              <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-200">Authored-draft diagnostics are unavailable.</p>
+            )}
+            {data.manualDraftMonitoringAvailable && data.manualDrafts.length === 0 && (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No non-agent product drafts detected in the inspected window.</p>
+            )}
+            {data.manualDrafts.map((draft) => (
+              <div key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-card/50 p-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-pearl">{draft.title}</p>
+                  <p className="mt-1 text-xs leading-6 text-amber-200">{draft.reason}</p>
+                </div>
+                <Link to="/admin/articles/$id" params={{ id: draft.id }}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/30 px-4 text-sm text-amber-200">
+                  Inspect facts
+                </Link>
+              </div>
+            ))}
+          </section>
+
+          <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><ImageIcon className="h-5 w-5 text-gold" aria-hidden /> Automatic article hero monitoring</h2>
             <p className="text-xs leading-6 text-muted-foreground">
               Actual persisted image jobs, source-photo repairs and failed attempts. The hourly publisher automatically attaches verified catalog images and retries supported editorial illustrations within its daily AI budget. Failures are not hidden or treated as published images.

@@ -91,3 +91,14 @@ Source investigation found existing SEO Auto-fix treated missing \`]/(\` Markdow
 - **N15 hero:** Main source at `cd7adba55` already implements request-bound generation, persisted stale leasing and tested failure handling. We preserved that newer code rather than merging a competing generator. Actual gateway/storage/browser proof remains OPEN.
 - **N16 auto-fix:** Main source already includes authored-body/FAQ protection and previewed metadata edits. Production persistence and disposable QA remain OPEN.
 - **Review XP:** Main includes a reviewed-but-not-yet-applied migration `20261109110000_spec036_review_feedback_safety.sql`. We did not install the competing earlier local migration. +10 feedback XP must remain separate from verified attendance XP. All schema changes require Phase C DB review + apply + live QA.
+
+
+## R19 — 10 November: Humanizer v3.1.0 + authored-draft visibility (N08/N16 partial)
+
+- [x] SOURCE: Upgraded the pre-existing project-local `.claude/skills/humanizer/SKILL.md` from 2.1.1 to upstream `blader/humanizer` v3.1.0 (MIT), retaining the single canonical skill. This is an editorial instruction, NOT an anti-detection or factual validation guarantee.
+- [x] SOURCE: Minimal additive changes to `article-agent-system-prompt.ts` and the operational autopilot prompt require mark → revise → recheck on all four kinds, including compact session-story generation. Preserve verified source facts and truthful attribution.
+- [x] SOURCE: Private `/admin/article-agent` now lists product-linked authored drafts excluded from unattended autopublishing, with direct editor links, before hero diagnostics. Read-only, role-guarded; no article ownership conversion or silent publish.
+- [x] UNIT/STATIC: Focused prompt, MCP, autopilot lifecycle and policy suite 29/29 passed; TypeScript (`tsc --noEmit`) passed with 8192 MB heap; `git diff --check` and quick protected pre-push review passed. This is source-level evidence.
+- [ ] RELEASE: Protected full pre-push gate, GitHub main fast-forward, Lovable import/deployment, 320/375/536 authenticated staff QA and independently verified live route remain separate required gates; do not mark N08/N16 fully accepted from source tests.
+- [ ] CONTENT: Obsidian draft still lacks `metadata.auto=true`/`article_agent=product` and its long form contains unsourced apparel-performance and size claims not in the live catalog. Do not silently transfer ownership or publish it to satisfy a post count. Need source-backed editorial correction and explicit ownership migration policy.
+- [ ] CAPACITY/EMAIL: Current private product AI lease permits exactly one generated product article/day (not ten). Ten/day requires a quota/lease/budget migration with concurrency, cost and quality tests. Daily admin email summary/delivery receipts still need implementation and provider confirmation. Google AdSense readiness audit 48 public stories, 0 qualifying source-backed articles, not ready; no approval promise.

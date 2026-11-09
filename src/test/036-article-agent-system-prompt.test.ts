@@ -34,6 +34,25 @@ describe("Spec 036 shared editorial brain", () => {
     expect(review).toMatch(/guest can submit feedback/);
   });
 
+  it.each(["hub", "product", "session", "review"] as ArticleAgentKind[])(
+    "runs Humanizer v3.1.0 editorial rules even in the compact %s writer",
+    (kind) => {
+      const compact = buildArticleAgentSystemPrompt(kind, { compact: true });
+      expect(compact).toContain("blader/humanizer v3.1.0");
+      expect(compact).toMatch(/re-check for added or lost claims/);
+      expect(compact).toMatch(/Never invent lived experience/);
+      expect(compact).toMatch(/specific reader/);
+    },
+  );
+
+  it("keeps the MIT Humanizer v3.1.0 skill in the local source tree", () => {
+    const skill = readFileSync(resolve(__dirname, "../../.claude/skills/humanizer/SKILL.md"), "utf8");
+    expect(skill).toMatch(/version: ["']?3\.1\.0/);
+    expect(skill).toMatch(/license: MIT/);
+    expect(skill).toMatch(/Mark the tells/);
+    expect(skill).toMatch(/Check the draft/);
+  });
+
   it("is wired into the actual three AI generation entrypoints, not only documentation", () => {
     const root = resolve(__dirname, "..", "lib");
     const a = readFileSync(resolve(root, "admin-articles-ai.functions.ts"), "utf8");
