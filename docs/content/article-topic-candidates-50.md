@@ -2,7 +2,7 @@
 
 This is a non-executable research backlog, separate from docs/content/article-queue.md.
 Each topic needs a confirmed search intent, duplicate URL check, actual first-party facts,
-traceable third-party sources where needed, accurate byline and an editor-approved draft.
+traceable third-party sources where needed, accurate byline and an article that passes the agent's autonomous source, originality and readiness gates. A per-article manual Publish click is not required.
 Do not automatically publish these 50 titles. No number of AI posts guarantees AdSense approval.
 
 ## Topic candidates

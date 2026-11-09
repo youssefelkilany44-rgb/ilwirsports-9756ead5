@@ -3,6 +3,11 @@ import { Compass } from "lucide-react";
 import { previewSessionBySlug } from "@/lib/slug.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { SessionReviewRouteComponent } from "./sessions_.$sessionId.review";
+import { getRecapPublicData } from "@/lib/session-reviews.functions";
+import { getPublicArticle } from "@/lib/admin-articles.functions";
+import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
+import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
+import { getPlayPageConfig } from "@/lib/play-page.functions";
 
 export const Route = createFileRoute("/session_/$slug/review")({
   loader: async ({ params }) => {
@@ -16,11 +21,27 @@ export const Route = createFileRoute("/session_/$slug/review")({
       );
     } catch {
       // A temporary lookup failure should show a retry state, not a false 404.
-      return { sessionId: null, title: "Session" };
+      return { sessionId: null, title: "Session", recap: null, article: null, storySlug: null, adSlotId: null };
     }
-    if (!preview) return { sessionId: null, title: "Session" };
+    if (!preview) return { sessionId: null, title: "Session", recap: null, article: null, storySlug: null, adSlotId: null };
     if (!preview.found) throw notFound();
-    return { sessionId: preview.id, title: preview.title };
+    // The public, shareable slug route must SSR the same full article as the
+    // internal UUID route. Loading it only in a client query leaves search
+    // crawlers and non-JS readers with an empty matchday journal shell.
+    const recap = await withDeadline(
+      getRecapPublicData({ data: { session_id: preview.id } }).catch(() => null),
+      SSR_LOADER_DEADLINE_MS, null, "slug review public recap",
+    );
+    const storySlug = publicSessionArticleSlug(recap?.story?.article_url);
+    const article = storySlug ? await withDeadline(
+      getPublicArticle({ data: { slug: storySlug } }).catch(() => null),
+      SSR_LOADER_DEADLINE_MS, null, "slug review full published article",
+    ) : null;
+    const config = article && !article.is_session_article_noindex
+      ? await withDeadline(getPlayPageConfig().catch(() => ({})), SSR_LOADER_DEADLINE_MS, {}, "review public ad config")
+      : {};
+    const adSlotId = publicReviewArticleAdSlot({ article, story: recap?.story, config });
+    return { sessionId: preview.id, title: preview.title, recap, article, storySlug, adSlotId };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -30,15 +51,20 @@ export const Route = createFileRoute("/session_/$slug/review")({
       { property: "og:description", content: "Honest session feedback, public stories and verified recaps." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex,nofollow" },
+      // The blog article is canonical; keep duplicate review/form URL out of
+      // the index while allowing search crawlers to follow the published link.
+      { name: "robots", content: "noindex,follow" },
     ],
+    links: loaderData?.storySlug
+      ? [{ rel: "canonical", href: `https://ilwirsports.app/blog/${loaderData.storySlug}` }]
+      : [],
   }),
   notFoundComponent: SessionSlugReviewNotFound,
   component: SessionSlugReviewPage,
 });
 
 function SessionSlugReviewPage() {
-  const { sessionId } = Route.useLoaderData();
+  const { sessionId, recap, article, adSlotId } = Route.useLoaderData();
   const router = useRouter();
   if (!sessionId) {
     return (
@@ -58,11 +84,19 @@ function SessionSlugReviewPage() {
       </div>
     );
   }
-  return <SessionSlugReviewContent sessionId={sessionId} />;
+  return <SessionSlugReviewContent sessionId={sessionId} initialRecap={recap} initialArticle={article} initialAdSlotId={adSlotId} />;
 }
 
-export function SessionSlugReviewContent({ sessionId }: { sessionId: string }) {
-  return <SessionReviewRouteComponent sessionId={sessionId} />;
+export function SessionSlugReviewContent({
+  sessionId, initialRecap, initialArticle, initialAdSlotId,
+}: {
+  sessionId: string;
+  initialRecap?: Awaited<ReturnType<typeof getRecapPublicData>> | null;
+  initialArticle?: Awaited<ReturnType<typeof getPublicArticle>> | null;
+  initialAdSlotId?: string | null;
+}) {
+  return <SessionReviewRouteComponent sessionId={sessionId}
+    initialRecap={initialRecap} initialArticle={initialArticle} initialAdSlotId={initialAdSlotId} />;
 }
 
 export function SessionSlugReviewNotFound() {

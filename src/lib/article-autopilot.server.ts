@@ -197,35 +197,9 @@ export async function runAutopilotTick(
     out.budget = "ai_gateway_not_configured";
     return out;
   }
-  const mytParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (type: string) => mytParts.find((p) => p.type === type)?.value ?? "";
-  const day = `${part("year")}-${part("month")}-${part("day")}`;
-  // Durable insert with UNIQUE(day,kind) bounds AI spending across retries/tabs.
-  // Do not treat a failed/absent ledger as an implicit permission to generate.
-  const { data: lease, error: leaseError } = await db
-    .from("article_agent_runs" as never)
-    .insert({ run_day: day, kind: "product", status: "claimed" } as never)
-    .select("id")
-    .maybeSingle();
-  if (leaseError) {
-    if (leaseError.code === "23505") {
-      out.budget = "daily_generation_already_claimed";
-      return out;
-    }
-    throw new Error("Cannot acquire article agent spending ledger");
-  }
-  if (!lease) {
-    out.budget = "daily_generation_already_claimed";
-    return out;
-  }
-  const leaseId = (lease as { id: string }).id;
-  const finish = async (status: "completed" | "skipped" | "failed", detail: string) => {
-    await db.from("article_agent_runs" as never)
-      .update({ status, detail: detail.slice(0, 400), finished_at: new Date().toISOString() } as never)
-      .eq("id", leaseId);
-  };
+  // Source discovery is free. Do not claim or consume the daily AI budget
+  // until an eligible, not-yet-written product actually exists.
+  let finish: (status: "completed" | "skipped" | "failed", detail: string) => Promise<void> = async () => {};
   try {
     // Scan a bounded source window. Never select or publish private/draft products.
     const signals = await readSearchSignals(env);
@@ -252,10 +226,46 @@ export async function runAutopilotTick(
       break;
     }
     if (!target) {
+      // A later new product is still eligible today. Do not spend an AI slot
+      // just because a search returned no source-backed candidate.
       out.budget = "no_sourced_product_candidate";
-      await finish("skipped", out.budget);
       return out;
     }
+    const mytParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type: string) => mytParts.find((p) => p.type === type)?.value ?? "";
+    const day = `${part("year")}-${part("month")}-${part("day")}`;
+    // Durable UNIQUE(day,kind) claim occurs only when the provider is about
+    // to be charged, never for empty discovery. Fail closed if ledger fails.
+    let { data: lease, error: leaseError } = await db
+      .from("article_agent_runs" as never)
+      .insert({ run_day: day, kind: "product", status: "claimed" } as never)
+      .select("id").maybeSingle();
+    if (leaseError?.code === "23505") {
+      // Older schedulers reserved a day even when NO product qualified. Their
+      // "skipped" receipt means no AI provider was charged. Reclaim this slot
+      // only through an atomic compare-and-swap; never reclaim spent/claimed
+      // or failed runs. Two cron requests cannot both acquire the same row.
+      const prior = await db.from("article_agent_runs" as never)
+        .update({ status: "claimed", claimed_at: new Date().toISOString(), finished_at: null, detail: null } as never)
+        .eq("run_day", day).eq("kind", "product").eq("status", "skipped")
+        .select("id").maybeSingle();
+      if (prior.error) throw new Error("Cannot safely reclaim unspent daily AI budget");
+      lease = prior.data as typeof lease;
+      leaseError = null;
+    }
+    if (leaseError) throw new Error("Cannot acquire article agent spending ledger");
+    if (!lease) {
+      out.budget = "daily_generation_already_claimed";
+      return out;
+    }
+    const leaseId = (lease as { id: string }).id;
+    finish = async (status, detail) => {
+      await db.from("article_agent_runs" as never)
+        .update({ status, detail: detail.slice(0, 400), finished_at: new Date().toISOString() } as never)
+        .eq("id", leaseId);
+    };
     const draft = await maybeAutoDraftProductArticle(target.id, { fromAutopilot: true });
     if (!draft.created) {
       out.budget = "generation_skipped";

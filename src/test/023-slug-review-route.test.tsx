@@ -85,6 +85,45 @@ describe("Spec 023 public slug review route", () => {
     expect(await screen.findByRole("form", { name: /session review/i })).toBeInTheDocument();
   });
 
+  it("SSR-loads the complete published article on the human-readable share URL", async () => {
+    mocks.getRecapPublicData.mockResolvedValue({
+      session: { title: "Saturday Futsal KL", visibility: "public" },
+      writeUp: "Public host recap",
+      reviews: [],
+      story: {
+        lookup: "found",
+        article_status: "live_noindex",
+        article_url: "https://ilwirsports.app/blog/saturday-futsal-kl-story",
+      },
+    });
+    mocks.getPublicArticle.mockResolvedValue({
+      title: "Saturday Futsal KL full story",
+      body_md: "## Verified session facts\n\nA complete, already published article.",
+      is_session_article_noindex: true,
+    });
+    const data = await loader()({ params: { slug } });
+    expect(data.storySlug).toBe("saturday-futsal-kl-story");
+    expect(data.article?.body_md).toContain("A complete, already published article.");
+    expect(mocks.getRecapPublicData).toHaveBeenCalledWith({ data: { session_id: SESSION_ID } });
+    expect(mocks.getPublicArticle).toHaveBeenCalledWith({ data: { slug: "saturday-futsal-kl-story" } });
+    const head = (Route.options as any).head({ loaderData: data });
+    expect(head.links).toContainEqual({
+      rel: "canonical", href: "https://ilwirsports.app/blog/saturday-futsal-kl-story",
+    });
+    expect(head.meta).toContainEqual({ name: "robots", content: "noindex,follow" });
+  });
+
+  it("keeps draft sessions out of the public article SSR loader", async () => {
+    mocks.getRecapPublicData.mockResolvedValue({
+      session: { title: "Saturday Futsal KL" },
+      story: { lookup: "found", article_status: "private_draft", article_url: null },
+    });
+    const data = await loader()({ params: { slug } });
+    expect(data.article).toBeNull();
+    expect(data.storySlug).toBeNull();
+    expect(mocks.getPublicArticle).not.toHaveBeenCalled();
+  });
+
   it("renders not-found copy for an unknown slug", async () => {
     mocks.previewSessionBySlug.mockResolvedValue({ found: false });
     await expect(loader()({ params: { slug: "retired-session" } })).rejects.toBeTruthy();

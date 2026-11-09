@@ -8,6 +8,14 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
   it("loads actual product gallery images in discovery and final readiness checks", () => {
     expect(src.split("product_images(url,position)").length - 1).toBeGreaterThanOrEqual(2);
   });
+  it("does not spend the daily AI slot on an empty product scan and only reclaims a never-charged skip", () => {
+    const empty = src.indexOf('if (!target) {');
+    const dailyClaim = src.indexOf('insert({ run_day: day, kind: "product", status: "claimed" }');
+    expect(empty).toBeGreaterThan(-1);
+    expect(dailyClaim).toBeGreaterThan(empty);
+    expect(src).toContain('.eq("run_day", day).eq("kind", "product").eq("status", "skipped")');
+    expect(src).toContain('if (prior.error) throw new Error("Cannot safely reclaim unspent daily AI budget")');
+  });
   it("rechecks live agent-owned product articles on every tick", () => {
     expect(src).toContain('const { data: liveAuto');
     expect(src).toContain('.eq("status", "published")');
