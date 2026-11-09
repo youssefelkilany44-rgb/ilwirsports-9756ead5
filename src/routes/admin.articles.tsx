@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
@@ -17,8 +17,17 @@ import { AdminPager } from "@/components/admin/AdminPager";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-articles", location.pathname),
-  component: ArticlesList,
+  component: ArticlesRoute,
 });
+
+function ArticlesRoute() {
+  // The list route is also the generated parent of /admin/articles/$id.
+  // Without an Outlet, the matching editor stays hidden behind the list.
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return pathname === "/admin/articles" || pathname === "/admin/articles/"
+    ? <ArticlesList />
+    : <Outlet />;
+}
 
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
