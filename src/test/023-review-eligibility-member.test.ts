@@ -101,28 +101,31 @@ describe("reviewEligibility: verified reviews are unchanged", () => {
     ).toEqual({ canReview: true, alreadyReviewed: false, reason: null, kind: "verified" });
   });
 
-  it("attended without the QR stamp is still refused: a status alone is not attendance", () => {
+  it("attended without the QR stamp may leave unverified feedback, never a verified review", () => {
     expect(
       reviewEligibility({ ...base, participantStatus: "attended", attendedAt: null }),
     ).toMatchObject({
-      canReview: false,
-      kind: null,
-      reason: "qr_verified_attendance_required",
+      canReview: true,
+      kind: "member",
+      reason: null,
     });
   });
 });
 
-describe("reviewEligibility: waitlisted and non-participants stay refused", () => {
+describe("reviewEligibility: nonparticipants may leave unverified moderated feedback", () => {
   it.each(["waitlist", "left", "kicked", null] as Array<string | null>)(
-    "refuses participant status %s",
+    "allows feedback without attendance claims for status %s",
     (status) => {
       expect(reviewEligibility({ ...base, participantStatus: status })).toMatchObject({
-        canReview: false,
-        kind: null,
-        reason: "qr_verified_attendance_required",
+        canReview: true,
+        kind: "member",
+        reason: null,
       });
     },
   );
+  it("refuses cancelled sessions even after their end", () => {
+    expect(reviewEligibility({ ...base, sessionStatus: "cancelled" })).toMatchObject({ canReview: false, reason: "session_cancelled" });
+  });
 });
 
 describe("reviewRpcFor: the app calls the RPC that matches the viewer's kind", () => {

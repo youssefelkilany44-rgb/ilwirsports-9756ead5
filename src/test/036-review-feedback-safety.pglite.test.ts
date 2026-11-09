@@ -17,10 +17,7 @@ function extractFunction(source: string, name: string): string {
 
 const HOST = "11111111-1111-4111-8111-111111111111";
 const REVIEWER = "22222222-2222-4222-8222-222222222222";
-const OTHER = "33333333-3333-4333-8333-333333333333";
-const MODERATOR = "44444444-4444-4444-8444-444444444444";
 const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const SESSION_2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 let db: PGlite;
 
@@ -55,30 +52,6 @@ async function submit(
     `SELECT public.submit_session_review($1::uuid, $2::integer, ARRAY['organised','good level']::text[], $3::text, $4::boolean) AS review_id`,
     [sessionId, stars, reviewText, consent],
   );
-}
-
-async function seedReview({
-  id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-  sessionId = SESSION,
-  reviewerId = REVIEWER,
-  hostId = HOST,
-  status = "visible",
-  consent = true,
-}: {
-  id?: string;
-  sessionId?: string;
-  reviewerId?: string;
-  hostId?: string;
-  status?: string;
-  consent?: boolean;
-} = {}) {
-  const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO public.session_reviews (id, session_id, reviewer_id, host_id, stars, tags, review_text, consent_public, status, verified_attendance)
-     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 4, ARRAY['fair'], 'Good session.', $5, $6, true)
-     RETURNING id`,
-    [id, sessionId, reviewerId, hostId, consent, status],
-  );
-  return rows[0].id;
 }
 
 beforeAll(async () => {
@@ -116,6 +89,7 @@ beforeAll(async () => {
   await db.exec(extractFunction(roleSql, "has_role"));
   await db.exec(extractFunction(xpSql, "award_xp"));
   await db.exec(sql);
+  await db.exec(`INSERT INTO auth.users(id) VALUES ('${HOST}'), ('${REVIEWER}');`);
   await db.exec(`ALTER TABLE public.sessions ADD COLUMN status text DEFAULT 'live'; ALTER TABLE public.sessions ADD COLUMN visibility text DEFAULT 'public'; CREATE FUNCTION public.can_view_session(uuid,uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;`);
   await db.exec(readFileSync(join(root, 'supabase/migrations/20261109110000_spec036_review_feedback_safety.sql'), 'utf8').split('CREATE OR REPLACE FUNCTION public.claim_guest_session_review')[0]);
 });
@@ -162,7 +136,7 @@ describe("Spec036 distinct review XP and safe eligibility", () => {
  });
  it("unowned guest never receives review XP", async () => {
   await db.exec('RESET ROLE');
-  await db.exec(`INSERT INTO session_reviews(session_id,host_id,stars,reviewer_kind,verified_attendance,status) VALUES ('${SESSION}','${HOST}',4,'guest',false,'pending')`);
+  await db.exec(`INSERT INTO session_reviews(session_id,host_id,stars,reviewer_kind,verified_attendance,status,guest_name,guest_email_hash) VALUES ('${SESSION}','${HOST}',4,'guest',false,'pending','Test guest',repeat('a',64))`);
   expect((await db.query('SELECT count(*)::int n FROM xp_events')).rows[0].n).toBe(0);
  });
  it("review approval cannot create attendance XP", async () => {
