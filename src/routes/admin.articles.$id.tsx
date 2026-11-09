@@ -609,7 +609,7 @@ function ArticleEditor() {
             onChange={set("body_md")}
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Status">
             <select className="input w-full" value={form.status} onChange={set("status")}>
               <option value="draft">Draft</option>
@@ -660,20 +660,20 @@ function ArticleEditor() {
         <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">
+        <button onClick={saveDraft} className="min-h-11 rounded-md border border-border px-4 py-2 text-sm">
           Save draft
         </button>
         <button
           onClick={runPreview}
           disabled={previewBusy}
-          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-foreground disabled:opacity-50"
+          className="min-h-11 rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-foreground disabled:opacity-50"
         >
           {previewBusy ? "Checking…" : "Preview JSON-LD"}
         </button>
         <button
           onClick={checkLinks}
           disabled={linksBusy}
-          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-muted-foreground disabled:opacity-50"
+          className="min-h-11 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-muted-foreground disabled:opacity-50"
         >
           {linksBusy ? "Scoring…" : "SEO Readiness"}
         </button>
@@ -681,24 +681,24 @@ function ArticleEditor() {
           onClick={autoFixIssues}
           disabled={autoFixBusy || aiBusy || heroBusy}
           title="Auto-generates body, FAQs, internal links and hero image, then re-runs SEO readiness"
-          className="rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50"
+          className="min-h-11 rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50"
         >
           {autoFixBusy ? autoFixStep || "Auto-fixing…" : "Auto-fix issues"}
         </button>
         <button
           onClick={schedule}
-          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200"
+          className="min-h-11 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200"
         >
           Schedule
         </button>
         <button
           onClick={publish}
-          className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
+          className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
         >
           Publish now
         </button>
         {form.status === "published" && (
-          <button onClick={unpublish} className="rounded-md border border-border px-4 py-2 text-sm">
+          <button onClick={unpublish} className="min-h-11 rounded-md border border-border px-4 py-2 text-sm">
             Unpublish
           </button>
         )}
@@ -711,7 +711,7 @@ function ArticleEditor() {
         {!isNew && (
           <button
             onClick={destroy}
-            className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200"
+            className="min-h-11 rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200"
           >
             Delete
           </button>
