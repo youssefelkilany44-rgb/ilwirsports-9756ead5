@@ -9875,6 +9875,79 @@ export type Database = {
           },
         ]
       }
+      session_host_whatsapp_consents: {
+        Row: {
+          host_user_id: string
+          opted_in: boolean
+          opted_in_at: string | null
+          revoked_at: string | null
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          host_user_id: string
+          opted_in?: boolean
+          opted_in_at?: string | null
+          revoked_at?: string | null
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          host_user_id?: string
+          opted_in?: boolean
+          opted_in_at?: string | null
+          revoked_at?: string | null
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_host_whatsapp_consents_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_host_whatsapp_contact_audit: {
+        Row: {
+          action: string
+          actor_host_id: string
+          created_at: string
+          id: string
+          session_id: string
+          target_user_id: string
+        }
+        Insert: {
+          action: string
+          actor_host_id: string
+          created_at?: string
+          id?: string
+          session_id: string
+          target_user_id: string
+        }
+        Update: {
+          action?: string
+          actor_host_id?: string
+          created_at?: string
+          id?: string
+          session_id?: string
+          target_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_host_whatsapp_contact_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_invite_joins: {
         Row: {
           id: string
@@ -16217,6 +16290,27 @@ export type Database = {
       mark_notification_opened: {
         Args: { _notification_id: string }
         Returns: undefined
+      }
+      mcp_confirm_merch_kit_prices: {
+        Args: {
+          p_actor: string
+          p_expected: Json
+          p_key: string
+          p_prices: Json
+          p_product: string
+        }
+        Returns: Json
+      }
+      mcp_confirm_shipping_rate: {
+        Args: {
+          p_actor: string
+          p_expected: Json
+          p_free_above_cents: number
+          p_key: string
+          p_rate_cents: number
+          p_region: string
+        }
+        Returns: Json
       }
       mint_attendance_challenge: {
         Args: { _session_id: string }
