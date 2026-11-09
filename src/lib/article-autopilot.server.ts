@@ -1,17 +1,17 @@
 /**
  * ILWIR Article Autopilot — request-bound recurring worker.
  *
- * One product AI generation per MY date (durably claimed in Postgres), with
+ * Up to ten product AI generation claims per MY date (durably claimed in Postgres), with
  * retries on later dates. No staff click needed for a passing article.
  * Session articles have their existing automatic authoring + IndexNow pipeline.
  *
- * This service ONLY publishes marked agent-owned drafts, never manual content.
+ * This service publishes source-verified, agent-owned drafts and may first adopt an eligible legacy product draft ONLY after a private version backup and source-grounded rewrite; explicit editor opt-outs remain untouched.
  * A failed gate leaves an auditable draft with reasons. Publishing a public
  * page does NOT assert that Google indexed it.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
-import { maybeAutoDraftProductArticle } from "@/lib/product-article.functions";
+import { maybeAutoDraftProductArticle, repairExistingProductArticle } from "@/lib/product-article.functions";
 import {
   autopilotPolicy,
   productEvidenceReady,
@@ -22,8 +22,12 @@ import {
 import { fillEmptyArticleMetadata } from "@/lib/article-autofix-safe";
 import { readSearchSignals, priorityForProduct, submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
 import { maintainArticleHeroAssets, type HeroMaintenanceResult } from "@/lib/article-hero-autopilot.server";
+import { malaysiaDate, claimDailyArticleSlot } from "@/lib/article-agent-budget.server";
+import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.server";
+import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-agent-weekly.server";
+import { sha256Hex } from "@/lib/sha256";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -119,7 +123,28 @@ export async function runAutopilotTick(
   env: Record<string, string | undefined> = process.env,
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
-  const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null };
+  const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null, weekly: null, memory: { stored: 0, unavailable: 0 } };
+  // Run the weekly summary even if the article source queue is empty. It
+  // only targets confirmed admins, never players, and uses weekly DB receipts
+  // plus a stable email-provider idempotency key to prevent duplicate mail.
+  try { out.weekly = await runWeeklyArticleReport(db, env); }
+  catch { out.weekly = { status: "failed", weekStart: null, acceptedByProvider: 0, failed: 1 }; }
+  const remember = async (
+    kind: "product" | "session" | "review" | "hub" | "research", id: string,
+    state: "research" | "deferred" | "draft" | "published" | "withdrawn",
+    action: string, reason: string | null, slug?: string,
+    keywords?: string[],
+  ) => {
+    try {
+      const key = kind === "research" ? `research:gsc_${sha256Hex(id).slice(0, 18)}` : topicKey(kind, id);
+      const status = await rememberArticleDecision({
+        key, kind, state, sourceIds: kind === "research" ? [] : [id], action, reason,
+        canonicalUrl: slug && /^[a-z0-9-]+$/.test(slug) ? `https://ilwirsports.app/blog/${slug}` : null,
+        keywords, retryHours: state === "deferred" ? 24 : null,
+      }, db);
+      out.memory[status === "stored" ? "stored" : "unavailable"]++;
+    } catch { out.memory.unavailable++; }
+  };
   // Repair missing hero assets first, independently of the article-writing AI
   // budget. Gallery reuse is free; new illustrative images have a separate
   // durable one-per-day spending claim. Failures remain observable and do not
@@ -133,6 +158,28 @@ export async function runAutopilotTick(
     };
     console.error("[article-autopilot] hero maintenance failed", error instanceof Error ? error.name : "unknown");
   }
+  // Durable memory of recent actual publications across all editorial
+  // kinds. This observes source-backed CMS receipts; it never turns a draft
+  // into a public page or treats noindex content as Google-indexed.
+  try {
+    const { data: observed, error: observationError } = await db.from("articles")
+      .select("id,slug,metadata,product_id,session_id")
+      .eq("status", "published").contains("metadata", { auto: true })
+      .order("updated_at", { ascending: false }).limit(14);
+    if (!observationError) {
+      for (const article of observed ?? []) {
+        const meta = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
+          ? article.metadata as Record<string, unknown> : {};
+        const kind = article.session_id ? "session"
+          : article.product_id ? "product"
+          : meta.article_agent === "review" ? "review" : "hub";
+        const sourceId = (article.session_id || article.product_id || article.id) as string;
+        await remember(kind, sourceId, "published", "verified_cms_publication_observed",
+          meta.indexable === false ? "cms_published_but_noindex" : null, article.slug ?? undefined);
+      }
+    } else out.memory.unavailable++;
+  } catch { out.memory.unavailable++; }
+
   // A product being archived/unpublished must immediately withdraw its
   // *agent-owned* public sales article at the next cron tick. No manually
   // authored post is touched; lifecycle update has its own CAS status guard.
@@ -175,7 +222,10 @@ export async function runAutopilotTick(
       .eq("id", article.id).eq("status", "published").eq("product_id", article.product_id)
       .select("id").maybeSingle();
     if (withdrawnError) throw new Error("Cannot withdraw orphaned article");
-    if (withdrawn) out.blocked.push(`${article.slug}:withdrawn_source_product_not_sellable`);
+    if (withdrawn) {
+      out.blocked.push(`${article.slug}:withdrawn_source_product_not_sellable`);
+      await remember("product", article.product_id, "withdrawn", "withdrawn_source_unavailable", "source_not_buyable");
+    }
   }
 
   // Publish previously grounded agent-owned drafts with no further AI cost.
@@ -195,8 +245,12 @@ export async function runAutopilotTick(
     const action = await refreshProductDraft(db, row, policy.dryRun);
     if (action.published) {
       out.published.push(action.published);
+      if (row.product_id) await remember("product", row.product_id, "published", "article_auto_published", null, action.published);
       out.sitemap = await submitArticleSitemap(env);
-    } else if (action.reason) out.blocked.push(`${row.slug}:${action.reason}`);
+    } else if (action.reason) {
+      out.blocked.push(`${row.slug}:${action.reason}`);
+      if (row.product_id) await remember("product", row.product_id, "deferred", "source_or_readiness_recheck", action.reason);
+    }
   }
 
   if (policy.maxProductsPerTick === 0 || policy.maxAiGenerationsPerDay === 0) {
@@ -218,6 +272,19 @@ export async function runAutopilotTick(
     // Scan a bounded source window. Never select or publish private/draft products.
     const signals = await readSearchSignals(env);
     out.search = signals.state === "available" ? `available:${signals.keywords.length}_queries` : signals.reason;
+    // Research memory is evidence of what the agent investigated, not a
+    // promise that each GSC keyword warrants a new article. Avoid names,
+    // private identifiers and spam queries; plan only sports-related intents.
+    if (signals.state === "available") {
+      const relevant = signals.keywords.filter((row) =>
+        row.impressions >= 2 && row.query.length <= 100 &&
+        /\b(?:football|futsal|badminton|padel|pickleball|sport|session|jersey|training)\b/i.test(row.query));
+      for (const row of relevant.slice(0, 3)) {
+        await remember("research", row.query, "research", "gsc_topic_observed",
+          `impressions:${row.impressions};clicks:${row.clicks};position:${row.position.toFixed(1)}`,
+          undefined, [row.query]);
+      }
+    }
     const { data: products, error: sourceError } = await db.from("products")
       .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
       .eq("status", "published")
@@ -227,15 +294,38 @@ export async function runAutopilotTick(
       .order("updated_at", { ascending: false })
       .limit(40);
     if (sourceError) throw new Error("Product source scan failed");
+    // A protected admin MCP planning tool may prioritize a verified public
+    // product on the next tick. This affects research order only, never the
+    // source, quality, cost or CMS publish gates.
+    const { data: plannedSources, error: planError } = await db.from("article_agent_memory" as never)
+      .select("topic_key").eq("kind", "product").eq("state", "research")
+      .eq("last_action", "owner_priority")
+      .order("checked_at", { ascending: false }).limit(20);
+    if (planError) out.memory.unavailable++;
+    const priority = new Set(((plannedSources ?? []) as Array<{ topic_key: string }>)
+      .map((v) => v.topic_key.startsWith("product:") ? v.topic_key.slice(8) : ""));
     let target: AutoProduct | null = null;
+    let existingDraftId: string | null = null;
     const candidates = [...((products ?? []) as AutoProduct[])].sort((a, b) =>
+      (Number(priority.has(b.id)) - Number(priority.has(a.id))) * 1_000_000 +
       priorityForProduct(b.title, signals) - priorityForProduct(a.title, signals));
     for (const product of candidates) {
       if (!productEvidenceReady(product).publish) continue;
-      const existing = await db.from("articles").select("id")
-        .eq("product_id", product.id).limit(1).maybeSingle();
+      const existing = await db.from("articles")
+        .select("id,status,metadata").eq("product_id", product.id).limit(1).maybeSingle();
       if (existing.error) throw new Error("Article deduplication read failed");
-      if (existing.data) continue;
+      if (existing.data) {
+        const m = existing.data.metadata && typeof existing.data.metadata === "object" &&
+          !Array.isArray(existing.data.metadata) ? existing.data.metadata as Record<string, unknown> : {};
+        // The owner delegated safe correction of older drafts. Keep the
+        // article ID and canonical slug; first save a private revision of the
+        // author-written draft. Never touch an explicit editor lock/opt-out.
+        const needsSourceRewrite = existing.data.status === "draft" && m.manual_lock !== true &&
+          m.auto !== false && Number(m.agent_revision_count ?? 0) < 3 &&
+          (m.article_agent !== "product" || m.autopilot_status === "blocked");
+        if (!needsSourceRewrite) continue;
+        existingDraftId = existing.data.id;
+      }
       target = product;
       break;
     }
@@ -245,42 +335,23 @@ export async function runAutopilotTick(
       out.budget = "no_sourced_product_candidate";
       return out;
     }
-    const mytParts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(new Date());
-    const part = (type: string) => mytParts.find((p) => p.type === type)?.value ?? "";
-    const day = `${part("year")}-${part("month")}-${part("day")}`;
-    // Durable UNIQUE(day,kind) claim occurs only when the provider is about
-    // to be charged, never for empty discovery. Fail closed if ledger fails.
-    let { data: lease, error: leaseError } = await db
-      .from("article_agent_runs" as never)
-      .insert({ run_day: day, kind: "product", status: "claimed" } as never)
-      .select("id").maybeSingle();
-    if (leaseError?.code === "23505") {
-      // Older schedulers reserved a day even when NO product qualified. Their
-      // "skipped" receipt means no AI provider was charged. Reclaim this slot
-      // only through an atomic compare-and-swap; never reclaim spent/claimed
-      // or failed runs. Two cron requests cannot both acquire the same row.
-      const prior = await db.from("article_agent_runs" as never)
-        .update({ status: "claimed", claimed_at: new Date().toISOString(), finished_at: null, detail: null } as never)
-        .eq("run_day", day).eq("kind", "product").eq("status", "skipped")
-        .select("id").maybeSingle();
-      if (prior.error) throw new Error("Cannot safely reclaim unspent daily AI budget");
-      lease = prior.data as typeof lease;
-      leaseError = null;
-    }
-    if (leaseError) throw new Error("Cannot acquire article agent spending ledger");
-    if (!lease) {
-      out.budget = "daily_generation_already_claimed";
+    // The per-day multi-slot UNIQUE claim is the concurrency and spending
+    // boundary, not an agent prompt. Each provider attempt consumes a slot,
+    // and there are no claims during empty candidate discovery.
+    const claim = await claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay);
+    if (!claim) {
+      out.budget = "daily_generation_limit_reached";
       return out;
     }
-    const leaseId = (lease as { id: string }).id;
+    const leaseId = claim.id;
     finish = async (status, detail) => {
       await db.from("article_agent_runs" as never)
         .update({ status, detail: detail.slice(0, 400), finished_at: new Date().toISOString() } as never)
         .eq("id", leaseId);
     };
-    const draft = await maybeAutoDraftProductArticle(target.id, { fromAutopilot: true });
+    const draft = existingDraftId
+      ? await repairExistingProductArticle(target.id, existingDraftId, { fromAutopilot: true })
+      : await maybeAutoDraftProductArticle(target.id, { fromAutopilot: true });
     if (!draft.created) {
       out.budget = "generation_skipped";
       out.blocked.push(`${target.slug}:${draft.reason}`);
@@ -296,8 +367,12 @@ export async function runAutopilotTick(
       out.checked++;
       if (action.published) {
         out.published.push(action.published);
+        await remember("product", target.id, "published", "new_article_published", null, action.published);
         out.sitemap = await submitArticleSitemap(env);
-      } else if (action.reason) out.blocked.push(`${draft.slug}:${action.reason}`);
+      } else if (action.reason) {
+        out.blocked.push(`${draft.slug}:${action.reason}`);
+        await remember("product", target.id, "deferred", "generated_draft_needs_correction", action.reason);
+      }
     }
     out.budget = "generation_complete";
     await finish("completed", JSON.stringify({ generated: out.generated, published: out.published, blocked: out.blocked }));

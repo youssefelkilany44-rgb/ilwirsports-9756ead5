@@ -54,7 +54,7 @@ function ArticleAgentAdmin() {
             <section className="rounded-2xl border border-border bg-card/60 p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Publisher</p>
               <p className="mt-3 text-lg font-bold text-pearl">Automatic when eligible</p>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">Daily product AI budget and hourly inspection; existing session-story processing is separate.</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Hourly inspection, up to ten private AI product-generation claims per MY date when verified sources qualify; existing session-story processing is separate.</p>
             </section>
             <section className="rounded-2xl border border-border bg-card/60 p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Database ledger</p>
@@ -73,9 +73,9 @@ function ArticleAgentAdmin() {
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><AlertTriangle className="h-5 w-5 text-gold" aria-hidden /> Authored drafts outside autopilot</h2>
             <p className="text-sm leading-6 text-muted-foreground">
-              Existing product drafts without agent ownership are never silently published. These are real
-              editorial exceptions, not a scheduler failure. Confirm the product facts and unsupported claims
-              before changing publication authority; filling empty SEO fields alone does not grant that authority.
+              Old product-linked drafts are eligible for unattended, source-backed correction in the same article record.
+              The agent first saves an original private revision, then checks facts and readiness before publishing.
+              An explicit editor lock prevents takeover. Filled SEO fields alone never prove content is accurate.
             </p>
             {!data.manualDraftMonitoringAvailable && (
               <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-200">Authored-draft diagnostics are unavailable.</p>
@@ -174,6 +174,69 @@ function ArticleAgentAdmin() {
               </div>
             ))}
           </section>
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><BookOpen className="h-5 w-5 text-gold" aria-hidden /> Editorial planning memory</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              Actual source-backed topic observations, decisions and next checks. The agent remembers what it published,
+              deferred or researched across runs. This is not fabricated search traffic and does not change any author's private drafts.
+            </p>
+            {!data.memoryAvailable && (
+              <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-200">
+                Private planning memory is unavailable. The migration or database permissions need checking.
+              </p>
+            )}
+            {data.memoryAvailable && data.memory.length === 0 && (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                No persistent topic observations yet. The next authenticated publishing tick will populate this ledger.
+              </p>
+            )}
+            {data.memory.map((item) => (
+              <article key={item.topic_key} className="rounded-xl border border-border bg-card/50 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-pearl">{item.kind}</span>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-mist">{item.state}</span>
+                  <time className="text-xs text-muted-foreground" dateTime={item.checked_at}>{new Date(item.checked_at).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT</time>
+                </div>
+                <p className="mt-2 text-sm text-mist">{item.last_action.replaceAll("_", " ")}</p>
+                {item.last_reason && <p className="mt-1 text-xs text-muted-foreground">{item.last_reason}</p>}
+                {Array.isArray(item.keywords) && item.keywords.length > 0 && (
+                  <p className="mt-1 text-xs text-emerald-200">Research terms: {item.keywords.join(", ")}</p>
+                )}
+                {item.canonical_url && <a href={item.canonical_url} className="mt-2 inline-flex min-h-11 items-center text-sm text-emerald-200 underline">Read public story</a>}
+              </article>
+            ))}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><Clock3 className="h-5 w-5 text-gold" aria-hidden /> Weekly admin reports</h2>
+            <p className="text-xs leading-6 text-muted-foreground">
+              Automatically compiled from last week's actual agent receipts, published public articles, keywords and Search Console snapshots.
+              Only confirmed administrator accounts receive the operational email. “Sent” means accepted by the email provider, not delivered or read.
+            </p>
+            {!data.weeklyReportsAvailable && (
+              <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-200">
+                Weekly email receipts are unavailable. The private migration or email setup needs attention.
+              </p>
+            )}
+            {data.weeklyReportsAvailable && data.weeklyReports.length === 0 && (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                No weekly reports sent yet. The first eligible run occurs after 9 AM MYT on Monday.
+              </p>
+            )}
+            {data.weeklyReports.map((item) => (
+              <div key={item.id} className="rounded-xl border border-border bg-card/50 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-pearl">Week of {item.week_start}</span>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-mist">{item.status}</span>
+                  <span className="text-xs text-muted-foreground">Attempts: {item.attempts}</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {item.sent_at ? `Provider accepted: ${new Date(item.sent_at).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT` : item.detail ?? "Not yet confirmed by provider"}
+                </p>
+              </div>
+            ))}
+          </section>
+
           <p className="inline-flex items-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 text-emerald-300" aria-hidden />
             Private agent data is restricted to authorized admins; review and payment information are not included.

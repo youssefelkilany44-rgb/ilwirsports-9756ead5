@@ -8,7 +8,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals, heroJobs, manualDrafts] = await Promise.all([
+    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -28,6 +28,12 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         .eq("status", "draft")
         .not("product_id", "is", null)
         .order("updated_at", { ascending: false }).limit(40),
+      supabaseAdmin.from("article_agent_memory" as never)
+        .select("topic_key,kind,state,last_action,last_reason,keywords,canonical_url,checked_at,next_review_at")
+        .order("checked_at", { ascending: false }).limit(25),
+      supabaseAdmin.from("article_agent_weekly_reports" as never)
+        .select("id,week_start,status,attempts,claimed_at,sent_at,detail")
+        .order("week_start", { ascending: false }).limit(8),
     ]);
     return {
       ledgerAvailable: !runs.error,
@@ -47,8 +53,8 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
           sourceLinked: Boolean(r.product_id),
         };
       }),
-      // Read-only explanations for pre-existing authored product drafts. Never
-      // adopt their content into the automation or rewrite it from this route.
+      // Read-only observations of older product drafts. The hourly worker may
+      // revise those drafts only after preserving their private original.
       manualDraftMonitoringAvailable: !manualDrafts.error,
       manualDrafts: (manualDrafts.data ?? []).flatMap((draft) => {
         const m = draft.metadata && typeof draft.metadata === "object" && !Array.isArray(draft.metadata)
@@ -57,7 +63,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         return [{
           id: draft.id, title: draft.title, slug: draft.slug,
           reason: m.manual_lock === true ? "Editor lock protects this draft"
-            : "Not marked as agent-owned; automatic publisher will not publish it",
+            : "Eligible for source-backed autonomous correction after a private backup, if all source and readiness gates pass",
         }];
       }).slice(0, 20),
       heroMonitoringAvailable: !heroJobs.error,
@@ -72,6 +78,17 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
           attempts: Number(m.hero_auto_attempts ?? 0),
         };
       }),
+      memoryAvailable: !memory.error,
+      memory: (memory.data ?? []) as Array<{
+        topic_key: string; kind: string; state: string; last_action: string;
+        last_reason: string | null; keywords: string[] | null; canonical_url: string | null;
+        checked_at: string; next_review_at: string | null;
+      }>,
+      weeklyReportsAvailable: !weekly.error,
+      weeklyReports: (weekly.data ?? []) as Array<{
+        id: string; week_start: string; status: string; attempts: number;
+        claimed_at: string; sent_at: string | null; detail: string | null;
+      }>,
       gsc: signals.data ?? null,
       checkedAt: new Date().toISOString(),
     };

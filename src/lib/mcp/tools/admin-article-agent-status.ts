@@ -21,7 +21,7 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const sb = supabaseServiceRole();
-    const [runs, articles, gsc, heroes] = await Promise.all([
+    const [runs, articles, gsc, heroes, memory, weekly] = await Promise.all([
       sb.from("article_agent_runs")
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(limit),
@@ -36,6 +36,12 @@ export default defineTool({
         .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
         .in("hero_job_status", ["failed", "processing", "completed"])
         .order("hero_job_started_at", { ascending: false }).limit(limit),
+      sb.from("article_agent_memory")
+        .select("topic_key,kind,state,last_action,last_reason,keywords,canonical_url,checked_at,next_review_at")
+        .order("checked_at", { ascending: false }).limit(limit),
+      sb.from("article_agent_weekly_reports")
+        .select("week_start,status,attempts,claimed_at,sent_at,detail")
+        .order("week_start", { ascending: false }).limit(limit),
     ]);
     if (articles.error) return errorResult("Article agent status unavailable: article query failed.", "database_unavailable");
     return jsonResult({
@@ -66,6 +72,22 @@ export default defineTool({
           error: a.hero_job_error,
           source: a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
             ? (a.metadata as Record<string, unknown>).hero_source ?? null : null,
+        })),
+      },
+      planning_memory: memory.error ? { state: "unavailable", topics: [] } : {
+        state: "available",
+        topics: (memory.data ?? []).map((item) => ({
+          topic_key: item.topic_key, kind: item.kind, state: item.state,
+          action: item.last_action, reason: item.last_reason,
+          keywords: item.keywords, next_review_at: item.next_review_at,
+          canonical_url: item.canonical_url, observed_at: item.checked_at,
+        })),
+      },
+      weekly_admin_reports: weekly.error ? { state: "unavailable", receipts: [] } : {
+        state: "available",
+        receipts: (weekly.data ?? []).map((item) => ({
+          week_start: item.week_start, status: item.status, attempts: item.attempts,
+          provider_accepted_at: item.sent_at, reason: item.detail,
         })),
       },
       search_console: gsc.error ? { state: "unavailable" } : gsc.data

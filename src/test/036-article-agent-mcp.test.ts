@@ -24,6 +24,9 @@ describe("Spec036 Article Agent MCP read-only interface", () => {
     expect(service).toBeGreaterThan(check);
     expect(source).toContain("readOnlyHint: true");
     expect(source).toContain('cron_status: "not_independently_verified"');
+    expect(source).toContain("planning_memory:");
+    expect(source).toContain("weekly_admin_reports:");
+    expect(source).toContain('sb.from("article_agent_memory")');
     expect(source).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
   });
   it("shows authored product drafts in private diagnostics without adopting or publishing them", () => {
@@ -33,12 +36,28 @@ describe("Spec036 Article Agent MCP read-only interface", () => {
     expect(source).toContain('.eq("status", "draft")');
     expect(source).toContain('.not("product_id", "is", null)');
     expect(source).toContain('m.auto === true && m.article_agent === "product"');
-    expect(source).toContain("Not marked as agent-owned; automatic publisher will not publish it");
+    expect(source).toContain("Eligible for source-backed autonomous correction after a private backup");
     expect(source).not.toContain('.update(');
     expect(source).not.toContain('.insert(');
     expect(dashboard).toContain("Authored drafts outside autopilot");
     expect(dashboard).toContain("Inspect facts");
     expect(dashboard).toContain("data.manualDrafts.map");
+  });
+
+  it("offers a scoped, admin-only MCP planning action wired into the next scheduled run", () => {
+    const mcp = read("lib/mcp/tools/admin-article-agent-plan.ts");
+    const index = read("lib/mcp/index.ts");
+    const publisher = read("lib/article-autopilot.server.ts");
+    const manifest = JSON.parse(readFileSync(resolve(__dirname, "../../.lovable/mcp/manifest.json"), "utf8"));
+    expect(index).toContain("adminArticleAgentPlanTool,");
+    expect(index).toContain('from "./tools/admin-article-agent-plan"');
+    expect(mcp.indexOf("const guard = await requireAdmin(ctx)")).toBeLessThan(mcp.indexOf("const sb = supabaseServiceRole()"));
+    expect(mcp).toContain('source.status !== "published"');
+    expect(mcp).toContain('last_action: "owner_priority"');
+    expect(mcp).not.toContain("runAutopilotTick(");
+    expect(mcp).not.toContain('status: "published",');
+    expect(publisher).toContain('eq("last_action", "owner_priority")');
+    expect(manifest.mcp.tools.find((t: any) => t.name === "admin_article_agent_plan")?.annotations?.readOnlyHint).toBe(false);
   });
 
   it("never gives MCP callers an unguarded publish or generator action", () => {

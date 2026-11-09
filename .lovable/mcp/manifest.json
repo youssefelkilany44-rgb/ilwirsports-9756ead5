@@ -10028,6 +10028,37 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "admin_article_agent_plan",
+        "title": "Admin: prioritize a verified ILWIR article source",
+        "description": "Admin-only: prioritize a real, public product for the hourly Article Brain. Persisted source-backed editorial memory, never an unguarded publish or AI spend.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "intent": {
+              "type": "string",
+              "maxLength": 120,
+              "default": "Research and publish a helpful source-backed product guide"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

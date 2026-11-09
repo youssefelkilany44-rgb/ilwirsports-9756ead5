@@ -60,6 +60,7 @@ describe("Spec036 owner delegated automatic publisher", () => {
     expect(productEvidenceReady({ ...product, archived_at: "2026-11-09" }).publish).toBe(false);
     expect(productEvidenceReady({ ...product, catalog_visible: false }).publish).toBe(false);
     expect(productEvidenceReady({ ...product, description: "top" }).reasons).toContain("insufficient_verified_product_description");
+    expect(productEvidenceReady({ ...product, description: "Detailed product source with verified fabric-free fit and care guidance, available sizes, descriptions of available digital features and the actual package names for choosing the correct kit." }).publish).toBe(true);
     expect(productEvidenceReady({ ...product, thumb_url: "not-a-real-image" }).publish).toBe(false);
   });
   it("blocks invented product claims unless supplier describes them", () => {
@@ -74,8 +75,10 @@ describe("Spec036 owner delegated automatic publisher", () => {
     expect(shouldAutoPublishProduct({ ...article, hero_url: null }, product, 100).reasons).toContain("missing_real_hero");
   });
   it("sets bounded cost and supports dry-run without a publishing approval switch", () => {
-    expect(autopilotPolicy({})).toMatchObject({ publishMode: "automatic", dryRun: false, maxProductsPerTick: 1 });
+    expect(autopilotPolicy({})).toMatchObject({ publishMode: "automatic", dryRun: false, maxProductsPerTick: 2, maxAiGenerationsPerDay: 10 });
     expect(autopilotPolicy({ ILWIR_AGENT_DRY_RUN: "1" }).dryRun).toBe(true);
     expect(autopilotPolicy({ ILWIR_AGENT_PRODUCTS_PER_TICK: "999" }).maxProductsPerTick).toBe(3);
+    expect(autopilotPolicy({ ILWIR_AGENT_AI_DAILY_LIMIT: "99" }).maxAiGenerationsPerDay).toBe(10);
+    expect(autopilotPolicy({ ILWIR_AGENT_AI_DAILY_LIMIT: "0" }).maxAiGenerationsPerDay).toBe(0);
   });
 });

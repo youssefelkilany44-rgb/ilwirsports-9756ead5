@@ -1,8 +1,8 @@
 /**
  * Autonomous publisher policy, Spec 036.
  *
- * The owner delegates routine publication to the article agent, but does not
- * delegate permission to invent evidence or overwrite authored articles.
+ * The owner delegates routine publication and source-backed revisions with
+ * a private original backup, but not fabrication or explicit editor-lock overrides.
  * This pure gate is used *after* server readiness and source-record checks.
  */
 export type AutoArticle = {
@@ -63,7 +63,10 @@ export function productEvidenceReady(product: AutoProduct): AutoDecision {
   if (!product.id || !product.slug || !product.title) reasons.push("missing_product_identity");
   if (product.status !== "published" && product.status !== "live") reasons.push("product_not_published");
   if (product.is_active === false || product.archived_at || product.catalog_visible === false) reasons.push("product_not_buyable");
-  if ((product.description ?? "").trim().length < 180) reasons.push("insufficient_verified_product_description");
+  // Source quality is checked again against actual product facts and article claims.
+  // 150 verified source characters plus a real image is sufficient to TRY a
+  // guarded rewrite; it is never sufficient to auto-publish weak output.
+  if ((product.description ?? "").trim().length < 150) reasons.push("insufficient_verified_product_description");
   if (!verifiedProductHero(product)) {
     reasons.push("product_hero_not_verified");
   }
@@ -116,10 +119,10 @@ export function autopilotPolicy(env: Record<string, string | undefined>): Autopi
   };
   return {
     publishMode: "automatic",
-    maxProductsPerTick: bounded(env.ILWIR_AGENT_PRODUCTS_PER_TICK, 1, 3),
-    // The durable daily-kind UNIQUE claim permits exactly one generation/day.
-    // Increase this cap only with a multi-slot lease migration and spend tests.
-    maxAiGenerationsPerDay: bounded(env.ILWIR_AGENT_AI_DAILY_LIMIT, 1, 1),
+    maxProductsPerTick: bounded(env.ILWIR_AGENT_PRODUCTS_PER_TICK, 2, 3),
+    // The durable (day, kind, slot) ledger permits at most ten provider
+    // generation claims/day. Source readiness can make actual output zero.
+    maxAiGenerationsPerDay: bounded(env.ILWIR_AGENT_AI_DAILY_LIMIT, 10, 10),
     dryRun: env.ILWIR_AGENT_DRY_RUN === "1",
   };
 }

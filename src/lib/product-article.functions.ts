@@ -27,7 +27,7 @@ import {
 } from "@/lib/article-draft-coercion";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
-import { productEvidenceReady, verifiedProductHero } from "@/lib/article-autopilot-policy";
+import { productEvidenceReady, verifiedProductHero, unsupportedProductClaims } from "@/lib/article-autopilot-policy";
 
 /** ILWIR athletic values threaded into every product narrative. */
 export const PRODUCT_ARTICLE_PILLARS = [
@@ -404,6 +404,102 @@ export async function maybeAutoDraftProductArticle(productId: string, options: {
     return { created: true, slug: assembled.slug };
   } catch (e: any) {
     return { created: false, reason: e?.message ?? "unknown_error" };
+  }
+}
+
+/**
+ * Autonomously correct a pre-existing, product-linked editorial draft IN PLACE.
+ *
+ * The owner delegated routine article correction and publication. This method
+ * never simply changes a manual draft's ownership metadata: it regenerates
+ * from the live public product facts, checks unsupported claims, stores the
+ * full pre-edit revision in a private table, then compare-and-swaps the same
+ * draft ID and original slug. Explicit manual_lock and auto:false remain
+ * absolute opt-outs. The normal readiness/publish gate runs after this step.
+ */
+export async function repairExistingProductArticle(
+  productId: string,
+  articleId: string,
+  options: { fromAutopilot: true },
+): Promise<{ created: false; reason: string } | { created: true; slug: string }> {
+  if (!options.fromAutopilot) return { created: false, reason: "agent_only" };
+  try {
+    const { data: existing, error: readError } = await supabaseAdmin.from("articles")
+      .select("id,title,slug,body_md,excerpt,seo_title,meta_description,faq,hero_url,author_name,metadata,updated_at,product_id,status")
+      .eq("id", articleId).eq("product_id", productId).eq("status", "draft").maybeSingle();
+    if (readError || !existing) return { created: false, reason: "draft_not_found_or_changed" };
+    const metadata = existing.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata)
+      ? existing.metadata as Record<string, unknown> : {};
+    if (metadata.manual_lock === true || metadata.auto === false) {
+      return { created: false, reason: "explicit_editor_lock" };
+    }
+    const attempt = Number(metadata.agent_revision_count ?? 0);
+    if (!Number.isFinite(attempt) || attempt >= 3) {
+      return { created: false, reason: "max_source_revisions_reached" };
+    }
+    if (!existing.slug || !existing.updated_at) {
+      return { created: false, reason: "missing_stable_article_identity" };
+    }
+    const product = await loadProductForArticle(productId);
+    const evidence = productEvidenceReady({
+      id: productId, slug: product.slug, title: product.title, description: product.description,
+      status: product.status, is_active: product.is_active,
+      archived_at: product.archived_at, catalog_visible: product.catalog_visible,
+      thumb_url: product.hero_url,
+    });
+    if (!evidence.publish) return { created: false, reason: evidence.reasons.join(",") };
+    const { system, user, pdpPath } = buildProductArticleMessages(product);
+    const parsed = parseProductArticle(await callGatewayJson(system, user));
+    const assembled = assembleProductArticle(parsed, product, pdpPath);
+    const faqBody = assembled.faq.map((item) => `${item.q} ${item.a}`).join("\n");
+    const unsupported = unsupportedProductClaims(
+      `${assembled.title}\n${assembled.body_md}\n${faqBody}`,
+      `${product.title}\n${product.description ?? ""}`,
+    );
+    if (unsupported.length) {
+      return { created: false, reason: "regeneration_unsupported_claims" };
+    }
+
+    const before = {
+      title: existing.title, slug: existing.slug, body_md: existing.body_md,
+      excerpt: existing.excerpt, seo_title: existing.seo_title,
+      meta_description: existing.meta_description, faq: existing.faq,
+      hero_url: existing.hero_url, author_name: existing.author_name,
+      metadata: existing.metadata, updated_at: existing.updated_at, status: existing.status,
+    };
+    // Version first: no article text is touched if this audit backup fails.
+    const { data: revision, error: revisionError } = await supabaseAdmin
+      .from("article_agent_revisions" as never)
+      .insert({
+        article_id: existing.id, source_updated_at: existing.updated_at,
+        revision_reason: "autonomous_source_rewrite", previous_content: before,
+      } as never).select("id").maybeSingle();
+    if (revisionError || !revision) return { created: false, reason: "revision_backup_unavailable" };
+    const { data: saved, error: saveError } = await supabaseAdmin.from("articles")
+      .update({
+        title: assembled.title, excerpt: assembled.excerpt,
+        body_md: assembled.body_md, faq: assembled.faq,
+        seo_title: assembled.seo_title, meta_description: assembled.meta_description,
+        hero_url: assembled.hero_url,
+        author_name: existing.author_name?.trim() || "ILWIR Editorial",
+        country_code: "MY", city: "Kuala Lumpur",
+        metadata: {
+          ...metadata, auto: true, article_agent: "product", source_product_id: productId,
+          ai_status: "regenerated_from_public_catalog", indexable: false,
+          autopilot_status: "draft_repaired", agent_revision_count: attempt + 1,
+          agent_revision_id: (revision as { id: string }).id,
+          last_agent_repair_at: new Date().toISOString(),
+        },
+      })
+      .eq("id", existing.id).eq("product_id", productId)
+      .eq("status", "draft").eq("updated_at", existing.updated_at)
+      .select("slug").maybeSingle();
+    if (saveError) return { created: false, reason: "existing_draft_repair_write_failed" };
+    if (!saved) return { created: false, reason: "editor_changed_during_agent_repair" };
+    return { created: true, slug: saved.slug };
+  } catch (error) {
+    // Nothing is published when generation/storage/source validation fails.
+    return { created: false, reason: error instanceof Error ? error.name : "source_repair_failed" };
   }
 }
 

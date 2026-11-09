@@ -10,11 +10,25 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
   });
   it("does not spend the daily AI slot on an empty product scan and only reclaims a never-charged skip", () => {
     const empty = src.indexOf('if (!target) {');
-    const dailyClaim = src.indexOf('insert({ run_day: day, kind: "product", status: "claimed" }');
+    const dailyClaim = src.indexOf('claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay)');
+    const budget = readFileSync(resolve(__dirname, "../lib/article-agent-budget.server.ts"), "utf8");
     expect(empty).toBeGreaterThan(-1);
     expect(dailyClaim).toBeGreaterThan(empty);
-    expect(src).toContain('.eq("run_day", day).eq("kind", "product").eq("status", "skipped")');
-    expect(src).toContain('if (prior.error) throw new Error("Cannot safely reclaim unspent daily AI budget")');
+    expect(budget).toContain('.eq("run_day", day).eq("kind", kind).eq("slot", slot).eq("status", "skipped")');
+    expect(budget).toContain('if (prior.error) throw new Error("Unspent AI slot could not be safely reclaimed")');
+  });
+  it("repairs an eligible old authored product draft in place with a private version backup", () => {
+    const productWriter = readFileSync(resolve(__dirname, "../lib/product-article.functions.ts"), "utf8");
+    expect(src).toContain("needsSourceRewrite");
+    expect(src).toContain("m.manual_lock !== true");
+    expect(src).toContain("m.auto !== false");
+    expect(src).toContain("repairExistingProductArticle(target.id, existingDraftId");
+    expect(productWriter).toContain('"article_agent_revisions"');
+    expect(productWriter).toContain('revision_reason: "autonomous_source_rewrite"');
+    expect(productWriter).toContain('.eq("status", "draft").eq("updated_at", existing.updated_at)');
+    expect(productWriter).toContain('agent_revision_count: attempt + 1');
+    expect(productWriter).toContain('const unsupported = unsupportedProductClaims(');
+    expect(productWriter).toContain('if (metadata.manual_lock === true || metadata.auto === false)');
   });
   it("rechecks live agent-owned product articles on every tick", () => {
     expect(src).toContain('const { data: liveAuto');
