@@ -118,3 +118,11 @@ Source investigation found existing SEO Auto-fix treated missing \`]/(\` Markdow
 - [x] [SOURCE] Conservative automatic correction of unverified size-chart availability assertions in agent-owned unlocked product draft body/FAQ; saves an independent private pre-edit revision and uses article updated_at compare-and-swap BEFORE readiness or publication. Dry-run does not mutate. Product generator instructions prohibit inventing a chart or unverified dimensions.
 - [x] [UNIT] Product readiness, concise-guide 300-word threshold, facts/author/hero/FAQ/CTA, unsupported size-chart negative control, existing manual locks and full lifecycle integration: 25/25 tests passed. Full TypeScript, protected push, Lovable import, live Obsidian publication and post-publish IndexNow/GSC checks are NOT yet marked complete.
 - [ ] [ACCEPTANCE] Article must be publicly readable, indexed only when actual canonical/robots/sitemap say eligible, and visibly link to live product on both mobile/desktop. Record independently verified publication URL and Google Search Console status; no guaranteed indexing, ratings or AdSense approval.
+
+## Follow-up owner annotation: R24 new mobile editorial reading experience (10 November 2026)
+
+The 37-row matrix above is a historical baseline. This is a **new 38th substantive request** (new screenshot comment 1); second screenshot comment `.` identifies the same article region and adds no distinct acceptance requirement. The original rows and their PARTIAL/BLOCKED statuses are unchanged.
+
+| New observation | Source/implementation evidence | Acceptance still required | Overall |
+|---|---|---|---|
+| N17 · CMS blog typography and product CTA | Owner screenshot shows tightly packed text and dash-list paragraphs. Shared safe Markdown parser, editorial typography CSS, real catalog-linked product CTA, FAQ shape fix, reduced-motion styling, new regression tests under R24. | Protected source release, Lovable import/deploy, Chrome/real-device 320–desktop and text zoom QA, CTA navigation and conversion telemetry, product unavailable negative test on production fixtures. | PARTIAL |

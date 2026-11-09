@@ -1,47 +1,91 @@
 /**
- * Public article markdown → HTML.
- *
- * Kept out of the route so it can be tested directly. Two rules matter:
- *  - internal HTML comments (the `session-facts` markers the automation writes)
- *    are never public copy and must not render as visible text;
- *  - everything else is escaped before any tag is added, and links are limited
- *    to http(s), mailto, anchors and same-origin relative URLs.
+ * Safe public article Markdown. Used by CMS articles and public review recaps.
+ * HTML is always escaped before limited, semantic Markdown is introduced.
+ * Preserve author-owned text; presentation never writes back to the CMS.
  */
-
-/** Removes HTML comments, including the multi-line `session-facts` block markers. */
 export function stripInternalComments(md: string): string {
   return md.replace(/<!--[\s\S]*?-->/g, "");
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(
-    /[&<>"]/g,
-    (c) => (({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }) as Record<string, string>)[c]!,
-  );
+  return s.replace(/[&<>\"]/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-/** Allow only http(s), mailto, anchors, or same-origin relative URLs. */
 function safeHref(raw: string): string {
-  const url = raw.trim();
-  if (/^(https?:\/\/|mailto:|#)/i.test(url)) return url;
-  if (url.startsWith("/") && !url.startsWith("//")) return url;
+  const value = raw.trim();
+  if (/^(https?:\/\/|mailto:|#)/i.test(value)) return value;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
   return "#";
 }
 
-export function renderMd(md: string): string {
-  // Minimal safe markdown → HTML: headings, paragraphs, bold, italic, links.
-  return escapeHtml(stripInternalComments(md))
-    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
-    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
-    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+function inlineMd(source: string): string {
+  return escapeHtml(source)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /\[([^\]]+)\]\(([^)]+)\)/g,
-      (_m, text: string, href: string) =>
-        `<a href="${escapeHtml(safeHref(href))}" rel="noopener noreferrer" target="_blank">${text}</a>`,
-    )
-    .split(/\n\n+/)
-    .map((p) => (p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`))
-    .join("\n");
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label: string, href: string) =>
+      `<a href="${escapeHtml(safeHref(href))}" rel="noopener noreferrer" target="_blank">${label}</a>`);
+}
+
+const headingRe = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
+const bulletRe = /^\s{0,3}[-*+]\s+(.+)$/;
+const orderedRe = /^\s{0,3}\d+[.)]\s+(.+)$/;
+const quoteRe = /^\s{0,3}>\s?(.*)$/;
+const dividerRe = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
+
+/** Render headings, paragraphs, semantic lists and quotations without raw HTML. */
+export function renderMd(md: string): string {
+  const lines = stripInternalComments(md).replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  let paragraph: string[] = [];
+  let list: { tag: "ul" | "ol"; items: string[] } | null = null;
+  let quote: string[] = [];
+
+  const flushParagraph = () => {
+    if (paragraph.length) out.push(`<p>${inlineMd(paragraph.join(" ").trim())}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list) out.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineMd(item)}</li>`).join("")}</${list.tag}>`);
+    list = null;
+  };
+  const flushQuote = () => {
+    if (quote.length) out.push(`<blockquote><p>${inlineMd(quote.join(" ").trim())}</p></blockquote>`);
+    quote = [];
+  };
+  const flushAll = () => { flushParagraph(); flushList(); flushQuote(); };
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { flushAll(); continue; }
+    const heading = raw.match(headingRe);
+    if (heading) {
+      flushAll();
+      const level = Math.min(6, heading[1].length);
+      out.push(`<h${level}>${inlineMd(heading[2])}</h${level}>`);
+      continue;
+    }
+    if (dividerRe.test(raw)) { flushAll(); out.push("<hr />"); continue; }
+    const bullet = raw.match(bulletRe);
+    const ordered = bullet ? null : raw.match(orderedRe);
+    if (bullet || ordered) {
+      flushParagraph(); flushQuote();
+      const tag = bullet ? "ul" : "ol";
+      if (list && list.tag !== tag) flushList();
+      if (!list) list = { tag, items: [] };
+      list.items.push((bullet ?? ordered)![1].trim());
+      continue;
+    }
+    const quoted = raw.match(quoteRe);
+    if (quoted) {
+      flushParagraph(); flushList();
+      quote.push(quoted[1]);
+      continue;
+    }
+    flushList(); flushQuote();
+    paragraph.push(line);
+  }
+  flushAll();
+  return out.join("\n");
 }

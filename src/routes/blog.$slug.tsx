@@ -12,6 +12,7 @@ import { getSport } from "@/lib/seo-taxonomy";
 import { buildSessionEventJsonLd } from "@/lib/session-article/event-jsonld";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SessionReviewsSection } from "@/components/articles/SessionReviewsSection";
+import { ArticleProductBridge } from "@/components/articles/ArticleProductBridge";
 
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
@@ -38,8 +39,8 @@ function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: s
   if (!Array.isArray(raw)) return [];
   return raw
     .map((f: any) => ({
-      question: typeof f?.question === "string" ? f.question.trim() : "",
-      answer: typeof f?.answer === "string" ? f.answer.trim() : "",
+      question: typeof f?.question === "string" ? f.question.trim() : typeof f?.q === "string" ? f.q.trim() : "",
+      answer: typeof f?.answer === "string" ? f.answer.trim() : typeof f?.a === "string" ? f.a.trim() : "",
     }))
     .filter((f) => f.question.length > 0 && f.answer.length > 0);
 }
@@ -314,37 +315,61 @@ function BlogArticle() {
         </nav>
       </header>
 
-      <article className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-foreground">
-      <h1 className="font-display text-4xl font-bold">{a.title}</h1>
-      {a.excerpt && (
-        <section
-          aria-label="Quick answer"
-          className="mt-3 rounded-xl border border-border/60 bg-card/40 p-4"
-        >
-          <p className="text-lg text-muted-foreground">{a.excerpt}</p>
-        </section>
-      )}
+      <article className="mx-auto max-w-4xl px-5 pb-24 pt-8 text-foreground sm:px-8">
+      <header className="mx-auto max-w-[68ch]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.23em] text-gold">
+          ILWIR Journal <span className="mx-2 text-muted-foreground">/</span>
+          {a.product_link ? "Official kit guide" : a.session_id ? "Matchday story" : "Community guide"}
+        </p>
+        <h1 className="mt-4 text-balance font-display text-3xl font-bold leading-[1.12] tracking-tight text-pearl sm:text-5xl">
+          {a.title}
+        </h1>
+        {a.excerpt && (
+          <p className="mt-5 border-l-2 border-emerald-glow/70 pl-4 text-base leading-8 text-pearl/80 sm:text-lg">
+            {a.excerpt}
+          </p>
+        )}
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist">
+          <span>By {a.author_byline}</span>
+          {a.published_at && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time dateTime={a.published_at}>
+                {new Date(a.published_at).toLocaleDateString("en-MY", { year: "numeric", month: "short", day: "numeric" })}
+              </time>
+            </>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>{Math.max(1, Math.ceil((a.body_md ?? "").trim().split(/\s+/).filter(Boolean).length / 200))} min read</span>
+        </div>
+      </header>
       {a.hero_url && (
-        <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />
+        <img
+          src={a.hero_url}
+          alt=""
+          className="mx-auto mt-8 max-h-[28rem] w-full rounded-2xl border border-gold/15 object-contain"
+          loading="eager"
+          decoding="async"
+        />
       )}
-      {/* T145 — the premium reading layout: a progress bar for a long read,
-          and a measure that keeps the line length readable. */}
       <ReadingProgress />
+      {a.product_link && <ArticleProductBridge product={a.product_link} />}
       <div
-        className="prose prose-invert mt-8 max-w-none"
+        className="ilwir-reading-content mx-auto mt-12"
         dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }}
       />
+      {a.product_link && <ArticleProductBridge product={a.product_link} compact />}
       {visibleFaqs.length > 0 && (
-        <section aria-label="Frequently asked questions" className="mt-8 space-y-4">
-          <h2 className="font-display text-xl font-semibold">Frequently asked questions</h2>
-          <dl className="space-y-3">
+        <section aria-label="Frequently asked questions" className="mx-auto mt-14 max-w-[66ch]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.20em] text-gold">Helpful details</p>
+          <h2 className="mt-2 font-display text-2xl font-bold leading-snug text-pearl sm:text-3xl">
+            Frequently asked questions
+          </h2>
+          <dl className="mt-6 space-y-4">
             {visibleFaqs.map((faq) => (
-              <div
-                key={faq.question}
-                className="rounded-xl border border-border/60 bg-card/40 p-4"
-              >
-                <dt className="font-medium text-foreground">{faq.question}</dt>
-                <dd className="mt-1 text-sm text-muted-foreground">{faq.answer}</dd>
+              <div key={faq.question} className="rounded-2xl border border-border/60 bg-card/60 px-5 py-5 sm:px-6">
+                <dt className="font-display text-base font-semibold leading-6 text-pearl">{faq.question}</dt>
+                <dd className="mt-3 text-sm leading-7 text-mist sm:text-base">{faq.answer}</dd>
               </div>
             ))}
           </dl>

@@ -1668,3 +1668,130 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
     display: none;
   }
 }
+
+/* Spec 036 · shared long-form reading system for CMS articles and public recaps.
+   Direct semantic selectors intentionally do NOT depend on the typography plugin. */
+@layer components {
+  .ilwir-reading-content {
+    max-inline-size: 68ch;
+    font-family: var(--font-body);
+    font-size: clamp(1.025rem, 0.98rem + 0.22vw, 1.125rem);
+    line-height: 1.82;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .ilwir-reading-content > * + * { margin-block-start: 1.5rem; }
+  .ilwir-reading-content > p { max-inline-size: 66ch; color: var(--foreground); opacity: 0.92; }
+  .ilwir-reading-content > h2,
+  .ilwir-reading-content > h3,
+  .ilwir-reading-content > h4 {
+    color: var(--foreground);
+    font-family: var(--font-display);
+    font-weight: 750;
+    line-height: 1.3;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .ilwir-reading-content > h2 {
+    margin-block-start: 3.15rem;
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid var(--gold);
+    font-size: clamp(1.45rem, 1.2rem + 0.8vw, 1.95rem);
+  }
+  .ilwir-reading-content > h3 { margin-block-start: 2.3rem; font-size: 1.25rem; }
+  .ilwir-reading-content > h4 { margin-block-start: 1.75rem; font-size: 1.1rem; }
+  .ilwir-reading-content > h1 { font-size: clamp(1.7rem, 2vw + 1rem, 2.5rem); font-weight: 750; }
+  .ilwir-reading-content strong { font-weight: 750; color: var(--foreground); }
+  .ilwir-reading-content em { font-style: italic; }
+  .ilwir-reading-content a { color: var(--emerald-glow); text-decoration: underline; text-underline-offset: 0.22em; }
+  .ilwir-reading-content a:hover { color: var(--gold); }
+  .ilwir-reading-content :is(a, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+  .ilwir-reading-content > :is(ul, ol) {
+    margin-block: 1.65rem 2rem;
+    padding: 1.15rem 1.15rem 1.15rem 2.5rem;
+    border: 1px solid color-mix(in oklab, var(--gold) 23%, transparent);
+    border-radius: 1rem;
+    background: color-mix(in oklab, var(--card) 80%, transparent);
+  }
+  .ilwir-reading-content > ul { list-style-type: disc; }
+  .ilwir-reading-content > ol { list-style-type: decimal; }
+  .ilwir-reading-content li { padding-inline-start: 0.25rem; line-height: 1.72; }
+  .ilwir-reading-content li + li { margin-block-start: 0.9rem; }
+  .ilwir-reading-content li::marker { color: var(--gold); font-weight: 700; }
+  .ilwir-reading-content > blockquote {
+    margin-block: 2.25rem;
+    border-inline-start: 3px solid var(--emerald-glow);
+    border-radius: 0.3rem 1rem 1rem 0.3rem;
+    padding: 1.3rem 1.5rem;
+    background: color-mix(in oklab, var(--emerald-core) 10%, var(--card));
+    font-style: italic;
+  }
+  .ilwir-reading-content > hr { margin-block: 3rem; border: 0; border-top: 1px solid color-mix(in oklab, var(--gold) 25%, transparent); }
+  .ilwir-reading-content code { overflow-wrap: anywhere; border-radius: 0.3rem; padding: 0.1rem 0.35rem; background: var(--card); font-size: 0.88em; }
+  .ilwir-reading-content img { max-width: 100%; height: auto; border-radius: 0.85rem; }
+  .ilwir-reading-content > :first-child { margin-block-start: 0; }
+
+  /* Editorial-to-store bridge. Static tilt and depth + gentle light on hover:
+     no 3D library, page jank, pretend cart flow, or movement on reduced motion. */
+  .ilwir-product-bridge {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--gold) 50%, transparent);
+    border-radius: 1.4rem;
+    background: linear-gradient(135deg,
+      color-mix(in oklab, var(--emerald-deep) 37%, var(--card)),
+      var(--card) 72%);
+    box-shadow: 0 14px 52px rgb(0 0 0 / 0.22), inset 0 1px rgb(255 255 255 / 0.10);
+  }
+  .ilwir-product-bridge::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -50%;
+    pointer-events: none;
+    background: radial-gradient(circle at 75% 28%, color-mix(in oklab, var(--emerald-glow) 22%, transparent), transparent 43%);
+  }
+  .ilwir-product-buy {
+    position: relative;
+    display: inline-flex;
+    min-height: 3.3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    border: 1px solid color-mix(in oklab, var(--gold) 86%, transparent);
+    border-radius: 0.9rem;
+    padding: 0.9rem 1.35rem;
+    background: linear-gradient(120deg, #916722, #edc977 48%, #997327);
+    color: #151009;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 5px 0 #694e20, 0 13px 28px rgb(0 0 0 / 0.33);
+    transform: perspective(550px) rotateX(5deg);
+    transition: transform 220ms ease, box-shadow 220ms ease, filter 220ms ease;
+  }
+  .ilwir-product-buy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(112deg, transparent 25%, rgb(255 255 255 / 0.42) 48%, transparent 72%);
+    transform: translateX(-145%);
+    transition: transform 600ms ease;
+  }
+  .ilwir-product-buy:hover {
+    transform: perspective(550px) rotateX(0deg) translateY(-2px);
+    box-shadow: 0 7px 0 #694e20, 0 16px 34px rgb(0 0 0 / 0.36);
+    filter: brightness(1.12);
+  }
+  .ilwir-product-buy:hover::after { transform: translateX(145%); }
+  .ilwir-product-buy:active { transform: translateY(3px); box-shadow: 0 2px 0 #694e20; }
+  .ilwir-product-buy:focus-visible { outline: 3px solid var(--emerald-glow); outline-offset: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .ilwir-product-buy { transform: none; transition: none; }
+    .ilwir-product-buy::after { display: none; }
+    .ilwir-product-buy:hover, .ilwir-product-buy:active { transform: none; }
+  }
+}

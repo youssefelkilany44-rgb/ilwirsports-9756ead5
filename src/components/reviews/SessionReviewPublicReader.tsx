@@ -138,7 +138,7 @@ export function SessionReviewPublicReader({
               />
             )}
             <div
-              className="prose prose-invert max-w-none break-words text-sm leading-8 text-pearl/85 prose-headings:font-display prose-headings:text-pearl prose-a:text-emerald-glow prose-p:leading-8 sm:text-base"
+              className="ilwir-reading-content max-w-none text-sm sm:text-base"
               // renderMd escapes markup and strips internal session-facts markers.
               dangerouslySetInnerHTML={{ __html: renderMd(publicArticle.body_md) }}
             />

@@ -12,6 +12,7 @@ import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.
 import { assertAdmin } from "@/lib/require-admin.server";
 import { FOUNDER_LEGACY_NAMES, FOUNDER_NAME } from "@/lib/seo-jsonld";
 import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
+import { getPublicArticleProductLink } from "@/lib/article-product-cta";
 import {
   articleKind,
   usesGeographyChecks,
@@ -1051,7 +1052,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     const { data: row } = await supabaseAdmin
       .from("articles")
       .select(
-        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured, metadata",
+        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured, metadata, product_id",
       )
       .eq("slug", data.slug)
       .in("status", ["published", "scheduled"])
@@ -1060,7 +1061,18 @@ export const getPublicArticle = createServerFn({ method: "GET" })
 
     if (!row) return null;
 
-    const { metadata: articleMetadata, ...publicRow } = row as typeof row & { metadata?: unknown };
+    const { metadata: articleMetadata, product_id: productId, ...publicRow } = row as typeof row & { metadata?: unknown };
+    // A purchase CTA requires a real, currently visible and saleable catalog
+    // record. No editor-controlled URL and no private/draft product can leak.
+    let product_link: ReturnType<typeof getPublicArticleProductLink> = null;
+    if (typeof productId === "string" && productId) {
+      try {
+        const { data: product, error } = await supabaseAdmin.from("products")
+          .select("slug,title,status,is_active,catalog_visible,archived_at,thumb_url,product_images(url,position)")
+          .eq("id", productId).maybeSingle();
+        if (!error) product_link = getPublicArticleProductLink(product);
+      } catch { /* Nonessential product CTA must not take the article offline. */ }
+    }
     const articleMeta =
       articleMetadata && typeof articleMetadata === "object" && !Array.isArray(articleMetadata)
         ? (articleMetadata as Record<string, unknown>)
@@ -1090,6 +1102,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       ...publicRow,
       author_byline,
       author_title,
+      product_link,
       is_unenriched_product_article,
       is_session_article_noindex,
       ...sessionLink,
