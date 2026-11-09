@@ -1,6 +1,6 @@
 # Spec 036 — owner 35-annotation acceptance matrix (9 November 2026)
 
-**Scope:** 19 original storefront/admin observations (O01–O19), 14 later admin/analytics observations (N01–N14), and 2 subsequent session observations (S01–S02). This is **35 distinct owner annotations**, not 35 independent code tasks. The task ledger contains finer-grained regression and release items.
+**Scope:** 19 original storefront/admin observations (O01–O19), 16 later admin/analytics observations (N01–N16), and 2 subsequent session observations (S01–S02). This is **37 distinct owner annotations**, not 37 independent code tasks. Original 35 rows and statuses remain preserved; N15/N16 are the only additions. The task ledger contains finer-grained regression and release items.
 
 **Evidence protocol:** SOURCE = owner boundary inspected, UNIT = deterministic test, DB = production role-scoped read-only SQL, HTTP = external public REST, LIVE = authenticated/guest production browser, PROVIDER = payment/seller/email/FCM provider acknowledgement. An observation is fully PASS only if its entire acceptance criteria have all required evidence; a verified subtask is not an entire annotation. Read-only QA made no order, payment, article-publication, signup, message or GPS writes. Existing 36-item Spec 036 reviewer-quality checklist still has 24 unchecked items; do not claim complete SpecKit convergence.
 
@@ -41,6 +41,8 @@
 | N14 | PCC mobile clarity | Existing responsive toolbar/layout source improvements | Full 320–desktop keyboard/screen-reader and dense-guide cleanup | PARTIAL |
 | S01 | My Sessions load error | Source column allowlist repaired; LIVE two roles x active/hosting/history x 320/375/536 =18/18 HTTP200/correct tab, no hosted error, overflow, JS/5xx. Earlier 473 role & Reuse flow passed | Original affected user account failure/retry, private session isolation and role-safe follow-up still untested | PARTIAL |
 | S02 | Reuse hosted session with same QR | LIVE host 9 history cards, title/setup reused, QR keep/change/restore, new date mandatory; non-host deny verified | Authorized disposable new-session create, fresh lineup/payments and resulting booking state | PARTIAL |
+| N15 | AI article hero finishes or reports failure | SOURCE request-await, atomic stale lease claim and timestamp fencing; UNIT provider/configuration/storage/cancel/retry cases | Durable queue, deployed provider success, automatic quality-gated draft generation, actual image/mobile proof remain unverified | PARTIAL |
+| N16 | Safe article Auto-fix | SOURCE nullable metadata and FAQ normalization, authored draft protection, proposed diff, explicit Save; UNIT nullable preservation | Disposable save/reload/readiness parity and production editor QA remain unverified | PARTIAL |
 
 ## New R10 release incident: articles editor nested-route shadow
 

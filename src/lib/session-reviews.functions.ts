@@ -42,6 +42,7 @@ export type ReviewEligibilityInput = {
   attendedAt: string | null;
   /** Viewer already has a review row for this session. */
   alreadyReviewed: boolean;
+  sessionStatus?: string | null;
   /** Injected so the window is testable without freezing the clock. */
   now?: number;
 };
@@ -49,9 +50,8 @@ export type ReviewEligibilityInput = {
 /**
  * Which review path the viewer may use.
  * - verified: checked in with the QR code (attended + stamp). Uses submit_session_review.
- * - member: joined the session but did not scan in. Uses submit_member_session_review. The review
- *   records a claim that the player was played, and earns attendance XP once it passes the check
- *   and the session is confirmed (the database decides both).
+ * - member: an eligible account without QR proof. Uses submit_member_session_review.
+ *   Feedback remains moderated and earns distinct review XP, never attendance proof or XP.
  */
 export type ReviewKind = "verified" | "member";
 
@@ -65,6 +65,7 @@ export type ReviewEligibility = {
     | null
     | "host_cannot_review_own_session"
     | "session_not_ended"
+    | "session_cancelled"
     | "review_window_closed"
     | "qr_verified_attendance_required"
     | "already_reviewed";
@@ -85,6 +86,7 @@ export function reviewEligibility(input: ReviewEligibilityInput): ReviewEligibil
   if (input.isHost) {
     return refuse("host_cannot_review_own_session", input.alreadyReviewed);
   }
+  if (input.sessionStatus === "cancelled") return refuse("session_cancelled");
   // Order matters: "already reviewed" is the friendliest true answer, so it is
   // reported before the timing rules that would otherwise hide it.
   if (input.alreadyReviewed) {
@@ -105,11 +107,9 @@ export function reviewEligibility(input: ReviewEligibilityInput): ReviewEligibil
   if (input.participantStatus === "attended" && input.attendedAt) {
     return { canReview: true, alreadyReviewed: false, kind: "verified", reason: null };
   }
-  // Joined, not scanned: a member review. Waitlisted, left, kicked and non-participants are refused.
-  if (input.participantStatus === "joined") {
-    return { canReview: true, alreadyReviewed: false, kind: "member", reason: null };
-  }
-  return refuse("qr_verified_attendance_required");
+  // Feedback is not attendance. Every otherwise eligible signed-in viewer uses
+  // the moderated member path unless the server-stamped QR attendance exists.
+  return { canReview: true, alreadyReviewed: false, kind: "member", reason: null };
 }
 
 /** The RPC a viewer of this kind must use. The database re-checks the same rule. */
@@ -122,6 +122,8 @@ export function reviewRpcFor(
 /** Friendly copy for a refusal. The RPC codes are not user-facing. */
 export function reviewRefusalMessage(code: string): string {
   switch (code) {
+    case "session_cancelled":
+      return "Reviews are unavailable for a cancelled session.";
     case "host_cannot_review_own_session":
       return "You hosted this session, so you cannot review it.";
     case "session_not_ended":
@@ -160,7 +162,7 @@ async function loadViewerReviewState(
 
   const { data: session, error: sessionError } = await supabaseAdmin
     .from("sessions")
-    .select("id, host_id, end_at")
+    .select("id, host_id, end_at, status")
     .eq("id", sessionId)
     .maybeSingle();
   if (sessionError) throw new Error(sessionError.message);
@@ -193,6 +195,7 @@ async function loadViewerReviewState(
     participantStatus: (mine as any)?.status ?? null,
     attendedAt: (mine as any)?.attended_at ?? null,
     alreadyReviewed: Boolean(review),
+    sessionStatus: session.status,
   });
 
   return { ...eligibility, isHost: (session as any).host_id === userId, viewerMembership };

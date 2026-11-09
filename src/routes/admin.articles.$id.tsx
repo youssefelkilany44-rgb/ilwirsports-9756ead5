@@ -14,7 +14,11 @@ import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 import { reportClientError } from "@/lib/error-reporter";
-import { fillEmptyArticleMetadata, hasAuthoredArticleBody, mergeGeneratedIntoBlankArticle } from "@/lib/article-autofix-safe";
+import {
+  fillEmptyArticleMetadata,
+  hasAuthoredArticleBody,
+  mergeGeneratedIntoBlankArticle,
+} from "@/lib/article-autofix-safe";
 
 export const Route = createFileRoute("/admin/articles/$id")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-article-edit", location.pathname),
@@ -90,9 +94,12 @@ function ArticleEditor() {
   const [autoFixBusy, setAutoFixBusy] = useState(false);
   const [autoFixStep, setAutoFixStep] = useState<string>("");
   const [aiAngle, setAiAngle] = useState("");
+  const [metadataDiff, setMetadataDiff] = useState<
+    { field: string; before: string; after: string }[]
+  >([]);
 
   async function autoFixIssues() {
-    const hasBody = hasAuthoredArticleBody(form);
+    const hasBody = !isNew || hasAuthoredArticleBody(form);
     // A missing internal link or SEO field must NEVER replace authored prose.
     // The separate "Generate with AI (Manual)" action already exists for rewrites.
     if (!hasBody && (!form.sport_slug || !form.country_code || !form.city)) {
@@ -117,13 +124,22 @@ function ArticleEditor() {
 
       // Preview the exact next snapshot; React's setForm does not update the
       // 'form' captured by this click handler, even after awaiting an AI call.
+      setMetadataDiff(
+        (["slug", "seo_title", "meta_description"] as const)
+          .filter((field) => (form[field] ?? "") !== (next[field] ?? ""))
+          .map((field) => ({ field, before: form[field] ?? "", after: next[field] ?? "" })),
+      );
       setForm(next);
       setAutoFixStep("Checking the proposed SEO fields…");
       await checkLinksFor(next);
       if (hasBody) {
-        toast.info("Original article preserved. Review the empty metadata suggestions and SEO gaps, then save manually.");
+        toast.info(
+          "Original article preserved. Review the empty metadata suggestions and SEO gaps, then save manually.",
+        );
       } else {
-        toast.success("Draft suggestions ready in the editor. Verify facts and save manually; nothing was published.");
+        toast.success(
+          "Draft suggestions ready in the editor. Verify facts and save manually; nothing was published.",
+        );
       }
     } catch (e: any) {
       toast.error(e.message ?? "Auto-fix failed");
@@ -208,7 +224,11 @@ function ArticleEditor() {
       if (res.status === 409) {
         setHeroStatus("Already running — polling…");
       } else if (!res.ok) {
-        throw new Error(await res.text());
+        const failure = await res.json().catch(() => null);
+        throw new Error(
+          failure?.message ||
+            "Hero generation failed. Check the job status and retry after resolving the error.",
+        );
       } else {
         setHeroStatus("Generating image…");
       }
@@ -241,9 +261,13 @@ function ArticleEditor() {
   }
 
   async function aiGenerate() {
-    if (hasAuthoredArticleBody(form) && !window.confirm(
-      "This will replace the current article body in the editor with a new AI suggestion. Your saved article will not change until you save it. Continue?"
-    )) return;
+    if (
+      hasAuthoredArticleBody(form) &&
+      !window.confirm(
+        "This will replace the current article body in the editor with a new AI suggestion. Your saved article will not change until you save it. Continue?",
+      )
+    )
+      return;
     if (!form.sport_slug || !form.country_code || !form.city) {
       toast.error("Pick sport, country, and city first");
       return;
@@ -273,7 +297,41 @@ function ArticleEditor() {
   });
   const [form, setForm] = useState(EMPTY);
   useEffect(() => {
-    if (data) setForm({ ...EMPTY, ...(data as any) });
+    if (data) {
+      const row = {
+        ...data,
+        faq: Array.isArray(data.faq)
+          ? data.faq.filter((item): item is FaqItem =>
+              Boolean(
+                item &&
+                typeof item === "object" &&
+                "q" in item &&
+                "a" in item &&
+                typeof item.q === "string" &&
+                typeof item.a === "string",
+              ),
+            )
+          : [],
+      };
+      setForm({
+        ...EMPTY,
+        ...row,
+        slug: row.slug ?? "",
+        hero_url: row.hero_url ?? "",
+        author_name: row.author_name ?? "",
+        sport_slug: row.sport_slug ?? "",
+        country_code: row.country_code ?? "",
+        city: row.city ?? "",
+        status:
+          row.status === "scheduled" || row.status === "published" || row.status === "archived"
+            ? row.status
+            : "draft",
+        excerpt: row.excerpt ?? "",
+        seo_title: row.seo_title ?? "",
+        meta_description: row.meta_description ?? "",
+        faq: row.faq ?? [],
+      });
+    }
   }, [data]);
 
   useEffect(() => {
@@ -365,7 +423,7 @@ function ArticleEditor() {
         duration: 8000,
       });
       try {
-        const r = await linksFn({ data: readinessPayload() });
+        const r = await linksFn({ data: readinessPayload(next) });
         setLinkReport(r);
       } catch {
         void reportClientError({
@@ -449,9 +507,12 @@ function ArticleEditor() {
       <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-muted-foreground">AI Draft Generator (Manual On-Demand)</div>
+            <div className="text-sm font-semibold text-muted-foreground">
+              AI Draft Generator (Manual On-Demand)
+            </div>
             <div className="text-xs text-muted-foreground">
-              Pick sport + country + city below, then click generate on demand. No automated background cron runs.
+              Pick sport + country + city below, then click generate on demand. No automated
+              background cron runs.
             </div>
           </div>
           <button
@@ -655,10 +716,34 @@ function ArticleEditor() {
             onChange={set("meta_description")}
           />
         </Field>
-        <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
+        <FaqEditor faq={form.faq ?? []} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
+      {metadataDiff.length > 0 && (
+        <section
+          aria-label="Proposed metadata changes"
+          className="mt-5 space-y-3 border-t border-border pt-4"
+        >
+          <h2 className="text-sm font-semibold text-foreground">Unsaved metadata suggestions</h2>
+          {metadataDiff.map((change) => (
+            <div key={change.field} className="break-words text-sm">
+              <p className="font-semibold text-foreground">
+                {change.field === "slug"
+                  ? "Page address"
+                  : change.field === "seo_title"
+                    ? "Search title"
+                    : "Search description"}
+              </p>
+              <p className="text-muted-foreground">Before: {change.before || "Empty"}</p>
+              <p className="text-foreground">Suggested: {change.after || "Empty"}</p>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <button onClick={saveDraft} className="min-h-11 rounded-md border border-border px-4 py-2 text-sm">
+        <button
+          onClick={saveDraft}
+          className="min-h-11 rounded-md border border-border px-4 py-2 text-sm"
+        >
           Save draft
         </button>
         <button
@@ -678,12 +763,18 @@ function ArticleEditor() {
         <button
           onClick={autoFixIssues}
           disabled={autoFixBusy || aiBusy || heroBusy}
-          title={hasAuthoredArticleBody(form)
-            ? "Preserves your article and fills only empty SEO metadata. Review before saving."
-            : "Prepares unsaved AI draft suggestions for an empty article. Review before saving."}
+          title={
+            hasAuthoredArticleBody(form)
+              ? "Preserves your article and fills only empty SEO metadata. Review before saving."
+              : "Prepares unsaved AI draft suggestions for an empty article. Review before saving."
+          }
           className="min-h-11 rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50"
         >
-          {autoFixBusy ? autoFixStep || "Preparing…" : hasAuthoredArticleBody(form) ? "Fill empty SEO fields" : "Generate draft suggestions"}
+          {autoFixBusy
+            ? autoFixStep || "Preparing…"
+            : hasAuthoredArticleBody(form)
+              ? "Fill empty SEO fields"
+              : "Generate draft suggestions"}
         </button>
         <button
           onClick={schedule}
@@ -698,7 +789,10 @@ function ArticleEditor() {
           Publish now
         </button>
         {form.status === "published" && (
-          <button onClick={unpublish} className="min-h-11 rounded-md border border-border px-4 py-2 text-sm">
+          <button
+            onClick={unpublish}
+            className="min-h-11 rounded-md border border-border px-4 py-2 text-sm"
+          >
             Unpublish
           </button>
         )}

@@ -56,11 +56,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Your review is saved, but some photos could not be uploaded. You can add them again later from Profile → Gallery.",
     honestFeedbackPrompt:
       "Tell players what the session was like. Honest feedback earns {xpAmount} XP, whatever your rating.",
-    memberFeedbackPrompt:
-      "Tell players what the session was like. If your review passes the check, it counts you as played and earns attendance XP.",
+    memberFeedbackPrompt: "Share honest feedback for 10 review XP. This unverified review does not prove attendance.",
     reviewSavedWithXp: "Review saved. You earned {xpAmount} XP for honest feedback.",
-    memberReviewSaved:
-      "Review saved. It counts you as played and earns attendance XP once it passes the check.",
+    memberReviewSaved: "Review saved for moderation. You earned 10 review XP, not attendance XP.",
   },
   ms: {
     verifiedBadge: "Kehadiran disahkan",
@@ -78,11 +76,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Ulasan anda telah disimpan, tetapi sebahagian foto tidak dapat dimuat naik. Anda boleh menambahkannya semula kemudian di Profil → Galeri.",
     honestFeedbackPrompt:
       "Ceritakan pengalaman sesi kepada pemain lain. Maklum balas jujur memberi {xpAmount} XP, tanpa mengira penilaian anda.",
-    memberFeedbackPrompt:
-      "Ceritakan pengalaman sesi kepada pemain lain. Jika ulasan anda lulus semakan, ia menandakan anda telah bermain dan memberi XP kehadiran.",
+    memberFeedbackPrompt: "Kongsi maklum balas jujur untuk 10 XP ulasan. Ulasan tanpa pengesahan ini bukan bukti kehadiran.",
     reviewSavedWithXp: "Ulasan disimpan. Anda mendapat {xpAmount} XP atas maklum balas yang jujur.",
-    memberReviewSaved:
-      "Ulasan disimpan. Ulasan ini menandakan anda telah bermain dan memberi XP kehadiran selepas lulus semakan.",
+    memberReviewSaved: "Ulasan disimpan untuk semakan. Anda mendapat 10 XP ulasan, bukan XP kehadiran.",
   },
   ar: {
     verifiedBadge: "حضور موثق",
@@ -100,11 +96,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "تم حفظ تقييمك، لكن تعذّر رفع بعض الصور. يمكنك إضافتها لاحقاً من الملف الشخصي ← المعرض.",
     honestFeedbackPrompt:
       "أخبر اللاعبين عن الجلسة. تمنح الملاحظات الصادقة {xpAmount} XP مهما كان تقييمك.",
-    memberFeedbackPrompt:
-      "أخبر اللاعبين عن الجلسة. إذا اجتاز تقييمك المراجعة، فسيُسجّل أنك لعبت ويمنحك نقاط حضور.",
+    memberFeedbackPrompt: "شارك رأيك الصادق لتحصل على 10 XP للتقييم. هذا التقييم غير الموثق ليس دليلاً على الحضور.",
     reviewSavedWithXp: "تم حفظ التقييم. حصلت على {xpAmount} XP مقابل ملاحظاتك الصادقة.",
-    memberReviewSaved:
-      "تم حفظ التقييم. سيُحتسب أنك لعبت وستحصل على نقاط الحضور بعد اجتياز التقييم للمراجعة.",
+    memberReviewSaved: "تم حفظ التقييم للمراجعة. حصلت على 10 XP للتقييم، وليس للحضور.",
   },
   zh: {
     verifiedBadge: "已验证出勤",
@@ -120,9 +114,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
     memoriesSaved: "已保存到您的回忆——可随时在“个人资料 → 相册”中查看。",
     photoUploadWarning: "您的评价已保存，但部分照片未能上传。稍后可在“个人资料 → 相册”中重新添加。",
     honestFeedbackPrompt: "分享本次活动的体验。无论评分如何，真实反馈都可获得 {xpAmount} XP。",
-    memberFeedbackPrompt: "分享本次活动的体验。评价通过审核后，会将你标记为已参加并获得出勤 XP。",
+    memberFeedbackPrompt: "真实反馈可获得 10 评价 XP。未经验证的评价不能证明出勤。",
     reviewSavedWithXp: "评价已保存。你因提供真实反馈获得了 {xpAmount} XP。",
-    memberReviewSaved: "评价已保存。审核通过后，它会将你标记为已参加并获得出勤 XP。",
+    memberReviewSaved: "评价已保存，等待审核。你获得了 10 评价 XP，而不是出勤 XP。",
   },
   ta: {
     verifiedBadge: "உறுதிப்படுத்தப்பட்ட வருகை",
@@ -141,12 +135,10 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "உங்கள் மதிப்புரை சேமிக்கப்பட்டது, ஆனால் சில படங்களைப் பதிவேற்ற முடியவில்லை. பின்னர் சுயவிவரம் → கேலரியில் மீண்டும் சேர்க்கலாம்.",
     honestFeedbackPrompt:
       "அமர்வு எப்படி இருந்தது என்பதைப் பகிருங்கள். உங்கள் மதிப்பீடு எதுவாக இருந்தாலும் நேர்மையான கருத்துக்கு {xpAmount} XP கிடைக்கும்.",
-    memberFeedbackPrompt:
-      "அமர்வு எப்படி இருந்தது என்பதைப் பகிருங்கள். உங்கள் மதிப்புரை சரிபார்க்கப்பட்ட பிறகு, நீங்கள் விளையாடியதாகக் குறிக்கப்பட்டு வருகை XP கிடைக்கும்.",
+    memberFeedbackPrompt: "நேர்மையான கருத்துக்கு 10 மதிப்புரை XP கிடைக்கும். உறுதிப்படுத்தப்படாத மதிப்புரை வருகைக்கான சான்று அல்ல.",
     reviewSavedWithXp:
       "மதிப்புரை சேமிக்கப்பட்டது. நேர்மையான கருத்துக்காக {xpAmount} XP பெற்றீர்கள்.",
-    memberReviewSaved:
-      "மதிப்புரை சேமிக்கப்பட்டது. சரிபார்ப்பு முடிந்ததும் நீங்கள் விளையாடியதாகக் குறிக்கப்பட்டு வருகை XP கிடைக்கும்.",
+    memberReviewSaved: "மதிப்புரை ஆய்வுக்காக சேமிக்கப்பட்டது. 10 மதிப்புரை XP கிடைத்தது; வருகை XP அல்ல.",
   },
   id: {
     verifiedBadge: "Kehadiran terverifikasi",
@@ -164,11 +156,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Ulasan Anda tersimpan, tetapi beberapa foto gagal diunggah. Anda dapat menambahkannya lagi nanti di Profil → Galeri.",
     honestFeedbackPrompt:
       "Ceritakan pengalaman sesi ini kepada pemain lain. Ulasan jujur mendapat {xpAmount} XP, apa pun rating Anda.",
-    memberFeedbackPrompt:
-      "Ceritakan pengalaman sesi ini kepada pemain lain. Jika ulasan Anda lolos pemeriksaan, Anda tercatat bermain dan mendapat XP kehadiran.",
+    memberFeedbackPrompt: "Bagikan ulasan jujur untuk 10 XP ulasan. Ulasan belum terverifikasi bukan bukti kehadiran.",
     reviewSavedWithXp: "Ulasan tersimpan. Anda mendapat {xpAmount} XP atas ulasan yang jujur.",
-    memberReviewSaved:
-      "Ulasan tersimpan. Setelah lolos pemeriksaan, ulasan ini mencatat Anda bermain dan memberi XP kehadiran.",
+    memberReviewSaved: "Ulasan disimpan untuk moderasi. Anda mendapat 10 XP ulasan, bukan XP kehadiran.",
   },
   tr: {
     verifiedBadge: "Doğrulanmış katılım",
@@ -187,12 +177,10 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Yorumunuz kaydedildi, ancak bazı fotoğraflar yüklenemedi. Daha sonra Profil → Galeri üzerinden tekrar ekleyebilirsiniz.",
     honestFeedbackPrompt:
       "Seansın nasıl geçtiğini oyunculara anlat. Dürüst geri bildirim, puanın ne olursa olsun {xpAmount} XP kazandırır.",
-    memberFeedbackPrompt:
-      "Seansın nasıl geçtiğini oyunculara anlat. Değerlendirmen kontrolden geçerse oynadığın kaydedilir ve katılım XP'si kazanırsın.",
+    memberFeedbackPrompt: "Dürüst geri bildirim için 10 yorum XP kazanın. Doğrulanmamış yorum katılım kanıtı değildir.",
     reviewSavedWithXp:
       "Değerlendirmen kaydedildi. Dürüst geri bildirimin için {xpAmount} XP kazandın.",
-    memberReviewSaved:
-      "Değerlendirmen kaydedildi. Kontrolden geçince oynadığın olarak işaretlenir ve katılım XP'si kazanırsın.",
+    memberReviewSaved: "Yorum inceleme için kaydedildi. Katılım XP değil, 10 yorum XP kazandınız.",
   },
   ur: {
     verifiedBadge: "تصدیق شدہ حاضری",
@@ -210,11 +198,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "آپ کا جائزہ محفوظ ہو گیا، لیکن کچھ تصاویر اپ لوڈ نہیں ہو سکیں۔ آپ انہیں بعد میں پروفائل → گیلری سے دوبارہ شامل کر سکتے ہیں۔",
     honestFeedbackPrompt:
       "کھلاڑیوں کو بتائیں کہ سیشن کیسا رہا۔ دیانت دار رائے پر آپ کی درجہ بندی سے قطع نظر {xpAmount} XP ملتا ہے۔",
-    memberFeedbackPrompt:
-      "کھلاڑیوں کو سیشن کے بارے میں بتائیں۔ جانچ میں منظور ہونے پر آپ کو کھیلا ہوا شمار کیا جائے گا اور حاضری کا XP ملے گا۔",
+    memberFeedbackPrompt: "دیانت دار رائے پر 10 جائزہ XP حاصل کریں۔ غیر تصدیق شدہ جائزہ حاضری کا ثبوت نہیں۔",
     reviewSavedWithXp: "جائزہ محفوظ ہو گیا۔ دیانت دار رائے دینے پر آپ نے {xpAmount} XP حاصل کیا۔",
-    memberReviewSaved:
-      "جائزہ محفوظ ہو گیا۔ جانچ میں منظور ہونے کے بعد اسے کھیلا ہوا شمار کیا جائے گا اور حاضری کا XP ملے گا۔",
+    memberReviewSaved: "جائزہ جانچ کے لیے محفوظ ہے۔ آپ کو 10 جائزہ XP ملے، حاضری کے XP نہیں۔",
   },
   fr: {
     verifiedBadge: "Présence vérifiée",
@@ -232,11 +218,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Votre avis est enregistré, mais certaines photos n'ont pas pu être importées. Vous pourrez les ajouter plus tard depuis Profil → Galerie.",
     honestFeedbackPrompt:
       "Décrivez la session aux joueurs. Un avis honnête rapporte {xpAmount} XP, quelle que soit votre note.",
-    memberFeedbackPrompt:
-      "Décrivez la session aux joueurs. Si votre avis est validé, vous serez compté comme joueur et recevrez l'XP de présence.",
+    memberFeedbackPrompt: "Partagez un avis honnête pour 10 XP d’avis. Cet avis non vérifié ne prouve pas votre présence.",
     reviewSavedWithXp: "Avis enregistré. Vous avez gagné {xpAmount} XP pour votre retour honnête.",
-    memberReviewSaved:
-      "Avis enregistré. Il vous comptera comme joueur et vous rapportera l'XP de présence une fois validé.",
+    memberReviewSaved: "Avis enregistré pour modération. Vous avez gagné 10 XP d’avis, pas de présence.",
   },
 };
 

@@ -1,5 +1,12 @@
 # Commerce + Competition Release Convergence
 
+## Spec036 P0/P1 safety slice (2026-11-09)
+- [ ] Review eligibility, distinct exactly-once review XP, and no review-derived attendance; reviewed forward-only SQL plus regressions.
+- [ ] Hero job request lifetime, stale ownership fencing, provider/storage errors and retry coverage.
+- [ ] Nullable, non-destructive article metadata suggestions and explicit diff/save.
+- [ ] Public story/recap entry links and mobile/privacy verification.
+- [ ] Extend acceptance with N15/N16 only; record source/test/database/deployment evidence and blockers.
+
 - [x] Release train — blocked unverified HitPay intents from manual membership approval.
 - [x] Release train — mounted Flex proposal Accept/Decline and enforced accepted-state attendance server-side.
 - [x] Release train — reset Team sheet consent after score edits and revalidated roster minimums before fixtures.

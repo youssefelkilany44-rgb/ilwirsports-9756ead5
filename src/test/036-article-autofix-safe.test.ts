@@ -27,6 +27,18 @@ const ai: EditorialFields = {
 };
 
 describe("Spec036 FR036-41: safe article auto-fix", () => {
+  it("handles nullable persisted metadata without replacing authored content or FAQ", () => {
+    const original = { ...author, slug: null, excerpt: null, seo_title: null, meta_description: null, faq: null, id: "existing", status: "draft" };
+    const next = fillEmptyArticleMetadata(original);
+    expect(next.body_md).toBe(author.body_md);
+    expect(next.title).toBe(author.title);
+    expect(next.faq).toBeNull();
+    expect(next.slug).toBe("a-real-match-diary");
+    expect(next.meta_description).toBe("");
+    expect(next.id).toBe("existing");
+    expect(next.status).toBe("draft");
+    expect(mergeGeneratedIntoBlankArticle({ ...original, body_md: "" }, { ...ai, faq: null }).faq).toEqual([]);
+  });
   it("recognizes any nonblank authored body, even when short and missing links", () => {
     expect(hasAuthoredArticleBody(author)).toBe(true);
     expect(hasAuthoredArticleBody({ body_md: "  \n  " })).toBe(false);

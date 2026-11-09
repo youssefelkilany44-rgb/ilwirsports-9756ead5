@@ -25,6 +25,11 @@ export const Route = createFileRoute("/session_/$slug/review")({
   head: ({ loaderData }) => ({
     meta: [
       { title: `Review · ${loaderData?.title ?? "Session"} — ILWIR SPORTS` },
+      { name: "description", content: "Share feedback on this ILWIR SPORTS session. Verified attendance and review rewards remain separate." },
+      { property: "og:title", content: `Review · ${loaderData?.title ?? "Session"} — ILWIR SPORTS` },
+      { property: "og:description", content: "Honest session feedback, public stories and verified recaps." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
