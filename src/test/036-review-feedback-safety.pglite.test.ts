@@ -6,11 +6,19 @@ const root = join(__dirname, "..", "..");
 const MIGRATION = "supabase/migrations/20261022097000_session_reviews.sql";
 const migrationPath = join(root, MIGRATION);
 const sql = existsSync(migrationPath) ? readFileSync(migrationPath, "utf8") : "";
-const roleSql = readFileSync(join(root, "supabase/migrations/20261022092000_rpc_exposure_d10.sql"), "utf8");
-const xpSql = readFileSync(join(root, "supabase/migrations/20260512084657_2b18b425-64d1-4dba-bef0-23168a40d0a9.sql"), "utf8");
+const roleSql = readFileSync(
+  join(root, "supabase/migrations/20261022092000_rpc_exposure_d10.sql"),
+  "utf8",
+);
+const xpSql = readFileSync(
+  join(root, "supabase/migrations/20260512084657_2b18b425-64d1-4dba-bef0-23168a40d0a9.sql"),
+  "utf8",
+);
 
 function extractFunction(source: string, name: string): string {
-  const m = source.match(new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\b[\\s\\S]*?\\$\\$;`));
+  const m = source.match(
+    new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\b[\\s\\S]*?\\$\\$;`),
+  );
   if (!m) throw new Error(`function ${name} not found`);
   return m[0];
 }
@@ -27,14 +35,22 @@ async function asActor(userId: string | null, role = "authenticated") {
   await db.exec(`SET ROLE ${role};`);
 }
 
-async function addSession(id = SESSION, hostId = HOST, endAt = new Date(Date.now() - 2 * 86400000).toISOString()) {
+async function addSession(
+  id = SESSION,
+  hostId = HOST,
+  endAt = new Date(Date.now() - 2 * 86400000).toISOString(),
+) {
   await db.query(
     `INSERT INTO public.sessions (id, host_id, end_at) VALUES ($1::uuid, $2::uuid, $3::timestamptz)`,
     [id, hostId, endAt],
   );
 }
 
-async function addAttendance(sessionId = SESSION, userId = REVIEWER, attendedAt: string | null = new Date().toISOString()) {
+async function addAttendance(
+  sessionId = SESSION,
+  userId = REVIEWER,
+  attendedAt: string | null = new Date().toISOString(),
+) {
   await db.query(
     `INSERT INTO public.session_participants (session_id, user_id, status, attended_at)
      VALUES ($1::uuid, $2::uuid, 'attended', $3::timestamptz)`,
@@ -90,64 +106,148 @@ beforeAll(async () => {
   await db.exec(extractFunction(xpSql, "award_xp"));
   await db.exec(sql);
   await db.exec(`INSERT INTO auth.users(id) VALUES ('${HOST}'), ('${REVIEWER}');`);
-  await db.exec(`ALTER TABLE public.sessions ADD COLUMN status text DEFAULT 'live'; ALTER TABLE public.sessions ADD COLUMN visibility text DEFAULT 'public'; CREATE FUNCTION public.can_view_session(uuid,uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;`);
-  await db.exec(readFileSync(join(root, 'supabase/migrations/20261109110000_spec036_review_feedback_safety.sql'), 'utf8').split('CREATE OR REPLACE FUNCTION public.claim_guest_session_review')[0]);
+  await db.exec(
+    `ALTER TABLE public.sessions ADD COLUMN status text DEFAULT 'live'; ALTER TABLE public.sessions ADD COLUMN visibility text DEFAULT 'public'; CREATE FUNCTION public.can_view_session(uuid,uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;`,
+  );
+  await db.exec(
+    readFileSync(
+      join(root, "supabase/migrations/20261109110000_spec036_review_feedback_safety.sql"),
+      "utf8",
+    ).split("CREATE OR REPLACE FUNCTION public.claim_guest_session_review")[0],
+  );
 });
-
 
 beforeEach(async () => {
- await db.exec("RESET ROLE; DELETE FROM public.xp_events; DELETE FROM public.session_reviews; DELETE FROM public.session_participants; DELETE FROM public.sessions;");
- await addSession(); await asActor(REVIEWER);
+  await db.exec(
+    "RESET ROLE; DELETE FROM public.xp_events; DELETE FROM public.session_reviews; DELETE FROM public.session_participants; DELETE FROM public.sessions;",
+  );
+  await addSession();
+  await asActor(REVIEWER);
 });
-afterAll(async () => { await db.close(); });
-const member = () => db.query(`SELECT public.submit_member_session_review('${SESSION}', 4, ARRAY['fair'], 'Good session.', true)`);
+afterAll(async () => {
+  await db.close();
+});
+const member = () =>
+  db.query(
+    `SELECT public.submit_member_session_review('${SESSION}', 4, ARRAY['fair'], 'Good session.', true)`,
+  );
 describe("Spec036 distinct review XP and safe eligibility", () => {
- it("nonparticipant submits pending unverified feedback for exactly 10 XP, no attendance", async () => {
-  await member(); await db.exec('RESET ROLE');
-  const r = await db.query<Record<string, unknown>>('SELECT reviewer_kind,verified_attendance,status FROM public.session_reviews');
-  expect(r.rows[0]).toMatchObject({reviewer_kind:'member',verified_attendance:false,status:'pending'});
-  const xp = await db.query<Record<string, unknown>>('SELECT amount,reason FROM public.xp_events');
-  expect(xp.rows).toEqual([{amount:10,reason:'review_submitted'}]);
-  expect((await db.query<Record<string, unknown>>('SELECT count(*)::int n FROM public.session_participants')).rows[0].n).toBe(0);
- });
- it("joined without QR earns review XP only", async () => {
-  await db.exec('RESET ROLE'); await db.exec(`INSERT INTO public.session_participants VALUES ('${SESSION}','${REVIEWER}','joined',NULL)`); await asActor(REVIEWER);
-  await member(); await db.exec('RESET ROLE');
-  expect((await db.query<Record<string, unknown>>('SELECT sum(amount)::int n FROM public.xp_events')).rows[0].n).toBe(10);
-  expect((await db.query<Record<string, unknown>>('SELECT status,attended_at FROM public.session_participants')).rows[0]).toEqual({status:'joined',attended_at:null});
- });
- it("QR attendance remains verified with a separate 10 XP review event", async () => {
-  await db.exec('RESET ROLE'); await addAttendance(); await asActor(REVIEWER); await submit(); await db.exec('RESET ROLE');
-  expect((await db.query<Record<string, unknown>>('SELECT verified_attendance FROM public.session_reviews')).rows[0].verified_attendance).toBe(true);
-  expect((await db.query<Record<string, unknown>>('SELECT amount,reason FROM public.xp_events')).rows).toEqual([{amount:10,reason:'review_submitted'}]);
- });
- it("disallows duplicate submissions and keeps exactly one reward", async () => {
-  await member(); await expect(member()).rejects.toThrow('already_reviewed'); await db.exec('RESET ROLE');
-  expect((await db.query<Record<string, unknown>>('SELECT count(*)::int n FROM public.xp_events')).rows[0].n).toBe(1);
- });
- it("rejects self review", async () => { await asActor(HOST); await expect(member()).rejects.toThrow('host_cannot'); });
- it.each(['cancelled','future','expired','private'])('rejects %s sessions', async (rule) => {
-  await db.exec('RESET ROLE');
-  if(rule==='cancelled') await db.exec(`UPDATE sessions SET status='cancelled'`);
-  if(rule==='future') await db.exec(`UPDATE sessions SET end_at=now()+interval '1 hour'`);
-  if(rule==='expired') await db.exec(`UPDATE sessions SET end_at=now()-interval '15 days'`);
-  if(rule==='private') await db.exec(`UPDATE sessions SET visibility='private'`);
-  await asActor(REVIEWER); await expect(member()).rejects.toThrow();
- });
- it("unowned guest never receives review XP", async () => {
-  await db.exec('RESET ROLE');
-  await db.exec(`INSERT INTO session_reviews(session_id,host_id,stars,reviewer_kind,verified_attendance,status,guest_name,guest_email_hash) VALUES ('${SESSION}','${HOST}',4,'guest',false,'pending','Test guest',repeat('a',64))`);
-  expect((await db.query<Record<string, unknown>>('SELECT count(*)::int n FROM xp_events')).rows[0].n).toBe(0);
- });
- it("review approval cannot create attendance XP", async () => {
-  await member(); await db.exec('RESET ROLE');
-  await db.exec(`UPDATE session_reviews SET status='visible'`);
-  const id=(await db.query<Record<string, unknown>>('SELECT id FROM session_reviews')).rows[0].id;
-  expect((await db.query<Record<string, unknown>>('SELECT apply_review_attendance($1) result',[id])).rows[0].result).toMatchObject({claimed:false,xp_granted:false});
-  expect((await db.query<Record<string, unknown>>('SELECT sum(amount)::int n FROM xp_events')).rows[0].n).toBe(10);
- });
- it("reward trigger replay stays idempotent through existing ledger unique index", async () => {
-  await member(); await db.exec('RESET ROLE'); await db.exec('UPDATE session_reviews SET reviewer_id=reviewer_id');
-  expect((await db.query<Record<string, unknown>>('SELECT count(*)::int n,sum(amount)::int amount FROM xp_events')).rows[0]).toEqual({n:1,amount:10});
- });
+  it("nonparticipant submits pending unverified feedback for exactly 10 XP, no attendance", async () => {
+    await member();
+    await db.exec("RESET ROLE");
+    const r = await db.query<Record<string, unknown>>(
+      "SELECT reviewer_kind,verified_attendance,status FROM public.session_reviews",
+    );
+    expect(r.rows[0]).toMatchObject({
+      reviewer_kind: "member",
+      verified_attendance: false,
+      status: "pending",
+    });
+    const xp = await db.query<Record<string, unknown>>(
+      "SELECT amount,reason FROM public.xp_events",
+    );
+    expect(xp.rows).toEqual([{ amount: 10, reason: "review_submitted" }]);
+    expect(
+      (
+        await db.query<Record<string, unknown>>(
+          "SELECT count(*)::int n FROM public.session_participants",
+        )
+      ).rows[0].n,
+    ).toBe(0);
+  });
+  it("joined without QR earns review XP only", async () => {
+    await db.exec("RESET ROLE");
+    await db.exec(
+      `INSERT INTO public.session_participants VALUES ('${SESSION}','${REVIEWER}','joined',NULL)`,
+    );
+    await asActor(REVIEWER);
+    await member();
+    await db.exec("RESET ROLE");
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT sum(amount)::int n FROM public.xp_events"))
+        .rows[0].n,
+    ).toBe(10);
+    expect(
+      (
+        await db.query<Record<string, unknown>>(
+          "SELECT status,attended_at FROM public.session_participants",
+        )
+      ).rows[0],
+    ).toEqual({ status: "joined", attended_at: null });
+  });
+  it("QR attendance remains verified with a separate 10 XP review event", async () => {
+    await db.exec("RESET ROLE");
+    await addAttendance();
+    await asActor(REVIEWER);
+    await submit();
+    await db.exec("RESET ROLE");
+    expect(
+      (
+        await db.query<Record<string, unknown>>(
+          "SELECT verified_attendance FROM public.session_reviews",
+        )
+      ).rows[0].verified_attendance,
+    ).toBe(true);
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT amount,reason FROM public.xp_events")).rows,
+    ).toEqual([{ amount: 10, reason: "review_submitted" }]);
+  });
+  it("disallows duplicate submissions and keeps exactly one reward", async () => {
+    await member();
+    await expect(member()).rejects.toThrow("already_reviewed");
+    await db.exec("RESET ROLE");
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT count(*)::int n FROM public.xp_events"))
+        .rows[0].n,
+    ).toBe(1);
+  });
+  it("rejects self review", async () => {
+    await asActor(HOST);
+    await expect(member()).rejects.toThrow("host_cannot");
+  });
+  it.each(["cancelled", "future", "expired", "private"])("rejects %s sessions", async (rule) => {
+    await db.exec("RESET ROLE");
+    if (rule === "cancelled") await db.exec(`UPDATE sessions SET status='cancelled'`);
+    if (rule === "future") await db.exec(`UPDATE sessions SET end_at=now()+interval '1 hour'`);
+    if (rule === "expired") await db.exec(`UPDATE sessions SET end_at=now()-interval '15 days'`);
+    if (rule === "private") await db.exec(`UPDATE sessions SET visibility='private'`);
+    await asActor(REVIEWER);
+    await expect(member()).rejects.toThrow();
+  });
+  it("unowned guest never receives review XP", async () => {
+    await db.exec("RESET ROLE");
+    await db.exec(
+      `INSERT INTO session_reviews(session_id,host_id,stars,reviewer_kind,verified_attendance,status,guest_name,guest_email_hash) VALUES ('${SESSION}','${HOST}',4,'guest',false,'pending','Test guest',repeat('a',64))`,
+    );
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT count(*)::int n FROM xp_events")).rows[0].n,
+    ).toBe(0);
+  });
+  it("review approval cannot create attendance XP", async () => {
+    await member();
+    await db.exec("RESET ROLE");
+    await db.exec(`UPDATE session_reviews SET status='visible'`);
+    const id = (await db.query<Record<string, unknown>>("SELECT id FROM session_reviews")).rows[0]
+      .id;
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT apply_review_attendance($1) result", [id]))
+        .rows[0].result,
+    ).toMatchObject({ claimed: false, xp_granted: false });
+    expect(
+      (await db.query<Record<string, unknown>>("SELECT sum(amount)::int n FROM xp_events")).rows[0]
+        .n,
+    ).toBe(10);
+  });
+  it("reward trigger replay stays idempotent through existing ledger unique index", async () => {
+    await member();
+    await db.exec("RESET ROLE");
+    await db.exec("UPDATE session_reviews SET reviewer_id=reviewer_id");
+    expect(
+      (
+        await db.query<Record<string, unknown>>(
+          "SELECT count(*)::int n,sum(amount)::int amount FROM xp_events",
+        )
+      ).rows[0],
+    ).toEqual({ n: 1, amount: 10 });
+  });
 });

@@ -15,7 +15,9 @@ export type EditorialFields = {
 };
 
 function slugify(s: string): string {
-  return s.toLowerCase().normalize("NFD")
+  return s
+    .toLowerCase()
+    .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -49,12 +51,23 @@ export function mergeGeneratedIntoBlankArticle<T extends EditorialFields>(
   const next: T = {
     ...original,
     title: original.title.trim() ? original.title : suggestion.title,
-    slug: original.slug?.trim() ? original.slug : original.title.trim() ? slugify(original.title) : suggestion.slug,
+    slug: original.slug?.trim()
+      ? original.slug
+      : original.title.trim()
+        ? slugify(original.title)
+        : suggestion.slug,
     excerpt: original.excerpt?.trim() ? original.excerpt : suggestion.excerpt,
     body_md: suggestion.body_md,
-    seo_title: original.seo_title?.trim() ? original.seo_title : original.title.trim() ? original.title.slice(0, 60) : suggestion.seo_title,
+    seo_title: original.seo_title?.trim()
+      ? original.seo_title
+      : original.title.trim()
+        ? original.title.slice(0, 60)
+        : suggestion.seo_title,
     meta_description: original.meta_description?.trim()
-      ? original.meta_description : original.excerpt?.trim() ? original.excerpt.slice(0, 155) : suggestion.meta_description,
+      ? original.meta_description
+      : original.excerpt?.trim()
+        ? original.excerpt.slice(0, 155)
+        : suggestion.meta_description,
     faq: original.faq?.length ? original.faq : (suggestion.faq ?? []).map((x) => ({ ...x })),
   };
   return fillEmptyArticleMetadata(next);
