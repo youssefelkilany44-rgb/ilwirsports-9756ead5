@@ -6,7 +6,7 @@
 import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, MapPin, ShieldCheck, Star } from "lucide-react";
 import { formatMytLabel } from "@/lib/session-review/window";
 import { recapStoryView, type RecapStorySummary } from "@/lib/recap-story";
-import { renderMd } from "@/lib/article-markdown";
+import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
 
@@ -140,7 +140,7 @@ export function SessionReviewPublicReader({
             <div
               className="ilwir-reading-content max-w-none text-sm sm:text-base"
               // renderMd escapes markup and strips internal session-facts markers.
-              dangerouslySetInnerHTML={{ __html: renderMd(publicArticle.body_md) }}
+              dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(publicArticle.body_md, publicArticle.title)) }}
             />
           </section>
         )}

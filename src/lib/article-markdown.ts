@@ -7,6 +7,24 @@ export function stripInternalComments(md: string): string {
   return md.replace(/<!--[\s\S]*?-->/g, "");
 }
 
+/**
+ * The CMS page already renders the article title as its only page H1.
+ * Do not visually repeat an identical leading Markdown H1 below the hero;
+ * leave the original saved body untouched and preserve any different heading.
+ */
+export function withoutRepeatedArticleTitle(md: string, articleTitle: string): string {
+  const lines = md.split(/\r?\n/);
+  const first = lines.findIndex((line) => line.trim().length > 0);
+  if (first < 0 || first > 1) return md;
+  const match = lines[first].match(/^#\s+(.+?)\s*#*\s*$/);
+  if (!match) return md;
+  const normalized = (value: string) =>
+    value.replace(/[*_`]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  if (normalized(match[1]) !== normalized(articleTitle)) return md;
+  lines.splice(first, 1);
+  return lines.join("\n").replace(/^\n+/, "");
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>\"]/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

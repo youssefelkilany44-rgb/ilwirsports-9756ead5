@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { renderMd } from "@/lib/article-markdown";
+import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { getPublicArticleProductLink } from "@/lib/article-product-cta";
 
 const file = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
@@ -33,6 +33,17 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(html).toContain("<h2>Size &amp; Fit</h2>");
     expect(html).not.toContain("<br");
     expect(html).toContain("</ul>");
+  });
+  it("shows the editorial title once without overwriting the author-owned Markdown", () => {
+    const title = "ILWIR Obsidian Energy: Purpose-Built Kits for Unified Team Identity";
+    const original = `# ${title}\n\nA match uniform should communicate focus.\n\n## Size & Fit\n\nAvailable sizes.`;
+    const viewOnly = withoutRepeatedArticleTitle(original, title);
+    expect(original).toContain(`# ${title}`);
+    expect(viewOnly.startsWith("A match uniform")).toBe(true);
+    expect(renderMd(viewOnly)).not.toContain("<h1>");
+    expect(renderMd(viewOnly)).toContain("<h2>Size &amp; Fit</h2>");
+    expect(withoutRepeatedArticleTitle(original, "Different title")).toBe(original);
+    expect(withoutRepeatedArticleTitle("## Intro\n\nText", "Intro")).toBe("## Intro\n\nText");
   });
   it("groups numbered instructions and preserves readable paragraphs and quotes", () => {
     const html = renderMd("One line\nnext soft-wrapped line.\n\n1. Check size\n2. Select kit\n\n> Verified product details only.");

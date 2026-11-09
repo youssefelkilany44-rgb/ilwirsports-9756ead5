@@ -5,7 +5,7 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
-import { renderMd } from "@/lib/article-markdown";
+import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
@@ -356,7 +356,7 @@ function BlogArticle() {
       {a.product_link && <ArticleProductBridge product={a.product_link} />}
       <div
         className="ilwir-reading-content mx-auto mt-12"
-        dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }}
+        dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title)) }}
       />
       {a.product_link && <ArticleProductBridge product={a.product_link} compact />}
       {visibleFaqs.length > 0 && (
