@@ -22,6 +22,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStaffRole } from "@/lib/staff-guard.server";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
+import { fetchAllRows } from "@/lib/admin-exact-reads.server";
+import {
+  PAID_SESSION_EXPOSURE_STATES,
+  countDistinctPaidSessionUsers,
+} from "@/lib/admin-session-paid-exposure";
 
 /** Explicit projection: `sessions.qr_token` is revoked and must never be selected. */
 const SESSION_COLUMNS =
@@ -161,11 +166,28 @@ export const getStaffSessionRoster = createServerFn({ method: "POST" })
 
     const { data: participants, error: partError } = await supabaseAdmin
       .from("session_participants")
-      .select("user_id, status, joined_at, attended_at, payment_status")
+      .select("user_id, status, joined_at, attended_at")
       .eq("session_id", data.sessionId)
       .order("joined_at", { ascending: true })
       .limit(500);
     if (partError) throw new Error(partError.message);
+
+    // Payment status belongs to participant_payments, NOT session_participants.
+    // A removed or departed participant may still need a refund. Include the
+    // whole session's captured-money exposure in the cancellation warning.
+    // An incomplete payment read must fail, never display a false "0 paid".
+    const paidRows = await fetchAllRows<{ user_id: string; status: string }>(() =>
+      supabaseAdmin
+        .from("participant_payments")
+        .select("user_id, status")
+        .eq("session_id", data.sessionId)
+        .in("status", [...PAID_SESSION_EXPOSURE_STATES])
+        .order("id", { ascending: true }),
+    );
+    if (!paidRows.complete) {
+      throw new Error("Payment exposure check exceeded the exact-read ceiling.");
+    }
+    const paidCount = countDistinctPaidSessionUsers(paidRows.rows);
 
     const ids = [...new Set((participants ?? []).map((p: any) => p.user_id).filter(Boolean))];
     const { data: people } = ids.length
@@ -183,8 +205,6 @@ export const getStaffSessionRoster = createServerFn({ method: "POST" })
         profile: byId.get(p.user_id) ?? null,
       })),
       /** Someone already paid — cancelling this session is a money event. */
-      paidCount: (participants ?? []).filter(
-        (p: any) => p.payment_status === "paid" || p.payment_status === "succeeded",
-      ).length,
+      paidCount,
     };
   });

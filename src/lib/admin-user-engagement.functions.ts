@@ -28,7 +28,8 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
 
     // 021 T029 / FR-015: every input was a capped sample (profiles 2000, the rest at the
     // PostgREST row ceiling), so tiers, distribution and the cohort counts were all wrong past
-    // the cap. Read every row; `id` is the unique tiebreaker for stable pages.
+    // the cap. Read every row; use each table's actual unique key as the
+    // tiebreaker (`user_id` for prefs/presence, which have no `id` column).
     const raw = await Promise.all([
       fetchAllRows<any>(() =>
         supabaseAdmin
@@ -38,7 +39,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
           .order("id", { ascending: false }),
       ),
       fetchAllRows<any>(() =>
-        supabaseAdmin.from("user_sport_prefs").select("user_id").order("id", { ascending: true }),
+        supabaseAdmin.from("user_sport_prefs").select("user_id").order("user_id", { ascending: true }),
       ),
       fetchAllRows<any>(() =>
         supabaseAdmin
@@ -63,7 +64,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
         supabaseAdmin.from("reviews").select("user_id, created_at").order("id", { ascending: true }),
       ),
       fetchAllRows<any>(() =>
-        supabaseAdmin.from("user_presence").select("user_id, last_seen_at").order("id", { ascending: true }),
+        supabaseAdmin.from("user_presence").select("user_id, last_seen_at").order("user_id", { ascending: true }),
       ),
       fetchAllRows<any>(() =>
         supabaseAdmin.from("carts").select("user_id, updated_at").order("id", { ascending: true }),
