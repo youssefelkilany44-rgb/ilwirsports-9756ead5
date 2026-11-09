@@ -150,7 +150,13 @@ try {
 if (!quick) {
   try {
     // The full project check can exceed 10 minutes on a loaded candidate machine.
-    sh(`"${process.execPath}" node_modules/typescript/bin/tsc --noEmit`, { timeout: 1_200_000 });
+    // Spec036 R16: this large TS program exceeds Node's default 4 GB
+    // heap on Windows (confirmed V8 OOM). Use the owner-tested 8 GB ceiling;
+    // never weaken or skip TypeScript as a workaround.
+    sh(`"${process.execPath}" node_modules/typescript/bin/tsc --noEmit`, {
+      timeout: 1_200_000,
+      env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
+    });
     ok("tsc --noEmit");
   } catch (e) {
     bad(`tsc failed:\n${String(e.stdout || e.message).slice(0, 1500)}`);
