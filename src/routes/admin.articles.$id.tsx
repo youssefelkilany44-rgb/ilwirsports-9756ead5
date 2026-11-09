@@ -322,6 +322,10 @@ function ArticleEditor() {
         sport_slug: row.sport_slug ?? "",
         country_code: row.country_code ?? "",
         city: row.city ?? "",
+        status:
+          row.status === "scheduled" || row.status === "published" || row.status === "archived"
+            ? row.status
+            : "draft",
         excerpt: row.excerpt ?? "",
         seo_title: row.seo_title ?? "",
         meta_description: row.meta_description ?? "",
