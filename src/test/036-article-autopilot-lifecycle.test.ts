@@ -30,6 +30,14 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     expect(productWriter).toContain('const unsupported = unsupportedProductClaims(');
     expect(productWriter).toContain('if (metadata.manual_lock === true || metadata.auto === false)');
   });
+  it("repairs unsupported sizing-chart promises only in unlocked agent-owned drafts with private version history", () => {
+    expect(src).toContain("correctUnverifiedSizingPromises(article.body_md");
+    expect(src).toContain('revision_reason: "autonomous_fact_repair"');
+    expect(src).toContain("if (!dryRun && metaForRepair.auto === true");
+    expect(src).toContain('eq("updated_at", article.updated_at)');
+    expect(src).toContain('"fact_repair_backup_unavailable"');
+    expect(src).toContain('"fact_repair_conflict"');
+  });
   it("rechecks live agent-owned product articles on every tick", () => {
     expect(src).toContain('const { data: liveAuto');
     expect(src).toContain('.eq("status", "published")');

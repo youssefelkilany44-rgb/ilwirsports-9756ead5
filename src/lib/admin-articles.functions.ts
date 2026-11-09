@@ -659,14 +659,16 @@ export async function buildReadinessReport(p: ReadinessInput) {
   });
 
   // ── Internal links
-  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors)\/[^\s)]+)/g;
+  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors|product)\/[^\s)]+)/g;
   const internalLinks = [...(p.body_md ?? "").matchAll(internalLinkRe)];
   checks.push({
     key: "internal_links",
-    label: "Internal links (≥ 2)",
+    label: geography ? "Internal links (≥ 2)" : "Verified product/internal navigation (≥ 1)",
     category: "links",
     weight: 6,
-    ok: internalLinks.length >= 2,
+    // A store guide should link to its actual PDP, not invent irrelevant
+    // clubs/venues to satisfy the generic city-hub graph rule.
+    ok: internalLinks.length >= (geography ? 2 : 1),
     detail: `${internalLinks.length} internal link(s) found in body`,
     fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
   });
@@ -703,10 +705,12 @@ export async function buildReadinessReport(p: ReadinessInput) {
   const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
   checks.push({
     key: "body_length",
-    label: "Body length (≥ 600 words)",
+    label: geography ? "Body length (≥ 600 words)" : "Specific product guide (≥ 300 words)",
     category: "content",
     weight: 8,
-    ok: words >= 600,
+    // Google has no universal minimum. A 300-word guide with verifiable
+    // variants/FAQ can be more valuable than 600 words of invented specs.
+    ok: words >= (geography ? 600 : 300),
     detail: `${words} word(s)`,
     fixHint: "Expand the body — use AI draft, then enrich with local detail",
   });

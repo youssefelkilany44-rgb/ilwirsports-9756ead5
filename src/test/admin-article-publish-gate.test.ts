@@ -139,6 +139,33 @@ describe("Spec 009 T027: Article Publish Gate Fair Guard Verification", () => {
     }
   });
 
+  it("scores a factual concise store guide fairly when it links its real product page", async () => {
+    const body =
+      "## Verified buying options\n\n" +
+      paragraph.repeat(5) +
+      "\n\n## Check the live variant selector\n\n" +
+      "Choose an actual size and check the product listing for prices and availability. " +
+      "[Shop the linked racket](/product/pro-badminton-racket)";
+    const report = await buildReadinessReport({
+      title: "ILWIR racket buyer guide with verified product options",
+      slug: "ilwir-racket-verified-buying-guide",
+      sport_slug: "store",
+      author_name: "ILWIR Editorial",
+      hero_url: "https://ilwirsports.app/store/racket.webp",
+      body_md: body,
+      faq: [
+        { q: "How do I choose a product?", a: "Use the live product listing." },
+        { q: "Where are sizes?", a: "Check the variant selector." },
+        { q: "Where can I compare packages?", a: "See the linked product details." },
+      ],
+    });
+    expect(body.trim().split(/\s+/).length).toBeGreaterThanOrEqual(300);
+    expect(body.trim().split(/\s+/).length).toBeLessThan(600);
+    expect(report.checks.find((c) => c.key === "body_length")?.ok).toBe(true);
+    expect(report.checks.find((c) => c.key === "internal_links")?.ok).toBe(true);
+    expect(report.score).toBeGreaterThanOrEqual(80);
+  });
+
   it("proves a complete store product article without geography also passes the publish gate (>= 80)", async () => {
     const productBody =
       "The ILWIR Pro Badminton Racket delivers unmatched accuracy, frame rigidity, and head speed for intermediate " +

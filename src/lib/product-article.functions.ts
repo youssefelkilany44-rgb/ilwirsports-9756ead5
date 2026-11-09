@@ -150,7 +150,7 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     `- Explain only the product benefits explicitly supported by the source description and variants.`,
     ...(isApparel ? [
       `- A "## Fabric & Performance" section ONLY if the supplier actually describes fabric features. Never fabricate them.`,
-      `- A "## Size & Fit" section listing actual variants (${sizeLine}); never invent size measurements.`,
+      `- A "## Size & Fit" section listing actual variants (${sizeLine}); never invent size measurements. Do not claim a size chart, exact measurements, fit test, or care guide exists on the product page unless the supplier source confirms it. When measurements are absent, say customers can request details from ILWIR before ordering.`,
     ] : [
       `- Explain the product type, eligibility, duration, redemption and use ONLY when verified by the supplier description.`,
       `- This is not an apparel product: DO NOT add fabric, clothing sizing, moisture or fit claims.`,

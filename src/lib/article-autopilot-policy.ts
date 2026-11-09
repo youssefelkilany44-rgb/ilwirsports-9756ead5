@@ -54,8 +54,47 @@ export function verifiedProductHero(source: Pick<AutoProduct, "product_images" |
 const claimPattern = /\b(?:UPF\s*\d+|\d+\s*GSM|\d+\s*%\s*(?:cotton|polyester|spandex|nylon)|\d+[- ]way\s*stretch|moisture[- ]wicking|quick[- ]dry|anti[- ]odou?r|UV protection|waterproof|sweatproof|flat seams|compression fit|certified|laboratory.tested|guaranteed delivery|ships? in \d+ days)\b/gi;
 export function unsupportedProductClaims(body: string, source: string): string[] {
   const facts = source.toLowerCase();
-  const claims = body.match(claimPattern) ?? [];
+  const claims: string[] = [...(body.match(claimPattern) ?? [])];
+  if (!/\b(?:size chart|measured garment dimensions|measurement chart)\b/i.test(source)) {
+    claims.push(...(body.match(/\b(?:verified size chart|specific garment measurements can be viewed|size chart on the product page)\b/gi) ?? []));
+  }
   return [...new Set(claims.filter((value) => !facts.includes(value.toLowerCase())))];
+}
+
+/**
+ * Remove two recurring model assertions about an unverified size chart.
+ * Only a public supplier record can substantiate that measurements exist.
+ * This pure, conservative patch does not invent a chart or touch a manually
+ * locked draft. Caller backs up the article before applying changes.
+ */
+export function correctUnverifiedSizingPromises(
+  body: string,
+  faq: Array<{ q: string; a: string }>,
+  verifiedSource: string,
+): { body: string; faq: Array<{ q: string; a: string }>; changed: boolean } {
+  if (/\b(?:size chart|size guide with measurements|garment measurements)\b/i.test(verifiedSource)) {
+    return { body, faq, changed: false };
+  }
+  const updatedBody = body
+    .replace(
+      /If you require exact chest, shoulder, or length dimensions, refer directly to the verified size chart on the product page before placing an order\./gi,
+      "For exact garment dimensions, contact ILWIR before ordering; the public listing confirms size options, not measured dimensions.",
+    )
+    .replace(
+      /(?:refer to|check) the verified size chart on the product page\.?/gi,
+      "ask ILWIR for verified garment dimensions before ordering.",
+    );
+  const updatedFaq = faq.map((item) => ({
+    ...item,
+    a: item.a.replace(
+      /Specific garment measurements can be viewed directly on the official product page before completing checkout\./gi,
+      "The listing confirms available sizes, but garment measurements are not verified here. Ask ILWIR SPORTS before ordering if dimensions matter.",
+    ),
+  }));
+  return {
+    body: updatedBody, faq: updatedFaq,
+    changed: updatedBody !== body || updatedFaq.some((item, i) => item.a !== faq[i]?.a),
+  };
 }
 
 export function productEvidenceReady(product: AutoProduct): AutoDecision {
@@ -89,8 +128,10 @@ export function shouldAutoPublishProduct(
   if (!(article.author_name ?? "").trim()) reasons.push("author_not_attributed");
   if (!verifiedProductHero(product) || !/^https:\/\//i.test(article.hero_url ?? "")) reasons.push("missing_real_hero");
   const body = article.body_md ?? "";
-  if (body.split(/\s+/).filter(Boolean).length < 600) reasons.push("thin_article");
-  if ((body.match(/^##\s+/gm) ?? []).length < 3) reasons.push("missing_readable_sections");
+  // Product guides may be concise when catalogue facts are limited;
+  // never require filler purely to reach a word-count target.
+  if (body.split(/\s+/).filter(Boolean).length < 300) reasons.push("thin_article");
+  if ((body.match(/^##\s+/gm) ?? []).length < 2) reasons.push("missing_readable_sections");
   if (!body.includes(`/product/${product.slug}`)) reasons.push("missing_canonical_product_link");
   if (!Array.isArray(article.faq) || article.faq.filter((item: any) =>
     item && typeof item.q === "string" && item.q.trim() && typeof item.a === "string" && item.a.trim()

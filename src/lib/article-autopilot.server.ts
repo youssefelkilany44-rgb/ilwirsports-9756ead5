@@ -15,6 +15,7 @@ import { maybeAutoDraftProductArticle, repairExistingProductArticle } from "@/li
 import {
   autopilotPolicy,
   productEvidenceReady,
+  correctUnverifiedSizingPromises,
   shouldAutoPublishProduct,
   type AutoArticle,
   type AutoProduct,
@@ -43,6 +44,44 @@ async function refreshProductDraft(
     .maybeSingle();
   if (sourceError || !row) return { published: null, reason: "source_product_unavailable" };
   const product = row as AutoProduct;
+
+  // Safe deterministic correction of a known unsourced size-chart promise.
+  // No fresh AI charges, no manual/locked content edits, no invented sizing
+  // dimensions. Save a private pre-edit snapshot before changing this draft.
+  const metaForRepair = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
+    ? article.metadata as Record<string, unknown> : {};
+  if (!dryRun && metaForRepair.auto === true && metaForRepair.article_agent === "product" &&
+      metaForRepair.manual_lock !== true && article.updated_at) {
+    const existingFaq = Array.isArray(article.faq)
+      ? article.faq as Array<{ q: string; a: string }> : [];
+    const safe = correctUnverifiedSizingPromises(article.body_md ?? "", existingFaq, product.description ?? "");
+    if (safe.changed) {
+      const { data: backup, error: backupError } = await db.from("article_agent_revisions" as never)
+        .insert({
+          article_id: article.id, source_updated_at: article.updated_at,
+          revision_reason: "autonomous_fact_repair",
+          previous_content: {
+            title: article.title, slug: article.slug, body_md: article.body_md,
+            faq: article.faq, seo_title: article.seo_title,
+            meta_description: article.meta_description, metadata: article.metadata,
+            updated_at: article.updated_at,
+          },
+        } as never).select("id").maybeSingle();
+      if (backupError || !backup) return { published: null, reason: "fact_repair_backup_unavailable" };
+      const { data: corrected, error: correctionError } = await db.from("articles")
+        .update({ body_md: safe.body, faq: safe.faq })
+        .eq("id", article.id).eq("status", "draft")
+        .eq("updated_at", article.updated_at).eq("product_id", product.id)
+        .select("updated_at").maybeSingle();
+      if (correctionError || !corrected) {
+        return { published: null, reason: "fact_repair_conflict" };
+      }
+      article = {
+        ...article, body_md: safe.body, faq: safe.faq,
+        updated_at: corrected.updated_at,
+      };
+    }
+  }
 
   // The server readiness checks already consult original content and live links.
   // This read does not mutate or fabricate any fact.

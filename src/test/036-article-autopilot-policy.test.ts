@@ -4,6 +4,7 @@ import {
   productEvidenceReady,
   shouldAutoPublishProduct,
   unsupportedProductClaims,
+  correctUnverifiedSizingPromises,
   verifiedProductHero,
 } from "@/lib/article-autopilot-policy";
 
@@ -73,6 +74,31 @@ describe("Spec036 owner delegated automatic publisher", () => {
     expect(shouldAutoPublishProduct({ ...article, body_md: "short" }, product, 100).reasons).toContain("thin_article");
     expect(shouldAutoPublishProduct({ ...article, faq: [] }, product, 100).reasons).toContain("insufficient_faq");
     expect(shouldAutoPublishProduct({ ...article, hero_url: null }, product, 100).reasons).toContain("missing_real_hero");
+  });
+  it("accepts a helpful concise product-specific guide without forcing 600 words or three headings", () => {
+    const body = [
+      "## Choosing the actual size options",
+      "Review the verified product listing and sizes with the current ILWIR variant selector. ".repeat(21),
+      "## What the product listing confirms",
+      "Check the live listing for the available package and price, then select the appropriate verified option. ".repeat(18),
+      "[View verified product](/product/training-top)",
+    ].join("\n\n");
+    expect(body.split(/\s+/).filter(Boolean).length).toBeGreaterThan(300);
+    expect(body.split(/\s+/).filter(Boolean).length).toBeLessThan(600);
+    expect((body.match(/^##\s+/gm) ?? [])).toHaveLength(2);
+    expect(shouldAutoPublishProduct({ ...article, body_md: body }, product, 85)).toEqual({ publish: true, reasons: [] });
+  });
+  it("rejects invented size-chart assertions and safely corrects known phrases without invented measurements", () => {
+    const factualSource = product.description;
+    const body = "If you require exact chest, shoulder, or length dimensions, refer directly to the verified size chart on the product page before placing an order.";
+    const faq = [{ q: "Measurements?", a: "Specific garment measurements can be viewed directly on the official product page before completing checkout." }];
+    expect(unsupportedProductClaims(body + " " + faq[0].a, factualSource)).toContain("verified size chart");
+    const repaired = correctUnverifiedSizingPromises(body, faq, factualSource);
+    expect(repaired.changed).toBe(true);
+    expect(repaired.body).toContain("contact ILWIR");
+    expect(repaired.faq[0].a).toContain("not verified here");
+    expect(unsupportedProductClaims(repaired.body + " " + repaired.faq[0].a, factualSource)).toEqual([]);
+    expect(correctUnverifiedSizingPromises(body, faq, "This store includes a verified size chart with garment measurements.").changed).toBe(false);
   });
   it("sets bounded cost and supports dry-run without a publishing approval switch", () => {
     expect(autopilotPolicy({})).toMatchObject({ publishMode: "automatic", dryRun: false, maxProductsPerTick: 2, maxAiGenerationsPerDay: 10 });
