@@ -177,6 +177,9 @@ function AdminAnalyticsPage() {
   const [filterSport, setFilterSport] = useState<string>("all");
   const [debugTarget, setDebugTarget] = useState<string | null>(null);
   const [pendingInspect, setPendingInspect] = useState<string>("");
+  // Keep the Users analytics tab usable even if the independent onboarding
+  // telemetry query is slow or fails. Never unmount it on a sibling error.
+  const [analyticsTab, setAnalyticsTab] = useState<"onboarding" | "users">("onboarding");
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
   const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
   const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
@@ -275,23 +278,42 @@ function AdminAnalyticsPage() {
     return { steps, completed, sportPicks, droppedAfterPick, allSports };
   }, [filteredRows, filterSport]);
 
-  if (err) {
+  if (err || !funnel) {
+    // Onboarding events and user engagement are independent server reads.
+    // Do not blank the Users tab when onboarding telemetry is unavailable.
     return (
-      <div role="alert" className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-foreground">
-        <div>
-          <p className="font-semibold">Onboarding analytics temporarily unavailable</p>
-          <p className="mt-1 text-xs text-muted-foreground">{err} This is not evidence of zero registrations.</p>
-        </div>
-        <button type="button" onClick={() => adminEvents.refetch()} className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold hover:bg-rose-500/10">
-          Retry admin analytics
-        </button>
-      </div>
-    );
-  }
-  if (!funnel) {
-    return (
-      <div className="flex items-center gap-2 p-6 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading analytics…
+      <div className="space-y-4 p-4 md:p-6">
+        <h1 className="font-display text-xl font-bold text-foreground">Onboarding &amp; User Analytics</h1>
+        <p className="text-sm text-muted-foreground">
+          Account completion comes from profiles; step analytics comes from browser events.
+          A delayed or failed event read is not evidence that there are no registrations.
+        </p>
+        <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users")}>
+          <TabsList aria-label="Analytics sections" className="h-auto min-h-11">
+            <TabsTrigger value="onboarding" className="min-h-11">Onboarding</TabsTrigger>
+            <TabsTrigger value="users" className="min-h-11">Users</TabsTrigger>
+          </TabsList>
+          <TabsContent value="onboarding">
+            {err ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-foreground">
+                <div>
+                  <p className="font-semibold">Onboarding analytics temporarily unavailable</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{err} This is not evidence of zero registrations.</p>
+                </div>
+                <button type="button" onClick={() => adminEvents.refetch()} className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold hover:bg-rose-500/10">
+                  Retry admin analytics
+                </button>
+              </div>
+            ) : (
+              <div role="status" className="flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading onboarding events…
+              </div>
+            )}
+          </TabsContent>
+          <TabsContent value="users">
+            <UsersEngagementAnalytics />
+          </TabsContent>
+        </Tabs>
       </div>
     );
   }
@@ -548,10 +570,10 @@ function AdminAnalyticsPage() {
         </span>
       </div>
 
-      <Tabs defaultValue="onboarding">
-        <TabsList>
-          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
+      <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users")}>
+        <TabsList aria-label="Analytics sections" className="h-auto min-h-11">
+          <TabsTrigger value="onboarding" className="min-h-11">Onboarding</TabsTrigger>
+          <TabsTrigger value="users" className="min-h-11">Users</TabsTrigger>
         </TabsList>
 
         <TabsContent value="onboarding" className="space-y-8">
