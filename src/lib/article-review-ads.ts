@@ -4,6 +4,11 @@
  * google_ad_account_approved is an explicit verified-by-owner account state;
  * lack of this configuration fails closed rather than assuming approval.
  */
+/** Both the public slug share URL and the internal UUID link render the same reader. */
+export function isPublicReviewReaderPath(pathname: string): boolean {
+  return /^\/(?:session|sessions)\/[^/]+\/review\/?$/.test(pathname);
+}
+
 export function publicReviewArticleAdSlot(input: {
   article?: {
     body_md?: string | null;

@@ -18,6 +18,7 @@ import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { adsEnabled } from "@/lib/ads-config";
 import { isAdForbiddenRoute } from "@/lib/worship-privacy";
+import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
 const SRC =
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373";
@@ -205,7 +206,7 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { 
     // orders, library, settings, admin) must never load the SDK, whatever the
     // global flag says. This runs before any injection or consent work.
     const currentPath = pathname ?? (typeof location !== "undefined" ? location.pathname : "/");
-    const eligibleReviewReader = allowPublicReviewArticle && /^\/sessions\/[^/]+\/review\/?$/.test(currentPath);
+    const eligibleReviewReader = allowPublicReviewArticle && isPublicReviewReaderPath(currentPath);
     // Only the SSR-proven, substantial published article on the public review
     // reader may host an article ad. The review form and all private routes
     // stay forbidden to the default loader and root AdSlot.

@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { getAdsConsent } from "./AdSenseLoader";
 import { adsEnabled } from "@/lib/ads-config";
 import { isAdForbiddenRoute } from "@/lib/worship-privacy";
+import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
 type AdSlotProps = {
   /** Horizontal padding override (e.g. 24 to match a page's section padding). */
@@ -284,7 +285,7 @@ export function AdSlot({ paddingX, className, slotId, allowPublicReviewArticle =
   // forbidden route (worship, private messaging, checkout, orders, library,
   // settings, admin) renders no slot at all. Staff keep the diagnostic card.
   const path = typeof window !== "undefined" ? window.location.pathname : "/";
-  const articleOnly = allowPublicReviewArticle && /^\/sessions\/[^/]+\/review\/?$/.test(path);
+  const articleOnly = allowPublicReviewArticle && isPublicReviewReaderPath(path);
   if (!debug && ((isAdForbiddenRoute(path) && !articleOnly) || blockReason === "no-slot" || collapsed || blockReason)) {
     return null;
   }

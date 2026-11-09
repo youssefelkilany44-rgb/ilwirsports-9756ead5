@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
+import { publicReviewArticleAdSlot, isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
 const body = "A confirmed matchday report based entirely on public records. ".repeat(105);
 const good = {
@@ -9,6 +9,14 @@ const good = {
 };
 
 describe("Spec 036 review public article AdSense boundaries", () => {
+  it("accepts the canonical share slug and internal session UUID reader, never form-only or private routes", () => {
+    expect(isPublicReviewReaderPath("/session/public-football-11v11/review")).toBe(true);
+    expect(isPublicReviewReaderPath("/sessions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review")).toBe(true);
+    expect(isPublicReviewReaderPath("/session/public-football-11v11/review/")).toBe(true);
+    expect(isPublicReviewReaderPath("/admin/session/x/review")).toBe(false);
+    expect(isPublicReviewReaderPath("/session/x/review/submit")).toBe(false);
+    expect(isPublicReviewReaderPath("/sessions/x/chat")).toBe(false);
+  });
   it("allows only substantial indexed public articles when operator approval and real slot are present", () => {
     expect(publicReviewArticleAdSlot(good)).toBe("1234567890");
   });

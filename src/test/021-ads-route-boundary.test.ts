@@ -42,6 +42,8 @@ describe("021 T016 ad route boundary", () => {
   it("AdSlot renders nothing on a forbidden route for non-staff", () => {
     const src = readFileSync(join(ROOT, "src/components/ads/AdSlot.tsx"), "utf8");
     expect(src).toContain("isAdForbiddenRoute(path) && !articleOnly");
-    expect(src).toContain("allowPublicReviewArticle && /^\\/sessions");
+    expect(src).toContain("allowPublicReviewArticle && isPublicReviewReaderPath(path)");
+    const root = readFileSync(join(ROOT, "src/routes/__root.tsx"), "utf8");
+    expect(root).toContain('match.routeId !== "/session_/$slug/review"');
   });
 });

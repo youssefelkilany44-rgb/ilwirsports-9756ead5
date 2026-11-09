@@ -778,7 +778,7 @@ function RootComponent() {
   // indexed session article with an explicitly approved AdSense slot. This
   // comes from server loader evidence; never infer approval from a URL or the DOM.
   const allowPublicReviewArticleAd = router.state.matches.some((match) => {
-    if (match.routeId !== "/sessions_/$sessionId/review") return false;
+    if (match.routeId !== "/sessions_/$sessionId/review" && match.routeId !== "/session_/$slug/review") return false;
     const data = match.loaderData as { adSlotId?: string | null } | undefined;
     return typeof data?.adSlotId === "string" && /^\d{9,11}$/.test(data.adSlotId);
   });
