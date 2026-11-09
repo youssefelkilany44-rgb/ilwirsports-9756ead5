@@ -12,6 +12,15 @@ function setup(): HeroJobDeps {
   };
 }
 describe("Spec036 N15 hero work", () => {
+  it("preserves Cloudflare native fetch receiver rather than invoking it on deps", async () => {
+    const d = setup();
+    d.fetch = vi.fn(function (this: unknown) {
+      if (this !== globalThis) throw new TypeError("Illegal invocation: function called with incorrect this reference");
+      return Promise.resolve(Response.json({ data: [{ b64_json: png }] }));
+    }) as typeof fetch;
+    expect(await runArticleHeroJob("mock", "low", d)).toBe("completed");
+    expect(d.fetch).toHaveBeenCalledTimes(1);
+  });
   it("awaits storage and final fenced completion", async () => {
     const d = setup();
     expect(await runArticleHeroJob("mock", "low", d)).toBe("completed");

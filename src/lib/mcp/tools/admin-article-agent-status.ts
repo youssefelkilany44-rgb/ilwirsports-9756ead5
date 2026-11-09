@@ -21,7 +21,7 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const sb = supabaseServiceRole();
-    const [runs, articles, gsc] = await Promise.all([
+    const [runs, articles, gsc, heroes] = await Promise.all([
       sb.from("article_agent_runs")
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(limit),
@@ -32,6 +32,10 @@ export default defineTool({
       sb.from("gsc_snapshots")
         .select("captured_for,source,clicks,impressions")
         .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+      sb.from("articles")
+        .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
+        .in("hero_job_status", ["failed", "processing", "completed"])
+        .order("hero_job_started_at", { ascending: false }).limit(limit),
     ]);
     if (articles.error) return errorResult("Article agent status unavailable: article query failed.", "database_unavailable");
     return jsonResult({
@@ -54,6 +58,16 @@ export default defineTool({
           last_updated: a.updated_at,
         };
       }),
+      hero_monitoring: heroes.error ? { state: "unavailable", jobs: [] } : {
+        state: "available",
+        jobs: (heroes.data ?? []).map((a) => ({
+          id: a.id, slug: a.slug, status: a.hero_job_status, article_status: a.status,
+          has_hero: Boolean(a.hero_url), started_at: a.hero_job_started_at,
+          error: a.hero_job_error,
+          source: a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
+            ? (a.metadata as Record<string, unknown>).hero_source ?? null : null,
+        })),
+      },
       search_console: gsc.error ? { state: "unavailable" } : gsc.data
         ? { state: "snapshot", captured_for: gsc.data.captured_for, source: gsc.data.source,
             clicks: gsc.data.clicks, impressions: gsc.data.impressions }

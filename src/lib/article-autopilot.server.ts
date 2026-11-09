@@ -21,8 +21,9 @@ import {
 } from "@/lib/article-autopilot-policy";
 import { fillEmptyArticleMetadata } from "@/lib/article-autofix-safe";
 import { readSearchSignals, priorityForProduct, submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
+import { maintainArticleHeroAssets, type HeroMaintenanceResult } from "@/lib/article-hero-autopilot.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -118,7 +119,20 @@ export async function runAutopilotTick(
   env: Record<string, string | undefined> = process.env,
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
-  const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested" };
+  const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null };
+  // Repair missing hero assets first, independently of the article-writing AI
+  // budget. Gallery reuse is free; new illustrative images have a separate
+  // durable one-per-day spending claim. Failures remain observable and do not
+  // disable the rest of the autonomous publisher.
+  try {
+    out.hero = await maintainArticleHeroAssets(db, env);
+  } catch (error) {
+    out.hero = {
+      checked: 0, restored: [], generated: [], failed: ["hero_maintenance_unavailable"], skipped: [],
+      budget: "failed",
+    };
+    console.error("[article-autopilot] hero maintenance failed", error instanceof Error ? error.name : "unknown");
+  }
   // A product being archived/unpublished must immediately withdraw its
   // *agent-owned* public sales article at the next cron tick. No manually
   // authored post is touched; lifecycle update has its own CAS status guard.

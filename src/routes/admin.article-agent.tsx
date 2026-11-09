@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getArticleAgentStatus } from "@/lib/article-agent-status.functions";
-import { Activity, BookOpen, Clock3, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, BookOpen, Clock3, RefreshCw, ShieldCheck, Image as ImageIcon, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/admin/article-agent")({
   component: ArticleAgentAdmin,
@@ -69,6 +69,41 @@ function ArticleAgentAdmin() {
               </p>
             </section>
           </div>
+
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><ImageIcon className="h-5 w-5 text-gold" aria-hidden /> Automatic article hero monitoring</h2>
+            <p className="text-xs leading-6 text-muted-foreground">
+              Actual persisted image jobs, source-photo repairs and failed attempts. The hourly publisher automatically attaches verified catalog images and retries supported editorial illustrations within its daily AI budget. Failures are not hidden or treated as published images.
+            </p>
+            {!data.heroMonitoringAvailable && (
+              <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200">
+                Hero job monitoring is unavailable. Verify database and app permissions; no successful jobs are implied.
+              </p>
+            )}
+            {data.heroMonitoringAvailable && !data.heroJobs.length && (
+              <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                No completed, failed or processing hero jobs yet.
+              </p>
+            )}
+            {data.heroJobs.map((job) => (
+              <div key={job.id} className={`rounded-xl border p-4 ${job.status === "failed" ? "border-rose-500/40 bg-rose-500/5" : "border-border bg-card/50"}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {job.status === "failed" && <AlertTriangle aria-hidden className="h-4 w-4 text-rose-300" />}
+                  <span className="font-semibold text-pearl">{job.title}</span>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-mist">{job.status}</span>
+                  {job.source && <span className="text-xs text-emerald-300">{job.source.replaceAll("_", " ")}</span>}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {job.startedAt ? new Date(job.startedAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" }) : "No previous attempt"} MYT
+                  {" · "}AI attempts: {job.attempts}{" · "}Hero: {job.hasHero ? "present" : "missing"}
+                </p>
+                {job.error && <p role="alert" className="mt-2 break-words text-xs leading-6 text-rose-200">{job.error}</p>}
+                <div className="mt-3 flex flex-wrap gap-4">
+                  <Link to="/admin/articles/$id" params={{ id: job.id }} className="text-sm text-emerald-300 underline">Inspect article and job</Link>
+                </div>
+              </div>
+            ))}
+          </section>
 
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><Clock3 className="h-5 w-5 text-gold" aria-hidden /> Recent agent runs</h2>

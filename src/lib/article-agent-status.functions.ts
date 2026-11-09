@@ -8,7 +8,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals] = await Promise.all([
+    const [runs, recent, signals, heroJobs] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -19,6 +19,10 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
       supabaseAdmin.from("gsc_snapshots")
         .select("captured_for,clicks,impressions,source")
         .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("articles")
+        .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
+        .in("hero_job_status", ["failed", "processing", "completed"])
+        .order("hero_job_started_at", { ascending: false }).limit(30),
     ]);
     return {
       ledgerAvailable: !runs.error,
@@ -36,6 +40,18 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
           id: r.id, slug: r.slug, title: r.title, status: r.status, updated_at: r.updated_at,
           autopilot_status: typeof meta.autopilot_status === "string" ? meta.autopilot_status : null,
           sourceLinked: Boolean(r.product_id),
+        };
+      }),
+      heroMonitoringAvailable: !heroJobs.error,
+      heroJobs: (heroJobs.data ?? []).map((a) => {
+        const m = a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
+          ? a.metadata as Record<string, unknown> : {};
+        return {
+          id: a.id, slug: a.slug, title: a.title, articleStatus: a.status,
+          status: a.hero_job_status ?? "idle", startedAt: a.hero_job_started_at,
+          error: a.hero_job_error, hasHero: Boolean(a.hero_url),
+          source: typeof m.hero_source === "string" ? m.hero_source : null,
+          attempts: Number(m.hero_auto_attempts ?? 0),
         };
       }),
       gsc: signals.data ?? null,

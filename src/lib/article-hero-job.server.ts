@@ -16,7 +16,10 @@ export async function runArticleHeroJob(
   try {
     if (!(await deps.isCurrent())) return "superseded";
     if (!deps.apiKey) throw new Error("Image generation is not configured.");
-    const response = await deps.fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+    // Cloudflare Worker native fetch requires the runtime receiver. Calling a
+    // detached fetch as deps.fetch(...) binds `this` to the deps object and
+    // throws Illegal invocation before the gateway receives any request.
+    const response = await deps.fetch.call(globalThis, "https://ai.gateway.lovable.dev/v1/images/generations", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${deps.apiKey}`,

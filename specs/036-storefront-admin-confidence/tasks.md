@@ -363,3 +363,37 @@ Research: React state snapshot https://react.dev/learn/state-as-a-snapshot ; Tan
 
 - [x] R17-B5 [SOURCE+UNIT] Shared review-ad path allowlist now recognizes both public `/session/<slug>/review` and UUID `/sessions/<id>/review` only after the server loader proves a substantial, canonical, indexable public article and the admin-approved genuine AdSense slot. Both SDK and actual article slot use the same strict path predicate; site ads remain disabled until approved, and form-only/private/message routes remain prohibited. Five focused route/ad files 20/20 PASS.
 - [ ] R17-C2 [DEPLOY IMPORT PENDING] GitHub `4f644b9cd` passed protected pre-push guard and Lovable source SHA matches, but Lovable `list_edits` shows the corresponding `developer_update` status `pending` as of 2026-11-10 MYT; public slug review HTTP200 still emits previous `noindex,nofollow` and no SSR article marker. Do not mark deployed until import completed and HTML proof exists. No live DB changes for this alias fix.
+
+## R18 — 10 Nov 2026 AI hero Cloudflare illegal invocation / unattended media repair
+
+**Owner screenshot:** Article `d8c677d1-f938-499e-a4bc-e3aa117798d8` (Obsidian Energy), hero job failed 02:49:54 MYT with the exact Cloudflare error `Illegal invocation: function called with incorrect this reference`. Owner requested no clicking buttons, unattended failure reporting and correction, a visible admin agent error dashboard, public premium review/article pages, and continuing 37-annotation acceptance.
+
+### A — inspect / research
+
+- [x] R18-A1 [SOURCE+LIVE DB] Identified root-cause candidate `deps.fetch(...)` calling Cloudflare native `fetch` with the wrong receiver because the worker passed unbound `fetch` as a property. Cloudflare Workers docs explicitly warn about detached binding `this` errors. Read worker, storage, leases and existing 8 hero regression tests.
+- [x] R18-A2 [READ-ONLY PROD] Confirmed 54 `hero_job_status=idle` and 1 failed exactly matching screenshot; 4 verified PNGs on the affected product `fcab8016-5601-4470-92fe-851983087dfb`, which is live, visible and active. Site-specific images exist; illustrative AI image need not pretend to be authentic product photography.
+- [x] R18-A3 [RESEARCH] Cloudflare official best practices: do not call detached runtime methods; use the correct receiver. Google review snippets are not guaranteed for self-serving Organization/LocalBusiness pages, and incentives must be disclosed. Keep canonical blog story and `noindex,follow` review-form URL until independent indexability is established.
+- [x] R18-A4 [SOURCE] Read SpecKit `spec-implement` skill and existing Spec 036 matrix. Requirement checklist still contains unresolved items. Do not claim 37/37 as completed or move provider-blocked items to PASS.
+
+### B — repair and automate
+
+- [x] R18-B1 [SOURCE+UNIT] Correct image provider call to `deps.fetch.call(globalThis,...)`, preserving Cloudflare runtime receiver and ordinary injected test transport; exact `Illegal invocation` regression test now passes.
+- [x] R18-B2 [SOURCE+UNIT] Add `article-hero-autopilot.server.ts` to authenticated hourly `article-autopilot` tick. Real public product gallery photos repair image-less product guides at zero AI expense; never overwrite an existing or editor-locked hero. Fail closed on unsupported/archived/private products, QA fixtures, thin/empty drafts, and published session-story rows.
+- [x] R18-B3 [SOURCE+UNIT] For long non-product editorial drafts with no real source photo, use bounded image generation: separate unique day/kind `hero` claim, fence lease, max three attempts, one-hour AI retry cooldown, status audit, and no client/popup button requirement.
+- [x] R18-B4 [SOURCE] Extend Admin → AI Article Agent and admin-only MCP status tool with actual image jobs, failures, provenance, attempts and recovery state. Do not expose private records to guest users or send alerts to external contacts.
+- [x] R18-B5 [SOURCE] Update article-agent system prompt and copy-ready operational prompt to prefer truthful product imagery and enforce media budget, provider retry/alerts/consent.
+- [ ] R18-B6 [PENDING MIGRATION] Reviewed forward-only migration `20261110031000_article_auto_hero_budget.sql` extends private ledger kind check to `hero`. **Do not apply until matching code is deployed.** Existing hourly cron remains intact; no new cron needed.
+- [ ] R18-B7 [OPEN] Wider automated hero pipeline for source-backed published indexable session articles (many current session pages intentionally noindex); do not mass-generate photos for cancelled, private or thin pages.
+
+### C — QA / release
+
+- [x] R18-C1 [UNIT] Initial 33/33 focused tests passed across hero binding, hero eligibility, publisher, MCP and public review reader. Repeat after final edits.
+- [ ] R18-C2 [RUNNING] Whole-program TypeScript, static diff review, migration scan and protected fast-forward push to main, then direct Lovable deploy without messaging AI agent.
+- [ ] R18-C3 [PENDING] Review production hero worker evidence, run one controlled authenticated cron tick, confirm Obsidian hero_url is a real existing catalog image, old error cleared, no duplicate AI credit, source article remains draft, and image renders at 320/375/473/536/768.
+- [ ] R18-C4 [PENDING] Independent Lovable source import completed/deployed/served-HTML proof; previous `4f644b9cd` and `e2ac745d7` import lag blocked proving full SSR on `/session/<slug>/review`. Do not claim release just because GitHub has the commit.
+
+### D — production acceptance
+
+- [ ] R18-D1 [OPEN] Article hero fixes itself without owner intervention and resolves the screenshot's Cloudflare invocation. Dashboard gives exact recoverable error, last attempt and provenance. Auto provider fallback not evidenced until new image successfully generated.
+- [ ] R18-D2 [OPEN] Public shareable review link serves entire verified, published article and honest rating/review UI in SSR; guest can review without signing in, attendance QR verification and +10 review XP remain separate and safe.
+- [ ] R18-D3 [OPEN] All 37 original owner annotations 100% accepted; this screenshot is an **N15 follow-up incident**, not retroactive proof of completion. Other acceptance gates remain as in `owner-37-acceptance-20261109.md`.
