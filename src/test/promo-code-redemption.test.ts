@@ -315,7 +315,10 @@ describe("source stays wired to the tested gating", () => {
     const resolver = readFileSync("src/lib/commerce-quote.server.ts", "utf8");
     expect(resolver).toContain('kind: "amount"');
     expect(resolver).toContain('kind: "free_shipping"');
-    expect(resolver).toContain('client.rpc("finalize_commerce_quote"');
+    // Finalization is version-aware: personalized quotes have a distinct RPC,
+    // while ordinary checkout keeps the canonical finalize_commerce_quote rail.
+    expect(resolver).toContain('"finalize_personalized_commerce_quote" : "finalize_commerce_quote"');
+    expect(resolver).toContain('client.rpc(finalize, { _order_id: orderId, _quote: quote })');
     const migration = readFileSync("supabase/migrations/20260906110000_commerce_quote_snapshot.sql", "utf8");
     expect(migration).toContain("commerce_quote = _quote");
     expect(migration).toContain("shipping_cents = (_shipping - _shipping_discount)::int");

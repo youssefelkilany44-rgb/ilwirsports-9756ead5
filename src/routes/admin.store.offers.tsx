@@ -28,7 +28,7 @@ function AdminOffersPage() {
   const list = useQuery({ queryKey: ["admin-offers"], queryFn: () => listFn() });
   const perf = useQuery({ queryKey: ["admin-offers-perf"], queryFn: () => perfFn() });
 
-  const hasOffers = Boolean(
+  const hasConfiguredOffers = Boolean(
     (list.data?.gwp_offers?.length ?? 0) > 0 ||
     (list.data?.tiers?.length ?? 0) > 0 ||
     (list.data?.banners?.length ?? 0) > 0
@@ -51,15 +51,19 @@ function AdminOffersPage() {
         surfaceName="Store offers & boosters"
         isLoading={list.isLoading}
         error={list.error}
-        isEmpty={!hasOffers}
-        emptyTitle="No booster offers active"
-        emptyMessage="Configure a gift with purchase, volume tier discount, or promo banner to boost average order value."
+        isEmpty={false}
         onRetry={() => {
           list.refetch();
           perf.refetch();
         }}
       >
         <div className="space-y-8">
+          {!hasConfiguredOffers && (
+            <p role="status" data-testid="admin-store-offers-first-run" className="rounded-xl border border-border bg-card p-4 text-sm text-mist">
+              No boosters configured yet. Create a gift, quantity tier or banner below.
+              Saving a new offer can activate it, so review its eligibility and pricing before saving.
+            </p>
+          )}
           <GwpSection
             offers={list.data?.gwp_offers ?? []}
             suggested={list.data?.suggested}

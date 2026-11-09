@@ -334,8 +334,13 @@ describe("Spec 011 Phase 4: Promotions & Offers Proof", () => {
       expect(src).toContain("StoreAdminSurfaceState");
       expect(src).toContain('emptyTitle="There are no orders yet"');
       expect(src).toContain('surfaceId="admin-store-analytics"');
-      expect(src).toContain('data-testid="funnel-no-orders"');
-      expect(src).toContain("There are no orders yet.");
+      // StoreAdminSurfaceState owns the empty-state DOM and accessible copy.
+      // The old funnel-no-orders marker disappeared when the shared boundary
+      // was introduced; checking it would reject a working real empty state.
+      expect(src).toContain("isEmpty={Boolean(");
+      expect(src).toContain('emptyMessage="No customer orders or checkout activity recorded');
+      const state = readFileSync(join(process.cwd(), "src/components/admin/StoreAdminSurfaceState.tsx"), "utf8");
+      expect(state).toContain('data-testid={`${surfaceId}-empty`}');
     });
   });
 });
