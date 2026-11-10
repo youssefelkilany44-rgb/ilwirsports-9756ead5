@@ -636,3 +636,11 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R37-B [UNIT] 27/27 focused 023-lineup-pitch tests including verified SSR-fallback and negative unknown-loading case; 39/39 disposable session-core SQL assertions; git diff --check clean.
 - [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
 - [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.
+
+### R39 — 10 Nov 2026: MCP admin error-group drilldown fails (N12/A44 derived, not screenshot #49)
+
+**Read-only actual failure:** staff `admin_errors` overview returns 234 `client_errors` group rows and source/route safe groups; following a returned group fingerprint fails twice with `error_report_read_failed` (MCP transport surfaces tool failure). Live `client_error_occurrences` has 366 rows, all linked to existing dedupe keys. Existing MCP implementation invoked a cookie-authenticated TanStack `getErrorOccurrences` server function from inside the bearer-authenticated MCP context; this crosses authentication paths.
+- [x] R39-A [SOURCE] Following the existing request-bound `requireAdmin(ctx)` guard, query the service-role `client_error_occurrences` table directly by trusted selected dedupe keys, exact bounded per-key count, sort and limit. Read only route/source/message/timestamp and user_id for a boolean actor classification; never return raw user id, IP, contact, context, user agent or stack. Reuse safe route/source/error redaction.
+- [x] R39-B [UNIT] 11/11 scoped MCP admin errors and activity tests pass; negative control fails closed on database rejection without leaking details; roles and request-context mismatch deny before query.
+- [ ] R39-C [RELEASE] Complete 8GB TypeScript, diff review and protected main release, Lovable exact-SHA synchronized/deployed; no unverified live claims.
+- [ ] R39-D [PHASE D] Recheck actual returned group id through staff MCP: non-empty redacted occurrences, total/limit/freshness, sensitive fields withheld, failure and non-admin negative controls; preserve other error groups and no production data writes.
