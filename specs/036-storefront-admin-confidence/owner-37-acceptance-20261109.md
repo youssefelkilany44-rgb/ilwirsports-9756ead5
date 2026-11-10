@@ -126,3 +126,13 @@ The 37-row matrix above is a historical baseline. This is a **new 38th substanti
 | New observation | Source/implementation evidence | Acceptance still required | Overall |
 |---|---|---|---|
 | N17 · CMS blog typography and product CTA | Owner screenshot shows tightly packed text and dash-list paragraphs. Shared safe Markdown parser, editorial typography CSS, real catalog-linked product CTA, FAQ shape fix, reduced-motion styling, new regression tests under R24. | Protected source release, Lovable import/deploy, Chrome/real-device 320–desktop and text zoom QA, CTA navigation and conversion telemetry, product unavailable negative test on production fixtures. | PARTIAL |
+
+## Follow-up owner indexing request: R25 (10 November 2026)
+
+The original 37-observation matrix is preserved above; N17 mobile article presentation was added in R24. This separate new explicit owner demand is tracked as **N18 · Automated Google discovery and indexing diagnostics**, not evidence that the existing 37 rows are complete.
+
+| New observation | Verified source/evidence | Unproven acceptance | Overall |
+|---|---|---|---|
+| N18 · All public blogs discoverable and continuously monitored in Google | Google Search Central policy verified: sitemap submission is a hint, not forced indexing. Live robots and 8 child sitemaps 200, 1 eligible CMS article + 17 permanent public guides. Source R25 adds bounded daily Google URL Inspection, private RLS history, explicit admin reporting and separate cron schedule. | Migration application, active scheduled receipts, real GSC provider inspection statuses, Google-selected canonicals, all-URL rotation, content remediation for poor-quality session stories, and search indexing itself. Google decides inclusion. | PARTIAL |
+
+The new index-monitor work does not make cancelled, ungrounded, QA, private or intentionally noindex material indexable. Those rows are excluded for concrete safety and quality reasons, not due to missing automation. External seller onboarding, paid checkout, device push and other earlier owner annotations remain individually PARTIAL/BLOCKED as specified above.

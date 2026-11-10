@@ -70,6 +70,64 @@ function ArticleAgentAdmin() {
             </section>
           </div>
 
+          <section className="space-y-3" aria-label="Google Search index monitoring">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+              <BookOpen className="h-5 w-5 text-gold" aria-hidden />
+              Google URL indexing observations
+            </h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              The private daily monitor checks up to eight canonical public blog URLs from the live
+              sitemaps using Google Search Console URL Inspection. It rotates through the eligible
+              pages and never asks the restricted Indexing API to index ordinary articles.
+              A sitemap submission, successful crawl, or a reported PASS is not a ranking guarantee.
+            </p>
+            {!data.indexMonitorAvailable ? (
+              <p role="alert" className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
+                URL inspection history unavailable. Check the private migration, Google connector,
+                cron job and provider response; no indexed results are assumed.
+              </p>
+            ) : data.indexObservations.length === 0 ? (
+              <p className="rounded-xl border border-border bg-card/50 p-4 text-sm text-muted-foreground">
+                No Google URL Inspection observations recorded yet. The next authorized daily run
+                must complete before this dashboard can report indexed pages.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Showing {data.indexObservations.length} recent inspected URLs, not all indexed URLs.
+                  Unknown, neutral and failed verdicts require further review.
+                </p>
+                {data.indexObservations.map((item) => (
+                  <div key={item.url} className="rounded-xl border border-border bg-card/50 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <a href={item.url} target="_blank" rel="noopener noreferrer"
+                        className="min-w-0 break-all text-sm font-semibold text-emerald-300 underline underline-offset-2">
+                        {item.url.replace("https://ilwirsports.app", "")}
+                      </a>
+                      <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${
+                        item.verdict === "PASS"
+                          ? "border-emerald-400/40 text-emerald-300"
+                          : "border-amber-400/40 text-amber-200"
+                      }`}>
+                        {item.verdict === "PASS" ? "Google reports PASS" : `Not confirmed: ${item.verdict}`}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                      {item.coverage_state ?? "No coverage explanation returned"} · Inspected
+                      {" "}{new Date(item.inspected_at).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT
+                    </p>
+                    {item.google_canonical && item.user_canonical &&
+                      item.google_canonical !== item.user_canonical && (
+                        <p role="status" className="mt-2 break-all text-xs text-amber-200">
+                          Canonical mismatch — Google: {item.google_canonical}
+                        </p>
+                      )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><AlertTriangle className="h-5 w-5 text-gold" aria-hidden /> Authored drafts outside autopilot</h2>
             <p className="text-sm leading-6 text-muted-foreground">

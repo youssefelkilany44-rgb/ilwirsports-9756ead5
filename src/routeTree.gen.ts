@@ -387,6 +387,7 @@ import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
 import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
+import { Route as ApiPublicHooksGscIndexMonitorRouteImport } from './routes/api/public/hooks/gsc-index-monitor'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
@@ -2385,6 +2386,12 @@ const ApiPublicHooksGoldenSessionPickRoute =
     path: '/api/public/hooks/golden-session-pick',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGscIndexMonitorRoute =
+  ApiPublicHooksGscIndexMonitorRouteImport.update({
+    id: '/api/public/hooks/gsc-index-monitor',
+    path: '/api/public/hooks/gsc-index-monitor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksGscSnapshotRoute =
   ApiPublicHooksGscSnapshotRouteImport.update({
     id: '/api/public/hooks/gsc-snapshot',
@@ -3017,6 +3024,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
+  '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
@@ -3435,6 +3443,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
+  '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
@@ -3860,6 +3869,7 @@ export interface FileRoutesById {
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
+  '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
@@ -4284,6 +4294,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
+    | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
@@ -4702,6 +4713,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
+    | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
@@ -5126,6 +5138,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
+    | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
@@ -5357,6 +5370,7 @@ export interface RootRouteChildren {
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
   ApiPublicHooksGoldenSessionPickRoute: typeof ApiPublicHooksGoldenSessionPickRoute
+  ApiPublicHooksGscIndexMonitorRoute: typeof ApiPublicHooksGscIndexMonitorRoute
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
@@ -8047,6 +8061,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGoldenSessionPickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/gsc-index-monitor': {
+      id: '/api/public/hooks/gsc-index-monitor'
+      path: '/api/public/hooks/gsc-index-monitor'
+      fullPath: '/api/public/hooks/gsc-index-monitor'
+      preLoaderRoute: typeof ApiPublicHooksGscIndexMonitorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/gsc-snapshot': {
       id: '/api/public/hooks/gsc-snapshot'
       path: '/api/public/hooks/gsc-snapshot'
@@ -9235,6 +9256,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,
   ApiPublicHooksGoldenSessionAwardRoute: ApiPublicHooksGoldenSessionAwardRoute,
   ApiPublicHooksGoldenSessionPickRoute: ApiPublicHooksGoldenSessionPickRoute,
+  ApiPublicHooksGscIndexMonitorRoute: ApiPublicHooksGscIndexMonitorRoute,
   ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksMembershipRemindersRoute:
@@ -9286,13 +9308,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -8,7 +8,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly] = await Promise.all([
+    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly, indexInspections] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -34,6 +34,9 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
       supabaseAdmin.from("article_agent_weekly_reports" as never)
         .select("id,week_start,status,attempts,claimed_at,sent_at,detail")
         .order("week_start", { ascending: false }).limit(8),
+      supabaseAdmin.from("seo_index_inspections" as never)
+        .select("url,verdict,coverage_state,inspected_at,google_canonical,user_canonical")
+        .order("inspected_at", { ascending: false }).limit(32),
     ]);
     return {
       ledgerAvailable: !runs.error,
@@ -90,6 +93,11 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         claimed_at: string; sent_at: string | null; detail: string | null;
       }>,
       gsc: signals.data ?? null,
+      indexMonitorAvailable: !indexInspections.error,
+      indexObservations: (indexInspections.data ?? []) as Array<{
+        url: string; verdict: string; coverage_state: string | null;
+        inspected_at: string; google_canonical: string | null; user_canonical: string | null;
+      }>,
       checkedAt: new Date().toISOString(),
     };
   });
