@@ -8437,7 +8437,7 @@
       {
         "name": "site_adsense_readiness",
         "title": "Staff: site AdSense readiness audit",
-        "description": "Staff-only (STAFF_ROLES). Audits ads.txt, robots.txt (Mediapartners-Google group), all 7 public trust pages (/about, /contact, /privacy, /terms, /cookies, /disclaimer, /editorial-policy), AdSense loader script presence, and published article count (>= 15 with readiness >= 60 and metadata.sources present).",
+        "description": "Staff-only (STAFF_ROLES). Audits ads.txt, robots access, seven trust pages, loader availability, and an INTERNAL editorial heuristic: >=15 published source-backed articles with readiness >=60. Google does not require a fixed 15-article minimum and approval is external.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
