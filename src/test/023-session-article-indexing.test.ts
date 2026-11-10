@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSessionArticle, processPendingSessionArticles } from "@/lib/session-article/automation.server";
+import { createSessionArticle, processPendingSessionArticles, sessionArticleWindowOffset } from "@/lib/session-article/automation.server";
 import { APP_ORIGIN } from "@/lib/routes";
 
 vi.mock("@/lib/admin-articles.functions", () => ({
@@ -33,6 +33,7 @@ function getPath(row: Row, column: string): any {
  */
 function fakeDb(seed: Record<string, Row[]>) {
   const tables: Record<string, Row[]> = JSON.parse(JSON.stringify(seed));
+  const updates: Array<{ table: string; payload: Row }> = [];
   let nextId = 1;
   const client = {
     from(table: string) {
@@ -99,6 +100,7 @@ function fakeDb(seed: Record<string, Row[]>) {
         update: (value: Row) => {
           mode = "update";
           payload = value;
+          updates.push({ table, payload: value });
           return builder;
         },
         then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
@@ -141,7 +143,7 @@ function fakeDb(seed: Record<string, Row[]>) {
       return builder;
     },
   };
-  return { client, tables };
+  return { client, tables, updates };
 }
 
 // Past venue sessions are already linked to a story, so the backfill never creates extra gateway calls.
@@ -379,5 +381,125 @@ describe("023 indexing 3 — session stories are not caught by the unenriched pr
     delete db.tables.articles[0].metadata.enriched;
     await processPendingSessionArticles(db.client as any, { fetcher: countingFetch(() => aiReply(402)), indexNowFetcher: okIndexNow(), maxItems: 5 });
     expect(db.tables.articles[0].metadata.enriched).toBe(true);
+  });
+});
+
+describe("Spec036 R32 — stable article timestamps and fair read-only background inspection", () => {
+  const countArticleUpdates = (db: ReturnType<typeof seed>) =>
+    db.updates.filter((entry) => entry.table === "articles").length;
+
+  it("does not UPDATE a ready story on every subsequent cron with identical source facts", async () => {
+    const db = seed();
+    const previous = process.env.LOVABLE_API_KEY;
+    process.env.LOVABLE_API_KEY = "test-key";
+    try {
+      await createArticle(db);
+      await processPendingSessionArticles(db.client as any, {
+        fetcher: aiReply(200), indexNowFetcher: okIndexNow(), maxItems: 1,
+      });
+      expect(db.tables.articles[0].metadata.ai_status).toBe("ready");
+      const count = countArticleUpdates(db);
+      const timestamp = db.tables.articles[0].updated_at;
+      await processPendingSessionArticles(db.client as any, {
+        fetcher: aiReply(200), indexNowFetcher: okIndexNow(), maxItems: 1,
+      });
+      await processPendingSessionArticles(db.client as any, {
+        fetcher: aiReply(200), indexNowFetcher: okIndexNow(), maxItems: 1,
+      });
+      expect(countArticleUpdates(db)).toBe(count);
+      expect(db.tables.articles[0].updated_at).toBe(timestamp);
+    } finally {
+      if (previous === undefined) delete process.env.LOVABLE_API_KEY;
+      else process.env.LOVABLE_API_KEY = previous;
+    }
+  });
+
+  it("does not UPDATE private skipped stories after the first legitimate state transition", async () => {
+    const db = seed({ visibility: "private" });
+    await createArticle(db);
+    await processPendingSessionArticles(db.client as any, {
+      fetcher: aiReply(200), indexNowFetcher: okIndexNow(), maxItems: 1,
+    });
+    expect(db.tables.articles[0].status).toBe("draft");
+    expect(db.tables.articles[0].metadata.index_reason).toBe("private_session");
+    const count = countArticleUpdates(db);
+    await processPendingSessionArticles(db.client as any, {
+      fetcher: aiReply(200), indexNowFetcher: okIndexNow(), maxItems: 1,
+    });
+    expect(countArticleUpdates(db)).toBe(count);
+  });
+
+  it("does not UPDATE a failed AI job while its retry window is not yet due", async () => {
+    const db = seed();
+    const previous = process.env.LOVABLE_API_KEY;
+    process.env.LOVABLE_API_KEY = "test-key";
+    try {
+      await createArticle(db);
+      const fetcher = countingFetch(() => aiReply(429));
+      await processPendingSessionArticles(db.client as any, {
+        fetcher, indexNowFetcher: okIndexNow(), maxItems: 1,
+      });
+      expect(db.tables.articles[0].metadata.ai_status).toBe("failed");
+      const count = countArticleUpdates(db);
+      await processPendingSessionArticles(db.client as any, {
+        fetcher, indexNowFetcher: okIndexNow(), maxItems: 1,
+      });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(countArticleUpdates(db)).toBe(count);
+    } finally {
+      if (previous === undefined) delete process.env.LOVABLE_API_KEY;
+      else process.env.LOVABLE_API_KEY = previous;
+    }
+  });
+
+  it("rotates all 50 records without writes when a read-only batch processes 15 stories", () => {
+    const total = 50, batch = 15, anchor = 24 * 60 * 10 * 60_000;
+    const visited = new Set<number>();
+    for (let tick = 0; tick < 10; tick++) {
+      const offset = sessionArticleWindowOffset(total, batch, anchor + tick * 10 * 60_000);
+      for (let i = offset; i < Math.min(total, offset + batch); i++) visited.add(i);
+    }
+    expect(visited.size).toBe(total);
+    expect(sessionArticleWindowOffset(1, 15, anchor)).toBe(0);
+    expect(sessionArticleWindowOffset(50, 15, Number.NaN)).toBe(0);
+  });
+});
+
+describe("Spec036 R32 — owner-edited session recaps remain locked", () => {
+  it("flags changed source facts without rewriting the owner's title, body, FAQ or publish status", async () => {
+    const db = seed();
+    await createArticle(db);
+    const article = db.tables.articles[0];
+    article.metadata = {
+      ...article.metadata,
+      auto: false,
+      ai_status: "manual_locked",
+      facts_hash: "owner-previous-facts",
+    };
+    article.title = "Owner-authored recap — keep this title";
+    article.body_md = "# My own recap\n\n<!-- session-facts:start -->\nMy manual details\n<!-- session-facts:end -->";
+    article.faq = [{ q: "Owner question?", a: "Owner's own answer." }];
+    const baseline = { title: article.title, body_md: article.body_md, faq: JSON.stringify(article.faq), status: article.status };
+    const denyAiFetch = vi.fn(async () => { throw new Error("Locked article must not call an AI provider"); });
+    await processPendingSessionArticles(db.client as any, {
+      maxItems: 1, fetcher: denyAiFetch as any, indexNowFetcher: okIndexNow(),
+    });
+    expect(article.title).toBe(baseline.title);
+    expect(article.body_md).toBe(baseline.body_md);
+    expect(JSON.stringify(article.faq)).toBe(baseline.faq);
+    expect(article.status).toBe(baseline.status);
+    expect(article.metadata.facts_hash).toBe("owner-previous-facts");
+    expect(article.metadata.facts_stale).toBe(true);
+    expect(article.metadata.pending_facts_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(article.metadata.ai_status).toBe("manual_locked");
+    expect(denyAiFetch).not.toHaveBeenCalled();
+
+    const priorUpdates = db.updates.length;
+    await processPendingSessionArticles(db.client as any, {
+      maxItems: 1, fetcher: denyAiFetch as any, indexNowFetcher: okIndexNow(),
+    });
+    expect(db.updates.length).toBe(priorUpdates);
+    expect(article.body_md).toBe(baseline.body_md);
+    expect(denyAiFetch).not.toHaveBeenCalled();
   });
 });

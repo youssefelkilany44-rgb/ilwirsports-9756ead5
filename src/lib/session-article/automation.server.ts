@@ -14,6 +14,19 @@ const MAX_BATCH_SIZE = 20;
  * finishes the item in hand) and the rows left over are picked up by the next run.
  */
 const RUN_BUDGET_MS = 25_000;
+const SESSION_ARTICLE_CRON_INTERVAL_MS = 10 * 60_000;
+
+/**
+ * Rotate a stable-ID window across session articles without rewriting their
+ * public updated_at merely to move a cursor. Sorting by updated_at and touching
+ * every skipped row used to falsify sitemap lastmod on every cron pass.
+ */
+export function sessionArticleWindowOffset(total: number, windowSize: number, atMs: number): number {
+  if (!Number.isFinite(total) || total <= windowSize || windowSize < 1 || !Number.isFinite(atMs)) {
+    return 0;
+  }
+  return (Math.floor(atMs / SESSION_ARTICLE_CRON_INTERVAL_MS) * windowSize) % total;
+}
 /** A single gateway call is cut off here so one slow response cannot use the whole run. */
 const AI_CALL_TIMEOUT_MS = 15_000;
 /** Failed AI passes retry on this schedule, then stop with `retries_exhausted`. The template stays live throughout. */
@@ -522,29 +535,25 @@ async function refreshFactsForArticle(
   if (metadata.facts_hash === hash) return article;
   const template = renderSessionArticleTemplate(facts);
   if (metadata.auto === false) {
-    // Refresh marked facts blocks, while preserving any staff-edited prose.
-    // If an editor removed the markers, keep the full copy locked and leave
-    // the previous facts hash so a later run can retry safely.
-    const refreshed = replaceSessionArticleFactBlocks(article.body_md ?? "", template.body_md);
+    // The owner explicitly locked this copy: do not silently rewrite its
+    // title, body (including formerly generated fact blocks), FAQ or status.
+    // Record newly changed source facts once for an editor's review, rather
+    // than accepting a new facts_hash for prose that was never actually fixed.
+    if (metadata.facts_stale === true && metadata.pending_facts_hash === hash
+        && metadata.ai_status === "manual_locked") return article;
     const nextMetadata = {
       ...metadata,
-      ...(refreshed.complete
-        ? { facts_hash: hash, facts_stale: false }
-        : { facts_stale: true, pending_facts_hash: hash }),
+      facts_stale: true,
+      pending_facts_hash: hash,
       ai_status: "manual_locked",
       facts_checked_at: new Date().toISOString(),
     };
-    await client
+    const { error } = await client
       .from("articles")
-      .update({
-        title: template.title,
-        faq: template.faq.map((item) => ({ q: item.question, a: item.answer })),
-        ...(refreshed.body !== article.body_md ? { body_md: refreshed.body } : {}),
-        metadata: nextMetadata,
-        updated_at: new Date().toISOString(),
-      })
+      .update({ metadata: nextMetadata })
       .eq("id", article.id);
-    return { ...article, title: template.title, body_md: refreshed.body, metadata: nextMetadata };
+    if (error) throw new Error("Could not record changed source facts for a locked article.");
+    return { ...article, metadata: nextMetadata };
   }
   const status = facts.session.isPublic ? "published" : "draft";
   const next = {
@@ -600,30 +609,40 @@ async function processOneArticle(
   fetcher: typeof fetch,
 ) {
   // Every write below carries enriched:true, so existing rows are normalized as they are processed.
+  const requiresLegacyEnrichment = articleInput.metadata?.enriched !== true;
   const article: ArticleRow = {
     ...articleInput,
     metadata: { ...(articleInput.metadata ?? {}), enriched: true },
   };
   if (!article.session_id) {
-    await updateArticle(client, article, {
-      status: "archived",
-      metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
-    });
+    if (article.status !== "archived" || article.metadata.ai_status !== "skipped_missing_session"
+        || requiresLegacyEnrichment) {
+      await updateArticle(client, article, {
+        status: "archived",
+        metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
+      });
+    }
     return { refreshed: false, ai: "skipped" as const };
   }
   const session = await readSession(client, article.session_id);
   if (!session) {
-    await updateArticle(client, article, {
-      status: "archived",
-      metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
-    });
+    if (article.status !== "archived" || article.metadata.ai_status !== "skipped_missing_session"
+        || requiresLegacyEnrichment) {
+      await updateArticle(client, article, {
+        status: "archived",
+        metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
+      });
+    }
     return { refreshed: false, ai: "skipped" as const };
   }
   if (isQaSession(session)) {
-    await updateArticle(client, article, {
-      status: "archived",
-      metadata: { ...article.metadata, ai_status: "skipped_qa" },
-    });
+    if (article.status !== "archived" || article.metadata.ai_status !== "skipped_qa"
+        || requiresLegacyEnrichment) {
+      await updateArticle(client, article, {
+        status: "archived",
+        metadata: { ...article.metadata, ai_status: "skipped_qa" },
+      });
+    }
     return { refreshed: false, ai: "skipped" as const };
   }
 
@@ -644,38 +663,55 @@ async function processOneArticle(
   const current = await refreshFactsForArticle(client, article, facts);
   const metadata = current.metadata && typeof current.metadata === "object" ? current.metadata : {};
   if (isPrivateSession(session)) {
-    await updateArticle(client, current, {
-      status: "draft",
-      metadata: {
-        ...metadata,
-        ai_status: "skipped_private",
-        indexable: false,
-        index_reason: "private_session",
-      },
-    });
+    if (current.status !== "draft" || metadata.ai_status !== "skipped_private"
+        || metadata.indexable !== false || metadata.index_reason !== "private_session"
+        || (requiresLegacyEnrichment && current === article)) {
+      await updateArticle(client, current, {
+        status: "draft",
+        metadata: {
+          ...metadata,
+          ai_status: "skipped_private",
+          indexable: false,
+          index_reason: "private_session",
+        },
+      });
+    }
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (facts.session.isCancelled) {
     const template = renderSessionArticleTemplate(facts);
-    await updateArticle(client, current, {
-      ...(metadata.auto === false ? {} : { body_md: template.body_md }),
-      status: "published",
-      metadata: {
-        ...metadata,
-        ai_status: "cancelled",
-        indexable: false,
-        index_reason: "cancelled_session",
-      },
-    });
+    const visibleCopyChanged = metadata.auto !== false && template.body_md !== current.body_md;
+    if (current.status !== "published" || metadata.ai_status !== "cancelled"
+        || metadata.indexable !== false || metadata.index_reason !== "cancelled_session"
+        || visibleCopyChanged || (requiresLegacyEnrichment && current === article)) {
+      await updateArticle(client, current, {
+        ...(metadata.auto === false ? {} : { body_md: template.body_md }),
+        status: "published",
+        metadata: {
+          ...metadata,
+          ai_status: "cancelled",
+          indexable: false,
+          index_reason: "cancelled_session",
+        },
+      });
+    }
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (metadata.auto === false || !["pending", "failed"].includes(String(metadata.ai_status))) {
-    await updateArticle(client, current, { metadata: { ...metadata } });
+    // A ready/manual-locked story with unchanged source facts needs no UPDATE.
+    // pg_trigger articles_set_updated_at would otherwise announce fake freshness
+    // in sitemaps, Article.dateModified and the store's public change history.
+    if (requiresLegacyEnrichment && current === article) {
+      await updateArticle(client, current, { metadata: { ...metadata } });
+    }
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (aiRetryDeferred(metadata)) {
-    // Rotate the row so it does not block the batch, but make no gateway call until the window opens.
-    await updateArticle(client, current, { metadata: { ...metadata } });
+    // Keep the retry date stable, and rotate the next scheduled selection using
+    // a read-only stable-ID window instead of a fake updated_at write.
+    if (requiresLegacyEnrichment && current === article) {
+      await updateArticle(client, current, { metadata: { ...metadata } });
+    }
     return { refreshed: current !== article, ai: "skipped" as const };
   }
 
@@ -898,14 +934,23 @@ export async function processPendingSessionArticles(
   // Reserve a small part of each run for backfill so a large existing set of
   // articles cannot indefinitely starve older public sessions without one.
   const articleBudget = maxItems > 1 ? Math.max(1, maxItems - Math.ceil(maxItems / 4)) : 1;
-  const batch = await client
+  const countResult = await client
+    .from("articles")
+    .select("id", { count: "exact", head: true })
+    .eq("metadata->>session_article", "true");
+  if (countResult.error) throw new Error("Could not count session articles for fair processing.");
+  const total = Number(countResult.count ?? 0);
+  const offset = sessionArticleWindowOffset(total, articleBudget, startedAt);
+  const query = client
     .from("articles")
     .select(
       "id,session_id,slug,title,excerpt,body_md,faq,author_name,country_code,status,metadata,updated_at",
     )
     .eq("metadata->>session_article", "true")
-    .order("updated_at", { ascending: true })
-    .limit(articleBudget);
+    .order("id", { ascending: true });
+  const batch = offset > 0
+    ? await query.range(offset, offset + articleBudget - 1)
+    : await query.limit(articleBudget);
   if (batch.error) throw new Error("Could not load session articles for processing.");
 
   const articles = (batch.data ?? []) as ArticleRow[];

@@ -34,6 +34,14 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run SEO test suite
         run: bunx vitest run src/test/seo-taxonomy.test.ts src/test/seo-jsonld-article.test.ts src/test/seo-jsonld-hubs.test.ts src/test/seo-structured-data-coverage.test.ts src/test/seo-sitemap.test.ts src/test/seo-orphan.test.ts src/test/seo-hub-links.test.ts src/test/seo-sportsevent-fields.test.ts src/test/seo-graphhubs-wiring.test.ts src/test/seo-diagnostics-allowlist.test.ts src/test/seo-workflow-dispatch.test.ts src/test/seo-dispatch-validation.test.ts --reporter=default --reporter=json --outputFile=reports/seo-vitest.json
+      - name: Verify real deployed SEO routes (scheduled/manual only)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p reports
+          curl --fail --silent --show-error --location --max-time 55 --retry 2 \
+            https://ilwirsports.app/api/public/seo-coverage \
+            --output reports/live-seo-coverage.json
+          bun scripts/check-live-seo-coverage.ts
       - name: Generate thin/orphan reports
         if: always()
         run: bun scripts/seo-reports.ts
