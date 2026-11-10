@@ -1,5 +1,11 @@
 /** Source-driven public store CTA: never direct readers to an unpublished/archived product. */
-export type PublicArticleProductLink = { slug: string; title: string; image_url: string | null };
+export type PublicArticleProductLink = {
+  slug: string;
+  title: string;
+  image_url: string | null;
+  /** Exact live catalog pre-order flag, not an inference from stock or product copy. */
+  preorder: boolean;
+};
 
 export function getPublicArticleProductLink(input: {
   slug?: string | null;
@@ -8,6 +14,7 @@ export function getPublicArticleProductLink(input: {
   is_active?: boolean | null;
   catalog_visible?: boolean | null;
   archived_at?: string | null;
+  preorder?: boolean | null;
   thumb_url?: string | null;
   product_images?: Array<{ url?: string | null; position?: number | null }> | null;
 } | null): PublicArticleProductLink | null {
@@ -22,5 +29,5 @@ export function getPublicArticleProductLink(input: {
   const image_url = sourceImageUrls.find((url) =>
     /^https:\/\/[^\s/]+\/\S+\.(?:png|jpe?g|webp|avif)(?:[?#]\S*)?$/i.test(url ?? "")
   ) ?? null;
-  return { slug, title, image_url };
+  return { slug, title, image_url, preorder: input.preorder === true };
 }

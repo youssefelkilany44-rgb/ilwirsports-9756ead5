@@ -510,3 +510,12 @@ Research: React state snapshot https://react.dev/learn/state-as-a-snapshot ; Tan
 - [ ] R26-C1 [RELEASE] Guarded GitHub main push, Lovable source import and explicit production deployment of the static guide design.
 - [ ] R26-C2 [BROWSER] Validate 320, 375, 768, 1280px on representative permanent guide routes; one H1, clear headings, >=1.5 text line-height, zero JS/hydration/overflow errors, 200% text zoom and CTA navigation. Verify non-product guides do not show misleading purchase cards.
 - [ ] R26-C3 [CROSS-READER] Verify public session review article full-story typography, unauthenticated privacy/noindex and role-safe feedback, plus 200% text zoom on Obsidian CMS article. N17 overall remains PARTIAL until these pass.
+
+### R27 — 10 November 2026: product-blog pre-order truth + consented click attribution
+
+- [x] R27-A1 [PRODUCTION MCP] Official linked Obsidian product is published/active but marked `preorder=true`; 30 physical variants, 0 recorded stock/reservations, 3 package tiers RM35/RM75/RM110 with no package price mismatch. Do not describe this product as ready-to-ship inventory. Active HitPay mode sandbox. 7d store funnel: 60 store views, 54 PDP views, 1 cart add, 0 recorded checkouts and 0 verified paid orders.
+- [x] R27-B1 [SOURCE] Public product bridge receives actual catalog `preorder` boolean in its safe source query and changes title, explanatory copy, accessible action label and button text to clearly say `pre-order`, with official PDP link unchanged. Never invent dates, shipping times, available quantities or merchant discounts.
+- [x] R27-B2 [SOURCE] Consent-gated click-only event `article_product_cta_click` includes public article/product slugs and placement, excludes user identity and price; only fires from real CTA click when ads/analytics consent is granted and gtag exists. Click never recorded as paid order, and analytics failure never blocks PDP navigation.
+- [ ] R27-C1 [UNIT] R27 pre-order link and analytics privacy tests; regression and 8GB TypeScript with no unwanted variants/commerce behavior changes.
+- [ ] R27-C2 [RELEASE] Fast-forward protected push to GitHub main, confirm Lovable import/deploy and both public domain URLs.
+- [ ] R27-C3 [LIVE] 320–1280 article CTA displays `pre-order`, links to official PDP, no hydration/overflow/JS errors, and does not report price or stock/delivery as verified when not. Real consented GA4 event/attribution delivery remains a separate provider test; no fabricated conversion uplift.

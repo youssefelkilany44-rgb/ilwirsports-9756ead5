@@ -62,7 +62,9 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(getPublicArticleProductLink(sourceProduct)).toEqual({
       slug: "ilwir-obsidian-energy", title: "ILWIR Obsidian Energy",
       image_url: sourceProduct.thumb_url,
+      preorder: false,
     });
+    expect(getPublicArticleProductLink({ ...sourceProduct, preorder: true })?.preorder).toBe(true);
     expect(getPublicArticleProductLink({
       ...sourceProduct, thumb_url: null,
       product_images: [
@@ -86,7 +88,10 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(review).toContain("ilwir-reading-content");
     expect(blog).toContain("<ArticleProductBridge product={a.product_link}");
     expect(cta).toContain('to="/product/$slug"');
-    expect(cta).toContain("Explore options &amp; buy");
+    expect(cta).toContain('"Explore options & buy"');
+    expect(cta).toContain('"Explore options & pre-order"');
+    expect(cta).toContain("trackArticleProductClick");
+    expect(loader).toContain("archived_at,preorder,thumb_url");
     expect(loader).toContain("getPublicArticleProductLink(product)");
     expect(blog).toContain("typeof f?.q");
     // Avoid SSR in UTC and browser in Malaysia printing different calendar dates.

@@ -1068,7 +1068,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     if (typeof productId === "string" && productId) {
       try {
         const { data: product, error } = await supabaseAdmin.from("products")
-          .select("slug,title,status,is_active,catalog_visible,archived_at,thumb_url,product_images(url,position)")
+          .select("slug,title,status,is_active,catalog_visible,archived_at,preorder,thumb_url,product_images(url,position)")
           .eq("id", productId).maybeSingle();
         if (!error) product_link = getPublicArticleProductLink(product);
       } catch { /* Nonessential product CTA must not take the article offline. */ }

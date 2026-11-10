@@ -353,12 +353,12 @@ function BlogArticle() {
         />
       )}
       <ReadingProgress />
-      {a.product_link && <ArticleProductBridge product={a.product_link} />}
+      {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} />}
       <div
         className="ilwir-reading-content mx-auto mt-12"
         dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title)) }}
       />
-      {a.product_link && <ArticleProductBridge product={a.product_link} compact />}
+      {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} compact />}
       {visibleFaqs.length > 0 && (
         <section aria-label="Frequently asked questions" className="mx-auto mt-14 max-w-[66ch]">
           <p className="text-[11px] font-bold uppercase tracking-[0.20em] text-gold">Helpful details</p>
