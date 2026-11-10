@@ -79,6 +79,7 @@ export function BlogPost({
                     year: "numeric",
                     month: "long",
                     day: "numeric",
+                    timeZone: "Asia/Kuala_Lumpur",
                   })}
                 </time>
               </>
@@ -94,17 +95,16 @@ export function BlogPost({
           <p className="mt-2 text-base leading-relaxed text-mist">{intro}</p>
         </section>
 
-        <article className="mt-12 space-y-10">
+        {/* Permanent editorial guides share the same long-form typography as
+            CMS product stories and public session recaps. Each heading and
+            paragraph remains semantic, crawlable and authored—not rewritten. */}
+        <article className="mx-auto mt-12 space-y-12">
           {sections.map((s) => (
-            <section key={s.heading}>
-              <h2 className="font-display text-2xl font-bold">{s.heading}</h2>
-              <div className="mt-4 space-y-4">
-                {s.body.map((p, i) => (
-                  <p key={i} className="text-[15px] leading-relaxed text-mist">
-                    {p}
-                  </p>
-                ))}
-              </div>
+            <section key={s.heading} className="ilwir-reading-content">
+              <h2>{s.heading}</h2>
+              {s.body.map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
             </section>
           ))}
         </article>
