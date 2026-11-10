@@ -38,7 +38,7 @@ export const Route = createFileRoute("/blog/sports-near-me-malaysia")({
         {
           heading: "Sport + city long-tail pages",
           body: [
-            "If you know your sport and city, jump straight in: /futsal-kuala-lumpur, /badminton-petaling-jaya, /padel-subang, /pickleball-shah-alam. Each page lists live sessions, public clubs and trending venues in that city.",
+            "If you know your sport and city, start with /futsal-kuala-lumpur, /badminton-petaling-jaya or /padel-subang. For broader discovery use /pickleball-malaysia or /padel-malaysia. These pages connect you to relevant public sessions and community resources when available.",
             "These pages auto-update — bookmark the ones you use weekly.",
           ],
         },

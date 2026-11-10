@@ -931,8 +931,8 @@ function SiteFooterLinks() {
     { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },
     { label: "Badminton in Petaling Jaya", href: "/badminton-petaling-jaya" },
     { label: "Padel in Subang", href: "/padel-subang" },
-    { label: "Pickleball in Shah Alam", href: "/pickleball-shah-alam" },
-    { label: "Padel in Mont Kiara", href: "/padel-mont-kiara" },
+    { label: "Pickleball in Malaysia", href: "/pickleball-malaysia" },
+    { label: "Padel in Malaysia", href: "/padel-malaysia" },
   ];
   return (
     <footer

@@ -17,6 +17,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import {
   resolveRepo,
+  isCurrentSeoRepository, SEO_CANONICAL_REPOSITORY,
   validateDispatchKey,
   withRetry,
   timingSafeEqualStr,
@@ -102,6 +103,8 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
 
         const env = {
           githubToken: !!token,
+          repoCurrent: isCurrentSeoRepository(repo),
+          expectedRepo: SEO_CANONICAL_REPOSITORY,
           githubRepository: !!repo,
           repoSource: process.env.GITHUB_REPOSITORY
             ? "GITHUB_REPOSITORY"
@@ -146,6 +149,8 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         }
         return respond({
           ok:
+            env.repoCurrent &&
+            fileRes.ok &&
             env.githubToken &&
             env.githubRepository &&
             env.seoDispatchKey &&
@@ -155,6 +160,8 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           repo,
           ref,
           workflow,
+          githubAccessStatus: fileRes.status,
+          githubApiReadable: fileRes.ok,
           workflowOk,
           dispatchOk,
           allowedInputs: inputSchema.map((i) => i.name),
@@ -211,6 +218,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         const provided = request.headers.get("x-seo-dispatch-key") ?? "";
         if (!timingSafeEqualStr(provided, process.env.SEO_DISPATCH_KEY!)) {
           return new Response("Unauthorized", { status: 401 });
+        }
+        if (!isCurrentSeoRepository(repo)) {
+          return Response.json({
+            ok: false, stage: "repository",
+            error: "Configured GitHub repository is stale. Update GITHUB_REPO to the current ILWIR repository before dispatching.",
+          }, { status: 409 });
         }
 
         // 3. Body validation.

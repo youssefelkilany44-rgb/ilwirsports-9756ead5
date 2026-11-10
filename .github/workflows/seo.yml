@@ -1,6 +1,10 @@
 name: SEO Tests
 
 on:
+  # Daily non-mutating SEO tests and artifact reports, 10:27 MYT.
+  # Not the content publisher; article/Google jobs run under authenticated DB cron.
+  schedule:
+    - cron: "27 2 * * *"
   workflow_dispatch:
     inputs:
       only:

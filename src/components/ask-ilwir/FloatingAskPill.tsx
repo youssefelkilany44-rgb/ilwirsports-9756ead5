@@ -636,12 +636,12 @@ function FloatingAskPillInner() {
   }, [open]);
 
   // The site footer is always present for crawlable location links. Hide the
-  // fixed pill while its Mont Kiara link is visible so the link never sits
+  // fixed pill while the padel guide link is visible so the link never sits
   // beneath the pill at the end of a page.
   React.useEffect(() => {
     if (!hydrated || typeof IntersectionObserver === "undefined") return;
     const footerLink = document.querySelector<HTMLAnchorElement>(
-      'a[href="/padel-mont-kiara"]',
+      'a[href="/padel-malaysia"]',
     );
     if (!footerLink) {
       setFooterLinkVisible(false);

@@ -40,12 +40,16 @@ type Diag = {
     githubToken: boolean;
     githubRepository: boolean;
     repoSource: string | null;
+    repoCurrent?: boolean;
+    expectedRepo?: string;
     seoDispatchKey: boolean;
     seoDispatchKeyReason: string | null;
   };
   repo?: string;
   ref?: string;
   workflow?: string;
+  githubAccessStatus?: number;
+  githubApiReadable?: boolean;
   workflowOk?: boolean;
   dispatchOk?: boolean;
   allowedInputs?: string[];
@@ -176,7 +180,8 @@ function SeoDispatchPage() {
         <div>
           <h1 className="text-xl font-semibold text-gold tracking-tight">SEO Dispatch</h1>
           <p className="text-xs text-mist">
-            Verify GitHub credentials, workflow trigger, and dispatch the SEO scan.
+            Optional manual GitHub SEO test dispatch. The hourly Article Agent and daily
+            Google URL-inspection monitor are separate scheduled server jobs; this button does not run them.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
@@ -192,15 +197,19 @@ function SeoDispatchPage() {
           <div className="text-sm text-mist">Loading…</div>
         ) : (
           <>
-            <Row ok={diag.env?.githubToken} label="GITHUB_TOKEN" hint="Token with actions:write" />
             <Row
-              ok={diag.env?.githubRepository}
-              label="Repository env"
-              hint={
-                diag.env?.repoSource
-                  ? `Resolved from ${diag.env.repoSource} → ${diag.repo}`
-                  : "Set GITHUB_REPOSITORY or GITHUB_REPO"
-              }
+              ok={!!diag.githubApiReadable}
+              label="GitHub API read access"
+              hint={diag.githubAccessStatus
+                ? `Credential configured: ${diag.env?.githubToken ? "yes" : "no"} · GitHub HTTP ${diag.githubAccessStatus}.`
+                : "Token must allow reading the current repository and running Actions."}
+            />
+            <Row
+              ok={!!diag.env?.repoCurrent}
+              label="Current source repository"
+              hint={diag.env?.repoSource
+                ? `Configured ${diag.env.repoSource}: ${diag.repo}; expected ${diag.env.expectedRepo}`
+                : `Set GITHUB_REPO to ${diag.env?.expectedRepo ?? "the current ILWIR repository"}`}
             />
             <Row
               ok={diag.env?.seoDispatchKey}
@@ -222,6 +231,34 @@ function SeoDispatchPage() {
               }
             />
           </>
+        )}
+      </section>
+
+      <section role="note" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-6 text-amber-100">
+        <p className="font-semibold text-gold">Manual diagnostic, not the autonomous publisher</p>
+        <p>
+          This screen dispatches the repository's SEO tests workflow on demand. The scheduled
+          content publisher and private Google inspection cron use their own recorded jobs.
+          GitHub Actions also has a daily scheduled SEO-test run. These checks do not publish,
+          edit articles, or guarantee Google indexing.
+        </p>
+        {diag && !diag.env.repoCurrent && (
+          <p role="alert" className="mt-2">
+            Repository mismatch: update the deployed GITHUB_REPO or GITHUB_REPOSITORY
+            setting to {diag.env.expectedRepo}. The older repository must not receive new dispatches.
+          </p>
+        )}
+        {diag?.githubAccessStatus === 401 && (
+          <p role="alert" className="mt-2">
+            GitHub rejected the configured credential (HTTP 401). The existence of a token
+            is not proof that it works; verify/rotate the server credential with Actions permissions.
+          </p>
+        )}
+        {diag && !diag.env.seoDispatchKey && (
+          <p role="alert" className="mt-2">
+            SEO_DISPATCH_KEY is absent or invalid. The manual dispatch remains disabled
+            until a server-side shared secret is configured. Never paste it into public chat.
+          </p>
         )}
       </section>
 

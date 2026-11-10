@@ -30,6 +30,10 @@ function BrandingPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string>("");
+  // The deployed PWA manifest is the source of truth for installed icons.
+  // Branding storage may have zero active rows even when static icons are live.
+  const [currentManifestIcon, setCurrentManifestIcon] = useState("/android-chrome-192x192.png?v=1780500000");
+  const [manifestState, setManifestState] = useState<"loading" | "live" | "unavailable">("loading");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const loadActive = useCallback(async () => {
@@ -47,6 +51,26 @@ function BrandingPage() {
   useEffect(() => {
     loadActive();
   }, [loadActive]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/manifest.webmanifest", { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error("manifest_unavailable");
+        return res.json();
+      })
+      .then((manifest: { icons?: Array<{ src?: string; sizes?: string }> }) => {
+        if (cancelled) return;
+        const icon = manifest.icons?.find((entry) => entry.sizes === "192x192");
+        // Refuse third-party, protocol-relative and data image URLs.
+        if (icon?.src && /^\/(?!\/)[a-z0-9/_-]+\.png(?:\?[a-z0-9=&_-]+)?$/i.test(icon.src)) {
+          setCurrentManifestIcon(icon.src);
+          setManifestState("live");
+        } else setManifestState("unavailable");
+      })
+      .catch(() => { if (!cancelled) setManifestState("unavailable"); });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleUpload = useCallback(
     async (file: File) => {
@@ -125,6 +149,42 @@ function BrandingPage() {
         </p>
       </header>
 
+      <section aria-label="Deployed public branding" className="rounded-2xl border border-emerald-500/20 bg-card/70 p-5">
+        <h2 className="font-display text-lg font-semibold text-pearl">Currently served to visitors</h2>
+        <p className="mt-2 text-xs leading-6 text-muted-foreground">
+          These are public deployed files, not the separate uploaded branding-storage draft.
+          Opening the real URL confirms what visitors and link previews receive. Installed PWA
+          icons and WhatsApp share previews may stay cached after changes.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
+            <p className="mb-3 text-xs font-semibold text-gold">PWA icon · manifest 192×192</p>
+            <img src={currentManifestIcon} alt="Current public ILWIR SPORTS app icon" className="h-24 w-24 rounded-2xl object-contain ring-1 ring-white/10" />
+            <p role="status" className="mt-3 text-[11px] text-muted-foreground">
+              {manifestState === "live" ? "Loaded from live manifest" : manifestState === "loading" ? "Checking live manifest…" : "Manifest could not be confirmed; showing last known public path"}
+            </p>
+            <a href={currentManifestIcon} target="_blank" rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center break-all text-xs text-emerald-300 underline underline-offset-2">
+              Open current icon file
+            </a>
+          </div>
+          <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
+            <p className="mb-3 text-xs font-semibold text-gold">Default WhatsApp / Open Graph image · 1200×630</p>
+            <img src="/og-default.jpg?v=3" alt="Default ILWIR SPORTS link-sharing preview graphic"
+              className="aspect-[40/21] w-full rounded-lg border border-border/60 object-cover" loading="lazy" />
+            <a href="/og-default.jpg?v=3" target="_blank" rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center text-xs text-emerald-300 underline underline-offset-2">
+              Open default OG image file
+            </a>
+            <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+              Individual article, club and session links can override this default with their own image.
+              To change the global preview safely, deploy a versioned asset and update the shared OG metadata;
+              uploading an icon here does not replace the live OG image.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex flex-wrap items-center gap-4">
           <label
@@ -177,7 +237,8 @@ function BrandingPage() {
           </div>
         ) : !active ? (
           <p className="text-sm text-muted-foreground">
-            No icon set published yet. Upload a master icon above to get started.
+            No active icon in the branding upload ledger yet. The actual deployed
+            app icon and default share image are previewed above; they are not missing.
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

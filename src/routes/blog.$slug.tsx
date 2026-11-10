@@ -13,6 +13,7 @@ import { buildSessionEventJsonLd } from "@/lib/session-article/event-jsonld";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SessionReviewsSection } from "@/components/articles/SessionReviewsSection";
 import { ArticleProductBridge } from "@/components/articles/ArticleProductBridge";
+import { linkedArticleAuthor } from "@/lib/article-author-identity";
 
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
@@ -295,6 +296,7 @@ function ArticleSocialBlock({ articleId }: { articleId: string }) {
 function BlogArticle() {
   const a = Route.useLoaderData();
   const visibleFaqs = normalizeArticleFaqs((a as any).faq);
+  const byline = linkedArticleAuthor(a.author_byline);
 
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (
@@ -330,7 +332,19 @@ function BlogArticle() {
           </p>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist">
-          <span>By {a.author_byline}</span>
+          {byline.href ? (
+            <a href={byline.href}
+              className="inline-flex min-h-8 items-center gap-2 rounded-full text-emerald-200 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+              aria-label={`Read about author ${byline.name}`}>
+              {byline.avatar && (
+                <img src={byline.avatar} alt="" width={24} height={24}
+                  className="pointer-events-none h-6 w-6 shrink-0 rounded-full border border-gold/20 object-cover" />
+              )}
+              <span>By {byline.name}</span>
+            </a>
+          ) : (
+            <span>By {byline.name}</span>
+          )}
           {a.published_at && (
             <>
               <span aria-hidden="true">·</span>

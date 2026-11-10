@@ -461,10 +461,21 @@ function ArticlesList() {
                       <Link
                         to="/admin/articles/$id"
                         params={{ id: a.id }}
-                        className="rounded border border-border px-2 py-1 text-xs hover:border-primary"
+                        className="inline-flex min-h-11 items-center rounded border border-border px-3 py-2 text-xs hover:border-primary"
                       >
                         Edit
                       </Link>
+                      {a.status === "published" && a.slug && (
+                        <a
+                          href={`/blog/${encodeURIComponent(a.slug)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View live article: ${a.title}`}
+                          className="inline-flex min-h-11 items-center rounded border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                        >
+                          View live
+                        </a>
+                      )}
                       {a.status !== "published" && (
                         <button
                           onClick={() => transition(a, "published")}

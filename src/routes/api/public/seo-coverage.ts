@@ -29,8 +29,10 @@ const STATIC_ROUTES: { kind: Kind; path: string }[] = [
   { kind: "city", path: "/futsal-kuala-lumpur" },
   { kind: "city", path: "/badminton-petaling-jaya" },
   { kind: "city", path: "/padel-subang" },
-  { kind: "city", path: "/pickleball-shah-alam" },
-  { kind: "city", path: "/padel-mont-kiara" },
+  // The two former city targets were actual HTTP 404s on 2026-11-10.
+  // Audit established canonical 200 national guides instead of scoring dead URLs.
+  { kind: "static", path: "/pickleball-malaysia" },
+  { kind: "static", path: "/padel-malaysia" },
 ];
 
 const PER_KIND_LIMIT = 5;

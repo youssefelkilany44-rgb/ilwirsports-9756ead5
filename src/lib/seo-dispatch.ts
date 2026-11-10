@@ -5,6 +5,13 @@
  * without booting the TanStack server runtime.
  */
 
+/** Current verified source repository. Never silently dispatch to the stale Lovable remix. */
+export const SEO_CANONICAL_REPOSITORY = "youssefelkilany44-rgb/ilwirsports-9756ead5";
+
+export function isCurrentSeoRepository(repo: string | null): boolean {
+  return repo === SEO_CANONICAL_REPOSITORY;
+}
+
 /** Resolve the GitHub repo from either `GITHUB_REPOSITORY` or `GITHUB_REPO`. */
 export function resolveRepo(env: NodeJS.ProcessEnv = process.env): string | null {
   const raw = env.GITHUB_REPOSITORY || env.GITHUB_REPO || "";

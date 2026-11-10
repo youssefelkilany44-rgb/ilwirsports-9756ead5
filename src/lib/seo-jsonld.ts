@@ -103,8 +103,8 @@ export function buildEditorialPersonNode() {
 
 /**
  * Founder Person node — Yusuf Hatem (owner-confirmed spelling, 2026-10-24).
- * Injected into every article @graph so crawlers see one consistent E-E-A-T
- * author entity linking back to the organization. Only owner-confirmed facts
+ * Linked only from articles whose stored byline matches the real founder.
+ * Other contributors must not inherit the founder's verified credentials. Only owner-confirmed facts
  * are published here; sameAs stays out until the owner confirms a public link.
  */
 export const FOUNDER_NAME = "Yusuf Hatem";
@@ -115,6 +115,11 @@ export const FOUNDER_TITLE = "Founder, ILWIR Sports";
 /** Person.jobTitle. The BEM registration number is never published. */
 export const FOUNDER_JOB_TITLE = "Graduate Mechatronics Engineer";
 export const FOUNDER_PROFILE_SLUG = "yusuf-hatem";
+/** Only these verified editorial bylines may reference the founder Person node. */
+export function isVerifiedFounderByline(value: string | null | undefined): boolean {
+  const name = value?.trim();
+  return name === FOUNDER_NAME || FOUNDER_LEGACY_NAMES.some((alias) => alias === name);
+}
 export const FOUNDER_EDUCATION = ["De Montfort University", "Asia Pacific University"] as const;
 export const FOUNDER_LANGUAGES = ["ar", "en", "ms"] as const;
 
@@ -127,6 +132,7 @@ export function buildFounderPersonNode() {
     description:
       "BEM-registered Graduate Engineer (mechatronics), based in Kuala Lumpur, Malaysia. Founder of ILWIR SPORTS.",
     url: `${APP_ORIGIN}/authors/${FOUNDER_PROFILE_SLUG}`,
+    image: `${APP_ORIGIN}/authors/yusuf-hatem-avatar.jpg`,
     worksFor: { "@id": ORG_ID },
     alumniOf: FOUNDER_EDUCATION.map((name) => ({ "@type": "CollegeOrUniversity", name })),
     knowsLanguage: [...FOUNDER_LANGUAGES],
@@ -182,11 +188,16 @@ export function buildArticleGraph(input: {
 
   const graph: unknown[] = [article, buildOrganizationNode(), breadcrumb];
   if (isEditorial) graph.push(buildEditorialPersonNode());
-  // Founder entity rides along on every article so the author chain
-  // (Article → Person → Organization) always terminates at real credentials.
-  if (!isEditorial) {
+  // Do not misattribute articles by an independent writer to the founder.
+  // Founder credentials belong only to an actual founder byline.
+  if (!isEditorial && isVerifiedFounderByline(input.article.authorName)) {
     article.author = { "@id": `${APP_ORIGIN}/#founder` };
     graph.push(buildFounderPersonNode());
+  } else if (!isEditorial) {
+    const authorName = input.article.authorName?.trim();
+    article.author = authorName
+      ? { "@type": "Person", name: authorName }
+      : { "@id": ORG_ID };
   }
   if (input.faq?.length) graph.push(buildFaqJsonLd(input.faq, input.article.url));
   return { "@context": "https://schema.org", "@graph": graph };

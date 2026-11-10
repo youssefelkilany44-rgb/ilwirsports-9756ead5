@@ -89,6 +89,8 @@ const AUTHORS: Record<string, Author> = {
       "ABB IRB-120 robot path programming",
     ],
     names: [FOUNDER_NAME, ...FOUNDER_LEGACY_NAMES],
+    // Owner-provided optimized portrait: only for this verified Person.
+    avatar: "/authors/yusuf-hatem-avatar.jpg",
   },
 };
 
@@ -222,13 +224,17 @@ function AuthorPage() {
         <Link to="/">Home</Link> / Authors
       </nav>
       <header className="mt-4 flex items-center gap-4">
-        {/* Headshot placeholder: no photo is published until the owner supplies one. */}
-        <span
-          aria-hidden="true"
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-card font-display text-lg font-bold text-foreground"
-        >
-          {initialsOf(author.name)}
-        </span>
+        {author.slug === FOUNDER_PROFILE_SLUG && author.avatar ? (
+          <img src={author.avatar} width={64} height={64}
+            alt={`Portrait of ${author.name}`}
+            className="h-16 w-16 shrink-0 rounded-full border border-border object-cover"
+            decoding="async" />
+        ) : (
+          <span aria-hidden="true"
+            className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-card font-display text-lg font-bold text-foreground">
+            {initialsOf(author.name)}
+          </span>
+        )}
         <div className="min-w-0">
           <h1 className="font-display text-4xl font-bold">{author.name}</h1>
           {author.role && <p className="mt-1 text-sm text-muted-foreground">{author.role}</p>}
