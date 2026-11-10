@@ -19,9 +19,9 @@ const REVIEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
  * Ask players who were actually in the session for an honest review.
  *
  * Who is eligible (owner rule 2026-10-26): a `joined` row, or an `attended` row
- * carrying its check-in stamp — a joined player who reviews is marked as played
- * and earns attendance XP, so they are asked too, and an `attended` row with no
- * `attended_at` never had a QR scan to stand on. Rows whose moderation status is
+ * carrying its check-in stamp. Joined players may leave unverified feedback,
+ * but a review alone is not independent attendance proof or a basis for
+ * attendance XP. An `attended` row without `attended_at` lacks QR proof. Rows whose moderation status is
  * anything but `active` (blocked, removed) are skipped, and the host is never
  * asked. Each player receives at most one push; legacy attempt keys remain
  * recognized so upgrades preserve the cap.
@@ -78,7 +78,7 @@ export async function requestSessionReviewNudgesForHost({
         .filter((row: ParticipantNudgeRow) => {
           if (!row.user_id || row.user_id === session.host_id) return false;
           if ((row.moderation_status ?? "active") !== "active") return false;
-          // joined: the player was in the session and reviewing marks them played.
+          // joined: eligible for feedback, but neither joining nor reviewing verifies attendance.
           // attended: only with the QR check-in stamp, so a stale status cannot invite.
           return row.status === "joined" || (row.status === "attended" && !!row.attended_at);
         })
