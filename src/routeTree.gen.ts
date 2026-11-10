@@ -46,6 +46,7 @@ import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MembershipRouteImport } from './routes/membership'
@@ -615,6 +616,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
+  id: '/manifest.webmanifest',
+  path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketsRoute = MarketsRouteImport.update({
@@ -2685,6 +2691,7 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
@@ -3106,6 +3113,7 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
@@ -3529,6 +3537,7 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
@@ -3955,6 +3964,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/llms.txt'
     | '/login'
+    | '/manifest.webmanifest'
     | '/markets'
     | '/mcp'
     | '/membership'
@@ -4376,6 +4386,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/llms.txt'
     | '/login'
+    | '/manifest.webmanifest'
     | '/markets'
     | '/mcp'
     | '/membership'
@@ -4798,6 +4809,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/llms.txt'
     | '/login'
+    | '/manifest.webmanifest'
     | '/markets'
     | '/mcp'
     | '/membership'
@@ -5224,6 +5236,7 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   LoginRoute: typeof LoginRoute
+  ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   MarketsRoute: typeof MarketsRoute
   McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRouteWithChildren
@@ -5672,6 +5685,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manifest.webmanifest': {
+      id: '/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/manifest.webmanifest'
+      preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/markets': {
@@ -9106,6 +9126,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   LoginRoute: LoginRoute,
+  ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   MarketsRoute: MarketsRoute,
   McpRoute: McpRoute,
   MembershipRoute: MembershipRouteWithChildren,
@@ -9308,13 +9329,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

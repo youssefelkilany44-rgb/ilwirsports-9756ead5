@@ -636,3 +636,13 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R37-B [UNIT] 27/27 focused 023-lineup-pitch tests including verified SSR-fallback and negative unknown-loading case; 39/39 disposable session-core SQL assertions; git diff --check clean.
 - [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
 - [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.
+
+## R41 / A50–A51 — public branding rollout (11 Nov 2026 MYT)
+- [x] Recover exact A50–A51 owner screenshot requirements; no implied instant installed-icon guarantee; examine live branding SSR hardcoded OG/manifest conflict.
+- [x] Create isolated worktree; implement public-only branding projection, dynamic original-location manifest, exact root and independent /play SSR metadata; four versioned upload slots, rollback/history UI, content-addressed immutable uploads.
+- [x] Stage forward-only admin-guarded atomic SQL publication + permissions (not applied), storage object existence check, read-only production bucket/policy inspection.
+- [x] 27/27 four-suite focused tests after stable original manifest URL correction, nine disposable PGlite SQL cases including auditable publication/rollback and non-admin denial; full TypeScript exit0, scoped semantic ESLint 0 errors/3 baseline warnings.
+- [ ] Final branch review/push and protected main CI/release; full TypeScript, scoped semantic lint, bundled 036 branding/analytics/head regression suite and local diff review passed.
+- [ ] Independently review SQL schema and apply under ≤8s lock limit when schema/traffic plan permits; verify target RPC RLS and atomic publish/rollback on isolated owner test assets.
+- [ ] PR draft, CI hosted pipeline, exact Lovable SHA sync #26, build in Lovable, controlled publish, version.json and 10× production route probes; verify live 320–1280px, image/icon headers, /play vs default OG, cached social preview platform behavior. CI startup issue #30 unresolved.
+- [ ] Mark owner A50/A51 PASS only after above browser and deployment evidence; do not change others.

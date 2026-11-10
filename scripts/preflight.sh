@@ -58,10 +58,12 @@ ICON_BYTES="$(wc -c < "$SOURCE_ICON")"
 echo "  ✓ public/icon-1024.png ($ICON_BYTES bytes)"
 
 # 5. Manifest
-[[ -f "$MANIFEST" ]] || fail "public/manifest.webmanifest missing" "Restore the PWA manifest at public/manifest.webmanifest."
-node -e "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8'))" >/dev/null 2>&1 \
-  || fail "public/manifest.webmanifest is not valid JSON" "Fix JSON syntax in the manifest."
-echo "  ✓ Manifest valid"
+[[ -f "$MANIFEST" ]] || fail "Dynamic PWA manifest handler missing" "Restore src/routes/manifest[.]webmanifest.ts."
+grep -q 'createFileRoute("/manifest.webmanifest")' "$MANIFEST" \
+  || fail "PWA manifest identity changed" "Keep the existing /manifest.webmanifest URL for installed apps."
+grep -q 'application/manifest+json' "$MANIFEST" \
+  || fail "PWA manifest MIME missing" "Serve application/manifest+json from the public route."
+echo "  ✓ Dynamic manifest route contract present (runtime validation in CI)"
 
 # 6. Web build present (build if missing)
 if [[ ! -f "$WEB_DIR/index.html" ]]; then

@@ -28,6 +28,8 @@ import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 
 import { getPlayPageStats, getPlayPageConfig } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
+import { getPublishedBranding } from "@/lib/public-branding.functions";
+import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
 
 // ---- /play action grid: icon key → lucide component -----------------------
 type PlayLink = {
@@ -166,7 +168,8 @@ export function normalizePlayLinks(raw: unknown): PlayLink[] {
 }
 
 export const Route = createFileRoute("/play")({
-  head: () => ({
+  loader: () => getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
+  head: ({ loaderData }) => ({
     meta: [
       { title: "ILWIR SPORTS — Faith-First Sports App Malaysia | Free" },
       {
@@ -191,10 +194,10 @@ export const Route = createFileRoute("/play")({
       { property: "og:url", content: "https://ilwirsports.app/play" },
       {
         property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/gG6O6m9PaBam13lJ7c7dG0ozGqN2/social-images/social-1779252337000-ChatGPT_Image_May_12,_2026,_05_53_43_PM.webp",
+        content: socialForRoute(loaderData ?? FALLBACK_PUBLIC_BRANDING, "play").url,
       },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: socialForRoute(loaderData ?? FALLBACK_PUBLIC_BRANDING, "play").url },
       { name: "twitter:title", content: "ILWIR SPORTS — Faith-First Sports App Malaysia" },
       {
         name: "twitter:description",
