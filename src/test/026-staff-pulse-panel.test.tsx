@@ -21,7 +21,7 @@ const lens = vi.hoisted(() => ({ enabled: true, isStaff: true, isAdmin: true }))
 const fns = vi.hoisted(() => ({
   diagnostics: { kind: "diagnostics" },
   pulse: { kind: "pulse" },
-  run: { pulse: vi.fn(), diagnostics: vi.fn() },
+  run: { pulse: vi.fn(), diagnostics: vi.fn(), agent: vi.fn() },
 }));
 
 vi.mock("@/hooks/use-staff-lens", () => ({ useStaffLens: () => lens }));
@@ -29,11 +29,18 @@ vi.mock("@/lib/home-feed-diagnostics.functions", () => ({
   getHomeFeedDiagnostics: fns.diagnostics,
 }));
 vi.mock("@/lib/staff-pulse.functions", () => ({ getStaffPulse: fns.pulse }));
+vi.mock("@/lib/article-agent-home-pulse.functions", () => ({
+  getHomeArticleAgentPulse: { kind: "article-agent" },
+}));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn:
     (fn: { kind?: string }) =>
     (...args: unknown[]) =>
-      fn?.kind === "pulse" ? fns.run.pulse(...args) : fns.run.diagnostics(...args),
+      fn?.kind === "pulse"
+        ? fns.run.pulse(...args)
+        : fn?.kind === "article-agent"
+          ? fns.run.agent(...args)
+          : fns.run.diagnostics(...args),
 }));
 
 const { HomeFeedDiagnosticsPanel, StaffPulsePanel } =
@@ -50,7 +57,7 @@ function wrap(ui: ReactNode, locale: "en" | "ar" | "ur" = "en") {
 
 const PULSE = {
   signups: { ok: true, value: { today: 4, d2: 9, d7: 21 } },
-  errors: { ok: true, value: { users2d: 2, users7d: 5, userIds: ["u1", "u2"], truncated: false } },
+  errors: { ok: true, value: { users2d: 2, users7d: 5, truncated: false } },
   visitors: { ok: true, value: { visitors: 37, events: 738, tracked: true, truncated: false } },
   needsAction: { ok: true, value: { pendingClubJoins: 2, openReports: 1, pendingPayments: 3 } },
   mytDayStart: "2026-10-28T16:00:00.000Z",
@@ -63,8 +70,17 @@ beforeEach(() => {
   lens.isAdmin = true;
   fns.run.pulse.mockReset();
   fns.run.diagnostics.mockReset();
+  fns.run.agent.mockReset();
   fns.run.pulse.mockResolvedValue(PULSE);
   fns.run.diagnostics.mockResolvedValue({ rows: [] });
+  fns.run.agent.mockResolvedValue({
+    dayMYT: "2026-11-11",
+    published: { ok: true, value: 1 },
+    runs: { ok: true, value: { total: 2, completed: 1, failed: 0, skipped: 1, other: 0 } },
+    gsc: { ok: true, value: null },
+    schedulerVerified: false,
+    checkedAt: "2026-11-11T02:00:00.000Z",
+  });
 });
 
 afterEach(cleanup);
@@ -156,7 +172,7 @@ describe("026 T041 staff pulse panel", () => {
       ...PULSE,
       errors: {
         ok: true,
-        value: { users2d: 5000, users7d: 5000, userIds: ["u1"], truncated: true },
+        value: { users2d: 5000, users7d: 5000, truncated: true },
       },
     });
 
@@ -180,6 +196,21 @@ describe("026 T041 staff pulse panel", () => {
 
     expect(await screen.findByTestId("staff-pulse")).toBeTruthy();
     expect(fns.run.diagnostics).not.toHaveBeenCalled();
+  });
+
+  it("keeps article-agent receipts and error-cause navigation admin-only", async () => {
+    render(wrap(<HomeFeedDiagnosticsPanel />));
+    expect(await screen.findByTestId("home-article-agent-pulse")).toBeTruthy();
+    expect(await screen.findByText("Review causes, people and timestamps")).toBeTruthy();
+    expect((await screen.findByTestId("article-pulse-published")).textContent).toBe("1");
+    expect(screen.getByText(/Scheduler verification: not confirmed/)).toBeTruthy();
+    cleanup();
+    lens.isAdmin = false;
+    render(wrap(<HomeFeedDiagnosticsPanel />));
+    expect(await screen.findByTestId("staff-pulse-errors")).toBeTruthy();
+    expect(screen.queryByTestId("home-article-agent-pulse")).toBeNull();
+    expect(screen.queryByText("Review causes, people and timestamps")).toBeNull();
+    expect(fns.run.agent).toHaveBeenCalledTimes(1);
   });
 
   it("negative control: nothing renders when the staff lens is off", () => {

@@ -636,3 +636,13 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R37-B [UNIT] 27/27 focused 023-lineup-pitch tests including verified SSR-fallback and negative unknown-loading case; 39/39 disposable session-core SQL assertions; git diff --check clean.
 - [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
 - [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.
+
+## R42 / A52 — Staff Lens error truth and Article Agent day pulse (11 Nov 2026 MYT)
+- [x] [TRACE] Recover A52 browser comment and distinguish current live DB article cadence from desired 5–10 posts/day; read-only cron.job and run receipts verified.
+- [x] [SOURCE] Use per-occurrence error timestamps for 2d/7d distinct known users; omit user IDs from generic staff response; staff-only admin link and explicit anonymous exclusion.
+- [x] [SOURCE] Admin error page bounded profile name lookup using authenticated server function, role before DB, 80 UUID cap, only public-safe name fields.
+- [x] [SOURCE] Admin-only home Article Agent card: actual MYT-day published count (all authors), separate run receipts and stored Google snapshot with independent failures, links to existing detailed admin page; no publication side effects.
+- [x] [UNIT] 32/32 first four focused suites passed; source role/data negative tests and UI gating.
+- [ ] [RELEASE] Full 8GB TypeScript, scoped lint/format, repo review and draft PR before protected merging; exact Lovable SHA and hosted CI blocked #26/#30.
+- [ ] [LIVE] Admin/non-admin mobile viewport, real profile name/anonymous privacy, signed-in occurrence time drilldown, actual published/agent counts, GSC snapshot, no console errors and source SHA match.
+- [ ] [GROWTH] Real high-quality sustainable article pipeline and indexing/conversion measurement. Never mass publish spam, invent backlinks, or override owner authored content to hit a daily count.
