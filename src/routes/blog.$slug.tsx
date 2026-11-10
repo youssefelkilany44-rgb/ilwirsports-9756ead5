@@ -335,7 +335,7 @@ function BlogArticle() {
             <>
               <span aria-hidden="true">·</span>
               <time dateTime={a.published_at}>
-                {new Date(a.published_at).toLocaleDateString("en-MY", { year: "numeric", month: "short", day: "numeric" })}
+                {new Date(a.published_at).toLocaleDateString("en-MY", { year: "numeric", month: "short", day: "numeric", timeZone: "Asia/Kuala_Lumpur" })}
               </time>
             </>
           )}

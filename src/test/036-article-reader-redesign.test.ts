@@ -89,6 +89,11 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(cta).toContain("Explore options &amp; buy");
     expect(loader).toContain("getPublicArticleProductLink(product)");
     expect(blog).toContain("typeof f?.q");
+    // Avoid SSR in UTC and browser in Malaysia printing different calendar dates.
+    expect(blog).toContain('timeZone: "Asia/Kuala_Lumpur"');
+    expect(new Date("2026-11-09T22:12:31+00:00").toLocaleDateString("en-MY", {
+      day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur",
+    })).toBe("10 Nov 2026");
     expect(css).toContain(".ilwir-reading-content > h2");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
