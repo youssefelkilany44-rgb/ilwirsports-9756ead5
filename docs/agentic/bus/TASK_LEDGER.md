@@ -135,3 +135,20 @@ Full evidence: `specs/036-storefront-admin-confidence/r34-player-guides-gsc-adse
 - [x] R34-S5 [PREVIEW ONLY] Source-backed cross-sport How to Join guide preview returned 48/block due inapplicable city/sport and broken root-link counting; **no CMS write/publish**. The new explicit Guide classification and public-link parser address this structural blocker, pending deployment.
 - [ ] R34-D1 [RELEASE] Protected push, Lovable production import and live staff MCP readiness re-preview under guide category.
 - [ ] R34-D2 [CONTENT] Persist only reviewed, sourced evergreen guide via preview+confirm, followed by separate SEO publish gates, public links/OG/mobile and GSC inspection; no false daily output count.
+
+### R35 (10 Nov 2026) — live public Blog Hub quality and release-state verification
+Full QA/evidence: `specs/036-storefront-admin-confidence/r35-blog-hub-live-qa-20261110.md`. Reusable `qa-tools/036-blog-guest-qa.cjs`. **48 owner screenshots unchanged**.
+- [x] R35-Q1 [LIVE] Chrome at 320/375/768/1280: 17 public Blog Hub cards, filters All17 / Session0 / Store1 / Guides16 correctly update, zero JS exceptions/overflow, all **17/17 links HTTP200**.
+- [x] R35-Q2 [LIVE+STAFF AUDIT] Obsidian article mobile 1 H1/7 H2/24 paragraphs/24 list items, no overflow/exception, **3 explicit /product/ilwir-obsidian-energy CTAs**, verified product and article both HTTP200, canonical, schema.
+- [x] R35-Q3 [LIVE DB] 50 existing session story rows, 0 updated for >20 minutes while every-10-minute cron continued; no-op SEO timestamp fix behavior supported, but don't backdate historical lastmod.
+- [x] R35-Q4 [GIT+LOVABLE SOURCE] Commit 4e872e4de protected main guard passed, Lovable source import completed. **Live** article tool still served old readiness schema (guide treated as sport), so deployment remains **pending**, NOT PASS.
+- [ ] R35-Q5 [RELEASE] Lovable build receipt or real deployed guide-specific staff MCP preview; only then submit or publish reviewed draft. `deploy_project` returned pending deployment `081d8827-1594-450e-b84c-da7ede40ee9e`.
+- [ ] R35-Q6 [EXTERNAL] Admin SEO five tabs and branding authenticated QA, dispatcher stale repo/401/missing key, GSC coverage and AdSense, store seller files and checkout/paid-free session joining, review XP migration P0.
+
+### R36 (10 Nov 2026) — Search Console daily performance aggregates correction
+Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-20261110.md`. **48 owner screenshots unchanged**.
+- [x] R36-S1 [SOURCE] Fixed GSC daily cron's limited page sample being summed as whole-site clicks/impressions and its unweighted average CTR/position. Separate exact byProperty site aggregates from up to 500 page rows for top pages/city/sport.
+- [x] R36-S2 [SOURCE+TEST] Connector HTTP failures, malformed rows, invalid origin and inconsistent property/page data now stop before DB upsert with 502, rather than writing a misleading zero. Official no-result 200 remains a true observed empty date.
+- [x] R36-S3 [TEST] **16/16** scoped Search Console tests pass (three suites including new GSC aggregate guard); 15-second request bounds; zero secrets exposed.
+- [ ] R36-L1 [PROVIDER] Protected GitHub push, Lovable build/import and next authenticated successful GSC cron receipt; then compare exact Google metrics with persisted snapshot. Historical zeros not retroactively rewritten.
+- [ ] R36-L2 [EXTERNAL] Admin analytics + GSC regional view, GA4 consented attribution, Google indexing and mobile browser/provider acceptance unverified.

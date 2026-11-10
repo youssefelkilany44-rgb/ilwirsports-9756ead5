@@ -12,31 +12,39 @@ import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
+import {
+  readGscMetricRows, propertyTotals, type GscMetricRow,
+} from "@/lib/gsc-snapshot-aggregation";
 
-interface GscRow {
-  keys: string[];
-  clicks: number;
-  impressions: number;
-  ctr: number;
-  position: number;
-}
+type GscRow = GscMetricRow;
 
-async function queryGsc(start: string, end: string): Promise<{ rows: GscRow[] } | null> {
+async function queryGsc(
+  start: string, end: string, dimension: "property" | "page",
+): Promise<GscRow[] | null> {
   const lk = process.env.LOVABLE_API_KEY;
   const ck = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
   if (!lk || !ck) return null;
   const url = `https://connector-gateway.lovable.dev/google_search_console/webmasters/v3/sites/${encodeURIComponent(SITEMAP_BASE_URL + "/")}/searchAnalytics/query`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${lk}`,
-      "X-Connection-Api-Key": ck,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 500 }),
-  });
-  if (!r.ok) return null;
-  return (await r.json()) as { rows: GscRow[] };
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        Authorization: `Bearer ${lk}`,
+        "X-Connection-Api-Key": ck,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        startDate: start, endDate: end, type: "web",
+        ...(dimension === "page" ? { dimensions: ["page"], rowLimit: 500 }
+          : { rowLimit: 1, aggregationType: "byProperty" }),
+      }),
+    });
+    if (!r.ok) return null;
+    return readGscMetricRows(await r.json(), dimension);
+  } catch {
+    return null;
+  }
 }
 
 function bucketize(rows: GscRow[]) {
@@ -83,23 +91,21 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
         if (gate) return gate;
         const end = new Date(Date.now() - 86400000).toISOString().slice(0, 10); // yesterday (GSC lag)
         const start = end;
-        const data = await queryGsc(start, end);
-        if (!data) {
+        // A page-dimension response is capped at 500 rows. Its sum is NOT the
+        // site's total, and unweighted page CTR/position averages are wrong.
+        // Read exact property totals independently from the page sample.
+        const [propertyRows, pageRows] = await Promise.all([
+          queryGsc(start, end, "property"),
+          queryGsc(start, end, "page"),
+        ]);
+        if (!propertyRows || !pageRows) {
           return Response.json({ ok: false, reason: "gsc-unavailable" }, { status: 502 });
         }
-        const rows = data.rows ?? [];
-        const totals = rows.reduce(
-          (a, b) => ({
-            impressions: a.impressions + b.impressions,
-            clicks: a.clicks + b.clicks,
-            ctr: a.ctr + b.ctr,
-            position: a.position + b.position,
-          }),
-          { impressions: 0, clicks: 0, ctr: 0, position: 0 },
-        );
-        const ctr = rows.length ? totals.ctr / rows.length : 0;
-        const position = rows.length ? totals.position / rows.length : 0;
-        const topPages = [...rows]
+        if (propertyRows.length === 0 && pageRows.length > 0) {
+          return Response.json({ ok: false, reason: "gsc-aggregates-inconsistent" }, { status: 502 });
+        }
+        const totals = propertyTotals(propertyRows);
+        const topPages = [...pageRows]
           .sort((a, b) => b.impressions - a.impressions)
           .slice(0, 25)
           .map((r) => ({
@@ -109,14 +115,14 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
             ctr: r.ctr,
             position: r.position,
           }));
-        const buckets = bucketize(rows);
+        const buckets = bucketize(pageRows);
         const { error } = await supabaseAdmin.from("gsc_snapshots" as never).upsert(
           {
             captured_for: end,
             impressions: totals.impressions,
             clicks: totals.clicks,
-            ctr,
-            position,
+            ctr: totals.ctr,
+            position: totals.position,
             top_pages: topPages,
             by_sport: buckets.by_sport,
             by_city: buckets.by_city,
@@ -130,6 +136,8 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
           captured_for: end,
           impressions: totals.impressions,
           clicks: totals.clicks,
+          page_rows_observed: pageRows.length,
+          page_breakdown_may_be_limited: pageRows.length >= 500,
         });
       },
     },
