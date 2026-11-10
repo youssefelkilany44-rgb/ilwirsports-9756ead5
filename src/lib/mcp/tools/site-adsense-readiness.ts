@@ -6,7 +6,8 @@
  *   2. `robots.txt` on `https://ilwirsports.app/robots.txt` (`Mediapartners-Google` allowed)
  *   3. Trust pages (`/about`, `/contact`, `/privacy`, `/terms`, `/cookies`, `/disclaimer`, `/editorial-policy`) returning HTTP 200
  *   4. AdSense loader script presence (`pagead2.googlesyndication.com/pagead/js/adsbygoogle.js` / review-mode config)
- *   5. Published article count (`>= 15` with readiness `>= 60` and `metadata.sources` present)
+ *   5. Internal editorial quality heuristic: 15 source-backed published articles
+ *      with readiness >=60. This number is NOT an official Google minimum.
  */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export default defineTool({
   name: "site_adsense_readiness",
   title: "Staff: site AdSense readiness audit",
   description:
-    "Staff-only (STAFF_ROLES). Audits ads.txt, robots.txt (Mediapartners-Google group), all 7 public trust pages (/about, /contact, /privacy, /terms, /cookies, /disclaimer, /editorial-policy), AdSense loader script presence, and published article count (>= 15 with readiness >= 60 and metadata.sources present).",
+    "Staff-only (STAFF_ROLES). Audits ads.txt, robots access, seven trust pages, loader availability, and an INTERNAL editorial heuristic: >=15 published source-backed articles with readiness >=60. Google does not require a fixed 15-article minimum and approval is external.",
   inputSchema: {
     reason: z.string().trim().min(8).max(500),
     trace_id: z.string().max(128).optional().nullable(),
@@ -261,6 +262,7 @@ export default defineTool({
           published_count: rows.length,
           qualified_count: qualifiedCount,
           required_count: MIN_PUBLISHED_ARTICLES,
+          threshold_basis: "internal_editorial_heuristic_not_google_policy",
           min_readiness_score: MIN_ARTICLE_READINESS_SCORE,
           unqualified_slugs: unqualifiedSlugs,
         },

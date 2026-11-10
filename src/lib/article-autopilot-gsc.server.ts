@@ -57,11 +57,17 @@ export async function readSearchSignals(
       },
     );
     if (!res.ok) return { state: "unavailable", reason: `connector_http_${res.status}`, keywords: [] };
-    const data = await res.json() as { rows?: Array<Record<string, unknown>> };
-    if (!Array.isArray(data.rows)) {
+    const data: unknown = await res.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
       return { state: "unavailable", reason: "invalid_connector_payload", keywords: [] };
     }
-    const keywords: KeywordSignal[] = data.rows.flatMap((row) => {
+    // Search Console legitimately omits "rows" when there are no query
+    // impressions. A successful empty result is not a connector outage.
+    const rawRows = (data as Record<string, unknown>).rows;
+    if (rawRows !== undefined && !Array.isArray(rawRows)) {
+      return { state: "unavailable", reason: "invalid_connector_payload", keywords: [] };
+    }
+    const keywords: KeywordSignal[] = (rawRows ?? [] as Array<Record<string, unknown>>).flatMap((row) => {
       const query = Array.isArray(row.keys) ? String(row.keys[0] ?? "").trim() : "";
       const clicks = Number(row.clicks);
       const impressions = Number(row.impressions);

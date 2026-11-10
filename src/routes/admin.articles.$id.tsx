@@ -621,13 +621,15 @@ function ArticleEditor() {
           />
         </Field>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Sport">
+          <Field label="Article focus">
             <select
               className="input w-full"
               value={form.sport_slug ?? ""}
               onChange={set("sport_slug")}
             >
-              <option value="">—</option>
+              <option value="">— Choose focus —</option>
+              <option value="guide">Player guide · all sports</option>
+              <option value="store">Store · product article</option>
               {SPORTS.map((s) => (
                 <option key={s.slug} value={s.slug}>
                   {s.name}

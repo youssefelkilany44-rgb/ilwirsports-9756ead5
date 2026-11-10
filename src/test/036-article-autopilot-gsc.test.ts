@@ -35,6 +35,18 @@ describe("Spec036 Article Autopilot Search Console", () => {
     });
     const empty = vi.fn(async () => Response.json({ rows: [] }));
     expect((await readSearchSignals(env, empty as typeof fetch)).state).toBe("available");
+    // Google's official Search Analytics response allows rows to be omitted.
+    const omitted = vi.fn(async () => Response.json({ responseAggregationType: "byProperty" }));
+    const verifiedEmpty = await readSearchSignals(env, omitted as typeof fetch);
+    expect(verifiedEmpty.state).toBe("available");
+    if (verifiedEmpty.state !== "available") throw new Error("missing GSC empty response support");
+    expect(verifiedEmpty.keywords).toEqual([]);
+    const invalid = vi.fn(async () => Response.json({ rows: { bogus: true } }));
+    expect(await readSearchSignals(env, invalid as typeof fetch)).toEqual({
+      state: "unavailable", reason: "invalid_connector_payload", keywords: [],
+    });
+    const nullValue = vi.fn(async () => Response.json(null));
+    expect((await readSearchSignals(env, nullValue as typeof fetch)).state).toBe("unavailable");
   });
   it("only uses the ordinary sitemap submission API, never Google's restricted indexing endpoint", async () => {
     const calls: string[] = [];

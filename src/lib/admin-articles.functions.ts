@@ -18,6 +18,8 @@ import {
   usesGeographyChecks,
   pdpLinksInBody,
   primaryProductSlug,
+  publicArticleInternalLinks,
+  guidePublicationHardBlock,
 } from "@/lib/article-kind";
 
 const FaqItem = z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(2000) });
@@ -485,6 +487,8 @@ export async function buildReadinessReport(p: ReadinessInput) {
   // perfect store article at 60/100 and blocking every real one at 13.
   const kind = articleKind(p.sport_slug);
   const geography = usesGeographyChecks(kind);
+  const store = kind === "store";
+  const guide = kind === "guide";
 
   // ── Knowledge graph: Sport → Country → City → Club → Session → Article → Author
   const sportId = p.sport_slug
@@ -594,7 +598,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
   let productSlug: string | null = null;
   let productOk = false;
   let productDetail = "No product page linked";
-  if (!geography) {
+  if (store) {
     const links = pdpLinksInBody(p.body_md);
     productSlug = primaryProductSlug(p.body_md);
     if (!links.length) {
@@ -615,7 +619,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
       }
     }
   }
-  if (!geography) {
+  if (store) {
     checks.push({
       key: "product_linked",
       label: "Sells a live product (Article → Product)",
@@ -660,19 +664,31 @@ export async function buildReadinessReport(p: ReadinessInput) {
   });
 
   // ── Internal links
-  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors|product)\/[^\s)]+)/g;
-  const internalLinks = [...(p.body_md ?? "").matchAll(internalLinkRe)];
+  const internalLinks = publicArticleInternalLinks(p.body_md);
   checks.push({
     key: "internal_links",
-    label: geography ? "Internal links (≥ 2)" : "Verified product/internal navigation (≥ 1)",
+    label: store ? "Verified product/internal navigation (≥ 1)" : "Public article navigation (≥ 2)",
     category: "links",
     weight: 6,
     // A store guide should link to its actual PDP, not invent irrelevant
     // clubs/venues to satisfy the generic city-hub graph rule.
-    ok: internalLinks.length >= (geography ? 2 : 1),
+    ok: internalLinks.length >= (store ? 1 : 2),
     detail: `${internalLinks.length} internal link(s) found in body`,
-    fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
+    fixHint: "Add real Markdown links to related public sessions, sports or club pages.",
   });
+
+  if (guide) {
+    const hasSessionsLink = internalLinks.some((path) => path === "/sessions" || path.startsWith("/sessions?"));
+    checks.push({
+      key: "guide_sessions",
+      label: "Actionable player journey (Guide → Sessions)",
+      category: "graph",
+      weight: 12,
+      ok: hasSessionsLink,
+      detail: hasSessionsLink ? "Links to the real sessions finder" : "Missing a route to the live sessions finder",
+      fixHint: "Add [Browse real sessions](/sessions), and explain when to use it.",
+    });
+  }
 
   // Related articles for sport (Article ↔ Article edge)
   let relCount = 0;
@@ -685,7 +701,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
     if (p.id) rQ = rQ.neq("id", p.id);
     relCount = (await rQ).count ?? 0;
   }
-  checks.push({
+  if (!guide) checks.push({
     key: "related",
     label: geography ? "Related articles for sport" : "Related product articles",
     category: "links",
@@ -706,12 +722,12 @@ export async function buildReadinessReport(p: ReadinessInput) {
   const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
   checks.push({
     key: "body_length",
-    label: geography ? "Body length (≥ 600 words)" : "Specific product guide (≥ 300 words)",
+    label: store ? "Specific product guide (≥ 300 words)" : "Complete article (≥ 600 words)",
     category: "content",
     weight: 8,
     // Google has no universal minimum. A 300-word guide with verifiable
     // variants/FAQ can be more valuable than 600 words of invented specs.
-    ok: words >= (geography ? 600 : 300),
+    ok: words >= (store ? 300 : 600),
     detail: `${words} word(s)`,
     fixHint: "Expand the body — use AI draft, then enrich with local detail",
   });
@@ -810,17 +826,29 @@ export async function buildReadinessReport(p: ReadinessInput) {
   const earned = checks.reduce((s, c) => s + (c.ok ? c.weight : 0), 0);
   const score = Math.round((earned / total) * 100);
   const blockers = checks.filter((c) => !c.ok);
-  const verdict: "ok" | "warn" | "block" = score >= 80 ? "ok" : score >= 60 ? "warn" : "block";
+  // Cross-sport guides must never exploit their smaller knowledge graph to
+  // publish thin or unattributed pages. Minimum verified navigation, original
+  // depth, FAQs, authorship and deduplication are hard gates independent of score.
+  const guideHardBlock = guide && guidePublicationHardBlock(checks);
+  const verdict: "ok" | "warn" | "block" = guideHardBlock || score < 60
+    ? "block" : score >= 80 ? "ok" : "warn";
 
   // Knowledge-graph chain string for the UI
-  const chain = !geography
+  const chain = guide
     ? [
-        { key: "store", label: "Store", ok: true },
-        { key: "product", label: productSlug || "Product", ok: productOk },
+        { key: "guides", label: "Player guides", ok: true },
+        { key: "sessions", label: "Sessions finder", ok: internalLinks.includes("/sessions") },
         { key: "article", label: "Article", ok: !!(p.slug && p.title) },
         { key: "author", label: authorName || "Author", ok: authorProfileOk },
       ]
-    : [
+    : store
+      ? [
+          { key: "store", label: "Store", ok: true },
+          { key: "product", label: productSlug || "Product", ok: productOk },
+          { key: "article", label: "Article", ok: !!(p.slug && p.title) },
+          { key: "author", label: authorName || "Author", ok: authorProfileOk },
+        ]
+      : [
     { key: "sport", label: p.sport_slug || "Sport", ok: !!sportId },
     { key: "country", label: p.country_code || "Country", ok: !!p.country_code },
     { key: "country_sport", label: "Active", ok: countrySportActive },

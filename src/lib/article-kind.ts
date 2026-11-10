@@ -17,19 +17,48 @@
 
 /** `articles.sport_slug` value that marks a product/store article. */
 export const STORE_SPORT_SLUG = "store";
+/** First-party, cross-sport player guidance has no sport×city or sellable PDP. */
+export const GUIDE_SPORT_SLUG = "guide";
 
-export type ArticleKind = "store" | "hub";
+export type ArticleKind = "store" | "hub" | "guide";
 
 export function articleKind(sportSlug: string | null | undefined): ArticleKind {
-  return (sportSlug ?? "").trim().toLowerCase() === STORE_SPORT_SLUG ? "store" : "hub";
+  const label = (sportSlug ?? "").trim().toLowerCase();
+  if (label === STORE_SPORT_SLUG) return "store";
+  if (label === GUIDE_SPORT_SLUG) return "guide";
+  // An unset/unknown sport stays subject to the strict geography gate.
+  return "hub";
+}
+
+/** Count distinct, public ILWIR navigation in Markdown, never private or external links. */
+export function publicArticleInternalLinks(bodyMd: string | null | undefined): string[] {
+  const found = new Set<string>();
+  const allowed = /^\/(?:sessions|clubs|tournaments|sports|sports-malaysia|venues|blog|authors|product|about|contact|editorial-policy)(?:\/|\?|$)/;
+  for (const match of (bodyMd ?? "").matchAll(/\]\((\/[a-z0-9][^\s)]*)\)/gi)) {
+    const path = match[1];
+    if (path.length <= 260 && allowed.test(path)) found.add(path);
+  }
+  return [...found];
 }
 
 /**
  * Geography checks only mean something for a hub article. Asking a product
- * article to name a city is asking it to be a different article.
+ * or cross-sport player guide to name a single city is a misleading blocker.
  */
 export function usesGeographyChecks(kind: ArticleKind): boolean {
   return kind === "hub";
+}
+
+const REQUIRED_GUIDE_CHECKS = new Set([
+  "internal_links", "guide_sessions", "body_length", "faq",
+  "author_profile", "duplicate_exact", "duplicate_near",
+]);
+
+/** A first-party guide cannot buy a high score with irrelevant optional fields. */
+export function guidePublicationHardBlock(
+  checks: ReadonlyArray<{ key: string; ok: boolean }>,
+): boolean {
+  return checks.some((check) => REQUIRED_GUIDE_CHECKS.has(check.key) && !check.ok);
 }
 
 /** Product-page links found in an article body, e.g. `[Shop it](/product/slug)`. */

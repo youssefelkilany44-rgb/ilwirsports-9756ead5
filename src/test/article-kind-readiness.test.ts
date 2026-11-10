@@ -7,6 +7,9 @@ import {
   pdpLinksInBody,
   primaryProductSlug,
   STORE_SPORT_SLUG,
+  GUIDE_SPORT_SLUG,
+  publicArticleInternalLinks,
+  guidePublicationHardBlock,
 } from "@/lib/article-kind";
 import { pickProductHero } from "@/lib/product-article.functions";
 
@@ -25,6 +28,13 @@ describe("articleKind", () => {
     expect(articleKind(" store ")).toBe("store");
   });
 
+  it("identifies the explicit cross-sport, first-party player-guide kind", () => {
+    expect(articleKind(GUIDE_SPORT_SLUG)).toBe("guide");
+    expect(articleKind(" Guide ")).toBe("guide");
+    expect(usesGeographyChecks(articleKind("guide"))).toBe(false);
+    expect(articleKind("guides")).toBe("hub");
+  });
+
   it("treats every sport as a hub article", () => {
     for (const s of ["football", "futsal", "padel", "badminton"]) {
       expect(articleKind(s)).toBe("hub");
@@ -41,6 +51,36 @@ describe("articleKind", () => {
   it("applies geography checks to hubs only", () => {
     expect(usesGeographyChecks(articleKind("futsal"))).toBe(true);
     expect(usesGeographyChecks(articleKind("store"))).toBe(false);
+  });
+});
+
+describe("publicArticleInternalLinks", () => {
+  it("counts factual, distinct public guide navigation including the /sessions landing page", () => {
+    const md = "[Browse sessions](/sessions) [About](/about) [another sessions](/sessions) [Sport](/sports-malaysia) [Editor](/editorial-policy)";
+    expect(publicArticleInternalLinks(md)).toEqual(["/sessions", "/about", "/sports-malaysia", "/editorial-policy"]);
+  });
+  it("refuses external, private, protocol-relative and fake root links", () => {
+    expect(publicArticleInternalLinks("[private](/profile) [admin](/admin/articles) [other](https://example.org) [bad](//evil.test) [fake](/sessions-invented)")).toEqual([]);
+  });
+});
+
+describe("cross-sport guide hard quality gate", () => {
+  const required = ["internal_links", "guide_sessions", "body_length", "faq", "author_profile", "duplicate_exact", "duplicate_near"];
+  it("requires every content, evidence-navigation and authorship gate", () => {
+    const green = required.map((key) => ({ key, ok: true }));
+    expect(guidePublicationHardBlock(green)).toBe(false);
+    for (const key of required) {
+      expect(guidePublicationHardBlock(green.map((check) => ({
+        ...check, ok: check.key !== key,
+      })))).toBe(true);
+    }
+  });
+  it("does not force a decorative hero or a second related article on the first guide", () => {
+    expect(guidePublicationHardBlock([
+      ...required.map((key) => ({ key, ok: true })),
+      { key: "hero", ok: false },
+      { key: "related", ok: false },
+    ])).toBe(false);
   });
 });
 
@@ -98,9 +138,11 @@ describe("pickProductHero", () => {
     expect(pickProductHero({ product_images: [], thumb_url: "  " })).toBeNull();
   });
 
-  it("ignores a primary_media value that is not a URL", () => {
+  it("accepts only verified HTTPS product images, never enum values or unverified relative paths", () => {
     expect(pickProductHero({ primary_media: "video" })).toBeNull();
-    expect(pickProductHero({ primary_media: "/img/hero.jpg" })).toBe("/img/hero.jpg");
+    expect(pickProductHero({ primary_media: "/img/hero.jpg" })).toBeNull();
+    expect(pickProductHero({ primary_media: "https://cdn.example.com/product/hero.jpg" }))
+      .toBe("https://cdn.example.com/product/hero.jpg");
   });
 
   it("skips blank image urls", () => {
@@ -122,15 +164,26 @@ describe("the readiness gate is wired to article kind", () => {
     expect(gated).toBe(6);
   });
 
-  it("adds product checks that only a store article can satisfy", () => {
+  it("adds product checks only for store articles, not factual player guides", () => {
     expect(src).toContain('key: "product_linked"');
     expect(src).toContain('key: "product_cta"');
+    expect(src).toContain('if (store) {');
+    expect(src).toContain('if (guide) {');
+    expect(src).toContain('key: "guide_sessions"');
+    expect(src).toContain('const internalLinks = publicArticleInternalLinks(p.body_md)');
   });
 
   it("requires the linked product to be on sale", () => {
     // An article for an unbuyable product is a dead end for the reader.
     expect(src).toContain("is_active");
     expect(src).toContain("archived_at");
+  });
+
+  it("exposes the guide focus in the real editor and preserves guide-specific hard gates", () => {
+    const editor = readFileSync(join(process.cwd(), "src", "routes", "admin.articles.$id.tsx"), "utf8");
+    expect(editor).toContain('<option value="guide">Player guide · all sports</option>');
+    expect(src).toContain("guidePublicationHardBlock(checks)");
+    expect(src).toContain('key: "guide_sessions"');
   });
 
   it("still blocks a hub article that has no city", () => {
