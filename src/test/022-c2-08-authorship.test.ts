@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { displayArticleAuthor, linkedArticleAuthor } from "@/lib/article-author-identity";
 import {
   buildFounderPersonNode,
   FOUNDER_LEGACY_NAMES,
@@ -28,7 +29,7 @@ function code(rel: string): string {
 }
 
 describe("C2-08 founder identity uses only owner-confirmed facts", () => {
-  it("uses the owner-confirmed spelling and keeps the retired spelling only for lookups", () => {
+  it("uses the canonical name and retains the verified alternate name for visible founder bylines", () => {
     expect(FOUNDER_NAME).toBe("Yusuf Hatem");
     expect(FOUNDER_LEGACY_NAMES).toEqual(["Yusuf Kilany"]);
     expect(FOUNDER_PROFILE_SLUG).toBe("yusuf-hatem");
@@ -38,6 +39,7 @@ describe("C2-08 founder identity uses only owner-confirmed facts", () => {
     const node = buildFounderPersonNode() as Record<string, any>;
     expect(node["@type"]).toBe("Person");
     expect(node.name).toBe("Yusuf Hatem");
+    expect(node.alternateName).toEqual(["Yusuf Kilany"]);
     expect(node.jobTitle).toBe("Graduate Mechatronics Engineer");
     expect(node.url).toBe("https://ilwirsports.app/authors/yusuf-hatem");
     expect(node.worksFor).toBeDefined();
@@ -79,8 +81,12 @@ describe("C2-08 bylines and profile links", () => {
     expect(code("src/routes/authors.$slug.tsx")).toMatch(/statusCode: 301/);
   });
 
-  it("renders older founder-byline rows as the founder in admin article output", () => {
-    expect(code("src/lib/admin-articles.functions.ts")).toMatch(/FOUNDER_LEGACY_NAMES/);
+  it("keeps an explicitly selected verified founder alias visible and linked to the canonical person", () => {
+    expect(code("src/lib/admin-articles.functions.ts")).toMatch(/displayArticleAuthor/);
+    expect(displayArticleAuthor("Yusuf Kilany")).toEqual({
+      byline: "Yusuf Kilany", title: "Founder, ILWIR Sports",
+    });
+    expect(linkedArticleAuthor("Yusuf Kilany").href).toBe("/authors/yusuf-hatem");
   });
 });
 

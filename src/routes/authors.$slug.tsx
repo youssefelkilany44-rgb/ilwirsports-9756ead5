@@ -169,6 +169,7 @@ export const Route = createFileRoute("/authors/$slug")({
             "@type": "Person",
             "@id": `${url}#person`,
             name: a.name,
+            alternateName: a.names?.filter((name) => name !== a.name),
             url,
             description: a.bio,
             jobTitle: a.role,

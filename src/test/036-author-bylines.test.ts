@@ -72,6 +72,8 @@ describe("Spec 036 A48 factual author identity and small photo", () => {
     const founder = article(FOUNDER_NAME)["@graph"];
     expect(founder[0].author).toEqual({ "@id": "https://ilwirsports.app/#founder" });
     expect(JSON.stringify(founder)).toContain("/authors/yusuf-hatem-avatar.jpg");
+    expect(founder.find((node) => node["@id"] === "https://ilwirsports.app/#founder")?.alternateName)
+      .toContain("Yusuf Kilany");
   });
   it("renders accessible byline links and a strictly 24px non-zoomable face", () => {
     const route = read("src/routes/blog.$slug.tsx");
