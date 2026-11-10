@@ -33,12 +33,15 @@ export type PublicSessionPreviewData = {
 
 export function PublicSessionPreview({
   data,
+  initialPreview,
   loading,
   redirectPath,
   kind,
   lineup,
 }: {
   data: PublicSessionPreviewData | null;
+  /** Safe public fields resolved in the SSR loader while the live preview hydrates. */
+  initialPreview?: Pick<Partial<PublicSessionPreviewData>, "title" | "sportName" | "venueName" | "startAt"> | null;
   loading: boolean;
   /** Path to resume after login, e.g. `/session/friday-futsal-kl`. */
   redirectPath: string;
@@ -48,7 +51,12 @@ export function PublicSessionPreview({
 }) {
   const navigate = useNavigate();
   const [lineupTeam, setLineupTeam] = useState<number>(lineup?.teams[0]?.index ?? 0);
-  const when = data ? new Date(data.startAt) : null;
+  // Do not hide public SSR facts behind the second client-side preview request.
+  const publicTitle = data?.title ?? initialPreview?.title ?? null;
+  const publicSport = data?.sportName ?? initialPreview?.sportName ?? null;
+  const publicVenue = data?.venueName ?? initialPreview?.venueName ?? null;
+  const publicStartAt = data?.startAt ?? initialPreview?.startAt ?? null;
+  const when = publicStartAt ? new Date(publicStartAt) : null;
   const whenLabel = when
     ? when.toLocaleString(undefined, {
         weekday: "short",
@@ -102,7 +110,7 @@ export function PublicSessionPreview({
           transition={{ delay: 0.05 }}
           className="mt-3 font-display text-3xl font-bold leading-tight text-pearl"
         >
-          {loading ? "Loading session…" : (data?.title ?? "Session unavailable")}
+          {publicTitle ?? (loading ? "Loading session…" : "Session unavailable")}
         </motion.h1>
 
         {data?.hostName && (
@@ -127,16 +135,16 @@ export function PublicSessionPreview({
             </div>
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-[0.25em] text-mist">
-                {data?.sportName ?? "Session"}
+                {publicSport ?? "Session"}
               </p>
               <p className="mt-1 truncate font-display text-base font-bold text-pearl">
-                {data?.title ?? "—"}
+                {publicTitle ?? "—"}
               </p>
             </div>
           </div>
 
-          {data?.venueName && (
-            <Row icon={<MapPin className="h-3.5 w-3.5" />} label="Venue" value={data.venueName} />
+          {publicVenue && (
+            <Row icon={<MapPin className="h-3.5 w-3.5" />} label="Venue" value={publicVenue} />
           )}
           {whenLabel && (
             <Row icon={<Calendar className="h-3.5 w-3.5" />} label="When" value={whenLabel} />

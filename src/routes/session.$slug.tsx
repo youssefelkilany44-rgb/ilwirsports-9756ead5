@@ -135,6 +135,7 @@ export const Route = createFileRoute("/session/$slug")({
 
 function SessionSlugPage() {
   const { slug } = Route.useParams();
+  const { preview: initialPreview } = Route.useLoaderData();
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
 
@@ -167,6 +168,7 @@ function SessionSlugPage() {
 
   return (
     <PublicSessionPreview
+      initialPreview={initialPreview}
       data={q.data?.found ? q.data : null}
       loading={q.isLoading || authLoading}
       redirectPath={`/session/${slug}`}

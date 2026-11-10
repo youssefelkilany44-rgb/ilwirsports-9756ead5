@@ -298,6 +298,40 @@ describe("T13 — LineupTeamTabs", () => {
 });
 
 describe("T17 — guest preview shows a read-only lineup", () => {
+  it("shows verified server preview facts before the second request completes", () => {
+    render(
+      <PublicSessionPreview
+        data={null}
+        loading
+        initialPreview={{
+          title: "Rsx 9pm to 11pm",
+          sportName: "Futsal",
+          venueName: "Wangsa Walk Mall",
+          startAt: "2026-11-11T13:00:00Z",
+        }}
+        redirectPath="/join/rsx-9pm-to-11pm"
+        kind="join"
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Rsx 9pm to 11pm");
+    expect(screen.getByText("Wangsa Walk Mall")).toBeInTheDocument();
+    expect(screen.getByText("Futsal")).toBeInTheDocument();
+    expect(screen.queryByText(/Up to 15 players/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/MYR 5\.00/)).not.toBeInTheDocument();
+  });
+
+  it("retains the loading label when the server could not establish preview facts", () => {
+    render(
+      <PublicSessionPreview
+        data={null}
+        loading
+        redirectPath="/join/unknown"
+        kind="join"
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Loading session…");
+  });
+
   const DATA = {
     title: "Friday Futsal",
     description: null,

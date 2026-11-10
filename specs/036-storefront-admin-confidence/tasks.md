@@ -628,3 +628,11 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R36-S3 [TEST] **16/16** scoped Search Console tests pass (three suites including new GSC aggregate guard); 15-second request bounds; zero secrets exposed.
 - [ ] R36-L1 [PROVIDER] Protected GitHub push, Lovable build/import and next authenticated successful GSC cron receipt; then compare exact Google metrics with persisted snapshot. Historical zeros not retroactively rewritten.
 - [ ] R36-L2 [EXTERNAL] Admin analytics + GSC regional view, GA4 consented attribution, Google indexing and mobile browser/provider acceptance unverified.
+
+### R37 — 10 Nov 2026: guest WhatsApp session-preview loading recovery (related S01/N01, not a new screenshot)
+
+**Defect evidence:** Fresh read-only Chrome 375px /join/rsx-9pm-to-11pm stayed on Loading session during first 1+4 seconds, then showed true Futsal/Wangsa Walk Mall/MYR5 details after an additional 8 seconds. HTTP200, zero 5xx or page JS errors. Slow preview is not a failed join. SSR loader already obtained safe public title/sport/venue/time, but the guest component hid it while client query loaded.
+- [x] R37-A [SOURCE] Public join and session slug routes pass safe SSR-loader preview to PublicSessionPreview, showing only verified title/sport/venue/date during query/auth delay; unknown fee, capacity, host, lineup and attendance remain unknown.
+- [x] R37-B [UNIT] 27/27 focused 023-lineup-pitch tests including verified SSR-fallback and negative unknown-loading case; 39/39 disposable session-core SQL assertions; git diff --check clean.
+- [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
+- [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.

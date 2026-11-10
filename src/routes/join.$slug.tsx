@@ -117,6 +117,7 @@ export const Route = createFileRoute("/join/$slug")({
 
 function JoinSlugPage() {
   const { slug } = Route.useParams();
+  const { preview: initialPreview } = Route.useLoaderData();
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
 
@@ -173,6 +174,7 @@ function JoinSlugPage() {
 
   return (
     <PublicSessionPreview
+      initialPreview={initialPreview}
       data={q.data?.found ? q.data : null}
       loading={q.isLoading || authLoading}
       redirectPath={`/join/${slug}`}
