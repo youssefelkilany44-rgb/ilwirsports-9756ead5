@@ -7,15 +7,23 @@ import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  canonicalBlogSitemapUrls, dailyInspectionBatch, normalizeIndexInspection,
-  INDEX_MONITOR_ORIGIN, type IndexObservation,
+  canonicalPublicSitemapUrls, dailyInspectionBatch, normalizeIndexInspection,
+  INDEX_MONITOR_ORIGIN, type IndexObservation, type PublicSitemapSource,
 } from "@/lib/seo-index-monitor-policy";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
 const SITE = INDEX_MONITOR_ORIGIN + "/";
+// Source of truth: the eight public child sitemaps advertised by /sitemap.xml.
+// Never crawl user-discovered/auth/admin routes or use the restricted Indexing API.
 const SITEMAPS = [
-  SITE + "sitemap-blog.xml",
-  SITE + "sitemap-articles.xml",
+  { section: "pages", url: SITE + "sitemap-pages.xml" },
+  { section: "clubs", url: SITE + "sitemap-clubs.xml" },
+  { section: "sessions", url: SITE + "sitemap-sessions.xml" },
+  { section: "blog", url: SITE + "sitemap-blog.xml" },
+  { section: "articles", url: SITE + "sitemap-articles.xml" },
+  { section: "sports", url: SITE + "sitemap-sports.xml" },
+  { section: "products", url: SITE + "sitemap-products.xml" },
+  { section: "venues", url: SITE + "sitemap-venues.xml" },
 ] as const;
 const FETCH_TIMEOUT = 8000;
 
@@ -65,15 +73,18 @@ export const Route = createFileRoute("/api/public/hooks/gsc-index-monitor")({
         if (!lovableKey || !gscKey) {
           return Response.json({ ok: false, reason: "gsc_runtime_credentials_missing" }, { status: 503 });
         }
-        let sources: string[];
+        let sources: PublicSitemapSource[];
         try {
-          sources = await Promise.all(SITEMAPS.map(readChildSitemap));
+          sources = await Promise.all(SITEMAPS.map(async ({ section, url }) => ({
+            section, xml: await readChildSitemap(url),
+          })));
         } catch {
-          return Response.json({ ok: false, reason: "public_blog_sitemaps_unavailable" }, { status: 502 });
+          // Never call Google on a partial or stale sitemap inventory.
+          return Response.json({ ok: false, reason: "public_sitemaps_unavailable" }, { status: 502 });
         }
-        const eligible = canonicalBlogSitemapUrls(sources);
+        const eligible = canonicalPublicSitemapUrls(sources);
         if (!eligible.length) {
-          return Response.json({ ok: false, reason: "no_eligible_blog_urls" }, { status: 503 });
+          return Response.json({ ok: false, reason: "no_eligible_public_urls" }, { status: 503 });
         }
         const today = new Date().toISOString().slice(0, 10);
         const batch = dailyInspectionBatch(eligible, today);
@@ -112,6 +123,8 @@ export const Route = createFileRoute("/api/public/hooks/gsc-index-monitor")({
           ok: issues.length === 0,
           inspected_at: at,
           eligible_in_sitemaps: eligible.length,
+          sitemap_families: sources.length,
+          inspected_scope: "public_canonical_sitemap_urls_only",
           attempted: successful.length + issues.length,
           observed: successful.length,
           google_reported_pass: successful.filter((x) => x.verdict === "PASS").length,

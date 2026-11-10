@@ -22,7 +22,8 @@ export const Route = createFileRoute("/sitemap-sessions.xml")({
             .limit(5000);
           if (error) throw error;
           for (const s of data ?? []) {
-            if (!s.slug) continue;
+            // Never advertise synthetic QA/test session fixtures to Google.
+            if (!s.slug || /^(?:qa|test|probe|fixture)[-_]/i.test(s.slug)) continue;
             entries.push({
               path: `/session/${s.slug}`,
               lastmod: (s.updated_at ?? s.start_at)?.slice(0, 10),

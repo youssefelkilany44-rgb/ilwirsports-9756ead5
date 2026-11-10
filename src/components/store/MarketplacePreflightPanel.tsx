@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { getParcel, needsParcel } from "@/lib/store/parcel";
 import { exportStoreParcels } from "@/lib/store/parcel-export.functions";
+import { summarizeMarketplaceReadiness } from "@/lib/store/marketplace-readiness-summary";
 
 export type MarketplacePreflightProduct = {
   id: string;
@@ -211,13 +212,7 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
     });
   }, [scopedProducts]);
 
-  const summary = useMemo(() => {
-    const total = audits.length;
-    const readyTikTok = audits.filter((a) => a.readyForTikTok).length;
-    const readyShopee = audits.filter((a) => a.readyForShopee).length;
-    const rejected = total - Math.min(readyTikTok, readyShopee);
-    return { total, readyTikTok, readyShopee, rejected };
-  }, [audits]);
+  const summary = useMemo(() => summarizeMarketplaceReadiness(audits), [audits]);
 
   const handleExport = async (format: "tiktok" | "shopee") => {
     setExportingFormat(format);
@@ -234,7 +229,9 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
       if (res.ok && res.base64) {
         downloadBase64Xlsx(res.base64, res.filename);
         setLastExportSummary(
-          `Exported ${res.rowCount} row(s) to ${res.filename}. ${res.rejectedCount} item(s) in Rejected sheet.`,
+          res.rowCount === 0
+            ? `Downloaded ${res.filename}: no upload-ready ${format === "tiktok" ? "TikTok Shop" : "Shopee"} rows. ${res.rejectedCount} product/variant rows are in the Rejected sheet with reasons. Fix those fields before uploading to Seller Centre.`
+            : `Downloaded ${res.filename}: ${res.rowCount} upload-ready row(s), ${res.rejectedCount} rejected row(s) in the Rejected sheet. Seller Centre acceptance still needs verification.`,
         );
       } else {
         setExportError("Export did not return workbook content.");
@@ -307,6 +304,20 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
             {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
         </div>
+      </div>
+
+      <div role="note" className="mt-3 space-y-1 rounded-lg border border-amber-800/40 bg-amber-900/10 p-3 text-xs leading-5 text-amber-100/85">
+        <p className="font-semibold text-amber-200">What the downloaded workbook contains</p>
+        <p>
+          Only validated product/variant rows enter the upload-ready sheet. Products that
+          are missing prices, valid images, SKUs, parcel details or marketplace category
+          codes go into the <strong>Rejected</strong> sheet with reasons—not silently dropped.
+        </p>
+        <p>
+          Product images are exported as verified links, not embedded picture files.
+          Seller Centre may require approved category templates and images uploaded to
+          its own Media Centre. An XLSX download is not confirmation of a successful seller import.
+        </p>
       </div>
 
       {/* Readiness metrics badges */}

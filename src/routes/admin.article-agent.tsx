@@ -21,6 +21,9 @@ function ArticleAgentAdmin() {
     refetchInterval: 90_000,
   });
   const data = query.data;
+  const latestInspection = data?.indexObservations[0]?.inspected_at ?? null;
+  const inspectedCount = data?.indexObservations.length ?? 0;
+  const googlePassCount = data?.indexObservations.filter((item) => item.verdict === "PASS").length ?? 0;
   return (
     <main className="mx-auto max-w-5xl space-y-7 px-4 pb-24 pt-8 sm:px-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -36,10 +39,27 @@ function ArticleAgentAdmin() {
           </p>
         </div>
         <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}
+          aria-busy={query.isFetching}
+          aria-label="Reload saved article publisher and Google inspection results"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/30 px-4 text-sm font-semibold text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-300">
-          <RefreshCw aria-hidden className="h-4 w-4" /> Refresh status
+          <RefreshCw aria-hidden className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} />
+          {query.isFetching ? "Reading saved results…" : "Reload saved results"}
         </button>
       </header>
+
+      <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-xs leading-6 text-muted-foreground" aria-label="Monitoring refresh explanation">
+        <p><strong className="text-pearl">Input:</strong> current private database records for the publisher, Search Console snapshots, URL inspections, hero jobs and draft locks.</p>
+        <p><strong className="text-pearl">Output:</strong> the latest saved statuses below. This dashboard re-reads them automatically every 90 seconds while open; the button fetches them immediately.</p>
+        <p><strong className="text-pearl">Not triggered:</strong> a fresh Google inspection, sitemap submission, page indexing request, article rewrite or publication. Those actions have separate scheduled and approval-gated workflows.</p>
+        {data && (
+          <p role="status" aria-live="polite" className="mt-2 text-emerald-200">
+            Saved data checked {new Date(data.checkedAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT.
+            {" "}Last stored Google inspection: {latestInspection
+              ? `${new Date(latestInspection).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT`
+              : "none yet"}.
+          </p>
+        )}
+      </div>
 
       {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading the private agent ledger…</p>}
       {query.isError && (
@@ -76,10 +96,13 @@ function ArticleAgentAdmin() {
               Google URL indexing observations
             </h2>
             <p className="text-sm leading-6 text-muted-foreground">
-              The private daily monitor checks up to eight canonical public blog URLs from the live
-              sitemaps using Google Search Console URL Inspection. It rotates through the eligible
-              pages and never asks the restricted Indexing API to index ordinary articles.
-              A sitemap submission, successful crawl, or a reported PASS is not a ranking guarantee.
+              The scheduled daily monitor samples up to eight public canonical sitemap URLs across
+              the eight families: pages, clubs, sessions, guides, CMS articles, sports, products and venues.
+              It rotates the bounded sample; older observations may reflect the previous blog-only run.
+              It excludes private/auth/admin pages and QA session probes. A sitemap entry is a discovery
+              candidate, not proof of indexing or ranking, and Google can exclude a page after inspection.
+              This monitor never calls the restricted Google Indexing API for ordinary site pages.
+              Even a reported Google PASS is not a ranking guarantee.
             </p>
             {!data.indexMonitorAvailable ? (
               <p role="alert" className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
@@ -94,8 +117,9 @@ function ArticleAgentAdmin() {
             ) : (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  Showing {data.indexObservations.length} recent inspected URLs, not all indexed URLs.
-                  Unknown, neutral and failed verdicts require further review.
+                  Latest saved inspection observations: {inspectedCount} URLs, including {googlePassCount} Google-reported PASS and {inspectedCount - googlePassCount} not confirmed.
+                  This is the recently observed sample, not all eligible URLs or all indexed pages on the site.
+                  Unknown, neutral and failed verdicts remain in the investigation queue; inspection alone does not submit or index a URL.
                 </p>
                 {data.indexObservations.map((item) => (
                   <div key={item.url} className="rounded-xl border border-border bg-card/50 p-4">

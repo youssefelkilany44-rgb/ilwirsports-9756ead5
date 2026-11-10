@@ -79,3 +79,56 @@ export function normalizeIndexInspection(
     source: "gsc_url_inspection",
   };
 }
+
+/** Public sitemap families vetted by their source routes. This is intentionally
+ * separate from the blog-only legacy helper: the input section must match its
+ * canonical route shape; never inspect private/login/admin URLs just because
+ * a malformed sitemap advertises them. */
+export type PublicSitemapSection =
+  | "pages" | "clubs" | "sessions" | "blog" | "articles"
+  | "sports" | "products" | "venues";
+
+export type PublicSitemapSource = { section: PublicSitemapSection; xml: string };
+
+const publiclyRoutable: Record<PublicSitemapSection, RegExp> = {
+  pages: /^\/(?:[a-z0-9][a-z0-9-]*)?$/,
+  clubs: /^\/club\/[a-z0-9][a-z0-9-]*$/,
+  sessions: /^\/session\/[a-z0-9][a-z0-9-]*$/,
+  blog: /^\/blog(?:\/[a-z0-9][a-z0-9-]*)?$/,
+  articles: /^\/blog\/[a-z0-9][a-z0-9-]*$/,
+  sports: /^\/sports\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?$/,
+  products: /^\/product\/[a-z0-9][a-z0-9-]*$/,
+  venues: /^\/venues\/[a-z0-9][a-z0-9-]*$/,
+};
+
+// QA probes are intentionally kept out of Google's public discovery workflow.
+// A source page can still be viewed by an authenticated QA tester.
+const probeSlug = /^(?:qa|test|probe|fixture)(?:[-_]|$)/i;
+const reservedPublicRoots = new Set([
+  "admin", "account", "auth", "login", "register", "logout", "profile",
+  "checkout", "settings", "dashboard", "internal", "api", "my-sessions",
+]);
+
+export function canonicalPublicSitemapUrls(sources: PublicSitemapSource[]): string[] {
+  const found = new Set<string>();
+  for (const { section, xml } of sources) {
+    if (xml.length > 2_000_000 || !/<urlset\b/.test(xml)) continue;
+    const allow = publiclyRoutable[section];
+    if (!allow) continue;
+    for (const match of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+      try {
+        const parsed = new URL(match[1].replaceAll("&amp;", "&"));
+        if (parsed.origin !== INDEX_MONITOR_ORIGIN || parsed.search || parsed.hash
+          || parsed.username || parsed.password || parsed.port) continue;
+        const pathname = parsed.pathname.replace(/\/$/, "") || "/";
+        if (pathname.length > 240 || !allow.test(pathname)) continue;
+        const pieces = pathname.split("/").filter(Boolean);
+        if (reservedPublicRoots.has(pieces[0] ?? "")) continue;
+        if ((section === "sessions" || section === "products" || section === "clubs")
+          && probeSlug.test(pieces[1] ?? "")) continue;
+        found.add(INDEX_MONITOR_ORIGIN + (pathname === "/" ? "/" : pathname));
+      } catch { /* Untrusted sitemap loc: skip without throwing or SSRF. */ }
+    }
+  }
+  return [...found].sort();
+}
