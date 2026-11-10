@@ -10,7 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
-import { FOUNDER_LEGACY_NAMES, FOUNDER_NAME } from "@/lib/seo-jsonld";
+import { displayArticleAuthor } from "@/lib/article-author-identity";
 import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
 import { getPublicArticleProductLink } from "@/lib/article-product-cta";
 import {
@@ -1115,16 +1115,11 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     // explicit author identity. The founder byline links the Person JSON-LD
     // node back to Yusuf's credentials; editorial/other authors keep their own
     // name with the standard editor title.
-    // Older rows may still carry the spelling the owner has since corrected; they render as the founder.
-    const authorName = String((publicRow as any)?.author_name ?? "").trim();
-    const isFounder =
-      !authorName ||
-      authorName === FOUNDER_NAME ||
-      (FOUNDER_LEGACY_NAMES as readonly string[]).includes(authorName);
-    const author_byline = isFounder ? FOUNDER_NAME : authorName;
-    const author_title = isFounder
-      ? "Founder, ILWIR Sports"
-      : "Editor, ILWIR Sports";
+    // Preserve a verified owner-selected alias on this article (e.g. Yusuf Kilany)
+    // instead of overwriting its visible byline with the canonical Person name.
+    // Unknown or empty bylines must not be attributed to the founder.
+    const { byline: author_byline, title: author_title } =
+      displayArticleAuthor((publicRow as any)?.author_name);
 
     return {
       ...publicRow,
