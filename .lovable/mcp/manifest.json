@@ -9711,6 +9711,63 @@
         "outputSchema": null
       },
       {
+        "name": "admin_article_agent_status",
+        "title": "Admin: inspect the autonomous article agent",
+        "description": "Read-only ILWIR Article Autopilot operations. Reports actual private daily job receipts, generated/published/blocked product articles, recent Search Console snapshot and setup status. No agent command or publication is triggered, no API keys returned, and no success is claimed for an uninstalled scheduler. Admin or super_admin only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_article_agent_plan",
+        "title": "Admin: prioritize a verified ILWIR article source",
+        "description": "Queue a real, public ILWIR product for the autonomous Article Brain to research, correct or publish on its next scheduled run. Requires admin authority. Does not fabricate articles, bypass readiness checks, call an unbounded AI provider or touch sessions, users, money or private messages. The queue is persisted as private planning memory with last action, source ID and operator intent.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "intent": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9 .,:'()&+\\/-]*$",
+              "default": "Research and publish a helpful source-backed product guide"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "host_get_lineup",
         "title": "Host: the lineup for my session (teams, spots, open places)",
         "description": "Host (or admin) only. Returns the lineup: whether it is on, the sport and format, the formation, team count and names, every team's spots (player display name, slot, payment tick label), the open spots per team and totals. Each spot includes user_id so a name can be disambiguated. Never returns phone numbers, emails, payment references or the WhatsApp link.",
@@ -9998,62 +10055,6 @@
             "session_id",
             "team_index",
             "slot"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "outputSchema": null
-      },
-      {
-        "name": "admin_article_agent_status",
-        "title": "Admin: inspect the autonomous article agent",
-        "description": "Read-only ILWIR Article Autopilot operations. Reports actual private daily job receipts, generated/published/blocked product articles, recent Search Console snapshot and setup status. No agent command or publication is triggered, no API keys returned, and no success is claimed for an uninstalled scheduler. Admin or super_admin only.",
-        "annotations": {
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "limit": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 25,
-              "default": 10
-            }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "outputSchema": null
-      },
-      {
-        "name": "admin_article_agent_plan",
-        "title": "Admin: prioritize a verified ILWIR article source",
-        "description": "Admin-only: prioritize a real, public product for the hourly Article Brain. Persisted source-backed editorial memory, never an unguarded publish or AI spend.",
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "product_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "intent": {
-              "type": "string",
-              "maxLength": 120,
-              "default": "Research and publish a helpful source-backed product guide"
-            }
-          },
-          "required": [
-            "product_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
