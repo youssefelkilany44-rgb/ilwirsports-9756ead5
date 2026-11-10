@@ -1,24 +1,25 @@
-# Release diagnosis: e7fb30989 (no changes made)
+# Production sync check: GitHub main vs Lovable (diagnosis only)
 
-## Evidence collected (11:29 UTC, 10 Nov 2026)
-- Editor checkout HEAD = `e7fb309891addf28b584f1fad0e4a0b76d592e0d`, clean working tree, `public/authors/yusuf-hatem-avatar.jpg` present. Import of the SHA into Lovable is confirmed.
-- `https://ilwirsports.app/authors/yusuf-hatem-avatar.jpg` now returns **200, image/jpeg, 11,574 bytes, 240x240 JPEG**. The earlier 404 no longer reproduces. `www.` and `ilwirsports-app.lovable.app` redirect (302) to the main domain, as expected.
-- `https://ilwirsports.app/version.json` returns `build: "unknown"`, timestamp `2026-11-09 10:43:07 UTC`, branch `edit/edt-68455348…`. The release stamp is still from a build made the day before, which never had a commit SHA (this matches the build warning "Missing build commit SHA").
-- The homepage HTML does not contain "Yusuf Hatem". That proves nothing either way, because the byline only appears on article pages.
+## Evidence (read-only, 2026-11-10 21:13 UTC)
+- Lovable's internal copy of `main` (`origin/main`) = `ee0cd8ab04d155bbc2256511116bc12958c80fa8` ("show safe SSR session preview during invite hydration"). The GitHub commit has already been received by Lovable.
+- This chat's working branch `edit/edt-4badc8e8…` and local `main` = `cf4f48e354de4a6394e9a32501ddf446bdc64645`. That matches the latest_commit_sha you see.
+- `cf4f48e` is a direct ancestor of `ee0cd8ab` (exactly 1 commit behind). There's no divergence, so a fast-forward overwrites nothing.
+- Working tree is clean: no unpushed agent edits that could conflict.
+- From here I can't see the GitHub repo name, the linked branch setting or the deploy status. The remote is Lovable's internal mirror, so the link to `youssefelkilany44-rgb/ilwirsports-9756ead5` is UNVERIFIED from this side. I also can't check whether GitHub has commits newer than `ee0cd8ab`.
 
 ## Diagnosis
-1. **Import: OK.** The SHA is in the editor.
-2. **Deploy: partial or uncertain.** New static files (the avatar) are being served, so at least part of a newer build is live. But version.json is stuck on the Nov 9 stamp with no SHA. The SHA cannot be proven from version.json, so per AGENTS rule 6 the release has to be identified by its behaviour.
-3. **Pending edit/deploy IDs.** I can't see `edt-4bf1c867…` or deployment `bfd4090e…` from this sandbox, so their status is UNVERIFIED. The avatar flip from 404 to 200 suggests the deploy finished after you checked.
-4. **Known build risk.** The last three builds ran out of memory while packaging the server code. The heap was raised to 12 GB, but no successful publish has been confirmed since then.
-5. **Known code blockers in this SHA:** the preview sign-in guard test (`phase-c-hotfix-1004`) fails. The Spec036 review migration `20261109110000` is unapplied and has not been reviewed. Hero generation has no durable queue.
+Lovable has received GitHub `main` up to `ee0cd8ab`. latest_commit_sha shows `cf4f48e` because this edit session's branch was opened from that commit and hasn't been refreshed or accepted since. The problem is a stale session pointer, not failed ingestion.
 
-## Safe-to-deploy verdict: YELLOW_RETEST_REQUIRED
-The SHA is safe to keep live only if nothing reads the unapplied review migration. Verify these first.
+## Can this agent sync without overwriting GitHub?
+- I'm not allowed to run git checkout, merge, reset or pull here, so I can't fast-forward the session myself.
+- I won't push anything. No commit from me can overwrite `ee0cd8ab`.
 
-## Proposed next steps (read-only unless you approve)
-1. Open an article page live and confirm the new editorial byline appears. This is the behavioural fingerprint.
-2. Run `node scripts/live-smoke.mjs` against ilwirsports.app, and probe `/`, `/store`, `/sessions` and `/about` 10 times each.
-3. Check the server logs for errors on the new review/hero code paths, which would point to the missing migration columns or functions.
-4. Fix the version stamp so future releases are provable: pass the commit SHA into the build. This is a code change and would need separate approval.
-5. Decide whether to restore the preview sign-in guard and review/apply the migration before the next publish.
+## Reconciliation steps (account owner)
+1. In Lovable: Project settings → Git. Confirm the repo is `youssefelkilany44-rgb/ilwirsports-9756ead5` and the synced branch is `main`.
+2. If GitHub has commits newer than `ee0cd8ab`, push any new commit to `main` so Lovable pulls it. "Re-check" does not pull.
+3. Start a fresh chat or edit session (or refresh this draft) so it opens from the newest `main`. Then re-read latest_commit_sha. It must equal the GitHub SHA before publishing.
+4. Before publishing: run `node scripts/pre-push-main-guard.cjs` locally and confirm the preview-auth guard test passes. It failed in the last check.
+5. Publish, then confirm `https://ilwirsports.app/version.json` returns the exact SHA. Earlier it showed `build: unknown`, which means the live version can't be proven.
+
+## Not claimed
+Not synced and not deployed. No exact SHA has been confirmed live.
