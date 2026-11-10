@@ -213,6 +213,26 @@ describe("026 T041 staff pulse panel", () => {
     expect(fns.run.agent).toHaveBeenCalledTimes(1);
   });
 
+  it("labels GSC snapshot provenance instead of treating cron zeroes as live Google measurements", async () => {
+    fns.run.agent.mockResolvedValue({
+      dayMYT: "2026-11-11",
+      published: { ok: true, value: 1 },
+      runs: {
+        ok: true,
+        value: { total: 1, truncated: false, completed: 1, failed: 0, skipped: 0, other: 0 },
+      },
+      gsc: {
+        ok: true,
+        value: { capturedFor: "2026-11-09", clicks: 0, impressions: 0, source: "cron" },
+      },
+      schedulerVerified: false,
+      checkedAt: "2026-11-11T02:00:00.000Z",
+    });
+    render(wrap(<HomeFeedDiagnosticsPanel />));
+    expect(await screen.findByText(/Saved source: cron/)).toBeTruthy();
+    expect(screen.getByText(/Google API confirmation not established/)).toBeTruthy();
+  });
+
   it("negative control: nothing renders when the staff lens is off", () => {
     lens.enabled = false;
 

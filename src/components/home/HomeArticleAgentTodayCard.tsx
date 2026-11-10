@@ -109,6 +109,10 @@ export function HomeArticleAgentTodayCard() {
               {data.gsc.ok && data.gsc.value && (
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {data.gsc.value.clicks} clicks · {data.gsc.value.impressions} impressions
+                  <span className="block">
+                    Saved source: {data.gsc.value.source} · Google API confirmation not established
+                    by this card
+                  </span>
                 </p>
               )}
             </div>

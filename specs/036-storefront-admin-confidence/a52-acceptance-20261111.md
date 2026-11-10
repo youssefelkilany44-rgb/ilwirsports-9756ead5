@@ -16,8 +16,8 @@ This is the user's existing A52 screenshot from the 60-item append-only ledger (
 - `src/components/home/HomeFeedDiagnosticsPanel.tsx`: admin-only navigation; honest known-signed-in counts; appended `HomeArticleAgentTodayCard` only with admin Staff Lens.
 - `src/lib/article-agent-home-pulse.functions.ts`: `assertAdmin` first; independent read-only article/agent/GSC projections and MYT day window; `schedulerVerified:false` in the UI until target runtime schedule can be introspected. The above cron proof was independent admin SQL and is not injected into the app.
 - `src/lib/admin-error-people.functions.ts` and `src/routes/admin.errors.tsx`: ≤80 UUID admin-only public name labels, user IDs only when in admin route; no email/phone or unbounded profile fetch.
-- Tests: `026-staff-pulse.test.ts`, `026-staff-pulse-panel.test.tsx`, `036-home-agent-pulse.test.ts`, `036-home-error-people.test.ts`. Current focused runs **32/32 PASS** before minor descriptive copy change. Negative controls include non-admin denial before a DB read, invalid/81 IDs, failed DB, old deduped group with current occurrence, admin-only mount, MYT day and real published-vs-run distinction.
-- Full 8GB TypeScript and scoped lint/diff guard status recorded in PR/release gates separately. No local build due owner PC memory law.
+- Tests: `026-staff-pulse.test.ts`, `026-staff-pulse-panel.test.tsx`, `036-home-agent-pulse.test.ts`, `036-home-error-people.test.ts`. Current focused runs **33/33 PASS** before minor descriptive copy change. Negative controls include non-admin denial before a DB read, invalid/81 IDs, failed DB, old deduped group with current occurrence, admin-only mount, MYT day and real published-vs-run distinction.
+- Full 8GB TypeScript and scoped semantic ESLint exited 0, diff reviewer 0 findings at branch PR #32. A further focused 33/33 test pass includes the explicit GSC cron-snapshot provenance UI. No local build due owner PC memory law.
 
 ## Outstanding release / acceptance
 - Current GitHub Actions account/runner failure [#30](https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/issues/30) means hosted checks have not executed.
