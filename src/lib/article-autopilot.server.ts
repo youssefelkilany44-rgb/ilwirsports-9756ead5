@@ -24,6 +24,7 @@ import {
 } from "@/lib/article-autopilot-policy";
 import { fillEmptyArticleMetadata } from "@/lib/article-autofix-safe";
 import { readSearchSignals, priorityForProduct, submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
+import { selectEditorialTopics } from "@/lib/article-editorial-opportunities";
 import { maintainArticleHeroAssets, type HeroMaintenanceResult } from "@/lib/article-hero-autopilot.server";
 import { malaysiaDate, claimDailyArticleSlot } from "@/lib/article-agent-budget.server";
 import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.server";
@@ -345,12 +346,11 @@ export async function runAutopilotTick(
     // promise that each GSC keyword warrants a new article. Avoid names,
     // private identifiers and spam queries; plan only sports-related intents.
     if (signals.state === "available") {
-      const relevant = signals.keywords.filter((row) =>
-        row.impressions >= 2 && row.query.length <= 100 &&
-        /\b(?:football|futsal|badminton|padel|pickleball|sport|session|jersey|training)\b/i.test(row.query));
-      for (const row of relevant.slice(0, 3)) {
+      // Search analytics is a research suggestion, not an article to publish.
+      // Hub generation and canonical/quality gates remain separate.
+      for (const row of selectEditorialTopics(signals.keywords, 3)) {
         await remember("research", row.query, "research", "gsc_topic_observed",
-          `impressions:${row.impressions};clicks:${row.clicks};position:${row.position.toFixed(1)}`,
+          `intent:${row.intent};sport:${row.sport};next:${row.nextAction};impressions:${row.impressions};clicks:${row.clicks};position:${row.position.toFixed(1)}`,
           undefined, [row.query]);
       }
     }
