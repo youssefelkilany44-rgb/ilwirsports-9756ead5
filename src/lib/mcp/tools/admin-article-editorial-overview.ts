@@ -65,7 +65,7 @@ export default defineTool({
         delete: "store_delete_article (preview then confirm)",
         session_story: "admin_regenerate_session_article (preview then confirm; verified facts only)",
         seo: ["seo_route_audit", "site_adsense_readiness", "admin_article_agent_status"],
-        hero_generation: "Existing authenticated admin image worker; direct MCP hero request is not installed",
+        hero_generation: "admin_article_generate_hero (admin-only status, or preview then single-use confirmation for one paid image on a draft/scheduled article)",
       },
       safety: {
         authorship: "Never rewrite author-protected text without a requested edit",
