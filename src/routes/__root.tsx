@@ -16,6 +16,8 @@ import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
+import { getPublishedBranding } from "@/lib/public-branding.functions";
+import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
 
 import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
@@ -331,8 +333,11 @@ function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => getRequestLocale(),
-  head: ({ matches }) => {
+  loader: async () => ({
+    ...getRequestLocale(),
+    branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
+  }),
+  head: ({ matches, loaderData }) => {
     // Locale pairing for every route the app renders. Without hreflang,
     // Google saw the ~27 /en-my and /ms-my variants as duplicate content
     // (~1.5k "Duplicate" Search Console exclusions). Normalize the path by
@@ -348,6 +353,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // conflicting entries.
     const leafOwnsHreflang = LEAF_HREFLANG_ROUTE_IDS.has(String(last?.routeId ?? ""));
     const alternateLinks = leafOwnsHreflang ? [] : buildHreflangAlternates(raw);
+    const branding = loaderData?.branding ?? FALLBACK_PUBLIC_BRANDING;
+    const selectedSocial = socialForRoute(branding, raw === "/play" ? "play" : "global");
+    const portraitSocial = branding.social[raw === "/play" ? "play_portrait" : "global_portrait"];
     return {
     meta: [
       { charSet: "utf-8" },
@@ -378,14 +386,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
-      { property: "og:image:secure_url", content: "https://ilwirsports.app/og-default.jpg?v=3" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "ILWIR Sports — No Ego. Just ILWIR." },
+      { property: "og:image", content: selectedSocial.url },
+      { property: "og:image:secure_url", content: selectedSocial.url },
+      { property: "og:image:type", content: selectedSocial.type },
+      { property: "og:image:width", content: String(selectedSocial.width) },
+      { property: "og:image:height", content: String(selectedSocial.height) },
+      { property: "og:image:alt", content: "ILWIR SPORTS link preview image" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
+      ...(portraitSocial ? [
+        { property: "og:image", content: portraitSocial.url },
+        { property: "og:image:secure_url", content: portraitSocial.url },
+        { property: "og:image:type", content: portraitSocial.type },
+        { property: "og:image:width", content: String(portraitSocial.width) },
+        { property: "og:image:height", content: String(portraitSocial.height) },
+        { property: "og:image:alt", content: "ILWIR SPORTS portrait link preview image" },
+      ] : []),
+      { name: "twitter:image", content: selectedSocial.url },
       { name: "twitter:title", content: "ILWIR Sports — No Ego. Just ILWIR." },
       {
         name: "twitter:description",
@@ -415,23 +431,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "icon", type: "image/x-icon", href: "/favicon.ico?v=1780500000" },
-      { rel: "shortcut icon", type: "image/x-icon", href: "/favicon.ico?v=1780500000" },
-      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png?v=1780500000" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png?v=1780500000" },
-      { rel: "icon", type: "image/png", sizes: "48x48", href: "/favicon-48x48.png?v=1780500000" },
-      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png?v=1780500000" },
+      { rel: "icon", type: "image/png", sizes: "16x16", href: branding.favicon16 },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: branding.favicon32 },
+      { rel: "icon", type: "image/png", sizes: "48x48", href: branding.favicon48 },
+      { rel: "apple-touch-icon", sizes: "180x180", href: branding.apple180 },
       {
         rel: "icon",
         type: "image/png",
         sizes: "192x192",
-        href: "/android-chrome-192x192.png?v=1780500000",
+        href: branding.icon192,
       },
       {
         rel: "icon",
         type: "image/png",
         sizes: "512x512",
-        href: "/android-chrome-512x512.png?v=1780500000",
+        href: branding.icon512,
       },
       ...alternateLinks,
     ],
@@ -836,7 +850,7 @@ function RootComponent() {
             >
               <QueryErrorBoundary
                 fallback={(reset, error) => {
-                  const msg = (error as any)?.message?.toLowerCase?.() ?? "";
+                  const msg = error instanceof Error ? error.message.toLowerCase() : String(error ?? "").toLowerCase();
                   const isAuth =
                     msg.includes("unauthorized") ||
                     msg.includes("[object response]") ||

@@ -41,10 +41,10 @@ describe("Spec036 new annotations — telemetry coverage, admin error, branding"
     expect(users).toContain('getAdminUserEngagement');
   });
   it("icon UI no longer falsely promises app login/PWA icon replacement on storage success alone", () => {
-    expect(branding).toContain("Icon assets saved.");
-    expect(branding).toContain("verify those public URLs");
+    expect(branding).toContain("Icon published.");
+    expect(branding).toContain("Installed PWA launcher icons still");
     expect(root).toContain('/manifest.webmanifest');
-    expect(root).toContain('/icon-512.png');
+    expect(root).toContain("branding.icon512");
     expect(branding).not.toContain("variants are generated automatically and published immediately");
   });
 });

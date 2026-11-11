@@ -84,12 +84,27 @@ function renderAt(img: HTMLImageElement, size: number, maskable: boolean): Promi
   });
 }
 
+export function hasPngMagic(bytes: Uint8Array): boolean {
+  const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+  return (
+    bytes.length >= pngSignature.length &&
+    pngSignature.every((value, index) => bytes[index] === value)
+  );
+}
+
 export async function generateIconSet(masterFile: File): Promise<Record<string, Blob>> {
-  if (!masterFile.type.startsWith("image/")) {
-    throw new Error("Master icon must be an image (PNG recommended, ≥512×512).");
+  if (masterFile.type !== "image/png") {
+    throw new Error("Master icon must be PNG, at least 512×512.");
+  }
+  if (masterFile.size > 12 * 1024 * 1024) {
+    throw new Error("Master icon must be smaller than 12 MB.");
+  }
+  const signature = new Uint8Array(await masterFile.slice(0, 8).arrayBuffer());
+  if (!hasPngMagic(signature)) {
+    throw new Error("The selected file is not a valid PNG.");
   }
   const img = await loadImage(masterFile);
-  if (img.width < 256 || img.height < 256) {
+  if (img.width < 512 || img.height < 512) {
     throw new Error(`Master icon is too small (${img.width}×${img.height}). Use at least 512×512.`);
   }
   const out: Record<string, Blob> = {};

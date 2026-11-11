@@ -9,7 +9,7 @@
 #   IOS_DIR       — $ROOT/ios
 #   ASSETS_DIR    — $ROOT/assets (staging for @capacitor/assets)
 #   SOURCE_ICON   — $ROOT/public/icon-1024.png
-#   MANIFEST      — $ROOT/public/manifest.webmanifest
+#   MANIFEST      — $ROOT/src/routes/manifest[.]webmanifest.ts (public URL stable)
 #   GIT_REMOTE    — current `origin` URL (informational only; never used as a path)
 #   GIT_BRANCH    — current branch (CI: $GITHUB_REF_NAME; local: git rev-parse)
 #
@@ -35,7 +35,7 @@ ANDROID_DIR="$ROOT/android"
 IOS_DIR="$ROOT/ios"
 ASSETS_DIR="$ROOT/assets"
 SOURCE_ICON="$ROOT/public/icon-1024.png"
-MANIFEST="$ROOT/public/manifest.webmanifest"
+MANIFEST="$ROOT/src/routes/manifest[.]webmanifest.ts"
 export ANDROID_DIR IOS_DIR ASSETS_DIR SOURCE_ICON MANIFEST
 
 GIT_REMOTE_RAW="$(git -C "$ROOT" config --get remote.origin.url 2>/dev/null || echo "<no-remote>")"

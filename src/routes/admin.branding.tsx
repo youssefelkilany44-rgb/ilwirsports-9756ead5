@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Upload, Loader2, CheckCircle2, ImageIcon, Smartphone, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { generateIconSet, hashBlob, ICON_SET } from "@/lib/icon-resize";
+import { getPublishedBranding } from "@/lib/public-branding.functions";
+import { FALLBACK_PUBLIC_BRANDING, type PublishedBranding } from "@/lib/public-branding";
+import { BrandingSocialUploadCard } from "@/components/admin/BrandingSocialUploadCard";
 
 export const Route = createFileRoute("/admin/branding")({
   head: () => ({ meta: [{ title: "App Identity · ILWIR Admin" }] }),
   component: BrandingPage,
 });
+
+type HistoricalAsset = { id: string; version_hash: string; active: boolean; created_at: string };
+type HistoricalSocialAsset = HistoricalAsset & { slot: string };
 
 type ActiveAsset = {
   id: string;
@@ -26,15 +32,88 @@ function publicUrl(path: string): string {
 }
 
 function BrandingPage() {
+  const router = useRouter();
   const [active, setActive] = useState<ActiveAsset | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string>("");
+  const [published, setPublished] = useState<PublishedBranding>(FALLBACK_PUBLIC_BRANDING);
+  const [publishedStatus, setPublishedStatus] = useState<"checking" | "confirmed" | "fallback">(
+    "checking",
+  );
+  const [iconHistory, setIconHistory] = useState<HistoricalAsset[]>([]);
+  const [socialHistory, setSocialHistory] = useState<HistoricalSocialAsset[]>([]);
+  const [historyAvailable, setHistoryAvailable] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
   // The deployed PWA manifest is the source of truth for installed icons.
   // Branding storage may have zero active rows even when static icons are live.
-  const [currentManifestIcon, setCurrentManifestIcon] = useState("/android-chrome-192x192.png?v=1780500000");
+  const [currentManifestIcon, setCurrentManifestIcon] = useState(FALLBACK_PUBLIC_BRANDING.icon192);
   const [manifestState, setManifestState] = useState<"loading" | "live" | "unavailable">("loading");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const refreshPublished = useCallback(async () => {
+    try {
+      const next = await getPublishedBranding();
+      setPublished(next);
+      setPublishedStatus("confirmed");
+    } catch {
+      setPublishedStatus("fallback");
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPublished();
+  }, [refreshPublished]);
+
+  const loadHistory = useCallback(async () => {
+    const [icons, social] = await Promise.all([
+      supabase
+        .from("branding_assets")
+        .select("id,version_hash,active,created_at")
+        .order("created_at", { ascending: false })
+        .limit(12),
+      supabase
+        .from("branding_social_assets" as never)
+        .select("id,slot,version_hash,active,created_at")
+        .order("created_at", { ascending: false })
+        .limit(24),
+    ]);
+    if (!icons.error) setIconHistory((icons.data ?? []) as HistoricalAsset[]);
+    if (!social.error) setSocialHistory((social.data ?? []) as HistoricalSocialAsset[]);
+    setHistoryAvailable(!social.error);
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
+
+  const afterPublished = useCallback(async () => {
+    await Promise.all([refreshPublished(), loadHistory()]);
+    // Refresh the root route's live favicon / OG head without full navigation.
+    void router.invalidate().catch(() => {});
+  }, [refreshPublished, loadHistory, router]);
+
+  const restoreAsset = async (kind: "icon" | "social", row: HistoricalAsset) => {
+    if (
+      !window.confirm(
+        `Restore previous ${kind} version ${row.version_hash}? This changes the public appearance; installed-app and social caches may refresh later.`,
+      )
+    )
+      return;
+    setRestoring(row.id);
+    try {
+      const rpc = kind === "icon" ? "restore_branding_icon" : "restore_branding_social_asset";
+      const { error } = await supabase.rpc(rpc as never, { p_id: row.id } as never);
+      if (error) throw error;
+      await Promise.all([loadActive(), afterPublished()]);
+      refreshManifest();
+      toast.success("Previous published branding restored. Verify the public URLs.");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Could not restore previous asset.");
+    } finally {
+      setRestoring(null);
+    }
+  };
 
   const loadActive = useCallback(async () => {
     setLoading(true);
@@ -52,7 +131,7 @@ function BrandingPage() {
     loadActive();
   }, [loadActive]);
 
-  useEffect(() => {
+  const refreshManifest = useCallback(() => {
     let cancelled = false;
     void fetch("/manifest.webmanifest", { cache: "no-store" })
       .then((res) => {
@@ -68,13 +147,22 @@ function BrandingPage() {
           setManifestState("live");
         } else setManifestState("unavailable");
       })
-      .catch(() => { if (!cancelled) setManifestState("unavailable"); });
-    return () => { cancelled = true; };
+      .catch(() => {
+        if (!cancelled) setManifestState("unavailable");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+  useEffect(() => refreshManifest(), [refreshManifest]);
 
   const handleUpload = useCallback(
     async (file: File) => {
       try {
+        if (file.type !== "image/png") {
+          toast.error("Use a PNG master icon, at least 512×512.");
+          return;
+        }
         setBusy(true);
         setProgress("Generating icon set…");
         const blobs = await generateIconSet(file);
@@ -88,8 +176,8 @@ function BrandingPage() {
         const masterPath = `${basePath}/master.png`;
         const masterUp = await supabase.storage
           .from("branding")
-          .upload(masterPath, file, { upsert: true, contentType: file.type });
-        if (masterUp.error) throw masterUp.error;
+          .upload(masterPath, file, { upsert: false, contentType: "image/png" });
+        if (masterUp.error && String(masterUp.error.statusCode) !== "409") throw masterUp.error;
 
         const generatedPaths: Record<string, string> = {};
         const total = Object.keys(blobs).length;
@@ -100,40 +188,42 @@ function BrandingPage() {
           const path = `${basePath}/${filename}`;
           const up = await supabase.storage
             .from("branding")
-            .upload(path, blob, { upsert: true, contentType: "image/png" });
-          if (up.error) throw up.error;
+            .upload(path, blob, { upsert: false, contentType: "image/png" });
+          if (up.error && String(up.error.statusCode) !== "409") throw up.error;
           generatedPaths[filename] = path;
         }
 
         setProgress("Saving asset record…");
-        // Deactivate previous + insert new active
-        const { error: deactErr } = await supabase
-          .from("branding_assets")
-          .update({ active: false })
-          .eq("active", true);
-        if (deactErr) throw deactErr;
+        // Publishing is a single admin-guarded DB transaction. On failure
+        // the previous icon remains active; uploaded bytes remain unreferenced.
+        const { error: publishError } = await supabase.rpc(
+          "publish_branding_icon" as never,
+          {
+            p_version_hash: version,
+            p_master_icon_path: masterPath,
+            p_generated_paths: generatedPaths,
+          } as never,
+        );
+        if (publishError) throw publishError;
 
-        const { error: insErr } = await supabase.from("branding_assets").insert({
-          version_hash: version,
-          master_icon_path: masterPath,
-          generated_paths: generatedPaths,
-          active: true,
-        });
-        if (insErr) throw insErr;
-
-        toast.success("Icon assets saved. Verify the public manifest and installed-app icons before considering rollout complete.");
-        await loadActive();
-      } catch (e: any) {
-        console.error(e);
-        toast.error(e?.message ?? "Upload failed");
+        toast.success(
+          "Icon published. Public manifest and browser-tab icons use the new version. Installed-app icons refresh on the device's schedule.",
+        );
+        await Promise.all([loadActive(), afterPublished()]);
+        refreshManifest();
+      } catch (e: unknown) {
+        toast.error(e instanceof Error ? e.message : "Upload failed");
       } finally {
         setBusy(false);
         setProgress("");
         if (fileRef.current) fileRef.current.value = "";
       }
     },
-    [loadActive],
+    [loadActive, refreshManifest, afterPublished],
   );
+
+  const globalWide = published.social.global_wide ?? FALLBACK_PUBLIC_BRANDING.social.global_wide!;
+  const playWide = published.social.play_wide ?? FALLBACK_PUBLIC_BRANDING.social.play_wide!;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-6 pb-24">
@@ -143,44 +233,222 @@ function BrandingPage() {
         </p>
         <h1 className="mt-1 font-display text-3xl font-black text-foreground">App Icon</h1>
         <p className="mt-2 max-w-2xl text-sm text-foreground/60">
-          Upload one master icon (PNG, ≥512×512). The generated assets are saved in branding storage.
-          Installed PWA icons, favicons and login or splash artwork may use separate cached/static files;
-          verify those public URLs before treating the new identity as fully published.
+          Upload one master icon (PNG, at least 512×512). Its generated icons are published to the
+          live manifest and site metadata together. Installed PWA launcher icons still refresh under
+          browser and operating-system rules; they cannot be changed instantly on every phone. The
+          current public URLs are shown below.
         </p>
       </header>
 
-      <section aria-label="Deployed public branding" className="rounded-2xl border border-emerald-500/20 bg-card/70 p-5">
-        <h2 className="font-display text-lg font-semibold text-pearl">Currently served to visitors</h2>
+      <section
+        aria-label="Deployed public branding"
+        className="rounded-2xl border border-emerald-500/20 bg-card/70 p-5"
+      >
+        <h2 className="font-display text-lg font-semibold text-pearl">
+          Currently served to visitors
+        </h2>
         <p className="mt-2 text-xs leading-6 text-muted-foreground">
-          These are public deployed files, not the separate uploaded branding-storage draft.
-          Opening the real URL confirms what visitors and link previews receive. Installed PWA
-          icons and WhatsApp share previews may stay cached after changes.
+          These URLs are assembled from the latest published branding records; they differ from a
+          file that merely finished uploading. Opening an image checks the public asset. Third-party
+          social preview services can keep older cached screenshots after publication.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
             <p className="mb-3 text-xs font-semibold text-gold">PWA icon · manifest 192×192</p>
-            <img src={currentManifestIcon} alt="Current public ILWIR SPORTS app icon" className="h-24 w-24 rounded-2xl object-contain ring-1 ring-white/10" />
+            <img
+              src={currentManifestIcon}
+              alt="Current public ILWIR SPORTS app icon"
+              className="h-24 w-24 rounded-2xl object-contain ring-1 ring-white/10"
+            />
             <p role="status" className="mt-3 text-[11px] text-muted-foreground">
-              {manifestState === "live" ? "Loaded from live manifest" : manifestState === "loading" ? "Checking live manifest…" : "Manifest could not be confirmed; showing last known public path"}
+              {manifestState === "live"
+                ? "Loaded from live manifest"
+                : manifestState === "loading"
+                  ? "Checking live manifest…"
+                  : "Manifest could not be confirmed; showing last known public path"}
             </p>
-            <a href={currentManifestIcon} target="_blank" rel="noopener noreferrer"
-              className="mt-2 inline-flex min-h-11 items-center break-all text-xs text-emerald-300 underline underline-offset-2">
+            <a
+              href={currentManifestIcon}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center break-all text-xs text-emerald-300 underline underline-offset-2"
+            >
               Open current icon file
             </a>
           </div>
           <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
-            <p className="mb-3 text-xs font-semibold text-gold">Default WhatsApp / Open Graph image · 1200×630</p>
-            <img src="/og-default.jpg?v=3" alt="Default ILWIR SPORTS link-sharing preview graphic"
-              className="aspect-[40/21] w-full rounded-lg border border-border/60 object-cover" loading="lazy" />
-            <a href="/og-default.jpg?v=3" target="_blank" rel="noopener noreferrer"
-              className="mt-2 inline-flex min-h-11 items-center text-xs text-emerald-300 underline underline-offset-2">
+            <p className="mb-3 text-xs font-semibold text-gold">
+              Default WhatsApp / Open Graph image · 1200×630
+            </p>
+            <img
+              src={globalWide.url}
+              alt="Published ILWIR SPORTS default link-sharing preview graphic"
+              className="aspect-[40/21] w-full rounded-lg border border-border/60 object-cover"
+              loading="lazy"
+            />
+            <a
+              href={globalWide.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center text-xs text-emerald-300 underline underline-offset-2"
+            >
               Open default OG image file
             </a>
             <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-              Individual article, club and session links can override this default with their own image.
-              To change the global preview safely, deploy a versioned asset and update the shared OG metadata;
-              uploading an icon here does not replace the live OG image.
+              Articles, clubs and sessions may supply more specific images. The general and /play
+              previews have separate controls below. New published URLs reach SSR metadata on the
+              next request; WhatsApp or Google may need their own cache refresh.
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-label="Public social and search appearance"
+        className="space-y-4 rounded-2xl border border-emerald-500/20 bg-card/70 p-5"
+      >
+        <header className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-pearl">Social & search appearance</h2>
+          <p className="text-xs leading-6 text-muted-foreground">
+            Choose each image independently. Upload generates a versioned, correctly cropped JPEG,
+            then atomically publishes that slot. For 9:16 images, social networks decide whether to
+            show the portrait or wide candidate: uploading 9:16 cannot force a WhatsApp card to be
+            tall.
+          </p>
+          <p role="status" className="text-xs text-emerald-200">
+            Published metadata:{" "}
+            {publishedStatus === "confirmed"
+              ? "latest server record checked"
+              : publishedStatus === "checking"
+                ? "checking public record…"
+                : "using safe fallback"}
+          </p>
+        </header>
+        <div className="grid gap-4 md:grid-cols-2">
+          <BrandingSocialUploadCard
+            slot="global_wide"
+            published={published}
+            onPublished={afterPublished}
+          />
+          <BrandingSocialUploadCard
+            slot="global_portrait"
+            published={published}
+            onPublished={afterPublished}
+          />
+          <BrandingSocialUploadCard
+            slot="play_wide"
+            published={published}
+            onPublished={afterPublished}
+          />
+          <BrandingSocialUploadCard
+            slot="play_portrait"
+            published={published}
+            onPublished={afterPublished}
+          />
+        </div>
+        <p className="text-xs leading-6 text-muted-foreground">
+          The current /play wide preview is separate from the global image:
+          <a
+            href={playWide.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-1 break-all text-emerald-300 underline underline-offset-2"
+          >
+            open /play OG asset
+          </a>
+          . Always check the actual{" "}
+          <a
+            className="text-emerald-300 underline"
+            target="_blank"
+            rel="noopener noreferrer"
+            href="/play"
+          >
+            /play page
+          </a>{" "}
+          after publication.
+        </p>
+      </section>
+
+      <section
+        aria-label="Branding version history and rollback"
+        className="space-y-4 rounded-2xl border border-border bg-card/70 p-5"
+      >
+        <div>
+          <h2 className="font-display text-lg font-semibold text-pearl">
+            Published versions and rollback
+          </h2>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">
+            Earlier files are kept so an authorized admin can restore a version if an upload looks
+            wrong. Restoration is recorded as another database publication state, not a rewrite of
+            the old image file.
+          </p>
+        </div>
+        {!historyAvailable && (
+          <p role="status" className="text-xs text-amber-200">
+            Version history is unavailable until the secure publication migration is installed.
+            Current public images above are still shown from the safe published fallback.
+          </p>
+        )}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-sm font-bold text-gold">Icon history</h3>
+            <div className="space-y-2">
+              {iconHistory.length === 0 && (
+                <p className="text-xs text-muted-foreground">No prior icon uploads.</p>
+              )}
+              {iconHistory.map((row) => (
+                <div
+                  key={row.id}
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/60 p-3"
+                >
+                  <span className="min-w-0 truncate font-mono text-xs text-foreground/70">
+                    {row.version_hash}
+                  </span>
+                  {row.active ? (
+                    <span className="text-xs text-emerald-300">Live</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void restoreAsset("icon", row)}
+                      disabled={!!restoring || busy}
+                      className="min-h-11 shrink-0 rounded-lg border border-gold/40 px-3 text-xs font-bold text-gold hover:bg-gold/10 disabled:opacity-40"
+                    >
+                      {restoring === row.id ? "Restoring…" : "Restore"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-bold text-gold">Social image history</h3>
+            <div className="space-y-2">
+              {socialHistory.length === 0 && (
+                <p className="text-xs text-muted-foreground">No previous social image uploads.</p>
+              )}
+              {socialHistory.map((row) => (
+                <div
+                  key={row.id}
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/60 p-3"
+                >
+                  <span className="min-w-0 truncate text-xs text-foreground/70">
+                    <strong>{row.slot.replace("_", " ")}</strong> · {row.version_hash}
+                  </span>
+                  {row.active ? (
+                    <span className="text-xs text-emerald-300">Live</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void restoreAsset("social", row)}
+                      disabled={!!restoring || busy}
+                      className="min-h-11 shrink-0 rounded-lg border border-gold/40 px-3 text-xs font-bold text-gold hover:bg-gold/10 disabled:opacity-40"
+                    >
+                      {restoring === row.id ? "Restoring…" : "Restore"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -202,7 +470,7 @@ function BrandingPage() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png"
               disabled={busy}
               className="absolute inset-0 cursor-pointer opacity-0"
               onChange={(e) => {
@@ -237,8 +505,8 @@ function BrandingPage() {
           </div>
         ) : !active ? (
           <p className="text-sm text-muted-foreground">
-            No active icon in the branding upload ledger yet. The actual deployed
-            app icon and default share image are previewed above; they are not missing.
+            No active icon in the branding upload ledger yet. The actual deployed app icon and
+            default share image are previewed above; they are not missing.
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
