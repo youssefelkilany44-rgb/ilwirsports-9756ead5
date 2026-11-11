@@ -16,6 +16,7 @@ import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { formatPublicSessionWhenMYT } from "@/lib/session-preview-time";
 
 export type PublicSessionPreviewData = {
   title: string;
@@ -56,16 +57,9 @@ export function PublicSessionPreview({
   const publicSport = data?.sportName ?? initialPreview?.sportName ?? null;
   const publicVenue = data?.venueName ?? initialPreview?.venueName ?? null;
   const publicStartAt = data?.startAt ?? initialPreview?.startAt ?? null;
-  const when = publicStartAt ? new Date(publicStartAt) : null;
-  const whenLabel = when
-    ? when.toLocaleString(undefined, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
+  // Fixed SSR/browser display: the server may run UTC and the viewer
+  // may be overseas. The session is in Malaysia, so always label MYT.
+  const whenLabel = formatPublicSessionWhenMYT(publicStartAt);
   const feeLabel = data
     ? data.feeCents <= 0
       ? "Free"
