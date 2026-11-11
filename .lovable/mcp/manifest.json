@@ -9768,6 +9768,99 @@
         "outputSchema": null
       },
       {
+        "name": "admin_article_editorial_overview",
+        "title": "Admin: article categories, inventory, hero and publishing workflow",
+        "description": "Admin or super_admin only. Read-only authoritative inventory of ILWIR journal categories (Session stories, Store & kits, Guides & tips), article status and hero generation states, current Search Console data freshness, and the exact MCP tool sequence for creating, editing, auto-fixing, publishing or unpublishing articles. Use before writing from ChatGPT, Gemini or another MCP client. Article creation, generated hero images, SEO and publishing are separate operations: existing write tools require their own role checks and explicit confirmation; this overview never publishes, changes copy, guarantees Google indexing or fabricates analytics.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 15
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_article_generate_hero",
+        "title": "Admin: generate a premium article hero (preview then confirm)",
+        "description": "Authenticated ILWIR admin/super_admin only. Read hero status, or generate ONE 1536x1024 editorial image for an existing draft/scheduled ILWIR article. Call action=status for an existing image/job state. For action=generate, first receive a source-grounded preview with quality, current image and 15-minute actor-bound single-use confirm_token; only call again with the exact token after the owner approves spending provider image credits. Low/medium quality only. Uses the app's existing lease-fenced hero runner, published branding storage and status tracking; stale jobs may be retried, but concurrent jobs are refused. Never changes article body/SEO copy, never invents a photographed match, never publishes, and never implies Google's indexing is automatic. Check status after a timeout before retrying.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "article_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "status",
+                "generate"
+              ],
+              "default": "status"
+            },
+            "quality": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium"
+              ],
+              "default": "low"
+            },
+            "angle": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "article_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "host_get_lineup",
         "title": "Host: the lineup for my session (teams, spots, open places)",
         "description": "Host (or admin) only. Returns the lineup: whether it is on, the sport and format, the formation, team count and names, every team's spots (player display name, slot, payment tick label), the open spots per team and totals. Each spot includes user_id so a name can be disambiguated. Never returns phone numbers, emails, payment references or the WhatsApp link.",
