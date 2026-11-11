@@ -25,11 +25,13 @@ import type { ArenaSportConfig } from "@/lib/arena-sport-config";
 const STORAGE_KEY = "arena:announcer";
 
 export function loadAnnouncerEnabled(): boolean {
-  if (typeof window === "undefined") return false;
+  // Voice begins only after an explicit Start tap. Make that premium experience
+  // available by default, while preserving an existing opt-out permanently.
+  if (typeof window === "undefined") return true;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "1";
+    return window.localStorage.getItem(STORAGE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 export function saveAnnouncerEnabled(on: boolean): void {
@@ -50,11 +52,12 @@ export function announcerScoreWord(cfg: ArenaSportConfig, sport?: string | null)
 }
 
 /** Pick the best local voice (English preferred, ms-MY accepted). */
-function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+export function pickLocalArenaVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
   const locals = voices.filter((v) => v.localService);
-  const pool = locals.length ? locals : voices;
-  // Preference order: en-GB → en-US → any en → ms-MY → any local.
+  if (!locals.length) return null; // Remote voices cannot make an offline promise.
+  const pool = locals;
+  // Preference order: en-GB → en-US → any en → ms-MY → other local; never use remote voices.
   const byLang = (langPrefix: string) =>
     pool.find((v) => v.lang?.toLowerCase().startsWith(langPrefix));
   return byLang("en-gb") ?? byLang("en-us") ?? byLang("en") ?? byLang("ms") ?? pool[0] ?? null;
@@ -92,7 +95,7 @@ export function useArenaAnnouncer(opts: UseArenaAnnouncerOptions): ArenaAnnounce
     if (!supported) return;
     const synth = window.speechSynthesis;
     const refresh = () => {
-      const v = pickVoice(synth.getVoices());
+      const v = pickLocalArenaVoice(synth.getVoices());
       setVoice(v);
     };
     refresh();
