@@ -38,6 +38,22 @@ describe("A84/A85 dated matchday journal", () => {
     expect(generated).toContain("7 booked"); // DB/editorial content is unchanged.
   });
 
+  it("preserves added report paragraphs while correcting stale generated booking and host stats", () => {
+    const enriched = generated
+      .replace("7 booked · 23 spots left.",
+        "Official logs show zero verified check-ins and no recorded member reviews upon conclusion.\n\n7 booked · 23 spots left.")
+      .replace("Hosted by the session organizer.\n\n40 sessions hosted on ILWIR.",
+        "Hosted by the session organizer.\n\nA host-written note remains here.\n\n40 sessions hosted on ILWIR.");
+    const result = presentEndedSessionTemplate(enriched, facts);
+    expect(result).toContain("## Who joined");
+    expect(result).toContain("Official logs show zero verified check-ins");
+    expect(result).toContain("A host-written note remains here.");
+    expect(result).toContain("7 players joined the session.");
+    expect(result).toContain("Hosted by Public Host.");
+    expect(result).toContain("41 completed public sessions");
+    expect(result).not.toContain("7 booked");
+  });
+
   it("preserves manual content and manually edited generated sections", () => {
     const manual = "## Who is coming\n\nI, the host, personally wrote this.";
     expect(presentEndedSessionTemplate(manual, facts)).toBe(manual);

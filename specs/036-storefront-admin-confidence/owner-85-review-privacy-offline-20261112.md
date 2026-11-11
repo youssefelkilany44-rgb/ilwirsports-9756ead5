@@ -44,3 +44,5 @@
 - 52/52 focused tests across eight suites passed (A70–A85 regression, offline worker and root fallback).
 - TypeScript tsc --noEmit PASS with 8192 MB heap; diff --check PASS; diff review 0 findings.
 - Source fixes only at this checkpoint. Protected GitHub push, Lovable build/publication, and real offline mobile browser remain independent acceptance gates.
+## A70 follow-up, same annotation (no new ID)
+Production evidence on the older published RSX story showed an extra authored paragraph ("Official logs show zero verified check-ins...") before the stock "2 booked · 28 spots left." line. The original strict full-block comparison would skip that block. The display-only projection now surgically replaces only known obsolete stock template lines, preserving surrounding editorial paragraphs. Test 036-review-a84-a85-gateway gained the mixed-prose case. A70 stays one item; public deploy and article rendering remain to be checked.
