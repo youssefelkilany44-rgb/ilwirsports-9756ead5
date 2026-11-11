@@ -1,25 +1,15 @@
-# Production sync check: GitHub main vs Lovable (diagnosis only)
+# Google Analytics linkage audit (read-only, no changes)
 
-## Evidence (read-only, 2026-11-10 21:13 UTC)
-- Lovable's internal copy of `main` (`origin/main`) = `ee0cd8ab04d155bbc2256511116bc12958c80fa8` ("show safe SSR session preview during invite hydration"). The GitHub commit has already been received by Lovable.
-- This chat's working branch `edit/edt-4badc8e8…` and local `main` = `cf4f48e354de4a6394e9a32501ddf446bdc64645`. That matches the latest_commit_sha you see.
-- `cf4f48e` is a direct ancestor of `ee0cd8ab` (exactly 1 commit behind). There's no divergence, so a fast-forward overwrites nothing.
-- Working tree is clean: no unpushed agent edits that could conflict.
-- From here I can't see the GitHub repo name, the linked branch setting or the deploy status. The remote is Lovable's internal mirror, so the link to `youssefelkilany44-rgb/ilwirsports-9756ead5` is UNVERIFIED from this side. I also can't check whether GitHub has commits newer than `ee0cd8ab`.
+## Findings
+- Connection "Thomas's Google Analytics" (Browser tracking / Measurement ID, direct to Google, not via gateway): **not linked to this project** (`is linked to project: no`, `linkable: yes`, `has access: yes`). Matches the "No linked projects" label.
+- The site already sends data to GA4 on its own: `src/routes/__root.tsx` line 471 hardcodes `gtag('config', 'G-275K6EML37')` (ends ML37, same ID). It loads after consent-mode defaults (tests `adsense-consent-mode-ordering`). That's where the page_view events in the "ILWIR SPORTS" property come from.
+- No code reads `VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY`. Linking would only add that value to the project settings. It installs no tag and sends no events by itself.
 
-## Diagnosis
-Lovable has received GitHub `main` up to `ee0cd8ab`. latest_commit_sha shows `cf4f48e` because this edit session's branch was opened from that commit and hasn't been refreshed or accepted since. The problem is a stale session pointer, not failed ingestion.
+## Safe action (only if wanted)
+1. Recommended: do nothing. Tracking already works, and linking isn't required for the existing tag.
+2. If the owner wants the connector linked for tidy records: link the existing connection (no new one). Keep the hardcoded tag as the only gtag loader. Never add the connector's sample gtag init code. Two `config` calls for one ID can double-count page_views.
+3. Optional later code change (needs approval): swap the hardcoded ID for the linked value in that same snippet. Keep it as a single loader and keep consent ordering.
 
-## Can this agent sync without overwriting GitHub?
-- I'm not allowed to run git checkout, merge, reset or pull here, so I can't fast-forward the session myself.
-- I won't push anything. No commit from me can overwrite `ee0cd8ab`.
-
-## Reconciliation steps (account owner)
-1. In Lovable: Project settings → Git. Confirm the repo is `youssefelkilany44-rgb/ilwirsports-9756ead5` and the synced branch is `main`.
-2. If GitHub has commits newer than `ee0cd8ab`, push any new commit to `main` so Lovable pulls it. "Re-check" does not pull.
-3. Start a fresh chat or edit session (or refresh this draft) so it opens from the newest `main`. Then re-read latest_commit_sha. It must equal the GitHub SHA before publishing.
-4. Before publishing: run `node scripts/pre-push-main-guard.cjs` locally and confirm the preview-auth guard test passes. It failed in the last check.
-5. Publish, then confirm `https://ilwirsports.app/version.json` returns the exact SHA. Earlier it showed `build: unknown`, which means the live version can't be proven.
-
-## Not claimed
-Not synced and not deployed. No exact SHA has been confirmed live.
+## Verification after any link
+- The live page source should contain exactly one `googletagmanager.com/gtag/js` and one `config` for G-275K6EML37.
+- GA4 Realtime should show one page_view per navigation.
