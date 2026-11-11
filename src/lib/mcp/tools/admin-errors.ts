@@ -1,6 +1,5 @@
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { getErrorOccurrences } from "@/lib/admin-truth.functions";
 import { listAdminRpcErrors } from "@/lib/admin/rpc-errors.functions";
 import { listSwErrors } from "@/lib/admin/sw-errors.functions";
 import { errorResult, requireAdmin, supabaseServiceRole } from "./_admin";
@@ -319,7 +318,7 @@ function safeOccurrence(row: Record<string, unknown>) {
   return {
     occurred_at: safeTimestamp(row.occurred_at),
     ...fields,
-    actor_kind: row.who && typeof row.who === "object" && (row.who as Record<string, unknown>).kind === "anon" ? "anon" : "user",
+    actor_kind: typeof row.user_id === "string" && row.user_id.length > 0 ? "user" : "anon",
   };
 }
 
@@ -377,24 +376,38 @@ export default defineTool({
         if (!selected) return errorResult("That error group is not in the current result page; refresh the overview.", "not_found");
         const dedupeKeys = [...new Set(selected.dedupe_keys)].slice(0, 5);
         if (!dedupeKeys.length) return errorResult("Occurrence details are unavailable for that error group.", "not_found");
-        const detailPages = await Promise.all(
-          dedupeKeys.map((dedupeKey) =>
-            getErrorOccurrences({
-              data: {
-                dedupe_key: dedupeKey,
-                limit: occurrence_limit ?? 20,
-                offset: 0,
-                sort: "occurred_desc",
-              },
-            }),
-          ),
-        );
-        const occurrenceRows = detailPages.flatMap((page: any) => Array.isArray(page.rows) ? page.rows : []);
+        // This MCP request has already passed the request-bound admin guard above.
+        // Do not call an unrelated TanStack serverFn here: its cookie-bound auth
+        // middleware lacks the MCP bearer context and makes drill-down fail.
+        // Project only fields needed for safe diagnostics; never fetch context,
+        // browser identifiers, IPs, stack traces, user contact or raw user agents.
+        const pageLimit = occurrence_limit ?? 20;
+        const detailPages = await Promise.all(dedupeKeys.map(async (dedupeKey) => {
+          const { data: detailRows, count, error: detailError } = await supabaseServiceRole()
+            .from("client_error_occurrences")
+            .select("route,source,message,occurred_at,user_id", { count: "exact" })
+            .eq("dedupe_key", dedupeKey)
+            .order("occurred_at", { ascending: false })
+            .limit(pageLimit);
+          if (detailError) throw new Error("occurrence_read_failed");
+          return {
+            total: typeof count === "number" ? count : (detailRows ?? []).length,
+            rows: (detailRows ?? []) as Array<Record<string, unknown>>,
+          };
+        }));
+        const occurrenceRows = detailPages
+          .flatMap((page) => page.rows)
+          .sort((a, b) =>
+            Date.parse(String(b.occurred_at ?? "")) - Date.parse(String(a.occurred_at ?? "")),
+          );
         occurrences = {
-          total: detailPages.reduce((sum: number, page: any) => sum + safeCount(page.total), 0),
-          rows: occurrenceRows.slice(0, occurrence_limit ?? 20).map((row: Record<string, unknown>) => safeOccurrence(row)),
+          total: detailPages.reduce((sum, page) => sum + page.total, 0),
+          rows: occurrenceRows.slice(0, pageLimit).map((row) => safeOccurrence(row)),
           groups_queried: dedupeKeys.length,
-          more_rows_may_exist: dedupeKeys.length < selected.dedupe_keys.length || occurrenceRows.length > (occurrence_limit ?? 20),
+          more_rows_may_exist:
+            dedupeKeys.length < selected.dedupe_keys.length ||
+            detailPages.some((page) => page.total > page.rows.length) ||
+            occurrenceRows.length > pageLimit,
         };
       }
 

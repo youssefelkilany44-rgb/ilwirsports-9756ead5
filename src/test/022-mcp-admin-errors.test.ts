@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   supabaseServiceRole: vi.fn(),
   getErrorOccurrences: vi.fn(),
+  occurrenceQueries: [] as Array<{ column: string; key: string; limit: number }>,
+  occurrenceReadError: false,
   listAdminRpcErrors: vi.fn(),
   listSwErrors: vi.fn(),
   requestToken: "admin-errors-session-token",
@@ -175,14 +177,46 @@ describe("T053 MCP admin_errors", () => {
       },
     ];
     state.auditRows.length = 0;
+    state.occurrenceQueries.length = 0;
+    state.occurrenceReadError = false;
     state.requestToken = "admin-errors-session-token";
-    state.supabaseServiceRole.mockReturnValue({ from: vi.fn(() => ({
-      select: vi.fn(() => ({
-        order: vi.fn(() => ({
-          limit: vi.fn(() => Promise.resolve({ data: state.rows, count: state.rows.length, error: null })),
+    state.supabaseServiceRole.mockReturnValue({ from: vi.fn((table: string) => {
+      if (table === "client_error_occurrences") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn((column: string, key: string) => ({
+              order: vi.fn(() => ({
+                limit: vi.fn((limit: number) => {
+                  state.occurrenceQueries.push({ column, key, limit });
+                  return Promise.resolve(state.occurrenceReadError
+                    ? { data: null, count: null, error: { message: "private database details" } }
+                    : {
+                      data: [
+                        {
+                          user_id: "private-user-id",
+                          route: "/store",
+                          source: "realtimenotifications",
+                          message: "Realtime subscription TIMED_OUT member@example.test +60123456789",
+                          occurred_at: "2026-10-22T12:00:00.000Z",
+                        },
+                      ],
+                      count: 1,
+                      error: null,
+                    });
+                }),
+              })),
+            })),
+          })),
+        };
+      }
+      return {
+        select: vi.fn(() => ({
+          order: vi.fn(() => ({
+            limit: vi.fn(() => Promise.resolve({ data: state.rows, count: state.rows.length, error: null })),
+          })),
         })),
-      })),
-    })) });
+      };
+    }) });
     vi.stubEnv("SUPABASE_URL", "https://supabase.example.test");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
   });
@@ -268,10 +302,18 @@ describe("T053 MCP admin_errors", () => {
     const occurrenceInput = { reason: "Inspect the selected store error", group_id: storeGroup.group_id, limit: 20 };
     const withOccurrences = await wrapped.handler(occurrenceInput as never, context("admin-user-id"));
     const occurrencePayload = withOccurrences.structuredContent as any;
-    expect(state.getErrorOccurrences).toHaveBeenCalledWith({
-      data: { dedupe_key: state.rows[0].dedupe_key, limit: 20, offset: 0, sort: "occurred_desc" },
+    expect(state.getErrorOccurrences).not.toHaveBeenCalled();
+    expect(state.occurrenceQueries).toContainEqual({
+      column: "dedupe_key",
+      key: state.rows[0].dedupe_key,
+      limit: 20,
     });
     expect(occurrencePayload.occurrences.rows).toHaveLength(1);
+    expect(occurrencePayload.occurrences.rows[0]).toMatchObject({
+      actor_kind: "user",
+      route: "/store",
+      message: "Realtime subscription timed out.",
+    });
     expect(JSON.stringify(occurrencePayload)).not.toMatch(/member@example\.test|60123456789|raw-secret|private-user-id/);
 
     expect(state.auditRows).toHaveLength(2);
@@ -284,6 +326,29 @@ describe("T053 MCP admin_errors", () => {
     });
     expect(state.auditRows[0].row.args_hash).toMatch(/^[a-f0-9]{64}$/);
     expect(state.auditRows[0].row).not.toHaveProperty("args");
+  });
+
+  it("fails closed when the service-role occurrence read is unavailable without leaking SQL or PII", async () => {
+    const wrapped = wrapTool(adminErrorsTool as never) as typeof adminErrorsTool;
+    const overview = await wrapped.handler(
+      { reason: "Investigate group detail errors", limit: 20, group_id: undefined, occurrence_limit: 10 },
+      context("admin-user-id"),
+    );
+    const group = (overview.structuredContent as any).client_error_groups
+      .find((row: any) => row.route === "/store");
+    state.occurrenceReadError = true;
+    const failed = await wrapped.handler(
+      { reason: "Investigate group detail errors", limit: 20, group_id: group.group_id, occurrence_limit: 10 },
+      context("admin-user-id"),
+    );
+    expect(failed.isError).toBe(true);
+    expect((failed.structuredContent as any).error.code).toBe("error_report_read_failed");
+    expect(JSON.stringify(failed)).not.toMatch(/private database details|member@example\.test|private-user-id|raw-secret/);
+    expect(state.occurrenceQueries).toContainEqual({
+      column: "dedupe_key",
+      key: state.rows[0].dedupe_key,
+      limit: 10,
+    });
   });
 
   it("refuses request-context mismatch and non-admin callers before reading errors", async () => {
