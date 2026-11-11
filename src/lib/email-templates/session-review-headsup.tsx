@@ -74,7 +74,7 @@ export const template = {
   previewData: {
     sessionTitle: "Saturday futsal",
     headline: "Reviews open after your session",
-    intro: "Reviews open when the session ends. Reviewing counts you as played and earns your attendance XP.",
+    intro: "Reviews open when the session ends. Reviews do not confirm attendance or attendance XP.",
     startsLine: "Starts 7 Nov 2026, 18:00 MYT.",
     ctaLabel: "Open the session",
     ctaUrl: `${BRAND.url}/sessions/preview`,

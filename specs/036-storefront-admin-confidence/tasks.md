@@ -637,7 +637,34 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
 - [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.
 
-### R39 — 10 Nov 2026: MCP admin error-group drilldown fails (N12/A44 derived, not screenshot #49)
+### R38 — 10 November 2026: review feedback vs attendance communication P0 (derived issue, not screenshot #49)
+
+**Production defect reproduced read-only:** host/participant `get_session_review_link` for the ended 8 Nov football session emitted a WhatsApp message claiming reviewing marks a player as played and earns attendance XP. Installed `public.apply_review_attendance(uuid)` still writes review-derived attendance claims and its existing 40 XP path; safe migration `20261109110000_spec036_review_feedback_safety.sql` remains unapplied. Do NOT treat code-copy changes as fixing the live DB.
+- [x] R38-A [SOURCE] Replace misleading review-as-attendance/XP promises across server-generated WhatsApp, MCP host reminder response, in-app/push/email copy, seven review-nudge locales, member-status/legacy labels, and sample email previews. Confirm legitimate reviewed +10 feedback XP is conceptually separate from QR/host attendance XP.
+- [x] R38-B [UNIT] Focused review reminder, i18n, member-card, component and MCP-read contracts passed after updating assertions to positive truth/negative false claims. No actual production review/XP rows written.
+- [ ] R38-C [P0 DB GATE] Independently review installed functions/grants, preserve both submit_review overloads, stage forward-only attendance safety migration including idempotence, host/private/guest/no-show, verify lock safety, then apply with coordinator/owner approval. Do not issue high-risk production DDL automatically.
+- [ ] R38-D [RELEASE] Complete 8GB TS and guarded push after DB review dependency, Lovable sync/deploy, check live MCP WhatsApp copy and seven locales plus actual attendance/XP states.
+- [ ] R38-E [PROVIDER] QA real host reminders and verified/unverified review with isolated test identities, no false attendance XP or duplicate awards; preserve existing 48 screenshot matrix statuses until all gates pass.
+
+### R38 test addendum — isolated source quality evidence
+- [x] R38-T1 [UNIT] 95/95 focused review nudge, authoring copy, member card, i18n and label tests passed; both MCP-related review tests later passed 19/19 after replacing outdated XP promises.
+- [x] R38-T2 [PGLITE] 52/52 disposal-schema tests across review feedback safety, old attendance claims and review XP passed; they deliberately do NOT prove live DB migration is applied.
+- [x] R38-T3 [TYPE] Full 8GB TypeScript --noEmit passed with exit code 0. No new dependency or migration file touched.
+- [ ] R38-T4 [LIVE] Production review message still falsely reports attendance/XP; this branch is staged source only and must not be deployed before the accepted DB migration + live check.
+
+## R40 / 2026-11-11 MYT ΓÇö owner screenshots A49ΓÇôA60 added (60 total, prior numbering untouched)
+
+- [x] R40-01 (TRACE) Copy direct new A49ΓÇôA59 owner comments into `owner-59-acceptance-20261111.md`, maintain original 48 owner acceptance register and no fake PASS.
+- [x] R40-02 (TRACE) Append newly received A60 7:00 Arena screenshot and one-minute / thirty-second voice thresholds into `owner-60-acceptance-20261111.md`; no dropped annotations.
+- [x] R40-03 (SOURCE) Arena 0:30 ΓåÆ 0:20 ΓåÆ 0:10 stepper and minimum, optional on-device announcer, five-pillar Start and midpoint, local last 10ΓåÆ1 countdown, final buzzer/win or draw caption, fifth synthetic sound and test control, expand/collapse, confirmed local delete with active-game suppression and computed standings, hardened offline cache-ack readiness. No official session/payment/customer writes.
+- [x] R40-04 (SOURCE) A60 one-minute brief per-game rotating pillar line and 30-second brief cue, timed threshold crossing, foreground/resume duplicate suppression, background jump priority, short-game guard, on-screen accessibility caption and local-voice/mute controls. MDN confirms `localService` and click-to-unlock Web Audio behavior.
+- [x] R40-05 (UNIT) `src/test/036-arena-60-milestone.test.ts` 6/6 and `036-arena-59-controls.test.ts` 9/9; combined five-suite Arena 36/36 passed, including a four-case runtime-in-VM service worker offline-cache simulation; diff review 0 findings and SW syntax check valid. TSC/ESLint detailed results recorded separately; do not call browser/device PASS from unit tests.
+- [x] R40-06 (AUTHOR) Correct only Obsidian Energy DB author record to Yusuf Kilany, audit before/after, `metadata.auto=false`; preserve body and verified founder profile. Draft PR #28 (commit `8e81d789a`) fixes visible alias conversion, author regression 11/11, 8GB TSC exit0. Live currently renders canonical Yusuf Hatem until source is deployed.
+- [ ] R40-07 (RELEASE) Full protected main guard and exact source synchronization: GitHub main `ee0cd8ab0` vs older Lovable source `cf4f48e` under blocker #26. Never deploy old source or force-push main. New Arena branch remains isolated; protected review and PR before release.
+- [ ] R40-08 (DEVICE) Source-matched /arena 320/375/768/1280 screen recordings, real phone/desktop local-voice 60s/30s/10s/mute/buzzer, network offline reload/standings/deletion/finalize persistence, accessibility/reduced-motion, no 5xx/JS errors. Verify speaker output, especially where no local voice exists; caption is fallback.
+- [ ] R40-09 (PRODUCT) A50/A51 dynamic global+play OG/PWA image upload/publish/rollback, A52 staff error details/article-agent dashboard + quality-gated SEO pipeline, unchanged previous 48 owners: not marked done.
+
+### R39 ΓÇö 10 Nov 2026: MCP admin error-group drilldown fails (N12/A44 derived, not screenshot #49)
 
 **Read-only actual failure:** staff `admin_errors` overview returns 234 `client_errors` group rows and source/route safe groups; following a returned group fingerprint fails twice with `error_report_read_failed` (MCP transport surfaces tool failure). Live `client_error_occurrences` has 366 rows, all linked to existing dedupe keys. Existing MCP implementation invoked a cookie-authenticated TanStack `getErrorOccurrences` server function from inside the bearer-authenticated MCP context; this crosses authentication paths.
 - [x] R39-A [SOURCE] Following the existing request-bound `requireAdmin(ctx)` guard, query the service-role `client_error_occurrences` table directly by trusted selected dedupe keys, exact bounded per-key count, sort and limit. Read only route/source/message/timestamp and user_id for a boolean actor classification; never return raw user id, IP, contact, context, user agent or stack. Reuse safe route/source/error redaction.

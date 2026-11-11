@@ -10,10 +10,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Share it in your players' WhatsApp group so they can review.",
     "sessions.reviewNudge.host.step3":
-      "Reviews help give your session a real story page, and players earn XP for reviewing.",
+      "Reviews help build a truthful session story. Attendance is verified separately.",
     "sessions.reviewNudge.player.title": "You can review this session after it ends",
     "sessions.reviewNudge.player.step1": "Once the session ends, leave your review here.",
-    "sessions.reviewNudge.earnsXp": "Reviewing counts you as played and earns XP.",
+    "sessions.reviewNudge.earnsXp": "Reviews do not confirm attendance or attendance XP.",
     "sessions.reviewNudge.starts": "Starts {when}",
     "sessions.reviewNudge.opens": "Reviews open {when}",
     "sessions.reviewNudge.gotIt": "Got it",
@@ -30,9 +30,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "Link copied",
     "sessions.reviewNudge.share.copyFailed": "Couldn't copy. Select the link above and copy it.",
     "sessions.reviewNudge.share.message":
-      "Thank you for playing {title}. Reviewing counts you as played and earns XP: {url}",
+      "Thank you for joining {title}. Share your honest review: {url}. Reviews do not confirm attendance.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Thank you for playing. Reviewing counts you as played and earns XP: {url}",
+      "Thank you for joining. Share your honest review: {url}. Reviews do not confirm attendance.",
     "sessions.reviewNudge.closes": "Reviews stay open until {when}.",
     "sessions.reviewNudge.cta.title": "Played in this session?",
     "sessions.reviewNudge.cta.button": "Review this session",
@@ -45,10 +45,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Kongsikannya dalam kumpulan WhatsApp pemain anda supaya mereka boleh mengulas.",
     "sessions.reviewNudge.host.step3":
-      "Ulasan membantu memberi sesi anda halaman cerita yang sebenar, dan pemain memperoleh XP apabila mengulas.",
+      "Ulasan membantu membina kisah sesi yang benar. Kehadiran disahkan secara berasingan.",
     "sessions.reviewNudge.player.title": "Anda boleh mengulas sesi ini selepas ia tamat",
     "sessions.reviewNudge.player.step1": "Apabila sesi tamat, tinggalkan ulasan anda di sini.",
-    "sessions.reviewNudge.earnsXp": "Mengulas mengira anda telah bermain dan anda memperoleh XP.",
+    "sessions.reviewNudge.earnsXp": "Ulasan tidak mengesahkan kehadiran atau XP kehadiran.",
     "sessions.reviewNudge.starts": "Bermula {when}",
     "sessions.reviewNudge.opens": "Ulasan dibuka {when}",
     "sessions.reviewNudge.gotIt": "Faham",
@@ -66,9 +66,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Tidak dapat menyalin. Pilih pautan di atas dan salin.",
     "sessions.reviewNudge.share.message":
-      "Terima kasih kerana bermain {title}. Mengulas mengira anda telah bermain dan anda memperoleh XP: {url}",
+      "Terima kasih kerana menyertai {title}. Kongsi ulasan jujur anda: {url}. Ulasan tidak mengesahkan kehadiran.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Terima kasih kerana bermain. Mengulas mengira anda telah bermain dan anda memperoleh XP: {url}",
+      "Terima kasih kerana menyertai sesi ini. Kongsi ulasan jujur anda: {url}. Ulasan tidak mengesahkan kehadiran.",
     "sessions.reviewNudge.closes": "Ulasan kekal dibuka sehingga {when}.",
     "sessions.reviewNudge.cta.title": "Bermain dalam sesi ini?",
     "sessions.reviewNudge.cta.button": "Ulas sesi ini",
@@ -80,10 +80,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step1": "عند انتهاء الجلسة، يظهر رابط التقييم هنا.",
     "sessions.reviewNudge.host.step2": "شاركه في مجموعة واتساب الخاصة بلاعبيك ليتمكنوا من التقييم.",
     "sessions.reviewNudge.host.step3":
-      "تساعد التقييمات على منح جلستك صفحة قصة حقيقية، ويكسب اللاعبون XP عند التقييم.",
+      "تساعد التقييمات على توثيق قصة الجلسة بصدق. يتم التحقق من الحضور بشكل منفصل.",
     "sessions.reviewNudge.player.title": "يمكنك تقييم هذه الجلسة بعد انتهائها",
     "sessions.reviewNudge.player.step1": "بعد انتهاء الجلسة، اكتب تقييمك هنا.",
-    "sessions.reviewNudge.earnsXp": "يُحتسب تقييمك مشاركةً في الجلسة ويكسبك XP.",
+    "sessions.reviewNudge.earnsXp": "التقييم لا يؤكد الحضور ولا يمنح نقاط الحضور.",
     "sessions.reviewNudge.starts": "تبدأ {when}",
     "sessions.reviewNudge.opens": "تُفتح التقييمات {when}",
     "sessions.reviewNudge.gotIt": "فهمت",
@@ -100,9 +100,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "تم نسخ الرابط",
     "sessions.reviewNudge.share.copyFailed": "تعذّر النسخ. حدّد الرابط أعلاه وانسخه.",
     "sessions.reviewNudge.share.message":
-      "شكرًا لمشاركتك في {title}. يُحتسب تقييمك مشاركةً في الجلسة ويكسبك XP: {url}",
+      "شكرًا لمشاركتك في {title}. شارك تقييمك الصادق: {url}. التقييم لا يثبت الحضور.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "شكرًا لمشاركتك. يُحتسب تقييمك مشاركةً في الجلسة ويكسبك XP: {url}",
+      "شكرًا لمشاركتك. شارك تقييمك الصادق: {url}. التقييم لا يثبت الحضور.",
     "sessions.reviewNudge.closes": "تبقى التقييمات مفتوحة حتى {when}.",
     "sessions.reviewNudge.cta.title": "هل شاركت في هذه الجلسة؟",
     "sessions.reviewNudge.cta.button": "قيّم هذه الجلسة",
@@ -115,10 +115,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Bagikan ke grup WhatsApp pemainmu agar mereka bisa mengulas.",
     "sessions.reviewNudge.host.step3":
-      "Ulasan membantu memberi sesimu halaman cerita yang nyata, dan pemain mendapatkan XP saat mengulas.",
+      "Ulasan membantu membuat kisah sesi yang jujur. Kehadiran diverifikasi secara terpisah.",
     "sessions.reviewNudge.player.title": "Kamu bisa mengulas sesi ini setelah berakhir",
     "sessions.reviewNudge.player.step1": "Setelah sesi berakhir, tulis ulasanmu di sini.",
-    "sessions.reviewNudge.earnsXp": "Mengulas membuatmu tercatat sudah bermain dan mendapatkan XP.",
+    "sessions.reviewNudge.earnsXp": "Ulasan tidak mengonfirmasi kehadiran atau XP kehadiran.",
     "sessions.reviewNudge.starts": "Dimulai {when}",
     "sessions.reviewNudge.opens": "Ulasan dibuka {when}",
     "sessions.reviewNudge.gotIt": "Mengerti",
@@ -136,9 +136,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Tidak bisa menyalin. Pilih tautan di atas lalu salin.",
     "sessions.reviewNudge.share.message":
-      "Terima kasih sudah bermain {title}. Mengulas membuatmu tercatat sudah bermain dan mendapatkan XP: {url}",
+      "Terima kasih telah mengikuti {title}. Bagikan ulasan jujurmu: {url}. Ulasan tidak membuktikan kehadiran.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Terima kasih sudah bermain. Mengulas membuatmu tercatat sudah bermain dan mendapatkan XP: {url}",
+      "Terima kasih telah mengikuti sesi ini. Bagikan ulasan jujurmu: {url}. Ulasan tidak membuktikan kehadiran.",
     "sessions.reviewNudge.closes": "Ulasan tetap dibuka sampai {when}.",
     "sessions.reviewNudge.cta.title": "Ikut bermain di sesi ini?",
     "sessions.reviewNudge.cta.button": "Ulas sesi ini",
@@ -151,10 +151,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Oyuncuların değerlendirme yapabilmesi için WhatsApp grubunda paylaş.",
     "sessions.reviewNudge.host.step3":
-      "Değerlendirmeler oturumuna gerçek bir hikâye sayfası kazandırmaya yardımcı olur ve oyuncular değerlendirme yaparak XP kazanır.",
+      "Değerlendirmeler gerçek bir oturum hikâyesi oluşturur. Katılım ayrı doğrulanır.",
     "sessions.reviewNudge.player.title": "Oturum bittikten sonra bu oturumu değerlendirebilirsin",
     "sessions.reviewNudge.player.step1": "Oturum bittiğinde değerlendirmeni buraya bırak.",
-    "sessions.reviewNudge.earnsXp": "Değerlendirme yapmak seni oynamış sayar ve XP kazandırır.",
+    "sessions.reviewNudge.earnsXp": "Değerlendirme katılımı veya katılım XP'sini doğrulamaz.",
     "sessions.reviewNudge.starts": "Başlangıç: {when}",
     "sessions.reviewNudge.opens": "Değerlendirmeler açılır: {when}",
     "sessions.reviewNudge.gotIt": "Anladım",
@@ -171,9 +171,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "Bağlantı kopyalandı",
     "sessions.reviewNudge.share.copyFailed": "Kopyalanamadı. Yukarıdaki bağlantıyı seçip kopyala.",
     "sessions.reviewNudge.share.message":
-      "{title} oturumunda oynadığın için teşekkürler. Değerlendirme yapmak seni oynamış sayar ve XP kazandırır: {url}",
+      "{title} oturumuna katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Değerlendirme katılım kanıtı değildir.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Oynadığın için teşekkürler. Değerlendirme yapmak seni oynamış sayar ve XP kazandırır: {url}",
+      "Katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Değerlendirme katılım kanıtı değildir.",
     "sessions.reviewNudge.closes": "Değerlendirmeler {when} tarihine kadar açık kalır.",
     "sessions.reviewNudge.cta.title": "Bu oturumda oynadın mı?",
     "sessions.reviewNudge.cta.button": "Bu oturumu değerlendir",
@@ -186,11 +186,11 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "اسے اپنے کھلاڑیوں کے واٹس ایپ گروپ میں شیئر کریں تاکہ وہ جائزہ دے سکیں۔",
     "sessions.reviewNudge.host.step3":
-      "جائزے آپ کے سیشن کو ایک حقیقی کہانی والا صفحہ دینے میں مدد کرتے ہیں، اور جائزہ دینے پر کھلاڑی XP حاصل کرتے ہیں۔",
+      "جائزے سیشن کی حقیقی کہانی بنانے میں مدد دیتے ہیں۔ حاضری الگ سے تصدیق ہوتی ہے۔",
     "sessions.reviewNudge.player.title": "سیشن ختم ہونے کے بعد آپ اس کا جائزہ دے سکتے ہیں",
     "sessions.reviewNudge.player.step1": "سیشن ختم ہونے پر یہاں اپنا جائزہ لکھیں۔",
     "sessions.reviewNudge.earnsXp":
-      "جائزہ دینے سے آپ کو کھیلنے والا شمار کیا جاتا ہے اور XP ملتا ہے۔",
+      "جائزہ حاضری یا حاضری XP کی تصدیق نہیں کرتا۔",
     "sessions.reviewNudge.starts": "شروع: {when}",
     "sessions.reviewNudge.opens": "جائزے کھلیں گے: {when}",
     "sessions.reviewNudge.gotIt": "ٹھیک ہے",
@@ -208,9 +208,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "کاپی نہیں ہو سکا۔ اوپر والا لنک منتخب کر کے کاپی کریں۔",
     "sessions.reviewNudge.share.message":
-      "{title} میں کھیلنے کا شکریہ۔ جائزہ دینے سے آپ کو کھیلنے والا شمار کیا جاتا ہے اور XP ملتا ہے: {url}",
+      "سیشن {title} میں شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ جائزہ حاضری کا ثبوت نہیں ہے۔",
     "sessions.reviewNudge.share.messageNoTitle":
-      "کھیلنے کا شکریہ۔ جائزہ دینے سے آپ کو کھیلنے والا شمار کیا جاتا ہے اور XP ملتا ہے: {url}",
+      "شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ جائزہ حاضری کا ثبوت نہیں ہے۔",
     "sessions.reviewNudge.closes": "جائزے {when} تک کھلے رہیں گے۔",
     "sessions.reviewNudge.cta.title": "کیا آپ نے اس سیشن میں کھیلا؟",
     "sessions.reviewNudge.cta.button": "اس سیشن کا جائزہ دیں",
@@ -223,12 +223,12 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Partagez-le dans le groupe WhatsApp de vos joueurs pour qu'ils puissent donner leur avis.",
     "sessions.reviewNudge.host.step3":
-      "Les avis aident à donner à votre session une vraie page de récit, et les joueurs gagnent des XP en donnant leur avis.",
+      "Les avis aident à raconter fidèlement la session. La présence est vérifiée séparément.",
     "sessions.reviewNudge.player.title":
       "Vous pourrez donner votre avis une fois la session terminée",
     "sessions.reviewNudge.player.step1": "Une fois la session terminée, laissez votre avis ici.",
     "sessions.reviewNudge.earnsXp":
-      "Donner votre avis vous compte comme joueur et vous fait gagner des XP.",
+      "Un avis ne confirme ni la présence ni les XP de présence.",
     "sessions.reviewNudge.starts": "Début : {when}",
     "sessions.reviewNudge.opens": "Avis ouverts : {when}",
     "sessions.reviewNudge.gotIt": "Compris",
@@ -246,9 +246,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Copie impossible. Sélectionnez le lien ci-dessus et copiez-le.",
     "sessions.reviewNudge.share.message":
-      "Merci d'avoir joué {title}. Donner votre avis vous compte comme joueur et vous fait gagner des XP : {url}",
+      "Merci d'avoir participé à {title}. Donnez votre avis sincère : {url}. Un avis ne prouve pas la présence.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Merci d'avoir joué. Donner votre avis vous compte comme joueur et vous fait gagner des XP : {url}",
+      "Merci d'avoir participé. Donnez votre avis sincère : {url}. Un avis ne prouve pas la présence.",
     "sessions.reviewNudge.closes": "Les avis restent ouverts jusqu'au {when}.",
     "sessions.reviewNudge.cta.title": "Vous avez joué dans cette session ?",
     "sessions.reviewNudge.cta.button": "Donner mon avis",

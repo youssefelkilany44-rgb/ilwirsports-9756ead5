@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { linkedArticleAuthor } from "@/lib/article-author-identity";
+import { linkedArticleAuthor, displayArticleAuthor } from "@/lib/article-author-identity";
 import { buildArticleGraph, FOUNDER_NAME, FOUNDER_PROFILE_SLUG, isVerifiedFounderByline } from "@/lib/seo-jsonld";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -13,6 +13,35 @@ const article = (authorName?: string) => buildArticleGraph({
   },
   breadcrumbs: [{ name: "Home", url: "https://ilwirsports.app" }],
 }) as { "@graph": Array<Record<string, unknown>> };
+
+describe("Spec036 A49 owner-selected founder alias stays visible without misattributing strangers", () => {
+  it("preserves the chosen visible Yusuf Kilany byline while linking to the verified founder profile", () => {
+    expect(displayArticleAuthor("Yusuf Kilany")).toEqual({
+      byline: "Yusuf Kilany",
+      title: "Founder, ILWIR Sports",
+    });
+    expect(linkedArticleAuthor(displayArticleAuthor("Yusuf Kilany").byline)).toMatchObject({
+      name: "Yusuf Kilany", href: "/authors/yusuf-hatem",
+    });
+    expect(article("Yusuf Kilany")["@graph"][0].author).toEqual({
+      "@id": "https://ilwirsports.app/#founder",
+    });
+    const reader = read("src/lib/admin-articles.functions.ts");
+    expect(reader).toContain("displayArticleAuthor((publicRow as any)?.author_name)");
+    expect(reader).not.toContain("isFounder ? FOUNDER_NAME : authorName");
+  });
+  it("never credits a blank or unrelated article to the founder", () => {
+    expect(displayArticleAuthor(null)).toEqual({
+      byline: "ILWIR Editorial",
+      title: "Editor, ILWIR Sports",
+    });
+    expect(displayArticleAuthor("Sports Guest Writer")).toEqual({
+      byline: "Sports Guest Writer",
+      title: "Editor, ILWIR Sports",
+    });
+    expect(displayArticleAuthor("Yusuf Hatem").title).toBe("Founder, ILWIR Sports");
+  });
+});
 
 describe("Spec 036 A48 factual author identity and small photo", () => {
   it("links official editorial to its team profile without using the founder's face", () => {
@@ -43,6 +72,8 @@ describe("Spec 036 A48 factual author identity and small photo", () => {
     const founder = article(FOUNDER_NAME)["@graph"];
     expect(founder[0].author).toEqual({ "@id": "https://ilwirsports.app/#founder" });
     expect(JSON.stringify(founder)).toContain("/authors/yusuf-hatem-avatar.jpg");
+    expect(founder.find((node) => node["@id"] === "https://ilwirsports.app/#founder")?.alternateName)
+      .toContain("Yusuf Kilany");
   });
   it("renders accessible byline links and a strictly 24px non-zoomable face", () => {
     const route = read("src/routes/blog.$slug.tsx");

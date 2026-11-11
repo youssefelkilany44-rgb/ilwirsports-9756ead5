@@ -29,10 +29,10 @@ export function sessionPagePath(sessionId: string): string {
   return `/sessions/${encodeURIComponent(sessionId)}`;
 }
 
-/** One line for WhatsApp: asks for the review, names the link, and says reviewing earns XP. */
+/** One line for WhatsApp: invite honest feedback without treating a review as attendance proof. */
 export function buildReviewWhatsAppMessage(input: { title: string; reviewUrl: string }): string {
   const title = input.title.replace(/\s+/g, " ").trim() || "your session";
-  return `Thanks for playing ${title}. Please leave your honest review here: ${input.reviewUrl}. Reviewing counts you as played and earns your attendance XP.`;
+  return `Thanks for joining ${title}. Please leave your honest review here: ${input.reviewUrl}. Reviews are feedback, not proof of attendance.`;
 }
 
 export type ReviewReminderMessage = {
@@ -67,8 +67,8 @@ export function reviewReminderMessage(
   switch (reminder.kind) {
     case "host_headsup": {
       const intro = reminder.publicStory
-        ? `After ${title} ends, share the review link with your players. Reviewing counts them as played and earns attendance XP, and the reviews fill in the session story page.`
-        : `After ${title} ends, share the review link with your players. Reviewing counts them as played and earns attendance XP.`;
+        ? `After ${title} ends, share the review link with your players. Reviews do not confirm attendance; they help build the session story page.`
+        : `After ${title} ends, share the review link with your players. Reviews are feedback and do not verify attendance.`;
       return {
         title: "Reviews open after your session",
         body: intro,
@@ -86,7 +86,7 @@ export function reviewReminderMessage(
     }
     case "player_headsup": {
       const intro =
-        "Reviews open when the session ends. Reviewing counts you as played and earns your attendance XP.";
+        "Reviews open when the session ends. Reviews are separate from verified attendance and attendance XP.";
       return {
         title: `Review ${title} once it ends`,
         body: intro,
@@ -106,7 +106,7 @@ export function reviewReminderMessage(
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
       return {
         title: "Send the review link to your players",
-        body: `${title} has ended. Share the review link so your players can review and earn attendance XP.`,
+        body: `${title} has ended. Share the review link for honest feedback; attendance is verified separately.`,
         link: sessionPagePath(id),
         templateName,
         templateData: {
@@ -121,7 +121,7 @@ export function reviewReminderMessage(
     case "host_followup": {
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
       const intro =
-        "Fewer than half of your players have reviewed yet. Send the review link again so they can review and earn attendance XP.";
+        "Fewer than half of your players have reviewed yet. Send the review link again for honest feedback; it will not mark anyone attended.";
       return {
         title: `Few reviews yet for ${title}`,
         body: intro,
@@ -138,7 +138,7 @@ export function reviewReminderMessage(
     }
     case "player_review_prompt": {
       const intro =
-        "Leave an honest review. Reviewing counts you as played and earns your attendance XP.";
+        "Leave an honest review. Attendance and attendance XP require separate verification.";
       return {
         title: `How was ${title}?`,
         body: intro,
@@ -154,7 +154,7 @@ export function reviewReminderMessage(
       };
     }
     case "player_final_reminder": {
-      const intro = `Reviews stay open for ${REVIEW_WINDOW_DAYS} days after the session ends. Reviewing counts you as played and earns your attendance XP.`;
+      const intro = `Reviews stay open for ${REVIEW_WINDOW_DAYS} days after the session ends. Feedback does not confirm attendance.`;
       return {
         title: `Last reminder: review ${title}`,
         body: intro,

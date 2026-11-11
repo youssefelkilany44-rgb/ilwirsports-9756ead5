@@ -63,22 +63,19 @@ describe("SessionReviewCard for a member reviewer", () => {
   it("names the member path and does not show the verified check-in XP label", () => {
     renderCard({ reviewKind: "member" });
 
-    expect(screen.getByText("You played this session. Leave your review.")).toBeInTheDocument();
+    expect(screen.getByText("Share your feedback about this session.")).toBeInTheDocument();
     expect(screen.queryByText("Review and earn +10 XP")).not.toBeInTheDocument();
     expect(screen.queryByText(/\+10 XP/)).not.toBeInTheDocument();
   });
 
-  it("states honestly that the review counts as played and earns attendance XP once it passes the check", () => {
+  it("makes clear that a member review never verifies attendance or attendance XP", () => {
     renderCard({ reviewKind: "member" });
 
     const note = screen.getByTestId("review-member-note");
-    expect(note).toHaveTextContent("You did not scan in.");
-    expect(note).toHaveTextContent("Your review is held for a quick check");
-    expect(note).toHaveTextContent("it marks you as played for the host");
-    expect(note).toHaveTextContent("earns your attendance XP");
-    expect(note).toHaveTextContent("paid sessions: once your payment is approved");
-    // It never says the review earns no XP, and never claims the QR verified badge.
-    expect(note.textContent).not.toMatch(/does not earn XP/i);
+    expect(note).toHaveTextContent("Your check-in is not verified.");
+    expect(note).toHaveTextContent("Your review may be moderated");
+    expect(note).toHaveTextContent("it does not confirm attendance or award attendance XP");
+    expect(note.textContent).not.toMatch(/marks you as played|earns your attendance XP/i);
   });
 
   it("does not show the member note to the host", () => {
@@ -94,11 +91,11 @@ describe("SessionReviewCard for a member reviewer", () => {
     expect(screen.getByText("Thanks. Your review is in.")).toBeInTheDocument();
   });
 
-  it("shows the claimed state once the review has marked the player as played", () => {
+  it("does not misrepresent a legacy review claim as independently verified attendance", () => {
     renderCard({ reviewKind: null, alreadyReviewed: true, claimedAttendance: true });
 
     expect(screen.getByTestId("review-claimed")).toHaveTextContent(
-      "Marked as played (from your review)",
+      "Review received; attendance requires separate verification.",
     );
   });
 });
@@ -124,7 +121,7 @@ describe("SessionReviewCard: no claim copy for verified or other viewers", () =>
 
     await waitFor(() => expect(storyFn).toHaveBeenCalled());
     expect(
-      screen.queryByText("You played this session. Leave your review."),
+      screen.queryByText("Share your feedback about this session."),
     ).not.toBeInTheDocument();
   });
 });

@@ -55,6 +55,18 @@ export function captureArenaGame(state: ArenaSource, completed = Boolean(state.g
 export function upsertArenaGame(existing: ArenaGameRecord[], record: ArenaGameRecord): ArenaGameRecord[] {
   return [...existing.filter((game) => game.game !== record.game), record].sort((a, b) => a.game - b.game);
 }
+/** Remove one local result; callers recalculate standings from the remaining completed games. */
+export function removeArenaGame(existing: readonly ArenaGameRecord[], gameNumber: number): ArenaGameRecord[] {
+  return existing.filter((row) => row.game !== gameNumber);
+}
+/** Exclude an intentionally deleted empty current slot until the user starts a new play. */
+export function visibleArenaGames(
+  existing: readonly ArenaGameRecord[], current: ArenaSource, hideEmptyCurrentRecord: boolean,
+): ArenaGameRecord[] {
+  return hideEmptyCurrentRecord
+    ? [...existing].sort((a, b) => a.game - b.game)
+    : upsertArenaGame([...existing], captureArenaGame(current));
+}
 export function restoreArenaGame(record: ArenaGameRecord) {
   const { savedAt, completed, ...rest } = record;
   void savedAt;

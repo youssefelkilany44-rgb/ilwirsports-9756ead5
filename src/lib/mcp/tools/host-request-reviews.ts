@@ -130,7 +130,7 @@ export default defineTool({
         whatsapp_text,
         whatsapp_url: `https://wa.me/?text=${encodeURIComponent(whatsapp_text)}`,
         message:
-          "Reminder sent. Share the link with your players so they can review and earn attendance XP.",
+          "Reminder sent. Share the review link for honest feedback. Attendance and attendance XP require separate verification.",
         article_url: article.article_url,
         session_article_status: article.article_status,
       });

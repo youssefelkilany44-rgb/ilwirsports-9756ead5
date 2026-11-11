@@ -76,9 +76,11 @@ describe("review reminder copy: the WhatsApp message", () => {
     });
     expect(message).not.toMatch(/[\r\n]/);
     expect(message).toContain("Saturday futsal");
+    expect(message).toContain("Thanks for joining");
+    expect(message).not.toContain("Thanks for playing");
     expect(message).toContain(`${ORIGIN}/sessions/${SESSION_ID}/review`);
     expect(message).toMatch(/review/i);
-    expect(message).toMatch(/XP/);
+    expect(message).toMatch(/not proof of attendance/i);
     expect(message).not.toMatch(EMOJI);
   });
 
@@ -120,11 +122,11 @@ describe("review reminder copy: wording", () => {
     expect(publicCopy.body).toMatch(/after/i);
   });
 
-  it("says reviewing counts the player as played and earns attendance XP", () => {
+  it("says review feedback is separate from verified attendance and XP", () => {
     for (const kind of ["player_headsup", "player_review_prompt", "player_final_reminder"] as const) {
       const message = reviewReminderMessage(reminder(kind), ORIGIN);
-      expect(`${message.title} ${message.body}`).toMatch(/XP/);
-      expect(`${message.title} ${message.body}`).toMatch(/played/i);
+      expect(`${message.title} ${message.body}`).toMatch(/attendance/i);
+      expect(`${message.title} ${message.body}`).not.toMatch(/counts .*played/i);
     }
   });
 

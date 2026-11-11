@@ -96,6 +96,6 @@ export const template = {
     intro: "Saturday futsal has ended and reviews are open. Share the link so each player can leave an honest review.",
     reviewUrl: `${BRAND.url}/session/saturday-futsal/review`,
     whatsappText:
-      "Thanks for playing Saturday futsal. Please leave your honest review here: https://ilwirsports.app/session/saturday-futsal/review. Reviewing counts you as played and earns your attendance XP.",
+      "Thanks for joining Saturday futsal. Please leave your honest review here: https://ilwirsports.app/session/saturday-futsal/review. Reviews are feedback, not proof of attendance.",
   },
 } satisfies TemplateEntry;

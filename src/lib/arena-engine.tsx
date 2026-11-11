@@ -36,7 +36,7 @@ export function ensureAC(): AudioContext | null {
   return _ac;
 }
 
-export type BuzzerKind = "horn" | "whistle" | "chime" | "siren";
+export type BuzzerKind = "horn" | "whistle" | "chime" | "siren" | "stadium";
 
 export function fireBuzzer(kind: BuzzerKind, volume = 0.6): void {
   const ac = ensureAC();
@@ -45,7 +45,23 @@ export function fireBuzzer(kind: BuzzerKind, volume = 0.6): void {
   const master = ac.createGain();
   master.gain.value = Math.max(0, Math.min(1, volume));
   master.connect(ac.destination);
-  if (kind === "siren") {
+  if (kind === "stadium") {
+    // Original synthesized three-hit arena signal, always available offline.
+    [440, 550, 660].forEach((frequency, index) => {
+      const t = now + index * 0.36;
+      const oscillator = ac.createOscillator();
+      const gain = ac.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.setValueAtTime(frequency, t);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.35, t + 0.025);
+      gain.gain.setValueAtTime(0.35, t + 0.20);
+      gain.gain.linearRampToValueAtTime(0, t + 0.30);
+      oscillator.connect(gain).connect(master);
+      oscillator.start(t);
+      oscillator.stop(t + 0.32);
+    });
+  } else if (kind === "siren") {
     const burst = (t0: number) => {
       const o = ac.createOscillator();
       const g = ac.createGain();
@@ -365,7 +381,6 @@ export const ArenaScoreNumber = memo(function ArenaScoreNumber({
 export function ArenaMotionStyles() {
   return (
     <style
-      // eslint-disable-next-line react/no-unknown-property
       id="ilwir-arena-motion"
       dangerouslySetInnerHTML={{
         __html: `
@@ -513,7 +528,7 @@ export function ArenaAccentBar({
           transformOrigin: "left center",
           animation: reducedMotion ? undefined : "ilwirAccentBreathe 7s ease-in-out infinite",
           // consumed by the breathe keyframes
-          ["--ilwir-accent-glow" as any]: `${c}55`,
+          "--ilwir-accent-glow": `${c}55`,
         } as React.CSSProperties
       }
     />

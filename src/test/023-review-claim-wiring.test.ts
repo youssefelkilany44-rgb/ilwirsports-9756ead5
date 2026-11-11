@@ -40,15 +40,12 @@ describe("review claim copy: all seven locales", () => {
     }
   });
 
-  it("the English member note is honest about the XP: attendance XP once it passes the check", () => {
+  it("the English member note distinguishes review moderation from attendance proof", () => {
     const note = sessionsReviewCopy.en["sessions.review.memberNote"];
-    expect(note).toMatch(/You did not scan in\./);
-    expect(note).toMatch(/Your review is held for a quick check/);
-    expect(note).toMatch(/it marks you as played for the host/);
-    expect(note).toMatch(/earns your attendance XP/);
-    expect(note).toMatch(/paid sessions: once your payment is approved/);
-    expect(note).not.toMatch(/does not earn XP/i);
-    expect(note).not.toMatch(/verified|blue tick|QR code/i);
+    expect(note).toMatch(/Your check-in is not verified/);
+    expect(note).toMatch(/Your review may be moderated/);
+    expect(note).toMatch(/does not confirm attendance or award attendance XP/);
+    expect(note).not.toMatch(/marks you as played|earns your attendance XP/i);
   });
 
   it("no locale's member note claims the verified check-in", () => {

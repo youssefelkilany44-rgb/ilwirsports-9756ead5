@@ -35,11 +35,14 @@ import {
   MicOff,
   Bell,
   MoreHorizontal,
+  Trash2,
+  ChevronDown,
 } from "lucide-react";
 import {
   fmt,
   ensureAC,
   fireBuzzer,
+  fireCountdownBeep,
   ArenaDigits,
   ArenaScoreNumber,
   ArenaMotionStyles,
@@ -59,9 +62,10 @@ import {
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { warmPublicArenaOffline } from "@/lib/arena-offline";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
-import { arenaDeadline, arenaSecondsRemaining, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
+import { arenaDeadline, arenaSecondsRemaining, boundedArenaDuration, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
+import { crossedArenaMilestone, arenaMilestoneLine, type ArenaMilestone } from "@/lib/arena-milestone";
 import QRCode from "qrcode";
-import { captureArenaGame, upsertArenaGame, restoreArenaGame, arenaStandings, isArenaGameRecord, type ArenaGameRecord } from "@/lib/arena-series";
+import { captureArenaGame, upsertArenaGame, removeArenaGame, visibleArenaGames, restoreArenaGame, arenaStandings, isArenaGameRecord, type ArenaGameRecord } from "@/lib/arena-series";
 
 /* ─────────────────────────────── storage ─────────────────────────────── */
 const LS_KEY = "ilwir.staff-arena.v1";
@@ -83,6 +87,7 @@ type StaffArenaState = {
   rightReds: number;
   history: ArenaLocalEvent[]; // Local scoreboard only, never an official record
   gameRecords: ArenaGameRecord[]; // Completed and suspended games; persists offline
+  hideEmptyCurrentRecord: boolean; // Deleted active slot must not reappear as an empty result
   gameCompleted: boolean;
   seriesFinalized: boolean;
   duration: number; // seconds
@@ -105,6 +110,7 @@ const DEFAULT_STATE: StaffArenaState = {
   rightReds: 0,
   history: [],
   gameRecords: [],
+  hideEmptyCurrentRecord: false,
   gameCompleted: false,
   seriesFinalized: false,
   duration: 7 * 60,
@@ -123,6 +129,7 @@ function loadState(): StaffArenaState {
     return { ...DEFAULT_STATE, ...saved,
       history: Array.isArray(saved.history) ? saved.history.slice(-100) : [],
       gameRecords: Array.isArray(saved.gameRecords) ? saved.gameRecords.filter(isArenaGameRecord) : [],
+      hideEmptyCurrentRecord: saved.hideEmptyCurrentRecord === true,
       gameCompleted: saved.gameCompleted === true,
       seriesFinalized: saved.seriesFinalized === true,
     };
@@ -134,7 +141,16 @@ function loadArchive(): ArenaArchive[] {
   if (typeof window === "undefined") return [];
   try {
     const data = JSON.parse(window.localStorage.getItem(LS_ARCHIVE_KEY) ?? "[]");
-    return Array.isArray(data) ? data.filter((series: any) => Number.isFinite(series?.finishedAt) && Array.isArray(series?.games)).slice(0, 20) : [];
+    return Array.isArray(data)
+      ? data.filter((value: unknown): value is ArenaArchive => {
+          if (!value || typeof value !== "object") return false;
+          const item = value as Partial<ArenaArchive>;
+          return typeof item.finishedAt === "number" &&
+            Number.isFinite(item.finishedAt) &&
+            Array.isArray(item.games) &&
+            item.games.every(isArenaGameRecord);
+        }).slice(0, 20)
+      : [];
   } catch { return []; }
 }
 function saveArchive(archives: ArenaArchive[]) {
@@ -151,6 +167,8 @@ function saveState(s: StaffArenaState) {
 }
 
 const PRESETS = [
+  10,
+  20,
   30,
   60,
   3 * 60,
@@ -163,7 +181,6 @@ const PRESETS = [
   45 * 60,
   60 * 60,
 ];
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /* ─────────────────────────────── component ─────────────────────────────── */
 export function StandaloneArenaPage() {
@@ -173,6 +190,8 @@ export function StandaloneArenaPage() {
   const [qrData, setQrData] = useState<string | null>(null);
   const [archives, setArchives] = useState<ArenaArchive[]>(loadArchive);
   const [showArchives, setShowArchives] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [lastDeletionNotice, setLastDeletionNotice] = useState("");
   useEffect(() => {
     let cancelled = false;
     void QRCode.toDataURL(ARENA_PLAY_URL, { margin: 1, width: 180, errorCorrectionLevel: "M" })
@@ -190,31 +209,34 @@ export function StandaloneArenaPage() {
   }, [s]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
-  const savedGames = useMemo(() => upsertArenaGame(s.gameRecords, captureArenaGame(s)), [s]);
+  const savedGames = useMemo(() => visibleArenaGames(s.gameRecords, s, s.hideEmptyCurrentRecord), [s]);
   const standings = useMemo(() => arenaStandings(savedGames), [savedGames]);
 
   // Timer engine — local only.
   const [running, setRunning] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [remaining, setRemaining] = useState(s.duration);
+  const [finalResult, setFinalResult] = useState<string | null>(null);
+  const [milestoneCaption, setMilestoneCaption] = useState<string | null>(null);
   // Each stored game has its own clock duration; switching resets only that game clock.
   useEffect(() => { if (!running) { setRemaining(s.duration); setHasStarted(false); } }, [s.game]);
   const endAtRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
+  const lastCountdownRef = useRef<{ game: number; second: number } | null>(null);
+  const midpointGameRef = useRef<number | null>(null);
+  const previousClockSecondRef = useRef(s.duration);
+  const deliveredMilestonesRef = useRef<Set<ArenaMilestone>>(new Set());
+  const milestoneCaptionTimeoutRef = useRef<number | null>(null);
+  const finalVoiceTimeoutRef = useRef<number | null>(null);
 
   // Announcer
   const [announcerOn, setAnnouncerOn] = useState<boolean>(() => loadAnnouncerEnabled());
   const announcer = useArenaAnnouncer({ enabled: announcerOn, muted: !s.soundOn });
-  const welcomedRef = useRef(false);
-  useEffect(() => {
-    if (!announcerOn || welcomedRef.current) return;
-    if (!announcer.ready) return;
-    welcomedRef.current = true;
-    announcer.speak("Welcome to ILWIR Arena. Let's play.", {
-      priority: "low",
-      dedupeKey: "welcome",
-    });
-  }, [announcerOn, announcer]);
+  // Never speak on mount: Arena audio is an explicit opt-in and starts on user action.
+  useEffect(() => () => {
+    if (finalVoiceTimeoutRef.current !== null) window.clearTimeout(finalVoiceTimeoutRef.current);
+    if (milestoneCaptionTimeoutRef.current !== null) window.clearTimeout(milestoneCaptionTimeoutRef.current);
+  }, []);
 
   // Tick loop
   useEffect(() => {
@@ -222,7 +244,29 @@ export function StandaloneArenaPage() {
     const loop = () => {
       const end = endAtRef.current ?? 0;
       const left = arenaSecondsRemaining(end, Date.now());
+      const milestone = crossedArenaMilestone(previousClockSecondRef.current, left, s.duration);
+      previousClockSecondRef.current = left;
       setRemaining(left);
+      if (left > 0 && left <= 10 &&
+          (lastCountdownRef.current?.game !== s.game || lastCountdownRef.current.second !== left)) {
+        lastCountdownRef.current = { game: s.game, second: left };
+        fireCountdownBeep(left, s.soundOn ? s.volume * 0.7 : 0);
+        announcer.speak(String(left), { priority: "high", dedupeKey: `count-${s.game}-${left}` });
+      } else if (milestone !== null && !deliveredMilestonesRef.current.has(milestone)) {
+        deliveredMilestonesRef.current.add(milestone);
+        const line = arenaMilestoneLine(milestone, s.game);
+        setMilestoneCaption(line);
+        if (milestoneCaptionTimeoutRef.current !== null) window.clearTimeout(milestoneCaptionTimeoutRef.current);
+        milestoneCaptionTimeoutRef.current = window.setTimeout(() => {
+          setMilestoneCaption(null);
+          milestoneCaptionTimeoutRef.current = null;
+        }, 3500);
+        // One timely cue per threshold; local speech remains optional and mute-aware.
+        announcer.speak(line, { priority: "high", dedupeKey: `milestone-${s.game}-${milestone}` });
+      } else if (s.duration >= 180 && left > 60 && left <= Math.floor(s.duration / 2) && midpointGameRef.current !== s.game) {
+        midpointGameRef.current = s.game;
+        announcer.speak("Halfway. Workrate and respect.", { priority: "low", dedupeKey: `half-${s.game}` });
+      }
       if (left <= 0) {
         setRunning(false);
         setHasStarted(false);
@@ -236,10 +280,16 @@ export function StandaloneArenaPage() {
           s.leftScore === s.rightScore
             ? "It's a draw"
             : `${s.leftScore > s.rightScore ? s.leftName : s.rightName} wins`;
-        announcer.speak(
-          `Full time. ${winner}, ${Math.max(s.leftScore, s.rightScore)} to ${Math.min(s.leftScore, s.rightScore)}.`,
-          { priority: "high", dedupeKey: `ft-${s.game}` },
-        );
+        setFinalResult(s.leftScore === s.rightScore
+          ? `Full time · Draw ${s.leftScore}–${s.rightScore}`
+          : `Full time · ${s.leftScore > s.rightScore ? s.leftName : s.rightName} wins ${s.leftScore}–${s.rightScore}`);
+        // Let the selected final whistle/buzzer finish before announcing the real score.
+        const delay = !s.soundOn ? 0 : s.buzzer === "siren" ? 5200 : s.buzzer === "horn" ? 2200 : s.buzzer === "stadium" ? 1350 : s.buzzer === "whistle" ? 1100 : 700;
+        finalVoiceTimeoutRef.current = window.setTimeout(() => {
+          announcer.speak(`Full time. ${winner}. ${s.leftScore} to ${s.rightScore}.`,
+            { priority: "high", dedupeKey: `ft-${s.game}` });
+          finalVoiceTimeoutRef.current = null;
+        }, delay);
         return;
       }
       rafRef.current = window.setTimeout(loop, 250) as unknown as number;
@@ -254,6 +304,7 @@ export function StandaloneArenaPage() {
     s.buzzer,
     s.soundOn,
     s.volume,
+    s.duration,
     s.leftScore,
     s.rightScore,
     s.leftName,
@@ -264,12 +315,26 @@ export function StandaloneArenaPage() {
 
   const start = useCallback(() => {
     if (s.seriesFinalized) return;
-    ensureAC();
+    const audio = ensureAC();
+    if (audio?.state === "suspended") void audio.resume().catch(() => {});
+    if (finalVoiceTimeoutRef.current !== null) window.clearTimeout(finalVoiceTimeoutRef.current);
+    finalVoiceTimeoutRef.current = null;
+    setFinalResult(null);
+    if (s.hideEmptyCurrentRecord) patch({ hideEmptyCurrentRecord: false });
+    previousClockSecondRef.current = remaining <= 0 ? s.duration : remaining;
+    if (!hasStarted) {
+      lastCountdownRef.current = null;
+      midpointGameRef.current = null;
+      deliveredMilestonesRef.current.clear();
+      setMilestoneCaption(null);
+      announcer.speak("ILWIR SPORTS. Iman, leadership, workrate, ikhlas, respect.",
+        { priority: "low", dedupeKey: `start-${s.game}` });
+    }
     if (remaining <= 0) setRemaining(s.duration);
     endAtRef.current = arenaDeadline(Date.now(), remaining, s.duration);
     setHasStarted(true);
     setRunning(true);
-  }, [remaining, s.duration, s.seriesFinalized]);
+  }, [remaining, s.duration, s.seriesFinalized, s.game, s.hideEmptyCurrentRecord, hasStarted, announcer, patch]);
   const pause = useCallback(() => {
     if (!endAtRef.current) return;
     setRemaining(arenaSecondsRemaining(endAtRef.current, Date.now()));
@@ -280,6 +345,16 @@ export function StandaloneArenaPage() {
     setRunning(false);
     setHasStarted(false);
     endAtRef.current = null;
+    if (finalVoiceTimeoutRef.current !== null) window.clearTimeout(finalVoiceTimeoutRef.current);
+    finalVoiceTimeoutRef.current = null;
+    lastCountdownRef.current = null;
+    midpointGameRef.current = null;
+    deliveredMilestonesRef.current.clear();
+    previousClockSecondRef.current = s.duration;
+    if (milestoneCaptionTimeoutRef.current !== null) window.clearTimeout(milestoneCaptionTimeoutRef.current);
+    milestoneCaptionTimeoutRef.current = null;
+    setMilestoneCaption(null);
+    setFinalResult(null);
     setRemaining(s.duration);
   }, [s.duration]);
 
@@ -289,7 +364,7 @@ export function StandaloneArenaPage() {
     setS((cur) => {
       const key = side === "left" ? "leftScore" : "rightScore";
       const nextVal = Math.max(0, cur[key] + delta);
-      const next = { ...cur, [key]: nextVal, history: nextVal === cur[key] ? cur.history : [...cur.history.slice(-99), { kind: delta > 0 ? "goal" : "score correction", side, before: cur[key], after: nextVal, game: cur.game, at: Date.now() }] as ArenaLocalEvent[] };
+      const next = { ...cur, hideEmptyCurrentRecord: false, [key]: nextVal, history: nextVal === cur[key] ? cur.history : [...cur.history.slice(-99), { kind: delta > 0 ? "goal" : "score correction", side, before: cur[key], after: nextVal, game: cur.game, at: Date.now() }] as ArenaLocalEvent[] };
       if (delta > 0) {
         announcer.speak(`${side === "left" ? cur.leftName : cur.rightName} scores!`, {
           priority: "high",
@@ -301,14 +376,18 @@ export function StandaloneArenaPage() {
   };
 
   const recordLocalEvent = (side: "left" | "right", kind: "foul" | "red card", delta: -1 | 1) => {
-    setS((cur) => cur.seriesFinalized ? cur : adjustLocalPenalty(cur, side, kind, delta));
+    setS((cur) => {
+      if (cur.seriesFinalized) return cur;
+      const updated = adjustLocalPenalty(cur, side, kind, delta);
+      return updated === cur ? cur : { ...updated, hideEmptyCurrentRecord: false };
+    });
   };
   const undoLocalEvent = () => setS((cur) => cur.seriesFinalized ? cur : undoLastArenaEvent(cur));
 
   const setDuration = (sec: number) => {
     if (running) return; // The live countdown is authoritative until paused.
     if (s.seriesFinalized) return;
-    const duration = clamp(sec, 30, 3600);
+    const duration = boundedArenaDuration(sec);
     patch({ duration });
     setRemaining(duration);
     setHasStarted(false);
@@ -318,11 +397,13 @@ export function StandaloneArenaPage() {
     if (running || s.seriesFinalized || target < 1 || target === s.game) return;
     reset();
     setS((cur) => {
-      const records = upsertArenaGame(cur.gameRecords, captureArenaGame(cur, completeCurrent || cur.gameCompleted));
+      const records = cur.hideEmptyCurrentRecord
+        ? cur.gameRecords
+        : upsertArenaGame(cur.gameRecords, captureArenaGame(cur, completeCurrent || cur.gameCompleted));
       const match = records.find((row) => row.game === target);
-      if (match) return { ...cur, ...restoreArenaGame(match), gameRecords: records };
+      if (match) return { ...cur, ...restoreArenaGame(match), gameRecords: records, hideEmptyCurrentRecord: false };
       return {
-        ...cur, game: target, gameCompleted: false, gameRecords: records,
+        ...cur, game: target, gameCompleted: false, gameRecords: records, hideEmptyCurrentRecord: false,
         leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0,
         leftReds: 0, rightReds: 0, history: [],
       };
@@ -337,15 +418,40 @@ export function StandaloneArenaPage() {
     });
   };
 
+  const deleteRecordedGame = (gameNumber: number) => {
+    if (running || s.seriesFinalized) return;
+    const game = savedGames.find((record) => record.game === gameNumber);
+    if (!game || !window.confirm(`Delete Game ${gameNumber} (${game.leftName} ${game.leftScore}–${game.rightScore} ${game.rightName}) from this device? Standings will recalculate. This cannot be undone.`)) return;
+    const records = removeArenaGame(s.gameRecords, gameNumber);
+    if (gameNumber === s.game) {
+      const alternate = records.filter((record) => record.game < gameNumber).at(-1)
+        ?? records.find((record) => record.game > gameNumber);
+      reset();
+      setRemaining(alternate?.duration ?? s.duration);
+      setS((cur) => alternate
+        ? { ...cur, ...restoreArenaGame(alternate), gameRecords: records, hideEmptyCurrentRecord: false }
+        : { ...cur, game: 1, gameRecords: records, hideEmptyCurrentRecord: true, gameCompleted: false,
+            leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0,
+            leftReds: 0, rightReds: 0, history: [] });
+    } else {
+      setS((cur) => ({ ...cur, gameRecords: records }));
+    }
+    setLastDeletionNotice(`Game ${gameNumber} removed locally. Standings updated.`);
+  };
+
   const finalizeSeries = () => {
     if (running || s.seriesFinalized) return;
     if (!window.confirm("Finalize this local game series and save its results in this browser?")) return;
-    const completed = upsertArenaGame(s.gameRecords, captureArenaGame(s, true));
+    const completed = s.hideEmptyCurrentRecord
+      ? [...s.gameRecords]
+      : upsertArenaGame(s.gameRecords, captureArenaGame(s, true));
+    if (!completed.length) return; // Nothing to finalize after deleting the last game.
     const archive: ArenaArchive = { finishedAt: Date.now(), games: completed };
     const updated = [archive, ...archives].slice(0, 20);
     saveArchive(updated);
     setArchives(updated);
     patch({ seriesFinalized: true, gameCompleted: true, gameRecords: completed });
+    setHistoryOpen(true);
   };
   const startNewSeries = () => {
     if (!window.confirm("Start a new scoreboard? Finalized results remain in this browser's history.")) return;
@@ -373,7 +479,7 @@ export function StandaloneArenaPage() {
 
   // Wake lock (best effort)
   useEffect(() => {
-    let wl: any = null;
+    let wl: WakeLockSentinel | null = null;
     let cancelled = false;
     (async () => {
       try {
@@ -402,6 +508,17 @@ export function StandaloneArenaPage() {
       void cancelled;
     };
   }, []);
+
+  const previewSelectedBuzzer = () => {
+    if (!s.soundOn || s.volume <= 0) return;
+    const audio = ensureAC();
+    if (!audio) return;
+    if (audio.state === "suspended") {
+      void audio.resume().then(() => fireBuzzer(s.buzzer, s.volume)).catch(() => {});
+    } else {
+      fireBuzzer(s.buzzer, s.volume);
+    }
+  };
 
   const toggleAnnouncer = () => {
     const next = !announcerOn;
@@ -561,10 +678,7 @@ export function StandaloneArenaPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                ensureAC();
-                fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
-              }}
+              onClick={previewSelectedBuzzer}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               aria-label="Test buzzer"
               title="Test buzzer"
@@ -626,10 +740,7 @@ export function StandaloneArenaPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  ensureAC();
-                  fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
-                }}
+                onClick={previewSelectedBuzzer}
                 role="menuitem"
                 className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
@@ -712,6 +823,8 @@ export function StandaloneArenaPage() {
             ILWIR · Game {s.game}
           </div>
           <ArenaDigits seconds={remaining} />
+          {milestoneCaption && !finalResult && <p role="status" aria-live="polite" className="max-w-full rounded-xl bg-emerald-400/10 px-3 py-2 text-center text-xs font-semibold text-emerald-200">{milestoneCaption}</p>}
+          {finalResult && <p role="status" className="max-w-full rounded-xl bg-emerald-400/15 px-3 py-2 text-center text-sm font-black text-emerald-200">{finalResult}</p>}
           {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
               nothing rotates during live play). Seeded by game number. */}
           {!running && (
@@ -720,6 +833,12 @@ export function StandaloneArenaPage() {
             </div>
           )}
           <p className="text-center text-sm font-black uppercase tracking-[0.14em] text-emerald-300 sm:text-lg">Play with purpose</p>
+          <button type="button" onClick={toggleAnnouncer} aria-pressed={announcerOn}
+            aria-label={announcerOn ? "Turn Arena voice off" : "Turn Arena voice on"}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 text-[11px] font-bold text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+            {announcerOn ? <Megaphone aria-hidden className="h-4 w-4" /> : <MicOff aria-hidden className="h-4 w-4" />}
+            {announcerOn ? (announcer.ready ? "Offline voice on" : "Voice on · local voice unavailable") : "Voice off"}
+          </button>
           <div className="flex flex-wrap items-center justify-center gap-2 text-white">
             {running ? (
               <button
@@ -766,18 +885,24 @@ export function StandaloneArenaPage() {
 
       {/* Local-only score archive; two team slots can host different named teams per game. */}
       <section aria-label="Arena game history and standings" className="relative z-10 mx-auto w-full max-w-6xl border-t border-white/10 bg-[#07121a] px-3 py-3 sm:px-6">
-        <details className="rounded-2xl border border-white/15 bg-white/[0.04] p-3" open={s.seriesFinalized ? true : undefined}>
+        <details className="group rounded-2xl border border-white/15 bg-white/[0.04] p-3" open={historyOpen} onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-black text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
-            <span>Game history &amp; standings</span>
-            <span className="text-xs font-bold text-emerald-200">{savedGames.length} game(s) · offline</span>
+            <span className="flex min-w-0 flex-col gap-1"><span>Game history &amp; standings</span><span className="text-[11px] font-normal text-white/65 group-open:hidden">Tap to expand</span><span className="hidden text-[11px] font-normal text-white/65 group-open:inline">Tap to collapse</span></span>
+            <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-emerald-200">{savedGames.length} game(s) · offline <ChevronDown aria-hidden className="h-5 w-5 transition-transform group-open:rotate-180" /></span>
           </summary>
           <div className="mt-3 space-y-4">
+            {lastDeletionNotice && <p role="status" className="text-xs font-semibold text-emerald-200">{lastDeletionNotice}</p>}
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {savedGames.map((record) => (
                 <div key={record.game} className="rounded-xl border border-white/15 bg-[#122330] p-3 text-sm text-white">
                   <div className="flex justify-between gap-2 text-xs font-bold uppercase tracking-wide text-white/65"><span>Game {record.game}</span><span>{record.completed ? "Completed" : "In progress"}</span></div>
                   <div className="mt-2 flex items-center justify-between gap-2 font-bold"><span className="min-w-0 truncate">{record.leftName}</span><span className="shrink-0 text-lg tabular-nums text-amber-300">{record.leftScore} — {record.rightScore}</span><span className="min-w-0 truncate text-right">{record.rightName}</span></div>
                   <div className="mt-1 text-xs text-white/65">Fouls {record.leftFouls}–{record.rightFouls} · Red cards {record.leftReds}–{record.rightReds}</div>
+                  <button type="button" onClick={() => deleteRecordedGame(record.game)} disabled={running || s.seriesFinalized}
+                    aria-label={`Delete game ${record.game} from local history`}
+                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-400/35 px-3 text-xs font-bold text-red-200 hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-40">
+                    <Trash2 className="h-4 w-4" aria-hidden /> Delete game
+                  </button>
                 </div>
               ))}
             </div>
@@ -830,7 +955,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(-60)}
-              disabled={running}
+              disabled={running || s.duration < 70}
               aria-label="Decrease game length by 1 minute"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -846,7 +971,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(-10)}
-              disabled={running}
+              disabled={running || s.duration <= 10}
               aria-label="Decrease game length by 10 seconds"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -868,7 +993,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(+10)}
-              disabled={running}
+              disabled={running || s.duration >= 3600}
               aria-label="Increase game length by 10 seconds"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -883,7 +1008,7 @@ export function StandaloneArenaPage() {
             <button
               type="button"
               onClick={() => bumpDuration(+60)}
-              disabled={running}
+              disabled={running || s.duration > 3540}
               aria-label="Increase game length by 1 minute"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
@@ -927,7 +1052,7 @@ export function StandaloneArenaPage() {
               Buzzer
             </label>
             <div role="group" aria-label="Buzzer sound" className="flex flex-wrap justify-center gap-1.5">
-              {(["siren", "horn", "whistle", "chime"] as BuzzerKind[]).map((kind) => (
+              {(["siren", "horn", "whistle", "chime", "stadium"] as BuzzerKind[]).map((kind) => (
                 <button key={kind} type="button" aria-pressed={s.buzzer === kind}
                   onClick={() => patch({ buzzer: kind })}
                   className={s.buzzer === kind
@@ -937,10 +1062,16 @@ export function StandaloneArenaPage() {
                 </button>
               ))}
             </div>
-            <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
+            <button type="button" onClick={previewSelectedBuzzer} disabled={!s.soundOn || s.volume <= 0}
+              aria-label={`Test ${s.buzzer} buzzer at selected volume`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-4 text-xs font-black text-emerald-100 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">
+              <Bell className="h-4 w-4" aria-hidden /> Test sound
+            </button>
+            <label htmlFor="arena-buzzer-volume" className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/75">
               Volume
             </label>
             <input
+              id="arena-buzzer-volume"
               type="range"
               min={0}
               max={1}
