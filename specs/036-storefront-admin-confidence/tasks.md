@@ -691,3 +691,10 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [ ] Independently review SQL schema and apply under Γëñ8s lock limit when schema/traffic plan permits; verify target RPC RLS and atomic publish/rollback on isolated owner test assets.
 - [ ] PR draft, CI hosted pipeline, exact Lovable SHA sync #26, build in Lovable, controlled publish, version.json and 10├ù production route probes; verify live 320ΓÇô1280px, image/icon headers, /play vs default OG, cached social preview platform behavior. CI startup issue #30 unresolved.
 - [ ] Mark owner A50/A51 PASS only after above browser and deployment evidence; do not change others.
+
+### R45 — 11 November MYT: guest invite hydration timezone, derived defect (not owner #61)
+- [x] Reproduced React text hydration error #418 on live 1280px guest /join link despite HTTP200; traced to default timezone in PublicSessionPreview date label.
+- [x] Pure deterministic MYT display helper with explicit zone and invalid fallback; 30/30 focused tests including multiple TZs and SSR/client source usage.
+- [ ] Full typecheck, release review, main merge and exact Lovable deployed build; live 375/1280px hydration negative regression and authenticated join E2E.
+- [x] Repeated Arena 375px real Chrome offline reload after SW cache warm: HTTP200, cached anonymous HTML + 23 assets, game history visible; immediate pre-cache offline reload correctly remains unsupported.
+Evidence: `r45-guest-invite-timezone-hydration-20261111.md`.
