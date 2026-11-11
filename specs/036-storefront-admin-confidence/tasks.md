@@ -714,3 +714,10 @@ Evidence: `r45-guest-invite-timezone-hydration-20261111.md`.
 - A70 participant photos/names remain explicitly OPEN pending per-session opt-in; booking alone is not consent. A71 host-only public profile is source-complete, A72/A73 dynamic counts source-complete, A74 host fee/guidance source-complete. Historic authored prose may still say "Who is coming" until explicit editorial revision; do not silently overwrite it.
 ## 12 Nov 2026 — A84/A85 delta, no duplicate owner tasks
 Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefront-admin-confidence/owner-85-review-privacy-offline-20261112.md. Only A84 (review-based attendance/validation policy awaiting independent proof authority) and A85 (broken trophy glyph) are new. A70–A79 and A69/A82 remain amendments. No review auto-awards attendance XP. A69 offline root recovery is under verification. All release statuses require verified GitHub and Lovable evidence.
+
+
+## R46 / A70 — archived FAQ booking-language correction (12 Nov 2026 MYT)
+- [x] [PHASE A] Verified actual production Chrome 390/1280px mismatch: `Who joined` and MVP fixed, but FAQ still shows obsolete `2 booked; 28 spots left`.
+- [x] [PHASE B] Red regression then exact generated-FAQ display projection; author-written copy, stored article, payment, attendance and XP unchanged; focused tests 19/19 pass.
+- [ ] [PHASE C] Recheck current origin/main, full TypeScript + mandatory pre-push guard, non-force fast-forward main push and Lovable exact source sync.
+- [ ] [PHASE D] Confirm Lovable deployment and custom-domain 390/1280px updated FAQ, no console/overflow/5xx errors; maintain independent attendance proof and author preservation.

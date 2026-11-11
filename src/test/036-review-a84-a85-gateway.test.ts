@@ -75,6 +75,18 @@ describe("A84/A85 dated matchday journal", () => {
     expect(untouched).not.toContain("## Who joined");
   });
 
+  it("updates only the obsolete generated FAQ wording after the session ends", () => {
+    const stockFaq = "\n\n## Frequently asked questions\n\n### How many places remain?\n\n2 booked; 28 spots left\\.";
+    const original = generated + stockFaq;
+    const projected = presentEndedSessionTemplate(original, facts);
+    expect(projected).toContain("### How many players joined?\n\n7 players joined the session.");
+    expect(projected).not.toContain("2 booked; 28 spots");
+    expect(original).toContain("2 booked; 28 spots");
+
+    const manualFaq = generated + "\n\n## Frequently asked questions\n\n### How many places remain?\n\nThe captain wrote a personal explanation.";
+    expect(presentEndedSessionTemplate(manualFaq, facts)).toContain("The captain wrote a personal explanation.");
+  });
+
   it("preserves manual content and manually edited generated sections", () => {
     const manual = "## Who is coming\n\nI, the host, personally wrote this.";
     expect(presentEndedSessionTemplate(manual, facts)).toBe(manual);

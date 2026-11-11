@@ -51,3 +51,9 @@ Production evidence on the older published RSX story showed an extra authored pa
 - Fresh production on deployment bc14cac9 still rendered stale `Who is coming` and `2 booked` for the Nov 11 RSX article. A read-only Lovable database check confirmed 8 generated fact markers but an editorial paragraph **between** the old heading and its own start marker. Previous regex required immediate adjacency and skipped the correction; not merely a stale browser.
 - Patch allows only human-written prefix *within the same H2 section* before the marker, never crosses another H2 or rewrites manual text. It updates only stock booking and other generated lines, preserving the authored paragraph and original database content. Added targeted regression for this exact old structure and cross-heading refusal.
 - No changes to attendance XP, QR validation, roles, payments, or stored article content. Source tests, protected push, Lovable deployment, and live proof require separate statuses.
+
+
+## A70 generated FAQ follow-up — 12 November 2026
+- Production Chrome at 390px and 1280px showed the corrected past-tense `Who joined` section and repaired MVP trophy glyph, but a generated FAQ still said `2 booked; 28 spots left` after session end. HTTP 200, zero uncaught page errors and no horizontal overflow do not close this copy defect.
+- In `presentEndedSessionTemplate`, correct only the exact obsolete archived stock FAQ, using real `joined_count` and replacing `How many places remain?` with `How many players joined?`. Never infer physical attendance, overwrite the DB article, or change custom FAQ prose.
+- A red regression reproduced the bug; 19/19 scoped assertions passed after the display-only repair (three suites). Release guard, GitHub push and repeat public-browser check are separate gates.

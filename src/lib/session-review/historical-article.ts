@@ -109,5 +109,14 @@ export function presentEndedSessionTemplate(
     if (next.includes("The session is free.")) next = next.replace("The session is free.", paymentCopy);
     return next;
   });
+
+  // Some archived generated stories repeat old booking/vacancy copy in the
+  // FAQ even after the marked "Who joined" section has been corrected.
+  // Replace only the exact stock question and numeric stock answer; never
+  // rewrite an author's custom FAQ or a story without the markers above.
+  const oldVacancyFaq =
+    /(^|\n\n)### How many places remain\\?\?\n{1,2}\d+ booked;\s*\d+ spots left\\?\.(?=\n\n|$)/g;
+  out = out.replace(oldVacancyFaq, (_all, separator: string) =>
+    separator + "### How many players joined?\n\n" + joined);
   return out;
 }
