@@ -10,21 +10,26 @@ import type { PublicMatchdayFacts } from "./public-matchday-facts";
 
 const startMarker = "<!-- session-facts:start -->";
 const endMarker = "<!-- session-facts:end -->";
+// Historical generated articles sometimes include an extra human-written
+// paragraph between a stock heading and its facts marker. Keep that text;
+// never cross another level-2 heading to borrow an unrelated marker.
 const sectionRe = (heading: string) =>
   new RegExp("(^|\\n\\n)(## " + heading + ")\\n\\n" +
+    "((?:(?!\\n\\n## )[\\s\\S])*?)" +
     "<!-- session-facts:start -->\\n([\\s\\S]*?)\\n<!-- session-facts:end -->", "g");
 
 function projectSection(
   markdown: string, heading: string, newHeading: string,
   rewrite: (content: string) => string,
 ): string {
-  return markdown.replace(sectionRe(heading), (all, separator: string, _old: string, body: string) => {
-    const original = body.trim();
-    const corrected = rewrite(original);
-    if (corrected === original) return all;
-    return separator + "## " + newHeading + "\n\n" + startMarker +
-      "\n" + corrected + "\n" + endMarker;
-  });
+  return markdown.replace(sectionRe(heading),
+    (all, separator: string, _old: string, editorialPrefix: string, body: string) => {
+      const original = body.trim();
+      const corrected = rewrite(original);
+      if (corrected === original) return all;
+      return separator + "## " + newHeading + "\n\n" + editorialPrefix + startMarker +
+        "\n" + corrected + "\n" + endMarker;
+    });
 }
 function fact(n: number | null | undefined, singular: string, plural: string): string {
   if (n === null || n === undefined) return "The count is not available.";

@@ -54,6 +54,27 @@ describe("A84/A85 dated matchday journal", () => {
     expect(result).not.toContain("7 booked");
   });
 
+  it("keeps editorial text before the generated marker and never crosses another heading", () => {
+    const prefaced = generated.replace(
+      "## Who is coming\n\n<!-- session-facts:start -->",
+      "## Who is coming\n\nOfficial logs show zero verified check-ins and no recorded member reviews.\n\n<!-- session-facts:start -->",
+    );
+    const projected = presentEndedSessionTemplate(prefaced, facts);
+    expect(projected).toContain("## Who joined");
+    expect(projected).toContain("Official logs show zero verified check-ins");
+    expect(projected).toContain("7 players joined the session.");
+    expect(projected).not.toContain("7 booked");
+
+    const manuallyAuthored = generated.replace(
+      tag("Who is coming", "7 booked · 23 spots left."),
+      "## Who is coming\n\nThis section was written by the host.",
+    );
+    const untouched = presentEndedSessionTemplate(manuallyAuthored, facts);
+    expect(untouched).toContain("## Who is coming");
+    expect(untouched).toContain("This section was written by the host.");
+    expect(untouched).not.toContain("## Who joined");
+  });
+
   it("preserves manual content and manually edited generated sections", () => {
     const manual = "## Who is coming\n\nI, the host, personally wrote this.";
     expect(presentEndedSessionTemplate(manual, facts)).toBe(manual);

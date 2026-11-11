@@ -46,3 +46,8 @@
 - Source fixes only at this checkpoint. Protected GitHub push, Lovable build/publication, and real offline mobile browser remain independent acceptance gates.
 ## A70 follow-up, same annotation (no new ID)
 Production evidence on the older published RSX story showed an extra authored paragraph ("Official logs show zero verified check-ins...") before the stock "2 booked · 28 spots left." line. The original strict full-block comparison would skip that block. The display-only projection now surgically replaces only known obsolete stock template lines, preserving surrounding editorial paragraphs. Test 036-review-a84-a85-gateway gained the mixed-prose case. A70 stays one item; public deploy and article rendering remain to be checked.
+
+## A70 public article adjacency follow-up — 12 November 2026 MYT
+- Fresh production on deployment bc14cac9 still rendered stale `Who is coming` and `2 booked` for the Nov 11 RSX article. A read-only Lovable database check confirmed 8 generated fact markers but an editorial paragraph **between** the old heading and its own start marker. Previous regex required immediate adjacency and skipped the correction; not merely a stale browser.
+- Patch allows only human-written prefix *within the same H2 section* before the marker, never crosses another H2 or rewrites manual text. It updates only stock booking and other generated lines, preserving the authored paragraph and original database content. Added targeted regression for this exact old structure and cross-heading refusal.
+- No changes to attendance XP, QR validation, roles, payments, or stored article content. Source tests, protected push, Lovable deployment, and live proof require separate statuses.
