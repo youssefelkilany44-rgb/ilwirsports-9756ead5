@@ -24,7 +24,8 @@ import { formationsFor } from "@/lib/lineup/formations";
 import { classifyToolError } from "../_telemetry";
 import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 import { claimSpot, saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
-import { digestUrl, WHATSAPP_INVITE_PATTERN } from "@/lib/mcp/session-lineup-mcp";
+import { digestUrl } from "@/lib/mcp/session-lineup-mcp";
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 
 /**
  * 023 FR-011: after the session row exists, save its lineup (on/off, teams, formation, names) and the
@@ -314,8 +315,9 @@ export default defineTool({
     if (feeCents > 0 && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url ?? "")) {
       return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
     }
-    const whatsappUrl = input.whatsapp_group_url ? input.whatsapp_group_url.trim() : null;
-    if (whatsappUrl && !WHATSAPP_INVITE_PATTERN.test(whatsappUrl)) {
+    const rawWhatsappUrl = input.whatsapp_group_url?.trim() ?? "";
+    const whatsappUrl = canonicalWhatsAppGroupInvite(rawWhatsappUrl);
+    if (rawWhatsappUrl && !whatsappUrl) {
       return errorResult("Enter a valid WhatsApp group invite link.", "INVALID_LINK");
     }
 

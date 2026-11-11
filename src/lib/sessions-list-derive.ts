@@ -24,6 +24,8 @@
  * mutated. Callers own the memoisation.
  */
 
+import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
+
 /** The subset of the filter sheet that the nearby derivation reads. */
 export interface SessionListFilter {
   skill: string;
@@ -67,6 +69,7 @@ export function deriveNearbyList<T = any>(
   items: readonly T[] | null | undefined,
   filters: SessionListFilter,
   sort: NearbyListSort,
+  now: number | null = null,
 ): T[] {
   const filtered = (items ?? []).filter((s: any) => {
     if (filters.skill !== "any" && s.min_skill && s.min_skill !== filters.skill) return false;
@@ -105,7 +108,7 @@ export function deriveNearbyList<T = any>(
       return b.joined_count - a.joined_count;
     });
   }
-  return sorted;
+  return singleVisibleSeriesOccurrence(sorted as any[], now) as T[];
 }
 
 /**
@@ -147,7 +150,8 @@ export function deriveMineList<T = any>(
       const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
       return now >= start && now <= end;
     };
-    return [...rows].sort((a: any, b: any) => {
+    const visible = singleVisibleSeriesOccurrence(rows, now);
+    return [...visible].sort((a: any, b: any) => {
       const la = isLive(a) ? 0 : 1;
       const lb = isLive(b) ? 0 : 1;
       if (la !== lb) return la - lb;
@@ -176,7 +180,7 @@ export function deriveMineList<T = any>(
   // "active" (and the default): joined active + upcoming + invited.
   // The host must see their ongoing/upcoming session even when they have no participant row.
   // hosting is already owner-scoped by the authenticated server function.
-  return dedupe("active", "upcoming", "hosting", "invited");
+  return singleVisibleSeriesOccurrence(dedupe("active", "upcoming", "hosting", "invited") as any[], opts.now) as T[];
 }
 
 /** Map pins for the rows that actually carry coordinates. */

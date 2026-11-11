@@ -26,6 +26,7 @@ import { defaultLimits, formationsFor, type Formation } from "@/lib/lineup/forma
 import { capacityForLineup, maxLineupBench } from "@/lib/lineup/capacity";
 import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { useI18n } from "@/lib/i18n";
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 
 export type TeamsLineupDraft = {
   enabled: boolean;
@@ -60,7 +61,6 @@ const DEFAULT_TEAM_NAME_KEYS = [
   "sessions.lineup.teamName.white",
   "sessions.lineup.teamName.graphite",
 ] as const;
-const WHATSAPP_INVITE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 export const WHATSAPP_LINK_MESSAGE =
   "Enter a valid WhatsApp group invite link. It starts with https://chat.whatsapp.com/";
 
@@ -161,7 +161,7 @@ export function hostSeatFromDraft(
 /** The client check for a WhatsApp invite link. Blank is valid (no link). Same rule as the server. */export function whatsappLinkProblem(raw: string | null | undefined): string | null {
   const url = (raw ?? "").trim();
   if (!url) return null;
-  return WHATSAPP_INVITE.test(url) ? null : WHATSAPP_LINK_MESSAGE;
+  return canonicalWhatsAppGroupInvite(url) ? null : WHATSAPP_LINK_MESSAGE;
 }
 
 /** The trimmed names for each team, as one comparable string. Used to skip no-change saves. */
@@ -446,7 +446,7 @@ export function TeamsLineupStep({
     if (!saveSessionId) return;
     setLinkTouched(true);
     if (whatsappLinkProblem(draft.whatsappUrl)) return;
-    const url = (draft.whatsappUrl ?? "").trim() || null;
+    const url = canonicalWhatsAppGroupInvite(draft.whatsappUrl);
     try {
       const res: any = await linkFn({ data: { session_id: saveSessionId, url } });
       if (res?.ok) {

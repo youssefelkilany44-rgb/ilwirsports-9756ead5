@@ -17,6 +17,7 @@ import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
+import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -1381,9 +1382,9 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
+          "id,title,description,sport_id,venue_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,parent_session_id,recurrence_rule,sports(name,slug)",
         )
-        .gte("start_at", new Date().toISOString())
+        .gt("end_at", new Date().toISOString())
         .neq("status", "cancelled")
         .in("visibility", ["public", "club"])
         .order("start_at", { ascending: true })
@@ -1424,10 +1425,11 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         return { items: [], nextCursor: null, error: "QUERY_FAILED", fallback: true };
       }
 
-      const ids = (rows ?? []).map((r: any) => r.id);
-      const hostIds = Array.from(new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)));
+      const visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
+      const ids = visibleRows.map((r: any) => r.id);
+      const hostIds = Array.from(new Set(visibleRows.map((r: any) => r.host_id).filter(Boolean)));
       const venueIds = Array.from(
-        new Set((rows ?? []).map((r: any) => r.venue_id).filter(Boolean)),
+        new Set(visibleRows.map((r: any) => r.venue_id).filter(Boolean)),
       ) as string[];
       const [countMap, profilesRes, venuesRes, activityRes] = await Promise.all([
         readSessionOccupancy(supabase, ids).catch(() => {
@@ -1484,7 +1486,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       }
       const { classifyVenueBadge } = await import("@/lib/venues-utils");
 
-      const items = (rows ?? []).map((r: any) => {
+      const items = visibleRows.map((r: any) => {
         let distance_km: number | null = null;
         if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
           distance_km = haversine(data.lat, data.lng, r.lat, r.lng);

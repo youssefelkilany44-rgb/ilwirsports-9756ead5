@@ -21,12 +21,12 @@ import {
 import type { TickResult } from "@/lib/lineup/payment-tick";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useI18n } from "@/lib/i18n";
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 
-const GROUP_LINK_RE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 
 /** True only for a WhatsApp group invite link. Anything else hides the group button. */
 export function isWhatsAppGroupUrl(url: string | null | undefined): url is string {
-  return typeof url === "string" && GROUP_LINK_RE.test(url);
+  return canonicalWhatsAppGroupInvite(url) !== null;
 }
 
 /** Copies text to the clipboard. Resolves false on any failure, never throws. */

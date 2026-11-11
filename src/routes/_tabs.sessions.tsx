@@ -34,6 +34,7 @@ import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
 import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
 import { deriveMineList, deriveNearbyList } from "@/lib/sessions-list-derive";
+import { nextSessionSeriesBoundary, singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
 import {
   captureScrollAnchorId,
   findScrollAnchorIndex,
@@ -330,7 +331,8 @@ function SessionsPage() {
   // and re-sort once mounted. The hydrated visual result is identical to the
   // previous client behaviour.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const [seriesVisibilityNow, setSeriesVisibilityNow] = useState<number | null>(null);
+  useEffect(() => { setMounted(true); setSeriesVisibilityNow(Date.now()); }, []);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const didMountFilterSyncRef = useRef(false);
@@ -581,14 +583,37 @@ function SessionsPage() {
     [data],
   );
   useVenueBadgeFallbackHint(nearbyItems);
+  // Reveal the next occurrence once the current game ends, without creating
+  // more session records. Recheck after tab suspension and at an exact end.
+  useEffect(() => {
+    if (!mounted) return;
+    const now = Date.now();
+    const buckets = Object.values(grouped ?? {}).flatMap((v: any) => Array.isArray(v) ? v : []);
+    const boundary = nextSessionSeriesBoundary([...nearbyItems, ...buckets], now);
+    const delay = boundary === null ? 3_600_000 : Math.min(3_600_000, Math.max(100, boundary - now + 100));
+    const timer = setTimeout(() => {
+      setSeriesVisibilityNow(Date.now());
+      void refetchNearby();
+      if (isMineTab) void refetchGrouped();
+    }, delay);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        setSeriesVisibilityNow(Date.now());
+        void refetchNearby();
+        if (isMineTab) void refetchGrouped();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [mounted, nearbyItems, grouped, refetchNearby, refetchGrouped, isMineTab, seriesVisibilityNow]);
   const list = useMemo<any[]>(
     () =>
       deriveNearbyList(nearbyItems, filters, {
         sortMode,
         subTab: deferredSubTab,
         isMineTab: deferredIsMineTab,
-      }),
-    [nearbyItems, filters, sortMode, deferredSubTab, deferredIsMineTab],
+      }, seriesVisibilityNow),
+    [nearbyItems, filters, sortMode, deferredSubTab, deferredIsMineTab, seriesVisibilityNow],
   );
 
   const mineList = useMemo<any[]>(() => {
@@ -598,9 +623,9 @@ function SessionsPage() {
     // what keeps the server render and the first client render identical.
     return deriveMineList(grouped, {
       subTab: deferredSubTab,
-      now: mounted ? Date.now() : null,
+      now: mounted ? seriesVisibilityNow : null,
     });
-  }, [deferredIsMineTab, grouped, deferredSubTab, mounted]);
+  }, [deferredIsMineTab, grouped, deferredSubTab, mounted, seriesVisibilityNow]);
 
   const displayList = deferredIsMineTab ? mineList : list;
   const listIdsRef = useRef<Set<string>>(new Set());
@@ -696,11 +721,12 @@ function SessionsPage() {
     if (!isMineTab || !grouped) return null;
     return {
       active: new Set(
-        [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.hosting ?? []), ...(grouped.invited ?? [])]
-          .filter((s: any) => s?.id)
-          .map((s: any) => s.id),
+        singleVisibleSeriesOccurrence(
+          [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.hosting ?? []), ...(grouped.invited ?? [])],
+          seriesVisibilityNow,
+        ).filter((s: any) => s?.id).map((s: any) => s.id),
       ).size,
-      hosting: (grouped.hosting ?? []).length,
+      hosting: singleVisibleSeriesOccurrence(grouped.hosting ?? [], seriesVisibilityNow).length,
       history: new Set(
         [...(grouped.completed ?? []), ...(grouped.archived ?? [])]
           .filter((s: any) => s?.id)

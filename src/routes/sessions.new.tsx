@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
@@ -814,7 +815,7 @@ function NewSessionPage() {
 
       // FR-012: the WhatsApp group link, saved the same way. It is a group link, so it saves even
       // when the lineup is off. A failure here never fails the create.
-      const linkUrl = (form.lineup?.whatsappUrl ?? "").trim();
+      const linkUrl = canonicalWhatsAppGroupInvite(form.lineup?.whatsappUrl);
       if (linkUrl) {
         try {
           const linked: any = await saveLink({ data: { session_id: row.id, url: linkUrl } });

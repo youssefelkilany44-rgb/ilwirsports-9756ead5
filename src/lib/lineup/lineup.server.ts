@@ -9,6 +9,7 @@
  * Authority: the database RPCs are the final check (they re-check host or admin under lock). The
  * host or staff check here runs FIRST so a non-host is refused before any write RPC is called.
  */
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { writeAdminAudit } from "@/lib/admin-audit.server";
 import { JOIN_REFUSAL_CODES } from "@/lib/sessions/join-refusal";
 import { notifyUsers } from "@/lib/notify.server";
@@ -59,7 +60,6 @@ const NON_PUBLIC_ACCESS = new Set([
   "members_only",
   "closed",
 ]);
-const WHATSAPP_INVITE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 const SLOT_KEY = /^[A-Z][A-Z0-9]{0,7}$/;
 /** FR-011: a team name is at most 24 characters after trimming. */
 export const TEAM_NAME_MAX = 24;
@@ -804,8 +804,9 @@ export async function setWhatsappLink(
   const guard = await requireHostOrAdmin(client, session, actorId);
   if (guard) return guard;
 
-  const url = (input.url ?? "").trim();
-  if (url && !WHATSAPP_INVITE.test(url)) return fail("INVALID_LINK");
+  const rawUrl = (input.url ?? "").trim();
+  const url = canonicalWhatsAppGroupInvite(rawUrl);
+  if (rawUrl && !url) return fail("INVALID_LINK");
 
   const { data, error } = await client.rpc("host_set_session_whatsapp_link", {
     p_session_id: input.sessionId,

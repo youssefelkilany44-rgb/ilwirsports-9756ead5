@@ -4,7 +4,8 @@ import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 import { getPrivateLinks, setWhatsappLink } from "@/lib/lineup/lineup.server";
 import { requireSessionHost } from "@/lib/session-host-ops.server";
-import { digestUrl, WHATSAPP_INVITE_PATTERN } from "@/lib/mcp/session-lineup-mcp";
+import { digestUrl } from "@/lib/mcp/session-lineup-mcp";
+import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 
 const TOOL_NAME = "host_set_whatsapp_group";
 
@@ -35,8 +36,9 @@ export default defineTool({
     const actorId = g.userId;
     const client = supabaseForUser(ctx);
 
-    const link = url.trim();
-    if (link && !WHATSAPP_INVITE_PATTERN.test(link)) {
+    const rawLink = url.trim();
+    const link = canonicalWhatsAppGroupInvite(rawLink);
+    if (rawLink && !link) {
       return errorResult("Enter a valid WhatsApp group invite link.", "INVALID_LINK");
     }
 
