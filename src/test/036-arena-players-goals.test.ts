@@ -5,7 +5,8 @@ import {
   recordArenaGoal, removeArenaGoal, removeArenaPlayer, renameArenaPlayer,
   isArenaGoal, isArenaPlayer,
 } from "@/lib/arena-player-goals";
-import { undoLastArenaEvent } from "@/lib/arena-local-events";
+import { undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
+import type { ArenaGoal, ArenaPlayer } from "@/lib/arena-player-goals";
 import {
   captureArenaGame, removeArenaGame, restoreArenaGame, upsertArenaGame, arenaStandings,
 } from "@/lib/arena-series";
@@ -17,7 +18,8 @@ const base = () => ({
   leftScore: 0, rightScore: 0,
   leftFouls: 0, rightFouls: 0,
   leftReds: 0, rightReds: 0,
-  history: [], leftPlayers: [], rightPlayers: [], goals: [],
+  history: [] as ArenaLocalEvent[], leftPlayers: [] as ArenaPlayer[],
+  rightPlayers: [] as ArenaPlayer[], goals: [] as ArenaGoal[],
   duration: 420, gameCompleted: false,
 });
 
