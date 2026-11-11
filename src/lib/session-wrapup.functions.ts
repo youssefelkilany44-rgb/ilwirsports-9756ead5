@@ -104,7 +104,12 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
       return { ok: true, alreadyOpen: true as const, closes_at: s.mvp_voting_closes_at };
     }
 
-    const closesAt = new Date(Date.now() + VOTE_WINDOW_HOURS * 3600 * 1000).toISOString();
+    // Close the vote relative to the actual session end, not the moment
+    // someone happens to revisit its review link days or weeks later.
+    if (!Number.isFinite(endTime) || Date.now() >= endTime + VOTE_WINDOW_HOURS * 3600_000) {
+      return { ok: false as const, error: "voting_window_ended" };
+    }
+    const closesAt = new Date(endTime + VOTE_WINDOW_HOURS * 3600_000).toISOString();
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
@@ -313,6 +318,8 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       host_id: s.host_id as string,
       is_host: s.host_id === userId,
       voting_open: isOpen,
+      can_open_voting: !s.mvp_resolved_at && !closesAt && !!s.end_at &&
+        Date.now() < new Date(s.end_at).getTime() + VOTE_WINDOW_HOURS * 3600_000,
       voting_closes_at: closesAt,
       resolved: !!s.mvp_resolved_at,
       resolved_at: (s.mvp_resolved_at as string | null) ?? null,

@@ -230,9 +230,9 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <Trophy className="h-3.5 w-3.5" /> Wrap up
         </div>
         <p className="mt-1 text-sm text-mist">
-          Open MVP voting so attended players can honour tonight's MVP. (48h)
+          MVP voting closes 48 hours after this session ends. Eligible players can vote once.
         </p>
-        {(data.is_host || data.i_am_attended) ? <button
+        {data.can_open_voting && (data.is_host || data.i_am_attended) ? <button
           type="button"
           onClick={() => openMut.mutate()}
           disabled={openMut.isPending}
@@ -245,7 +245,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           )}
           Open MVP voting
         </button> : <p className="mt-3 text-xs leading-6 text-amber-100">
-          Only the host or a confirmed attendee can open voting. Join a session and complete an attendance check-in next time.
+          {data.can_open_voting ? "Only the host or a confirmed attendee can open voting. Ask the host to confirm attendance next time." : "The 48-hour MVP voting window has ended. No new ballot can be opened for this session."}
         </p>}
       </div>
     );

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BackButton } from "@/components/navigation/BackButton";
+import { Trophy } from "lucide-react";
 import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 import { SessionReviewPublicReader, SessionReviewReadingLinks, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
 import { getPublicArticle } from "@/lib/admin-articles.functions";
@@ -257,7 +258,7 @@ export function SessionReviewDeepLinkSheet({
     }
     if (typeof window !== "undefined") {
       const target = `/sessions/${encodeURIComponent(sessionId)}/review#leave-review`;
-      window.location.assign(`/auth?redirect=${encodeURIComponent(target)}`);
+      window.location.assign(`/login?tab=signin&redirect=${encodeURIComponent(target)}`);
     }
   };
 
@@ -462,6 +463,22 @@ export function SessionReviewRouteComponent({
   // the session, and (for a signed-in viewer) the review state.
   const stateKnown = !authLoading && (!signedIn || reviewStateQ.isSuccess);
 
+  const handleReviewSubmit: SessionReviewSectionProps["onSubmit"] = (draft) =>
+    submitRouteReview(
+      {
+        signedIn,
+        sessionId: draft.sessionId,
+        sessionTitle,
+        sport: session?.sports?.name ?? null,
+        draft,
+      },
+      {
+        submitReview: submitReview as SubmitReviewFn,
+        submitGuestReview: submitGuestReview as SubmitReviewFn,
+        uploadPhotos: uploadReviewPhotosToGallery,
+      },
+    );
+
   return (
     <ReviewRouteFrame sessionId={sessionId}>
       <SessionReviewPublicReader
@@ -491,18 +508,13 @@ export function SessionReviewRouteComponent({
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
           className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-300">Matchday recognition</p>
-          <h2 className="mt-1 font-display text-xl font-bold text-pearl">ðŸ† Vote for session MVP</h2>
+          <h2 className="mt-1 flex items-center gap-2 font-display text-xl font-bold text-pearl"><Trophy aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-300" /> Vote for session MVP</h2>
           <p className="mt-2 text-sm leading-relaxed text-mist">
-            Honour a player who made the difference. Eligible attended players can vote once.
-            ILWIR SPORTS already uses a 48-hour voting window and its own MVP awards.
+            Joined and confirmed players can vote once for a teammate when voting opens.
+            Voting closes 48 hours after the match ends. Guests can review, but cannot vote or see the private lineup.
           </p>
-          {signedIn && session.status === "completed" ? (
+          {signedIn ? (
             <SessionWrapupCard sessionId={sessionId} status="completed" />
-          ) : signedIn ? (
-            <p className="mt-3 text-xs leading-6 text-amber-100">
-              Voting becomes available after this session is marked completed and the wrap-up opens.
-              Confirmed attendance determines who can vote.
-            </p>
           ) : (
             <p className="mt-3 text-xs leading-6 text-amber-100">
               Sign in to see MVP voting eligibility. Guests cannot vote or view the private player lineup.
@@ -533,28 +545,33 @@ export function SessionReviewRouteComponent({
               : "Reviews open once the session has ended."}
         </p>
       ) : !signedIn ? (
-        <section id="leave-review" aria-label="Sign in for session reviews"
-          className="scroll-mt-24 rounded-2xl border border-gold/25 bg-card/75 p-5 sm:p-6">
-          <h2 className="font-display text-xl font-bold text-pearl">Join ILWIR to leave a review</h2>
-          <p className="mt-2 text-sm leading-7 text-mist">
-            Everyone can read the matchday story. To submit a rating, comment or photos,
-            sign in with your ILWIR account. Guests cannot submit a review or receive XP.
+        <section aria-label="Guest review and account options"
+          className="rounded-2xl border border-gold/25 bg-card/60 p-3 sm:p-5">
+          <h2 className="px-3 pt-3 font-display text-lg font-bold text-pearl">Share your experience as a guest</h2>
+          <p className="px-3 pt-1 text-sm leading-6 text-mist">
+            Guests can send a moderated review with an email verification step. An email address
+            alone never links an existing account or proves attendance. Sign in and verify ownership
+            to claim the review; only an eligible account can earn review XP.
           </p>
-          <p className="mt-2 text-sm leading-7 text-pearl/85">
-            Played in this match? Sign in with the same email as your existing account.
-            New to ILWIR? Create an account, then join the next session so your participation
-            can be recorded correctly.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-2 px-3">
             <Link to="/login" search={{ tab: "signin", redirect: `/sessions/${sessionId}/review#leave-review` }}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gold px-5 py-3 text-sm font-semibold text-onyx">
-              Sign in to review
+              className="inline-flex min-h-11 items-center rounded-xl border border-gold/40 bg-gold/10 px-4 text-xs font-bold text-gold">
+              Sign in to ILWIR
             </Link>
             <Link to="/login" search={{ tab: "signup", redirect: `/sessions/${sessionId}/review#leave-review` }}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gold/35 px-5 py-3 text-sm font-semibold text-gold">
-              Create an ILWIR account
+              className="inline-flex min-h-11 items-center rounded-xl border border-white/20 px-4 text-xs font-semibold text-pearl">
+              Create an account
             </Link>
           </div>
+          <SessionReviewDeepLinkSheet
+            sessionId={sessionId}
+            sessionTitle={sessionTitle}
+            embedded
+            signedIn={false}
+            canReview
+            reviewerKind="guest"
+            onSubmit={handleReviewSubmit}
+          />
         </section>
       ) : (
         <SessionReviewDeepLinkSheet
@@ -567,22 +584,7 @@ export function SessionReviewRouteComponent({
           // A joined player who did not scan in is a MEMBER reviewer: never show the verified tick for them.
           reviewerKind={reviewState?.kind === "member" ? "member" : undefined}
           alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}
-          onSubmit={(draft) =>
-            submitRouteReview(
-              {
-                signedIn,
-                sessionId: draft.sessionId,
-                sessionTitle,
-                sport: session?.sports?.name ?? null,
-                draft,
-              },
-              {
-                submitReview: submitReview as SubmitReviewFn,
-                submitGuestReview: submitGuestReview as SubmitReviewFn,
-                uploadPhotos: uploadReviewPhotosToGallery,
-              },
-            )
-          }
+          onSubmit={handleReviewSubmit}
         />
       )}
       <SessionReviewReadingLinks sessionId={sessionId}

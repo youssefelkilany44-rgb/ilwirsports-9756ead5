@@ -42,7 +42,7 @@ export async function getPublicMatchdayFacts(
 ): Promise<PublicMatchdayFacts | null> {
   if (!privileged || !session.id) return null;
   const result: PublicMatchdayFacts = {
-    host: null, hosted_completed: null, venue_prior_completed: null,
+    host: null, public_reviewers: [], hosted_completed: null, venue_prior_completed: null,
     joined_count: null, verified_count: null,
     capacity: validCount(session.capacity),
     fee_cents: validCount(session.fee_cents),
@@ -84,6 +84,31 @@ export async function getPublicMatchdayFacts(
       result.verified_count = acceptedAttendanceUserIds(data).size;
     }
   };
-  await Promise.allSettled([hostTask(), hostCountTask(), venueTask(), joinedTask(), verifiedTask()]);
+  const publicReviewersTask = async () => {
+    // Visibility requires two independent opt-ins: consent on this verified
+    // public review AND an explicitly public player profile.
+    const { data: reviews, error } = await db.from("session_reviews")
+      .select("reviewer_id")
+      .eq("session_id", session.id)
+      .eq("status", "visible")
+      .eq("consent_public", true)
+      .eq("reviewer_kind", "verified")
+      .eq("verified_attendance", true)
+      .limit(20);
+    if (error || !Array.isArray(reviews)) return;
+    const ids = [...new Set(reviews.map((r: { reviewer_id?: string | null }) => r.reviewer_id).filter(Boolean))].slice(0, 12);
+    if (!ids.length) return;
+    const { data: profiles, error: profileError } = await db.from("profiles")
+      .select("id,display_name,username,avatar_url,is_public")
+      .eq("is_public", true)
+      .in("id", ids)
+      .limit(12);
+    if (profileError || !Array.isArray(profiles)) return;
+    result.public_reviewers = profiles
+      .map(publicReviewHost)
+      .filter((p: PublicMatchdayFacts["host"]): p is NonNullable<PublicMatchdayFacts["host"]> => !!p)
+      .slice(0, 6);
+  };
+  await Promise.allSettled([hostTask(), hostCountTask(), venueTask(), joinedTask(), verifiedTask(), publicReviewersTask()]);
   return result;
 }

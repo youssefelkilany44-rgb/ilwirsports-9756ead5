@@ -15,8 +15,9 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
   it("reuses the original, attendance-gated MVP voting and leaderboard path", () => {
     expect(review).toContain('data-testid="review-mvp-spotlight"');
     expect(review).toContain("SessionWrapupCard");
-    expect(review).toContain('session.status === "completed"');
-    expect(review).toContain("signedIn && session.status");
+    expect(review).toContain('windowState.state === "open"');
+    expect(review).toContain('signedIn ? (');
+    expect(review).toContain('<SessionWrapupCard sessionId={sessionId} status="completed" />');
     expect(wrap).toContain("getMvpVoteState");
     expect(wrap).toContain("castMvpVote");
     expect(backend).toContain('from("session_mvp_awards")');

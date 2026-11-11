@@ -58,9 +58,12 @@ describe("Spec036 A76-A81 owner annotations — review route and clarity", () =>
     expect(form).not.toContain('aria-pressed={lit}');
   });
 
-  it("has no bypass of auth, attendance or guest review safeguards", () => {
-    expect(reviewRoute).toContain("sign in with your ILWIR account");
-    expect(reviewRoute).toContain("Guests cannot submit a review or receive XP.");
+  it("retains auth, CAPTCHA-protected guest moderation and attendance safeguards", () => {
+    expect(reviewRoute).toContain('reviewerKind="guest"');
+    expect(reviewRoute).toContain("Guests can send a moderated review");
+    expect(reviewRoute).toContain("An email address");
+    expect(reviewRoute).toContain("submitGuestSessionReview");
+    expect(reviewRoute).toContain("turnstile_token");
     expect(reviewRoute).toContain("getSessionReviewState");
     expect(legacy).not.toContain("supabaseAdmin");
   });

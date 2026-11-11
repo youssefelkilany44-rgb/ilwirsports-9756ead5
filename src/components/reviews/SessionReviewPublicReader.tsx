@@ -12,6 +12,7 @@ import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
 import { ReviewStoreSpotlight } from "@/components/reviews/ReviewStoreSpotlight";
 import type { ReviewStoreHighlight } from "@/lib/review-store-products";
 import type { PublicMatchdayFacts } from "@/lib/session-review/public-matchday-facts";
+import { presentEndedSessionTemplate } from "@/lib/session-review/historical-article";
 
 export type PublicReviewReadingData = {
   session: {
@@ -147,6 +148,31 @@ export function SessionReviewPublicReader({
                 </div>
               ))}
             </div>
+            {recap.publicFacts.public_reviewers?.length > 0 && (
+              <div data-testid="consented-verified-reviewer-photos"
+                className="rounded-xl border border-white/10 bg-black/30 p-3">
+                <h4 className="text-xs font-bold text-pearl">Verified players who shared a public review</h4>
+                <p className="mt-1 text-[11px] leading-5 text-mist">
+                  Only players who agreed to show their review and have public profiles appear here.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {recap.publicFacts.public_reviewers.map((player, index) => (
+                    <div key={index} className="flex max-w-[130px] min-w-0 flex-col items-center gap-1.5 text-center">
+                      {player.avatar_url ? (
+                        <img src={player.avatar_url} alt={"Public profile photo of " + player.name}
+                          width={44} height={44} loading="lazy" decoding="async"
+                          className="h-11 w-11 rounded-full border-2 border-emerald-300/50 object-cover" />
+                      ) : (
+                        <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-full border border-gold/40 bg-gold/15 font-bold text-gold">
+                          {player.name[0] ?? "P"}
+                        </span>
+                      )}
+                      <span className="max-w-full truncate text-[11px] font-medium text-pearl">{player.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {recap.publicFacts.host ? (
               <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
                 {recap.publicFacts.host.avatar_url ? (
@@ -217,7 +243,7 @@ export function SessionReviewPublicReader({
             <div
               className="ilwir-reading-content max-w-none text-sm sm:text-base"
               // renderMd escapes markup and strips internal session-facts markers.
-              dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(publicArticle.body_md, publicArticle.title)) }}
+              dangerouslySetInnerHTML={{ __html: renderMd(presentEndedSessionTemplate(withoutRepeatedArticleTitle(publicArticle.body_md, publicArticle.title), recap?.publicFacts)) }}
             />
           </section>
         )}

@@ -1,5 +1,5 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -15,6 +15,11 @@ import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
+// A genuinely offline Arena keeps the full local timer, players, scores and
+// history even when the root data loader cannot reach the server.
+const OfflineStandaloneArena = lazy(() =>
+  import("@/components/arena/StandaloneArenaPage").then((m) => ({ default: m.StandaloneArenaPage })),
+);
 import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
 import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
@@ -283,15 +288,28 @@ function extractErrorDetails(error: unknown): { headline: string; detail: string
 
 function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
   const error = rawError instanceof Error ? rawError : new Error(String(rawError));
-  console.error(error);
-  if (typeof window !== "undefined") {
-    void reportClientError({
-      source: "root-error-boundary",
-      message: error?.message ?? String(error),
-      stack: error?.stack ?? null,
-    });
+  // Offline /arena is a self-contained public scoreboard, not a server error.
+  // This fallback runs when TanStack's root loader fails during a disconnected
+  // reload; it must not report an expected offline fetch as a backend incident.
+  const offlineArena = typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/$/, "") === "/arena" &&
+    typeof navigator !== "undefined" && navigator.onLine === false;
+  if (!offlineArena) {
+    console.error(error);
+    if (typeof window !== "undefined") {
+      void reportClientError({
+        source: "root-error-boundary",
+        message: error?.message ?? String(error),
+        stack: error?.stack ?? null,
+      });
+    }
   }
   const router = useRouter();
+  if (offlineArena) {
+    return <Suspense fallback={<div role="status" className="min-h-screen bg-background p-6 text-pearl">Opening your offline Arena…</div>}>
+      <OfflineStandaloneArena />
+    </Suspense>;
+  }
   const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
   const { headline, detail } = isOffline
     ? {
@@ -333,10 +351,19 @@ function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: async () => ({
-    ...getRequestLocale(),
-    branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
-  }),
+  loader: async () => {
+    const locale = getRequestLocale();
+    // The standalone Arena must never depend on a server round-trip during
+    // offline reload. Its game, voice and goals use local persisted state.
+    if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/arena" &&
+      navigator.onLine === false) {
+      return { ...locale, branding: FALLBACK_PUBLIC_BRANDING };
+    }
+    return {
+      ...locale,
+      branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
+    };
+  },
   head: ({ matches, loaderData }) => {
     // Locale pairing for every route the app renders. Without hreflang,
     // Google saw the ~27 /en-my and /ms-my variants as duplicate content

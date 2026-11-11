@@ -11,6 +11,18 @@ export async function warmPublicArenaOffline(): Promise<"ready" | "unsupported" 
   }
 
   try {
+    // When the network is gone, don't re-register (which would request the
+    // worker script). Verify the already-controlled offline shell and cached
+    // assets locally; the game remains functional regardless of this badge.
+    if (navigator.onLine === false) {
+      const controller = navigator.serviceWorker.controller;
+      if (!controller || !controller.scriptURL.endsWith("/arena-sw.js")) return "failed";
+      const cache = await caches.open("ilwir-arena-public-v2");
+      const keys = (await cache.keys()).map((key) => new URL(key.url).pathname);
+      return (await cache.match("/arena")) &&
+        keys.some((name) => /\.js$/.test(name)) &&
+        keys.some((name) => /\.css$/.test(name)) ? "ready" : "failed";
+    }
     const registration = await navigator.serviceWorker.register("/arena-sw.js", { scope: "/arena" });
     if (!registration.active) await navigator.serviceWorker.ready;
     const worker = registration.active;
