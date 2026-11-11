@@ -200,11 +200,14 @@ const PRESETS = [
 
 /* ─────────────────────────────── component ─────────────────────────────── */
 export function StandaloneArenaPage() {
-  const [s, setS] = useState<StaffArenaState>(() => loadState());
+  // Match SSR and first client render. Restoring localStorage during the first
+  // client render changes the scoreboard markup and causes React #418.
+  const [s, setS] = useState<StaffArenaState>(DEFAULT_STATE);
+  const [restored, setRestored] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [qrData, setQrData] = useState<string | null>(null);
-  const [archives, setArchives] = useState<ArenaArchive[]>(loadArchive);
+  const [archives, setArchives] = useState<ArenaArchive[]>([]);
   const [showArchives, setShowArchives] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [lastDeletionNotice, setLastDeletionNotice] = useState("");
@@ -221,8 +224,9 @@ export function StandaloneArenaPage() {
     void warmPublicArenaOffline().then(setOfflineStatus);
   }, []);
   useEffect(() => {
-    saveState(s);
-  }, [s]);
+    // Never overwrite the existing offline score before rehydration finishes.
+    if (restored) saveState(s);
+  }, [s, restored]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
   const savedGames = useMemo(() => visibleArenaGames(s.gameRecords, s, s.hideEmptyCurrentRecord), [s]);
@@ -233,6 +237,15 @@ export function StandaloneArenaPage() {
   const [running, setRunning] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [remaining, setRemaining] = useState(s.duration);
+  useEffect(() => {
+    // All browser-only storage reads occur after hydration. The same source
+    // serves anonymous SSR and returning offline users without a markup race.
+    const snapshot = loadState();
+    setS(snapshot);
+    setArchives(loadArchive());
+    setRemaining(snapshot.duration);
+    setRestored(true);
+  }, []);
   const [finalResult, setFinalResult] = useState<string | null>(null);
   const [milestoneCaption, setMilestoneCaption] = useState<string | null>(null);
   // Each stored game has its own clock duration; switching resets only that game clock.
