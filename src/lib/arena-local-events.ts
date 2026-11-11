@@ -48,6 +48,11 @@ export function undoLastArenaEvent<T extends Counters>(state: T): T {
     : penaltyKey(event.side, event.kind);
   return { ...state, [key]: event.before, history: state.history.slice(0, -1) };
 }
+/** The 10-second stepper stays useful below 30s without allowing zero-length games. */
+export function boundedArenaDuration(seconds: number): number {
+  return Number.isFinite(seconds) ? Math.max(10, Math.min(3600, Math.round(seconds))) : 30;
+}
+
 /** Wall-clock deadline, not a decrement-per-tick counter (survives throttling). */
 export function arenaDeadline(nowMs: number, secondsRemaining: number, selectedSeconds: number): number {
   const usable = Number.isFinite(secondsRemaining) && secondsRemaining > 0 ? secondsRemaining : selectedSeconds;
