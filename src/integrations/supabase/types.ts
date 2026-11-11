@@ -469,6 +469,146 @@ export type Database = {
         }
         Relationships: []
       }
+      article_agent_memory: {
+        Row: {
+          canonical_url: string | null
+          checked_at: string
+          keywords: Json
+          kind: string
+          last_action: string
+          last_reason: string | null
+          next_review_at: string | null
+          source_ids: Json
+          state: string
+          topic_key: string
+        }
+        Insert: {
+          canonical_url?: string | null
+          checked_at?: string
+          keywords?: Json
+          kind: string
+          last_action: string
+          last_reason?: string | null
+          next_review_at?: string | null
+          source_ids?: Json
+          state: string
+          topic_key: string
+        }
+        Update: {
+          canonical_url?: string | null
+          checked_at?: string
+          keywords?: Json
+          kind?: string
+          last_action?: string
+          last_reason?: string | null
+          next_review_at?: string | null
+          source_ids?: Json
+          state?: string
+          topic_key?: string
+        }
+        Relationships: []
+      }
+      article_agent_revisions: {
+        Row: {
+          article_id: string
+          created_at: string
+          id: string
+          previous_content: Json
+          revision_reason: string
+          source_updated_at: string
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          id?: string
+          previous_content: Json
+          revision_reason: string
+          source_updated_at: string
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          id?: string
+          previous_content?: Json
+          revision_reason?: string
+          source_updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_agent_revisions_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_agent_runs: {
+        Row: {
+          claimed_at: string
+          detail: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          run_day: string
+          slot: number
+          status: string
+        }
+        Insert: {
+          claimed_at?: string
+          detail?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: string
+          run_day: string
+          slot?: number
+          status?: string
+        }
+        Update: {
+          claimed_at?: string
+          detail?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          run_day?: string
+          slot?: number
+          status?: string
+        }
+        Relationships: []
+      }
+      article_agent_weekly_reports: {
+        Row: {
+          attempts: number
+          claimed_at: string
+          detail: string | null
+          id: string
+          recipient_hash: string
+          sent_at: string | null
+          status: string
+          week_start: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string
+          detail?: string | null
+          id?: string
+          recipient_hash: string
+          sent_at?: string | null
+          status?: string
+          week_start: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string
+          detail?: string | null
+          id?: string
+          recipient_hash?: string
+          sent_at?: string | null
+          status?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       article_comment_rate_limits: {
         Row: {
           comment_count: number
@@ -9001,6 +9141,42 @@ export type Database = {
           finding_id?: string
           id?: string
           notes?: string | null
+        }
+        Relationships: []
+      }
+      seo_index_inspections: {
+        Row: {
+          coverage_state: string | null
+          google_canonical: string | null
+          inspected_at: string
+          last_crawl_time: string | null
+          robots_txt_state: string | null
+          source: string
+          url: string
+          user_canonical: string | null
+          verdict: string
+        }
+        Insert: {
+          coverage_state?: string | null
+          google_canonical?: string | null
+          inspected_at?: string
+          last_crawl_time?: string | null
+          robots_txt_state?: string | null
+          source?: string
+          url: string
+          user_canonical?: string | null
+          verdict: string
+        }
+        Update: {
+          coverage_state?: string | null
+          google_canonical?: string | null
+          inspected_at?: string
+          last_crawl_time?: string | null
+          robots_txt_state?: string | null
+          source?: string
+          url?: string
+          user_canonical?: string | null
+          verdict?: string
         }
         Relationships: []
       }
