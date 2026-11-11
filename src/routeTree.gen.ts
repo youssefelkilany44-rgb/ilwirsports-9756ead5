@@ -334,6 +334,7 @@ import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.m
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
+import { Route as JoinSlugReviewRouteImport } from './routes/join_.$slug.review'
 import { Route as LeaguesLeagueIdAdminRouteImport } from './routes/leagues.$leagueId.admin'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as LeaguesLeagueIdLeadersRouteImport } from './routes/leagues.$leagueId.leaders'
@@ -2099,6 +2100,11 @@ const FlexmatchLeagueIdMatchIdRoute =
     path: '/flexmatch/$leagueId/$matchId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const JoinSlugReviewRoute = JoinSlugReviewRouteImport.update({
+  id: '/join_/$slug/review',
+  path: '/join/$slug/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeaguesLeagueIdAdminRoute = LeaguesLeagueIdAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -2976,6 +2982,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/join/$slug/review': typeof JoinSlugReviewRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
@@ -3396,6 +3403,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/join/$slug/review': typeof JoinSlugReviewRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
@@ -3823,6 +3831,7 @@ export interface FileRoutesById {
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/join_/$slug/review': typeof JoinSlugReviewRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
@@ -4249,6 +4258,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/join/$slug/review'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
@@ -4669,6 +4679,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/join/$slug/review'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
@@ -5095,6 +5106,7 @@ export interface FileRouteTypes {
     | '/clubs_/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/join_/$slug/review'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
@@ -5358,6 +5370,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   DeepWalkthroughIdRoute: typeof DeepWalkthroughIdRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
+  JoinSlugReviewRoute: typeof JoinSlugReviewRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
@@ -7703,6 +7716,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join_/$slug/review': {
+      id: '/join_/$slug/review'
+      path: '/join/$slug/review'
+      fullPath: '/join/$slug/review'
+      preLoaderRoute: typeof JoinSlugReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/leagues/$leagueId/admin': {
       id: '/leagues/$leagueId/admin'
       path: '/admin'
@@ -9251,6 +9271,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   DeepWalkthroughIdRoute: DeepWalkthroughIdRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
+  JoinSlugReviewRoute: JoinSlugReviewRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
@@ -9329,13 +9350,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

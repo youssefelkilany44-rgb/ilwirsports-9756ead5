@@ -348,11 +348,12 @@ export function SessionReviewForm({
             {Array.from({ length: 5 }, (_, index) => {
               const value = index + 1;
               const selected = value === stars;
+              const lit = value <= stars;
               return (
                 <motion.button
                   key={value}
                   type="button"
-                  whileHover={reduceMotion ? undefined : { scale: 1.05 }}
+                  whileHover={reduceMotion ? undefined : { scale: 1.09, rotateX: -7 }}
                   whileTap={reduceMotion ? undefined : { scale: 0.94 }}
                   transition={{ duration: 0.14 }}
                   aria-label={`Rate ${value} star${value === 1 ? "" : "s"}`}
@@ -360,14 +361,14 @@ export function SessionReviewForm({
                   onClick={() => selectStars(value)}
                   disabled={disabled || busy || submitted}
                   className={`grid min-h-11 min-w-11 place-items-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60 ${
-                    selected
-                      ? "border-gold bg-gold/20 text-gold"
+                    lit
+                      ? "border-gold/80 bg-gold/20 text-gold shadow-[0_0_18px_-4px_rgba(245,180,60,0.55),inset_0_1px_0_rgba(255,230,160,0.3)] motion-safe:[transform:perspective(400px)_rotateX(-3deg)]"
                       : "border-border/60 text-mist hover:border-gold/50 hover:text-gold"
                   }`}
                 >
                   <Star
                     aria-hidden="true"
-                    className={`h-5 w-5 ${selected ? "fill-current" : ""}`}
+                    className={lit ? "h-5 w-5 fill-current drop-shadow-[0_0_5px_rgba(251,191,36,0.65)]" : "h-5 w-5"}
                   />
                 </motion.button>
               );

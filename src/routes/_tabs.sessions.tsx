@@ -1229,6 +1229,7 @@ function SessionRow({
   // the time-derived bits behind a `mounted` flag so SSR and the initial
   // client render produce identical markup.
   const [mounted, setMounted] = useState(false);
+  const [reviewLinkCopied, setReviewLinkCopied] = useState(false);
   useEffect(() => setMounted(true), []);
   const startMs = s?.start_at ? new Date(s.start_at).getTime() : 0;
   const endMs = s?.end_at ? new Date(s.end_at).getTime() : startMs + 3 * 60 * 60 * 1000;
@@ -1254,6 +1255,32 @@ function SessionRow({
       aria-label={isPast ? t("sessions.status.pastSession") : undefined}
     >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
+      {isPast && !isCancelled && s?.id && (
+        <div data-testid="history-session-review-actions" className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-core/25 bg-onyx/70 p-2">
+          {s.is_host ? (
+            <button type="button" aria-label={`Copy the review link for ${s.title || "this session"}`}
+              onClick={async () => {
+                try {
+                  const link = `https://ilwirsports.app/sessions/${encodeURIComponent(s.id)}/review`;
+                  await navigator.clipboard.writeText(link);
+                  setReviewLinkCopied(true);
+                } catch { setReviewLinkCopied(false); }
+              }}
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-bold text-gold focus-visible:ring-2 focus-visible:ring-gold">
+              {reviewLinkCopied ? "Review link copied" : "Copy review link for players"}
+            </button>
+          ) : (
+            <a href={`/sessions/${encodeURIComponent(s.id)}/review#leave-review`}
+              aria-label={`Review ${s.title || "this session"} and see your XP eligibility`}
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-glow px-3 text-xs font-bold text-onyx focus-visible:ring-2 focus-visible:ring-gold">
+              Review session · Check XP
+            </a>
+          )}
+          <span className="max-w-32 text-[10px] leading-4 text-mist">
+            {s.is_host ? "Each match has its own link." : "Review +10 XP. Attendance is verified separately."}
+          </span>
+        </div>
+      )}
       {isPast && s?.is_host && (
         <a
           href={`/sessions/new?reuse=${encodeURIComponent(s.id)}`}

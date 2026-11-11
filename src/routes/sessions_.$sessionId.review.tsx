@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BackButton } from "@/components/navigation/BackButton";
-import { SessionReviewPublicReader, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
+import { SessionReviewPublicReader, SessionReviewReadingLinks, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
 import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
 import { getReviewStoreHighlights } from "@/lib/review-store-products.functions";
@@ -471,28 +471,6 @@ export function SessionReviewRouteComponent({
         adSlotId={initialAdSlotId}
         loading={detailQ.isPending || (Boolean(session && session.visibility === "public") && recapQ.isPending) || Boolean(storySlug && articleQ.isPending)}
       />
-      {recapQ.data ? (
-        <nav
-          aria-label="Session stories"
-          className="mb-4 flex flex-wrap gap-4 border-b border-border pb-4"
-        >
-          {recapQ.data.story.article_url ? (
-            <a
-              className="inline-flex min-h-11 items-center text-sm text-primary underline"
-              href={recapQ.data.story.article_url}
-            >
-              Read session story
-            </a>
-          ) : null}
-          <Link
-            className="inline-flex min-h-11 items-center text-sm text-primary underline"
-            to="/sessions/$sessionId/recap"
-            params={{ sessionId }}
-          >
-            View recap
-          </Link>
-        </nav>
-      ) : null}
       {claimResult !== "idle" ? (
         <p
           data-testid="guest-review-claim-result"
@@ -582,6 +560,8 @@ export function SessionReviewRouteComponent({
           }
         />
       )}
+      <SessionReviewReadingLinks sessionId={sessionId}
+        recap={recapQ.data as PublicReviewReadingData | null | undefined} />
     </ReviewRouteFrame>
   );
 }

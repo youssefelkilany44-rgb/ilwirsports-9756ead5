@@ -3,7 +3,7 @@
  * Draws ONLY on getRecapPublicData, which already enforces public visibility
  * and consent/QR checks. Never derives a public story from private roster data.
  */
-import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, MapPin, ShieldCheck, Star } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarDays, MapPin, ShieldCheck, Star } from "lucide-react";
 import { formatMytLabel } from "@/lib/session-review/window";
 import { recapStoryView, type RecapStorySummary } from "@/lib/recap-story";
 import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
@@ -176,34 +176,32 @@ export function SessionReviewPublicReader({
 
         <ReviewStoreSpotlight products={storeProducts} />
 
-        <nav aria-label="Session reading links" className="flex flex-wrap gap-3 border-t border-white/10 pt-5">
-          {recap && (
-            <a
-              href={`/sessions/${encodeURIComponent(sessionId)}/recap`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3 text-xs font-bold uppercase tracking-wider text-gold transition-colors hover:bg-gold/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              View the session recap <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </a>
-          )}
-          {story?.kind === "public" && (
-            <a
-              href={story.url}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-3 text-xs font-bold uppercase tracking-wider text-emerald-glow transition-colors hover:bg-emerald-glow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-            >
-              Read the full article <BookOpen className="h-4 w-4" aria-hidden />
-            </a>
-          )}
-          <a
-            href="#leave-review"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-glow px-4 py-3 text-xs font-bold uppercase tracking-wider text-onyx transition-transform motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            Share your review <ArrowDown className="h-4 w-4" aria-hidden />
-          </a>
-        </nav>
-        {story?.kind === "public" && story.noindex && (
-          <p className="text-xs leading-5 text-mist">The full article is available to read but has not met the public search-indexing gate.</p>
-        )}
       </div>
     </article>
+  );
+}
+
+
+/** A76 — one set of story links, placed after the review action in the route. */
+export function SessionReviewReadingLinks({
+  sessionId,
+  recap,
+}: {
+  sessionId: string;
+  recap?: PublicReviewReadingData | null;
+}) {
+  const story = recap ? recapStoryView(recap.story) : null;
+  if (!recap && story?.kind !== "public") return null;
+  return (
+    <nav aria-label="Session reading links" className="mt-8 flex flex-wrap gap-3 border-t border-white/15 pt-5">
+      {recap && <a href={`/sessions/${encodeURIComponent(sessionId)}/recap`}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3 text-xs font-bold uppercase tracking-wider text-gold hover:bg-gold/20 focus-visible:ring-2 focus-visible:ring-gold">
+        View the session recap <ArrowUpRight className="h-4 w-4" aria-hidden />
+      </a>}
+      {story?.kind === "public" && <a href={story.url}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-3 text-xs font-bold uppercase tracking-wider text-emerald-glow hover:bg-emerald-glow/20 focus-visible:ring-2 focus-visible:ring-emerald-glow">
+        Read the full article <BookOpen className="h-4 w-4" aria-hidden />
+      </a>}
+    </nav>
   );
 }
