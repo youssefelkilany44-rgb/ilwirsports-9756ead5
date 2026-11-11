@@ -654,7 +654,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
 
     const { data: session, error: sessionError } = await db
       .from("sessions")
-      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug")
+      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug, host_id, venue_id, capacity, fee_cents, currency, description")
       .eq("id", data.session_id)
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
@@ -725,7 +725,19 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         ? { lookup: "found" as const, ...summarizeSessionArticleRow(storyLookup.row) }
         : { lookup: storyLookup.state, ...summarizeSessionArticleRow(null) };
 
+    // Optional public aggregate. Never a reason to fail the main review
+    // journal; preserve the authored article and filter all private profiles.
+    const { getPublicMatchdayFacts } = await import("@/lib/session-review/public-matchday-facts.server");
+    const { withDeadline } = await import("@/lib/ssr-deadline");
+    const publicFacts = await withDeadline(
+      getPublicMatchdayFacts(db, session as any, hasServiceKey).catch(() => null),
+      1_200,
+      null,
+      "optional public matchday facts",
+    );
+
     return {
+      publicFacts,
       session: {
         id: (session as any).id,
         title: (session as any).title ?? "Session",

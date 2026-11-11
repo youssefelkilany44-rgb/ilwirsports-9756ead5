@@ -11,6 +11,7 @@ import { AdSlot } from "@/components/ads/AdSlot";
 import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
 import { ReviewStoreSpotlight } from "@/components/reviews/ReviewStoreSpotlight";
 import type { ReviewStoreHighlight } from "@/lib/review-store-products";
+import type { PublicMatchdayFacts } from "@/lib/session-review/public-matchday-facts";
 
 export type PublicReviewReadingData = {
   session: {
@@ -23,6 +24,7 @@ export type PublicReviewReadingData = {
   writeUp?: string | null;
   photoCount?: number | null;
   reviews?: Array<{ id: string; review_text: string; stars: number }>;
+  publicFacts?: PublicMatchdayFacts | null;
   story?: RecapStorySummary | null;
 };
 
@@ -115,6 +117,77 @@ export function SessionReviewPublicReader({
             {loading
               ? "Loading the public matchday report…"
               : "A public matchday report is not available for this session. The review form below remains separate; private session details are not published here."}
+          </section>
+        )}
+
+        {recap?.publicFacts && (
+          <section data-testid="public-session-facts" aria-labelledby="public-session-facts-heading"
+            className="space-y-4 rounded-2xl border border-gold/25 bg-gradient-to-br from-black/45 to-emerald-950/25 p-4 sm:p-6">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-gold">Matchday in numbers</p>
+              <h3 id="public-session-facts-heading" className="mt-1 font-display text-xl font-bold text-pearl">
+                Who joined and who checked in
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-mist">
+                Joined places are registrations, not proof of attendance. Verified check-ins are recorded separately.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {[
+                { label: "Players joined", value: recap.publicFacts.joined_count },
+                { label: "Verified check-ins", value: recap.publicFacts.verified_count },
+                { label: "Host's completed sessions", value: recap.publicFacts.hosted_completed },
+                { label: "Earlier games at venue", value: recap.publicFacts.venue_prior_completed },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-xl border border-gold/20 bg-black/35 px-3 py-4 text-center shadow-[inset_0_1px_0_rgba(253,230,138,0.09)]">
+                  <strong className="block font-display text-2xl font-black tabular-nums text-amber-300 sm:text-3xl">
+                    {stat.value === null ? "—" : stat.value}
+                  </strong>
+                  <span className="mt-1 block text-[10px] font-semibold leading-4 text-mist">{stat.label}</span>
+                </div>
+              ))}
+            </div>
+            {recap.publicFacts.host ? (
+              <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                {recap.publicFacts.host.avatar_url ? (
+                  <img src={recap.publicFacts.host.avatar_url}
+                    alt={`Public profile photo for ${recap.publicFacts.host.name}`}
+                    width={44} height={44} loading="lazy" decoding="async"
+                    className="h-11 w-11 shrink-0 rounded-full border border-gold/40 object-cover" />
+                ) : <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 font-bold text-gold">
+                  {recap.publicFacts.host.name[0] ?? "H"}
+                </span>}
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.15em] text-mist">Hosted by</span>
+                  <strong className="block truncate text-sm text-pearl">{recap.publicFacts.host.name}</strong>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs leading-relaxed text-mist">The host's public profile isn't available for this recap.</p>
+            )}
+            <div className="space-y-2 border-t border-gold/15 pt-4">
+              <h4 className="text-sm font-bold text-pearl">What players needed to bring and how they joined</h4>
+              {recap.publicFacts.host_instructions && (
+                <p className="whitespace-pre-line break-words text-xs leading-6 text-pearl/80">
+                  {recap.publicFacts.host_instructions}
+                </p>
+              )}
+              <p className="text-xs leading-6 text-mist">
+                {recap.publicFacts.fee_cents === 0
+                  ? "This was a free session."
+                  : recap.publicFacts.fee_cents !== null && recap.publicFacts.currency
+                    ? `The host listed a fee of ${recap.publicFacts.currency} ${(recap.publicFacts.fee_cents / 100).toFixed(2)}. Follow the original session's approved payment instructions.`
+                    : "Confirm the original session's host instructions for payment and equipment."}
+              </p>
+              <p className="text-xs leading-6 text-mist">
+                On ILWIR SPORTS, the check-in QR window ran from 30 minutes before kickoff until session end.
+                Reviews afterward earn their own XP; verified attendance requires accepted proof.
+              </p>
+              <a href={`/sessions/${encodeURIComponent(sessionId)}`}
+                className="inline-flex min-h-11 items-center rounded-xl border border-gold/40 px-4 text-xs font-bold text-gold hover:bg-gold/10">
+                See the original session details <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden />
+              </a>
+            </div>
           </section>
         )}
 
