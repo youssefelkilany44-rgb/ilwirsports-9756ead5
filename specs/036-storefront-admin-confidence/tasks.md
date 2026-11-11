@@ -698,3 +698,11 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [ ] Full typecheck, release review, main merge and exact Lovable deployed build; live 375/1280px hydration negative regression and authenticated join E2E.
 - [x] Repeated Arena 375px real Chrome offline reload after SW cache warm: HTTP200, cached anonymous HTML + 23 assets, game history visible; immediate pre-cache offline reload correctly remains unsupported.
 Evidence: `r45-guest-invite-timezone-hydration-20261111.md`.
+## Spec036 A83 MVP review + Arena sound hardening — 12 Nov 2026
+- Reconciled all A70–A82 annotations; **only A83 is new** for MVP on the dedicated review page. A79/75 XP messaging and A82 audio are amendments, not duplicate IDs.
+- Source: reuses existing MVP vote card on the dedicated post-session review before the review form; guest has no nominee roster. Existing MVP window 48h, vote XP5, winner XP25; do not silently change to requested XP100 without verified data-policy approval.
+- Source: server rejects pre-open MVP voting, unverified voter/nominee, unrelated open requests, authenticated cron impersonation, nonhost resolution and ineligible chosen winner. Roster/tally/profile IDs redacted to unrelated signed-in viewers. Keep cron-only resolver path.
+- Source: member review UX explains +10 review versus +40 accepted-attendance proof and host scanning the player's QR from 30 minutes before kickoff until session end. Dedicated review form omits duplicate prompt only when embedded.
+- Source: reusable offline WebAudio presence EQ + compressor for synthesized buzzer/final-ten-second beep, best-effort locally installed masculine named voice, volume capped at 1. No OS speaker override or guaranteed gender; no remote TTS calls.
+- Verification before release: 43/43 focused tests across six suites passed; diff review 0 findings. Full TypeScript/guard, release build, GitHub push, Lovable sync and mobile/offline acceptance still pending at this checkpoint.
+- Acceptance ledger: specs/036-storefront-admin-confidence/owner-83-mvp-review-20261112.md. Open carryovers: winner public article/private identity consent, actual FCM/email notification transport, MVP XP100 policy, cron closure reliability, A69 offline browser and P0 preview-auth regeneration.

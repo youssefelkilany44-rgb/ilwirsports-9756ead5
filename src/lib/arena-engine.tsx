@@ -36,6 +36,31 @@ export function ensureAC(): AudioContext | null {
   return _ac;
 }
 
+/**
+ * Local speaker intelligibility output: moderate midrange presence and
+ * dynamic compression to reduce clipping from layered synthesized signals.
+ * No fetching, paid codec or OS-volume bypass is required or possible.
+ */
+const arenaOutputs = new WeakMap<AudioContext, AudioNode>();
+export function arenaSoundOutput(ac: AudioContext): AudioNode {
+  const existing = arenaOutputs.get(ac);
+  if (existing) return existing;
+  const presence = ac.createBiquadFilter();
+  presence.type = "peaking";
+  presence.frequency.value = 1800;
+  presence.Q.value = 0.85;
+  presence.gain.value = 2.5;
+  const compressor = ac.createDynamicsCompressor();
+  compressor.threshold.value = -20;
+  compressor.knee.value = 8;
+  compressor.ratio.value = 5;
+  compressor.attack.value = 0.004;
+  compressor.release.value = 0.18;
+  presence.connect(compressor).connect(ac.destination);
+  arenaOutputs.set(ac, presence);
+  return presence;
+}
+
 export type BuzzerKind = "horn" | "whistle" | "chime" | "siren" | "stadium";
 
 export function fireBuzzer(kind: BuzzerKind, volume = 0.6): void {
@@ -44,7 +69,7 @@ export function fireBuzzer(kind: BuzzerKind, volume = 0.6): void {
   const now = ac.currentTime;
   const master = ac.createGain();
   master.gain.value = Math.max(0, Math.min(1, volume));
-  master.connect(ac.destination);
+  master.connect(arenaSoundOutput(ac));
   if (kind === "stadium") {
     // Original synthesized three-hit arena signal, always available offline.
     [440, 550, 660].forEach((frequency, index) => {
@@ -145,7 +170,7 @@ export function fireCountdownBeep(secondsLeft: number, volume = 0.6): void {
   g.gain.linearRampToValueAtTime(peak, now + 0.008);
   g.gain.setValueAtTime(peak, now + 0.09);
   g.gain.linearRampToValueAtTime(0, now + 0.12);
-  o.connect(g).connect(ac.destination);
+  o.connect(g).connect(arenaSoundOutput(ac));
   o.start(now);
   o.stop(now + 0.13);
 }

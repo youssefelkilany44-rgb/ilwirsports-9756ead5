@@ -49,6 +49,8 @@ export type SessionReviewSectionProps = {
   onSignInClick?: () => void;
   photoFiles?: File[];
   onPhotosChange?: (files: File[]) => void;
+  /** Avoid duplicate headings when embedded in the dedicated review page. */
+  hidePrompt?: boolean;
 };
 
 export function SessionReviewSection({
@@ -64,6 +66,7 @@ export function SessionReviewSection({
   onSignInClick,
   photoFiles,
   onPhotosChange,
+  hidePrompt = false,
 }: SessionReviewSectionProps) {
   if (isHost) {
     return (
@@ -91,7 +94,7 @@ export function SessionReviewSection({
 
   return (
     <section id="leave-review" className="mt-6 space-y-4 px-5 scroll-mt-24" aria-label="Reviews">
-      <SessionReviewPrompt sessionId={sessionId} />
+      {!hidePrompt && <SessionReviewPrompt sessionId={sessionId} />}
       <SessionReviewForm
         sessionId={sessionId}
         onSubmit={onSubmit}

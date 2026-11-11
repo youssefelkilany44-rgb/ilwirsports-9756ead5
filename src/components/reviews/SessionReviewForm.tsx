@@ -504,7 +504,9 @@ export function SessionReviewForm({
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs leading-relaxed text-mist">
-            Your rating stays tied to this attended session.
+            {reviewerKind === "member"
+              ? "Your review is linked to this session. Attendance is verified separately."
+              : "Your rating stays tied to this attended session."}
           </p>
           <button
             type="submit"

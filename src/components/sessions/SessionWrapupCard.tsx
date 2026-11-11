@@ -136,7 +136,13 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
 
   const openMut = useMutation({
     mutationFn: () => open({ data: { session_id: sessionId } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
+    onSuccess: (result) => {
+      if (result && "ok" in result && result.ok) {
+        void qc.invalidateQueries({ queryKey: qKey });
+      } else {
+        toast.error("Only the host or a confirmed attendee can open MVP voting after the session.");
+      }
+    },
   });
 
   const resolveMut = useMutation({
@@ -226,7 +232,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
         <p className="mt-1 text-sm text-mist">
           Open MVP voting so attended players can honour tonight's MVP. (48h)
         </p>
-        <button
+        {(data.is_host || data.i_am_attended) ? <button
           type="button"
           onClick={() => openMut.mutate()}
           disabled={openMut.isPending}
@@ -238,7 +244,9 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             <Vote className="h-4 w-4" />
           )}
           Open MVP voting
-        </button>
+        </button> : <p className="mt-3 text-xs leading-6 text-amber-100">
+          Only the host or a confirmed attendee can open voting. Join a session and complete an attendance check-in next time.
+        </p>}
       </div>
     );
   }

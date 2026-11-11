@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 import { SessionReviewPublicReader, SessionReviewReadingLinks, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
 import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
@@ -291,6 +292,7 @@ export function SessionReviewDeepLinkSheet({
           reviewerKind={effectiveKind}
           locale={locale}
           onSignInClick={handleSignIn}
+          hidePrompt={embedded}
           onSubmit={
             onSubmit ??
             (async () => {
@@ -485,6 +487,29 @@ export function SessionReviewRouteComponent({
           )}
         </p>
       ) : null}
+      {session && windowState.state === "open" && (
+        <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
+          className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-300">Matchday recognition</p>
+          <h2 className="mt-1 font-display text-xl font-bold text-pearl">ðŸ† Vote for session MVP</h2>
+          <p className="mt-2 text-sm leading-relaxed text-mist">
+            Honour a player who made the difference. Eligible attended players can vote once.
+            ILWIR SPORTS already uses a 48-hour voting window and its own MVP awards.
+          </p>
+          {signedIn && session.status === "completed" ? (
+            <SessionWrapupCard sessionId={sessionId} status="completed" />
+          ) : signedIn ? (
+            <p className="mt-3 text-xs leading-6 text-amber-100">
+              Voting becomes available after this session is marked completed and the wrap-up opens.
+              Confirmed attendance determines who can vote.
+            </p>
+          ) : (
+            <p className="mt-3 text-xs leading-6 text-amber-100">
+              Sign in to see MVP voting eligibility. Guests cannot vote or view the private player lineup.
+            </p>
+          )}
+        </section>
+      )}
       {detailQ.isPending ? (
         <ReviewRouteSkeleton />
       ) : detailQ.isError ? (

@@ -42,7 +42,7 @@ const XP = REVIEW_XP_AMOUNT;
 export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
   en: {
     verifiedBadge: "Verified attendance",
-    unverifiedTip: `Your review is submitted for review without the blue tick. Next time, scan the host's QR check-in code about 30 minutes before kickoff to earn the verified badge + +${XP} XP and count toward the official rating.`,
+    unverifiedTip: `Review XP and attendance XP are separate. Your review can earn +${XP} XP without the blue tick. To earn 40 attendance XP, join the session and show your player QR to the host for check-in from 30 minutes before kickoff until the session ends. If you played but missed check-in, ask the host to review your attendance evidence. A review alone cannot verify attendance.`,
     signInNudge: `Sign in to earn +${XP} XP and link this review to your profile — your draft stays saved`,
     signInCta: "Sign in & keep draft",
     guestForm: {
@@ -56,9 +56,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Your review is saved, but some photos could not be uploaded. You can add them again later from Profile → Gallery.",
     honestFeedbackPrompt:
       "Tell players what the session was like. Honest feedback earns {xpAmount} XP, whatever your rating.",
-    memberFeedbackPrompt: "Share honest feedback for 10 review XP. This unverified review does not prove attendance.",
+    memberFeedbackPrompt: "Share honest feedback for 10 review XP. Verified attendance (+40 XP) is separate and requires approved proof of playing.",
     reviewSavedWithXp: "Review saved. You earned {xpAmount} XP for honest feedback.",
-    memberReviewSaved: "Review saved for moderation. You earned 10 review XP, not attendance XP.",
+    memberReviewSaved: "Review saved for moderation. You earned 10 review XP. The separate 40 attendance XP needs a verified check-in or approved attendance proof. Next time, join the session and show your player QR to the host between 30 minutes before kickoff and the end. Played but missed the scan? Ask the host to review your attendance evidence.",
   },
   ms: {
     verifiedBadge: "Kehadiran disahkan",

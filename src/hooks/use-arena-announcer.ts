@@ -56,7 +56,12 @@ export function pickLocalArenaVoice(voices: SpeechSynthesisVoice[]): SpeechSynth
   if (!voices.length) return null;
   const locals = voices.filter((v) => v.localService);
   if (!locals.length) return null; // Remote voices cannot make an offline promise.
-  const pool = locals;
+  // Prefer clearly named local masculine voices when installed.
+  // Voice gender is not a standard Web Speech property; this is best effort.
+  const masculine = locals.filter((v) =>
+    /\b(david|daniel|guy|george|mark|alex|fred|aaron|arthur|male)\b/i.test(v.name ?? "")
+  );
+  const pool = masculine.length ? masculine : locals;
   // Preference order: en-GB → en-US → any en → ms-MY → other local; never use remote voices.
   const byLang = (langPrefix: string) =>
     pool.find((v) => v.lang?.toLowerCase().startsWith(langPrefix));
@@ -136,9 +141,9 @@ export function useArenaAnnouncer(opts: UseArenaAnnouncerOptions): ArenaAnnounce
         const u = new SpeechSynthesisUtterance(trimmed);
         u.voice = voice;
         u.lang = voice.lang || "en-US";
-        u.rate = 1.02;
-        u.pitch = 1;
-        u.volume = 0.95;
+        u.rate = 0.94;
+        u.pitch = 0.86;
+        u.volume = 1;
         synth.speak(u);
       } catch {
         /* ignore — announcer must never crash the arena */
