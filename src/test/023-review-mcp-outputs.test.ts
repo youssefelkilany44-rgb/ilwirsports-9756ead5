@@ -122,7 +122,8 @@ describe("get_session_review_link: before, during and after the session", () => 
     expect(out).toMatchObject({ review_status: "open", title: "Saturday Futsal", review_url: reviewUrl });
     expect(out.whatsapp_text).toContain(reviewUrl);
     expect(out.whatsapp_text).toContain("Saturday Futsal");
-    expect(out.whatsapp_text).toMatch(/XP/);
+    expect(out.whatsapp_text).toContain("Thanks for joining");
+    expect(out.whatsapp_text).toMatch(/not proof of attendance/i);
     expect(out.whatsapp_text).not.toMatch(/[\r\n]/);
     expect(out.whatsapp_text).not.toMatch(EMOJI);
     expect(out.whatsapp_url).toBe(`https://wa.me/?text=${encodeURIComponent(out.whatsapp_text)}`);
@@ -187,7 +188,8 @@ describe("host_request_reviews: before, during and after the session", () => {
     });
     const text = result.structuredContent.whatsapp_text as string;
     expect(text).toContain(reviewUrl);
-    expect(text).toMatch(/XP/);
+    expect(text).toContain("Thanks for joining");
+    expect(text).toMatch(/not proof of attendance/i);
     expect(text).not.toMatch(/[\r\n]/);
   });
 

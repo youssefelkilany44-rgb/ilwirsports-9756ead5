@@ -636,3 +636,18 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R37-B [UNIT] 27/27 focused 023-lineup-pitch tests including verified SSR-fallback and negative unknown-loading case; 39/39 disposable session-core SQL assertions; git diff --check clean.
 - [ ] R37-C [RELEASE] 8GB TypeScript, guarded review/push, Lovable exact-source import, build/deploy and served SHA.
 - [ ] R37-D [PHASE D] Fresh signed-out invite at 320/375/768/desktop displays verified initial heading and correct updated data, preserves auth redirect; isolated signup, free/paid join E2E remains unverified. No bookings, attendance or payments altered.
+
+### R38 — 10 November 2026: review feedback vs attendance communication P0 (derived issue, not screenshot #49)
+
+**Production defect reproduced read-only:** host/participant `get_session_review_link` for the ended 8 Nov football session emitted a WhatsApp message claiming reviewing marks a player as played and earns attendance XP. Installed `public.apply_review_attendance(uuid)` still writes review-derived attendance claims and its existing 40 XP path; safe migration `20261109110000_spec036_review_feedback_safety.sql` remains unapplied. Do NOT treat code-copy changes as fixing the live DB.
+- [x] R38-A [SOURCE] Replace misleading review-as-attendance/XP promises across server-generated WhatsApp, MCP host reminder response, in-app/push/email copy, seven review-nudge locales, member-status/legacy labels, and sample email previews. Confirm legitimate reviewed +10 feedback XP is conceptually separate from QR/host attendance XP.
+- [x] R38-B [UNIT] Focused review reminder, i18n, member-card, component and MCP-read contracts passed after updating assertions to positive truth/negative false claims. No actual production review/XP rows written.
+- [ ] R38-C [P0 DB GATE] Independently review installed functions/grants, preserve both submit_review overloads, stage forward-only attendance safety migration including idempotence, host/private/guest/no-show, verify lock safety, then apply with coordinator/owner approval. Do not issue high-risk production DDL automatically.
+- [ ] R38-D [RELEASE] Complete 8GB TS and guarded push after DB review dependency, Lovable sync/deploy, check live MCP WhatsApp copy and seven locales plus actual attendance/XP states.
+- [ ] R38-E [PROVIDER] QA real host reminders and verified/unverified review with isolated test identities, no false attendance XP or duplicate awards; preserve existing 48 screenshot matrix statuses until all gates pass.
+
+### R38 test addendum — isolated source quality evidence
+- [x] R38-T1 [UNIT] 95/95 focused review nudge, authoring copy, member card, i18n and label tests passed; both MCP-related review tests later passed 19/19 after replacing outdated XP promises.
+- [x] R38-T2 [PGLITE] 52/52 disposal-schema tests across review feedback safety, old attendance claims and review XP passed; they deliberately do NOT prove live DB migration is applied.
+- [x] R38-T3 [TYPE] Full 8GB TypeScript --noEmit passed with exit code 0. No new dependency or migration file touched.
+- [ ] R38-T4 [LIVE] Production review message still falsely reports attendance/XP; this branch is staged source only and must not be deployed before the accepted DB migration + live check.

@@ -137,7 +137,7 @@ describe("023 RN-1b · ReviewHeadsUpCard (before the session ends)", () => {
     expect(region.textContent).toContain(
       "Share it in your players' WhatsApp group so they can review.",
     );
-    expect(region.textContent).toMatch(/players earn XP for reviewing/);
+    expect(region.textContent).toContain("Attendance is verified separately.");
   });
 
   it("player variant: two steps, says reviewing earns XP, and never shows the host copy", () => {
@@ -147,7 +147,7 @@ describe("023 RN-1b · ReviewHeadsUpCard (before the session ends)", () => {
     );
     const region = screen.getByRole("region", { name: PLAYER_TITLE });
     expect(within(region).getAllByRole("listitem")).toHaveLength(2);
-    expect(region.textContent).toContain("Reviewing counts you as played and earns XP.");
+    expect(region.textContent).toContain("Reviews do not confirm attendance or attendance XP.");
     expect(region.textContent).not.toContain("WhatsApp");
     expect(region.textContent).not.toContain("review link appears here");
   });
@@ -263,7 +263,7 @@ describe("023 RN-1b · HostReviewShareCard (after the session ends)", () => {
     expect(new URL(link.getAttribute("href") ?? "").searchParams.get("text")).toBe(expected);
     expect(expected).toContain("Futsal Friday");
     expect(expected).toContain(REVIEW_URL);
-    expect(expected).toMatch(/earns XP/);
+    expect(expected).toMatch(/Reviews do not confirm attendance/);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
   });
@@ -400,7 +400,7 @@ describe("023 RN-1b · PlayerReviewCta (after the session ends)", () => {
     expect(screen.getByRole("region", { name: "Played in this session?" })).toBeTruthy();
     const link = screen.getByRole("link", { name: "Review this session" });
     expect(link.getAttribute("href")).toBe("/session/futsal-friday/review");
-    expect(screen.getByText("Reviewing counts you as played and earns XP.")).toBeTruthy();
+    expect(screen.getByText("Reviews do not confirm attendance or attendance XP.")).toBeTruthy();
     expect(screen.getByText(/^Reviews stay open until .*Nov.*11:59\s*PM/)).toBeTruthy();
   });
 
@@ -468,16 +468,16 @@ describe("023 RN-1b · buildReviewShareMessage (pure)", () => {
   it("names the title and the link, and says reviewing counts you as played and earns XP", () => {
     const message = buildReviewShareMessage({ title: "Futsal Friday", url: REVIEW_URL, t: en });
     expect(message).toBe(
-      `Thank you for playing Futsal Friday. Reviewing counts you as played and earns XP: ${REVIEW_URL}`,
+      `Thank you for joining Futsal Friday. Share your honest review: ${REVIEW_URL}. Reviews do not confirm attendance.`,
     );
   });
 
   it("trims the title, and uses the no-title wording when the title is blank", () => {
     expect(
       buildReviewShareMessage({ title: "  Futsal Friday  ", url: REVIEW_URL, t: en }),
-    ).toContain("playing Futsal Friday.");
+    ).toContain("joining Futsal Friday.");
     expect(buildReviewShareMessage({ title: "   ", url: REVIEW_URL, t: en })).toBe(
-      `Thank you for playing. Reviewing counts you as played and earns XP: ${REVIEW_URL}`,
+      `Thank you for joining. Share your honest review: ${REVIEW_URL}. Reviews do not confirm attendance.`,
     );
   });
 
