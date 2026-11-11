@@ -14,8 +14,8 @@
  *  - **"Today" is a Malaysia calendar day.** MYT is UTC+8 with no DST, so the
  *    boundary is a fixed offset, not a rolling 24 hours — otherwise a signup
  *    at 00:30 MYT lands in yesterday's bucket.
- *  - **No contact data.** The error section carries user ids for admin links
- *    and nothing else: no email, no phone, no display name.
+ *  - **No personal identifiers.** The staff-wide error section returns counts
+ *    only. Names, user ids and the incident timeline belong in /admin/errors.
  */
 
 import { createServerFn } from "@tanstack/react-start";
@@ -41,8 +41,7 @@ export type SignupPulse = { today: number; d2: number; d7: number };
 export type ErrorPulse = {
   users2d: number;
   users7d: number;
-  /** Ids only, capped, for admin links. Never a name or contact field. */
-  userIds: string[];
+  /** True if a 5,000-occurrence row cap could undercount users. */
   truncated: boolean;
 };
 export type VisitorPulse = {
@@ -84,6 +83,7 @@ type PulseQuery = {
   select: (columns: string, options?: { count?: "exact"; head?: boolean }) => PulseQuery;
   eq: (column: string, value: string) => PulseQuery;
   gte: (column: string, value: string) => PulseQuery;
+  order: (column: string, options?: { ascending?: boolean }) => PulseQuery;
   limit: (count: number) => PulseQuery;
 } & PromiseLike<QueryResult>;
 
@@ -132,23 +132,23 @@ export const getStaffPulse = createServerFn({ method: "GET" })
 
       section<ErrorPulse>(async () => {
         const { data, error } = await client
-          .from("client_errors")
-          .select("user_id, created_at")
-          .gte("created_at", d7)
+          .from("client_error_occurrences")
+          .select("user_id, occurred_at")
+          .gte("occurred_at", d7)
+          .order("occurred_at", { ascending: false })
           .limit(PULSE_ROW_CAP);
         if (error) throw error;
-        const rows = (data ?? []) as Array<{ user_id: string | null; created_at: string }>;
+        const rows = (data ?? []) as Array<{ user_id: string | null; occurred_at: string }>;
         const inTwo = new Set<string>();
         const inSeven = new Set<string>();
         for (const row of rows) {
           if (!row.user_id) continue;
           inSeven.add(row.user_id);
-          if (row.created_at >= d2) inTwo.add(row.user_id);
+          if (row.occurred_at >= d2) inTwo.add(row.user_id);
         }
         return {
           users2d: inTwo.size,
           users7d: inSeven.size,
-          userIds: Array.from(inSeven).sort().slice(0, 20),
           truncated: rows.length >= PULSE_ROW_CAP,
         };
       }),
