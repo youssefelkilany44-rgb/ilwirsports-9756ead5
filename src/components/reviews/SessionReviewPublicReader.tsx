@@ -9,6 +9,8 @@ import { recapStoryView, type RecapStorySummary } from "@/lib/recap-story";
 import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
+import { ReviewStoreSpotlight } from "@/components/reviews/ReviewStoreSpotlight";
+import type { ReviewStoreHighlight } from "@/lib/review-store-products";
 
 export type PublicReviewReadingData = {
   session: {
@@ -29,6 +31,7 @@ export function SessionReviewPublicReader({
   sessionTitle,
   recap,
   publicArticle,
+  storeProducts = [],
   adSlotId,
   loading = false,
 }: {
@@ -36,6 +39,7 @@ export function SessionReviewPublicReader({
   sessionTitle: string;
   recap?: PublicReviewReadingData | null;
   publicArticle?: { title: string; body_md?: string | null; hero_url?: string | null; author_byline?: string | null } | null;
+  storeProducts?: readonly ReviewStoreHighlight[];
   adSlotId?: string | null;
   loading?: boolean;
 }) {
@@ -169,6 +173,8 @@ export function SessionReviewPublicReader({
             </div>
           </section>
         )}
+
+        <ReviewStoreSpotlight products={storeProducts} />
 
         <nav aria-label="Session reading links" className="flex flex-wrap gap-3 border-t border-white/10 pt-5">
           {recap && (

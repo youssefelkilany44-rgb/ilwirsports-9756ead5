@@ -458,7 +458,11 @@ function readClientIp(): string | undefined {
  * Verifies Turnstile server-side, hashes the guest email with SHA-256 before
  * calling the database RPC, and queues the review as `pending`.
  */
+// Spec 036 owner revision: anonymous visitors can READ the public story,
+// but must establish an authenticated account before they can submit a review.
+// This middleware prevents stale clients from bypassing the signed-in UI gate.
 export const submitGuestSessionReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => guestSubmitInput.parse(d))
   .handler(async ({ data }) => {
     const turnstile = await verifyTurnstile({

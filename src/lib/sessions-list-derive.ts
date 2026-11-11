@@ -156,16 +156,20 @@ export function deriveMineList<T = any>(
   }
 
   if (opts.subTab === "history") {
-    // Cancelled first (the player usually wants to see what did not happen),
-    // then most recently ended first, falling back to start_at.
+    // History is a timeline: newest session date first regardless of status.
+    // Grouping all cancellations ahead of completed games made July appear
+    // before newer October/November games and confused returning players.
     const merged = dedupe("completed", "archived");
+    const sessionTime = (s: any) => {
+      const end = Date.parse(s.end_at ?? "");
+      if (Number.isFinite(end)) return end;
+      const start = Date.parse(s.start_at ?? "");
+      return Number.isFinite(start) ? start : Number.NEGATIVE_INFINITY;
+    };
     return [...merged].sort((a: any, b: any) => {
-      const ca = a.status === "cancelled" ? 0 : 1;
-      const cb = b.status === "cancelled" ? 0 : 1;
-      if (ca !== cb) return ca - cb;
-      const ta = new Date(a.end_at ?? a.start_at).getTime();
-      const tb = new Date(b.end_at ?? b.start_at).getTime();
-      return tb - ta;
+      const byTime = sessionTime(b) - sessionTime(a);
+      // Both invalid dates produce NaN; preserve original relative order.
+      return Number.isNaN(byTime) ? 0 : byTime;
     });
   }
 

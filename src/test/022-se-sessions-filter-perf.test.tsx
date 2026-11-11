@@ -246,16 +246,32 @@ describe("T020 the derivation preserves the /sessions filter semantics", () => {
     expect(out.map((s: any) => s.id)).toEqual(["mid", "top"]);
   });
 
-  it("floats cancelled sessions to the top of History", () => {
+  it("shows History newest-to-oldest across cancelled, completed and archived sessions", () => {
     const grouped = {
       completed: [
-        row({ id: "done", status: "completed", end_at: "2026-09-20T19:00:00.000Z" }),
-        row({ id: "cancelled", status: "cancelled", end_at: "2026-09-01T19:00:00.000Z" }),
+        row({ id: "oct", status: "completed", end_at: "2026-10-20T19:00:00.000Z" }),
+        row({ id: "july-cancelled", status: "cancelled", end_at: "2026-07-08T19:00:00.000Z" }),
+      ],
+      archived: [
+        row({ id: "nov", status: "completed", end_at: "2026-11-10T19:00:00.000Z" }),
+        row({ id: "july-cancelled", status: "cancelled", end_at: "2026-07-08T19:00:00.000Z" }),
+      ],
+    };
+    const out = deriveMineList(grouped, { subTab: "history", now: null });
+    expect(out.map((s: any) => s.id)).toEqual(["nov", "oct", "july-cancelled"]);
+  });
+
+  it("sorts History from start date when end date is invalid and leaves undated rows last", () => {
+    const grouped = {
+      completed: [
+        row({ id: "undated", start_at: null, end_at: null }),
+        row({ id: "fallback", start_at: "2026-11-11T14:00:00Z", end_at: "invalid" }),
+        row({ id: "old", start_at: "2026-09-15T14:00:00Z", end_at: null }),
       ],
       archived: [],
     };
-    const out = deriveMineList(grouped, { subTab: "history", now: null });
-    expect(out.map((s: any) => s.id)).toEqual(["cancelled", "done"]);
+    expect(deriveMineList(grouped, { subTab: "history", now: null }).map((s: any) => s.id))
+      .toEqual(["fallback", "old", "undated"]);
   });
 
   it("dedupes the active sub-tab across active/upcoming/invited", () => {

@@ -1,3 +1,15 @@
+## 2026-11-11 — Spec036 new owner comments A61–A64 (isolated source, awaiting release)
+
+New owner evidence ledger: `specs/036-storefront-admin-confidence/owner-64-acceptance-20261111.md`. Preserve all A01–A60. Safe worktree `D:/app/ilwirsports2/_codex_work/spec036-history-review-products-20261111` and branch `fix/036-history-latest-review-products-20261111` based on main `d627ef53d`. Existing interrupted worktrees untouched.
+- History previously placed cancellations before recent completed sessions. Now newest session end (fallback start) first regardless of status, deduped. `022-se-sessions-filter-perf`: 24/24.
+- Review article uses public live product view to show six small premium gold cards after story, excluded XP boosts, physical/digital/free included; each card real PDP. `036-review-store-spotlight` + `036-review-public-reader`: 6/6.
+- New admin-only MCP `admin_article_editorial_overview` uses source-backed categories Session stories, Store & kits, Guides & tips, article inventory/status/hero job and GSC snapshot; existing create/edit/publish/unpublish tools remain authoritative. `036-article-editorial-overview`: 2/2.
+- Guest reader CTA links to canonical `/login` with signup/signin and safe redirect to review. Anonymous guest review server function now requires auth middleware, but legacy guest claim source remains; do not claim full migration/identity QA.
+- Focused combined 7 suites, 63/63 passed, diff review 0 findings on tracked files at checkpoint; must re-review all staged new files. Full TypeScript release result and protected push separate.
+- Live read-only articles: 49 published, 6 drafts. Live `apply_review_attendance` explicitly no-op; live XP trigger still only credits QR-verified reviews, so nonjoined +10 and joined +40 are NOT complete. Review legacy 2026-10-26/2026-11-09 migrations, source, identity/paid/QR semantics and staging PGlite before any production write. Do not fake QR attendance.
+- DO NOT announce GitHub push, Lovable publish, article hero direct MCP, Google Analytics integration, indexing success or production XP acceptance without evidence.
+- Next: finish TypeScript; diff review newly staged files; run protected gate; push feature branch/PR; review unresolved P0 XP, release merge/bot checks, publish exact SHA, live mobile/auth/guest/SEO/leaderboard acceptance. No real reviews, XP, payments or bookings created.
+
 ## 2026-11-09 — Spec036 N02 completion-event accuracy patch
 
 READ-ONLY production corroboration: 30 real accounts in last30d, 20 onboarded, 10 incomplete, **all 20 onboarded have onboarding_step_viewed events**, but only 14 have onboarding_completed. The admin truth SQL `admin_account_truth` counts DISTINCT users with `onboarding_completed`, so its 6-user difference is a *completion-event gap*, not six accounts lacking all browser telemetry. A 473px admin browser check showed 30/10/14 and gap6, zero page errors; mobile headings/truth cards at 320/473 loaded in 5–9s with no horizontal overflow.

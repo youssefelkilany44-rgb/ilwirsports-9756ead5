@@ -6,6 +6,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { SessionReviewPublicReader, type PublicReviewReadingData } from "@/components/reviews/SessionReviewPublicReader";
 import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
+import { getReviewStoreHighlights } from "@/lib/review-store-products.functions";
+import type { ReviewStoreHighlight } from "@/lib/review-store-products";
 import { getPlayPageConfig } from "@/lib/play-page.functions";
 import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
@@ -61,7 +63,11 @@ export const Route = createFileRoute("/sessions_/$sessionId/review")({
       ? await withDeadline(getPlayPageConfig().catch(() => ({})), SSR_LOADER_DEADLINE_MS, {}, "review public ad settings")
       : {};
     const adSlotId = publicReviewArticleAdSlot({ article, story: recap?.story, config: adConfig });
-    return { recap, article, storySlug, adSlotId };
+    const storeProducts = await withDeadline(
+      getReviewStoreHighlights().catch(() => [] as ReviewStoreHighlight[]),
+      SSR_LOADER_DEADLINE_MS, [] as ReviewStoreHighlight[], "review store spotlight",
+    );
+    return { recap, article, storySlug, adSlotId, storeProducts };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -348,7 +354,8 @@ function SessionReviewRoutePage() {
   return <SessionReviewRouteComponent sessionId={sessionId}
     initialRecap={reading?.recap ?? null}
     initialArticle={reading?.article ?? null}
-    initialAdSlotId={reading?.adSlotId ?? null} />;
+    initialAdSlotId={reading?.adSlotId ?? null}
+    initialStoreProducts={reading?.storeProducts ?? []} />;
 }
 
 export function SessionReviewRouteComponent({
@@ -356,11 +363,13 @@ export function SessionReviewRouteComponent({
   initialRecap,
   initialArticle,
   initialAdSlotId,
+  initialStoreProducts,
 }: {
   sessionId: string;
   initialRecap?: Awaited<ReturnType<typeof getRecapPublicData>> | null;
   initialArticle?: Awaited<ReturnType<typeof getPublicArticle>> | null;
   initialAdSlotId?: string | null;
+  initialStoreProducts?: ReviewStoreHighlight[];
 }) {
   const { user, loading: authLoading } = useAuth();
   const { t } = useI18n();
@@ -368,6 +377,7 @@ export function SessionReviewRouteComponent({
   const fetchReviewState = useServerFn(getSessionReviewState);
   const fetchRecap = useServerFn(getRecapPublicData);
   const fetchPublicArticle = useServerFn(getPublicArticle);
+  const fetchStoreHighlights = useServerFn(getReviewStoreHighlights);
   const submitReview = useServerFn(submitSessionReview);
   const submitGuestReview = useServerFn(submitGuestSessionReview);
   const claimReview = useServerFn(claimGuestReview);
@@ -396,6 +406,13 @@ export function SessionReviewRouteComponent({
     queryFn: () => fetchRecap({ data: { session_id: sessionId } }),
   });
   const storySlug = publicSessionArticleSlug(recapQ.data?.story?.article_url);
+  const storeHighlightsQ = useQuery({
+    queryKey: ["session-review-store-highlights"],
+    initialData: initialStoreProducts ?? undefined,
+    queryFn: () => fetchStoreHighlights(),
+    staleTime: 0,
+    retry: false,
+  });
   const articleQ = useQuery({
     queryKey: ["session-review-public-full-article", sessionId, storySlug],
     initialData: initialArticle ?? undefined,
@@ -450,6 +467,7 @@ export function SessionReviewRouteComponent({
         sessionTitle={sessionTitle}
         recap={recapQ.data as PublicReviewReadingData | null | undefined}
         publicArticle={articleQ.data ?? null}
+        storeProducts={storeHighlightsQ.data ?? initialStoreProducts ?? []}
         adSlotId={initialAdSlotId}
         loading={detailQ.isPending || (Boolean(session && session.visibility === "public") && recapQ.isPending) || Boolean(storySlug && articleQ.isPending)}
       />
@@ -511,6 +529,30 @@ export function SessionReviewRouteComponent({
               ? "The 14-day review window has closed."
               : "Reviews open once the session has ended."}
         </p>
+      ) : !signedIn ? (
+        <section id="leave-review" aria-label="Sign in for session reviews"
+          className="scroll-mt-24 rounded-2xl border border-gold/25 bg-card/75 p-5 sm:p-6">
+          <h2 className="font-display text-xl font-bold text-pearl">Join ILWIR to leave a review</h2>
+          <p className="mt-2 text-sm leading-7 text-mist">
+            Everyone can read the matchday story. To submit a rating, comment or photos,
+            sign in with your ILWIR account. Guests cannot submit a review or receive XP.
+          </p>
+          <p className="mt-2 text-sm leading-7 text-pearl/85">
+            Played in this match? Sign in with the same email as your existing account.
+            New to ILWIR? Create an account, then join the next session so your participation
+            can be recorded correctly.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to="/login" search={{ tab: "signin", redirect: `/sessions/${sessionId}/review#leave-review` }}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gold px-5 py-3 text-sm font-semibold text-onyx">
+              Sign in to review
+            </Link>
+            <Link to="/login" search={{ tab: "signup", redirect: `/sessions/${sessionId}/review#leave-review` }}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gold/35 px-5 py-3 text-sm font-semibold text-gold">
+              Create an ILWIR account
+            </Link>
+          </div>
+        </section>
       ) : (
         <SessionReviewDeepLinkSheet
           sessionId={sessionId}

@@ -165,6 +165,7 @@ import getSessionArticleTool from "./tools/get-session-article";
 import adminRegenerateSessionArticleTool from "./tools/admin-regenerate-session-article";
 import adminArticleAgentStatusTool from "./tools/admin-article-agent-status";
 import adminArticleAgentPlanTool from "./tools/admin-article-agent-plan";
+import adminArticleEditorialOverviewTool from "./tools/admin-article-editorial-overview";
 // 023 T18 (FR-017): lineup and payment-by-name tools.
 import hostGetLineupTool from "./tools/host-get-lineup";
 import hostSetLineupTool from "./tools/host-set-lineup";
@@ -202,7 +203,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "ADMIN SINGLE-USER PUSH: admin_campaign_action(action=send_user_message) targets one verified profile only, uses category=messages, rejects PII-bearing copy, and sends through the normal opt-out/quiet-hours dispatcher. Preview the exact target and copy, then confirm with confirm_token; no email is sent by this action.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SESSION STORY: get_session_article returns a session's story article status (pending, live_noindex with reason, live_indexed, private_draft, none) and its public URL for the host, a player or staff. Staff regenerate one session story with admin_regenerate_session_article (preview -> confirm_token; locked prose is refused).",
-  "AUTONOMOUS ARTICLE AGENT: Admins can ask what the AI publisher planned, published, blocked or last ran. Call admin_article_agent_status (read-only) to report real ledger receipts, planning memory, weekly report receipts, published articles and GSC snapshot freshness; use admin_article_agent_plan only for an authenticated admin to queue a verified public product as editorial priority, not to bypass the publish gate; never claim the scheduler is active unless an actual run receipt or cron verification exists. This tool is not a manual Publish button and cannot bypass automatic source/quality gates.",
+  "AUTONOMOUS ARTICLE AGENT: Admins can ask what the AI publisher planned, published, blocked or last ran. Call admin_article_editorial_overview first to learn the actual ILWIR Journal categories (Session stories / Store & kits / Guides & tips), source-backed article counts, hero states, GSC snapshot and precise available MCP lifecycle controls. Call admin_article_agent_status (read-only) to report real ledger receipts, planning memory, weekly report receipts, published articles and GSC snapshot freshness; use admin_article_agent_plan only for an authenticated admin to queue a verified public product as editorial priority, not to bypass the publish gate; never claim the scheduler is active unless an actual run receipt or cron verification exists. An authenticated article manager can use store_create_article / store_update_article / store_set_article_status to create, edit, publish and unpublish while respecting readiness, authorship protection and preview/confirm. Hero generation remains in the admin image worker, not an MCP write command; Google Analytics requires a separately authenticated connector. Google indexing cannot be guaranteed. No tool may bypass automatic source/quality gates.",
   "TIMEOUTS: a [timeout] result means the response deadline passed; the operation may still finish. Check its status before retrying a write.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -372,6 +373,7 @@ export default defineMcp({
     adminRegenerateSessionArticleTool,
     adminArticleAgentStatusTool,
     adminArticleAgentPlanTool,
+    adminArticleEditorialOverviewTool,
     hostGetLineupTool,
     hostSetLineupTool,
     hostMovePlayerTool,
