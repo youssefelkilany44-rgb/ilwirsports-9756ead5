@@ -2,6 +2,8 @@
  * Standalone/offline ILWIR Arena corrections. This module cannot write to the
  * session Arena or any server API; every event lives only in localStorage.
  */
+import type { ArenaGoal } from "@/lib/arena-player-goals";
+
 export type ArenaSide = "left" | "right";
 export type ArenaPenaltyKind = "foul" | "red card";
 export type ArenaLocalEvent = {
@@ -11,6 +13,8 @@ export type ArenaLocalEvent = {
   after: number;
   game: number;
   at: number;
+  goal?: ArenaGoal;
+  removedGoal?: ArenaGoal;
 };
 type Counters = {
   leftScore: number;
@@ -21,6 +25,7 @@ type Counters = {
   rightReds: number;
   game: number;
   history: ArenaLocalEvent[];
+  goals?: ArenaGoal[];
 };
 export function penaltyKey(side: ArenaSide, kind: ArenaPenaltyKind): "leftFouls" | "rightFouls" | "leftReds" | "rightReds" {
   return kind === "foul"
@@ -46,7 +51,20 @@ export function undoLastArenaEvent<T extends Counters>(state: T): T {
   const key = event.kind === "goal" || event.kind === "score correction"
     ? (event.side === "left" ? "leftScore" : "rightScore")
     : penaltyKey(event.side, event.kind);
-  return { ...state, [key]: event.before, history: state.history.slice(0, -1) };
+  const currentGoals = state.goals;
+  const goals = Array.isArray(currentGoals)
+    ? event.goal
+      ? currentGoals.filter((g) => g.id !== event.goal?.id)
+      : event.removedGoal && !currentGoals.some(g => g.id === event.removedGoal?.id)
+        ? [...currentGoals, event.removedGoal]
+        : currentGoals
+    : undefined;
+  return {
+    ...state,
+    [key]: event.before,
+    ...(goals ? { goals } : {}),
+    history: state.history.slice(0, -1),
+  };
 }
 /** The 10-second stepper stays useful below 30s without allowing zero-length games. */
 export function boundedArenaDuration(seconds: number): number {

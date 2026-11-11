@@ -64,6 +64,13 @@ import { warmPublicArenaOffline } from "@/lib/arena-offline";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { arenaDeadline, arenaSecondsRemaining, boundedArenaDuration, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
 import { crossedArenaMilestone, arenaMilestoneLine, type ArenaMilestone } from "@/lib/arena-milestone";
+import {
+  addArenaPlayer, renameArenaPlayer, removeArenaPlayer, recordArenaGoal,
+  correctArenaScore, removeArenaGoal, assignArenaGoal, arenaTopScorers,
+  isArenaGoal, isArenaPlayer, MAX_ARENA_GOALS_PER_GAME,
+  MAX_ARENA_PLAYERS_PER_TEAM, type ArenaGoal, type ArenaPlayer,
+} from "@/lib/arena-player-goals";
+import { ArenaPlayerGoalsPanel } from "@/components/arena/ArenaPlayerGoalsPanel";
 import QRCode from "qrcode";
 import { captureArenaGame, upsertArenaGame, removeArenaGame, visibleArenaGames, restoreArenaGame, arenaStandings, isArenaGameRecord, type ArenaGameRecord } from "@/lib/arena-series";
 
@@ -86,6 +93,9 @@ type StaffArenaState = {
   leftReds: number;
   rightReds: number;
   history: ArenaLocalEvent[]; // Local scoreboard only, never an official record
+  leftPlayers: ArenaPlayer[];
+  rightPlayers: ArenaPlayer[];
+  goals: ArenaGoal[]; // Attributed + unassigned goals for the current game.
   gameRecords: ArenaGameRecord[]; // Completed and suspended games; persists offline
   hideEmptyCurrentRecord: boolean; // Deleted active slot must not reappear as an empty result
   gameCompleted: boolean;
@@ -109,6 +119,9 @@ const DEFAULT_STATE: StaffArenaState = {
   leftReds: 0,
   rightReds: 0,
   history: [],
+  leftPlayers: [],
+  rightPlayers: [],
+  goals: [],
   gameRecords: [],
   hideEmptyCurrentRecord: false,
   gameCompleted: false,
@@ -128,6 +141,9 @@ function loadState(): StaffArenaState {
     const saved = JSON.parse(raw) as Partial<StaffArenaState>;
     return { ...DEFAULT_STATE, ...saved,
       history: Array.isArray(saved.history) ? saved.history.slice(-100) : [],
+      leftPlayers: Array.isArray(saved.leftPlayers) ? saved.leftPlayers.filter(isArenaPlayer).slice(0, MAX_ARENA_PLAYERS_PER_TEAM) : [],
+      rightPlayers: Array.isArray(saved.rightPlayers) ? saved.rightPlayers.filter(isArenaPlayer).slice(0, MAX_ARENA_PLAYERS_PER_TEAM) : [],
+      goals: Array.isArray(saved.goals) ? saved.goals.filter(isArenaGoal).slice(0, MAX_ARENA_GOALS_PER_GAME) : [],
       gameRecords: Array.isArray(saved.gameRecords) ? saved.gameRecords.filter(isArenaGameRecord) : [],
       hideEmptyCurrentRecord: saved.hideEmptyCurrentRecord === true,
       gameCompleted: saved.gameCompleted === true,
@@ -211,6 +227,7 @@ export function StandaloneArenaPage() {
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
   const savedGames = useMemo(() => visibleArenaGames(s.gameRecords, s, s.hideEmptyCurrentRecord), [s]);
   const standings = useMemo(() => arenaStandings(savedGames), [savedGames]);
+  const topScorers = useMemo(() => arenaTopScorers(savedGames), [savedGames]);
 
   // Timer engine — local only.
   const [running, setRunning] = useState(false);
@@ -361,18 +378,60 @@ export function StandaloneArenaPage() {
   const bumpScore = (side: "left" | "right", delta: number) => {
     if (s.seriesFinalized) return;
     ensureAC();
+    const goalId = crypto.randomUUID();
     setS((cur) => {
-      const key = side === "left" ? "leftScore" : "rightScore";
-      const nextVal = Math.max(0, cur[key] + delta);
-      const next = { ...cur, hideEmptyCurrentRecord: false, [key]: nextVal, history: nextVal === cur[key] ? cur.history : [...cur.history.slice(-99), { kind: delta > 0 ? "goal" : "score correction", side, before: cur[key], after: nextVal, game: cur.game, at: Date.now() }] as ArenaLocalEvent[] };
+      if (cur.seriesFinalized) return cur;
+      const next = correctArenaScore(cur, side, delta > 0 ? 1 : -1, goalId);
+      if (next === cur) return cur;
       if (delta > 0) {
         announcer.speak(`${side === "left" ? cur.leftName : cur.rightName} scores!`, {
           priority: "high",
-          dedupeKey: `score-${side}-${nextVal}`,
+          dedupeKey: `score-${side}-${next[side === "left" ? "leftScore" : "rightScore"]}`,
         });
       }
-      return next;
+      return { ...next, hideEmptyCurrentRecord: false };
     });
+  };
+
+  const addPlayer = (side: "left" | "right", name: string): boolean => {
+    if (s.seriesFinalized) return false;
+    const id = crypto.randomUUID();
+    if (addArenaPlayer(s, side, name, id) === s) return false;
+    setS(cur => cur.seriesFinalized ? cur : addArenaPlayer(cur, side, name, id));
+    return true;
+  };
+  const renamePlayer = (side: "left" | "right", id: string, name: string): boolean => {
+    if (s.seriesFinalized || renameArenaPlayer(s, side, id, name) === s) return false;
+    setS(cur => {
+      if (cur.seriesFinalized) return cur;
+      const next = renameArenaPlayer(cur, side, id, name);
+      return {
+        ...next,
+        gameRecords: cur.gameRecords.map(record => renameArenaPlayer(record, side, id, name)),
+      };
+    });
+    return true;
+  };
+  const removePlayer = (side: "left" | "right", id: string) => {
+    setS(cur => cur.seriesFinalized ? cur : removeArenaPlayer(cur, side, id));
+  };
+  const scoreForPlayer = (side: "left" | "right", playerId: string) => {
+    if (s.seriesFinalized || s.goals.length >= MAX_ARENA_GOALS_PER_GAME) return;
+    const player = (side === "left" ? s.leftPlayers : s.rightPlayers).find(p => p.id === playerId);
+    if (!player) return;
+    const goalId = crypto.randomUUID();
+    setS(cur => {
+      if (cur.seriesFinalized) return cur;
+      const next = recordArenaGoal(cur, side, goalId, playerId);
+      return next === cur ? cur : { ...next, hideEmptyCurrentRecord: false };
+    });
+    announcer.speak(`Goal! ${player.name}`, { priority: "high", dedupeKey: `player-goal-${goalId}` });
+  };
+  const reassignGoal = (goalId: string, playerId: string | null) => {
+    setS(cur => cur.seriesFinalized ? cur : assignArenaGoal(cur, goalId, playerId));
+  };
+  const deleteGoal = (goalId: string) => {
+    setS(cur => cur.seriesFinalized ? cur : removeArenaGoal(cur, goalId));
   };
 
   const recordLocalEvent = (side: "left" | "right", kind: "foul" | "red card", delta: -1 | 1) => {
@@ -405,7 +464,7 @@ export function StandaloneArenaPage() {
       return {
         ...cur, game: target, gameCompleted: false, gameRecords: records, hideEmptyCurrentRecord: false,
         leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0,
-        leftReds: 0, rightReds: 0, history: [],
+        leftReds: 0, rightReds: 0, history: [], goals: [],
       };
     });
   };
@@ -432,7 +491,7 @@ export function StandaloneArenaPage() {
         ? { ...cur, ...restoreArenaGame(alternate), gameRecords: records, hideEmptyCurrentRecord: false }
         : { ...cur, game: 1, gameRecords: records, hideEmptyCurrentRecord: true, gameCompleted: false,
             leftScore: 0, rightScore: 0, leftFouls: 0, rightFouls: 0,
-            leftReds: 0, rightReds: 0, history: [] });
+            leftReds: 0, rightReds: 0, history: [], goals: [] });
     } else {
       setS((cur) => ({ ...cur, gameRecords: records }));
     }
@@ -597,6 +656,20 @@ export function StandaloneArenaPage() {
           Red {s[side === "left" ? "leftReds" : "rightReds"]}
         </button>
       </div>
+      <ArenaPlayerGoalsPanel
+        key={`${s.game}-${side}`}
+        side={side}
+        teamName={name}
+        players={side === "left" ? s.leftPlayers : s.rightPlayers}
+        goals={s.goals}
+        disabled={s.seriesFinalized}
+        onAdd={addPlayer}
+        onRename={renamePlayer}
+        onRemovePlayer={removePlayer}
+        onScore={scoreForPlayer}
+        onAssign={reassignGoal}
+        onRemoveGoal={deleteGoal}
+      />
     </div>
   );
 
@@ -915,6 +988,24 @@ export function StandaloneArenaPage() {
                 <p className="mt-2 text-xs text-white/60">Completed games only · win 3 points, draw 1 point. Teams are grouped by the name you enter.</p>
               </div>
             ) : <p className="text-sm text-white/70">Use Next game or Finalize to record a completed result.</p>}
+            <section aria-label="Arena top scorers" className="rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
+              <h3 className="text-xs font-black uppercase tracking-[0.14em] text-amber-200">Top scorers</h3>
+              {topScorers.length > 0 ? (
+                <ol className="mt-2 space-y-1.5">
+                  {topScorers.map((row, i) => (
+                    <li key={`${row.team}:${row.name}:${i}`}
+                      className="flex min-w-0 items-center gap-3 rounded-lg bg-white/[0.04] px-2.5 py-2 text-xs">
+                      <span className="w-5 shrink-0 font-black tabular-nums text-amber-300">{i + 1}.</span>
+                      <span className="min-w-0 flex-1 truncate font-bold text-white">{row.name}<span className="ml-1.5 text-[11px] font-normal text-white/55">{row.team}</span></span>
+                      <span className="shrink-0 font-black tabular-nums text-emerald-300">{row.goals} {row.goals === 1 ? "goal" : "goals"}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-xs text-white/65">Optional: assign a player to a goal to start a local top-scorer table. Unassigned team goals still count in the match score.</p>
+              )}
+              <p className="mt-2 text-[11px] text-white/45">This device only Â· current series Â· not official session statistics.</p>
+            </section>
             {archives.length > 0 && <div>
               <button type="button" onClick={() => setShowArchives((v) => !v)} aria-expanded={showArchives} className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-bold text-emerald-200">Past finalized series ({archives.length})</button>
               {showArchives && <ul className="mt-2 space-y-2">{archives.map((archive) => (

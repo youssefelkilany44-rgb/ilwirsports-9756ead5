@@ -1,5 +1,6 @@
 /** Offline-only, standalone Arena multi-game ledger. No network or session writes. */
 import type { ArenaLocalEvent } from "@/lib/arena-local-events";
+import { isArenaGoal, isArenaPlayer, type ArenaGoal, type ArenaPlayer } from "@/lib/arena-player-goals";
 
 export type ArenaGameRecord = {
   game: number;
@@ -14,6 +15,9 @@ export type ArenaGameRecord = {
   leftReds: number;
   rightReds: number;
   history: ArenaLocalEvent[];
+  leftPlayers?: ArenaPlayer[];
+  rightPlayers?: ArenaPlayer[];
+  goals?: ArenaGoal[];
   duration: number;
   completed: boolean;
   savedAt: number;
@@ -47,6 +51,9 @@ export function captureArenaGame(state: ArenaSource, completed = Boolean(state.g
     leftReds: safeScore(state.leftReds),
     rightReds: safeScore(state.rightReds),
     history: [...state.history],
+    leftPlayers: [...(state.leftPlayers ?? [])],
+    rightPlayers: [...(state.rightPlayers ?? [])],
+    goals: [...(state.goals ?? [])],
     duration: state.duration,
     completed,
     savedAt: at,
@@ -70,7 +77,14 @@ export function visibleArenaGames(
 export function restoreArenaGame(record: ArenaGameRecord) {
   const { savedAt, completed, ...rest } = record;
   void savedAt;
-  return { ...rest, history: [...record.history], gameCompleted: completed };
+  return {
+    ...rest,
+    history: [...record.history],
+    leftPlayers: [...(record.leftPlayers ?? [])],
+    rightPlayers: [...(record.rightPlayers ?? [])],
+    goals: [...(record.goals ?? [])],
+    gameCompleted: completed,
+  };
 }
 export function arenaStandings(games: readonly ArenaGameRecord[]): ArenaStanding[] {
   const teams = new Map<string, ArenaStanding>();
@@ -115,5 +129,8 @@ export function isArenaGameRecord(value: unknown): value is ArenaGameRecord {
     Number.isFinite(v.leftScore) && Number.isFinite(v.rightScore) &&
     Number.isFinite(v.leftFouls) && Number.isFinite(v.rightFouls) &&
     Number.isFinite(v.leftReds) && Number.isFinite(v.rightReds) &&
-    Number.isFinite(v.duration) && Array.isArray(v.history) && typeof v.completed === "boolean";
+    Number.isFinite(v.duration) && Array.isArray(v.history) && typeof v.completed === "boolean" &&
+    (v.leftPlayers === undefined || (Array.isArray(v.leftPlayers) && v.leftPlayers.every(isArenaPlayer))) &&
+    (v.rightPlayers === undefined || (Array.isArray(v.rightPlayers) && v.rightPlayers.every(isArenaPlayer))) &&
+    (v.goals === undefined || (Array.isArray(v.goals) && v.goals.every(isArenaGoal)));
 }

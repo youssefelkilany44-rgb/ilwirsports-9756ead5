@@ -7550,3 +7550,10 @@ Desktop 1280px production guest /join/rsx-9pm-to-11pm at deployed 6968c5d75 retu
 | A68 | Google Analytics already connected in Lovable | Verified Windsor GA4 connector now has ILWIR SPORTS property and a separate ilwirsports-ea213 property. ILWIR SPORTS property returned ilwirsports.app page_view events on Nov 9=81, Nov 10=72, Nov 11=30 (partial); 183 total, plus session_start, first_visit, scroll, user_engagement. Second property returned no page_view rows. Lovable screenshot says integration connected but 'No linked projects'; distinguish this from actual GA4 traffic. Purchase/payment/join custom conversion events not verified and not present in the sampled GA4 event-name report. |
 
 Release policy: no force-push; preserve prior A01?A64 ledger and open P0 checks; run TypeScript + protected release guards + signed-in/non-signed-in browser acceptance; no destructive cleanup of recurrence rows. Existing 146 lineup/list tests and 13 new pure tests passed prior to guarded release.
+
+
+## 11 Nov 2026 ? A69 offline Arena names / goal attribution, and GA4 connector audit
+
+- A69 recorded in `specs/036-storefront-admin-confidence/owner-69-arena-offline-goals-20261111.md`. Source implementation on isolated `feat/036-arena-player-goals-20261111` branch; 34/34 targeted tests green. **Pending full guard, push, Lovable publish and mobile/offline browser acceptance**.
+- Prior A65?A68 source changes are preserved in main at `cf973f8c6`; no future session rows or paid bookings were deleted. Keep live signed-in History/recurrence UI QA open until verified.
+- Lovable read-only GA4 audit confirmed app+chat connector `Thomas's Google Analytics` is NOT linked to project even though app's existing single gtag is sending pageviews to ILWIR SPORTS GA4. Do not add duplicate gtag. This GA audit unexpectedly generated bot commits `e9295b4a3`..`41b5b1850`; restore preview-auth revision race guard lost in those commits before protected push. Avoid force push; reconcile bot ancestry.
