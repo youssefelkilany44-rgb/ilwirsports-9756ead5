@@ -10,12 +10,14 @@ describe("Spec036 A46/A47: actual deployed branding preview and published read l
     expect(src).toContain('aria-label="Deployed public branding"');
     expect(src).toContain("Currently served to visitors");
     expect(src).toContain('src={currentManifestIcon}');
-    expect(src).toContain('src="/og-default.jpg?v=3"');
-    expect(src).toContain("Individual article, club and session links can override");
+    expect(src).toContain("src={globalWide.url}");
+    expect(src).toContain("Articles, clubs and sessions may supply more specific images");
     expect(src).toContain("No active icon in the branding upload ledger yet.");
     const root=file("src/routes/__root.tsx");
-    expect(root).toContain("https://ilwirsports.app/og-default.jpg?v=3");
-    expect(file("public/manifest.webmanifest")).toContain("android-chrome-192x192.png");
+    expect(root).toContain("selectedSocial.url");
+    expect(root).toContain('href: "/manifest.webmanifest"');
+    expect(file("src/routes/manifest[.]webmanifest.ts")).toContain("brand.icon192");
+    expect(file("src/routes/manifest[.]webmanifest.ts")).toContain('"/manifest.webmanifest"');
   });
   it("allows live article opens only when status published and slug present",()=>{
     const list=file("src/routes/admin.articles.tsx");

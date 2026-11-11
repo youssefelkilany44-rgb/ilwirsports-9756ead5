@@ -1,0 +1,132 @@
+/**
+ * Spec 036 A50/A51 — the only source for public icon and social metadata.
+ * The static fallbacks continue to work before any owner image is published.
+ * This module is pure and may be imported by both SSR and the browser.
+ */
+export type SocialSlot = "global_wide" | "global_portrait" | "play_wide" | "play_portrait";
+export type SocialImage = {
+  url: string;
+  width: number;
+  height: number;
+  type: "image/jpeg" | "image/png" | "image/webp";
+  version: string;
+};
+
+export type PublishedBranding = {
+  iconVersion: string;
+  icon192: string;
+  icon512: string;
+  maskable512: string;
+  favicon16: string;
+  favicon32: string;
+  favicon48: string;
+  apple180: string;
+  social: Partial<Record<SocialSlot, SocialImage>>;
+};
+
+export const FALLBACK_PUBLIC_BRANDING: PublishedBranding = {
+  iconVersion: "1780500000",
+  icon192: "/android-chrome-192x192.png?v=1780500000",
+  icon512: "/android-chrome-512x512.png?v=1780500000",
+  maskable512: "/maskable-icon-512x512.png?v=1780500000",
+  favicon16: "/favicon-16x16.png?v=1780500000",
+  favicon32: "/favicon-32x32.png?v=1780500000",
+  favicon48: "/favicon-48x48.png?v=1780500000",
+  apple180: "/apple-touch-icon.png?v=1780500000",
+  social: {
+    global_wide: {
+      url: "https://ilwirsports.app/og-default.jpg?v=3",
+      width: 1200,
+      height: 630,
+      type: "image/jpeg",
+      version: "3",
+    },
+    play_wide: {
+      url: "https://storage.googleapis.com/gpt-engineer-file-uploads/gG6O6m9PaBam13lJ7c7dG0ozGqN2/social-images/social-1779252337000-ChatGPT_Image_May_12,_2026,_05_53_43_PM.webp",
+      width: 1200,
+      height: 630,
+      type: "image/webp",
+      version: "legacy",
+    },
+  },
+};
+
+export type IconAssetRow = {
+  version_hash?: string | null;
+  generated_paths?: Record<string, unknown> | null;
+};
+
+export type SocialAssetRow = {
+  slot?: string | null;
+  storage_path?: string | null;
+  version_hash?: string | null;
+  mime_type?: string | null;
+  width?: number | null;
+  height?: number | null;
+};
+
+export const SOCIAL_SIZES = {
+  global_wide: { width: 1200, height: 630 },
+  global_portrait: { width: 1080, height: 1920 },
+  play_wide: { width: 1200, height: 630 },
+  play_portrait: { width: 1080, height: 1920 },
+} as const;
+
+export function resolvePublicBranding(
+  icon: IconAssetRow | null,
+  socials: readonly SocialAssetRow[],
+  getPublicUrl: (storagePath: string) => string,
+): PublishedBranding {
+  const result: PublishedBranding = {
+    ...FALLBACK_PUBLIC_BRANDING,
+    social: { ...FALLBACK_PUBLIC_BRANDING.social },
+  };
+  const v = icon?.version_hash ?? "";
+  const paths = icon?.generated_paths ?? {};
+  if (/^[a-f0-9]{16}$/i.test(v)) {
+    const iconPath = (filename: string, fallback: string): string => {
+      const path = paths[filename];
+      return typeof path === "string" && path === `sets/${v}/${filename}`
+        ? getPublicUrl(path)
+        : fallback;
+    };
+    result.icon192 = iconPath("icon-192.png", result.icon192);
+    result.icon512 = iconPath("icon-512.png", result.icon512);
+    result.maskable512 = iconPath("icon-maskable-512.png", result.maskable512);
+    result.favicon16 = iconPath("favicon-16.png", result.favicon16);
+    result.favicon32 = iconPath("favicon-32.png", result.favicon32);
+    result.favicon48 = iconPath("favicon-48.png", result.favicon48);
+    result.apple180 = iconPath("apple-touch-180.png", result.apple180);
+    result.iconVersion = v;
+  }
+  for (const row of socials) {
+    if (typeof row.slot !== "string" || !Object.hasOwn(SOCIAL_SIZES, row.slot)) continue;
+    const slot = row.slot as SocialSlot;
+    const size = SOCIAL_SIZES[slot];
+    const hash = row.version_hash ?? "";
+    const expected = `social/${slot}/${hash}.jpg`;
+    if (
+      !/^[a-f0-9]{16}$/i.test(hash) ||
+      row.storage_path !== expected ||
+      row.mime_type !== "image/jpeg" ||
+      row.width !== size.width ||
+      row.height !== size.height
+    )
+      continue;
+    result.social[slot] = {
+      url: getPublicUrl(expected),
+      width: size.width,
+      height: size.height,
+      type: "image/jpeg",
+      version: hash,
+    };
+  }
+  return result;
+}
+
+export function socialForRoute(branding: PublishedBranding, route: "global" | "play") {
+  return (
+    branding.social[route === "play" ? "play_wide" : "global_wide"] ??
+    FALLBACK_PUBLIC_BRANDING.social.global_wide!
+  );
+}
