@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getAdminErrorPeopleNames } from "@/lib/admin-error-people.functions";
 
 export const Route = createFileRoute("/admin/errors")({
   head: () => ({
@@ -71,6 +72,7 @@ function ClientErrorsPage() {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<ErrRow | null>(null);
   const tableRef = useRef<HTMLElement | null>(null);
+  const readPeople = useServerFn(getAdminErrorPeopleNames);
   const [highlightUser, setHighlightUser] = useState<string | null>(null);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -108,6 +110,20 @@ function ClientErrorsPage() {
       }).catch(() => {});
     }
   }, [error, from, to, logDenial]);
+
+  // The entire /admin/errors page and this lookup are separately admin-guarded.
+  // This is a bounded, explicit display-name lookup, not a contact-data read.
+  const visiblePeopleIds = useMemo(() =>
+    [...new Set((data ?? []).map((row) => row.user_id).filter((id): id is string => !!id))]
+      .slice(0, 80).sort(), [data]);
+  const peopleQuery = useQuery({
+    queryKey: ["admin-errors-people", visiblePeopleIds],
+    queryFn: () => readPeople({ data: { ids: visiblePeopleIds } }),
+    enabled: visiblePeopleIds.length > 0 && !error,
+    staleTime: 300_000,
+    retry: false,
+  });
+  const people = peopleQuery.data ?? {};
 
   const totals = useMemo(() => {
     const rows = data ?? [];
@@ -263,7 +279,7 @@ function ClientErrorsPage() {
 
       {/* Table */}
       <section
-        ref={tableRef as any}
+        ref={tableRef}
         id="client-errors-table"
         data-admin-scroll-region
         role="region"
@@ -316,7 +332,7 @@ function ClientErrorsPage() {
                           className="flex items-center gap-1.5"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <span title={r.user_id}>{r.user_id.slice(0, 8)}…</span>
+                          <span title={r.user_id}>{people[r.user_id] || `${r.user_id.slice(0, 8)}…`}</span>
                           <button
                             onClick={() => jumpToUser(r.user_id!)}
                             className="rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-foreground hover:bg-emerald-300/20"
@@ -326,7 +342,7 @@ function ClientErrorsPage() {
                           </button>
                           <Link
                             to="/admin/personal-motivation-errors"
-                            search={{ userId: r.user_id } as any}
+                            search={{ userId: r.user_id }}
                             className="inline-flex items-center gap-0.5 rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-foreground hover:bg-emerald-300/20"
                             title="Open personal_motivation_errors for this user"
                           >
@@ -365,7 +381,9 @@ function ClientErrorsPage() {
                 <Field k="Occurrences" v={String(selected.occurrences)} />
                 <Field k="First seen" v={new Date(selected.first_seen_at).toLocaleString()} />
                 <Field k="Last seen" v={new Date(selected.last_seen_at).toLocaleString()} />
-                <Field k="User" v={selected.user_id ?? "anonymous"} mono />
+                <Field k="User" v={selected.user_id
+                  ? `${people[selected.user_id] ? people[selected.user_id] + " · " : ""}${selected.user_id}`
+                  : "anonymous"} mono />
                 <Field k="Session" v={selected.session_id ?? "—"} mono />
               </div>
               <div>
@@ -456,7 +474,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           />
           <select
             value={windowH}
-            onChange={(e) => setWindowH(e.target.value as any)}
+            onChange={(e) => setWindowH(e.target.value as typeof windowH)}
             className="rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-foreground"
           >
             <option value="">All time</option>
@@ -467,7 +485,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           </select>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value as any)}
+            onChange={(e) => setSort(e.target.value as typeof sort)}
             className="rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-foreground"
           >
             <option value="occurred_desc">Newest first</option>
@@ -512,7 +530,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((o: any) => (
+              {data.rows.map((o) => (
                 <tr key={o.id} className="border-t border-emerald-300/5">
                   <td className="px-2 py-1 font-mono text-muted-foreground">
                     {new Date(o.occurred_at).toLocaleString()}
@@ -588,8 +606,8 @@ function PipelineHealthPanel() {
       const res = await verifyFn({ data: {} });
       setVerifyResult(res);
       refetch();
-    } catch (e: any) {
-      setVerifyErr(e?.message ?? "Verification failed");
+    } catch (e: unknown) {
+      setVerifyErr(e instanceof Error ? e.message : "Verification failed");
     } finally {
       setVerifying(false);
     }

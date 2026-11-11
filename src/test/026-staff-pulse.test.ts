@@ -43,6 +43,7 @@ type FixtureQuery = {
   select: (columns: string, options?: { head?: boolean }) => FixtureQuery;
   eq: (column: string, value: unknown) => FixtureQuery;
   gte: (column: string, value: unknown) => FixtureQuery;
+  order: (column: string, options?: { ascending?: boolean }) => FixtureQuery;
   limit: (count: number) => FixtureQuery;
   then: (
     resolve: (result: unknown) => unknown,
@@ -70,6 +71,7 @@ function adminClient() {
           filters.push([`gte:${column}`, value]);
           return query;
         },
+        order: (_column: string) => query,
         limit: (count: number) => {
           maximumRows = count;
           return query;
@@ -138,12 +140,14 @@ beforeEach(() => {
       { id: "p3", created_at: "2026-10-27T10:00:00.000Z" },
       { id: "p4", created_at: "2026-10-23T10:00:00.000Z" },
     ],
-    client_errors: [
-      { user_id: "u1", created_at: "2026-10-29T00:00:00.000Z" },
-      { user_id: "u1", created_at: "2026-10-28T00:00:00.000Z" },
-      { user_id: "u2", created_at: "2026-10-28T12:00:00.000Z" },
-      { user_id: null, created_at: "2026-10-28T12:00:00.000Z" },
-      { user_id: "u3", created_at: "2026-10-25T12:00:00.000Z" },
+    // A grouped error can be old; occurrence time is the correct live window.
+    client_errors: [{ user_id: "u1", created_at: "2026-09-01T00:00:00.000Z" }],
+    client_error_occurrences: [
+      { user_id: "u1", occurred_at: "2026-10-29T00:00:00.000Z" },
+      { user_id: "u1", occurred_at: "2026-10-28T00:00:00.000Z" },
+      { user_id: "u2", occurred_at: "2026-10-28T12:00:00.000Z" },
+      { user_id: null, occurred_at: "2026-10-28T12:00:00.000Z" },
+      { user_id: "u3", occurred_at: "2026-10-25T12:00:00.000Z" },
     ],
     analytics_events: [
       { user_id: "u9", session_id: null, created_at: "2026-10-28T01:00:00.000Z" },
@@ -206,10 +210,18 @@ describe("026 T040 staff pulse", () => {
     expect(pulse.errors.ok).toBe(true);
     expect(pulse.errors.value.users2d).toBe(2);
     expect(pulse.errors.value.users7d).toBe(3);
-    expect(pulse.errors.value.userIds.sort()).toEqual(["u1", "u2", "u3"]);
+    expect(pulse.errors.value).not.toHaveProperty("userIds");
     expect(pulse.errors.value.truncated).toBe(false);
-    // Ids only — no email, phone or display name may ride along.
-    expect(JSON.stringify(pulse.errors)).not.toMatch(/@|phone|email|display_name/);
+    // Staff-wide data never exports a raw user id, contact or display name.
+    expect(JSON.stringify(pulse.errors)).not.toMatch(/u1|u2|u3|@|phone|email|display_name/);
+  });
+
+  it("counts a newly repeated error although its original grouped record was old", async () => {
+    const pulse = await callPulse();
+    expect(fixture.rows.client_errors[0].created_at).toBe("2026-09-01T00:00:00.000Z");
+    expect(pulse.errors.value.users2d).toBe(2);
+    expect(fixture.calls).toContain("from:client_error_occurrences");
+    expect(fixture.calls).not.toContain("from:client_errors");
   });
 
   it("reads visitors from analytics_events and says whether tracking is live", async () => {
@@ -252,7 +264,7 @@ describe("026 T040 staff pulse", () => {
   it("still resolves when every section fails, so the panel can show partial truth", async () => {
     for (const table of [
       "profiles",
-      "client_errors",
+      "client_error_occurrences",
       "analytics_events",
       "club_join_requests",
       "reports",
@@ -273,7 +285,10 @@ describe("026 T040 staff pulse", () => {
     await callPulse();
 
     const rowReads = fixture.limits.filter((r) => !r.head);
-    expect(rowReads.map((r) => r.table).sort()).toEqual(["analytics_events", "client_errors"]);
+    expect(rowReads.map((r) => r.table).sort()).toEqual([
+      "analytics_events",
+      "client_error_occurrences",
+    ]);
     for (const read of rowReads) {
       expect(Number.isFinite(read.limit)).toBe(true);
     }

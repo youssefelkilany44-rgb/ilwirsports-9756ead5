@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
 import { useI18n } from "@/lib/i18n";
+import { HomeArticleAgentTodayCard } from "@/components/home/HomeArticleAgentTodayCard";
 
 /** A carousel slower than this is reported as "Slow", not "Working". */
 export const HOME_FEED_SLOW_MS = 800;
@@ -53,6 +54,7 @@ export function HomeFeedDiagnosticsPanel() {
   return (
     <div className="space-y-3">
       <StaffPulsePanel />
+      {isAdmin ? <HomeArticleAgentTodayCard /> : null}
       {isAdmin ? <HomeFeedCarouselDiagnostics /> : null}
     </div>
   );
@@ -67,6 +69,7 @@ export function HomeFeedDiagnosticsPanel() {
  */
 export function StaffPulsePanel() {
   const { t, locale } = useI18n();
+  const { isAdmin } = useStaffLens();
   const run = useServerFn(getStaffPulse);
   const q = useQuery({
     queryKey: ["staff-pulse"],
@@ -132,7 +135,7 @@ export function StaffPulsePanel() {
       ) : q.data ? (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <SignupTile section={q.data.signups} />
-          <ErrorsTile section={q.data.errors} />
+          <ErrorsTile section={q.data.errors} showAdminLink={isAdmin} />
           <VisitorsTile section={q.data.visitors} />
           <NeedsActionTile section={q.data.needsAction} />
         </div>
@@ -196,28 +199,42 @@ function SignupTile({ section }: { section: PulseSection<SignupPulse> }) {
   );
 }
 
-function ErrorsTile({ section }: { section: PulseSection<ErrorPulse> }) {
+function ErrorsTile({ section, showAdminLink }: {
+  section: PulseSection<ErrorPulse>;
+  showAdminLink: boolean;
+}) {
   const { t } = useI18n();
   return (
     <Tile testId="staff-pulse-errors" label={t("staff.pulse.errors")}>
       {section.ok ? (
-        <div className="flex items-start gap-4">
-          <div className="min-w-0">
-            <p className="text-lg font-semibold tabular-nums leading-tight">
-              <Count value={section.value.users2d} truncated={section.value.truncated} />
-            </p>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {t("staff.pulse.d2")}
-            </p>
+        <div className="space-y-2">
+          <div className="flex items-start gap-4">
+            <div className="min-w-0">
+              <p className="text-lg font-semibold tabular-nums leading-tight">
+                <Count value={section.value.users2d} truncated={section.value.truncated} />
+              </p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                {t("staff.pulse.d2")}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-lg font-semibold tabular-nums leading-tight">
+                <Count value={section.value.users7d} truncated={section.value.truncated} />
+              </p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                {t("staff.pulse.d7")}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-lg font-semibold tabular-nums leading-tight">
-              <Count value={section.value.users7d} truncated={section.value.truncated} />
-            </p>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {t("staff.pulse.d7")}
-            </p>
-          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Known signed-in accounts only. Anonymous incidents are not counted here.
+          </p>
+          {showAdminLink && (
+            <a href="/admin/errors"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-300 underline underline-offset-2">
+              Review causes, people and timestamps
+            </a>
+          )}
         </div>
       ) : (
         <SectionFailed />

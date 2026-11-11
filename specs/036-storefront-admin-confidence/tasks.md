@@ -671,3 +671,13 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R39-B [UNIT] 11/11 scoped MCP admin errors and activity tests pass; negative control fails closed on database rejection without leaking details; roles and request-context mismatch deny before query.
 - [ ] R39-C [RELEASE] Complete 8GB TypeScript, diff review and protected main release, Lovable exact-SHA synchronized/deployed; no unverified live claims.
 - [ ] R39-D [PHASE D] Recheck actual returned group id through staff MCP: non-empty redacted occurrences, total/limit/freshness, sensitive fields withheld, failure and non-admin negative controls; preserve other error groups and no production data writes.
+
+## R42 / A52 ΓÇö Staff Lens error truth and Article Agent day pulse (11 Nov 2026 MYT)
+- [x] [TRACE] Recover A52 browser comment and distinguish current live DB article cadence from desired 5ΓÇô10 posts/day; read-only cron.job and run receipts verified.
+- [x] [SOURCE] Use per-occurrence error timestamps for 2d/7d distinct known users; omit user IDs from generic staff response; staff-only admin link and explicit anonymous exclusion.
+- [x] [SOURCE] Admin error page bounded profile name lookup using authenticated server function, role before DB, 80 UUID cap, only public-safe name fields.
+- [x] [SOURCE] Admin-only home Article Agent card: actual MYT-day published count (all authors), separate run receipts and stored Google snapshot with independent failures, links to existing detailed admin page; no publication side effects.
+- [x] [UNIT] 33/33 four focused suites passed; source role/data negative tests and UI gating.
+- [ ] [RELEASE] Full 8GB TypeScript, scoped lint/format, repo review and draft PR before protected merging; exact Lovable SHA and hosted CI blocked #26/#30.
+- [ ] [LIVE] Admin/non-admin mobile viewport, real profile name/anonymous privacy, signed-in occurrence time drilldown, actual published/agent counts, GSC snapshot, no console errors and source SHA match.
+- [ ] [GROWTH] Real high-quality sustainable article pipeline and indexing/conversion measurement. Never mass publish spam, invent backlinks, or override owner authored content to hit a daily count.
