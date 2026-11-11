@@ -260,7 +260,10 @@ export function StandaloneArenaPage() {
   const finalVoiceTimeoutRef = useRef<number | null>(null);
 
   // Announcer
-  const [announcerOn, setAnnouncerOn] = useState<boolean>(() => loadAnnouncerEnabled());
+  // SSR and the first client render must agree, even after an on-device
+  // "voice off" choice; restore that preference only after hydration.
+  const [announcerOn, setAnnouncerOn] = useState<boolean>(true);
+  useEffect(() => { setAnnouncerOn(loadAnnouncerEnabled()); }, []);
   const announcer = useArenaAnnouncer({ enabled: announcerOn, muted: !s.soundOn });
   // Never speak on mount: Arena audio is an explicit opt-in and starts on user action.
   useEffect(() => () => {
@@ -689,6 +692,7 @@ export function StandaloneArenaPage() {
   return (
     <div
       ref={rootRef}
+      data-arena-hydration="post-mount-v2"
       className="fixed inset-0 z-[60] isolate flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-black text-white select-none"
     >
       {/* PASS 2 — shared motion styles + luxe mesh backdrop + one-shot

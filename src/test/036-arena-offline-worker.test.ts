@@ -155,3 +155,18 @@ describe("Spec036 A56/A60 — real Arena worker code offline cache handshake", (
     );
   });
 });
+
+
+describe("Spec036 A69 offline worker recovers the anonymous shell", () => {
+  it("retries a missed first-install Arena HTML fetch during a later online warm", async () => {
+    const worker = bootWorker();
+    worker.setOnline(false);
+    await worker.emit("install");
+    expect([...worker.stored.keys()]).not.toContain(origin + "/arena");
+    worker.setOnline(true);
+    expect((await worker.warm(assets))?.ready).toBe(true);
+    expect([...worker.stored.keys()]).toEqual(
+      expect.arrayContaining([origin + "/arena", origin + assets[0], origin + assets[1]]),
+    );
+  });
+});

@@ -43,3 +43,12 @@ Date: 11 November 2026 (MYT). Owner annotated the public `/arena` Team A panel.
 - Public `/sessions` QA on 11 Nov showed **one** exact-title `RSX 9pm to 11 pm` card (prior eight visible), HTTP 200, no JS errors; weekly exact rollover and signed-in History QA remain open.
 - New isolated SSR fix: initialize scoreboard and archives with deterministic defaults on server/client, load legacy localStorage after mount, and **gate saves until restoration** so prior scores/goals are never overwritten. Timer duration restored too. New `036-arena-ssr-reload.test.ts` regression checks.
 - **Still pending** targeted tests, full protected guard, GitHub fast-forward, Lovable publish, actual persisted-state reload with no hydration error, offline reload with network disabled.
+
+
+## 11 Nov 2026 ? continued A69 live acceptance, voice preference and offline first warm
+
+- Isolated React #418 with four fresh-browser cases: clean=0 errors, saved Arena score=0 errors, `arena:announcer=0`=React #418, combined saved Arena+voice off=React #418. Cause: `useState(() => loadAnnouncerEnabled())` used client localStorage in the first render while server default is on.
+- Fix: initial voice enabled state is deterministic `true` on SSR and first client pass; restore saved opt-out in an effect after mount. Do not change the user opt-out permanently or speak before Start.
+- The standalone Arena worker was sometimes ready with 25 cached files and anonymous HTML, but on another fresh context was active with assets while missing `/arena` HTML. Add a recovery fetch for anonymous `/arena` during `ARENA_WARM_ASSETS` if install cache missing; never cache private sessions, API, auth, checkout, or profiles. Increase warm acknowledgement timer from 10 to 20 seconds for slower mobile connections.
+- Add a harmless DOM build fingerprint `data-arena-hydration="post-mount-v2"` to establish live deployment behavior despite `/version.json` reporting unknown. New tests cover voice-off hydration and recovery after failed install-time anonymous HTML fetch.
+- Acceptance **PENDING** full guard/push/Lovable deploy plus fresh mobile cases (with voice off) and real network-disabled reopen. Do not call the full A69 annotation complete yet.

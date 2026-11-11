@@ -48,7 +48,19 @@ self.addEventListener("message", (event) => {
       const essentials = assets.filter((raw) => /\.(?:js|mjs|css)$/i.test(new URL(raw, self.location.origin).pathname));
       const complete = essentials.length > 0 &&
         (await Promise.all(essentials.map((raw) => cache.match(raw)))).every(Boolean);
-      const html = await cache.match(ARENA_URL);
+      let html = await cache.match(ARENA_URL);
+      // A temporary failure on the worker's install fetch must not leave a
+      // connected player permanently without an offline Arena HTML shell.
+      // Retry only this anonymous public route during explicit warm-up.
+      if (!html) {
+        try {
+          const page = await fetch(new Request(ARENA_URL, { credentials: "omit", cache: "reload" }));
+          if (page.ok && page.type === "basic") {
+            await cache.put(ARENA_URL, page);
+            html = await cache.match(ARENA_URL);
+          }
+        } catch { /* offline on first visit; next online warm may retry */ }
+      }
       channel?.postMessage({ type: "ARENA_WARM_RESULT", ready: Boolean(html && complete) });
     } catch {
       channel?.postMessage({ type: "ARENA_WARM_RESULT", ready: false });

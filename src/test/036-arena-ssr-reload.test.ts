@@ -32,3 +32,13 @@ describe("Spec036 A69 Arena SSR/localStorage hydration", () => {
     expect(sw).toContain("ARENA_WARM_RESULT");
   });
 });
+
+
+describe("Spec036 A69 announcer opt-out is SSR stable", () => {
+  it("restores voice-off only after hydration, without auto-speaking", () => {
+    expect(source).toContain("useState<boolean>(true)");
+    expect(source).toContain("setAnnouncerOn(loadAnnouncerEnabled())");
+    expect(source).not.toContain("useState<boolean>(() => loadAnnouncerEnabled())");
+    expect(source).toContain('data-arena-hydration="post-mount-v2"');
+  });
+});

@@ -50,7 +50,10 @@ export async function warmPublicArenaOffline(): Promise<"ready" | "unsupported" 
         channel.port1.close();
         resolve(result);
       };
-      const timeout = window.setTimeout(() => finish("failed"), 10000);
+      // A first-time offline shell may have many code chunks to warm on
+      // mobile data; the worker must acknowledge a complete cache, not a
+      // premature timeout after 10 seconds.
+      const timeout = window.setTimeout(() => finish("failed"), 20000);
       channel.port1.onmessage = (event: MessageEvent) =>
         finish(event.data?.type === "ARENA_WARM_RESULT" && event.data?.ready === true ? "ready" : "failed");
       try {
