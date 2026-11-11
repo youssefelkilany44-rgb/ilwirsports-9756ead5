@@ -108,7 +108,7 @@ export function buildEditorialPersonNode() {
  * are published here; sameAs stays out until the owner confirms a public link.
  */
 export const FOUNDER_NAME = "Yusuf Hatem";
-/** Spelling the founder's articles carried before the owner confirmed "Hatem". Kept for lookups. */
+/** Owner-verified alternate byline, used for lookups and structured identity; canonical profile stays unchanged. */
 export const FOUNDER_LEGACY_NAMES = ["Yusuf Kilany"] as const;
 /** Byline role shown beside the name. */
 export const FOUNDER_TITLE = "Founder, ILWIR Sports";
@@ -128,6 +128,7 @@ export function buildFounderPersonNode() {
     "@type": "Person",
     "@id": `${APP_ORIGIN}/#founder`,
     name: FOUNDER_NAME,
+    alternateName: [...FOUNDER_LEGACY_NAMES],
     jobTitle: FOUNDER_JOB_TITLE,
     description:
       "BEM-registered Graduate Engineer (mechatronics), based in Kuala Lumpur, Malaysia. Founder of ILWIR SPORTS.",
