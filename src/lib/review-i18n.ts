@@ -42,7 +42,7 @@ const XP = REVIEW_XP_AMOUNT;
 export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
   en: {
     verifiedBadge: "Verified attendance",
-    unverifiedTip: `Review XP and attendance XP are separate. Your review can earn +${XP} XP without the blue tick. To earn 40 attendance XP, join the session and show your player QR to the host for check-in from 30 minutes before kickoff until the session ends. If you played but missed check-in, ask the host to review your attendance evidence. A review alone cannot verify attendance.`,
+    unverifiedTip: `Review XP and attendance XP are separate. Your review can earn +${XP} XP without the blue tick. To earn 40 attendance XP, join the session and show your player QR to the host for check-in from 30 minutes before kickoff until the session ends. If you played but missed check-in, ask the host to review your attendance evidence. A review alone cannot verify attendance. If you joined and played but missed the scan, select the attendance-claim checkbox in the review to request independent verification.`,
     signInNudge: `Sign in to earn +${XP} XP and link this review to your profile — your draft stays saved`,
     signInCta: "Sign in & keep draft",
     guestForm: {

@@ -150,6 +150,59 @@ export function fireBuzzer(kind: BuzzerKind, volume = 0.6): void {
 }
 
 /**
+ * Full-time alert: three DISTINCT long signals, with breathing gaps.
+ * The frequencies stay in the speech-sensitive midrange so a phone speaker
+ * can reproduce them more reliably than a bass-only horn. The compressor
+ * protects peaks, but cannot and must not override device volume limits.
+ *
+ * Shared by public/session Arena. The "Test sound" button remains a short
+ * preview; only automatic full-time invokes this three-blast pattern.
+ */
+export const FULL_TIME_BUZZER = { blasts: 3, blastSeconds: 1.2, gapSeconds: 0.35 } as const;
+export const FULL_TIME_BUZZER_DURATION_MS = Math.ceil(
+  ((FULL_TIME_BUZZER.blasts - 1) * (FULL_TIME_BUZZER.blastSeconds + FULL_TIME_BUZZER.gapSeconds)
+    + FULL_TIME_BUZZER.blastSeconds + 0.1) * 1000,
+);
+export function fullTimeBlastStarts(): number[] {
+  return Array.from({ length: FULL_TIME_BUZZER.blasts },
+    (_v, i) => i * (FULL_TIME_BUZZER.blastSeconds + FULL_TIME_BUZZER.gapSeconds));
+}
+
+export function fireFullTimeBuzzer(kind: BuzzerKind, volume = 0.6): void {
+  const ac = ensureAC();
+  if (!ac || volume <= 0) return;
+  if (ac.state === "suspended") void ac.resume().catch(() => {});
+  const master = ac.createGain();
+  master.gain.value = Math.max(0, Math.min(1, volume));
+  master.connect(arenaSoundOutput(ac));
+  const tones: Record<BuzzerKind, [number, number]> = {
+    siren: [780, 1170], horn: [420, 840], whistle: [1700, 2300],
+    chime: [880, 1320], stadium: [650, 975],
+  };
+  const [low, high] = tones[kind] ?? tones.siren;
+  const now = ac.currentTime;
+  for (const delay of fullTimeBlastStarts()) {
+    const start = now + delay;
+    const end = start + FULL_TIME_BUZZER.blastSeconds;
+    for (const [index, frequency] of [low, high].entries()) {
+      const oscillator = ac.createOscillator();
+      const gain = ac.createGain();
+      oscillator.type = kind === "whistle" ? "sine" : kind === "chime" ? "triangle" : "sawtooth";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      if (kind === "siren") oscillator.frequency.linearRampToValueAtTime(frequency * 1.14, end - 0.1);
+      const level = index === 0 ? 0.32 : 0.19;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(level, start + 0.065);
+      gain.gain.setValueAtTime(level, end - 0.16);
+      gain.gain.linearRampToValueAtTime(0, end);
+      oscillator.connect(gain).connect(master);
+      oscillator.start(start);
+      oscillator.stop(end + 0.01);
+    }
+  }
+}
+
+/**
  * Final-10-seconds countdown blip. Rising pitch as the number falls:
  * freq = 880 + (10 - secondsLeft) * 48 Hz → 880Hz@10s, 1320Hz@1s.
  * Short (~120ms), no envelope tail so it never smears into the next beep.

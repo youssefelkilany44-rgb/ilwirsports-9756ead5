@@ -16,7 +16,7 @@ export const sessionsReviewCopy = {
     "sessions.review.memberLabel": "Share your feedback about this session.",
     "sessions.review.memberNote":
       "Your check-in is not verified. Your review may be moderated; it does not confirm attendance or award attendance XP.",
-    "sessions.review.claimed": "Review received; attendance requires separate verification.",
+    "sessions.review.claimed": "Attendance claim received. Host/staff verification is pending; no verified attendance XP has been awarded.",
     "sessions.review.rosterPlayed": "Reviewed (not attendance proof)",
     "xp.reason.reviewAttendance": "Legacy review-attendance XP",
     "articles.reviews.heading": "Reviews",

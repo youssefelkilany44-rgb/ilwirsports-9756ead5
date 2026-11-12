@@ -140,7 +140,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
       if (result && "ok" in result && result.ok) {
         void qc.invalidateQueries({ queryKey: qKey });
       } else {
-        toast.error("Only the host or a confirmed attendee can open MVP voting after the session.");
+        toast.error("MVP voting is only available after an eligible session ends.");
       }
     },
   });
@@ -230,9 +230,9 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <Trophy className="h-3.5 w-3.5" /> Wrap up
         </div>
         <p className="mt-1 text-sm text-mist">
-          MVP voting closes 48 hours after this session ends. Eligible players can vote once.
+          Any signed-in member can vote once for a joined player within 48 hours of the match ending. No QR scan is needed to vote.
         </p>
-        {data.can_open_voting && (data.is_host || data.i_am_attended) ? <button
+        {data.can_open_voting ? <button
           type="button"
           onClick={() => openMut.mutate()}
           disabled={openMut.isPending}
@@ -245,7 +245,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           )}
           Open MVP voting
         </button> : <p className="mt-3 text-xs leading-6 text-amber-100">
-          {data.can_open_voting ? "Only the host or a confirmed attendee can open voting. Ask the host to confirm attendance next time." : "The 48-hour MVP voting window has ended. No new ballot can be opened for this session."}
+          {data.can_open_voting ? "Open voting for this match." : "The 48-hour MVP voting window has ended. No new ballot can be opened for this session."}
         </p>}
       </div>
     );
@@ -253,7 +253,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
 
   // OPEN — show vote card if eligible, otherwise tally / teaching state
   const hasVoted = !!data.my_vote;
-  const eligible = data.i_am_attended && !hasVoted;
+  const eligible = data.can_vote && !hasVoted;
 
   return (
     <div className="mt-4 space-y-3">
@@ -273,10 +273,10 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
         {eligible ? (
           <>
             <p className="mt-1 text-xs text-mist">
-              Honour the player who lifted the session. One vote. (Respect.)
+              Honour a joined player. One vote per account — QR scanning is not required.
             </p>
             {data.eligible_nominees.length === 0 ? (
-              <p className="mt-3 text-sm text-mist">No other attended players to vote for.</p>
+              <p className="mt-3 text-sm text-mist">No other joined players are available to nominate.</p>
             ) : (
               <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {data.eligible_nominees.map((n) => (
@@ -301,8 +301,8 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             <Check className="h-3 w-3 text-emerald-400" /> Vote recorded. MVP revealed when voting
             closes.
           </p>
-        ) : !data.i_am_attended ? (
-          <p className="mt-1 text-xs text-mist">Get scanned in next time to vote and earn XP.</p>
+        ) : !data.can_vote ? (
+          <p className="mt-1 text-xs text-mist">Voting is closed or not available for this session. Reviews can request attendance confirmation separately.</p>
         ) : null}
       </div>
 

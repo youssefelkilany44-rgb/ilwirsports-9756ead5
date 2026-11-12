@@ -12,7 +12,7 @@ const backend = read("src/lib/session-wrapup.functions.ts");
 const wrap = read("src/components/sessions/SessionWrapupCard.tsx");
 
 describe("Spec036 A83 — existing MVP + review UX", () => {
-  it("reuses the original, attendance-gated MVP voting and leaderboard path", () => {
+  it("reuses the original MVP leaderboard while allowing non-scanned account voters", () => {
     expect(review).toContain('data-testid="review-mvp-spotlight"');
     expect(review).toContain("SessionWrapupCard");
     expect(review).toContain('windowState.state === "open"');
@@ -26,28 +26,30 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
     expect(backend).toContain("MVP_WIN_XP = 25");
   });
 
-  it("does not expose the nominee roster to guests or unrelated signed-in members", () => {
-    expect(review).toContain("Guests cannot vote or view the private player lineup.");
-    expect(backend).toContain('const mayReadRoster = s.host_id === userId || attended.includes(userId)');
+  it("keeps private profiles hidden even when the public ballot is visible to account holders", () => {
+    expect(review).toContain("Sign in to cast one vote.");
+    expect(backend).toContain('const mayShowBallot = s.visibility === "public" || mayReadRoster');
+    expect(backend).toContain("profile?.is_public === true");
     expect(backend).toContain("eligible_nominees: eligibleNominees");
-    expect(backend).toContain("tally: mayReadRoster ? tallyArr : []");
-    expect(backend).toContain("mvp_profile: mayReadRoster && s.mvp_user_id");
+    expect(backend).toContain("tally: mayShowBallot ? tallyArr : []");
+    expect(backend).toContain("mvp_profile: mayShowBallot && s.mvp_user_id");
   });
 
-  it("rejects early, unrelated or unverified votes on the server", () => {
+  it("rejects early, duplicate, private-session outsider and invalid-nominee votes", () => {
     expect(backend).toContain('error: "voting_not_open"');
-    expect(backend).toContain("!voteRoll.has(userId)");
-    expect(backend).toContain("!voteRoll.has(data.nominee_user_id)");
-    expect(backend).toContain('error: "attendance_required"');
+    expect(backend).toContain('error: "session_access_required"');
+    expect(backend).toContain('error.code === "23505" ? "already_voted"');
+    expect(backend).toContain("!nominees.includes(data.nominee_user_id)");
     expect(backend).toContain('error: "host_only"');
     expect(backend).toContain("auto_close: false");
     expect(backend).not.toContain("auto_close: !!data.auto_close");
     expect(backend).toContain('error: "invalid_nominee"');
   });
 
-  it("shows an eligibility message instead of an unauthorized vote-opening button", () => {
-    expect(wrap).toContain("(data.is_host || data.i_am_attended)");
-    expect(wrap).toContain("Only the host or a confirmed attendee can open MVP voting");
+  it("lets signed-in public viewers open a timely ballot and removes the scan requirement", () => {
+    expect(wrap).toContain("{data.can_open_voting ? <button");
+    expect(wrap).toContain("const eligible = data.can_vote && !hasVoted");
+    expect(wrap).not.toContain("Get scanned in next time to vote");
   });
 
   it("uses one review heading and explains review XP versus confirmed attendance", () => {

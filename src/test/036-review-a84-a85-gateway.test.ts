@@ -103,7 +103,7 @@ describe("A84/A85 dated matchday journal", () => {
     expect(review).toContain("onSubmit={handleReviewSubmit}");
     expect(review).toContain('signedIn={false}');
     expect(review).toContain("An email address");
-    expect(review).toContain('signedIn ? (\n            <SessionWrapupCard');
+    expect(review).toContain('<SessionWrapupCard sessionId={sessionId} status="completed" />');
     const reader = readFileSync("src/components/reviews/SessionReviewPublicReader.tsx", "utf8");
     expect(reader).toContain("presentEndedSessionTemplate");
     expect(reader).toContain('data-testid="consented-verified-reviewer-photos"');
@@ -113,7 +113,7 @@ describe("A84/A85 dated matchday journal", () => {
   it("has no unauthenticated private nominee profile leak and no user-provided attendance proof", () => {
     const s = readFileSync("src/lib/session-wrapup.functions.ts", "utf8");
     expect(s).toContain("mayReadRoster");
-    expect(s).toContain("!voteRoll.has(userId)");
+    expect(s).toContain("loadMvpNomineeRoll(data.session_id)");
     expect(s).toContain("can_open_voting:");
     expect(s).toContain('error: "voting_window_ended"');
     expect(s).toContain('auto_close: false');

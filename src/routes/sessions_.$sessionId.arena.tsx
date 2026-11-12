@@ -66,6 +66,8 @@ import {
   fmt,
   ensureAC,
   fireBuzzer,
+  fireFullTimeBuzzer,
+  FULL_TIME_BUZZER_DURATION_MS,
   fireCountdownBeep,
   ArenaDigits,
   ArenaCountdown,
@@ -400,15 +402,15 @@ function ArenaInner({
     if (!state || state.status !== "running") return;
     if (remaining === 0 && lastBuzzedGame.current !== state.game_number) {
       lastBuzzedGame.current = state.game_number;
-      // Full-time = ILWIR Temporal-Three siren (default) for ~5s.
+      // Three long, separated full-time signals; never rely on maximum hardware SPL.
       if (soundOn) {
         try {
-          fireBuzzer((state.buzzer as any) ?? "siren", volume);
+          fireFullTimeBuzzer((state.buzzer as any) ?? "siren", volume);
         } catch {
           /* */
         }
       }
-      setFlashUntil(Date.now() + 5500);
+      setFlashUntil(Date.now() + FULL_TIME_BUZZER_DURATION_MS + 600);
       const line = PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)];
       setPrestigeLine(line);
       speakPrestige(line, soundOn);

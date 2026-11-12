@@ -26,6 +26,7 @@ export type SessionReviewDraft = {
   tags: string[];
   reviewText: string;
   consentPublic: boolean;
+  claimAttendance?: boolean;
   reviewerKind?: ReviewerKind;
   guestName?: string;
   guestEmail?: string;
@@ -45,6 +46,7 @@ export type GuestReviewClaim = { reviewId: string; claimToken: string };
 export type SessionReviewSubmitResult = {
   warning?: string | null;
   guestClaim?: GuestReviewClaim | null;
+  attendanceClaimed?: boolean;
 };
 
 export type SessionReviewFormProps = {
@@ -55,6 +57,7 @@ export type SessionReviewFormProps = {
   xpAmount?: number;
   disabled?: boolean;
   reviewerKind?: ReviewerKind;
+  canClaimAttendance?: boolean;
   locale?: SupportedReviewLocale;
   onSignInClick?: () => void;
   photoFiles?: File[];
@@ -82,6 +85,7 @@ export function SessionReviewForm({
   xpAmount = REVIEW_XP_AMOUNT,
   disabled = false,
   reviewerKind,
+  canClaimAttendance = false,
   locale = "en",
   onSignInClick,
   photoFiles,
@@ -96,6 +100,7 @@ export function SessionReviewForm({
   const [tags, setTags] = useState<string[]>([]);
   const [reviewText, setReviewText] = useState<string>("");
   const [consentPublic, setConsentPublic] = useState<boolean>(false);
+  const [claimAttendance, setClaimAttendance] = useState<boolean>(false);
   const [guestName, setGuestName] = useState<string>("");
   const [guestEmail, setGuestEmail] = useState<string>("");
   // The Turnstile widget is the only source of the token. The server verifies it.
@@ -238,6 +243,7 @@ export function SessionReviewForm({
         tags,
         reviewText: reviewText.trim(),
         consentPublic,
+        ...(reviewerKind === "member" && canClaimAttendance && claimAttendance ? { claimAttendance: true } : {}),
         ...(reviewerKind === "guest"
           ? {
               reviewerKind: "guest" as const,
@@ -253,6 +259,9 @@ export function SessionReviewForm({
       clearReviewDraftFromSessionStorage(sessionId);
       setSubmitted(true);
       if (result?.warning) setWarning(result.warning);
+      if (claimAttendance && !result?.attendanceClaimed) {
+        setWarning("Review saved, but the attendance request could not be queued. Ask the host to verify your participation.");
+      }
       if (result?.guestClaim) {
         saveReviewClaimToken(result.guestClaim.reviewId, result.guestClaim.claimToken);
         setGuestClaim(result.guestClaim);
@@ -260,7 +269,9 @@ export function SessionReviewForm({
       if (reviewerKind === "guest") {
         setStatus("Guest review submitted and queued for verification.");
       } else if (reviewerKind === "member") {
-        setStatus(copy.memberReviewSaved);
+        setStatus(result?.attendanceClaimed
+          ? "Review saved. Attendance claim queued for host/staff verification; +40 attendance XP still requires evidence."
+          : copy.memberReviewSaved);
       } else {
         setStatus(formatReviewXpCopy(copy.reviewSavedWithXp, xpAmount, locale));
       }
@@ -490,6 +501,16 @@ export function SessionReviewForm({
             </p>
           </div>
         )}
+
+        {reviewerKind === "member" && canClaimAttendance ? (
+          <label data-testid="review-attendance-claim" className="flex items-start gap-3 rounded-xl border border-amber-300/30 bg-amber-300/5 p-3 text-sm text-amber-100">
+            <input type="checkbox" checked={claimAttendance}
+              onChange={(event) => setClaimAttendance(event.target.checked)}
+              disabled={disabled || busy || submitted}
+              className="mt-1 h-4 w-4 shrink-0 accent-amber-300" />
+            <span>I joined and actually played but missed the QR check-in. Submit an attendance claim with this review for independent verification. This does not automatically grant attendance XP or a verified tick.</span>
+          </label>
+        ) : null}
 
         <label className="flex min-h-11 items-start gap-3 text-sm text-mist">
           <input

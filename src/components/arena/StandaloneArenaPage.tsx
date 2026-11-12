@@ -42,6 +42,8 @@ import {
   fmt,
   ensureAC,
   fireBuzzer,
+  fireFullTimeBuzzer,
+  FULL_TIME_BUZZER_DURATION_MS,
   fireCountdownBeep,
   ArenaDigits,
   ArenaScoreNumber,
@@ -305,7 +307,7 @@ export function StandaloneArenaPage() {
         setHasStarted(false);
         endAtRef.current = null;
         try {
-          fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
+          fireFullTimeBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
         } catch {
           /* noop */
         }
@@ -317,7 +319,7 @@ export function StandaloneArenaPage() {
           ? `Full time · Draw ${s.leftScore}–${s.rightScore}`
           : `Full time · ${s.leftScore > s.rightScore ? s.leftName : s.rightName} wins ${s.leftScore}–${s.rightScore}`);
         // Let the selected final whistle/buzzer finish before announcing the real score.
-        const delay = !s.soundOn ? 0 : s.buzzer === "siren" ? 5200 : s.buzzer === "horn" ? 2200 : s.buzzer === "stadium" ? 1350 : s.buzzer === "whistle" ? 1100 : 700;
+        const delay = s.soundOn ? FULL_TIME_BUZZER_DURATION_MS : 0;
         finalVoiceTimeoutRef.current = window.setTimeout(() => {
           announcer.speak(`Full time. ${winner}. ${s.leftScore} to ${s.rightScore}.`,
             { priority: "high", dedupeKey: `ft-${s.game}` });

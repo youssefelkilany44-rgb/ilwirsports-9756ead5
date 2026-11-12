@@ -314,6 +314,7 @@ const submitInput = z
     tags: z.array(z.string().max(40)).max(5).default([]),
     review_text: z.string().max(500).default(""),
     consent_public: z.boolean().default(false),
+    claim_attendance: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -342,8 +343,34 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     // The RPC raises with the codes above; pass them through so the UI can map
     // one to a sentence instead of showing a Postgres string.
     if (error) throw new Error(error.message);
+
+    // A player who joined but missed the QR scan can self-attest through this
+    // review. Save a pending CLAIM only: never mark attendance verified, alter
+    // the roster status, insert accepted proofs or award the separate 40 XP.
+    // The host/staff must independently validate attendance evidence. A
+    // non-joined member review has no attendance-claim side effect.
+    let attendanceClaimed = false;
+    if (data.claim_attendance === true && state.kind === "member" && state.viewerMembership === "joined") {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: savedReview, error: lookupError } = await (supabaseAdmin as any)
+          .from("session_reviews").select("id")
+          .eq("session_id", data.session_id).eq("reviewer_id", userId).maybeSingle();
+        if (!lookupError && savedReview?.id) {
+          const { error: claimError } = await (supabaseAdmin as any)
+            .from("session_attendance_claims").upsert({
+              session_id: data.session_id, user_id: userId,
+              review_id: savedReview.id, source: "review_self_attested",
+            }, { onConflict: "session_id,user_id", ignoreDuplicates: true });
+          attendanceClaimed = !claimError;
+        }
+      } catch {
+        // Review is already saved. Never report a false submission failure.
+        console.warn("[session-review] pending attendance claim unavailable");
+      }
+    }
     await notifyIndexNowIfRecapQualifies(data.session_id);
-    return { ok: true as const, kind: state.kind };
+    return { ok: true as const, kind: state.kind, attendanceClaimed };
   });
 
 /**
@@ -458,11 +485,10 @@ function readClientIp(): string | undefined {
  * Verifies Turnstile server-side, hashes the guest email with SHA-256 before
  * calling the database RPC, and queues the review as `pending`.
  */
-// Spec 036 owner revision: anonymous visitors can READ the public story,
-// but must establish an authenticated account before they can submit a review.
-// This middleware prevents stale clients from bypassing the signed-in UI gate.
+// Guest reviews are public only for ended PUBLIC sessions and are protected by
+// server-verified Turnstile, per-email/per-IP rate limits, pending moderation,
+// and hash-only contact storage. No account creation is required to submit.
 export const submitGuestSessionReview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => guestSubmitInput.parse(d))
   .handler(async ({ data }) => {
     const turnstile = await verifyTurnstile({
@@ -470,6 +496,22 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
     });
     if (!turnstile.ok) {
       throw new Error(turnstile.reason ?? "captcha_invalid");
+    }
+    // The eight-argument SQL RPC applies content and rate limits but does not
+    // enforce visibility; gate private/cancelled sessions before service-role
+    // execution. A guessed UUID must not expose or accept private reviews.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: guestSession, error: guestSessionError } = await supabaseAdmin
+      .from("sessions").select("id,visibility,status,end_at")
+      .eq("id", data.session_id).maybeSingle();
+    if (guestSessionError || !guestSession || guestSession.visibility !== "public") {
+      throw new Error("session_not_found");
+    }
+    if (guestSession.status === "cancelled") throw new Error("session_cancelled");
+    const endMs = Date.parse(guestSession.end_at ?? "");
+    if (!Number.isFinite(endMs) || Date.now() < endMs ||
+        Date.now() > endMs + 14 * 86_400_000) {
+      throw new Error("review_window_closed");
     }
 
     const { hashGuestEmail, hashIp } = await import("./session-review-hash.server");
@@ -486,7 +528,6 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
       ipHash = null;
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // RV4 — the claim token is hashed here and stored with the review, so the review id alone is not
     // a credential. The nine-argument overload records it in the same transaction as the insert.
     const claimTokenHash = data.claim_token

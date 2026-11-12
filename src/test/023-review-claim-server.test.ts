@@ -234,16 +234,16 @@ describe("submitSessionReview routes by the viewer's kind", () => {
     expect(reviewRpcs().map((c) => c.fn)).toEqual(["submit_session_review"]);
   });
 
-  it("refuses a waitlisted viewer before any RPC is sent", async () => {
+  it("allows waitlisted member feedback but never grants verified attendance", async () => {
     seed({ status: "waitlist" });
-    await expect(submitAs(VIEWER)).rejects.toThrow(/qr_verified_attendance_required/);
-    expect(reviewRpcs()).toEqual([]);
+    await expect(submitAs(VIEWER)).resolves.toMatchObject({ ok: true, kind: "member", attendanceClaimed: false });
+    expect(reviewRpcs().map((c) => c.fn)).toEqual(["submit_member_session_review"]);
   });
 
-  it("refuses attended-without-stamp before any RPC is sent", async () => {
+  it("treats attended-without-stamp as unverified moderated member feedback", async () => {
     seed({ status: "attended", attendedAt: null });
-    await expect(submitAs(VIEWER)).rejects.toThrow(/qr_verified_attendance_required/);
-    expect(reviewRpcs()).toEqual([]);
+    await expect(submitAs(VIEWER)).resolves.toMatchObject({ ok: true, kind: "member", attendanceClaimed: false });
+    expect(reviewRpcs().map((c) => c.fn)).toEqual(["submit_member_session_review"]);
   });
 
   it("refuses a host before any RPC is sent", async () => {
@@ -378,11 +378,10 @@ describe("getSessionReviewState returns kind and claimedAttendance", () => {
     });
   });
 
-  it("a waitlisted player cannot review and has no claim", async () => {
+  it("waitlisted accounts can give feedback but cannot claim attendance without joining", async () => {
     seed({ status: "waitlist" });
     await expect(read()).resolves.toMatchObject({
-      canReview: false,
-      kind: null,
+      canReview: true, kind: "member", viewerMembership: "waitlist",
       claimedAttendance: false,
     });
   });

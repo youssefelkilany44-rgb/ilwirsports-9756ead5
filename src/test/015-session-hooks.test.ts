@@ -327,10 +327,12 @@ describe("015 T061 — lifecycle call sites are wired without behaviour change",
       "export const cancelParticipation =",
       "export const joinSession =",
     );
-    expect(leave).toContain('status: "left"');
-    const update = leave.indexOf('status: "left"');
+    // The current session release is an atomic server RPC, not an exposed
+    // client-side status update. Hooks must follow the confirmed transition.
+    expect(leave).toContain('"release_session_participant_and_promote_waitlist"');
+    const transition = leave.indexOf('"release_session_participant_and_promote_waitlist"');
     const afterLeave = leave.indexOf('runSessionHooks("afterLeave"');
-    expect(afterLeave).toBeGreaterThan(update);
+    expect(afterLeave).toBeGreaterThan(transition);
     expect(leave).toContain('await runSessionHooks("afterLeave"');
     expect(leave).toContain("return { ok: true, promotedUserId };");
   });

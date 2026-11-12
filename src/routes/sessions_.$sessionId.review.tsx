@@ -189,22 +189,25 @@ export async function submitRouteReview(
     return { warning: null };
   }
 
+  let attendanceClaimed = false;
   try {
-    await deps.submitReview({
+    const saved = await deps.submitReview({
       data: {
         session_id: draft.sessionId,
         stars: draft.stars,
         tags: draft.tags,
         review_text: draft.reviewText,
         consent_public: draft.consentPublic,
+        ...(draft.claimAttendance === true ? { claim_attendance: true } : {}),
       },
     });
+    attendanceClaimed = Boolean((saved as { attendanceClaimed?: boolean } | null)?.attendanceClaimed);
   } catch (err: unknown) {
     throw friendlyReviewError(err, "That review could not be saved. Please try again.");
   }
 
   // The review is saved. From here on, nothing may say it failed.
-  if (!draft.photoFiles || draft.photoFiles.length === 0) return { warning: null };
+  if (!draft.photoFiles || draft.photoFiles.length === 0) return { warning: null, attendanceClaimed };
   try {
     await deps.uploadPhotos({
       sessionId: draft.sessionId,
@@ -213,10 +216,11 @@ export async function submitRouteReview(
       consentPublic: draft.consentPublic,
       sport: input.sport ?? null,
     });
-    return { warning: null };
+    return { warning: null, attendanceClaimed };
   } catch {
     return {
       warning: deps.photoWarningCopy ?? getReviewLocaleCopy("en").photoUploadWarning,
+      attendanceClaimed,
     };
   }
 }
@@ -229,6 +233,7 @@ export type SessionReviewDeepLinkSheetProps = {
   canReview?: boolean;
   alreadyReviewed?: boolean;
   reviewerKind?: ReviewerKind;
+  canClaimAttendance?: boolean;
   locale?: SupportedReviewLocale;
   onSubmit?: SessionReviewSectionProps["onSubmit"];
   onSignInClick?: () => void;
@@ -243,6 +248,7 @@ export function SessionReviewDeepLinkSheet({
   canReview = false,
   alreadyReviewed = false,
   reviewerKind,
+  canClaimAttendance = false,
   locale = "en",
   onSubmit,
   onSignInClick,
@@ -291,6 +297,7 @@ export function SessionReviewDeepLinkSheet({
           canReview={canReview}
           alreadyReviewed={alreadyReviewed}
           reviewerKind={effectiveKind}
+          canClaimAttendance={canClaimAttendance}
           locale={locale}
           onSignInClick={handleSignIn}
           hidePrompt={embedded}
@@ -510,14 +517,14 @@ export function SessionReviewRouteComponent({
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-300">Matchday recognition</p>
           <h2 className="mt-1 flex items-center gap-2 font-display text-xl font-bold text-pearl"><Trophy aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-300" /> Vote for session MVP</h2>
           <p className="mt-2 text-sm leading-relaxed text-mist">
-            Joined and confirmed players can vote once for a teammate when voting opens.
+            Any signed-in member can vote once for a joined player when voting opens — no QR scan required.
             Voting closes 48 hours after the match ends. Guests can review, but cannot vote or see the private lineup.
           </p>
           {signedIn ? (
             <SessionWrapupCard sessionId={sessionId} status="completed" />
           ) : (
             <p className="mt-3 text-xs leading-6 text-amber-100">
-              Sign in to see MVP voting eligibility. Guests cannot vote or view the private player lineup.
+              Sign in to cast one vote. Private player profiles remain hidden; reviewing and confirming attendance are separate.
             </p>
           )}
         </section>
@@ -583,6 +590,7 @@ export function SessionReviewRouteComponent({
           canReview={signedIn ? Boolean(reviewState?.canReview) : true}
           // A joined player who did not scan in is a MEMBER reviewer: never show the verified tick for them.
           reviewerKind={reviewState?.kind === "member" ? "member" : undefined}
+          canClaimAttendance={reviewState?.viewerMembership === "joined"}
           alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}
           onSubmit={handleReviewSubmit}
         />

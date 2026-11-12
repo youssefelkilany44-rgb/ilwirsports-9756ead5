@@ -45,6 +45,7 @@ export type SessionReviewSectionProps = {
   onSubmit: SessionReviewFormProps["onSubmit"];
   xpAmount?: number;
   reviewerKind?: ReviewerKind;
+  canClaimAttendance?: boolean;
   locale?: SupportedReviewLocale;
   onSignInClick?: () => void;
   photoFiles?: File[];
@@ -62,6 +63,7 @@ export function SessionReviewSection({
   onSubmit,
   xpAmount,
   reviewerKind,
+  canClaimAttendance,
   locale,
   onSignInClick,
   photoFiles,
@@ -100,6 +102,7 @@ export function SessionReviewSection({
         onSubmit={onSubmit}
         xpAmount={xpAmount}
         reviewerKind={reviewerKind}
+        canClaimAttendance={canClaimAttendance}
         locale={locale}
         onSignInClick={onSignInClick}
         photoFiles={photoFiles}

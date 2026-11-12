@@ -721,3 +721,15 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - [x] [PHASE B] Red regression then exact generated-FAQ display projection; author-written copy, stored article, payment, attendance and XP unchanged; focused tests 19/19 pass.
 - [ ] [PHASE C] Recheck current origin/main, full TypeScript + mandatory pre-push guard, non-force fast-forward main push and Lovable exact source sync.
 - [ ] [PHASE D] Confirm Lovable deployment and custom-domain 390/1280px updated FAQ, no console/overflow/5xx errors; maintain independent attendance proof and author preservation.
+
+
+## R47 / A86–A87 — MVP ballot, review claim and Arena full-time (12 Nov 2026 MYT)
+- [x] [PHASE A] Recovered both owner screenshot comments and existing 85-annotation ledger; confirmed production vote expression-unique index, previous attended-only RLS, joined-player sessions, and separate review/attendance XP authority. Article Brain counts and cron verified read-only.
+- [x] [PHASE B] Source: authenticated public MVP voting independent of QR scan with per-session dedupe, nominee truth and private profile masking; explicit joined-player self-attested attendance claim from review, pending independent check; guest Turnstile-backed pending review route; shared 3 × 1.2s full-time buzzer with 0.35s gaps and separate announcer cue.
+- [x] [TESTS focused] 138/138 tests across eleven suites, 39/39 disposable session-core SQL assertions, then 83/83 scoped follow-up tests including updated Spec015 hooks; diff review 0 blocking findings, diff --check clean.
+- [ ] [TESTS protected] Repeat 8GB TypeScript and guard after final committed source; no local production build per owner release rule.
+- [ ] [PHASE C] Review and commit scoped diff; current main fast-forward check, full mandatory `pre-push-main-guard` and non-force push; Lovable exact-SHA synced and deploy accepted.
+- [ ] [PHASE D] Confirm custom-domain served SHA; live 390px/1280px MVP signup/auth/one vote/nominee privacy, guest moderation/Turnstile, joined-player attendance claim without automatic XP, final game audio 3 long blasts + offline persistence/mute/volume, no console/overflow errors.
+- [ ] [AUTHORITY] Independent host/staff attendance proof workflow for review claims and +40 XP validated end-to-end; never auto-grant attendance or claim real QR scan by submitting feedback.
+- [ ] [SEO] Repeat Article Brain production job receipts, source-backed auto-repair attempts, Google Search Console index coverage; retain quality and manual content guards. An active scheduler cannot guarantee indexing or unlimited publish volume.
+Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 complete while its other unchecked tasks remain.
