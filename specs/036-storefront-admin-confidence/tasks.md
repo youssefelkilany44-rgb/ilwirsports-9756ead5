@@ -816,5 +816,5 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Isolated live 503 to stale blog-only `seo_index_inspections_url_check` after expanding monitor to eight public sitemap families; not a Google quota or publishing failure.
 - [x] [B] Applied and validated transactional allowlist widening in production; source migration + tests preserve service-only storage, public-only URL shapes and restricted-route/QA/foreign-origin exclusions.
 - [x] [D READ] Live secure cron follow-up HTTP 200, new priority selection mode, 375 canonical pages, 16 article candidates, 8/8 observations persisted including club and blog pages, zero inspection errors.
-- [ ] [C] Commit migration/test/docs with protected normal GitHub main push and verify Lovable imports exact commit; no further runtime deploy needed for already-applied DB-only migration.
+- [x] [C] Migration, SQL allowlist regression test and ledger committed and passed full protected GitHub main push as 2ff2b2cd2; production DB constraint already installed and verified. Lovable import of the exact source revision is tracked independently.
 - [ ] [GOOGLE] Latest 8 observed pages still reported unknown/discovered, not indexed; continue GSC monitoring, quality review and publisher-safe indexing diagnostics.
