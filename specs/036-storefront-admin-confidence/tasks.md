@@ -783,19 +783,21 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R54 / existing A91 — Home MVP aggregate uses server authorization (13 Nov 2026 MYT)
 - [x] [A] Live Home MVP tile was unknown despite 1 real MVP award; DB anon SELECT is denied on private MVP awards while service role is permitted. Root cause: public feed passed anon client to countMvpPlayers.
 - [x] [B] Changed only server-side count call to existing supabaseAdmin, kept private award identities internal, unknown-on-error fallback and dedupe. Four focused suites 35/35 PASS. Evidence: r54-a91-mvp-public-counter-20261113.md.
-- [ ] [C] TypeScript, full protected guard, normal non-force GitHub main push, Lovable exact source and custom-domain rollout.
-- [ ] [D] Live Home 375px/1280px MVP count=1 matching source/leaderboard; no console/overflow errors or privacy regression.
+- [x] [C] TypeScript/guard passed, normal main commit e94efe608 and Lovable exact import; custom domain rollout verified in R54/R59.
+- [x] [D] Live Home 375px/1280px MVP count=1, no console/overflow errors or privacy regression in 9/9 R59 public Chrome checks.
 - [x] [A90 browser partial] Home 2 attendance-verified equals /play 2 verified at 375px/1280px; /play shows 7 open separately, 0 JS errors and no overflow. A90 moderation revocation/negative cases still open.
 
 ## R55 / Owner annotations A97–A101 (13 Nov 2026 MYT)
 - [x] [A] New five screenshots deduplicated against A96 (new owner edits to ballot, tier ring, host WhatsApp, host attendance and Article Brain). Live cron and award constraints, host XP, GSC status grounded. Evidence owner-101-mvp-seo-20261113.md.
 - [x] [B] Host and genuine joined non-host MVP votes; guest/outsider denied; system-only 48h cron auto-open/close; rank/podium/tier/secure nominee UI; five-pillar host WhatsApp invitation; distinct XP ref types, pref-aware winner notifications. IndexNow key file for 15 new guides.
-- [ ] [C] Full TypeScript + focused regressions, protected review/security/pre-push gate, non-force GitHub push, Lovable source sync/deploy, validate custom-domain asset and key file.
+- [x] [C] Full TypeScript, focused regressions, protected code review/GitHub main through 5c9d7218c, Lovable import and live custom-domain MVP assets/IndexNow key verified; public QA 9/9 and 27/27.
 - [ ] [D] Real QA player+host+outsider/guest, one vote, 48h settled, in-app/FCM/email and leaderboard/XP readback, clipboard/tier rings/ranking mobile and reduced-motion.
-- [ ] [AUTHORITY] Legacy DB award_session_mvp RPC remains directly executable by authenticated clients; verify and enforce system-only MVP without breaking other award categories or Arena pathways.
-- [ ] [RELIABILITY] Award insert failure after resolved flag requires a retryable repair/reconciliation path; current source logs and returns error but cron ignores resolved row.
+- [x] [AUTHORITY] Existing authenticated award RPC cannot write MVP due enabled award trigger; direct ballot writes denied; sessions MVP fields protected by enabled trigger. Other honours unaffected. Verified DB grants/triggers under R56–R58.
+- [x] [RELIABILITY] Service-only settle_session_mvp_atomic commits winner award + resolved flag in one SQL transaction; failed award rolls both back for cron retry. No existing MVP records changed.
+- [ ] [FOLLOW-UP] Independent downstream winner XP/push/email failure reconciliation and authorized 48h live settlement acceptance remain open.
 - [ ] [HOST ATTENDANCE] Host earns separate +80 session_hosted XP; verified session and blue tick are not physical host attendance evidence. No automatic +40 attended XP without independent host proof/approved policy.
-- [ ] [SEO] Verify IndexNow key and submit receipts for recently published guides; GSC inspected eight guides unknown and Obsidian discovered-not-indexed. Do not globally remove justified noindex or guarantee Google indexing.
+- [x] [SEO DISCOVERY] Live public IndexNow key HTTP 200/exact on both domains; 15/15 independent guides submitted; GSC monitor manual secure cron HTTP 200, 8/8 observations saved, Google PASS 1/8; retain justified noindex.
+- [ ] [SEO INDEXING] Google still reports recently published guides unknown or discovered-not-indexed; monitor results over time; no indexing guarantee or mass noindex removal.
 
 ## R59 / A101 — public MVP rollout and Google index-monitor fairness (13 Nov MYT)
 - [x] A97–A99 [C] GitHub main protected release through 5c9d7218c; Lovable imported exact revision and deployed; custom-domain new Sessions bundle verified.
@@ -804,5 +806,15 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] A101 [INDEXNOW] Verification key reachable on both public domains, 15 independent guides successfully submitted to participating engines.
 - [x] A101 [GSC MONITOR] Manual secure cron invocation returned HTTP 200, 375 eligible URLs, 8/8 observations, 1 indexed and 7 not-confirmed, zero errors; stored inspections updated.
 - [x] A101 [SEO SOURCE] Smart bounded daily inspection prioritization implemented with 7/30-day cooldown and 15/15 focused tests; avoids publishing or editing authored article bodies.
-- [ ] A101 [SEO LIVE] Publish smart selection, rerun monitor, confirm `inspection_selection=uninspected_articles_first` from HTTP receipt; verify Search Console indexing over time.
+- [x] A101 [SEO LIVE] Lovable imported 11ff99961 and served new GSC priority code. Initial eight-observation batch encountered blog-only storage CHECK, which was corrected by R61 migration; next secure cron HTTP 200 returned inspection_selection=uninspected_articles_first, featured 16 public articles, 8/8 observations saved including club URLs, no errors.
+- [ ] A101 [GOOGLE INDEXING] Eight latest observations not indexed/confirmed; continue scheduled Google URL Inspection and useful, source-backed internal linking. Search inclusion is outside publisher control.
 - [ ] A100 [HOST ATTENDANCE] Hosting XP +80 established, physical host attendance +40 cannot be inferred from another player's review; require independent attendance provenance for any additional attendance award.
+
+- [ ] A101 [CTR OPPORTUNITY] Assess GSC-backed `/futsal-kuala-lumpur` and `/blog/best-futsal-courts-kuala-lumpur` titles/snippets against owned article meaning, preserve manual authorship and seek measurable CTR lift without invented claims.
+
+## R61 / A101 — GSC multi-family storage repair (13 Nov MYT)
+- [x] [A] Isolated live 503 to stale blog-only `seo_index_inspections_url_check` after expanding monitor to eight public sitemap families; not a Google quota or publishing failure.
+- [x] [B] Applied and validated transactional allowlist widening in production; source migration + tests preserve service-only storage, public-only URL shapes and restricted-route/QA/foreign-origin exclusions.
+- [x] [D READ] Live secure cron follow-up HTTP 200, new priority selection mode, 375 canonical pages, 16 article candidates, 8/8 observations persisted including club and blog pages, zero inspection errors.
+- [ ] [C] Commit migration/test/docs with protected normal GitHub main push and verify Lovable imports exact commit; no further runtime deploy needed for already-applied DB-only migration.
+- [ ] [GOOGLE] Latest 8 observed pages still reported unknown/discovered, not indexed; continue GSC monitoring, quality review and publisher-safe indexing diagnostics.

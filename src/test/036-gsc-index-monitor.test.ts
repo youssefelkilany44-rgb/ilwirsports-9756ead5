@@ -123,6 +123,30 @@ describe("Spec 036 / bounded daily Search Console URL inspection", () => {
     expect(sql).not.toContain("UPDATE public.articles");
     expect(sql).not.toContain("TRUNCATE");
   });
+  it("inspection storage admits only vetted public sitemap families, never admin, QA, query or foreign URLs", () => {
+    const sql = file("supabase/migrations/20261113070500_spec036_gsc_all_public_route_inspection.sql");
+    expect(sql).toContain("VALIDATE CONSTRAINT seo_index_inspections_url_check");
+    expect(sql).toContain("COMMENT ON CONSTRAINT seo_index_inspections_url_check");
+    expect(sql).not.toContain("UPDATE public.articles");
+    expect(sql).not.toContain("TRUNCATE");
+    const allowedPattern = sql.match(/AND url ~ '([^']+)'/)?.[1];
+    const rejectedPatterns = [...sql.matchAll(/AND url !~ '([^']+)'/g)].map((m) => m[1]);
+    expect(allowedPattern).toBeTruthy();
+    expect(rejectedPatterns).toHaveLength(2);
+    const allowed = new RegExp(allowedPattern!);
+    const denied = rejectedPatterns.map((pattern) => new RegExp(pattern));
+    const accepted = (url: string) => url.length <= 450 && allowed.test(url) && denied.every((re) => !re.test(url));
+    for (const route of ["/", "/blog", "/blog/guide", "/about", "/club/public-club",
+      "/session/public-match", "/sports/futsal/kuala-lumpur", "/product/official-jersey", "/venues/public-court"]) {
+      expect(accepted(base + route)).toBe(true);
+    }
+    for (const url of [base + "/admin", base + "/checkout", base + "/session/qa-fixture",
+      base + "/club/test-team", base + "/blog/guide?utm_source=x",
+      base + "/session/id#hash", "https://other.example/blog/guide"]) {
+      expect(accepted(url)).toBe(false);
+    }
+  });
+
   it("admin status shows unavailable rather than fictional success before migration", () => {
     const source = file("src/lib/article-agent-status.functions.ts");
     const ui = file("src/routes/admin.article-agent.tsx");
