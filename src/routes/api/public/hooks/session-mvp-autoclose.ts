@@ -116,9 +116,110 @@ export const Route = createFileRoute("/api/public/hooks/session-mvp-autoclose")(
           }
         }
 
+        // Recovery: a committed winner award MUST NOT depend on an ephemeral
+        // process successfully sending an in-app bell or push. Reconcile only
+        // genuine system-resolved winners from the last seven days. The DB
+        // unique index on (user_id,type,link) makes concurrent bell retries
+        // idempotent; notification_history's existing dedupe key does the
+        // same for FCM/email dispatch. Never reopen voting or touch XP here.
+        const recentResolvedIso = new Date(Date.now() - 7 * 86_400_000).toISOString();
+        const { data: settledWinners, error: winnerScanError } = await supabaseAdmin
+          .from("sessions")
+          .select("id,title,mvp_user_id")
+          .not("mvp_resolved_at", "is", null)
+          .not("mvp_user_id", "is", null)
+          .gte("mvp_resolved_at", recentResolvedIso)
+          .order("mvp_resolved_at", { ascending: false })
+          .limit(100);
+        let bellsRestored = 0;
+        let notificationRetryAttempts = 0;
+        let reconciliationFailed = winnerScanError ? 1 : 0;
+        for (const item of (settledWinners ?? []) as Array<{
+          id: string; title: string | null; mvp_user_id: string | null;
+        }>) {
+          if (!item.mvp_user_id) continue;
+          const winnerId = item.mvp_user_id;
+          const bellLink = `/sessions/${item.id}/review`;
+          const dedupeKey = `mvp_won:${item.id}:${winnerId}`;
+          try {
+            const { data: existingBell, error: bellReadError } = await supabaseAdmin
+              .from("notifications")
+              .select("id")
+              .eq("user_id", winnerId)
+              .eq("type", "session_mvp_awarded")
+              .eq("link", bellLink)
+              .limit(1)
+              .maybeSingle();
+            if (bellReadError) { reconciliationFailed++; continue; }
+            if (!existingBell) {
+              const { createBellNotification } = await import("@/lib/bell-notification.server");
+              const created = await createBellNotification({
+                userId: winnerId,
+                type: "session_mvp_awarded",
+                title: "🏆 You are the session MVP!",
+                body: `Your teammates voted you MVP at ${item.title ?? "the match"}.`,
+                link: bellLink,
+                logTag: "session.mvp_notification_reconcile",
+              });
+              // A concurrent cron can win the unique insert race, which is
+              // success, not a delivery failure; verify from source of truth.
+              if (!created) {
+                const { data: nowExists } = await supabaseAdmin.from("notifications")
+                  .select("id")
+                  .eq("user_id", winnerId)
+                  .eq("type", "session_mvp_awarded")
+                  .eq("link", bellLink)
+                  .limit(1)
+                  .maybeSingle();
+                if (!nowExists) { reconciliationFailed++; continue; }
+              }
+              bellsRestored++;
+            }
+
+            // notifyUsers handles per-user consent, dedupes via its
+            // non-partial (user_id,dedupe_key) history unique constraint, and
+            // uses FCM or transactional email fallback. Never replay if the
+            // original event is already recorded.
+            const { data: existingEvent, error: historyReadError } = await supabaseAdmin
+              .from("notification_history")
+              .select("id")
+              .eq("user_id", winnerId)
+              .eq("dedupe_key", dedupeKey)
+              .limit(1)
+              .maybeSingle();
+            if (historyReadError) { reconciliationFailed++; continue; }
+            if (!existingEvent) {
+              const { notifyUsers } = await import("@/lib/notify.server");
+              const delivery = await notifyUsers({
+                userIds: [winnerId],
+                category: "achievements",
+                title: "👑 You were voted MVP!",
+                body: `Players voted you MVP at ${item.title ?? "the session"}.`,
+                url: `/sessions/${item.id}`,
+                dedupeKey,
+                event: "session_mvp_awarded",
+                source: "session-mvp-autoclose.reconcile",
+              });
+              notificationRetryAttempts++;
+              if (delivery.failed > 0) reconciliationFailed++;
+            }
+          } catch (e) {
+            reconciliationFailed++;
+            console.warn("[mvp-autoclose] winner reconciliation failed", item.id, (e as Error).message);
+          }
+        }
+
+        const healthy = openFailed === 0 && failed === 0 && reconciliationFailed === 0;
         return new Response(
-          JSON.stringify({ ok: openFailed === 0 && failed === 0, opened, openFailed, scanned: (due ?? []).length, resolved, failed }),
-          { headers: { "Content-Type": "application/json" } },
+          JSON.stringify({
+            ok: healthy, opened, openFailed, scanned: (due ?? []).length,
+            resolved, failed, bellsRestored, notificationRetryAttempts,
+            reconciliationFailed,
+          }),
+          {
+            status: healthy ? 200 : 503,
+            headers: { "Content-Type": "application/json" },
+          },
         );
       },
     },

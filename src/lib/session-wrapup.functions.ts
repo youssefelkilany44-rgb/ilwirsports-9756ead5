@@ -555,11 +555,15 @@ export async function _resolveSessionMvpInternal(
     // Notify winner + participants.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
-      const { data: parts } = await supabase
+      // Do not send private team recognition to left/kicked/waitlisted
+      // accounts; the joined/attended roll is the authority here.
+      const { data: parts } = await supabaseAdmin
         .from("session_participants")
-        .select("user_id")
-        .eq("session_id", args.session_id);
-      const ids = ((parts ?? []) as any[]).map((p) => p.user_id).filter(Boolean);
+        .select("user_id,status")
+        .eq("session_id", args.session_id)
+        .in("status", ["joined", "attended"]);
+      const ids = ((parts ?? []) as Array<{ user_id: string | null }>).map((p) => p.user_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
       await notifyUsers({
         userIds: [winner],
         category: "achievements",

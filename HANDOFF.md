@@ -7666,3 +7666,7 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - Production read-only Chrome three fresh QA states admin/player_m/player_f all 200, outsider no vote CTA, no errors/overflow; archived QA script outside repo.
 - RSX current 2 genuine joined players host + nonhost; one legacy nonhost vote nominates host, excluded by source tally but currently occupies unique ballot slot. Recast must be designed with audit and no silent historical deletion. Host/member actual cast, notification/XP and physical attendance validation still open.
 - NEXT: protected test-commit push and Lovable SHA reconciliation; evaluate audited legacy recast separately. Spec036 older tasks unchanged.
+
+## R63 — 2026-11-13 MVP notification delivery recovery
+- New source migration 20261113075500_spec036_mvp_winner_bell_idempotence.sql installed live; production notifications_mvp_winner_unique verified, 0 previous official MVP bell duplicates/rows. Cron and resolver source changes staged; inspect src/routes/api/public/hooks/session-mvp-autoclose.ts and src/lib/session-wrapup.functions.ts; 18/18 tests passed including PGlite.
+- Recovery checks official settled winners from last seven days, creates missing bell once under unique constraint and retries only missing notification_history event with pref-aware send; excludes left/waitlisted players from reveal; no XP/vote mutations. Need protected push, Lovable deploy exact SHA, new secure cron receipt, and real joined host/player QA still open. No actual recent winners exist yet.

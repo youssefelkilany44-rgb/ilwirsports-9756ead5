@@ -51,6 +51,12 @@ beforeAll(async () => {
       game_number integer,
       created_at timestamptz DEFAULT now()
     );
+    CREATE TABLE public.notifications (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL,
+      type text NOT NULL,
+      link text
+    );
     ALTER TABLE public.session_mvp_votes ENABLE ROW LEVEL SECURITY;
     CREATE POLICY mvp_vote_attendee_write ON public.session_mvp_votes
       FOR ALL TO authenticated USING (true) WITH CHECK (true);
@@ -63,10 +69,11 @@ beforeAll(async () => {
   await db.exec(migr("20261113054700_spec036_mvp_system_atomic_settlement.sql"));
   await db.exec(migr("20261113055500_spec036_mvp_ballot_server_write_only.sql"));
   await db.exec(migr("20261113061000_spec036_mvp_session_fields_system_only.sql"));
+  await db.exec(migr("20261113075500_spec036_mvp_winner_bell_idempotence.sql"));
 });
 beforeEach(async () => {
   await role("service_role");
-  await db.exec("TRUNCATE public.session_mvp_votes,public.session_mvp_awards,public.session_participants,public.sessions CASCADE;");
+  await db.exec("TRUNCATE public.notifications,public.session_mvp_votes,public.session_mvp_awards,public.session_participants,public.sessions CASCADE;");
   await db.query(
     `INSERT INTO public.sessions(id,host_id,status,end_at,mvp_voting_closes_at)
      VALUES($1,$2,'completed',now()-interval '4 days',now()-interval '2 days')`, [session,host]);
@@ -134,6 +141,17 @@ describe("Spec036 A97 live-equivalent PostgreSQL MVP authority", () => {
       "SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,joined]);
     expect(b.rows[0]).toMatchObject({settled:false,award_inserted:false});
     expect(await count("public.session_mvp_awards")).toBe(1);
+  });
+  it("uniquely stores one official MVP bell per winner/session without affecting other notifications",async()=>{
+    const link = "/sessions/" + session + "/review";
+    const q = "INSERT INTO public.notifications(user_id,type,link) VALUES($1,$2,$3)";
+    await db.query(q,[joined,"session_mvp_awarded",link]);
+    await expect(db.query(q,[joined,"session_mvp_awarded",link]))
+      .rejects.toThrow(/duplicate key/);
+    await db.query(q,[joined,"session_mvp_awarded","/sessions/other/review"]);
+    await db.query(q,[joined,"session_open",link]);
+    await db.query(q,[host,"session_mvp_awarded",link]);
+    expect(await count("public.notifications")).toBe(4);
   });
   it("rolls back the session resolved flag if inserting the award fails",async()=>{
     await db.exec(`

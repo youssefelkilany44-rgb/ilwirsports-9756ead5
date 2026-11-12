@@ -825,3 +825,11 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [LEGACY BALLOT] Joined player previously voted for host on RSX; filtered from current tally but unique constraint can block legitimate recast. Define audited invalid-ballot replacement policy, test race/idempotence, preserve original evidence, then deploy without arbitrary user-data mutation.
 - [ ] [D AUTH] Genuine joined nonhost and host cast in permitted window; readback votes/XP, notifications and automatic deadline winner after 48h; safe nonproduction fixture required, do not fabricate production XP.
 - [ ] [HOST XP] Existing host +80 session_hosted award is real; attendee +40 requires independent physical attendance provenance, not mere session validation. Preserve payout and leaderboard fairness.
+
+## R63 / A97 — winner recognition resilience (13 Nov MYT)
+- [x] [A] Diagnosed best-effort winner bell/FCM/email side effects after atomic MVP settlement; permanent missed-bell risk. Found no recent resolved winners and zero existing official winner bell records, so no data correction needed.
+- [x] [B DB] Installed and verified MVP-only unique (user_id,type,link) index for durable once-only in-app winner celebration. Existing notification RLS/grants unchanged.
+- [x] [B SOURCE] Cron reconciles recent resolved winners (7d/100), read-checks missing bells, races safely on uniqueness, uses notification_history dedupe for preference-aware FCM/email retries, reports HTTP 503 on genuine errors. Resolver restricts reveal recipients to joined/attended.
+- [x] [C TEST] 18/18 focused tests including disposable PostgreSQL unique-index and source recovery checks PASS.
+- [ ] [C RELEASE] TypeScript + protected GitHub main push, Lovable exact import/deploy and verified production cron response with `bellsRestored` and `reconciliationFailed` metrics.
+- [ ] [D ACTUAL] A genuine MVP winner's award, bell, opt-in push/email, celebration and leaderboard counter readback; test missing bell recovery in isolated QA fixture without fabricating production awards.
