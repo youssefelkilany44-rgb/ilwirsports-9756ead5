@@ -32,9 +32,13 @@ describe("Spec036 A76-A81 owner annotations — review route and clarity", () =>
     expect(history).toContain('data-testid="history-session-review-actions"');
     expect(history).toContain("isPast && !isCancelled && s?.id");
     expect(history).toContain("encodeURIComponent(s.id)");
-    expect(history).toContain("/review#leave-review");
-    expect(history).toContain("Copy review link for players");
-    expect(history).toContain("Attendance is verified separately.");
+    expect(history).toContain('href={`${reviewPath}#leave-review`}');
+    expect(history).toContain("Copy player review invitation");
+    expect(history).toContain("await copyTextWithFallback(invitation)");
+    expect(history).toContain("buildReviewWhatsAppMessage");
+    expect(history).toContain("`/session/${encodeURIComponent(premiumSlug)}/review`");
+    expect(history).toContain("Attendance and +40 XP require accepted proof.");
+    expect(history).not.toContain("absolute bottom-3 right-3 z-40");
     expect(history).not.toContain("Earn +40 XP on review");
   });
 

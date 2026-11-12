@@ -741,3 +741,15 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [FOCUSED] `src/test/036-review-a84-a85-gateway.test.ts`: exact production closing-marker/escaped-period regression plus negative manual control; 8/8 PASS.
 - [ ] [PHASE C] Full protected TypeScript/main guard, fast-forward commit and Lovable source sync/publish; never bypass main hook or build locally.
 - [ ] [PHASE D] Verify latest /version.json matches new commit and 390/1280 hydrated ended-story FAQ no longer contains spots-left, original body remains byte-for-byte unchanged, no JS errors or overflow.
+
+
+## R49 / Spec036 owner annotations A88–A91 (12 Nov 2026 MYT)
+- [x] R49-A A88–A91 reconciled against A70/A75/A79/A82/A84 and current source; detailed `owner-91-annotations-20261112.md`. No guessed attendance.
+- [x] R49-B1 A88 source: direct premium slug review link on History, host ready-to-send invitation with clipboard fallback, joined player direct review, move Use again into document flow and prevent overlay interception.
+- [x] R49-B2 A88 focused History/reuse tests 13/13 PASS, session-core policy PGlite 39 assertions PASS, git diff --check PASS; not production evidence.
+- [ ] R49-C1 8 GB TypeScript, diff review, guarded main fast-forward, Lovable import/publish, real authenticated 375/472/1280px tap/copy/slug review link QA.
+- [ ] R49-B3 A89 independently moderated actual joined-member review may confirm community feedback; maintain separate physical attendance check-in and XP proof.
+- [ ] R49-B4 A90 truthful Home /play shared stats predicates and labels (hosted vs reviewed vs verified); never relabel 48 hosted as 48 validated without evidence.
+- [ ] R49-D1 A91 distinct real MVP count 1 source+DB, verify /play and leaderboard parity in live role/device QA.
+- [ ] R49-D2 A82 standalone Arena sound offline physical-device audibility and headphone safety; browser cannot override hardware/OS volume caps.
+- [ ] R49-D3 AdSense independent approval, Article Brain source-backed original public guides, GA4/GSC monitoring; zero ranking/indexing promises.

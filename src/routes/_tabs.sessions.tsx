@@ -23,6 +23,9 @@ import { useAskPillAboveFab } from "@/hooks/use-ask-pill-above-fab";
 import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
 import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
+import { APP_ORIGIN } from "@/lib/routes";
+import { copyTextWithFallback } from "@/lib/clipboard";
+import { buildReviewWhatsAppMessage } from "@/lib/session-review/copy";
 
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
@@ -1236,6 +1239,10 @@ function SessionRow({
   const isCancelled = s?.status === "cancelled";
   const isPast =
     isCancelled || s?.status === "completed" || (mounted && endMs > 0 && Date.now() > endMs);
+  const premiumSlug = typeof s?.slug === "string" ? s.slug.trim() : "";
+  const reviewPath = premiumSlug
+    ? `/session/${encodeURIComponent(premiumSlug)}/review`
+    : `/sessions/${encodeURIComponent(String(s?.id ?? ""))}/review`;
 
   // Readable start/end strings shown on History rows (for both users + hosts).
   // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
@@ -1256,28 +1263,26 @@ function SessionRow({
     >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
       {isPast && !isCancelled && s?.id && (
-        <div data-testid="history-session-review-actions" className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-core/25 bg-onyx/70 p-2">
+        <div data-testid="history-session-review-actions" className="relative z-50 mt-2 flex flex-col gap-2 rounded-xl border border-emerald-core/25 bg-onyx/70 p-2">
           {s.is_host ? (
-            <button type="button" aria-label={`Copy the review link for ${s.title || "this session"}`}
+            <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}
               onClick={async () => {
-                try {
-                  const link = `https://ilwirsports.app/sessions/${encodeURIComponent(s.id)}/review`;
-                  await navigator.clipboard.writeText(link);
-                  setReviewLinkCopied(true);
-                } catch { setReviewLinkCopied(false); }
+                const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
+                const invitation = `${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\nSigned-in members can earn 10 review XP where eligible. If you played but missed your QR scan, sign in and request an attendance check. Attendance and its 40 XP require separately accepted evidence.`;
+                setReviewLinkCopied(await copyTextWithFallback(invitation));
               }}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-bold text-gold focus-visible:ring-2 focus-visible:ring-gold">
-              {reviewLinkCopied ? "Review link copied" : "Copy review link for players"}
+              {reviewLinkCopied ? "Invitation ready to paste" : "Copy player review invitation"}
             </button>
           ) : (
-            <a href={`/sessions/${encodeURIComponent(s.id)}/review#leave-review`}
+            <a href={`${reviewPath}#leave-review`}
               aria-label={`Review ${s.title || "this session"} and see your XP eligibility`}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-glow px-3 text-xs font-bold text-onyx focus-visible:ring-2 focus-visible:ring-gold">
               Review session · Check XP
             </a>
           )}
-          <span className="max-w-32 text-[10px] leading-4 text-mist">
-            {s.is_host ? "Each match has its own link." : "Review +10 XP. Attendance is verified separately."}
+          <span aria-live="polite" className="text-[11px] leading-4 text-mist">
+            {s.is_host ? "Includes the session title and premium review link. Reviews and verified attendance are separate." : "Eligible review +10 XP. Attendance and +40 XP require accepted proof."}
           </span>
         </div>
       )}
@@ -1286,7 +1291,7 @@ function SessionRow({
           href={`/sessions/new?reuse=${encodeURIComponent(s.id)}`}
           data-testid="reuse-hosted-session"
           aria-label={`Use ${s.title || "this session"} again as a new session`}
-          className="absolute bottom-3 right-3 z-40 inline-flex min-h-11 items-center rounded-full border border-emerald-core/60 bg-onyx/95 px-4 text-xs font-bold text-emerald-glow shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-glow"
+          className="relative z-10 mt-2 ml-auto inline-flex min-h-11 items-center rounded-full border border-emerald-core/60 bg-onyx/95 px-4 text-xs font-bold text-emerald-glow shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-glow"
         >
           Use again
         </a>
@@ -1303,7 +1308,7 @@ function SessionRow({
       )}
       {isPast && dateTimeLabel && (
         <span className={cn(
-            "pointer-events-none absolute left-3 bottom-3 z-30 line-clamp-2 rounded-2xl border border-white/15 bg-onyx/85 px-2.5 py-1 text-[11px] font-medium leading-snug tracking-wide text-pearl/80 backdrop-blur-sm",
+            "pointer-events-none relative mt-2 inline-flex max-w-full rounded-2xl border border-white/15 bg-onyx/85 px-2.5 py-1 text-[11px] font-medium leading-snug tracking-wide text-pearl/80",
             s?.is_host ? "max-w-[calc(100%-9rem)]" : "max-w-[calc(100%-1.5rem)]",
           )}>
           {dateTimeLabel}
