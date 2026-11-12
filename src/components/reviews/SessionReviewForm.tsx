@@ -100,7 +100,6 @@ export function SessionReviewForm({
   const [tags, setTags] = useState<string[]>([]);
   const [reviewText, setReviewText] = useState<string>("");
   const [consentPublic, setConsentPublic] = useState<boolean>(false);
-  const [claimAttendance, setClaimAttendance] = useState<boolean>(false);
   const [guestName, setGuestName] = useState<string>("");
   const [guestEmail, setGuestEmail] = useState<string>("");
   // The Turnstile widget is the only source of the token. The server verifies it.
@@ -243,7 +242,6 @@ export function SessionReviewForm({
         tags,
         reviewText: reviewText.trim(),
         consentPublic,
-        ...(reviewerKind === "member" && canClaimAttendance && claimAttendance ? { claimAttendance: true } : {}),
         ...(reviewerKind === "guest"
           ? {
               reviewerKind: "guest" as const,
@@ -259,8 +257,8 @@ export function SessionReviewForm({
       clearReviewDraftFromSessionStorage(sessionId);
       setSubmitted(true);
       if (result?.warning) setWarning(result.warning);
-      if (claimAttendance && !result?.attendanceClaimed) {
-        setWarning("Review saved, but the attendance request could not be queued. Ask the host to verify your participation.");
+      if (reviewerKind === "member" && canClaimAttendance && !result?.attendanceClaimed) {
+        setWarning("Review saved, but the attendance credit is not yet confirmed. Check the session again or contact support.");
       }
       if (result?.guestClaim) {
         saveReviewClaimToken(result.guestClaim.reviewId, result.guestClaim.claimToken);
@@ -270,7 +268,7 @@ export function SessionReviewForm({
         setStatus("Guest review submitted and queued for verification.");
       } else if (reviewerKind === "member") {
         setStatus(result?.attendanceClaimed
-          ? "Review saved. Attendance claim queued for host/staff verification; +40 attendance XP still requires evidence."
+          ? "Review saved! You earned +40 review-attested attendance XP plus 10 review XP. Attendance leaderboards update automatically."
           : copy.memberReviewSaved);
       } else {
         setStatus(formatReviewXpCopy(copy.reviewSavedWithXp, xpAmount, locale));
@@ -331,7 +329,9 @@ export function SessionReviewForm({
               data-testid="unverified-review-tip"
               className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-xs leading-relaxed text-amber-100"
             >
-              {copy.unverifiedTip}
+              {canClaimAttendance
+                ? "Joined non-host players confirm attendance by reviewing this ended session. Your review earns 10 XP and automatically credits a separate +40 attendance XP, without a QR scan. This is review-attested attendance, not a QR check-in."
+                : copy.unverifiedTip}
             </p>
           ) : null}
 
@@ -503,13 +503,9 @@ export function SessionReviewForm({
         )}
 
         {reviewerKind === "member" && canClaimAttendance ? (
-          <label data-testid="review-attendance-claim" className="flex items-start gap-3 rounded-xl border border-amber-300/30 bg-amber-300/5 p-3 text-sm text-amber-100">
-            <input type="checkbox" checked={claimAttendance}
-              onChange={(event) => setClaimAttendance(event.target.checked)}
-              disabled={disabled || busy || submitted}
-              className="mt-1 h-4 w-4 shrink-0 accent-amber-300" />
-            <span>I joined and actually played but missed the QR check-in. Submit an attendance claim with this review for independent verification. This does not automatically grant attendance XP or a verified tick.</span>
-          </label>
+          <p data-testid="review-attendance-claim" role="note" className="rounded-xl border border-emerald-core/35 bg-emerald-core/10 p-3 text-sm leading-6 text-pearl">
+            <strong className="text-emerald-glow">Your review confirms attendance.</strong> As a joined non-host player, submit once to earn +40 attendance XP alongside 10 review XP. Attendance leaderboards refresh automatically; QR check-in is optional. Hosts, guests and waitlisted users are not eligible.
+          </p>
         ) : null}
 
         <label className="flex min-h-11 items-start gap-3 text-sm text-mist">
