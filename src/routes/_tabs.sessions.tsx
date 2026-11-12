@@ -1268,7 +1268,7 @@ function SessionRow({
             <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}
               onClick={async () => {
                 const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
-                const invitation = `${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\nSigned-in members can earn 10 review XP where eligible. If you played but missed your QR scan, sign in and request an attendance check. Attendance and its 40 XP require separately accepted evidence.`;
+                const invitation = `${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\nSigned-in members can earn 10 review XP where eligible. If you joined as a non-host player, reviewing your ended session confirms attendance automatically, adds +40 attendance XP and counts toward the attendance leaderboard. No QR scan required.`;
                 setReviewLinkCopied(await copyTextWithFallback(invitation));
               }}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-bold text-gold focus-visible:ring-2 focus-visible:ring-gold">
@@ -1282,7 +1282,7 @@ function SessionRow({
             </a>
           )}
           <span aria-live="polite" className="text-[11px] leading-4 text-mist">
-            {s.is_host ? "Includes the session title and premium review link. Reviews and verified attendance are separate." : "Eligible review +10 XP. Attendance and +40 XP require accepted proof."}
+            {s.is_host ? "Includes the session title and premium review link. Joined-player reviews count toward attendance." : "Eligible review +10 XP. Attendance and +40 XP require accepted proof."}
           </span>
         </div>
       )}

@@ -344,29 +344,21 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     // one to a sentence instead of showing a Postgres string.
     if (error) throw new Error(error.message);
 
-    // A player who joined but missed the QR scan can self-attest through this
-    // review. Save a pending CLAIM only: never mark attendance verified, alter
-    // the roster status, insert accepted proofs or award the separate 40 XP.
-    // The host/staff must independently validate attendance evidence. A
-    // non-joined member review has no attendance-claim side effect.
+    // A89: eligible joined members qualify automatically on review submission.
+    // The database trigger is the sole writer of attendance claims and +40 XP.
+    // Never upsert a separate source that violates the review claim constraint.
     let attendanceClaimed = false;
-    if (data.claim_attendance === true && state.kind === "member" && state.viewerMembership === "joined") {
+    if (state.kind === "member" && state.viewerMembership === "joined") {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: savedReview, error: lookupError } = await (supabaseAdmin as any)
-          .from("session_reviews").select("id")
-          .eq("session_id", data.session_id).eq("reviewer_id", userId).maybeSingle();
-        if (!lookupError && savedReview?.id) {
-          const { error: claimError } = await (supabaseAdmin as any)
-            .from("session_attendance_claims").upsert({
-              session_id: data.session_id, user_id: userId,
-              review_id: savedReview.id, source: "review_self_attested",
-            }, { onConflict: "session_id,user_id", ignoreDuplicates: true });
-          attendanceClaimed = !claimError;
-        }
+        const { data: claim, error: claimError } = await (supabaseAdmin as any)
+          .from("session_attendance_claims").select("id")
+          .eq("session_id", data.session_id).eq("user_id", userId).maybeSingle();
+        if (claimError) console.warn("[session-review] attendance claim read failed", claimError.message);
+        else attendanceClaimed = Boolean(claim?.id);
       } catch {
-        // Review is already saved. Never report a false submission failure.
-        console.warn("[session-review] pending attendance claim unavailable");
+        // A saved review stays saved even if the claim projection is unavailable.
+        console.warn("[session-review] attendance claim status unavailable");
       }
     }
     await notifyIndexNowIfRecapQualifies(data.session_id);

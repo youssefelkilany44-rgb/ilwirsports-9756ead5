@@ -1852,18 +1852,26 @@ export const getSessionDetail = createServerFn({ method: "POST" })
           message: badgeErr?.message ?? String(badgeErr),
         });
       }
-      // Fair host-count validation: a session is "validated" only after at
-      // least one NON-HOST participant has genuinely attended (attendance
-      // truth = session_participants.status === 'attended', which the QR
-      // scan flow sets). Host self-scans, RSVP-only, and cancelled sessions
-      // never count.
+      // A89: QR check-in OR eligible joined non-host review after the game.
+      // The count-only RPC does not expose reviewer identities publicly.
       const hostId = (session as any).host_id;
-      const validated_attendance_count =
-        (session as any).status === "cancelled"
-          ? 0
-          : (participants ?? []).filter(
-              (p: any) => p?.status === "attended" && p?.user_id && p.user_id !== hostId,
-            ).length;
+      const qrValidatedCount = (participants ?? []).filter(
+        (p: any) => p?.status === "attended" && p?.user_id && p.user_id !== hostId,
+      ).length;
+      let reviewValidatedCount = 0;
+      try {
+        const { data: counts, error: countsError } = await (supabase as any)
+          .rpc("review_validated_player_counts", { _session_ids: [data.id] });
+        if (countsError) {
+          log("warn", "review validation aggregate unavailable", { message: countsError.message });
+        } else {
+          reviewValidatedCount = Math.max(0, Number(counts?.[0]?.review_player_count ?? 0));
+        }
+      } catch (countErr: any) {
+        log("warn", "review validation aggregate failed", { message: countErr?.message ?? String(countErr) });
+      }
+      const validated_attendance_count = (session as any).status === "cancelled"
+        ? 0 : qrValidatedCount + reviewValidatedCount;
       const is_validated_session = validated_attendance_count >= 1;
 
       // Cross-device idempotency for the "session validated" celebration:
@@ -1989,6 +1997,18 @@ export const listMySessions = createServerFn({ method: "POST" })
         const host = hostBySession.get(row.session_id);
         if (!row.user_id || row.user_id === host) continue;
         validatedCount.set(row.session_id, (validatedCount.get(row.session_id) ?? 0) + 1);
+      }
+      for (let from = 0; from < sessionIds.length; from += 200) {
+        const { data: reviews, error: reviewCountError } = await (supabase as any)
+          .rpc("review_validated_player_counts", { _session_ids: sessionIds.slice(from, from + 200) });
+        if (reviewCountError) {
+          console.warn("[session-validation] review count failed", reviewCountError.message);
+          break;
+        }
+        for (const row of (reviews ?? []) as any[]) {
+          validatedCount.set(row.session_id,
+            (validatedCount.get(row.session_id) ?? 0) + Math.max(0, Number(row.review_player_count ?? 0)));
+        }
       }
     }
     const withFlags = (s: any) => {

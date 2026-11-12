@@ -1704,13 +1704,15 @@ function SessionDetailPageInner() {
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
             {isPastSession ? (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Scan window closed.</span> This session
-                ended without a validating player scan, so it stays unvalidated.
+                <span className="font-semibold text-pearl">Awaiting player validation.</span> One
+                joined non-host player can confirm the session by submitting a review, even without
+                QR check-in. Eligible reviews grant +40 attendance XP and appear on the attendance leaderboard.
               </p>
             ) : (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Not validated yet.</span> Get 1 real
-                player scan to validate this session.
+                <span className="font-semibold text-pearl">Not validated yet.</span> One joined
+                non-host player can scan their QR at the match or submit a review after it ends
+                to validate this session and earn +40 attendance XP.
               </p>
             )}
           </div>

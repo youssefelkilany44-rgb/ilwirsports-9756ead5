@@ -56,9 +56,9 @@ export const REVIEW_I18N: Record<SupportedReviewLocale, ReviewLocaleCopy> = {
       "Your review is saved, but some photos could not be uploaded. You can add them again later from Profile → Gallery.",
     honestFeedbackPrompt:
       "Tell players what the session was like. Honest feedback earns {xpAmount} XP, whatever your rating.",
-    memberFeedbackPrompt: "Share honest feedback for 10 review XP. Verified attendance (+40 XP) is separate and requires approved proof of playing.",
+    memberFeedbackPrompt: "Share honest feedback for 10 review XP. Joined non-host players also earn +40 attendance XP automatically after their session ends.",
     reviewSavedWithXp: "Review saved. You earned {xpAmount} XP for honest feedback.",
-    memberReviewSaved: "Review saved for moderation. You earned 10 review XP. The separate 40 attendance XP needs a verified check-in or approved attendance proof. Next time, join the session and show your player QR to the host between 30 minutes before kickoff and the end. Played but missed the scan? Ask the host to review your attendance evidence.",
+    memberReviewSaved: "Review saved for moderation. You earned 10 review XP. Joined non-host players also receive +40 review-confirmed attendance XP when eligible; guest and nonjoined feedback does not count for attendance.",
   },
   ms: {
     verifiedBadge: "Kehadiran disahkan",

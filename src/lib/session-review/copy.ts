@@ -32,7 +32,7 @@ export function sessionPagePath(sessionId: string): string {
 /** One line for WhatsApp: invite honest feedback without treating a review as attendance proof. */
 export function buildReviewWhatsAppMessage(input: { title: string; reviewUrl: string }): string {
   const title = input.title.replace(/\s+/g, " ").trim() || "your session";
-  return `Thanks for joining ${title}. Please leave your honest review here: ${input.reviewUrl}. Reviews are feedback, not proof of attendance.`;
+  return `Thanks for joining ${title}. Please leave your honest review here: ${input.reviewUrl}. If you joined as a non-host player, your review confirms attendance and earns +40 attendance XP plus 10 review XP. Guest feedback is welcome but does not award attendance.`;
 }
 
 export type ReviewReminderMessage = {
@@ -121,7 +121,7 @@ export function reviewReminderMessage(
     case "host_followup": {
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
       const intro =
-        "Fewer than half of your players have reviewed yet. Send the review link again for honest feedback; it will not mark anyone attended.";
+        "Fewer than half of your players have reviewed yet. Joined non-host player reviews confirm attendance and award +40 attendance XP automatically.";
       return {
         title: `Few reviews yet for ${title}`,
         body: intro,
