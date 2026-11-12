@@ -54,6 +54,68 @@ export function dailyInspectionBatch(
   return selected;
 }
 
+export type PreviousIndexInspection = {
+  url: string;
+  inspected_at: string | null;
+  verdict: string | null;
+};
+
+/**
+ * Give recently published, not-yet-observed public articles a fair share of
+ * the eight daily inspections, while reserving at least half for the broader
+ * sitemap. Never select off-sitemap URLs or retry recent observations.
+ * A Google PASS is rechecked after 30 days; non-PASS observations after 7.
+ */
+export function prioritizedInspectionBatch(
+  eligibleUrls: string[],
+  articleUrls: string[],
+  previous: PreviousIndexInspection[],
+  day: string,
+  limit = INDEX_MONITOR_DAILY_LIMIT,
+): string[] {
+  const canonical = [...new Set(eligibleUrls)].sort();
+  if (!dailyInspectionBatch(canonical, day, Math.min(limit, canonical.length)).length) return [];
+  const dayMs = Date.parse(`${day}T00:00:00Z`);
+  const ordinal = Math.floor(dayMs / 86_400_000);
+  const eligibleSet = new Set(canonical);
+  const recent = new Map<string, PreviousIndexInspection>();
+  for (const row of previous) {
+    if (!eligibleSet.has(row.url)) continue;
+    const earlier = recent.get(row.url);
+    if (!earlier || Date.parse(row.inspected_at ?? "") > Date.parse(earlier.inspected_at ?? "")) {
+      recent.set(row.url, row);
+    }
+  }
+  const due = (url: string): boolean => {
+    const row = recent.get(url);
+    if (!row) return true;
+    const at = Date.parse(row.inspected_at ?? "");
+    if (!Number.isFinite(at)) return true;
+    const cooldownDays = row.verdict === "PASS" ? 30 : 7;
+    return dayMs - at >= cooldownDays * 86_400_000;
+  };
+  const batch: string[] = [];
+  const seen = new Set<string>();
+  const add = (url: string) => {
+    if (batch.length >= limit || seen.has(url) || !due(url)) return;
+    batch.push(url);
+    seen.add(url);
+  };
+  const publicArticles = [...new Set(articleUrls)]
+    .filter((url) => eligibleSet.has(url) && due(url))
+    .sort((a, b) => Number(recent.has(a)) - Number(recent.has(b)) || a.localeCompare(b));
+  for (const url of publicArticles) {
+    if (batch.length >= Math.ceil(limit / 2)) break;
+    add(url);
+  }
+  // Deterministic rotation prevents starvation of non-article site sections.
+  const start = (ordinal * limit) % canonical.length;
+  for (let i = 0; i < canonical.length && batch.length < limit; i++) {
+    add(canonical[(start + i) % canonical.length]);
+  }
+  return batch;
+}
+
 export function normalizeIndexInspection(
   url: string, body: unknown, inspectedAt: string,
 ): IndexObservation | null {

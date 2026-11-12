@@ -796,3 +796,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [RELIABILITY] Award insert failure after resolved flag requires a retryable repair/reconciliation path; current source logs and returns error but cron ignores resolved row.
 - [ ] [HOST ATTENDANCE] Host earns separate +80 session_hosted XP; verified session and blue tick are not physical host attendance evidence. No automatic +40 attended XP without independent host proof/approved policy.
 - [ ] [SEO] Verify IndexNow key and submit receipts for recently published guides; GSC inspected eight guides unknown and Obsidian discovered-not-indexed. Do not globally remove justified noindex or guarantee Google indexing.
+
+## R59 / A101 — public MVP rollout and Google index-monitor fairness (13 Nov MYT)
+- [x] A97–A99 [C] GitHub main protected release through 5c9d7218c; Lovable imported exact revision and deployed; custom-domain new Sessions bundle verified.
+- [x] A97–A99 [D public] Mobile/tablet/desktop review and reduced-motion + guest privacy 6/6; Home correct MVP aggregate 2/2; IndexNow key 1/1; full guest Chrome smoke 27/27.
+- [ ] A97–A99 [D auth] Host and joined non-host cast exactly one real allowed ballot; guest/unjoined cannot; automatic winner, tie, celebration/push/email and XP consistency verified through an authorized non-production QA fixture. Do NOT fabricate production awards.
+- [x] A101 [INDEXNOW] Verification key reachable on both public domains, 15 independent guides successfully submitted to participating engines.
+- [x] A101 [GSC MONITOR] Manual secure cron invocation returned HTTP 200, 375 eligible URLs, 8/8 observations, 1 indexed and 7 not-confirmed, zero errors; stored inspections updated.
+- [x] A101 [SEO SOURCE] Smart bounded daily inspection prioritization implemented with 7/30-day cooldown and 15/15 focused tests; avoids publishing or editing authored article bodies.
+- [ ] A101 [SEO LIVE] Publish smart selection, rerun monitor, confirm `inspection_selection=uninspected_articles_first` from HTTP receipt; verify Search Console indexing over time.
+- [ ] A100 [HOST ATTENDANCE] Hosting XP +80 established, physical host attendance +40 cannot be inferred from another player's review; require independent attendance provenance for any additional attendance award.

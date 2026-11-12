@@ -7647,3 +7647,9 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - Live cron job 71 every 15 min and last runs succeeded. Host got +80 session_hosted XP on RSX but not physical attendance; do not create false +40 host attendance from another player's review.
 - OpenSEO GSC verified: eight guide URLs unknown and Obsidian discovered-not-indexed despite 15/15 guide live SSR/sitemap checks. IndexNow public key created in public/ awaiting release and retry. Google indexing not guaranteed.
 - Source TypeScript first diagnostic 0 errors; six focused suites 45/45 passed after earlier OOM and superseded assertions. Run final guard once source/docs committed, normal protected push, Lovable deploy, mobile/desktop guest+auth live QA. Do not claim source tests prove production voting.
+
+## 2026-11-13 MYT — R59 live release and GSC monitor improvement
+- Completed production release main 5c9d7218c and three DB guards/service-only MVP settlement; Lovable exact import/deploy; 9/9 MVP public QA and 27/27 generic public Chrome smoke.
+- IndexNow verified public key and submitted 15/15 new independent article URLs; do not claim Google indexing. Manual secure GSC monitor 200, 8/8 observations, 1 indexed/7 pending, 375 public canonical candidates, private results persisted.
+- R59 follow-up in current worktree changes seo-index-monitor-policy.ts, gsc-index-monitor cron route, and GSC policy tests: first-time article priority with max 8 daily / 4 article reservations, 7-day pending/30-day indexed cool-down, global rotation fallback. 15/15 focused tests PASS. Run protected gate + normal main push + Lovable deploy and rerun secure cron, verify selection mode in receipt.
+- Do NOT mutate real votes, paid orders, attendance or XP for QA. Remaining Spec036 old annotations and real authenticated A97/A98/A99 D acceptance stay open.

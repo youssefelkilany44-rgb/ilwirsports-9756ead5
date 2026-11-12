@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  canonicalBlogSitemapUrls, dailyInspectionBatch, normalizeIndexInspection,
+  canonicalBlogSitemapUrls, dailyInspectionBatch, prioritizedInspectionBatch, normalizeIndexInspection,
   INDEX_MONITOR_DAILY_LIMIT,
 } from "@/lib/seo-index-monitor-policy";
 
@@ -52,6 +52,41 @@ describe("Spec 036 / bounded daily Search Console URL inspection", () => {
     expect(dailyInspectionBatch(urls, "not-a-day")).toEqual([]);
     expect(dailyInspectionBatch([], "2026-11-10")).toEqual([]);
   });
+  it("prioritizes never-inspected eligible articles but preserves global coverage", () => {
+    const articles = Array.from({ length: 12 }, (_, i) => base + "/blog/new-guide-" + i);
+    const other = Array.from({ length: 30 }, (_, i) => base + "/session/game-" + i);
+    const observed = [
+      { url: articles[0], inspected_at: "2026-11-12T00:00:00Z", verdict: "NEUTRAL" },
+      { url: articles[1], inspected_at: "2026-11-12T00:00:00Z", verdict: "PASS" },
+    ];
+    const batch = prioritizedInspectionBatch(
+      [...articles, ...other], [...articles, "https://attacker.test/blog/steal"],
+      observed, "2026-11-13",
+    );
+    expect(batch.length).toBe(8);
+    expect(new Set(batch).size).toBe(8);
+    expect(batch.filter((url) => articles.includes(url)).length).toBeGreaterThanOrEqual(4);
+    expect(batch.slice(0, 4)).toEqual(articles.filter((url) => ![articles[0], articles[1]].includes(url)).sort().slice(0, 4));
+    expect(batch).not.toContain(articles[0]);
+    expect(batch).not.toContain(articles[1]);
+    expect(batch.every((url) => [...articles, ...other].includes(url))).toBe(true);
+    expect(prioritizedInspectionBatch(articles, articles, [], "invalid-day")).toEqual([]);
+  });
+
+  it("holds recently inspected URLs for 7 days and indexed PASS for 30 days", () => {
+    const urls = [base + "/blog/a", base + "/blog/b", base + "/blog/c"];
+    const observations = [
+      { url: urls[0], inspected_at: "2026-11-08T00:00:00Z", verdict: "NEUTRAL" },
+      { url: urls[1], inspected_at: "2026-11-01T00:00:00Z", verdict: "PASS" },
+      { url: urls[2], inspected_at: "2026-10-15T00:00:00Z", verdict: "PASS" },
+    ];
+    expect(prioritizedInspectionBatch(urls, urls, observations, "2026-11-13", 3)).toEqual([]);
+    const overdue = prioritizedInspectionBatch(urls, urls, observations, "2026-11-15", 3);
+    expect(overdue).toContain(urls[0]);
+    expect(overdue).toContain(urls[2]);
+    expect(overdue).not.toContain(urls[1]);
+  });
+
   it("saves Google-reported status only when a real result exists", () => {
     const url = base + "/blog/obsidian-guide";
     const at = "2026-11-10T08:00:00.000Z";
@@ -75,6 +110,9 @@ describe("Spec 036 / bounded daily Search Console URL inspection", () => {
     expect(route).toContain('"/v1/urlInspection/index:inspect"');
     expect(route).toContain("for (let i = 0; i < batch.length && !rateLimited; i += 4)");
     expect(route).toContain("private_monitor_storage_unavailable");
+    expect(route).toContain("prioritizedInspectionBatch");
+    expect(route).toContain("dailyInspectionBatch(eligible, today)");
+    expect(route).toContain("uninspected_articles_first");
     expect(route).not.toContain("urlNotifications:publish");
   });
   it("migration preserves privacy and never changes article publication state", () => {

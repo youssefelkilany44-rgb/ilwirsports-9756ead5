@@ -7,8 +7,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  canonicalPublicSitemapUrls, dailyInspectionBatch, normalizeIndexInspection,
-  INDEX_MONITOR_ORIGIN, type IndexObservation, type PublicSitemapSource,
+  canonicalPublicSitemapUrls, dailyInspectionBatch, prioritizedInspectionBatch,
+  normalizeIndexInspection, INDEX_MONITOR_ORIGIN, type IndexObservation,
+  type PreviousIndexInspection, type PublicSitemapSource,
 } from "@/lib/seo-index-monitor-policy";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
@@ -87,7 +88,23 @@ export const Route = createFileRoute("/api/public/hooks/gsc-index-monitor")({
           return Response.json({ ok: false, reason: "no_eligible_public_urls" }, { status: 503 });
         }
         const today = new Date().toISOString().slice(0, 10);
-        const batch = dailyInspectionBatch(eligible, today);
+        // Prefer never-inspected public articles, then stale observations.
+        // Reserve half the daily budget for rotating across every other
+        // canonical sitemap URL; this is still only read-only Inspection API.
+        const publicArticles = canonicalPublicSitemapUrls(
+          sources.filter((item) => item.section === "articles"),
+        );
+        const { data: history, error: historyError } = await supabaseAdmin
+          .from("seo_index_inspections" as never)
+          .select("url,inspected_at,verdict")
+          .order("inspected_at", { ascending: false })
+          .limit(1500);
+        const batch = historyError
+          ? dailyInspectionBatch(eligible, today)
+          : prioritizedInspectionBatch(
+              eligible, publicArticles,
+              (history ?? []) as PreviousIndexInspection[], today,
+            );
         const headers = {
           Authorization: `Bearer ${lovableKey}`,
           "X-Connection-Api-Key": gscKey,
@@ -124,6 +141,8 @@ export const Route = createFileRoute("/api/public/hooks/gsc-index-monitor")({
           inspected_at: at,
           eligible_in_sitemaps: eligible.length,
           sitemap_families: sources.length,
+          inspection_selection: historyError ? "rotating_fallback" : "uninspected_articles_first",
+          featured_article_urls: publicArticles.length,
           inspected_scope: "public_canonical_sitemap_urls_only",
           attempted: successful.length + issues.length,
           observed: successful.length,
