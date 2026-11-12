@@ -818,3 +818,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [D READ] Live secure cron follow-up HTTP 200, new priority selection mode, 375 canonical pages, 16 article candidates, 8/8 observations persisted including club and blog pages, zero inspection errors.
 - [x] [C] Migration, SQL allowlist regression test and ledger committed and passed full protected GitHub main push as 2ff2b2cd2; production DB constraint already installed and verified. Lovable import of the exact source revision is tracked independently.
 - [ ] [GOOGLE] Latest 8 observed pages still reported unknown/discovered, not indexed; continue GSC monitoring, quality review and publisher-safe indexing diagnostics.
+
+## R62 / A97–A100 — host MVP production acceptance deepening (13 Nov MYT)
+- [x] [SOURCE/DB] Seven disposable PGlite integration tests execute real three production MVP migrations; rollback, dedupe, service-only authority, host/waitlist nominee rejection, manual/REST bypass denial all PASS.
+- [x] [LIVE READ-ONLY] Authorized QA admin and two outsider player states refresh correctly; 3/3 live 375px MVP public reviews show no unauthorized voting controls, no errors, no overflow. Did not use user-owned identities or cast votes.
+- [ ] [LEGACY BALLOT] Joined player previously voted for host on RSX; filtered from current tally but unique constraint can block legitimate recast. Define audited invalid-ballot replacement policy, test race/idempotence, preserve original evidence, then deploy without arbitrary user-data mutation.
+- [ ] [D AUTH] Genuine joined nonhost and host cast in permitted window; readback votes/XP, notifications and automatic deadline winner after 48h; safe nonproduction fixture required, do not fabricate production XP.
+- [ ] [HOST XP] Existing host +80 session_hosted award is real; attendee +40 requires independent physical attendance provenance, not mere session validation. Preserve payout and leaderboard fairness.
