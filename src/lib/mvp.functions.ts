@@ -78,6 +78,10 @@ export const awardSessionMvp = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
+    // The session MVP is settled by the 48-hour system ballot. Other honour
+    // categories remain host-awardable; the legacy 'mvp' route must not
+    // override the electorate or the automatic resolver.
+    if (data.category === "mvp") throw new Error("session_mvp_system_vote_only");
     const { supabase } = context as any;
     const { data: awardId, error } = await supabase.rpc("award_session_mvp", {
       _session_id: data.session_id,

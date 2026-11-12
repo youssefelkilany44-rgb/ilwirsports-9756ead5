@@ -20,7 +20,8 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
     expect(review).toContain('<SessionWrapupCard sessionId={sessionId} status="completed" />');
     expect(wrap).toContain("getMvpVoteState");
     expect(wrap).toContain("castMvpVote");
-    expect(backend).toContain('from("session_mvp_awards")');
+    // The winner award is now written transactionally by the private SQL RPC.
+    expect(backend).toContain('rpc("settle_session_mvp_atomic"');
     expect(backend).toContain('rpc("refresh_leaderboards")');
     expect(backend).toContain("VOTE_WINDOW_HOURS = 48");
     expect(backend).toContain("MVP_WIN_XP = 25");
@@ -40,10 +41,10 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
     expect(backend).toContain('error: "session_access_required"');
     expect(backend).toContain('error.code === "23505" ? "already_voted"');
     expect(backend).toContain("!nominees.includes(data.nominee_user_id)");
-    expect(backend).toContain('error: "host_only"');
-    expect(backend).toContain("auto_close: false");
+    expect(backend).toContain('error: "automatic_resolution_only"');
+    expect(backend).not.toContain("auto_close: false");
     expect(backend).not.toContain("auto_close: !!data.auto_close");
-    expect(backend).toContain('error: "invalid_nominee"');
+    expect(backend).toContain('error: "voter_not_eligible"');
   });
 
   it("lets signed-in public viewers open a timely ballot and removes the scan requirement", () => {

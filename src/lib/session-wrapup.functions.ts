@@ -198,7 +198,7 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
   });
 
 /**
- * Cast one MVP vote from an authenticated account; no QR/attendance gate.
+ * Hosts and genuine joined non-host players can cast one ballot; no QR gate.
  * The nominees must be joined or attended players in this exact session.
  * An expression UNIQUE index enforces one ballot per user/session. All other
  * attendance and winner XP rules stay independent and proof-backed.
@@ -261,9 +261,9 @@ export const castMvpVote = createServerFn({ method: "POST" })
         _user_id: userId,
         _amount: MVP_VOTE_XP,
         _reason: "mvp_award",
-        _ref_type: "session",
+        _ref_type: "mvp_vote", // Keep vote engagement XP distinct from winner XP.
         _ref_id: data.session_id,
-        _meta: { session_id: data.session_id },
+        _meta: { session_id: data.session_id, kind: "ballot_cast" },
       });
       if (xpErr) {
         await logXpAwardFailure(xpErr, {
@@ -308,16 +308,21 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
 
     const tally = new Map<string, number>();
     let myVote: string | null = null;
-    for (const v of (votes ?? []) as any[]) {
-      tally.set(v.nominee_user_id, (tally.get(v.nominee_user_id) ?? 0) + 1);
-      if (v.voter_user_id === userId) myVote = v.nominee_user_id;
-    }
+    // Delay tally assembly until the verified nominee/voter roster is loaded.
+    const allVotes = (votes ?? []) as Array<{ nominee_user_id: string; voter_user_id: string }>;
 
     // QR evidence is only a legacy attendance indicator, not a voting gate.
     // The authoritative nominees/voters are joined/attended non-host players.
     // Both are read server-side because ordinary RLS hides other players.
     const attended = Array.from(await loadVoteRoll(data.session_id)); // verification legacy signal, never voting gate
     const nominees = await loadMvpNomineeRoll(data.session_id, s.host_id);
+    let totalValidVotes = 0;
+    for (const v of allVotes) {
+      if (!canCastMvpBallot(v.voter_user_id, s.host_id, nominees) || !nominees.includes(v.nominee_user_id)) continue;
+      tally.set(v.nominee_user_id, (tally.get(v.nominee_user_id) ?? 0) + 1);
+      totalValidVotes++;
+      if (v.voter_user_id === userId) myVote = v.nominee_user_id;
+    }
     const mayReadRoster = s.host_id === userId || nominees.includes(userId) || attended.includes(userId);
     const mayShowBallot = s.visibility === "public" || mayReadRoster;
     const profileIds = mayShowBallot
@@ -360,6 +365,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       status: s.status as string,
       host_id: s.host_id as string,
       is_host: s.host_id === userId,
+      i_am_mvp: !!s.mvp_user_id && s.mvp_user_id === userId,
       voting_open: isOpen,
       can_open_voting: (s.host_id === userId || nominees.includes(userId)) && !s.mvp_resolved_at && !closesAt && !!s.end_at &&
         Date.now() >= new Date(s.end_at).getTime() &&
@@ -374,15 +380,14 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       can_vote: isOpen && canCastMvpBallot(userId, s.host_id, nominees),
       tally: mayShowBallot ? tallyArr : [],
       eligible_nominees: eligibleNominees,
-      total_votes: mayShowBallot ? (votes?.length ?? 0) : 0,
+      total_votes: mayShowBallot ? totalValidVotes : 0,
     };
   });
 
 /**
- * Resolve session MVP. Host may pass a direct pick. Otherwise: highest tally
- * wins; tie → host tiebreak unless this is the auto-close pass (then pick
- * earliest-attended). Zero votes + no pick → resolve with NULL MVP (session
- * still completes — graceful).
+ * MVP is selected by the system after the voting deadline, never by a host.
+ * The original authenticated endpoint remains as a safe, non-mutating response
+ * for old clients. Only the cron-authenticated server helper can settle MVP.
  */
 export const resolveSessionMvp = createServerFn({ method: "POST" })
   .inputValidator((d) =>
@@ -394,15 +399,7 @@ export const resolveSessionMvp = createServerFn({ method: "POST" })
       .parse(d),
   )
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as Ctx;
-    return _resolveSessionMvpInternal(supabase, {
-      session_id: data.session_id,
-      mvp_user_id: data.mvp_user_id ?? null,
-      auto_close: false,
-      caller_user_id: userId,
-    });
-  });
+  .handler(async () => ({ ok: false as const, error: "automatic_resolution_only" as const }));
 
 /**
  * Shared internal resolver — also used by the auto-close cron via admin
@@ -422,30 +419,32 @@ export async function _resolveSessionMvpInternal(
     return { ok: true as const, alreadyResolved: true, mvp_user_id: s.mvp_user_id };
   }
 
-  const isHost = Boolean(args.caller_user_id && args.caller_user_id === s.host_id);
-  // Only the server-side cron may use auto_close; authenticated callers are
-  // never allowed to impersonate it or choose a winner for another host.
-  if (!args.auto_close && !isHost) return { ok: false as const, error: "host_only" };
-  if (args.auto_close && args.caller_user_id) return { ok: false as const, error: "host_only" };
-  let winner: string | null = args.mvp_user_id ?? null;
-  if (winner && !(await loadMvpNomineeRoll(args.session_id, s.host_id)).includes(winner)) {
-    return { ok: false as const, error: "invalid_nominee" };
+  // No authenticated actor or direct nominee can settle the award. Only the
+  // authenticated server cron may finalize after the 48-hour deadline.
+  if (!args.auto_close || args.caller_user_id || args.mvp_user_id) {
+    return { ok: false as const, error: "automatic_resolution_only" };
   }
-
-  // Host pick wins immediately. Otherwise, count votes.
-  if (!winner) {
-    const { data: votes } = await supabase
+  if (!s.mvp_voting_closes_at || !Number.isFinite(Date.parse(s.mvp_voting_closes_at)) || Date.parse(s.mvp_voting_closes_at) > Date.now()) {
+    return { ok: false as const, error: "voting_not_closed" };
+  }
+  let winner: string | null = null;
+  {
+    const nominees = await loadMvpNomineeRoll(args.session_id, s.host_id);
+    const { data: votes, error: tallyError } = await supabase
       .from("session_mvp_votes")
-      .select("nominee_user_id,created_at")
+      .select("voter_user_id,nominee_user_id,created_at")
       .eq("session_id", args.session_id)
       .is("game_number", null);
+    if (tallyError) return { ok: false as const, error: "votes_unavailable" as const };
 
     const counts = new Map<string, number>();
     const firstSeen = new Map<string, number>();
     for (const v of (votes ?? []) as any[]) {
+      // Reject legacy outsider/host-nominee votes from the winning tally.
+      if (!canCastMvpBallot(v.voter_user_id, s.host_id, nominees) || !nominees.includes(v.nominee_user_id)) continue;
       counts.set(v.nominee_user_id, (counts.get(v.nominee_user_id) ?? 0) + 1);
       const t = new Date(v.created_at).getTime();
-      if (!firstSeen.has(v.nominee_user_id)) firstSeen.set(v.nominee_user_id, t);
+      if (t < (firstSeen.get(v.nominee_user_id) ?? Infinity)) firstSeen.set(v.nominee_user_id, t);
     }
 
     if (counts.size > 0) {
@@ -456,17 +455,12 @@ export async function _resolveSessionMvpInternal(
         .map(([uid]) => uid);
       if (tied.length === 1) {
         winner = tied[0];
-      } else if (isHost) {
-        // Host called resolve without a pick on a tied vote — return tie-break ask.
-        return {
-          ok: false as const,
-          tie: true,
-          tied_user_ids: tied,
-          counts: Object.fromEntries(counts),
-        };
       } else {
-        // Auto-close / non-host: earliest-voted nominee among tied wins.
-        tied.sort((a, b) => (firstSeen.get(a) ?? 0) - (firstSeen.get(b) ?? 0));
+        // Deterministic published tie rule: earliest valid vote for a tied
+        // candidate, then stable candidate ID if timestamps match.
+        tied.sort((a, b) =>
+          (firstSeen.get(a) ?? Infinity) - (firstSeen.get(b) ?? Infinity) || a.localeCompare(b),
+        );
         winner = tied[0];
       }
     }
@@ -478,27 +472,32 @@ export async function _resolveSessionMvpInternal(
   // Attendance credit for the winner must come from an ACCEPTED proof (T054).
   const accepted = await loadAcceptedAttendance(supabaseAdmin, args.session_id);
 
-  await supabaseAdmin
-    .from("sessions")
-    .update({
-      mvp_user_id: winner,
-      mvp_resolved_at: new Date().toISOString(),
-    })
-    .eq("id", args.session_id);
+  // The PostgreSQL SECURITY DEFINER RPC commits the resolved marker and
+  // winner award in ONE transaction. A failed award rolls the marker back,
+  // making a later cron attempt safe and preserving the existing winner.
+  const { data: settlementRows, error: settleError } = await (supabaseAdmin as any)
+    .rpc("settle_session_mvp_atomic", {
+      _session_id: args.session_id,
+      _winner_user_id: winner,
+    });
+  if (settleError) {
+    console.error("[wrapup] atomic MVP settlement failed", settleError.message);
+    return { ok: false as const, error: "resolution_write_failed" as const };
+  }
+  const settlement = (settlementRows as Array<{
+    settled: boolean;
+    award_inserted: boolean;
+    final_winner_user_id: string | null;
+    resolved_at: string;
+  }> | null)?.[0];
+  if (!settlement) return { ok: false as const, error: "resolution_write_failed" as const };
+  if (!settlement.settled) {
+    return { ok: true as const, alreadyResolved: true as const, mvp_user_id: settlement.final_winner_user_id };
+  }
+  const resolvedAt = settlement.resolved_at;
 
   if (winner) {
-    // ONE source of truth: write into session_mvp_awards so profile + mvp
-    // leaderboard already pick it up.
-    try {
-      await supabaseAdmin.from("session_mvp_awards").insert({
-        session_id: args.session_id,
-        user_id: winner,
-        awarded_by: args.caller_user_id ?? s.host_id ?? winner,
-        category: "mvp",
-      } as any);
-    } catch {
-      /* unique conflict ok */
-    }
+    const wasNewAward = settlement.award_inserted;
 
     // MVP win XP via existing award_xp RPC — ONLY when the winner holds an
     // ACCEPTED proof (T054). A review/reject or anomaly-downgraded proof never
@@ -511,7 +510,10 @@ export async function _resolveSessionMvpInternal(
           _user_id: winner,
           _amount: MVP_WIN_XP,
           _reason: "mvp_award",
-          _ref_type: "session",
+          // Distinct from legacy vote XP (formerly also mvp_award/session).
+          // This keeps the earned winner reward idempotent even for an older
+          // unresolved match where the nominee already voted.
+          _ref_type: "mvp_win",
           _ref_id: args.session_id,
           _meta: { session_id: args.session_id },
         });
@@ -537,6 +539,19 @@ export async function _resolveSessionMvpInternal(
       console.warn("[wrapup] refresh_leaderboards failed", (e as Error).message);
     }
 
+    // Durable in-app bell once for the new award. Push/email use a separate
+    // preference-aware, deduplicated notification dispatcher below.
+    if (wasNewAward) {
+      const { createBellNotification } = await import("@/lib/bell-notification.server");
+      await createBellNotification({
+        userId: winner,
+        type: "session_mvp_awarded",
+        title: "🏆 You are the session MVP!",
+        body: `Your teammates voted you MVP at ${s.title ?? "the match"}.`,
+        link: `/sessions/${args.session_id}/review`,
+        logTag: "session.mvp_auto_resolved",
+      });
+    }
     // Notify winner + participants.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -552,6 +567,7 @@ export async function _resolveSessionMvpInternal(
         body: `Players voted you MVP at ${s.title ?? "the session"}.`,
         url: `/sessions/${args.session_id}`,
         dedupeKey: `mvp_won:${args.session_id}:${winner}`,
+        event: "session_mvp_awarded", // FCM or transactional email fallback; never both.
         source: "resolveSessionMvp",
       });
       const others = ids.filter((id) => id !== winner);
@@ -574,6 +590,6 @@ export async function _resolveSessionMvpInternal(
   return {
     ok: true as const,
     mvp_user_id: winner,
-    resolved_at: new Date().toISOString(),
+    resolved_at: resolvedAt,
   };
 }

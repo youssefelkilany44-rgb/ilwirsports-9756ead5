@@ -22,7 +22,7 @@ describe("Spec036 A96 — joined-player MVP invitation and vote protection", () 
     expect(roster).toEqual(["alice", "bob"]);
     expect(canCastMvpBallot("alice", host, roster)).toBe(true);
     expect(canCastMvpBallot("bob", host, roster)).toBe(true);
-    expect(canCastMvpBallot(host, host, roster)).toBe(false);
+    expect(canCastMvpBallot(host, host, roster)).toBe(true);
     expect(canCastMvpBallot("guest", host, roster)).toBe(false);
     expect(canCastMvpBallot("left", host, roster)).toBe(false);
     expect(canCastMvpBallot(null, host, roster)).toBe(false);
@@ -41,9 +41,9 @@ describe("Spec036 A96 — joined-player MVP invitation and vote protection", () 
     expect(history).toContain("Copy player review invitation");
     expect(history).toContain("Signed-in members can earn 10 review XP where eligible.");
     expect(history).toContain("adds +40 attendance XP and counts toward the attendance leaderboard. No QR scan required.");
-    expect(history).toContain("🏆 MVP voting:");
-    expect(history).toContain("Guests, hosts and people who did not join cannot cast MVP votes.");
-    expect(history).toContain("join an ILWIR SPORTS session next time");
-    expect(wrapup).toContain("Joined non-host players can vote once");
+    expect(history).toContain("🏆 *Help crown our MVP:*");
+    expect(history).toContain("Guests and people who did not join cannot cast MVP votes.");
+    expect(history).toContain("Join an ILWIR SPORTS session next time");
+    expect(wrapup).toContain("Hosts and joined non-host players can vote once");
   });
 });

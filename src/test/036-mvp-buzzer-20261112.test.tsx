@@ -73,7 +73,7 @@ describe("Spec036 A86 separate ballot and review-attendance claim", () => {
     const server = read("src/lib/session-wrapup.functions.ts");
     const card = read("src/components/sessions/SessionWrapupCard.tsx");
     expect(server).toContain("loadMvpNomineeRoll");
-    expect(server).toContain('s.visibility !== "public"');
+    expect(server).toContain('error: "voter_not_eligible"');
     expect(server).toContain('from("session_mvp_votes").insert');
     expect(server).toContain('error.code === "23505"');
     expect(server).toContain("accepted.has(winner)");

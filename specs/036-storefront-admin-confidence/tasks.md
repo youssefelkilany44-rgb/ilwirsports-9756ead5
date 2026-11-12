@@ -786,3 +786,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] TypeScript, full protected guard, normal non-force GitHub main push, Lovable exact source and custom-domain rollout.
 - [ ] [D] Live Home 375px/1280px MVP count=1 matching source/leaderboard; no console/overflow errors or privacy regression.
 - [x] [A90 browser partial] Home 2 attendance-verified equals /play 2 verified at 375px/1280px; /play shows 7 open separately, 0 JS errors and no overflow. A90 moderation revocation/negative cases still open.
+
+## R55 / Owner annotations A97–A101 (13 Nov 2026 MYT)
+- [x] [A] New five screenshots deduplicated against A96 (new owner edits to ballot, tier ring, host WhatsApp, host attendance and Article Brain). Live cron and award constraints, host XP, GSC status grounded. Evidence owner-101-mvp-seo-20261113.md.
+- [x] [B] Host and genuine joined non-host MVP votes; guest/outsider denied; system-only 48h cron auto-open/close; rank/podium/tier/secure nominee UI; five-pillar host WhatsApp invitation; distinct XP ref types, pref-aware winner notifications. IndexNow key file for 15 new guides.
+- [ ] [C] Full TypeScript + focused regressions, protected review/security/pre-push gate, non-force GitHub push, Lovable source sync/deploy, validate custom-domain asset and key file.
+- [ ] [D] Real QA player+host+outsider/guest, one vote, 48h settled, in-app/FCM/email and leaderboard/XP readback, clipboard/tier rings/ranking mobile and reduced-motion.
+- [ ] [AUTHORITY] Legacy DB award_session_mvp RPC remains directly executable by authenticated clients; verify and enforce system-only MVP without breaking other award categories or Arena pathways.
+- [ ] [RELIABILITY] Award insert failure after resolved flag requires a retryable repair/reconciliation path; current source logs and returns error but cron ignores resolved row.
+- [ ] [HOST ATTENDANCE] Host earns separate +80 session_hosted XP; verified session and blue tick are not physical host attendance evidence. No automatic +40 attended XP without independent host proof/approved policy.
+- [ ] [SEO] Verify IndexNow key and submit receipts for recently published guides; GSC inspected eight guides unknown and Obsidian discovered-not-indexed. Do not globally remove justified noindex or guarantee Google indexing.

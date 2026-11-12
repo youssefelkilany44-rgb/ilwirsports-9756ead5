@@ -13,12 +13,12 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, Trophy, Vote, Clock, Check, Loader2 } from "lucide-react";
+import { Crown, Trophy, Vote, Clock, Check, Loader2, Medal } from "lucide-react";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import {
   getMvpVoteState,
   castMvpVote,
   openSessionWrapup,
-  resolveSessionMvp,
 } from "@/lib/session-wrapup.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -31,35 +31,23 @@ type Props = {
 
 function Countdown({ closesAt }: { closesAt: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const remainingMs = new Date(closesAt).getTime() - now;
+  const tickFast = remainingMs > 0 && remainingMs <= 10 * 60_000;
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
+    const t = setInterval(() => setNow(Date.now()), tickFast ? 1_000 : 30_000);
     return () => clearInterval(t);
-  }, []);
-  const ms = Math.max(0, new Date(closesAt).getTime() - now);
+  }, [closesAt, tickFast]);
+  const ms = Math.max(0, remainingMs);
   const h = Math.floor(ms / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
-  return <span>{h > 0 ? `${h}h ${m}m` : `${m}m`}</span>;
+  const s = Math.floor((ms % 60_000) / 1000);
+  return <time dateTime={closesAt} role="timer" aria-live="off">{ms <= 0 ? "Voting closed" : h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`}</time>;
 }
 
-function Avatar({ url, name, size = 56 }: { url: string | null; name: string; size?: number }) {
-  return url ? (
-    <img
-      src={url}
-      alt={name}
-      width={size}
-      height={size}
-      className="rounded-full object-cover border border-border/60"
-      style={{ width: size, height: size }}
-    />
-  ) : (
-    <div
-      aria-hidden
-      className="rounded-full bg-muted text-foreground/70 grid place-items-center font-semibold border border-border/60"
-      style={{ width: size, height: size }}
-    >
-      {(name?.[0] ?? "P").toUpperCase()}
-    </div>
-  );
+function Avatar({ url, name, tier, size = 56 }: { url: string | null; name: string; tier?: string | null; size?: number }) {
+  // Never open a private profile via the MVP roster. The server already masks
+  // private names, avatars and tiers for people outside this session.
+  return <AvatarTier userId={null} avatarUrl={url} displayName={name} tier={asDisplayTier(tier)} size={size} noOpen />;
 }
 
 function SessionWrapupCardInner({ sessionId, status }: Props) {
@@ -70,7 +58,6 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
   const getState = useServerFn(getMvpVoteState);
   const cast = useServerFn(castMvpVote);
   const open = useServerFn(openSessionWrapup);
-  const resolve = useServerFn(resolveSessionMvp);
 
   const qKey = ["mvp-vote-state", sessionId];
   const { data, isLoading } = useQuery({
@@ -78,6 +65,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
     queryFn: () => getState({ data: { session_id: sessionId } }),
     enabled: status === "completed",
     staleTime: 10_000,
+    refetchInterval: 20_000, // Polling fallback when realtime is unavailable or delayed.
   });
 
   // Realtime: refetch on any vote insert/delete.
@@ -145,22 +133,6 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
     },
   });
 
-  const resolveMut = useMutation({
-    mutationFn: (mvp_user_id: string | null) =>
-      resolve({ data: { session_id: sessionId, mvp_user_id } }),
-    onSuccess: (r) => {
-      if (r && "ok" in r && r.ok) {
-        toast.success("MVP resolved 🏆");
-        qc.invalidateQueries({ queryKey: qKey });
-      } else if (r && "tie" in r && r.tie) {
-        toast.message("Tie — pick a winner from the tied players.");
-      } else {
-        toast.error("Could not resolve MVP");
-      }
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   const ringClass = useMemo(
     () =>
       reduced
@@ -187,37 +159,59 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             Session complete
           </div>
           <p className="mt-1 text-sm text-mist">
-            No MVP was chosen this time — that's okay. Attendance is saved and the session is
-            wrapped.
+            No eligible MVP ballots were recorded. The voting window is closed; attendance confirmation is tracked separately.
           </p>
         </div>
       );
     }
     return (
       <div
-        className={`mt-4 rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-amber-300/5 p-5 ${ringClass}`}
+        data-testid="session-mvp-celebration"
+        role="status"
+        aria-live="polite"
+        className={`mt-4 overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-gold/5 to-background p-5 ${ringClass}`}
       >
         <div className="flex items-center gap-3">
           <div className="relative">
             <Avatar
               url={data.mvp_profile.avatar_url}
               name={data.mvp_profile.display_name}
+              tier={data.mvp_profile.tier}
               size={64}
             />
-            <Crown className="absolute -top-2 -right-2 h-6 w-6 text-amber-400 drop-shadow" />
+            <Crown className="absolute -top-2 -right-2 h-6 w-6 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.8)] motion-safe:animate-pulse motion-reduce:animate-none" aria-hidden />
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
-              Session MVP
+              {data.i_am_mvp ? "🏆 YOU ARE THE SESSION MVP!" : "🏆 SESSION MVP"}
             </div>
             <div className="truncate text-xl font-semibold text-foreground">
               {data.mvp_profile.display_name}
             </div>
             <div className="text-xs text-mist flex items-center gap-1.5 mt-0.5">
-              <DiamondIcon className="h-3 w-3" /> Voted by the players
+              <DiamondIcon className="h-3 w-3" /> Chosen by the host and joined teammates · official result
             </div>
           </div>
         </div>
+        {data.tally.length > 0 && (
+          <div className="mt-5 border-t border-amber-300/20 pt-4" data-testid="mvp-final-podium">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-200">
+              Final player vote podium
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {data.tally.slice(0, 3).map((t, index) => (
+                <div key={t.user_id} className={`flex items-center gap-2 rounded-xl border p-3 ${index === 0 ? "border-gold/60 bg-gold/10" : "border-border/40 bg-background/30"}`}>
+                  {index === 0 ? <Crown className="h-4 w-4 shrink-0 text-amber-300" aria-hidden /> : <Medal className="h-4 w-4 shrink-0 text-mist" aria-hidden />}
+                  <Avatar url={t.avatar_url} name={t.display_name} tier={t.tier} size={32} />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-pearl">{t.display_name}</p>
+                    <p className="text-[10px] tabular-nums text-mist">{index + 1}{index === 0 ? "st" : index === 1 ? "nd" : "rd"} · {t.count} vote{t.count === 1 ? "" : "s"}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -230,7 +224,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <Trophy className="h-3.5 w-3.5" /> Wrap up
         </div>
         <p className="mt-1 text-sm text-mist">
-          Joined non-host players can vote once for a joined teammate within 48 hours of the match ending. Guests and unjoined members cannot vote. No QR scan is needed to vote.
+          Hosts and joined non-host players can vote once for an eligible joined non-host teammate within 48 hours of the match ending. Guests and unjoined members cannot vote. No QR scan is needed to vote.
         </p>
         {data.can_open_voting ? <button
           type="button"
@@ -263,9 +257,8 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             <Trophy className="h-3.5 w-3.5" /> Vote for tonight's MVP
           </div>
           {data.voting_closes_at ? (
-            <span className="text-[11px] text-mist inline-flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              <Countdown closesAt={data.voting_closes_at} />
+            <span data-testid="mvp-voting-deadline" className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold tabular-nums text-amber-200 shadow-[0_0_18px_-10px_rgba(252,211,77,0.7)]">
+              <Clock className="h-3.5 w-3.5" aria-hidden /> Closes in <Countdown closesAt={data.voting_closes_at} />
             </span>
           ) : null}
         </div>
@@ -273,7 +266,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
         {eligible ? (
           <>
             <p className="mt-1 text-xs text-mist">
-              Honour a joined player. One vote per account — QR scanning is not required.
+              Choose the teammate whose effort deserves recognition. The host and joined players each have one equal vote; no QR scan is needed.
             </p>
             {data.eligible_nominees.length === 0 ? (
               <p className="mt-3 text-sm text-mist">No other joined players are available to nominate.</p>
@@ -285,9 +278,11 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
                     type="button"
                     onClick={() => voteMut.mutate(n.user_id)}
                     disabled={voteMut.isPending}
-                    className="group flex flex-col items-center gap-1.5 rounded-xl border border-border/60 bg-background/40 p-2 hover:border-amber-400/60 hover:bg-amber-400/5 transition-colors disabled:opacity-50"
+                    className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-amber-200/20 bg-gradient-to-b from-amber-500/5 to-background/60 p-2.5 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-amber-400/70 hover:shadow-[0_10px_28px_-16px_rgba(251,191,36,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 motion-reduce:transform-none motion-reduce:transition-none disabled:opacity-50"
+                    aria-label={`Vote for ${n.display_name} as session MVP`}
+                    data-testid="mvp-vote-candidate"
                   >
-                    <Avatar url={n.avatar_url} name={n.display_name} size={48} />
+                    <Avatar url={n.avatar_url} name={n.display_name} tier={n.tier} size={48} />
                     <span className="text-xs text-foreground truncate max-w-full">
                       {n.display_name}
                     </span>
@@ -302,7 +297,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             closes.
           </p>
         ) : !data.can_vote ? (
-          <p className="mt-1 text-xs text-mist">Only non-host players who joined this session can vote. If you missed out, join an ILWIR SPORTS session next time. Reviews and attendance confirmation are separate.</p>
+          <p className="mt-1 text-xs text-mist">Only the host and joined non-host players can vote. If you missed out, join an ILWIR SPORTS session next time. Reviews and attendance confirmation are separate.</p>
         ) : null}
       </div>
 
@@ -315,22 +310,45 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <div className="mt-2 space-y-2">
             {data.tally.map((t, i) => {
               const pct = data.total_votes > 0 ? Math.round((t.count / data.total_votes) * 100) : 0;
+              const leader = i === 0;
+              const topThree = i < 3;
+              const rankText = leader ? "Current leader" : i === 1 ? "Second place" : i === 2 ? "Third place" : `Rank ${i + 1}`;
               return (
-                <div key={t.user_id} className="flex items-center gap-2">
-                  <span className="w-4 text-xs text-mist tabular-nums">{i + 1}</span>
-                  <Avatar url={t.avatar_url} name={t.display_name} size={28} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-baseline gap-2">
-                      <span className="truncate text-sm text-foreground">{t.display_name}</span>
-                      <span className="text-xs text-mist tabular-nums">{t.count}</span>
+                <div
+                  key={t.user_id}
+                  data-testid={`mvp-live-rank-${i + 1}`}
+                  className={`flex items-center gap-3 rounded-xl border p-3 transition-[transform,box-shadow] duration-300 motion-reduce:transition-none ${leader
+                    ? "border-amber-400/60 bg-gradient-to-r from-amber-500/15 via-gold/5 to-transparent shadow-[0_0_25px_-12px_rgba(251,191,36,0.8)]"
+                    : i === 1 ? "border-slate-300/25 bg-slate-300/5"
+                    : i === 2 ? "border-orange-500/25 bg-orange-500/5"
+                    : "border-border/30 bg-background/20"}`}
+                  style={leader && !reduced ? { transform: "perspective(700px) rotateX(-1deg)" } : undefined}
+                >
+                  <div className="flex w-7 shrink-0 flex-col items-center gap-1">
+                    {leader
+                      ? <Crown className="h-5 w-5 text-amber-300 motion-safe:animate-pulse motion-reduce:animate-none" aria-hidden />
+                      : topThree ? <Medal className={`h-5 w-5 ${i === 1 ? "text-slate-300" : "text-orange-400"}`} aria-hidden />
+                      : null}
+                    <span className="text-[11px] font-bold tabular-nums text-pearl" aria-label={rankText}>{i + 1}</span>
+                  </div>
+                  <Avatar url={t.avatar_url} name={t.display_name} tier={t.tier} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-sm font-semibold text-pearl">{t.display_name}</span>
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-gold">{t.count} vote{t.count === 1 ? "" : "s"}</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                    {topThree && <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200/75">{rankText}</span>}
+                    <div
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
+                      role="progressbar"
+                      aria-label={`${t.display_name} vote share`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                    >
                       <div
-                        className="h-full bg-amber-400"
-                        style={{
-                          width: `${pct}%`,
-                          transition: reduced ? undefined : "width 240ms ease-out",
-                        }}
+                        className={`h-full origin-left rounded-full ${leader ? "bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-400" : i === 1 ? "bg-slate-300" : i === 2 ? "bg-orange-400" : "bg-emerald-500"}`}
+                        style={{ transform: `scaleX(${pct / 100})`, transition: reduced ? undefined : "transform 380ms ease-out" }}
                       />
                     </div>
                   </div>
@@ -341,61 +359,16 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
         </div>
       )}
 
-      {/* Host controls */}
+      {/* Hosts vote alongside joined players; only the system settles the winner. */}
       {data.is_host && (
-        <div className="rounded-2xl border border-border/60 bg-card/40 p-4">
-          <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
-            Host wrap-up
+        <div className="rounded-2xl border border-gold/25 bg-gold/5 p-4" data-testid="host-mvp-voting-policy">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold">
+            <Trophy className="h-4 w-4" /> Host vote · Same weight
           </div>
-          <p className="mt-1 text-xs text-mist">
-            Let players vote (48h), pick the MVP directly, or resolve now using the current tally.
-            No scores entered? That's fine — attendance still counts.
+          <p className="mt-2 text-xs leading-5 text-mist">
+            Your ballot counts once, just like every joined player's. The system crowns the most-voted eligible
+            teammate after the 48-hour window. Hosts cannot pick or override the winner.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => resolveMut.mutate(null)}
-              disabled={resolveMut.isPending}
-              className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs font-semibold text-foreground hover:border-amber-400/60 disabled:opacity-60"
-            >
-              {resolveMut.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Trophy className="h-3.5 w-3.5" />
-              )}
-              Resolve now (use tally)
-            </button>
-            <button
-              type="button"
-              onClick={() => resolveMut.mutate(null)}
-              disabled={resolveMut.isPending || (data.tally?.length ?? 0) > 0}
-              className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-xs font-semibold text-foreground/80 hover:border-amber-400/60 disabled:opacity-50"
-              title="Close with no MVP — attendance still counts"
-            >
-              Close without MVP
-            </button>
-          </div>
-          {data.tally.length > 0 && (
-            <div className="mt-3">
-              <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist mb-2">
-                Pick directly
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {data.tally.slice(0, 6).map((t) => (
-                  <button
-                    key={t.user_id}
-                    type="button"
-                    onClick={() => resolveMut.mutate(t.user_id)}
-                    disabled={resolveMut.isPending}
-                    className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/60 pl-1 pr-3 py-1 text-xs hover:border-amber-400/60"
-                  >
-                    <Avatar url={t.avatar_url} name={t.display_name} size={22} />
-                    {t.display_name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

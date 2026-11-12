@@ -517,7 +517,7 @@ export function SessionReviewRouteComponent({
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-300">Matchday recognition</p>
           <h2 className="mt-1 flex items-center gap-2 font-display text-xl font-bold text-pearl"><Trophy aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-300" /> Vote for session MVP</h2>
           <p className="mt-2 text-sm leading-relaxed text-mist">
-            Only players who joined this session as non-host members can vote for a joined teammate when voting opens — no QR scan required.
+            The host and joined non-host players can each vote once for a joined teammate when voting opens — no QR scan required.
             Voting closes 48 hours after the match ends. Guests can review, but cannot vote or see the private lineup.
           </p>
           {signedIn ? (

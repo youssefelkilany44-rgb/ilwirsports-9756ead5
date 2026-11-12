@@ -18,5 +18,5 @@ export function canCastMvpBallot(
   hostId: string | null,
   eligiblePlayerIds: ReadonlyArray<string>,
 ): boolean {
-  return !!userId && userId !== hostId && eligiblePlayerIds.includes(userId);
+  return !!userId && (userId === hostId || eligiblePlayerIds.includes(userId));
 }
