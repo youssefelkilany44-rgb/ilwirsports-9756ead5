@@ -37,9 +37,9 @@ describe("021 T014 count states including failure", () => {
 });
 
 describe("021 T014 Home tile reads the public count, not the personal one", () => {
-  it("the route feeds the sessions tile from hostedSessions, an app-wide public count, never the personal one", () => {
+  it("the route feeds the tile from genuine validatedSessions, not hosted/open/personal counts", () => {
     const src = read("src/routes/_tabs.index.tsx");
-    expect(src).toContain("<GlobalProofTiles sessions={stats?.hostedSessions}");
+    expect(src).toContain("<GlobalProofTiles sessions={stats?.validatedSessions}");
     expect(src).not.toMatch(/<GlobalProofTiles sessions=\{stats\?\.sessions\}/);
   });
 

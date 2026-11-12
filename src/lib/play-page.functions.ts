@@ -12,6 +12,9 @@ async function assertPlayPageAdmin(supabase: any, userId: string) {
 
 export type PlayPageStats = {
   sessionCount: number | null;
+  /** A90: same validated-session aggregate that drives Home's proof tile. */
+  validatedCount: number | null;
+  validatedState: "ok" | "zero" | "unknown" | "error" | "stale";
   /** 021 FR-004 — never let a failed read render as a confident zero. */
   state: "ok" | "zero" | "unknown" | "error" | "stale";
   asOf: string;
@@ -30,13 +33,20 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
     const startedAt = Date.now();
     try {
       // Dynamic import keeps service-role bundle out of the client graph.
-      const { getOpenSessionSnapshot } = await import("@/lib/public-discovery-stats.server");
-      // 021 FR-003: the same snapshot Home uses. The player figure is omitted
+      const { getOpenSessionSnapshot, getValidatedSessionSnapshot } = await import("@/lib/public-discovery-stats.server");
+      // 021 FR-003: the same open-session snapshot Home uses, PLUS the A90
+      // validated-session snapshot (which is NOT the same as an open session).
+      // The player figure is omitted
       // (OD-1) because no approved cohort definition exists yet — an invented
       // "players" total would be a fabricated proof claim.
-      const snapshot = await getOpenSessionSnapshot();
+      const [snapshot, validated] = await Promise.all([
+        getOpenSessionSnapshot(),
+        getValidatedSessionSnapshot(),
+      ]);
       return {
         sessionCount: snapshot.openSessions.value,
+        validatedCount: validated.validatedSessions.value,
+        validatedState: validated.validatedSessions.state,
         state: snapshot.openSessions.state,
         asOf: snapshot.asOf,
       };

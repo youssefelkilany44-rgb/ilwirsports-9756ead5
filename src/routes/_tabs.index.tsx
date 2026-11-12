@@ -781,8 +781,8 @@ function HomePage() {
         />
 
         {/* ── GLOBAL PROOF TILES ── */}
-        {/* 021 FR-003 — the sessions tile reads the app-wide count of sessions hosted worldwide, not the viewer's joined count nor the upcoming-open count. */}
-        <GlobalProofTiles sessions={stats?.hostedSessions} sessionsState={stats?.hostedSessionsState ?? null} clubs={stats?.clubs} mvps={stats?.mvps} />
+        {/* Spec036 A90 — real validated public sessions, not all hosted, joined or currently open. */}
+        <GlobalProofTiles sessions={stats?.validatedSessions} sessionsState={stats?.validatedSessionsState ?? null} clubs={stats?.clubs} mvps={stats?.mvps} />
 
         {/* Home → Leaderboards entry card (Part 2) */}
         <HomeLeaderboardCard />

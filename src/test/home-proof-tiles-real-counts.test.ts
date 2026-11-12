@@ -40,6 +40,10 @@ vi.mock("@/lib/admin-audit.server", () => ({ recordAdminAudit: vi.fn() }));
 function database() {
   return {
     auth: { getClaims: vi.fn() },
+    rpc: async (name: string, args?: Record<string, unknown>) =>
+      name === "count_validated_public_sessions" && typeof args?._qa_regex === "string"
+        ? { data: 2, error: null }
+        : { data: null, error: { message: "unexpected_rpc" } },
     from(table: string) {
       fixture.queried.push(table);
       const preds: Array<(row: Row) => boolean> = [];
@@ -236,7 +240,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("Home sessions tile counts hosted sessions, not upcoming open ones", () => {
+describe("Legacy public hosted-session count (separate from A90 validated tile)", () => {
   it("finds an eligible recap on the second participant page, ignoring joined and missing check-ins", async () => {
     const { getLatestPostSessionRecap } = await import("@/lib/home.functions");
     fixture.tables.sessions = [
@@ -425,6 +429,9 @@ describe("Home sessions tile counts hosted sessions, not upcoming open ones", ()
     const feed: any = await getHomeFeed({} as any);
     expect(feed.stats.hostedSessions).toBe(3);
     expect(feed.stats.hostedSessionsState).toBeNull();
+    // New A90 proof tile has a separate, real attendance-validated number.
+    expect(feed.stats.validatedSessions).toBe(2);
+    expect(feed.stats.validatedSessionsState).toBeNull();
     expect(feed.stats).toHaveProperty("openSessions");
   });
 
@@ -484,9 +491,9 @@ describe("Home tile wiring (spec 021 FR-003: app-wide public count, never person
   const ROOT = join(__dirname, "..", "..");
   const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 
-  it("the sessions tile is fed from hostedSessions, not openSessions or the personal count", () => {
+  it("the sessions tile is fed from verified attendance, not hosted/open/personal counts", () => {
     const route = read("src/routes/_tabs.index.tsx");
-    expect(route).toContain("<GlobalProofTiles sessions={stats?.hostedSessions}");
+    expect(route).toContain("<GlobalProofTiles sessions={stats?.validatedSessions}");
     expect(route).not.toMatch(/<GlobalProofTiles sessions=\{stats\?\.openSessions\}/);
     expect(route).not.toMatch(/<GlobalProofTiles sessions=\{stats\?\.sessions\}/);
   });

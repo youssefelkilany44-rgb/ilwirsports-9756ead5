@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
-import { getOpenSessionSnapshot } from "@/lib/public-discovery-stats.server";
+import { getOpenSessionSnapshot, getValidatedSessionSnapshot } from "@/lib/public-discovery-stats.server";
 import { isPublicCatalogueEligible } from "@/lib/store-public-catalogue.server";
 import { isQaSessionRow, SESSION_QA_POSTGRES_PATTERN } from "@/lib/session-qa";
 import type { Database } from "@/integrations/supabase/types";
@@ -26,6 +26,8 @@ const EMPTY_FEED = {
     mvps: null as number | null,
     hostedSessions: null as number | null,
     hostedSessionsState: null as "error" | "stale" | null,
+    validatedSessions: null as number | null,
+    validatedSessionsState: null as "error" | "stale" | null,
   },
   featuredTournament: null as any,
   latestPostSessionRecap: null as PostSessionRecap | null,
@@ -640,7 +642,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       ),
       { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
     ),
-    // Index 10 — sessions hosted worldwide (the Home "sessions" proof tile).
+    // Index 10 — historical hosted count, kept separate from verified proof.
     withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
       "sessions_hosted",
       cachedGlobalStat("sessions_hosted", () => countHostedSessions(supabase)),
@@ -655,6 +657,19 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
           null,
         )
       : Promise.resolve(null),
+    // Index 12 — A90 public validated-session metric (distinct from hosted and
+    // open). This is the same service-only, QA-excluding snapshot used by /play.
+    withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
+      "sessions_validated",
+      getValidatedSessionSnapshot({ asOf: new Date(nowIso) }).then((snapshot) => ({
+        count: snapshot.validatedSessions.value,
+        error: snapshot.validatedSessions.state === "error"
+          ? new Error("validated_sessions_unavailable") : null,
+        data: null,
+        stale: snapshot.validatedSessions.state === "stale",
+      })),
+      { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
+    ),
   ]);
 
   const sessions = safe<any[]>("sessions", results[0], []);
@@ -707,6 +722,14 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         : null;
   const recapResult = results[11];
   const latestPostSessionRecap = recapResult.status === "fulfilled" ? recapResult.value : null;
+  const validatedRead = results[12].status === "fulfilled" ? (results[12].value as any) : null;
+  const validatedSessionsCount =
+    validatedRead && !validatedRead.stale && validatedRead.error == null
+      ? (validatedRead.count ?? null) : null;
+  const validatedSessionsState: "error" | "stale" | null =
+    results[12].status === "rejected" || validatedRead?.error != null
+      ? "error"
+      : validatedRead?.stale ? "stale" : null;
 
   // live sessions = starting within next 90 minutes
   const cutoff = Date.now() + 90 * 60 * 1000;
@@ -738,10 +761,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     // 021 FR-003 — `openSessions` is the APP-WIDE public count (the shared snapshot).
     // `sessions` stays the personal joined count it has always been; the proof tile
     // must read `openSessions`, never a personal number under a public label.
-    // "hostedSessions" feeds the Home sessions tile ("hosted worldwide"): app-wide public, never personal.
+    // "validatedSessions" alone feeds Home's attendance-verified proof tile.
+    // "hostedSessions" remains available for separate hosting/admin reporting.
     stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount, openSessions: openSessionsCount,
       openSessionsState: openSessionsRead?.error != null ? "error" : openSessionsRead?.stale ? "stale" : null,
-      hostedSessions: hostedSessionsCount, hostedSessionsState },
+      hostedSessions: hostedSessionsCount, hostedSessionsState,
+      validatedSessions: validatedSessionsCount, validatedSessionsState },
     featuredTournament,
   };
 });

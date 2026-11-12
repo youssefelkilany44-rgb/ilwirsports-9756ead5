@@ -43,9 +43,12 @@ export type HomeFeed = {
     openSessions: number | null;
     /** 021 FR-004 — why openSessions is null or stale: a failed read, or a last-good value past TTL. */
     openSessionsState: "error" | "stale" | null;
-    /** Sessions hosted worldwide (public, non-cancelled, non-QA). Feeds the sessions proof tile. */
+    /** Historical sessions hosted worldwide, distinct from validated sessions. */
     hostedSessions: number | null;
     hostedSessionsState: "error" | "stale" | null;
+    /** Attendance-validated public session count, not raw hosted/open sessions. */
+    validatedSessions: number | null;
+    validatedSessionsState: "error" | "stale" | null;
   };
   featuredTournament: {
     id: string;
@@ -75,6 +78,8 @@ const EMPTY: HomeFeed = {
     openSessionsState: null,
     hostedSessions: null,
     hostedSessionsState: null,
+    validatedSessions: null,
+    validatedSessionsState: null,
   },
   featuredTournament: null,
 };
@@ -156,6 +161,11 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
       hostedSessionsState:
         stats.hostedSessionsState === "error" || stats.hostedSessionsState === "stale"
           ? stats.hostedSessionsState
+          : null,
+      validatedSessions: count(stats.validatedSessions),
+      validatedSessionsState:
+        stats.validatedSessionsState === "error" || stats.validatedSessionsState === "stale"
+          ? stats.validatedSessionsState
           : null,
     },
     featuredTournament,

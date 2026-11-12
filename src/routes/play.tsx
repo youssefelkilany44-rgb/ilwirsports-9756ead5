@@ -978,8 +978,13 @@ function PlayPage() {
                 // stale read says so instead of printing a confident number, and no
                 // city is claimed when the source does not provide one.
                 stats.data.state === "ok" && stats.data.sessionCount != null
-                  ? `${stats.data.sessionCount} Sessions`
+                  ? `${stats.data.sessionCount} Open sessions`
                   : null,
+                (stats.data.validatedState === "ok" || stats.data.validatedState === "zero")
+                    && stats.data.validatedCount != null
+                  ? `${stats.data.validatedCount} Verified sessions`
+                  : null,
+                stats.data.validatedState === "stale" ? "Verified count updating" : null,
                 stats.data.state === "zero" ? "No open sessions right now" : null,
                 stats.data.state === "stale" ? "Updated a moment ago" : null,
                 stats.data.state === "error" ? "Session count unavailable" : null,

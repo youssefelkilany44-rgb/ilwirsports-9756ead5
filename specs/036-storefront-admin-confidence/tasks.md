@@ -767,3 +767,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] R51 TypeScript/guard, non-force GitHub push, Lovable release, source fingerprint; R50 Lovable deployment pending despite source import.
 - [ ] [D] Actual noisy-court hardware audibility and 3×1.2s tests, offline Chrome/local voice, mobile 390/853 UI, review ring, Golden cron receipt and review moderation reversal.
 - [ ] [R51-F1] Reproduce one observed /store 390px React hydration error #418 from 15-route public smoke; no claimed fix until isolated.
+
+## R52 A90 validated-session parity (13 Nov MYT)
+- [x] [A] Production observed 2 genuinely validated public ended sessions, against 56 public noncancelled and 48 public ended; current Home hosted metric and /play open metric disagree by definition.
+- [x] [B] Service-only read-only count by QR or joined nonhost member review with QA regex, shared Home and /play snapshot and clear Open vs Verified labels, seven-language guide update; targeted tests.
+- [ ] [C] Full guard, migration dry-run/apply, protected GitHub main push, Lovable import and deploy.
+- [ ] [D] Live anonymous/member parity, no guest/host/QA inflation, verified after moderation and no stale/fake zero.
