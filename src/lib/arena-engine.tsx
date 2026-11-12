@@ -203,29 +203,37 @@ export function fireFullTimeBuzzer(kind: BuzzerKind, volume = 0.6): void {
 }
 
 /**
- * Final-10-seconds countdown blip. Rising pitch as the number falls:
- * freq = 880 + (10 - secondsLeft) * 48 Hz → 880Hz@10s, 1320Hz@1s.
- * Short (~120ms), no envelope tail so it never smears into the next beep.
- * Silent when volume <= 0.
+ * Final-ten-second clarity cue shared by standalone AND session Arena.
+ * Two complementary midrange tones (~720–1444 Hz) survive small phone
+ * speakers better than a quiet single sine blip, with a ~180 ms envelope
+ * and the existing bounded compressor. No boost beyond device volume.
+ *
+ * The local speech voice is a separate OS output and cannot be filtered
+ * through this Web Audio graph. Keep numbers on screen and offer a speaker
+ * check for noisy courts; never promise a phone can overpower a crowd.
  */
 export function fireCountdownBeep(secondsLeft: number, volume = 0.6): void {
   const ac = ensureAC();
   if (!ac || volume <= 0) return;
-  const s = Math.max(1, Math.min(10, secondsLeft | 0));
-  const freq = 880 + (10 - s) * 48;
-  const now = ac.currentTime;
-  const o = ac.createOscillator();
-  const g = ac.createGain();
-  o.type = "sine";
-  o.frequency.value = freq;
-  const peak = Math.max(0, Math.min(1, volume)) * 0.55;
-  g.gain.setValueAtTime(0, now);
-  g.gain.linearRampToValueAtTime(peak, now + 0.008);
-  g.gain.setValueAtTime(peak, now + 0.09);
-  g.gain.linearRampToValueAtTime(0, now + 0.12);
-  o.connect(g).connect(arenaSoundOutput(ac));
-  o.start(now);
-  o.stop(now + 0.13);
+  if (ac.state === "suspended") void ac.resume().catch(() => {});
+  const second = Math.max(1, Math.min(10, secondsLeft | 0));
+  const fundamental = 720 + (10 - second) * 33;
+  const start = ac.currentTime;
+  const clamped = Math.max(0, Math.min(1, volume));
+  for (const [index, frequency] of [fundamental, fundamental * 1.42].entries()) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = index === 0 ? "triangle" : "sine";
+    o.frequency.setValueAtTime(frequency, start);
+    const peak = clamped * (index === 0 ? 0.40 : 0.22);
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(peak, start + 0.012);
+    g.gain.setValueAtTime(peak, start + 0.125);
+    g.gain.linearRampToValueAtTime(0, start + 0.18);
+    o.connect(g).connect(arenaSoundOutput(ac));
+    o.start(start);
+    o.stop(start + 0.19);
+  }
 }
 
 /* ─────────────────────── Fullscreen scoreboard shared UI ─────────────────────── */

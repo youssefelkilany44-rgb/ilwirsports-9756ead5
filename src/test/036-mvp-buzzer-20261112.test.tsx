@@ -81,14 +81,14 @@ describe("Spec036 A86 separate ballot and review-attendance claim", () => {
     expect(card).not.toContain("Get scanned in next time to vote");
   });
 
-  it("needs explicit joined-player self-attestation; never auto-verifies or awards attendance", () => {
+  it("uses the A89 member-review claim created by the DB trigger; guest and host remain ineligible", () => {
     const server = read("src/lib/session-reviews.functions.ts");
     const form = read("src/components/reviews/SessionReviewForm.tsx");
-    expect(server).toContain('data.claim_attendance === true && state.kind === "member" && state.viewerMembership === "joined"');
-    expect(server).toContain('from("session_attendance_claims").upsert');
+    expect(server).toContain('state.kind === "member" && state.viewerMembership === "joined"');
+    expect(server).toContain('from("session_attendance_claims").select("id")');
     expect(server).toContain("attendanceClaimed");
-    expect(form).toContain('data-testid="review-attendance-claim"');
-    expect(form).toContain("This does not automatically grant attendance XP");
+    expect(form).toContain("Your review confirms attendance.");
+    expect(form).toContain("+40 attendance XP");
   });
 });
 

@@ -760,3 +760,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] C: 8GB TypeScript, migration, review, protected merge/push, Lovable publish.
 - [ ] D: version SHA, authenticated live UI, cron per-region picks, Gold rewards and moderation reversal, mobile and reduced motion.
 - [ ] Backlog A01–A91 remains in previous tracker; do not mark all done.
+
+## R51 Arena A82 / Review A89 / rollout (13 Nov MYT)
+- [x] [A] Identified old muted single-tone countdown and nine-language QR-only review copy; source-backed ISO/IEC/MDN/NIOSH sound guidance.
+- [x] [B] Shared two-tone midrange 10–1 countdown, removed extra standalone volume reduction, explicit Test final ×3, honest external-speaker note; corrected 27 review strings and old policy tests; focused audio tests 16/16 green.
+- [ ] [C] R51 TypeScript/guard, non-force GitHub push, Lovable release, source fingerprint; R50 Lovable deployment pending despite source import.
+- [ ] [D] Actual noisy-court hardware audibility and 3×1.2s tests, offline Chrome/local voice, mobile 390/853 UI, review ring, Golden cron receipt and review moderation reversal.
+- [ ] [R51-F1] Reproduce one observed /store 390px React hydration error #418 from 15-route public smoke; no claimed fix until isolated.

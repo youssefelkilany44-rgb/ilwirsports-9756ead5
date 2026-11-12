@@ -285,7 +285,9 @@ export function StandaloneArenaPage() {
       if (left > 0 && left <= 10 &&
           (lastCountdownRef.current?.game !== s.game || lastCountdownRef.current.second !== left)) {
         lastCountdownRef.current = { game: s.game, second: left };
-        fireCountdownBeep(left, s.soundOn ? s.volume * 0.7 : 0);
+        // The user's selected volume applies without an extra 30% reduction;
+        // the shared compressor and bounded two-tone envelope control peaks.
+        fireCountdownBeep(left, s.soundOn ? s.volume : 0);
         announcer.speak(String(left), { priority: "high", dedupeKey: `count-${s.game}-${left}` });
       } else if (milestone !== null && !deliveredMilestonesRef.current.has(milestone)) {
         deliveredMilestonesRef.current.add(milestone);
@@ -1177,6 +1179,21 @@ export function StandaloneArenaPage() {
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-4 text-xs font-black text-emerald-100 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">
               <Bell className="h-4 w-4" aria-hidden /> Test sound
             </button>
+            <button type="button" onClick={() => fireFullTimeBuzzer(s.buzzer, s.soundOn ? s.volume : 0)}
+              disabled={!s.soundOn || s.volume <= 0}
+              aria-label="Test the three long full-time buzzer blasts at selected volume"
+              className="inline-flex min-h-11 items-center rounded-full border border-amber-300/60 bg-amber-300/10 px-4 text-xs font-black text-amber-100 hover:bg-amber-300/20 disabled:opacity-40">
+              Test final ×3
+            </button>
+            <button type="button"
+              onClick={() => announcer.speak("Ten. Nine. Eight. Final whistle.", {
+                priority: "high", dedupeKey: "arena-voice-test",
+              })}
+              disabled={!s.soundOn || !announcerOn || !announcer.ready}
+              aria-label="Test locally installed Arena announcer voice"
+              className="inline-flex min-h-11 items-center rounded-full border border-white/35 bg-white/10 px-4 text-xs font-black text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">
+              Test voice
+            </button>
             <label htmlFor="arena-buzzer-volume" className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/75">
               Volume
             </label>
@@ -1192,6 +1209,11 @@ export function StandaloneArenaPage() {
               className="w-28 accent-emerald-400"
             />
           </div>
+          <p className="mt-2 max-w-xl text-center text-xs leading-relaxed text-white/70">
+            Noisy court? Test before kickoff, set your phone media volume and Arena volume,
+            and use an external powered speaker if players are far away. Browser audio
+            cannot override your device's speaker limit. Keep distance and volume hearing-safe.
+          </p>
           </div>
         </div>
       </footer>

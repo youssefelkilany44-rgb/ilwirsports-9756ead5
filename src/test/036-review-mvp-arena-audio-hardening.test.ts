@@ -55,10 +55,10 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
   it("uses one review heading and explains review XP versus confirmed attendance", () => {
     expect(review).toContain("hidePrompt={embedded}");
     expect(section).toContain("!hidePrompt && <SessionReviewPrompt");
-    expect(copy).toContain("A review alone cannot verify attendance.");
-    expect(copy).toContain("40 attendance XP needs a verified check-in");
-    expect(copy).toContain("from 30 minutes before kickoff until the session ends");
-    expect(form).toContain("Attendance is verified separately.");
+    expect(copy).toContain("40 review-confirmed attendance XP");
+    expect(copy).toContain("Hosts, guests and waitlisted users do not earn attendance XP");
+    expect(form).toContain("Your review confirms attendance.");
+    expect(form).toContain("QR check-in is optional.");
   });
 });
 
