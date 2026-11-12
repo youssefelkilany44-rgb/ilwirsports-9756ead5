@@ -8,6 +8,7 @@ const cron = source("src/routes/api/public/hooks/session-mvp-autoclose.ts");
 const invite = source("src/routes/_tabs.sessions.tsx");
 const legacyAwards = source("src/lib/mvp.functions.ts");
 const atomicSql = source("supabase/migrations/20261113054700_spec036_mvp_system_atomic_settlement.sql");
+const ballotAclSql = source("supabase/migrations/20261113055500_spec036_mvp_ballot_server_write_only.sql");
 
 describe("Spec036 A97-A101 — host + joined player MVP and automatic selection", () => {
   const host = "host";
@@ -24,6 +25,9 @@ describe("Spec036 A97-A101 — host + joined player MVP and automatic selection"
     expect(canCastMvpBallot("guest", host, nominees)).toBe(false);
     expect(canCastMvpBallot("visitor", host, nominees)).toBe(false);
     expect(canCastMvpBallot(null, host, nominees)).toBe(false);
+    expect(ballotAclSql).toContain("DROP POLICY IF EXISTS mvp_vote_attendee_write");
+    expect(ballotAclSql).toContain("REVOKE INSERT, UPDATE, DELETE");
+    expect(ballotAclSql).toContain("authenticated");
     expect(server).toContain('error: "no_self_vote"');
     expect(server).toContain('error.code === "23505" ? "already_voted"');
   });
