@@ -733,3 +733,11 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - [ ] [AUTHORITY] Independent host/staff attendance proof workflow for review claims and +40 XP validated end-to-end; never auto-grant attendance or claim real QR scan by submitting feedback.
 - [ ] [SEO] Repeat Article Brain production job receipts, source-backed auto-repair attempts, Google Search Console index coverage; retain quality and manual content guards. An active scheduler cannot guarantee indexing or unlimited publish volume.
 Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 complete while its other unchecked tasks remain.
+
+
+### R48 / A70 — escaped completed-session FAQ marker (12 Nov 2026 MYT)
+- [x] [SOURCE] Confirmed live published RSX 11 Nov 2026 ended story still rendered `How many places remain? 2 booked; 28 spots left\\.` inside a generated `session-facts` section, despite earlier source fix. No duplicate owner annotation created.
+- [x] [FIX] `src/lib/session-review/historical-article.ts` now scopes stock-vacancy rewrite to the generated marked FAQ block; safely transforms to verified, sourced joined count. Unmarked/manual FAQ remains unchanged; no persisted CMS edit or attendance mutation.
+- [x] [FOCUSED] `src/test/036-review-a84-a85-gateway.test.ts`: exact production closing-marker/escaped-period regression plus negative manual control; 8/8 PASS.
+- [ ] [PHASE C] Full protected TypeScript/main guard, fast-forward commit and Lovable source sync/publish; never bypass main hook or build locally.
+- [ ] [PHASE D] Verify latest /version.json matches new commit and 390/1280 hydrated ended-story FAQ no longer contains spots-left, original body remains byte-for-byte unchanged, no JS errors or overflow.

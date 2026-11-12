@@ -76,15 +76,23 @@ describe("A84/A85 dated matchday journal", () => {
   });
 
   it("updates only the obsolete generated FAQ wording after the session ends", () => {
-    const stockFaq = "\n\n## Frequently asked questions\n\n### How many places remain?\n\n2 booked; 28 spots left\\.";
+    // Actual CMS-generated FAQ ends with the session-facts closing marker,
+    // immediately after an escaped final dot. A previous global regex missed
+    // this shape and left "28 spots left" public after the match.
+    const stockFaq = "\n\n## Frequently asked questions\n\n<!-- session-facts:start -->\n" +
+      "### What format is this session?\n\nFutsal 5v5\n\n" +
+      "### How many places remain?\n\n2 booked; 28 spots left\\.\n<!-- session-facts:end -->";
     const original = generated + stockFaq;
     const projected = presentEndedSessionTemplate(original, facts);
     expect(projected).toContain("### How many players joined?\n\n7 players joined the session.");
     expect(projected).not.toContain("2 booked; 28 spots");
+    expect(projected).toContain("### What format is this session?\n\nFutsal 5v5");
+    expect(projected).toContain("<!-- session-facts:end -->");
     expect(original).toContain("2 booked; 28 spots");
 
-    const manualFaq = generated + "\n\n## Frequently asked questions\n\n### How many places remain?\n\nThe captain wrote a personal explanation.";
-    expect(presentEndedSessionTemplate(manualFaq, facts)).toContain("The captain wrote a personal explanation.");
+    // Without a marked FAQ, an author's own content stays immutable.
+    const manualFaq = generated + "\n\n## Frequently asked questions\n\n### How many places remain?\n\n2 booked; 28 spots left\\.";
+    expect(presentEndedSessionTemplate(manualFaq, facts)).toContain("2 booked; 28 spots left\\.");
   });
 
   it("preserves manual content and manually edited generated sections", () => {
