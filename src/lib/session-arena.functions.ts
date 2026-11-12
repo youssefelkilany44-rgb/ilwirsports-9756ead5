@@ -1185,18 +1185,28 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         /* non-fatal */
       }
 
-    // Open the post-session MVP voting window (idempotent; no-op if a host
-    // already picked an MVP via setGameMvp).
+    // The MVP window is anchored to the actual match end, NEVER to a
+    // late host finalize action. Otherwise a host can unintentionally extend
+    // voting beyond the promised 48 hours. Cron uses the same deadline.
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin
+      const { data: match } = await supabaseAdmin
         .from("sessions")
-        .update({
-          mvp_voting_closes_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
-        })
+        .select("end_at,status")
         .eq("id", data.session_id)
-        .is("mvp_resolved_at", null)
-        .is("mvp_voting_closes_at", null);
+        .maybeSingle();
+      const endMs = match?.end_at ? Date.parse(match.end_at) : NaN;
+      const deadlineMs = endMs + 48 * 3_600_000;
+      if (match?.status !== "cancelled" && Number.isFinite(endMs)
+        && endMs <= Date.now() && Date.now() < deadlineMs) {
+        const { error: windowError } = await supabaseAdmin
+          .from("sessions")
+          .update({ mvp_voting_closes_at: new Date(deadlineMs).toISOString() })
+          .eq("id", data.session_id)
+          .is("mvp_resolved_at", null)
+          .is("mvp_voting_closes_at", null);
+        if (windowError) console.warn("[arena.finalize] MVP window unavailable", windowError.message);
+      }
     } catch (e) {
       console.warn("[arena.finalize] open wrapup failed", (e as Error).message);
     }

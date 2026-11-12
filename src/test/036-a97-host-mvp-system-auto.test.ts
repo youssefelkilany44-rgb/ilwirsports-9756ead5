@@ -7,6 +7,8 @@ const ui = source("src/components/sessions/SessionWrapupCard.tsx");
 const cron = source("src/routes/api/public/hooks/session-mvp-autoclose.ts");
 const invite = source("src/routes/_tabs.sessions.tsx");
 const legacyAwards = source("src/lib/mvp.functions.ts");
+const arena = source("src/lib/session-arena.functions.ts");
+const sessionMvpGuardSql = source("supabase/migrations/20261113061000_spec036_mvp_session_fields_system_only.sql");
 const atomicSql = source("supabase/migrations/20261113054700_spec036_mvp_system_atomic_settlement.sql");
 const ballotAclSql = source("supabase/migrations/20261113055500_spec036_mvp_ballot_server_write_only.sql");
 
@@ -77,5 +79,15 @@ describe("Spec036 A97-A101 — host + joined player MVP and automatic selection"
     expect(invite).toContain("The host and every eligible joined non-host player can each vote once");
     expect(invite).toContain("Iman · Leadership · Workrate · Ikhlas · Respect");
     expect(invite).toContain("No Ego. Just ILWIR.");
+  });
+  it("blocks authenticated MVP deadline/winner-field tampering and keeps arena deadline anchored to end_at", () => {
+    expect(sessionMvpGuardSql).toContain("BEFORE INSERT OR UPDATE ON public.sessions");
+    expect(sessionMvpGuardSql).toContain("NEW.mvp_user_id IS DISTINCT FROM OLD.mvp_user_id");
+    expect(sessionMvpGuardSql).toContain("NEW.mvp_resolved_at IS DISTINCT FROM OLD.mvp_resolved_at");
+    expect(sessionMvpGuardSql).toContain("NEW.mvp_voting_closes_at IS DISTINCT FROM OLD.mvp_voting_closes_at");
+    expect(sessionMvpGuardSql).toContain("session_mvp_system_owned");
+    expect(arena).toContain('select("end_at,status")');
+    expect(arena).toContain("const deadlineMs = endMs + 48 * 3_600_000");
+    expect(arena).not.toContain("mvp_voting_closes_at: new Date(Date.now() + 48");
   });
 });
