@@ -1,8 +1,8 @@
 /** Public, aggregate-only matchday data shape. No server imports. */
 export type PublicMatchdayFacts = {
-  host: { name: string; avatar_url: string | null } | null;
+  host: { name: string; avatar_url: string | null; tier?: "plus" | "pro" | "elite" } | null;
   /** Only public profiles of verified reviewers who explicitly shared this review. */
-  public_reviewers: Array<{ name: string; avatar_url: string | null }>;
+  public_reviewers: Array<{ name: string; avatar_url: string | null; tier?: "plus" | "pro" | "elite" }>;
   hosted_completed: number | null;
   venue_prior_completed: number | null;
   joined_count: number | null;

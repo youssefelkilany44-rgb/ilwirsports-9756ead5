@@ -21,12 +21,14 @@ type PublicSession = {
 /** Public opt-in is required before a host's name/avatar can be shared. */
 export function publicReviewHost(profile: unknown): PublicMatchdayFacts["host"] {
   if (!profile || typeof profile !== "object") return null;
-  const p = profile as { is_public?: unknown; display_name?: unknown; username?: unknown; avatar_url?: unknown };
+  const p = profile as { is_public?: unknown; display_name?: unknown; username?: unknown; avatar_url?: unknown; display_tier?: unknown };
   if (p.is_public !== true) return null;
   const name = (typeof p.display_name === "string" ? p.display_name : typeof p.username === "string" ? p.username : "").trim().slice(0, 70);
   if (!name) return null;
   const avatar = typeof p.avatar_url === "string" && /^https:\/\//i.test(p.avatar_url) ? p.avatar_url : null;
-  return { name, avatar_url: avatar };
+  // Tier is public presentation metadata, never an entitlement or access check.
+  const tier = p.display_tier === "plus" || p.display_tier === "pro" || p.display_tier === "elite" ? p.display_tier : null;
+  return { name, avatar_url: avatar, ...(tier ? { tier } : {}) };
 }
 
 const validCount = (n: unknown): number | null =>
@@ -53,7 +55,7 @@ export async function getPublicMatchdayFacts(
   const hostTask = async () => {
     if (!session.host_id) return;
     const { data, error } = await db.from("profiles")
-      .select("display_name,username,avatar_url,is_public")
+      .select("display_name,username,avatar_url,is_public,display_tier")
       .eq("id", session.host_id).maybeSingle();
     if (!error) result.host = publicReviewHost(data);
   };
@@ -99,7 +101,7 @@ export async function getPublicMatchdayFacts(
     const ids = [...new Set(reviews.map((r: { reviewer_id?: string | null }) => r.reviewer_id).filter(Boolean))].slice(0, 12);
     if (!ids.length) return;
     const { data: profiles, error: profileError } = await db.from("profiles")
-      .select("id,display_name,username,avatar_url,is_public")
+      .select("id,display_name,username,avatar_url,is_public,display_tier")
       .eq("is_public", true)
       .in("id", ids)
       .limit(12);

@@ -7,7 +7,7 @@
 - Brand name is **ILWIR SPORTS**. Product tone is disciplined, premium, energetic, respectful, and grounded in Iman, Leadership, Workrate, Ikhlas, and Respect.
 - Never invent users, sessions, attendance, venues, mosque or prayer-space claims, stock, prices, reviews, rewards, results, analytics, or product identifiers.
 - Keep RLS and least privilege intact. Never expose PII, banking, payment, worship, or private profile data. Use forward-only migrations and never commit secrets.
-- Attendance and session validation use real QR-backed records; a host alone never validates a session. Existing XP truth stays authoritative; paid boosts are additive and activate only after confirmed payment.
+- Attendance and session validation distinguish real QR proof from legitimate joined non-host review-attested attendance; a host alone never validates a session. Existing XP truth stays authoritative; paid boosts are additive and activate only after confirmed payment.
 - Keep HitPay in sandbox until the user explicitly authorizes live mode. Product drafts and previews never charge or auto-publish; publication and channel feeds require complete catalog truth.
 - Worship features remain free and private. Faith content must be sincere and respectful. Generative sports visuals must include compression bottoms that fully cover the knees.
 - Build mobile-first, accessible, reduced-motion-safe interfaces. Run focused regressions, TypeScript, and relevant lint; run a production build only when shared boundaries change, and never claim success without evidence.
@@ -131,8 +131,7 @@ passing build and data presence are not production proof. A push to `main` is no
 - Real facts only (DB / brain / cited source). Never invent specs, features, prices, reviews or attendance.
 - Each article needs real information gain: a live-data table, a real flow walk, or an owner note from
   `docs/content/owner-notes.md`.
-- Publish by drip schedule only (`status:'scheduled'` + `published_at`; default every 2 days 20:00 MYT, see
-  `docs/content/article-queue.md`). Never by code push or rebuild, and never more than one per slot.
+- Editorial publishing (owner revision 2026-11-12): normally up to five independently sourced, distinct, quality-gated articles per UTC calendar day. Never silently move a selected publication date or bypass confirmation. The owner expressly permits a one-time same-day launch of the already-authored 15 November guides, with separately recorded audit evidence; this is not permission for ongoing unlimited mass publication or spam.
 - **Session story pages (owner rule 2026-10-26, spec 023 FR-020..FR-024).** Every session gets an automatic article
   built from its own DB facts (the AI writes prose from those facts only; numbers are checked against them). These are
   NOT editorial drip articles: they are `noindex,follow` and left out of the blog index and sitemap until

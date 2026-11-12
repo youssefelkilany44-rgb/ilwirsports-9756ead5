@@ -56,6 +56,9 @@ describe("Spec036 A70–A74 public matchday facts",()=>{
   expect(tables).toContain("attendance_proofs");
   expect(JSON.stringify(facts)).not.toContain("player1");
   expect(JSON.stringify(facts)).not.toContain("user_id");
+  expect(publicReviewHost({is_public:true,display_name:"Pro Host",avatar_url:"https://example.com/pro.jpg",display_tier:"pro"}))
+    .toMatchObject({name:"Pro Host",tier:"pro"});
+  expect(publicReviewHost({is_public:false,display_name:"Private Pro",display_tier:"pro"})).toBeNull();
  });
  it("never prints false zero when the venue key or host is absent",async()=>{
   const {db}=fakeClient();
@@ -68,6 +71,8 @@ describe("Spec036 A70–A74 public matchday facts",()=>{
   const reader=readFileSync("src/components/reviews/SessionReviewPublicReader.tsx","utf8");
   const fetcher=readFileSync("src/lib/session-reviews.functions.ts","utf8");
   expect(reader).toContain('data-testid="public-session-facts"');
+  expect(reader).toContain('tier={recap.publicFacts.host.tier ?? "free"}');
+  expect(reader).toContain('tier={player.tier ?? "free"}');
   expect(reader).toContain("Who joined and who checked in");
   expect(reader).toContain("Joined places are registrations, not proof of attendance.");
   expect(readFileSync("src/lib/session-review/public-matchday-facts.server.ts","utf8")).toContain("p.is_public !== true");

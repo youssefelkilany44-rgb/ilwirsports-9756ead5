@@ -41,12 +41,16 @@ export function GoldenWeekTeaser({
   return (
     <section aria-labelledby="golden-week-title" className={cn("px-4 pt-3 sm:px-5", className)}>
       <div
-        className="relative overflow-hidden rounded-3xl border border-gold/40 p-4"
+        className="relative isolate overflow-hidden rounded-3xl border border-gold/55 p-4"
         style={{
           background:
-            "linear-gradient(135deg, oklch(0.16 0.02 260) 0%, oklch(0.20 0.04 250) 55%, oklch(0.22 0.06 90 / 0.45) 100%)",
+            "radial-gradient(ellipse at 86% 5%, rgba(255,209,106,.21), transparent 45%), linear-gradient(119deg, #101419 0%, #102329 43%, #2f2718 75%, #17130e 100%)",
+          boxShadow:
+            "inset 0 1px 0 rgba(255,237,186,.35), inset 0 -2px 0 rgba(113,79,17,.3), 0 14px 32px rgba(0,0,0,.24)",
         }}
       >
+        <span aria-hidden className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/75 to-transparent" />
+        <span aria-hidden className="pointer-events-none absolute -right-12 -top-20 h-48 w-48 rounded-full bg-amber-200/5 blur-3xl" />
         {mounted && !reduced && (
           <span
             aria-hidden
@@ -62,7 +66,7 @@ export function GoldenWeekTeaser({
         <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <span
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-2xl border border-gold/50 bg-gold/10 text-gold"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-amber-200/55 bg-gradient-to-br from-amber-100/30 via-gold/20 to-amber-950/40 text-amber-100 shadow-[inset_0_1px_0_rgba(255,242,205,.4),0_3px_12px_rgba(193,140,41,.17)]"
               aria-hidden
             >
               <Crown className="h-4 w-4" />
@@ -98,7 +102,7 @@ export function GoldenWeekTeaser({
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: String(s.id) }}
-                  className="flex min-w-[180px] max-w-[220px] flex-col gap-1 rounded-2xl border border-gold/40 bg-card/70 px-3 py-2 text-left transition hover:border-gold/70 hover:bg-card"
+                  className="flex min-w-[180px] max-w-[220px] flex-col gap-1 rounded-2xl border border-gold/55 bg-gradient-to-br from-amber-200/15 via-card/80 to-card/85 px-3 py-2 text-left shadow-[inset_0_1px_0_rgba(255,236,175,.16)] transition-colors hover:border-gold/85 hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
                 >
                   <span className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.2em] text-gold">
                     <DiamondIcon className="h-2.5 w-2.5" aria-hidden />

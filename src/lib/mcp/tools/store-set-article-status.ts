@@ -17,7 +17,9 @@ import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from 
 
 const TOOL_NAME = "store_set_article_status";
 
-/** The drip slot is the UTC date of `published_at`; the table has no slot column. */
+/** Daily editorial capacity is counted by UTC `published_at` dates. */
+const MAX_DAILY_PUBLICATIONS = 5;
+
 function utcDate(value: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
@@ -25,15 +27,15 @@ function utcDate(value: string | null): string | null {
 }
 
 /**
- * One article per slot (AGENTS.md drip rule). Returns the occupying row, or null.
- * A read failure is surfaced, never treated as "the slot is free".
+ * Up to five qualifying articles per UTC date. Query at most five siblings to
+ * detect a full day; never interpret a database failure as free capacity.
  */
 async function findSlotOccupant(
   sb: ReturnType<typeof supabaseServiceRole>,
   articleId: string,
   date: string,
 ): Promise<
-  { ok: true; row: { id: string; slug: string | null; title: string | null } | null } | { ok: false; message: string }
+  { ok: true; count: number; row: { id: string; slug: string | null; title: string | null } | null } | { ok: false; message: string }
 > {
   const start = `${date}T00:00:00.000Z`;
   const end = new Date(Date.parse(start) + 86_400_000).toISOString();
@@ -44,9 +46,10 @@ async function findSlotOccupant(
     .in("status", ["published", "scheduled"])
     .gte("published_at", start)
     .lt("published_at", end)
-    .limit(1);
+    .limit(MAX_DAILY_PUBLICATIONS);
   if (error) return { ok: false, message: "Could not check the publication slot. Nothing was changed." };
-  return { ok: true, row: ((data ?? []) as Array<{ id: string; slug: string | null; title: string | null }>)[0] ?? null };
+  const peers = (data ?? []) as Array<{ id: string; slug: string | null; title: string | null }>;
+  return { ok: true, count: peers.length, row: peers[0] ?? null };
 }
 
 function classifyDbError(err: unknown, fallbackCode: string) {
@@ -60,7 +63,7 @@ export default defineTool({
   name: "store_set_article_status",
   title: "Set a store article's status",
   description:
-    "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling are two-step: call once to preview the target date and receive a confirm_token, then call again with that token. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. One article publishes per slot — the slot is the UTC date of published_at — so a date already held by another published or scheduled article is refused as slot_taken and nothing is written. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
+    "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling are two-step: call once to preview the target date and receive a confirm_token, then call again with that token. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. Up to five articles per UTC day; a full date is refused as slot_taken without silently rescheduling. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
   inputSchema: {
     id: z.string().uuid().optional(),
     slug: z.string().min(1).max(200).optional(),
@@ -156,11 +159,9 @@ export default defineTool({
       patch.published_at = published_at;
     }
 
-    // 025 S005 — the article's slot is the UTC date it will be published on. A second
-    // article onto a date that is already taken is REFUSED, never silently re-slotted:
-    // moving an approved article to a date the owner never saw is the failure this
-    // rule exists to prevent. Only a NEW date is checked, so an article already on a
-    // date (including a legacy same-day pair) stays editable.
+    // 025 / A93: at most five articles newly assigned to a UTC day. Do not
+    // silently re-slot; already assigned articles remain editable even if a
+    // legacy campaign created more than five on one date.
     const targetPublishedAt =
       (patch.published_at as string | undefined) ?? (existing.published_at as string | null) ?? null;
     if ((status === "published" || status === "scheduled") && targetPublishedAt) {
@@ -169,10 +170,10 @@ export default defineTool({
       if (slot && slot !== currentSlot) {
         const occupant = await findSlotOccupant(sb, existing.id, slot);
         if (!occupant.ok) return errorResult(occupant.message, "read_failed");
-        if (occupant.row) {
+        if (occupant.count >= MAX_DAILY_PUBLICATIONS && occupant.row) {
           return errorResult(
             `The ${slot} slot is already taken by "${occupant.row.title ?? occupant.row.slug ?? occupant.row.id}". ` +
-              "An article publishes one per slot — choose another date instead of moving this one.",
+              "The daily limit is five articles. Choose another date; no article was moved.",
             "slot_taken",
           );
         }

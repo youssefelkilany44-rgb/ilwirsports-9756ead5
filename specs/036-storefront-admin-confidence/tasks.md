@@ -753,3 +753,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] R49-D1 A91 distinct real MVP count 1 source+DB, verify /play and leaderboard parity in live role/device QA.
 - [ ] R49-D2 A82 standalone Arena sound offline physical-device audibility and headphone safety; browser cannot override hardware/OS volume caps.
 - [ ] R49-D3 AdSense independent approval, Article Brain source-backed original public guides, GA4/GSC monitoring; zero ranking/indexing promises.
+
+## R50 A92–A95 (13 Nov MYT)
+- [x] A: confirmed owner RSX correction, real joined review, +40 attendance XP, +10 review XP, attendance board readback.
+- [x] B: public Pro ring, five/day MCP, Gold global GPS fallback and review-based eligibility; 19 focused tests PASS.
+- [ ] C: 8GB TypeScript, migration, review, protected merge/push, Lovable publish.
+- [ ] D: version SHA, authenticated live UI, cron per-region picks, Gold rewards and moderation reversal, mobile and reduced motion.
+- [ ] Backlog A01–A91 remains in previous tracker; do not mark all done.

@@ -180,8 +180,19 @@ describe("S005 — article status needs a preview and respects the drip slot", (
     expect(state.auditRows).toHaveLength(1);
   });
 
-  it("refuses a slot another published article already holds, and writes nothing", async () => {
-    // B is published on 2026-10-26. Scheduling A onto the same UTC date is refused.
+  it("allows a second article on a UTC date while capacity remains", async () => {
+    const preview = await call({ id: A, status: "scheduled", published_at: "2026-10-26T21:00:00.000Z" });
+    expect(preview.isError).toBeFalsy();
+    const done = await call({ id: A, status: "scheduled", published_at: "2026-10-26T21:00:00.000Z",
+      confirm_token: preview.structuredContent.article_status_preview.confirm_token });
+    expect(done.isError).toBeFalsy();
+    expect(state.articles[0].status).toBe("scheduled");
+  });
+
+  it("refuses the sixth article on a full UTC date, and writes nothing", async () => {
+    // Five published articles, including B, occupy the requested day.
+    for(let k=0; k<4; k++) state.articles.push({ ...state.articles[1], id: "daily-peer-"+k,
+      slug: "daily-peer-"+k, published_at: "2026-10-26T0"+k+":00:00.000Z" });
     const res = await call({ id: A, status: "scheduled", published_at: "2026-10-26T21:00:00.000Z" });
     expect(res.isError).toBe(true);
     expect(res.structuredContent.error.code).toBe("slot_taken");
