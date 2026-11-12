@@ -517,14 +517,14 @@ export function SessionReviewRouteComponent({
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-300">Matchday recognition</p>
           <h2 className="mt-1 flex items-center gap-2 font-display text-xl font-bold text-pearl"><Trophy aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-300" /> Vote for session MVP</h2>
           <p className="mt-2 text-sm leading-relaxed text-mist">
-            Any signed-in member can vote once for a joined player when voting opens — no QR scan required.
+            Only players who joined this session as non-host members can vote for a joined teammate when voting opens — no QR scan required.
             Voting closes 48 hours after the match ends. Guests can review, but cannot vote or see the private lineup.
           </p>
           {signedIn ? (
             <SessionWrapupCard sessionId={sessionId} status="completed" />
           ) : (
             <p className="mt-3 text-xs leading-6 text-amber-100">
-              Sign in to cast one vote. Private player profiles remain hidden; reviewing and confirming attendance are separate.
+              To vote next time, join an ILWIR SPORTS session as a player. Private player profiles remain hidden; reviewing and confirming attendance are separate.
             </p>
           )}
         </section>

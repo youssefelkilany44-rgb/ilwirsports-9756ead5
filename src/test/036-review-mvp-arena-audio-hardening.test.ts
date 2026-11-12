@@ -27,7 +27,7 @@ describe("Spec036 A83 — existing MVP + review UX", () => {
   });
 
   it("keeps private profiles hidden even when the public ballot is visible to account holders", () => {
-    expect(review).toContain("Sign in to cast one vote.");
+    expect(review).toContain("To vote next time, join an ILWIR SPORTS session as a player.");
     expect(backend).toContain('const mayShowBallot = s.visibility === "public" || mayReadRoster');
     expect(backend).toContain("profile?.is_public === true");
     expect(backend).toContain("eligible_nominees: eligibleNominees");

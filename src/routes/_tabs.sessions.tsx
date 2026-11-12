@@ -1268,7 +1268,7 @@ function SessionRow({
             <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}
               onClick={async () => {
                 const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
-                const invitation = `${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\nSigned-in members can earn 10 review XP where eligible. If you joined as a non-host player, reviewing your ended session confirms attendance automatically, adds +40 attendance XP and counts toward the attendance leaderboard. No QR scan required.`;
+                const invitation = `${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\nSigned-in members can earn 10 review XP where eligible. If you joined as a non-host player, reviewing your ended session confirms attendance automatically, adds +40 attendance XP and counts toward the attendance leaderboard. No QR scan required.\n\n🏆 MVP voting: If you joined as a non-host player, you can vote for one eligible joined teammate within 48 hours after the session ends. No QR scan needed to vote. Guests, hosts and people who did not join cannot cast MVP votes. If you couldn't vote this time, join an ILWIR SPORTS session next time and take part.`;
                 setReviewLinkCopied(await copyTextWithFallback(invitation));
               }}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-bold text-gold focus-visible:ring-2 focus-visible:ring-gold">

@@ -773,3 +773,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Service-only read-only count by QR or joined nonhost member review with QA regex, shared Home and /play snapshot and clear Open vs Verified labels, seven-language guide update; targeted tests.
 - [ ] [C] Full guard, migration dry-run/apply, protected GitHub main push, Lovable import and deploy.
 - [ ] [D] Live anonymous/member parity, no guest/host/QA inflation, verified after moderation and no stale/fake zero.
+
+## R53 / A96 — MVP voter truth and History host review invitation (13 Nov 2026 MYT)
+- [x] [A] Reconciled new History host-copy comment with existing A86 QR-free voting and A89 joined-review attendance policy. Found public outsider voting bug.
+- [x] [B] Isolated joined non-host voter/nominee server gates, coherent MVP UI and appended invitation text. Three focused test suites 17/17 passed. Evidence: owner-96-mvp-review-invitation-20261113.md.
+- [ ] [C] TypeScript, session-core, diff/security/mandatory pre-push guard, non-force main push, exact Lovable source and publication verification.
+- [ ] [D] Real authenticated 375px/desktop joined voter and host/outsider/guest denial, 48-hour close, clipboard, one ballot and XP/idempotence readback, production SHA.

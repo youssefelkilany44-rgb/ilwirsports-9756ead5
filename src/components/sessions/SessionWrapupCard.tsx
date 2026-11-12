@@ -222,7 +222,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
     );
   }
 
-  // NOT YET OPEN → host can open, or anyone can prompt
+  // NOT YET OPEN → host or joined non-host player can open
   if (!data.voting_open && !data.voting_closes_at) {
     return (
       <div className="mt-4 rounded-2xl border border-border/60 bg-card/60 p-4">
@@ -230,7 +230,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <Trophy className="h-3.5 w-3.5" /> Wrap up
         </div>
         <p className="mt-1 text-sm text-mist">
-          Any signed-in member can vote once for a joined player within 48 hours of the match ending. No QR scan is needed to vote.
+          Joined non-host players can vote once for a joined teammate within 48 hours of the match ending. Guests and unjoined members cannot vote. No QR scan is needed to vote.
         </p>
         {data.can_open_voting ? <button
           type="button"
@@ -302,7 +302,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             closes.
           </p>
         ) : !data.can_vote ? (
-          <p className="mt-1 text-xs text-mist">Voting is closed or not available for this session. Reviews can request attendance confirmation separately.</p>
+          <p className="mt-1 text-xs text-mist">Only non-host players who joined this session can vote. If you missed out, join an ILWIR SPORTS session next time. Reviews and attendance confirmation are separate.</p>
         ) : null}
       </div>
 

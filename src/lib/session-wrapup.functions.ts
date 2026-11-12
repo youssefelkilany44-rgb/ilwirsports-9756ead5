@@ -2,7 +2,7 @@
  * Session wrap-up + player MVP voting.
  *
  * Handles the real-world case where scores/MVP were never entered live.
- * Voting opens for 48h on any completed session, attended players cast one
+ * Voting opens for 48h on any completed session, joined non-host players cast one
  * vote each, host may pick directly, auto-close resolves MVP gracefully
  * (zero votes is fine — session is DONE on attendance alone).
  *
@@ -13,6 +13,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { acceptedAttendanceUserIds, mvpVoteRoll } from "@/lib/sessions/attendance-verification";
+import { canCastMvpBallot, eligibleMvpPlayerIds } from "@/lib/sessions/mvp-eligibility";
 
 const VOTE_WINDOW_HOURS = 48;
 const MVP_VOTE_XP = 5;
@@ -80,7 +81,7 @@ async function loadVoteRoll(sessionId: string): Promise<Set<string>> {
  * QR attendance proofs. A vote is not an attendance award or proof.
  * Use the private server client and disclose only opted-in/public identities.
  */
-async function loadMvpNomineeRoll(sessionId: string): Promise<string[]> {
+async function loadMvpNomineeRoll(sessionId: string, hostId: string | null): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("session_participants")
@@ -89,7 +90,7 @@ async function loadMvpNomineeRoll(sessionId: string): Promise<string[]> {
     .in("status", ["joined", "attended"])
     .limit(500);
   if (error) throw new Error("nominee_read_unavailable");
-  return [...new Set((data ?? []).map((row: any) => row.user_id).filter(Boolean))].sort();
+  return eligibleMvpPlayerIds((data ?? []) as Array<{ user_id: string | null; status: string | null }>, hostId);
 }
 
 /**
@@ -111,11 +112,11 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
     if (s.status === "cancelled" || (s.status !== "completed" && (!Number.isFinite(endTime) || endTime > Date.now()))) {
       return { ok: false as const, error: "session_not_ended" };
     }
-    // A public session's ballot can be opened by any signed-in viewer after
-    // its actual end. Private sessions remain accessible only to the host or
-    // signed-up players; no QR scan is required for opening or voting.
-    if (s.host_id !== userId && s.visibility !== "public" &&
-        !(await loadMvpNomineeRoll(data.session_id)).includes(userId)) {
+    // Only the host or a joined non-host player can open a post-session ballot.
+    // Public viewers may still read public results; guest and outsider ballots
+    // never award MVP votes or XP. QR check-in is not required.
+    if (s.host_id !== userId &&
+        !(await loadMvpNomineeRoll(data.session_id, s.host_id)).includes(userId)) {
       return { ok: false as const, error: "session_access_required" };
     }
     if (s.mvp_resolved_at) {
@@ -144,15 +145,14 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
     if (openError) return { ok: false as const, error: "voting_open_failed" };
     if (!firstOpen) return { ok: true, alreadyOpen: true as const, closes_at: closesAt };
 
-    // Notify attended players + host (best-effort). "Attended" = an ACCEPTED
-    // proof (T054); review/reject/downgraded proofs are never notified as such.
+    // Notify joined non-host players + host (best-effort). MVP voting does not
+    // require an accepted QR attendance proof, unlike attendance XP.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
-      const roll = await loadVoteRoll(data.session_id);
-      const attended = Array.from(roll).filter((id) => id && id !== s.host_id);
-      if (attended.length) {
+      const joinedPlayers = await loadMvpNomineeRoll(data.session_id, s.host_id);
+      if (joinedPlayers.length) {
         await notifyUsers({
-          userIds: attended,
+          userIds: joinedPlayers,
           category: "sessions",
           title: "🏅 Who was MVP?",
           body: `Vote for the MVP at ${s.title ?? "your session"}. (48h)`,
@@ -179,7 +179,7 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
     // Spec 015 T061 / FR-F02 — afterEnd hooks, once the post-session wrap-up is
     // open (i.e. the session has ended). Best-effort: the runner never throws
     // and the result is ignored, so no hook can fail the wrap-up.
-    if (s.host_id === userId || (await loadMvpNomineeRoll(data.session_id)).includes(userId)) {
+    if (s.host_id === userId || (await loadMvpNomineeRoll(data.session_id, s.host_id)).includes(userId)) {
       const { registerSessionFeatures } = await import("@/lib/sessions/features");
       const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
       registerSessionFeatures();
@@ -191,8 +191,8 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
       });
     }
 
-    // A nonparticipant may open a public ballot, never impersonate a host or
-    // authenticated attendee in afterEnd feature hooks.
+    // Only the host or a joined player reached this opener. Do not allow
+    // public visitors to impersonate participants in afterEnd feature hooks.
     void userId;
     return { ok: true, opened: true as const, closes_at: closesAt };
   });
@@ -231,9 +231,9 @@ export const castMvpVote = createServerFn({ method: "POST" })
     if (!s.end_at || new Date(s.end_at).getTime() > now || s.status === "cancelled") {
       return { ok: false as const, error: "session_not_ended" };
     }
-    const nominees = await loadMvpNomineeRoll(data.session_id);
-    if (s.visibility !== "public" && s.host_id !== userId && !nominees.includes(userId)) {
-      return { ok: false as const, error: "session_access_required" };
+    const nominees = await loadMvpNomineeRoll(data.session_id, s.host_id);
+    if (!canCastMvpBallot(userId, s.host_id, nominees)) {
+      return { ok: false as const, error: "voter_not_eligible" };
     }
     if (!nominees.includes(data.nominee_user_id)) {
       return { ok: false as const, error: "invalid_nominee" };
@@ -313,12 +313,11 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       if (v.voter_user_id === userId) myVote = v.nominee_user_id;
     }
 
-    // Eligible nominees + voters = users with an ACCEPTED proof (T054).
-    // review/reject and anomaly-downgraded proofs are never eligible.
-    // Phase C fix: the roll is read with the service client (RLS hid other
-    // players) and includes host-marked / pre-proof attendees.
+    // QR evidence is only a legacy attendance indicator, not a voting gate.
+    // The authoritative nominees/voters are joined/attended non-host players.
+    // Both are read server-side because ordinary RLS hides other players.
     const attended = Array.from(await loadVoteRoll(data.session_id)); // verification legacy signal, never voting gate
-    const nominees = await loadMvpNomineeRoll(data.session_id);
+    const nominees = await loadMvpNomineeRoll(data.session_id, s.host_id);
     const mayReadRoster = s.host_id === userId || nominees.includes(userId) || attended.includes(userId);
     const mayShowBallot = s.visibility === "public" || mayReadRoster;
     const profileIds = mayShowBallot
@@ -362,7 +361,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       host_id: s.host_id as string,
       is_host: s.host_id === userId,
       voting_open: isOpen,
-      can_open_voting: mayShowBallot && !s.mvp_resolved_at && !closesAt && !!s.end_at &&
+      can_open_voting: (s.host_id === userId || nominees.includes(userId)) && !s.mvp_resolved_at && !closesAt && !!s.end_at &&
         Date.now() >= new Date(s.end_at).getTime() &&
         Date.now() < new Date(s.end_at).getTime() + VOTE_WINDOW_HOURS * 3600_000,
       voting_closes_at: closesAt,
@@ -372,7 +371,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       mvp_profile: mayShowBallot && s.mvp_user_id ? publicNominee(s.mvp_user_id) : null,
       my_vote: myVote,
       i_am_attended: iAmAttended,
-      can_vote: mayShowBallot && isOpen,
+      can_vote: isOpen && canCastMvpBallot(userId, s.host_id, nominees),
       tally: mayShowBallot ? tallyArr : [],
       eligible_nominees: eligibleNominees,
       total_votes: mayShowBallot ? (votes?.length ?? 0) : 0,
@@ -429,7 +428,7 @@ export async function _resolveSessionMvpInternal(
   if (!args.auto_close && !isHost) return { ok: false as const, error: "host_only" };
   if (args.auto_close && args.caller_user_id) return { ok: false as const, error: "host_only" };
   let winner: string | null = args.mvp_user_id ?? null;
-  if (winner && !(await loadMvpNomineeRoll(args.session_id)).includes(winner)) {
+  if (winner && !(await loadMvpNomineeRoll(args.session_id, s.host_id)).includes(winner)) {
     return { ok: false as const, error: "invalid_nominee" };
   }
 
