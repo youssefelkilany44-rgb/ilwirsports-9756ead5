@@ -777,5 +777,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R53 / A96 — MVP voter truth and History host review invitation (13 Nov 2026 MYT)
 - [x] [A] Reconciled new History host-copy comment with existing A86 QR-free voting and A89 joined-review attendance policy. Found public outsider voting bug.
 - [x] [B] Isolated joined non-host voter/nominee server gates, coherent MVP UI and appended invitation text. Three focused test suites 17/17 passed. Evidence: owner-96-mvp-review-invitation-20261113.md.
-- [ ] [C] TypeScript, session-core, diff/security/mandatory pre-push guard, non-force main push, exact Lovable source and publication verification.
+- [x] [C] TypeScript 0, session-core 39/39, diff review 0, mandatory guard twice passed, non-force main push 2e3de0f19, Lovable exact import and public _tabs.sessions-kNihzA5A.js fingerprint on both domains. Phase D signed-in vote remains open.
 - [ ] [D] Real authenticated 375px/desktop joined voter and host/outsider/guest denial, 48-hour close, clipboard, one ballot and XP/idempotence readback, production SHA.
+
+## R54 / existing A91 — Home MVP aggregate uses server authorization (13 Nov 2026 MYT)
+- [x] [A] Live Home MVP tile was unknown despite 1 real MVP award; DB anon SELECT is denied on private MVP awards while service role is permitted. Root cause: public feed passed anon client to countMvpPlayers.
+- [x] [B] Changed only server-side count call to existing supabaseAdmin, kept private award identities internal, unknown-on-error fallback and dedupe. Four focused suites 35/35 PASS. Evidence: r54-a91-mvp-public-counter-20261113.md.
+- [ ] [C] TypeScript, full protected guard, normal non-force GitHub main push, Lovable exact source and custom-domain rollout.
+- [ ] [D] Live Home 375px/1280px MVP count=1 matching source/leaderboard; no console/overflow errors or privacy regression.
+- [x] [A90 browser partial] Home 2 attendance-verified equals /play 2 verified at 375px/1280px; /play shows 7 open separately, 0 JS errors and no overflow. A90 moderation revocation/negative cases still open.

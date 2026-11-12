@@ -37,7 +37,7 @@ vi.mock("@/lib/admin-audit.server", () => ({ recordAdminAudit: vi.fn() }));
 
 // Fixture-backed PostgREST-shaped client: applies the filters the code uses
 // against the rows, so a dropped filter in the production query changes the count.
-function database() {
+function database(role: "anon" | "service" = "service") {
   return {
     auth: { getClaims: vi.fn() },
     rpc: async (name: string, args?: Record<string, unknown>) =>
@@ -124,6 +124,9 @@ function database() {
         },
         maybeSingle: async () => ({ data: null, error: null }),
         then(resolve: (r: unknown) => unknown, reject: (e: unknown) => unknown) {
+          if (role === "anon" && table === "session_mvp_awards") {
+            return Promise.resolve({ data: null, count: null, error: { code: "42501", message: "permission denied for table session_mvp_awards" } }).then(resolve, reject);
+          }
           if (fixture.failTable === table) {
             return Promise.resolve({ data: null, count: null, error: { message: "boom" } }).then(
               resolve,
@@ -186,8 +189,8 @@ function database() {
     },
   };
 }
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => database() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: database() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => database("anon") }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: database("service") }));
 
 const SESSION = (id: string, over: Partial<Row> = {}): Row => ({
   id,
@@ -480,7 +483,9 @@ describe("Home MVP tile counts distinct players honoured", () => {
     expect(read.count).toBeNull();
   });
 
-  it("getHomeFeed exposes the distinct MVP count", async () => {
+  it("getHomeFeed exposes the distinct MVP count despite public RLS denial", async () => {
+    const denied: any = await database("anon").from("session_mvp_awards").select("id", { count: "exact", head: true });
+    expect(denied.error?.code).toBe("42501");
     const { getHomeFeed } = await import("@/lib/home.functions");
     const feed: any = await getHomeFeed({} as any);
     expect(feed.stats.mvps).toBe(3);

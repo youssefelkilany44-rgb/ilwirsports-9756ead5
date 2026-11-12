@@ -194,6 +194,8 @@ async function distinctPlayerIds(
  * Distinct players honoured with an MVP: the union of session MVP awards and tournament
  * match MVPs, so a player with several awards counts once. League MVP votes are
  * votes, not decided awards, and are never counted here.
+ * Server-only callers MUST pass supabaseAdmin: session_mvp_awards has no anon
+ * SELECT grant. Only the numeric aggregate is returned to public Home.
  */
 export async function countMvpPlayers(sb: any): Promise<{ count: number | null; error: unknown }> {
   const [awards, matches] = await Promise.all([
@@ -418,8 +420,8 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   // the only legal place to import it (guardrail-no-node-builtins pins that).
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  // Public surfaces always render; user-scoped slots (profile, my joins,
-  // mvp count) only run when a valid token resolves to a userId.
+  // Public surfaces always render; user-scoped slots (profile, my joins)
+  // require a valid token. Global MVPs are a server-only public aggregate.
   let userId: string | null = null;
   if (token) {
     const { data: claimsData } = await supabase.auth.getClaims(token);
@@ -619,7 +621,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     // by the section deadline: an over-budget read becomes an unknown count, never 0.
     withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
       "mvps_total",
-      cachedGlobalStat("mvps_total", () => countMvpPlayers(supabase)),
+      cachedGlobalStat("mvps_total", () => countMvpPlayers(supabaseAdmin)),
       { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
     ),
     supabase
