@@ -24,6 +24,7 @@ describe("A102 server host QR asset origin and ownership guard", () => {
       url.replace("qr-1763040000000.png","../qr-1763040000000.png"),
       url.replace("qr-1763040000000.png","%2E%2E%2Fqr-1763040000000.png"),
       url.replace(".png",".svg"),
+      url.replace("qr-1763040000000.png","qr-1763040000000Xpng"),
       url.replace("https://","http://"),
       "javascript:alert(1)",
     ]) {

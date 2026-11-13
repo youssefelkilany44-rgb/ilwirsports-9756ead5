@@ -3,13 +3,14 @@
  * Only this user's private-bucket object is downloaded; URL host/path cannot
  * force an arbitrary network fetch or read another owner's QR.
  */
+import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
 import { verifyReusableSplitHalvesQr } from "@/lib/sessions/split-halves-qr";
 
 const PREFIX = "/storage/v1/object/sign/manual-payments/";
 const MAX_BYTES = 5 * 1024 * 1024;
-const PATH_FILE = /^qr-(?:mcp-)?[0-9]{8,}.(?:png|jpg|jpeg|webp)$/i;
+const PATH_FILE = /^qr-(?:mcp-)?[0-9]{8,}\.(?:png|jpg|jpeg|webp)$/i;
 
 /** Pure preflight, also used by tests. Never consume the bearer token. */
 export function ownedSplitHalvesQrPath(
@@ -44,7 +45,7 @@ export function ownedSplitHalvesQrPath(
 export async function assertOwnedStaticDuitNowQr(
   signedUrl: string | null | undefined,
   ownerUserId: string,
-): Promise<void> {
+): Promise<{ sha256: string }> {
   const key = ownedSplitHalvesQrPath(
     signedUrl,
     ownerUserId,
@@ -59,7 +60,8 @@ export async function assertOwnedStaticDuitNowQr(
   if (error || !file || file.size > MAX_BYTES) {
     throw new Error("SPLIT_HALVES_QR_UNREADABLE: re-upload a valid DuitNow QR screenshot.");
   }
-  const verified = await verifyPaymentQrBytes(new Uint8Array(await file.arrayBuffer()));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const verified = await verifyPaymentQrBytes(bytes);
   if (!verified.ok) {
     throw new Error("SPLIT_HALVES_QR_UNREADABLE: your QR could not be decoded on the server.");
   }
@@ -67,4 +69,5 @@ export async function assertOwnedStaticDuitNowQr(
   if (!suitable.ok) {
     throw new Error(`SPLIT_HALVES_QR_NOT_REUSABLE: ${suitable.reason}`);
   }
+  return { sha256: createHash("sha256").update(bytes).digest("hex") };
 }
