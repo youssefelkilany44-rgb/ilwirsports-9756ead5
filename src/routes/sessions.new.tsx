@@ -102,6 +102,7 @@ import {
   SPLIT_HALVES_RELEASE_ENABLED,
   type SplitHalvesConfig,
   splitHalvesPriceForChoice,
+  splitHalvesHasMixedPaymentClasses,
   splitHalvesPriceSummary,
 } from "@/lib/sessions/split-halves";
 
@@ -547,7 +548,8 @@ function NewSessionPage() {
       return !!form.title && !!form.sport_id && form.lat != null && form.lng != null &&
         isValidSessionWindow(form.start_at, form.end_at, Date.now());
     // 1 Format: capacity valid, play format (if required), min games valid
-    if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid() &&
+      !(SPLIT_HALVES_RELEASE_ENABLED && form.split_halves && splitHalvesHasMixedPaymentClasses(form.split_halves));
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
     // 3 Community & Access: fee and QR are one setting. Everything else on
@@ -599,6 +601,10 @@ function NewSessionPage() {
       return toast.error("This lineup exceeds the 200-player limit. Reduce the bench size first.");
     }
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
+      splitHalvesHasMixedPaymentClasses(createForm.split_halves)) {
+      return toast.error("Choose all paid or all free Split-Halves packages before publishing.");
+    }
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && !createForm.lineup?.enabled) {
       return toast.error("Split-Halves mode requires an enabled team lineup.");
@@ -2084,7 +2090,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
           {(() => {
             const v = form.visibility;
             const a = form.access;
-            const paid = form.fee_mode !== "free";
+            const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0;
             const baseDiscover =
               v === "public"
                 ? "Anyone can discover this session."
@@ -2170,7 +2176,9 @@ function ReviewStep({
   // twelve ways — and then charged all twelve of them 120.
   const perHead = perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1);
   const feeLabel =
-    form.fee_mode === "free"
+    SPLIT_HALVES_RELEASE_ENABLED && form.split_halves
+      ? `Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}`
+      : form.fee_mode === "free"
       ? "Free"
       : `${form.currency} ${(perHead / 100).toFixed(2)} per player${
           form.fee_mode === "split"

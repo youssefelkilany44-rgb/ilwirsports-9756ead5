@@ -1,12 +1,13 @@
 /**
- * Spec036 A102 — controlled new-session host setup for football/futsal only.
- * Not mounted until split-halves server join + payment validation are released.
+ * Spec036 A102 — controlled optional host setup for Football/Futsal.
+ * Mounted only when staff policy permits hosting, OFF per new session.
  */
 import { Minus, Plus } from "lucide-react";
 import {
   initialSplitHalvesDraft,
   splitHalvesAllowedSport,
   splitHalvesConfigSchema,
+  splitHalvesHasMixedPaymentClasses,
   withSplitHalvesCount,
   type SplitHalvesConfig,
 } from "@/lib/sessions/split-halves";
@@ -163,6 +164,12 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                 </div>
               );
             })}
+            {splitHalvesHasMixedPaymentClasses(config) && (
+              <p role="alert" className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-200">
+                Set every offered package to a paid price, or all to RM0.00 for a free game.
+                Mixed free/paid packages cannot be published yet.
+              </p>
+            )}
             <p className="text-[11px] leading-relaxed text-mist">
               The player pays for their chosen package. Badges show 1H, 2H or FULL;
               you manage the actual half timing and bench rotations.

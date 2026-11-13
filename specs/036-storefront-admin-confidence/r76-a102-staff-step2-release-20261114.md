@@ -1,0 +1,21 @@
+# Spec036 R76 — PR43 Step 2 paid mode, staff control, review and production installation (14 Nov 2026 MYT)
+
+## Owner request / screenshot crosswalk
+Keep original A102 seven annotated session screenshots and the 14 Nov additions #3–5 as one requirement set: Step 2 of Host Session creation has a clear OFF-default Split-Halves switch when staff policy enables it; on ON show guidance, 2/3/4 segments, 1H/2H/FULL tier prices and a normal lineup. Paid players select a quantity with their team spot, see their own exact amount above the one unchanged host-owned static DuitNow QR, upload a receipt or choose Pay at Venue, and host payment console shows their selected tier/amount and OCR comparison. Full mode OFF uses existing legacy flow; existing session editing can enable/disable only while no non-host player/payment history, never reprice a joined booking.
+
+## Phase B — interface and transactional integrity
+- Step 2 (Format, zero-based step=1) renders SplitHalvesHostSetup only with `SPLIT_HALVES_RELEASE_ENABLED && Football/Futsal && useFeatureFlag("split_halves_hosting")?.enabled===true`. `DEFAULT_FORM.split_halves=null` keeps EACH new match OFF, independently of staff ON availability.
+- OFF explains normal fees; ON explains host tiers, player selection, same reusable QR, manual review and H1/H2/H3/H4 rotation responsibilities, and lock on paid player history. No imaginary automatic segment assignment.
+- R76 corrected misleading wizard fee ReviewStep and Access text: before, `fee_mode=free` could label a paid split booking Free; now summary uses actual tiers, access copy uses wizardFeeCents, server checks price class.
+- Mixed free/paid packages are allowed as temporary UI drafts (so host can type one value at a time) but show a non-disappearing role=alert and are refused at Next/submit, server create and host edit; MCP already refused them. This matches SQL `validate_split_halves_tiers`.
+- R75 joined player RPC grants are strictly JWT-authenticated, with canonical `join_session` enforcing status, phone, gender, private invite, kick, capacity, waitlist; no anonymous or unaudited host create/modify grants.
+
+## Phase C — source and production DB
+- Two additive forward-only migrations `20261113194000` and `20261113230000` passed PGlite and actual production rollback-only SQL transaction with 8s lock timeout and 0 idle/waiting locks; then applied successfully via authorized database connector. `NOTIFY pgrst,'reload schema'` submitted. Both versions registered as applied in `supabase_migrations.schema_migrations` to avoid duplicate future DDL replay.
+- Production readback: `session_split_halves`, `session_split_halves_bookings`, `session_split_halves_attestations` present; authenticated player join grant TRUE; anon join FALSE; unverified raw create FALSE; 0 configured sessions, 0 bookings and 0 attestation rows; `split_halves_hosting` row remains absent/default OFF. No production payment/host changes.
+- Source guard is enabled *only after the DB exists*; staff policy remains the master discoverability gate. Legacy sessions have no split config and retain standard paths.
+- Source code review (WorkBuddy Kim skill applied as checklist): security (JWT ownership + QR attestation + no bypass grants), correctness (price summary, mixed packages, DB transaction), maintainability (pure tier helper), performance (conditional split reads), tests (disposable SQL and 320/375 browser still pending). An independent PC Codex review invocation failed due missing trusted network and is NOT represented as successful independent review.
+
+## Phase D honest acceptance boundary
+- Before claiming actual joining/payment success: perform real two-account host+player path, gender/phone incomplete negative paths, 1H/2H/FULL chosen amount/unchanged static QR, receipt OCR mismatch, Pay at Venue host approval, private/guest/waitlist/bench and existing paid/free legacy parity. Do not create production fake payment or session fixtures. Staff owner decides when to change `split_halves_hosting` from OFF.
+- Not specified: automatic time-slot assignment for H1 vs H2 vs H3, or recurring series inheritance. Preserve host-managed rotations without promising slot scheduling, and keep recurrence disabled until reviewed.

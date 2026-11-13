@@ -9,6 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   SPLIT_HALVES_RELEASE_ENABLED,
   splitHalvesPriceForChoice,
+  splitHalvesHasMixedPaymentClasses,
   splitHalvesConfigSchema,
   type SplitHalvesConfig,
 } from "@/lib/sessions/split-halves";
@@ -90,6 +91,9 @@ export async function saveHostedSplitHalvesForActor(
 ) {
     if (!SPLIT_HALVES_RELEASE_ENABLED) {
       throw new Error("SPLIT_HALVES_NOT_RELEASED");
+    }
+    if (data.config && splitHalvesHasMixedPaymentClasses(data.config)) {
+      throw new Error("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED: each package must be paid, or all free.");
     }
     const state = await loadHostedSplitHalvesForActor(userId,data.session_id);
     if (state.started) throw new Error("SPLIT_HALVES_SESSION_STARTED");

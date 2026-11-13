@@ -977,3 +977,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [D CLUB] Lovable matching SHA, public HTTP and authenticated 491/375px true mobile club header/keyboard/touch acceptance.
 - [ ] [A102] Reconcile new owner screenshots with A102 7 original; host staff ON/OFF, existing empty-session edit, 1H/2H/FULL selection, proper per-player QR price and host payment console, QR provenance, segment identity/rotation, real two-account paid/free auth QA. Preserve legacy OFF mode. PR43 remains separate.
 - [ ] [ADSENSE] Connected readiness heuristic does not confirm Google approval; review specific AdSense Sites status/payment steps; no ads turned on.
+
+## R76 / existing A102 — staff-controlled Step 2 and source-to-live schema parity, 14 Nov MYT
+- [x] [B UX] Step 2 Format staff policy visibility only; OFF by default per session; ON explains tiers, player-selected price, static QR, host moderation and manual rotation. Keep free/legacy unchanged.
+- [x] [B pricing review] Fixed Free label on Review/Access when opt-in price selected; added reusable mixed free/paid detection and accessible inline alert; prevent mismatched create/edit before database write.
+- [x] [DB] Applied 20261113194000 + 20261113230000 forward-only in single lock-timed transaction after 0-waiting-lock rollback dryrun; 3 schema tables and scoped RPC privileges independently verified, 0 split sessions/payments, staff hosting default OFF. Registered both Supabase migration versions.
+- [x] [C focused] After latest main merge: 39 canonical contract assertions PASS + 51 focused/legacy cases across 7 suites PASS; targeted review-diff 0 findings (prior to final changes). Code review used installed Kim/Spec Kit checklists; independent PC Codex network unavailable, not claimed.
+- [ ] [C release] Final diff review, 8GB TypeScript/pre-push guard on committed source, GitHub PR #43 review/merge and Lovable exact-source deployment.
+- [ ] [D read-only] Production QA staff OFF hides Step2 toggle for nonstaff and shows normal old session payment, no console errors, mobile 320/375/491; app contains released code on actual deployment ID.
+- [ ] [D end-to-end] Real authorized host/player paid and free split joins, QR static receiver/amount, receipt/pay-at-venue host approval, phone+gender gate, waitlist, session edit/disable after participation, roster badges/WhatsApp, replay/refund and private guest denial; no synthetic payments.
+- [ ] [H1 identity] Actual H1/H2/H3 segment scheduling is separate from count (1H/2H/FULL). Do not silently imply automatic half assignment or enable recurring inheritance.

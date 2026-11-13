@@ -18,7 +18,7 @@ import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
-import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesPriceForChoice } from "@/lib/sessions/split-halves";
+import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesHasMixedPaymentClasses, splitHalvesPriceForChoice } from "@/lib/sessions/split-halves";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -159,6 +159,9 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     }
     const splitConfig = parseSplitHalvesForSport(sportName, data.split_halves);
     if (splitConfig) {
+      if (splitHalvesHasMixedPaymentClasses(splitConfig)) {
+        throw new Error("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED: each package must be paid, or all must be free.");
+      }
       // The admin visibility switch is not the release flag. Both must allow
       // new Split-Halves sessions. A missing row or unreadable flag fails closed.
       const { supabaseAdmin: flagsClient } = await import("@/integrations/supabase/client.server");

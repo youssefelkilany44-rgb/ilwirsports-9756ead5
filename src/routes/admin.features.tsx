@@ -65,7 +65,7 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
   },
   split_halves_hosting: {
     label: "Split-Halves hosting",
-    desc: "Offer 1H / 2H / Full packages to Football and Futsal hosts. Off hides new sign-ups; existing bookings remain unchanged. A separate release safety gate still applies.",
+    desc: "Staff decides whether Football and Futsal hosts can offer 1H / 2H / FULL prices in Step 2. OFF hides the option for new sessions; existing players, prices and bookings are never erased.",
     Icon: Calendar,
   },
   clubs_may_create_leagues: {

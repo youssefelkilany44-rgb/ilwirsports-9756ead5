@@ -1,6 +1,6 @@
 /**
- * Spec 036 A102 — optional split-halves configuration for newly created
- * Football/Futsal sessions. This pure module does not enable production joins.
+ * Spec 036 A102 — optional split-halves configuration for Football/Futsal
+ * sessions. Staff availability and each session's opt-in remain independent.
  *
  * IMPORTANT: Prices are MYR integer cents, and the per-segment minutes are a
  * descriptive note only. Never derive start_at/end_at from this configuration.
@@ -8,9 +8,12 @@
 import { z } from "zod";
 
 export const SPLIT_HALVES_COUNTS = [2, 3, 4] as const;
-export const SPLIT_HALVES_RELEASE_ENABLED = false as const;
-// Feature remains OFF until atomic joining, receipt authority, and MCP
-// acceptance all pass; old/live sessions must not acquire split settings.
+// Production PostgreSQL A102 configuration + QR-attestation migrations were
+// applied and live privilege-checked on 2026-11-14. This code can now read
+// and honor actual per-session mode; staff policy 'split_halves_hosting' is
+// still OFF by default and controls whether hosts see the new opt-in.
+// The individual session toggle also defaults OFF; old sessions are untouched.
+export const SPLIT_HALVES_RELEASE_ENABLED = true as const;
 
 export const splitHalvesTierSchema = z.object({
   halves: z.number().int().min(1).max(4),
@@ -57,6 +60,16 @@ export type SplitHalvesTier = z.infer<typeof splitHalvesTierSchema>;
 export function splitHalvesAllowedSport(sportName: unknown): boolean {
   const name = typeof sportName === "string" ? sportName.trim().toLowerCase() : "";
   return name === "football" || name === "futsal";
+}
+
+/** The existing paid/free lifecycle cannot handle mixed package fee classes.
+ * Keep drafts editable while prices are being entered, then reject the mix
+ * before publishing or updating any session or certificate. */
+export function splitHalvesHasMixedPaymentClasses(
+  config: Pick<SplitHalvesConfig, "tiers">,
+): boolean {
+  return config.tiers.some((t) => t.price_cents === 0) &&
+    config.tiers.some((t) => t.price_cents > 0);
 }
 
 /**

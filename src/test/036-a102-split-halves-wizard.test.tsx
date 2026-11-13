@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
-import { initialSplitHalvesDraft } from "@/lib/sessions/split-halves";
+import { initialSplitHalvesDraft, splitHalvesHasMixedPaymentClasses } from "@/lib/sessions/split-halves";
 
 describe("Spec 036 A102 — football/futsal host creation controls (release gated)", () => {
   const render = (sportName: string | null, enabled: boolean) =>
@@ -33,6 +33,30 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
     expect(on).toContain("H1, H2, H3 or H4");
     expect(on).toContain("existing paid bookings cannot be silently repriced");
   });
+  it("warns about mixed free/paid package drafts without preventing sequential price editing", () => {
+    const mixed = initialSplitHalvesDraft(3);
+    mixed.tiers[0].price_cents = 700;
+    expect(splitHalvesHasMixedPaymentClasses(mixed)).toBe(true);
+    const html = renderToStaticMarkup(createElement(SplitHalvesHostSetup, {
+      sportName: "Football", value: mixed, onChange: () => {},
+    }));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Mixed free/paid packages cannot be published yet");
+    expect(splitHalvesHasMixedPaymentClasses(initialSplitHalvesDraft())).toBe(false);
+    mixed.tiers[1].price_cents = 1300;
+    mixed.tiers[2].price_cents = 1800;
+    expect(splitHalvesHasMixedPaymentClasses(mixed)).toBe(false);
+  });
+  it("uses selected tier prices in review and access copy, not the legacy Free fee mode", () => {
+    const wizard = readFileSync("src/routes/sessions.new.tsx", "utf8");
+    const backend = readFileSync("src/lib/sessions.functions.ts", "utf8");
+    const editor = readFileSync("src/lib/sessions/split-halves-edit.functions.ts", "utf8");
+    expect(wizard).toContain('Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}');
+    expect(wizard).toContain('const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0');
+    expect(wizard).toContain("splitHalvesHasMixedPaymentClasses(createForm.split_halves)");
+    expect(backend).toContain("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED");
+    expect(editor).toContain("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED");
+  });
   it("is mounted at creation Step 2 only when football/futsal and staff flag allow", () => {
     const code = readFileSync("src/routes/sessions.new.tsx", "utf8");
     expect(code).toContain('{step === 1 && <FormatStep');
@@ -51,13 +75,16 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
     expect(html).toContain("Full match is required");
     expect(html).toContain("Price for full match, MYR");
   });
-  it("does not mount an incomplete paid mode in the live wizard", () => {
+  it("releases the guarded code path but keeps new sessions OFF until staff enables hosting", () => {
     const source = readFileSync("src/routes/sessions.new.tsx", "utf8");
     const backend = readFileSync("src/lib/sessions.functions.ts", "utf8");
-    expect(source).toContain("SPLIT_HALVES_RELEASE_ENABLED && isFootballish");
+    const feature = readFileSync("src/lib/sessions/split-halves.ts", "utf8");
+    expect(feature).toContain("SPLIT_HALVES_RELEASE_ENABLED = true as const");
+    expect(source).toContain("SPLIT_HALVES_RELEASE_ENABLED && isFootballish && splitHalvesHostingAllowed");
     expect(source).toContain("split_halves: null as SplitHalvesConfig | null");
-    expect(backend).toContain("SPLIT_HALVES_NOT_RELEASED");
-    expect(backend).toContain("!SPLIT_HALVES_RELEASE_ENABLED && data.split_halves != null");
+    expect(backend).toContain("SPLIT_HALVES_HOSTING_DISABLED");
+    expect(backend).toContain("create_session_with_split_halves_attested");
+    expect(source).toContain("split_halves: SPLIT_HALVES_RELEASE_ENABLED ? (form.split_halves ?? null) : null");
     expect(source).not.toContain("split_halves: form.split_halves");
   });
   it("fails closed in guided host MCP creation rather than silently making a flat-fee session", () => {
