@@ -7068,7 +7068,7 @@
       {
         "name": "store_set_article_status",
         "title": "Set a store article's status",
-        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling are two-step: call once to preview the target date and receive a confirm_token, then call again with that token. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. One article publishes per slot — the slot is the UTC date of published_at — so a date already held by another published or scheduled article is refused as slot_taken and nothing is written. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
+        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling are two-step: call once to preview the target date and receive a confirm_token, then call again with that token. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. Up to five articles per UTC day; a full date is refused as slot_taken without silently rescheduling. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
