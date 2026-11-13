@@ -2132,6 +2132,7 @@ function SessionDetailPageInner() {
         <div className="mt-4" />
         {showLineupBlock ? (
           <SessionLineupBlock
+            splitHalvesCount={splitConfig?.halves_count ?? null}
             sessionId={sessionId}
             viewerId={authUser?.id ?? null}
             // While the picker is open its own pitch owns the spot controls; leaving

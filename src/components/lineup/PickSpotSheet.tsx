@@ -258,11 +258,11 @@ export function PickSpotSheet({
       tone="emerald"
     >
       <div className="space-y-4">
-        {mode === "join" && splitHalvesConfig && (
-          <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
-        )}
         {mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery) ? (
           <div className="space-y-3">
+            {splitHalvesConfig && (
+              <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
+            )}
             <p role="alert" className="text-sm leading-relaxed text-gold">
               {waitlistRecovery ??
                 "This session is full. You can join the waitlist without choosing a lineup spot."}
@@ -321,6 +321,10 @@ export function PickSpotSheet({
               </p>
               {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
             </div>
+
+            {mode === "join" && splitHalvesConfig && (
+              <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
+            )}
 
             {error && (
               <p role="alert" className="text-sm text-gold">

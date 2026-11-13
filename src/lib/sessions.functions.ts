@@ -159,6 +159,15 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     }
     const splitConfig = parseSplitHalvesForSport(sportName, data.split_halves);
     if (splitConfig) {
+      // The admin visibility switch is not the release flag. Both must allow
+      // new Split-Halves sessions. A missing row or unreadable flag fails closed.
+      const { supabaseAdmin: flagsClient } = await import("@/integrations/supabase/client.server");
+      const { data: hostingFlag, error: hostingError } = await flagsClient
+        .from("feature_flags").select("enabled")
+        .eq("key", "split_halves_hosting").maybeSingle();
+      if (hostingError || hostingFlag?.enabled !== true) {
+        throw new Error("SPLIT_HALVES_HOSTING_DISABLED: ILWIR has temporarily hidden the mode.");
+      }
       // The existing payment lifecycle distinguishes paid/free by session fee.
       // Until mixed packages are supported, SQL requires each offered tier to
       // belong to the same paid/free class. Both layers require the full fee.

@@ -70,6 +70,9 @@ import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
+import { SplitHalvesEditView } from "@/components/sessions/SplitHalvesEditView";
+import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
+import { useFeatureFlag } from "@/lib/feature-flags";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 import { SessionLinkEditor } from "@/components/sessions/SessionLinkEditor";
@@ -117,7 +120,7 @@ installManageSessionHydrationProbe("ManageSessionSheet");
 
 type EditorSection = "essentials" | "schedule" | "communication";
 
-type View = "menu" | "editor" | "venue" | "format" | "access" | "history" | "cancel";
+type View = "menu" | "editor" | "venue" | "format" | "split-halves" | "access" | "history" | "cancel";
 
 export function ManageSessionSheet({ open, onClose, session, focusView }: Props) {
   const [view, setView] = useState<View>("menu");
@@ -174,6 +177,8 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
               ? "Update venue"
               : view === "format"
                 ? "Format"
+                : view === "split-halves"
+                  ? "Pay as You Play"
                 : view === "access"
                   ? "Community & Access"
                   : view === "history"
@@ -228,6 +233,9 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
           <VenueView session={session} onDone={onClose} onBack={() => setView("menu")} />
         )}
         {view === "format" && <FormatView session={session} onBack={() => setView("menu")} />}
+        {view === "split-halves" && (
+          <SplitHalvesEditView sessionId={session.id} sportName={session.sport_name ?? null} onDone={onClose} />
+        )}
         {view === "access" && (
           <AccessView
             session={session}
@@ -274,6 +282,7 @@ function MenuView({
   const [pendingAction, setPendingAction] = useState<"lock" | "unlock" | null>(null);
 
   const { t } = useI18n();
+  const splitHalvesHostingAllowed = useFeatureFlag("split_halves_hosting")?.enabled === true;
   // Spec 018 FR-018-08 (D-075): "Delete session" is offered ONLY for a
   // never-used, not-yet-started session. The eligibility comes from the SAME
   // shared rule the MCP host_delete_session tool uses.
@@ -522,6 +531,15 @@ function MenuView({
       hint: "Play format, game template, min games, host counting",
       onClick: () => setView("format"),
     },
+    ...(SPLIT_HALVES_RELEASE_ENABLED && splitHalvesHostingAllowed &&
+      (session.sport_name === "Football" || session.sport_name === "Futsal")
+      ? [{
+          icon: Sliders,
+          label: "Pay as You Play",
+          hint: "Optional halves, minute note and package prices",
+          onClick: () => setView("split-halves"),
+        }]
+      : []),
     {
       icon: Users,
       label: "Community & Access",

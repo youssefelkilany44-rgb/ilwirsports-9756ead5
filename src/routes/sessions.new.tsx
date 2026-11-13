@@ -95,6 +95,7 @@ import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSea
 import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { capacityForLineup } from "@/lib/lineup/capacity";
 import { useI18n } from "@/lib/i18n";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
 import {
@@ -265,6 +266,7 @@ function NewSessionPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const { t } = useI18n();
+  const splitHalvesHostingAllowed = useFeatureFlag("split_halves_hosting")?.enabled === true;
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{
@@ -1250,7 +1252,7 @@ function NewSessionPage() {
                   sportMeta={sportMeta}
                 />
               )}
-              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
+              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} splitHalvesHostingAllowed={splitHalvesHostingAllowed} />}
               {step === 2 && <SportStep form={form} update={update} />}
               {step === 3 && <CommunityStep form={form} update={update} />}
               {step === 4 && (
@@ -1612,10 +1614,12 @@ function FormatStep({
   form,
   update,
   sportMeta,
+  splitHalvesHostingAllowed = false,
 }: {
   form: any;
   update: (p: any) => void;
   sportMeta: ReturnType<typeof getSportMeta>;
+  splitHalvesHostingAllowed?: boolean;
 }) {
   const [min, max] = sportMeta?.capacityRange ?? [2, 200];
   const tooFew = sportMeta && form.capacity < min;
@@ -1715,7 +1719,7 @@ function FormatStep({
         </Field>
       )}
 
-      {SPLIT_HALVES_RELEASE_ENABLED && isFootballish && (
+      {SPLIT_HALVES_RELEASE_ENABLED && isFootballish && splitHalvesHostingAllowed && (
         <SplitHalvesHostSetup
           sportName={form.sport_name}
           value={form.split_halves ?? null}

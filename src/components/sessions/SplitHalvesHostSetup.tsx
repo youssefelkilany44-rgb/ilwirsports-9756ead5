@@ -16,9 +16,10 @@ type Props = {
   value: SplitHalvesConfig | null;
   onChange: (value: SplitHalvesConfig | null) => void;
   disabled?: boolean;
+  priceLocked?: boolean;
 };
 
-export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = false }: Props) {
+export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = false, priceLocked = false }: Props) {
   if (!splitHalvesAllowedSport(sportName)) return null;
   const config = value ? splitHalvesConfigSchema.parse(value) : null;
   const enabled = config !== null;
@@ -51,7 +52,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
         </div>
         <button
           type="button"
-          disabled={disabled}
+          disabled={disabled || priceLocked}
           role="switch"
           aria-checked={enabled}
           aria-label="Enable Split-Halves mode"
@@ -74,7 +75,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                 type="button"
                 aria-label="Remove one playing segment"
                 className="grid h-11 w-11 place-items-center rounded-xl border border-border disabled:opacity-40"
-                disabled={disabled || config.halves_count <= 2}
+                disabled={disabled || priceLocked || config.halves_count <= 2}
                 onClick={() => changeCount(config.halves_count - 1)}
               >
                 <Minus className="h-4 w-4" />
@@ -86,7 +87,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                 type="button"
                 aria-label="Add one playing segment"
                 className="grid h-11 w-11 place-items-center rounded-xl border border-border disabled:opacity-40"
-                disabled={disabled || config.halves_count >= 4}
+                disabled={disabled || priceLocked || config.halves_count >= 4}
                 onClick={() => changeCount(config.halves_count + 1)}
               >
                 <Plus className="h-4 w-4" />
@@ -125,7 +126,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                       type="checkbox"
                       className="h-4 w-4 accent-emerald-500"
                       checked={!!tier}
-                      disabled={disabled || isFull}
+                      disabled={disabled || priceLocked || isFull}
                       aria-label={isFull ? "Full match is required" : `Offer ${halves} ${halves === 1 ? "half" : "halves"}`}
                       onChange={(e) => changeTier(halves, e.target.checked ? 0 : null)}
                     />
@@ -139,7 +140,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                         min="0"
                         max="1000"
                         step="0.01"
-                        disabled={disabled}
+                        disabled={disabled || priceLocked}
                         aria-label={`Price for ${isFull ? "full match" : `${halves} halves`}, MYR`}
                         className="premium-input min-w-0 w-full"
                         value={(tier.price_cents / 100).toFixed(2)}

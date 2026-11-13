@@ -47,6 +47,8 @@ export type LineupPitchProps = {
   onPick?: (teamIndex: number, slot: string) => void;
   /** The viewer tapped their own filled spot. Makes that badge a button. */
   onMineTap?: (teamIndex: number, slot: string) => void;
+  /** A102: selected fee-tier labels; omitted for standard games and guests. */
+  halvesBadges?: Record<string, string>;
   /** Host or admin only: a Move action on each filled token. Gets the team, slot and player id. */
   onHostTap?: (teamIndex: number, slot: string, userId: string) => void;
 };
@@ -130,6 +132,7 @@ export function LineupPitch({
   onPick,
   onMineTap,
   onHostTap,
+  halvesBadges,
 }: LineupPitchProps) {
   const { t } = useI18n();
   const turfId = useId();
@@ -290,6 +293,15 @@ export function LineupPitch({
                   ) : (
                     mineBadge
                   )}
+                  {!anonymous && halvesBadges?.[spot.userId] && (
+                    <span
+                      data-split-halves-badge
+                      title={`Playing ${halvesBadges[spot.userId] === "FULL" ? "the full match" : halvesBadges[spot.userId]}`}
+                      className="pointer-events-none absolute -left-2 -top-2 z-30 rounded-full border border-emerald-300/50 bg-[#072a22] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-100 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+                    >
+                      {halvesBadges[spot.userId]}
+                    </span>
+                  )}
                   {spot.tick && (
                     <span
                       data-lineup-tick
@@ -407,6 +419,11 @@ export function LineupPitch({
               >
                 <div className="flex items-center gap-1.5">
                   <span className="max-w-[88px] truncate font-medium">{nameOf(s)}</span>
+                  {!anonymous && halvesBadges?.[s.userId] && (
+                    <span data-split-halves-badge className="rounded-full border border-emerald-400/40 bg-emerald-950/70 px-1.5 py-0.5 text-[9px] font-black text-emerald-100">
+                      {halvesBadges[s.userId]}
+                    </span>
+                  )}
                   {s.tick && (
                     <span aria-hidden="true" className="text-[10px]">
                       {s.tick.symbol}

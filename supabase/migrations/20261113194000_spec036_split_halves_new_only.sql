@@ -238,6 +238,12 @@ BEGIN
   IF v_full > 0 AND NULLIF(btrim(p_data->>'payment_qr_url'),'') IS NULL THEN
     RAISE EXCEPTION 'DUITNOW_QR_REQUIRED' USING ERRCODE='22023';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.feature_flags
+     WHERE key='split_halves_hosting' AND enabled=true
+  ) THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_HOSTING_DISABLED' USING ERRCODE='P0001';
+  END IF;
   IF (p_data->>'fee_cents')::integer IS DISTINCT FROM v_full OR
      upper(COALESCE(p_data->>'currency','MYR')) <> 'MYR' THEN
     RAISE EXCEPTION 'SPLIT_HALVES_PRICE_MISMATCH' USING ERRCODE='22023';
@@ -311,9 +317,161 @@ REVOKE ALL ON FUNCTION public.create_session_with_split_halves(jsonb,smallint,sm
   public.join_session_split_halves(uuid,smallint),
   public.join_and_claim_split_halves_spot(uuid,integer,text,smallint),
   public.get_session_split_halves_badges(uuid) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.create_session_with_split_halves(jsonb,smallint,smallint,jsonb),
-  public.join_session_split_halves(uuid,smallint),
-  public.join_and_claim_split_halves_spot(uuid,integer,text,smallint),
-  public.get_session_split_halves_badges(uuid) TO authenticated;
+-- Direct client CREATE/JOIN access remains DENIED until the database can
+-- independently check the server-attested static QR. The current browser
+-- and server release flags are OFF. A raw RPC request must not bypass the
+-- verification required by the safe host-create path.
+GRANT EXECUTE ON FUNCTION public.get_session_split_halves_badges(uuid) TO authenticated;
 -- Intentionally no anonymous grant for roster identity badges.
+-- Host edit / retroactive conversion is safe ONLY before any non-host player
+-- history or payment exists. Informational minutes may be changed later.
+-- This mode controls price presentation, not match start/end duration.
+CREATE OR REPLACE FUNCTION public.update_session_split_halves(
+  p_session_id uuid,
+  p_halves_count smallint,
+  p_segment_minutes_note smallint,
+  p_tiers_cents jsonb
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $$
+DECLARE
+  v_session public.sessions%ROWTYPE;
+  v_existing public.session_split_halves%ROWTYPE;
+  v_sport text;
+  v_has_history boolean;
+  v_has_payments boolean;
+  v_full integer;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHORIZED' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_session FROM public.sessions
+    WHERE id = p_session_id FOR UPDATE;
+  IF NOT FOUND OR v_session.host_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'HOST_ONLY' USING ERRCODE='42501';
+  END IF;
+  IF v_session.status::text IN ('cancelled','ended','completed') OR
+     v_session.start_at <= now() THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_SESSION_STARTED' USING ERRCODE='P0001';
+  END IF;
+  SELECT * INTO v_existing FROM public.session_split_halves
+    WHERE session_id=p_session_id FOR UPDATE;
+  SELECT EXISTS(
+    SELECT 1 FROM public.session_participants
+    WHERE session_id=p_session_id AND user_id <> v_session.host_id
+  ) INTO v_has_history;
+  SELECT EXISTS(
+    SELECT 1 FROM public.participant_payments WHERE session_id=p_session_id
+  ) INTO v_has_payments;
+
+  IF p_halves_count IS NULL THEN
+    IF v_existing.session_id IS NULL THEN RETURN false; END IF;
+    IF v_has_history OR v_has_payments THEN
+      RAISE EXCEPTION 'SPLIT_HALVES_LOCKED_AFTER_JOIN_OR_PAYMENT' USING ERRCODE='P0001';
+    END IF;
+    DELETE FROM public.session_split_halves_bookings
+      WHERE session_id=p_session_id AND user_id=v_session.host_id;
+    DELETE FROM public.session_split_halves WHERE session_id=p_session_id;
+    RETURN false;
+  END IF;
+
+  SELECT lower(btrim(name)) INTO v_sport FROM public.sports
+    WHERE id=v_session.sport_id;
+  IF v_sport NOT IN ('football','futsal') OR v_sport IS NULL THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_SPORT_NOT_SUPPORTED' USING ERRCODE='22023';
+  END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM public.session_lineup_settings
+    WHERE session_id=p_session_id AND enabled=true
+  ) THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_LINEUP_REQUIRED' USING ERRCODE='P0001';
+  END IF;
+  IF v_session.recurrence_rule IS NOT NULL THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_SERIES_PENDING' USING ERRCODE='P0001';
+  END IF;
+  IF NOT public.validate_split_halves_tiers(p_halves_count,p_tiers_cents) OR
+     (p_segment_minutes_note IS NOT NULL AND
+       p_segment_minutes_note NOT BETWEEN 1 AND 120) THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_INVALID_CONFIG' USING ERRCODE='22023';
+  END IF;
+  v_full := (p_tiers_cents->>p_halves_count::text)::integer;
+
+  -- No retroactive repricing: package and full-session fee stay locked from
+  -- the moment another player joins or any payment record exists.
+  IF v_has_history OR v_has_payments THEN
+    IF v_existing.session_id IS NULL OR
+       v_existing.halves_count IS DISTINCT FROM p_halves_count OR
+       v_existing.tiers_cents IS DISTINCT FROM p_tiers_cents THEN
+      RAISE EXCEPTION 'SPLIT_HALVES_LOCKED_AFTER_JOIN_OR_PAYMENT' USING ERRCODE='P0001';
+    END IF;
+    UPDATE public.session_split_halves SET
+      segment_minutes_note=p_segment_minutes_note
+      WHERE session_id=p_session_id;
+    RETURN true;
+  END IF;
+
+  IF NOT EXISTS(
+    SELECT 1 FROM public.feature_flags
+    WHERE key='split_halves_hosting' AND enabled=true
+  ) THEN
+    RAISE EXCEPTION 'SPLIT_HALVES_HOSTING_DISABLED' USING ERRCODE='P0001';
+  END IF;
+  IF v_full > 0 AND nullif(btrim(v_session.payment_qr_url),'') IS NULL THEN
+    RAISE EXCEPTION 'DUITNOW_QR_REQUIRED' USING ERRCODE='P0001';
+  END IF;
+
+  INSERT INTO public.session_split_halves
+    (session_id, halves_count, segment_minutes_note, tiers_cents)
+    VALUES (p_session_id,p_halves_count,p_segment_minutes_note,p_tiers_cents)
+    ON CONFLICT (session_id) DO UPDATE SET
+      halves_count=excluded.halves_count,
+      segment_minutes_note=excluded.segment_minutes_note,
+      tiers_cents=excluded.tiers_cents;
+  -- Existing host is the only possible booking; keep it full-match when
+  -- enabling/adjusting a no-other-players session.
+  INSERT INTO public.session_split_halves_bookings
+    (session_id,user_id,halves_selected,amount_cents_snapshot)
+    SELECT p_session_id,v_session.host_id,p_halves_count,v_full
+      WHERE EXISTS(SELECT 1 FROM public.session_participants
+                    WHERE session_id=p_session_id AND user_id=v_session.host_id)
+    ON CONFLICT (session_id,user_id) DO UPDATE SET
+      halves_selected=excluded.halves_selected,
+      amount_cents_snapshot=excluded.amount_cents_snapshot;
+  UPDATE public.sessions SET fee_cents=v_full,currency='MYR'
+    WHERE id=p_session_id;
+  RETURN true;
+END $$;
+
+REVOKE ALL ON FUNCTION public.update_session_split_halves(uuid,smallint,smallint,jsonb)
+  FROM PUBLIC,anon,authenticated;
+-- Direct EDIT access stays closed for the same QR-attestation reason.
+-- Restore through an audited, authenticated server-only path after QA.
+
+-- The public sessions.fee_cents remains the full-match sticker price;
+-- participant_payments amounts remain immutable booking snapshots.
+-- Legacy field and QR editors must not bypass the split configuration.
+CREATE OR REPLACE FUNCTION public.guard_split_halves_session_payment_metadata()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $$
+DECLARE v_full integer;
+BEGIN
+  SELECT (tiers_cents->>halves_count::text)::integer INTO v_full
+    FROM public.session_split_halves WHERE session_id=NEW.id;
+  IF FOUND THEN
+    IF NEW.fee_cents IS DISTINCT FROM v_full THEN
+      RAISE EXCEPTION 'SPLIT_HALVES_EDIT_PACKAGES_INSTEAD' USING ERRCODE='P0001';
+    END IF;
+    IF NEW.payment_qr_url IS DISTINCT FROM OLD.payment_qr_url THEN
+      RAISE EXCEPTION 'SPLIT_HALVES_QR_LOCKED_UNTIL_DISABLED'
+        USING ERRCODE='P0001';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER z10_guard_split_halves_fee_qr
+BEFORE UPDATE OF fee_cents,payment_qr_url ON public.sessions
+FOR EACH ROW EXECUTE FUNCTION public.guard_split_halves_session_payment_metadata();
+
 COMMIT;
