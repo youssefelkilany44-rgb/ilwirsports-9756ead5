@@ -49,13 +49,14 @@ export const Route = createFileRoute("/club/$clubId")({
       banner: club.banner_url,
       memberCount: club.member_count,
     });
-    // FR-006: the same thin-club rule as /$locale/club/$slug and the clubs
-    // sitemap. A public club with no members, no description, no sessions and
-    // no tournaments stays crawlable for humans but is de-indexed, never
-    // padded with invented prose.
+    // FR-006: share the directory/club quality gate with locale and sitemap.
+    // Thin owner-only listings remain publicly navigable, but noindex;
+    // no invented engagement, sessions, descriptions or profile content.
     const substantial = isSubstantialClub({
       member_count: (club as { member_count?: number | null }).member_count,
       description: club.description,
+      listing_kind: club.listing_kind,
+      verified: club.verified,
       sessionsCount: loaderData.sessions?.length ?? 0,
       tournamentsCount: loaderData.tournaments?.length ?? 0,
     });
