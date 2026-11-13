@@ -14,9 +14,9 @@ const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 describe("026 T035 guided walks in the Ask empty state", () => {
-  it("returns three guides, each with a title, an intro and a real destination", () => {
+  it("returns four guides, each with a title, an intro and a real destination", () => {
     const guides = homeGuides("en");
-    expect(guides).toHaveLength(3);
+    expect(guides).toHaveLength(4);
     for (const guide of guides) {
       expect(guide.title.length).toBeGreaterThan(0);
       expect(guide.intro.length).toBeGreaterThan(0);
@@ -27,12 +27,12 @@ describe("026 T035 guided walks in the Ask empty state", () => {
   it("uses the locale's own copy, not the English fallback", () => {
     const arabic = homeGuides("ar");
     const english = homeGuides("en");
-    expect(arabic).toHaveLength(3);
+    expect(arabic).toHaveLength(4);
     expect(arabic.map((g) => g.title)).not.toEqual(english.map((g) => g.title));
     expect(arabic[0]?.title).not.toBe(english[0]?.title);
   });
 
-  it("keeps the three ids the empty state promises", () => {
+  it("keeps the three original walkthrough ids alongside the new photo guide", () => {
     expect([...HOME_GUIDE_IDS]).toEqual(["join_session", "check_in_qr", "create_session"]);
   });
 
