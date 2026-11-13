@@ -902,3 +902,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [B PRODUCT] Exact segment occupancy/assignment, player substitutions and position per half remain unimplemented; never label a player H1/H2/H3 based on count alone or expose guest roster private names.
 - [ ] [C FINAL] Full 8GB TypeScript, authenticated host/player browser QA with real QR byte access and Supabase Storage policy; full protected main guard after rebasing on latest main.
 - [ ] [D RELEASE] Draft PR #43 update only; all release/availability flags remain OFF and SQL migration is NOT for production deployment. Do not merge until joined-player grants and full payment QA pass.
+
+## R73 / A102 owner WhatsApp share screenshot #2 (14 Nov 2026 MYT, DRAFT ONLY)
+- [x] [B COPY] For an opt-in split session, outgoing WhatsApp lineup appends factual count/pricing from the saved tiers (1H/2H/FULL). Explicitly says exact H1/H2/H3 assignment/position must be confirmed by host. Shares no new identities; calls existing viewer-scoped lineup builder.
+- [x] [B LEGACY] Split mode OFF/null preserves exactly the original WhatsApp payload, CTA heading and subtitle. No release flag change.
+- [x] [C focused] 10/10 focused WhatsApp/card tests passed in 2 suites (4 new WhatsApp assertions), diff review zero findings and whitespace clean.
+- [ ] [C full] Post-share-change 8 GB TypeScript compile and push new draft-only PR43 branch checkpoint.
+- [ ] [D BLOCKED] Exact segment allocations/position bench privacy joins/QR paid-flow QA remain unimplemented. No production release or migration.

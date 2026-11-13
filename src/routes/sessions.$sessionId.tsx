@@ -83,6 +83,7 @@ import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
 import { useI18n } from "@/lib/i18n";
 import { SPLIT_HALVES_RELEASE_ENABLED, splitHalvesConfigSchema, splitHalvesTierLabel } from "@/lib/sessions/split-halves";
+import { withSplitHalvesWhatsAppDetails } from "@/lib/sessions/split-halves-whatsapp-share";
 import {
   SessionDetailRecovery,
   Row,
@@ -1357,7 +1358,7 @@ function SessionDetailPageInner() {
   }
 
   // Plain text for the lineup list (host share and "You're in"). Null when the lineup is off.
-  const lineupText =
+  const standardLineupText =
     lineupEnabled && memberLineup && s
       ? buildLineupShareText({
           view: memberLineup,
@@ -1370,6 +1371,9 @@ function SessionDetailPageInner() {
           subLabel: t("sessions.lineup.sub"),
         })
       : null;
+  const lineupText = standardLineupText === null
+    ? null
+    : withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig);
   const youreInTick =
     youreIn === null
       ? null
@@ -2152,8 +2156,14 @@ function SessionDetailPageInner() {
         )}
         {authUser?.id && lineupText !== null && (
           <div data-testid="lineup-share-cta" className="mt-4 space-y-2 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-4">
-            <p className="text-sm font-semibold text-pearl">Let your WhatsApp group see who joined</p>
-            <p className="text-xs text-mist">Share the current lineup and invite your teammates to fill open spots.</p>
+            <p className="text-sm font-semibold text-pearl">
+              {splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"}
+            </p>
+            <p className="text-xs text-mist">
+              {splitConfig
+                ? "Share the available 1H / 2H / FULL prices and the current team. The host confirms exact H1/H2/H3 positions and rotation."
+                : "Share the current lineup and invite your teammates to fill open spots."}
+            </p>
             <ShareLineupButton shareText={lineupText} />
           </div>
         )}
