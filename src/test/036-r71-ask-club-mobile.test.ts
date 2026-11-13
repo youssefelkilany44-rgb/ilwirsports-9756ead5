@@ -28,10 +28,11 @@ describe("Spec036 R71 — owner annotations 1 and 6", () => {
     expect(editor).toContain("toast.success(\"Avatar updated\")");
   });
 
-  it("club mobile navigation has readable tabs, visible swipe cue and keeps focus on selection", () => {
+  it("club mobile navigation shows wrapped tabs without clipping and keeps focus on selection", () => {
     const club = read("../routes/clubs.$clubId.tsx");
-    expect(club).toContain('aria-label="Club sections, scroll horizontally to reach more tabs"');
-    expect(club).toContain('Swipe tabs to view more club sections');
+    expect(club).toContain('aria-label="Club sections"');
+    expect(club).toContain("flex flex-wrap gap-2");
+    expect(club).not.toContain("Swipe tabs to view more club sections");
     expect(club).toContain("min-h-11 shrink-0 whitespace-nowrap");
     expect(club).toContain('scrollIntoView?.({ block: "nearest", inline: "center" })');
     expect(club).toContain('role="tablist"');

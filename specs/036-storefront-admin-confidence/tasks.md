@@ -883,3 +883,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C full] 8 GB TypeScript and full protected guard; GitHub PR main merge.
 - [ ] [D] Lovable matching source SHA deployment and public SSR confirmation for directory/community, crawler-health and no AdSense serving on restricted pages.
 - [ ] [INDEX/ARTICLE] 112 unique location-specific articles require actual distinct facts/events/links and agent provenance; no forced auto-indexing or mass generation. GSC review receipts and Google AdSense still external.
+
+## R74 / owner five new 14 Nov 2026 screenshots — club overlap + A102 mode (not duplicate A01–A102)
+- [x] [A] Owner club mobile/lineup/payment annotated crosswalk and root source audit; header -mt-12 overlays title on busy banner; About truncated even with R71 swipe hint; session abb1... shows existing MYR 5 price (not split proof). See r74-club-header-annotated-20261114.md.
+- [x] [B CLUB] Opaque elevated club identity card, reduced overlap, wrapped mobile tabs without clipped About; preserve keyboard and club membership controls.
+- [x] [C CLUB focused] 41/41 focused+legacy club/Ask tests PASSED in five suites; review-diff 0 findings, git diff whitespace clean. One harmless mocked-router warning.
+- [ ] [C CLUB full/release] 8GB guard; PR review, merge, Lovable exact SHA.
+- [ ] [D CLUB] Lovable matching SHA, public HTTP and authenticated 491/375px true mobile club header/keyboard/touch acceptance.
+- [ ] [A102] Reconcile new owner screenshots with A102 7 original; host staff ON/OFF, existing empty-session edit, 1H/2H/FULL selection, proper per-player QR price and host payment console, QR provenance, segment identity/rotation, real two-account paid/free auth QA. Preserve legacy OFF mode. PR43 remains separate.
+- [ ] [ADSENSE] Connected readiness heuristic does not confirm Google approval; review specific AdSense Sites status/payment steps; no ads turned on.

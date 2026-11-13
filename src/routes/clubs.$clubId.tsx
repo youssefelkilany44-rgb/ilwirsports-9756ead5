@@ -709,7 +709,7 @@ export function ClubDetailPage() {
           tabs pattern. */}
       <div
         role="tablist"
-        aria-label="Club sections, scroll horizontally to reach more tabs"
+        aria-label="Club sections"
         onKeyDown={(e) => {
           if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
           e.preventDefault();
@@ -728,7 +728,7 @@ export function ClubDetailPage() {
           buttons[next]?.focus();
           buttons[next]?.scrollIntoView?.({ block: "nearest", inline: "center" });
         }}
-        className="mt-5 flex gap-2 overflow-x-auto scroll-smooth px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-5 flex flex-wrap gap-2 px-5 pb-1 sm:flex-nowrap sm:overflow-x-auto sm:scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {visibleTabs.map((t) => (
           <button
@@ -750,11 +750,8 @@ export function ClubDetailPage() {
           </button>
         ))}
       </div>
-      {visibleTabs.length > 3 && (
-        <p className="mt-1 px-5 text-right text-[10px] text-mist sm:hidden">
-          Swipe tabs to view more club sections
-        </p>
-      )}
+      {/* R74: all tabs are visible as wrapped rows at mobile widths. No
+          misleading "swipe" hint or clipped About tab below 640px. */}
 
       {/* Section Content */}
       <div
