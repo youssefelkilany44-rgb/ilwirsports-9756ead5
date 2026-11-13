@@ -863,3 +863,14 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C full] Full 8 GB protected guard, TypeScript and committed-closure check.
 - [ ] [C release] Push branch, PR merge to main, Lovable exact SHA import/deploy.
 - [ ] [D live] Verify noindex thin club, retained indexability of substantial real clubs, sitemap output, public crawler health, and no AdSense regressions.
+
+## R71 / six owner club and Ask ILWIR annotations (14 Nov 2026 MYT)
+- [x] [A] Audited screenshot #1 photo guide / real AvatarCropModal and #6 tab overflow; audited malformed club SQL, duplicate swimming club, PR43 hold and 112 public directory rows. See r71-six-club-ask-and-a102-annotations-20261114.md.
+- [x] [D DB #4] Suspended malformed KLllllllll listing through confirmed audited ILWIR staff action; membership preserved; permanent delete requires safe retention review.
+- [x] [D DB #5] Reclassified two-member Kuala Lumpur Swimming Club from community to directory via audited staff action. Duplicate same-name one-member hub still open to reconcile.
+- [x] [B UI #1/#6] Prepared direct localized photo guide and mobile club tab swipe/focus/hit-area improvement, isolated from A102.
+- [x] [C focused UI] 21/21 photo-guide/club mobile/deep walkthrough tests passed. Static diff review 0 findings, whitespace clean.
+- [ ] [C UI full/release] 8 GB TypeScript and protected guard, PR review, main merge, exact Lovable deploy.
+- [ ] [D UI] Real mobile 375/491px QA on Ask guide and club tabs, no side effects; live screenshot acceptance.
+- [ ] [A102 #2] Exact half H1/H2/H3, positions/bench per segment, WhatsApp share mode copy; server QR attestation, DB joins, two-player paid tests; draft PR43 release flag OFF.
+- [ ] [Public hubs #3] Source-backed individualized useful world hubs; ownerless moderation and chats; club content+join CTA; privacy, spam controls; article Agent Brain gated auto-publishing, Search Console live receipts, AdSense approval still external.

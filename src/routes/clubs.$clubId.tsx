@@ -709,7 +709,7 @@ export function ClubDetailPage() {
           tabs pattern. */}
       <div
         role="tablist"
-        aria-label="Club sections"
+        aria-label="Club sections, scroll horizontally to reach more tabs"
         onKeyDown={(e) => {
           if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
           e.preventDefault();
@@ -726,8 +726,9 @@ export function ClubDetailPage() {
           setTab(visibleTabs[next]);
           const buttons = e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]');
           buttons[next]?.focus();
+          buttons[next]?.scrollIntoView?.({ block: "nearest", inline: "center" });
         }}
-        className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-5 flex gap-2 overflow-x-auto scroll-smooth px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {visibleTabs.map((t) => (
           <button
@@ -737,8 +738,11 @@ export function ClubDetailPage() {
             aria-selected={tab === t}
             aria-controls={`club-tabpanel-${t}`}
             tabIndex={tab === t ? 0 : -1}
-            onClick={() => setTab(t)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+            onClick={(event) => {
+              setTab(t);
+              event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+            }}
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
               tab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
             }`}
           >
@@ -746,6 +750,11 @@ export function ClubDetailPage() {
           </button>
         ))}
       </div>
+      {visibleTabs.length > 3 && (
+        <p className="mt-1 px-5 text-right text-[10px] text-mist sm:hidden">
+          Swipe tabs to view more club sections
+        </p>
+      )}
 
       {/* Section Content */}
       <div
