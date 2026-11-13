@@ -44,10 +44,10 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 className="font-semibold text-pearl">Split-Halves / Pay as You Play</h3>
+          <h3 className="font-semibold text-pearl">Split-Halves · Pay as You Play</h3>
           <p className="text-xs leading-relaxed text-mist">
-            Optional for new football and futsal matches. Players choose how many playing segments
-            they join; you choose each package's price. This does not change the match start/end times.
+            Optional for football and futsal. OFF by default: everyone uses the normal session fee.
+            Turn ON to let players book 1 half, 2 halves or the full match at prices you set.
           </p>
         </div>
         <button
@@ -65,6 +65,13 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
       </div>
       {config && (
         <>
+          <div data-testid="split-halves-guidance" className="space-y-2 rounded-xl border border-border/70 bg-background/60 p-3 text-xs leading-relaxed">
+            <p className="font-semibold text-pearl">How Pay as You Play works</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">1.</span> Choose 2, 3 or 4 playing segments and set each package price in MYR. The full-match package is required.</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">2.</span> A player picks a team spot and how many halves to play. Their selected price appears above your same reusable DuitNow QR; they upload a receipt or choose Pay at Venue.</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">3.</span> Your Payments Console shows each player's 1H / 2H / FULL choice and expected amount. You confirm payments and manage who actually plays H1, H2, H3 or H4.</p>
+            <p className="text-mist">This mode does not shorten the session or assign specific half times automatically. Turning it OFF before players book returns to the normal fee; existing paid bookings cannot be silently repriced.</p>
+          </div>
           <div className="flex items-center justify-between gap-4 rounded-xl bg-background/45 p-3">
             <div>
               <p className="text-xs font-semibold text-pearl">Number of playing segments</p>

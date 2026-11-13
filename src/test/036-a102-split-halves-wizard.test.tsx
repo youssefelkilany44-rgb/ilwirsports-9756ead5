@@ -20,6 +20,26 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
       expect(render(sport, true)).toBe("");
     }
   });
+  it("explains the OFF default and the complete player, QR and host process only after ON", () => {
+    const off = render("Football", false);
+    expect(off).toContain("OFF by default");
+    expect(off).toContain('aria-checked="false"');
+    expect(off).not.toContain("How Pay as You Play works");
+    const on = render("Football", true);
+    expect(on).toContain("How Pay as You Play works");
+    expect(on).toContain("reusable DuitNow QR");
+    expect(on).toContain("Pay at Venue");
+    expect(on).toContain("Payments Console");
+    expect(on).toContain("H1, H2, H3 or H4");
+    expect(on).toContain("existing paid bookings cannot be silently repriced");
+  });
+  it("is mounted at creation Step 2 only when football/futsal and staff flag allow", () => {
+    const code = readFileSync("src/routes/sessions.new.tsx", "utf8");
+    expect(code).toContain('{step === 1 && <FormatStep');
+    expect(code).toContain('useFeatureFlag("split_halves_hosting")?.enabled === true');
+    expect(code).toContain("SPLIT_HALVES_RELEASE_ENABLED && isFootballish && splitHalvesHostingAllowed");
+    expect(code).toContain("split_halves: null as SplitHalvesConfig | null");
+  });
   it("renders the host's 2..4 count stepper, descriptive minutes and tier fees", () => {
     const html = render("Futsal", true);
     expect(html).toContain('aria-checked="true"');
