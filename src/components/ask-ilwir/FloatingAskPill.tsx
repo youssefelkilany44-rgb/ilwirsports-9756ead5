@@ -425,7 +425,7 @@ function FloatingAskPillInner() {
   );
   const prefersReducedMotion = useReducedMotion();
   const { locale, t } = useI18n();
-  // 026 T035: the three guided walks shown while the thread is empty.
+  // 026 T035 / Spec036 R71: four scrollable guided walks, including profile photo.
   const guides = React.useMemo(() => homeGuides(locale), [locale]);
 
   // Effective locale for voice/recognizer: chat override wins, else app locale.

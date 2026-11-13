@@ -307,7 +307,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
     const { data: club } = await supabaseAdmin
       .from("clubs")
       .select(
-        "id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,created_at",
+        "id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,join_policy,created_at,listing_kind,verified",
       )
       .eq("slug", data.slug)
       .eq("is_public", true)
@@ -627,18 +627,7 @@ export function parseSportCitySlug(slug: string): { sportSlug: string; citySlug:
   return null;
 }
 
-export function isSubstantialClub(club: {
-  member_count?: number | null;
-  description?: string | null;
-  sessionsCount?: number;
-  tournamentsCount?: number;
-}): boolean {
-  if (typeof club.member_count === "number" && club.member_count > 0) return true;
-  if (typeof club.sessionsCount === "number" && club.sessionsCount > 0) return true;
-  if (typeof club.tournamentsCount === "number" && club.tournamentsCount > 0) return true;
-  if (typeof club.description === "string" && club.description.trim().length >= 80) return true;
-  return false;
-}
+export { isSubstantialClub } from "@/lib/club-seo-substance";
 
 export function isSubstantialVenue(venue: {
   address?: string | null;

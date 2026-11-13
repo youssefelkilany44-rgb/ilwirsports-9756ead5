@@ -6,7 +6,8 @@ import {
   getRootDocumentAttributesFromCookieHeader,
   type RootDocumentAttributes,
 } from "@/lib/root-document-attrs";
-import { adsEnabled } from "@/lib/ads-config";
+import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
+import { isAdSenseVerificationRoute, isAdForbiddenRoute } from "@/lib/worship-privacy";
 
 const getRootDocumentRequestHints = createIsomorphicFn()
   .server(() => {
@@ -41,6 +42,13 @@ export function RootShell({
   headContent?: ReactNode;
   scripts?: ReactNode;
 }) {
+  const pathname = getRootDocumentRequestHints().pathname;
+  // Site-verification code in production review mode, no ad units until
+  // Google explicitly approves the site. Never bootstrap on private/transactional paths.
+  const loadAdSenseCode =
+    adsenseLoaderAllowed() &&
+    !isAdForbiddenRoute(pathname) &&
+    (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
   return (
     <html
       lang={documentAttributes.lang}
@@ -85,7 +93,7 @@ export function RootShell({
               "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
               "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
               "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
-              (adsEnabled()
+              (loadAdSenseCode
                 ? "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
                   "})();"
                 : "})();"),

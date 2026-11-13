@@ -16,8 +16,8 @@
  */
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
-import { adsEnabled } from "@/lib/ads-config";
-import { isAdForbiddenRoute } from "@/lib/worship-privacy";
+import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
+import { isAdForbiddenRoute, isAdSenseVerificationRoute } from "@/lib/worship-privacy";
 import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
 const SRC =
@@ -210,7 +210,8 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { 
     // Only the SSR-proven, substantial published article on the public review
     // reader may host an article ad. The review form and all private routes
     // stay forbidden to the default loader and root AdSlot.
-    if (isAdForbiddenRoute(currentPath) && !eligibleReviewReader) {
+    if ((isAdForbiddenRoute(currentPath) && !eligibleReviewReader) ||
+        (adsReviewMode() && !isAdSenseVerificationRoute(currentPath))) {
       removeAdSenseScript();
       pushConsentModeUpdate("denied");
       setStatus("denied");
@@ -223,11 +224,20 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { 
     // ADS_ENABLED=false (owner decision 2026-09-19): ads are off, so no script
     // is injected from here either. Consent state is still honoured internally
     // (the SSR head tag is the only other injection site and it is gated too).
-    if (!adsEnabled()) {
+    if (!adsenseLoaderAllowed()) {
       pushConsentModeUpdate("denied");
       removeAdSenseScript();
       setStatus("denied");
-      pushDebug({ ts: Date.now(), level: "info", message: "ads disabled (ADS_ENABLED=false)" });
+      pushDebug({ ts: Date.now(), level: "info", message: "AdSense code and ads disabled" });
+      return;
+    }
+    // Verification-only review: the publisher script is present on public
+    // routes so Google can check ownership, but adsAllowedOnRoute() prevents
+    // EVERY actual ad unit / adsbygoogle.push() during account review.
+    // Consent Mode defaults are installed before this script in RootShell.
+    if (adsReviewMode()) {
+      injectOnce();
+      pushDebug({ ts: Date.now(), level: "info", message: "review-only AdSense bootstrap; no ad units" });
       return;
     }
     if (getAdsConsent() !== "granted") {

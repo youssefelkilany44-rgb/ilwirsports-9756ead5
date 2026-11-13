@@ -918,3 +918,62 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C final] Full protected 8GB TypeScript and branch code review, push draft PR #43, rebase on latest main only after verifying no conflicts; no silent local build.
 - [ ] [D auth/payment QA] Real Supabase Storage RLS/token/QR handling, two-account join/position/payment/host console/receipt/venue testing at 320/375/491; app legacy OFF and staff ON/OFF across new and edited sessions.
 - [ ] [D release] PR #43 merge/main deployment only once all financial and source security acceptance passes. Exact H1/H2/H3 per-segment assignments and count/rotation still require explicit UX/data decisions before automatic labeling.
+
+## R67 / existing R36-A101 — Finalized Google Search Console snapshots (13 Nov 2026)
+- [x] [PHASE A] Reconciled genuine connected GSC performance with misleading internal zero snapshot; date lag documented. Derived defect, not a new owner annotation.
+- [x] [PHASE B] Finalized date discovery (10 Pacific days), genuine property totals, no synthetic zero, cron auth unchanged; isolated from A102.
+- [x] [PHASE C focused] Initial 14/14 GSC/Article Brain MCP tests passed; diff whitespace check clean. Details: `r67-gsc-finalized-snapshot-20261113.md`.
+- [x] [PHASE C release] 8 GB protected guard and diff review passed; PR #44 merged to main e772437ee; Lovable imported matching source and deployed f1f4fba6; public release checked. Hosted GitHub CI remained pre-runner-unavailable (issue #30), not a code failure.
+- [ ] [PHASE D] Authenticated cron receipt and independently identical-day GSC totals, admin/mobile views, historical false-zero backfill policy, GA4/AdSense indexing checks.
+
+## R68 / existing A101 AdSense approval flow — owner activation (14 Nov 2026 MYT)
+- [x] [A] Read latest real AdSense account email (25 Oct 2026; publisher pub-8601180242474373); email confirms corrections needed but no specific issue.
+- [x] [B] Production-default review-only loader, shared SSR/client route exclusions, no paid ad units or approval claim; corrected admin scanner/default verification URLs.
+- [x] [C focused] 54/54 AdSense/GSC/Article Agent focused tests passed and diff whitespace clean. Spec: r68-adsense-review-only-loader-20261114.md.
+- [x] [C release] Full 8 GB protected guard, PR #44 main integration, exact Lovable source import/deploy f1f4fba6; public AdSense loader verified on /, /blog, /about and absent from sessions, /deen, /checkout, /store and /settings/adsense-review.
+- [x] [D owner action] Owner screenshot proves site ownership verified and review requested 2026-11-14 01:12 MYT; Google Sites status now Getting ready, payments information present.
+- [ ] [D Google] Approval decision and specific Policy Center status remain external/unverified. The owner's Sites list reports ads.txt Not found even though live /ads.txt is HTTP200 with correct pub-ID; allow Google recrawl, do not reapply.
+
+## R69 / existing SEO/Article Brain annotation — public crawler-health 500 (14 Nov 2026 MYT)
+- [x] [A] Captured live GET /api/crawler-health 500 "Server function info not found" after real Lovable release; deduplicated into existing SEO-health group.
+- [x] [B] Split server-side computation from RPC wrapper; public HTTP route now directly executes diagnostic; sanitize unexpected error response.
+- [x] [C focused] 21/21 crawler-health regression/contract tests PASS, diff review 0 findings. Spec: r69-crawler-health-500-20261114.md.
+- [x] [C release] Full protected 8 GB guard PASS; PR #45 merged to main 8d7ccdc21; Lovable imported identical SHA and published deployment 3ed6ca3f; independent x-deployment-id verified.
+- [x] [D live] Public GET /api/crawler-health HTTP200, ok=true with four checks passing (ads.txt, 378 sitemap URLs, thin hubs, canonical origin). Sensitive routes exclude executable AdSense script; no approval claim.
+
+## R70 / existing A101 SEO content quality — club directory substantiation (14 Nov 2026 MYT)
+- [x] [A] Connected OpenSEO 50-page audit: 28 thin-content club/home warnings; production SQL confirms 112 public, unverified directory listings, largely one-member stock or empty pages.
+- [x] [B] Prepared shared pure quality gate for canonical and locale club pages plus sitemap; single-owner directory rows are noindex unless independent meaningful first-party content/verification/activity. No club, payment, session, or article record altered. Spec: r70-directory-club-substance-20261114.md.
+- [x] [C focused] 18/18 focused Vitest cases across two suites pass; diff review 0 findings; whitespace check clean.
+- [x] [C full] Full 8 GB protected guard TypeScript and committed-closure PASS; see PR #46 and GitHub SEO issue #33 evidence.
+- [x] [C release] PR #46 merged main c29646da2; Lovable matching SHA published deployment 88c0fe78, exact live x-deployment-id verified.
+- [x] [D live] Thin Jakarta badminton and KL basketball noindex,follow, excluded from club sitemap; genuine ilwirsports indexable and retained; crawler-health 4/4, checkout no AdSense loader.
+
+## R71 / six owner club and Ask ILWIR annotations (14 Nov 2026 MYT)
+- [x] [A] Audited screenshot #1 photo guide / real AvatarCropModal and #6 tab overflow; audited malformed club SQL, duplicate swimming club, PR43 hold and 112 public directory rows. See r71-six-club-ask-and-a102-annotations-20261114.md.
+- [x] [D DB #4] Suspended malformed KLllllllll listing through confirmed audited ILWIR staff action; membership preserved; permanent delete requires safe retention review.
+- [x] [D DB #5] Reclassified two-member Kuala Lumpur Swimming Club from community to directory via audited staff action. Duplicate same-name one-member hub still open to reconcile.
+- [x] [B UI #1/#6] Prepared direct localized photo guide and mobile club tab swipe/focus/hit-area improvement, isolated from A102.
+- [x] [C focused UI] 21/21 photo-guide/club mobile/deep walkthrough tests passed. Static diff review 0 findings, whitespace clean.
+- [x] [C UI full/release] 8 GB TypeScript + protected PRE-PUSH GUARD: OK; PR #47 merged main 1923cedeb; Lovable exact source SHA matched; deployment f6a08587 live HTTP200.
+- [x] [D source/public] New deployment verified on homepage, club, authenticated photo-editor shell, crawler-health 4/4 and checkout no AdSense loader; new guides and tab code verified in Lovable read_file by main SHA.
+- [ ] [D mobile interaction] Authenticated 375/491px real device QA for photo crop and horizontal tab interactions remains open; public HTTP and code tests cannot replace user gestures.
+- [ ] [A102 #2] Exact half H1/H2/H3, positions/bench per segment, WhatsApp share mode copy; server QR attestation, DB joins, two-player paid tests; draft PR43 release flag OFF.
+- [ ] [Public hubs #3] Source-backed individualized useful world hubs; ownerless moderation and chats; club content+join CTA; privacy, spam controls; article Agent Brain gated auto-publishing, Search Console live receipts, AdSense approval still external.
+
+## R72 / owner public hub annotation #3 — honest open-join copy (14 Nov 2026 MYT)
+- [x] [A] Verified 112 active open public directory hubs in production and hardcoded private/founder-led copy on all public club SSR pages; 2-member swimming club now public hub, malformed hub suspended.
+- [x] [B] Source change: real join_policy + listing_kind drive both public CTAs and accurate public hub/chapter copy without fabricated attendance, chapters or articles. Spec: r72-public-hub-true-join-copy-20261114.md.
+- [x] [C focused] 28/28 unit + legacy public club tests PASS across four suites, review-diff 0 findings, git diff --check clean.
+- [ ] [C full] 8 GB TypeScript and full protected guard; GitHub PR main merge.
+- [ ] [D] Lovable matching source SHA deployment and public SSR confirmation for directory/community, crawler-health and no AdSense serving on restricted pages.
+- [ ] [INDEX/ARTICLE] 112 unique location-specific articles require actual distinct facts/events/links and agent provenance; no forced auto-indexing or mass generation. GSC review receipts and Google AdSense still external.
+
+## R74 / owner five new 14 Nov 2026 screenshots — club overlap + A102 mode (not duplicate A01–A102)
+- [x] [A] Owner club mobile/lineup/payment annotated crosswalk and root source audit; header -mt-12 overlays title on busy banner; About truncated even with R71 swipe hint; session abb1... shows existing MYR 5 price (not split proof). See r74-club-header-annotated-20261114.md.
+- [x] [B CLUB] Opaque elevated club identity card, reduced overlap, wrapped mobile tabs without clipped About; preserve keyboard and club membership controls.
+- [x] [C CLUB focused] 41/41 focused+legacy club/Ask tests PASSED in five suites; review-diff 0 findings, git diff whitespace clean. One harmless mocked-router warning.
+- [ ] [C CLUB full/release] 8GB guard; PR review, merge, Lovable exact SHA.
+- [ ] [D CLUB] Lovable matching SHA, public HTTP and authenticated 491/375px true mobile club header/keyboard/touch acceptance.
+- [ ] [A102] Reconcile new owner screenshots with A102 7 original; host staff ON/OFF, existing empty-session edit, 1H/2H/FULL selection, proper per-player QR price and host payment console, QR provenance, segment identity/rotation, real two-account paid/free auth QA. Preserve legacy OFF mode. PR43 remains separate.
+- [ ] [ADSENSE] Connected readiness heuristic does not confirm Google approval; review specific AdSense Sites status/payment steps; no ads turned on.

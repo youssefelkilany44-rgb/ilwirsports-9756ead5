@@ -18,7 +18,7 @@ export type GscTotals = {
 };
 
 /** A valid HTTP200 response with omitted rows is a real empty observation. */
-export function readGscMetricRows(payload: unknown, dimension: "property" | "page"): GscMetricRow[] | null {
+export function readGscMetricRows(payload: unknown, dimension: "property" | "page" | "date"): GscMetricRow[] | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const body = payload as Record<string, unknown>;
   if (body.rows === undefined) return [];
@@ -36,6 +36,10 @@ export function readGscMetricRows(payload: unknown, dimension: "property" | "pag
     if (dimension === "property" && keys.length !== 0) return null;
     if (dimension === "page" && (keys.length !== 1 ||
       !/^https:\/\/ilwirsports\.app(?:\/|$)/i.test(keys[0] as string))) return null;
+    if (dimension === "date" && (keys.length !== 1 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(keys[0] as string) ||
+      Number.isNaN(Date.parse(`${keys[0]}T00:00:00Z`)) ||
+      new Date(`${keys[0]}T00:00:00Z`).toISOString().slice(0, 10) !== keys[0])) return null;
     rows.push({
       keys,
       clicks: row.clicks as number,
@@ -60,4 +64,25 @@ export function propertyTotals(rows: GscMetricRow[]): GscTotals {
     ctr: item.impressions > 0 ? item.clicks / item.impressions : 0,
     position: item.impressions > 0 ? item.position : 0,
   };
+}
+
+/** Search Analytics days are in Pacific Time, including DST transitions. */
+export function gscPacificDay(now: Date, daysAgo: number): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const numberPart = (type: "year" | "month" | "day") =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return new Date(Date.UTC(
+    numberPart("year"), numberPart("month") - 1, numberPart("day") - daysAgo,
+  )).toISOString().slice(0, 10);
+}
+
+/** Only a Google-confirmed finalized day with impressions is a usable traffic snapshot. */
+export function latestObservedGscDate(rows: GscMetricRow[], latestAllowed: string): string | null {
+  const observed = rows
+    .filter((row) => row.impressions > 0 && row.keys.length === 1 && row.keys[0] <= latestAllowed)
+    .map((row) => row.keys[0])
+    .sort();
+  return observed.at(-1) ?? null;
 }

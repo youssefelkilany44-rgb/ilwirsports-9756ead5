@@ -122,8 +122,16 @@ export function ClubHeader({
         </div>
       )}
 
-      {/* Hero Block */}
-      <div className={`${hasBanner ? "-mt-12" : "mt-2"} px-5`}>
+      {/* R74: Put the name and actions on an opaque surface. The old -mt-12
+          lifted the entire heading into the busy banner image and hid text
+          behind the photo artwork on narrow screens. Overlap the card edge,
+          never the words, and retain the real cover and crest. */}
+      <div
+        data-testid="club-hero-information"
+        className={hasBanner
+          ? "relative z-10 mx-4 -mt-5 rounded-3xl border border-border/70 bg-background px-4 pb-4 pt-4 shadow-elegant sm:mx-5 sm:px-5"
+          : "relative z-10 mt-2 px-5"}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
           <div className="flex min-w-0 flex-1 items-end gap-3">
             <div className="relative grid h-20 w-20 shrink-0 place-items-center overflow-visible rounded-3xl border-4 border-background bg-graphite shadow-elegant">
