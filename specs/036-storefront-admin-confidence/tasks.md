@@ -847,3 +847,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [C focused] 54/54 AdSense/GSC/Article Agent focused tests passed and diff whitespace clean. Spec: r68-adsense-review-only-loader-20261114.md.
 - [ ] [C release] Run full protected guard, secure GitHub main integration, Lovable same-SHA import/deploy, public code/network assertion.
 - [ ] [D] Inspect actual Google Sites/Policy Center issue, prove public script and no session/checkout/admin requests, ask owner to request review after Google requirements met; external decision not under our control.
+
+## R69 / existing SEO/Article Brain annotation — public crawler-health 500 (14 Nov 2026 MYT)
+- [x] [A] Captured live GET /api/crawler-health 500 "Server function info not found" after real Lovable release; deduplicated into existing SEO-health group.
+- [x] [B] Split server-side computation from RPC wrapper; public HTTP route now directly executes diagnostic; sanitize unexpected error response.
+- [x] [C focused] 21/21 crawler-health regression/contract tests PASS, diff review 0 findings. Spec: r69-crawler-health-500-20261114.md.
+- [ ] [C release] Protected full guard, non-force GitHub merge, Lovable same-source publish, independent public deploy verification.
+- [ ] [D live] GET /api/crawler-health returns 200 or honest structured 503 (not missing server-function registry), inspect four checks; no change to AdSense approvals or sensitive paths.

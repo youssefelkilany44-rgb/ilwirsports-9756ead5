@@ -96,8 +96,12 @@ export type CrawlerHealthReport = {
   }>;
 };
 
-export const getCrawlerHealthStatus = createServerFn({ method: "GET" })
-  .handler(async (): Promise<CrawlerHealthReport> => {
+/** Direct server-side implementation for HTTP route handlers.
+ * Calling the createServerFn RPC wrapper from an HTTP GET route failed on
+ * Lovable with "Server function info not found for <hash>" and HTTP 500.
+ * Keep the RPC wrapper separately for React/TanStack internal callers.
+ */
+export async function computeCrawlerHealthStatus(): Promise<CrawlerHealthReport> {
     const checks: CrawlerHealthReport["checks"] = [];
 
     // (a) ads.txt from the static asset bucket.
@@ -200,4 +204,7 @@ export const getCrawlerHealthStatus = createServerFn({ method: "GET" })
       ok: checks.every((c) => c.ok),
       checks,
     };
-  });
+}
+
+export const getCrawlerHealthStatus = createServerFn({ method: "GET" })
+  .handler(computeCrawlerHealthStatus);
