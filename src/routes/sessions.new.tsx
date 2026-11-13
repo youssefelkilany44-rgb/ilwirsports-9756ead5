@@ -68,6 +68,7 @@ import { useGeoStore } from "@/lib/geo";
 import { useRegionContext } from "@/lib/region-context";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
+import { verifyReusableSplitHalvesQr } from "@/lib/sessions/split-halves-qr";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
@@ -94,7 +95,16 @@ import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSea
 import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { capacityForLineup } from "@/lib/lineup/capacity";
 import { useI18n } from "@/lib/i18n";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
+import {
+  SPLIT_HALVES_RELEASE_ENABLED,
+  type SplitHalvesConfig,
+  splitHalvesPriceForChoice,
+  splitHalvesHasMixedPaymentClasses,
+  splitHalvesPriceSummary,
+} from "@/lib/sessions/split-halves";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => requireAuthClient(),
@@ -173,6 +183,9 @@ const DEFAULT_FORM = {
   capacity: 12,
   fee_mode: "free" as "free" | "split" | "fixed",
   fee_cents: 0,
+  // New-session-only opt-in. Deliberately absent from server create payload
+  // until atomic package joins, price/receipt matching and MCP are released.
+  split_halves: null as SplitHalvesConfig | null,
   currency: "MYR" as (typeof CURRENCIES)[number],
   visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
@@ -194,6 +207,14 @@ const DEFAULT_FORM = {
   host_team_index: 0,
   host_slot_key: null as string | null,
 };
+
+/** Fee on legacy sessions is unchanged. New mode uses the host's full-game tier. */
+function wizardFeeCents(form: any, capacity: number): number {
+  if (SPLIT_HALVES_RELEASE_ENABLED && form.split_halves) {
+    return splitHalvesPriceForChoice(form.split_halves, form.split_halves.halves_count);
+  }
+  return perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, capacity || 1);
+}
 
 function canonicalizeLineupCapacity<T extends Record<string, any>>(form: T): T {
   const lineup = form.lineup ?? DEFAULT_TEAMS_LINEUP;
@@ -246,6 +267,7 @@ function NewSessionPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const { t } = useI18n();
+  const splitHalvesHostingAllowed = useFeatureFlag("split_halves_hosting")?.enabled === true;
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{
@@ -526,7 +548,8 @@ function NewSessionPage() {
       return !!form.title && !!form.sport_id && form.lat != null && form.lng != null &&
         isValidSessionWindow(form.start_at, form.end_at, Date.now());
     // 1 Format: capacity valid, play format (if required), min games valid
-    if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid() &&
+      !(SPLIT_HALVES_RELEASE_ENABLED && form.split_halves && splitHalvesHasMixedPaymentClasses(form.split_halves));
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
     // 3 Community & Access: fee and QR are one setting. Everything else on
@@ -534,7 +557,7 @@ function NewSessionPage() {
     // shows them nothing to pay to.
     if (s === 3)
       return checkSessionPayment({
-        fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(current.capacity) || 1),
+        fee_cents: wizardFeeCents(form, Number(current.capacity) || 1),
         payment_qr_url: form.payment_qr_url,
       }).ok;
     return true;
@@ -578,9 +601,19 @@ function NewSessionPage() {
       return toast.error("This lineup exceeds the 200-player limit. Reduce the bench size first.");
     }
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
+      splitHalvesHasMixedPaymentClasses(createForm.split_halves)) {
+      return toast.error("Choose all paid or all free Split-Halves packages before publishing.");
+    }
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && !createForm.lineup?.enabled) {
+      return toast.error("Split-Halves mode requires an enabled team lineup.");
+    }
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && createForm.recurrence_rule) {
+      return toast.error("Recurring Split-Halves sessions are not available until the series booking rules are verified.");
+    }
     const payCheck = checkSessionPayment({
-      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(createForm.capacity) || 1),
+      fee_cents: wizardFeeCents(form, Number(createForm.capacity) || 1),
       payment_qr_url: form.payment_qr_url,
     });
     if (!payCheck.ok) return toast.error(payCheck.reason!);
@@ -622,7 +655,7 @@ function NewSessionPage() {
       capacity: Number(createForm.capacity) || 10,
       // "Split equally" means the host typed the WHOLE bill; the column is
       // per person ("Join cost: MYR 12.00 per person"), so divide here.
-      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(createForm.capacity) || 1),
+      fee_cents: wizardFeeCents(form, Number(createForm.capacity) || 1),
       currency: form.currency,
       visibility: form.visibility,
       access: form.access,
@@ -683,6 +716,7 @@ function NewSessionPage() {
           lng: form.lng,
           capacity: optimisticRow.capacity,
           fee_cents: optimisticRow.fee_cents,
+          split_halves: SPLIT_HALVES_RELEASE_ENABLED ? (form.split_halves ?? null) : null,
           currency: form.currency,
           visibility: form.visibility,
           access: form.access,
@@ -695,8 +729,8 @@ function NewSessionPage() {
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
           sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
-          payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
-          payment_qr_verified: form.fee_mode === "free" ? false : !!form.payment_qr_verified,
+          payment_qr_url: optimisticRow.fee_cents === 0 ? null : form.payment_qr_url || null,
+          payment_qr_verified: optimisticRow.fee_cents === 0 ? false : !!form.payment_qr_verified,
         },
       });
 
@@ -1224,7 +1258,7 @@ function NewSessionPage() {
                   sportMeta={sportMeta}
                 />
               )}
-              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
+              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} splitHalvesHostingAllowed={splitHalvesHostingAllowed} />}
               {step === 2 && <SportStep form={form} update={update} />}
               {step === 3 && <CommunityStep form={form} update={update} />}
               {step === 4 && (
@@ -1586,10 +1620,12 @@ function FormatStep({
   form,
   update,
   sportMeta,
+  splitHalvesHostingAllowed = false,
 }: {
   form: any;
   update: (p: any) => void;
   sportMeta: ReturnType<typeof getSportMeta>;
+  splitHalvesHostingAllowed?: boolean;
 }) {
   const [min, max] = sportMeta?.capacityRange ?? [2, 200];
   const tooFew = sportMeta && form.capacity < min;
@@ -1687,6 +1723,26 @@ function FormatStep({
             </p>
           )}
         </Field>
+      )}
+
+      {SPLIT_HALVES_RELEASE_ENABLED && isFootballish && splitHalvesHostingAllowed && (
+        <SplitHalvesHostSetup
+          sportName={form.sport_name}
+          value={form.split_halves ?? null}
+          onChange={(config) =>
+            update(
+              config && !form.split_halves
+                ? {
+                    split_halves: config,
+                    // Existing flat-fee QR was never checked for an embedded
+                    // amount. Re-upload one static QR when opting in.
+                    payment_qr_url: null,
+                    payment_qr_verified: false,
+                  }
+                : { split_halves: config },
+            )
+          }
+        />
       )}
 
       <TeamsLineupStep
@@ -1897,7 +1953,30 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </div>
       </Field>
 
-      <Field label="Fee">
+      <Field label={SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Split-Halves package payment" : "Fee"}>
+        {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? (
+          <div className="space-y-3 rounded-xl border border-emerald-core/35 bg-emerald-core/5 p-3">
+            <p className="text-xs font-bold text-pearl">Pay as you play</p>
+            <p className="text-xs text-mist">{splitHalvesPriceSummary(form.split_halves)}</p>
+            <p className="text-[11px] leading-relaxed text-mist">
+              Upload one reusable static DuitNow QR, with no fixed amount embedded.
+              Every player sees the SAME QR, with their own selected package amount above it.
+            </p>
+            {wizardFeeCents(form, Number(form.capacity) || 1) > 0 ? (
+              <PaymentQrUploader
+                requireReusableStatic
+                value={form.payment_qr_url}
+                verified={form.payment_qr_verified}
+                onChange={(url, verified) =>
+                  update({ payment_qr_url: url, payment_qr_verified: verified })
+                }
+              />
+            ) : (
+              <p className="text-xs text-mist">All offered packages are free. No payment QR is needed.</p>
+            )}
+          </div>
+        ) : (
+          <>
         <div className="grid grid-cols-3 gap-1.5">
           {FEE_MODES.map((m) => (
             <Pill
@@ -1967,6 +2046,8 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
             )}
           </>
         )}
+          </>
+        )}
       </Field>
 
       <Field label="Visibility">
@@ -2009,7 +2090,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
           {(() => {
             const v = form.visibility;
             const a = form.access;
-            const paid = form.fee_mode !== "free";
+            const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0;
             const baseDiscover =
               v === "public"
                 ? "Anyone can discover this session."
@@ -2095,7 +2176,9 @@ function ReviewStep({
   // twelve ways — and then charged all twelve of them 120.
   const perHead = perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1);
   const feeLabel =
-    form.fee_mode === "free"
+    SPLIT_HALVES_RELEASE_ENABLED && form.split_halves
+      ? `Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}`
+      : form.fee_mode === "free"
       ? "Free"
       : `${form.currency} ${(perHead / 100).toFixed(2)} per player${
           form.fee_mode === "split"
@@ -2385,10 +2468,12 @@ function PaymentQrUploader({
   value,
   verified,
   onChange,
+  requireReusableStatic = false,
 }: {
   value: string | null;
   verified: boolean;
   onChange: (url: string | null, verified: boolean) => void;
+  requireReusableStatic?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -2418,6 +2503,14 @@ function PaymentQrUploader({
           image_source: inferImageSource({ file: f }),
         });
         return;
+      }
+      if (requireReusableStatic) {
+        const reusable = verifyReusableSplitHalvesQr(result.payload);
+        if (!reusable.ok) {
+          setScanError({ message: reusable.reason, code: "non_payment_payload" });
+          toast.error("Use a static DuitNow QR", { description: reusable.reason });
+          return;
+        }
       }
       const uid = getClientUserId() ?? "anon";
       const ext = (f.name.split(".").pop() ?? "png").toLowerCase();

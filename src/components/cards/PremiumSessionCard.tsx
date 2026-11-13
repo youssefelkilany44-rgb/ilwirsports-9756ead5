@@ -42,6 +42,7 @@ import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { formatSessionLocation } from "@/lib/venue-display";
 import { useI18n } from "@/lib/i18n";
 import { useUserId } from "@/hooks/use-user-id";
+import { useSessionSplitHalvesCardPrices } from "@/hooks/use-session-split-halves-card-prices";
 
 export type PremiumSession = {
   id: string;
@@ -277,6 +278,7 @@ function PremiumSessionCardImpl({
   // Card-level tone overrides so visually-similar pitch sports don't share a
   // palette. Futsal gets a distinct cyan card while Football keeps emerald.
   const sportName = s.sports?.name ?? "";
+  const { data: splitCardPrices } = useSessionSplitHalvesCardPrices(s.id, sportName);
   const CARD_TONE_OVERRIDES: Record<string, Tone> = {
     Futsal: "cyan",
   };
@@ -854,6 +856,21 @@ function PremiumSessionCardImpl({
             density="default"
           />
         </div>
+
+        {splitCardPrices && splitCardPrices.length > 0 && (
+          <div
+            data-split-halves-card-prices
+            aria-label="Pay as You Play packages"
+            className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[11px] text-pearl"
+          >
+            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-emerald-300">Pay as you play</span>
+            {splitCardPrices.map((tier) => (
+              <span key={tier.halves} className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-semibold tabular-nums">
+                {tier.label} RM{(tier.cents / 100).toFixed(2)}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Prayer-break banner (photo 2) */}
         {s.prayer_break && (

@@ -63,6 +63,11 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
     desc: "Bland-powered voice call to unconfirmed players near kickoff",
     Icon: PhoneCall,
   },
+  split_halves_hosting: {
+    label: "Split-Halves hosting",
+    desc: "Staff decides whether Football and Futsal hosts can offer 1H / 2H / FULL prices in Step 2. OFF hides the option for new sessions; existing players, prices and bookings are never erased.",
+    Icon: Calendar,
+  },
   clubs_may_create_leagues: {
     label: "Clubs may create leagues",
     desc: "Off: only ILWIR creates leagues. On: a club league waits in the review queue until ILWIR approves it.",

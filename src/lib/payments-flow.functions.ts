@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
+import { resolveSessionPaymentExpectedCents } from "@/lib/sessions/split-halves-payment.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -514,7 +516,7 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
 async function runAnalysis(supabase: any, paymentId: string, claim: OcrClaim) {
   const { data: pay } = await supabase
     .from("participant_payments")
-    .select("id, session_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)")
+    .select("id, session_id, user_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)")
     .eq("id", paymentId)
     .single();
   if (!pay || !pay.receipt_path) {
@@ -535,7 +537,15 @@ async function runAnalysis(supabase: any, paymentId: string, claim: OcrClaim) {
   const imageUrl = signed?.signedUrl ?? pay.receipt_url;
   if (!imageUrl) throw new Error("Receipt image unavailable");
 
-  const expectedAmount = sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
+  // A102 opt-in: compare OCR against the joined player's immutable tier fee,
+  // never against the full-match default for a 1H/2H booking.
+  const expectedFeeCents = await resolveSessionPaymentExpectedCents(supabase, {
+    sessionId: pay.session_id,
+    userId: (pay as any).user_id,
+    legacyFeeCents: sess.fee_cents ?? null,
+    splitModeEnabled: SPLIT_HALVES_RELEASE_ENABLED,
+  });
+  const expectedAmount = expectedFeeCents != null ? (expectedFeeCents / 100).toFixed(2) : "(unknown)";
   const expectedCurrency = sess.currency ?? "MYR";
 
   const tools = [
@@ -665,13 +675,13 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
   const reasons: string[] = [];
   let amount_mismatch = false;
   if (
-    sess.fee_cents != null &&
+    expectedFeeCents != null &&
     typeof parsed.amount_cents === "number" &&
-    Math.abs(parsed.amount_cents - sess.fee_cents) > 50 // >50 cents tolerance
+    Math.abs(parsed.amount_cents - expectedFeeCents) > 50 // >50 cents tolerance
   ) {
     amount_mismatch = true;
     reasons.push(
-      `Amount ${parsed.amount_cents / 100} ≠ expected ${(sess.fee_cents / 100).toFixed(2)}`,
+      `Amount ${parsed.amount_cents / 100} ≠ expected ${(expectedFeeCents! / 100).toFixed(2)}`,
     );
   }
   if (parsed.looks_ai_generated) reasons.push("Possible AI-generated image");
@@ -735,7 +745,7 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       _kind: "amount_mismatch",
       _severity: "warn",
       _message: flags.reasons.find((r: string) => r.startsWith("Amount")) ?? null,
-      _metadata: { extracted: ocr.amount_cents, expected: sess.fee_cents ?? null },
+      _metadata: { extracted: ocr.amount_cents, expected: expectedFeeCents },
     });
   }
   if (flags.looks_ai_generated) {
@@ -856,10 +866,38 @@ export const listSessionPayments = createServerFn({ method: "POST" })
       .select("user_id, moderation_status, moderation_reason, moderated_at")
       .eq("session_id", data.session_id);
     const modByUser = new Map<string, any>((parts ?? []).map((p: any) => [p.user_id, p]));
+    // New opt-in matches only: resolve each person's immutable package snapshot
+    // so the host never mistakes a 2H payment for a full-match underpayment.
+    const splitBookingsByUser = new Map<string, any>();
+    let splitHalvesCount: number | null = null;
+    if (SPLIT_HALVES_RELEASE_ENABLED) {
+      const { data: config, error: configError } = await supabase
+        .from("session_split_halves" as never)
+        .select("halves_count")
+        .eq("session_id", data.session_id)
+        .maybeSingle();
+      if (configError) throw new Error("Could not load split-halves payment configuration");
+      if (config) {
+        splitHalvesCount = Number((config as any).halves_count);
+        const { data: selected, error: selectedError } = await supabase
+          .from("session_split_halves_bookings" as never)
+          .select("user_id, halves_selected, amount_cents_snapshot")
+          .eq("session_id", data.session_id);
+        if (selectedError) throw new Error("Could not load split-halves payment selections");
+        for (const choice of (selected ?? []) as any[]) splitBookingsByUser.set(choice.user_id, choice);
+      }
+    }
     const merged = (rows ?? []).map((r: any) => {
       const m = modByUser.get(r.user_id);
+      const packageChoice = splitBookingsByUser.get(r.user_id);
+      if (splitHalvesCount !== null && !packageChoice) {
+        throw new Error("A paid player is missing their Split-Halves package. Do not approve this receipt.");
+      }
       return {
         ...r,
+        halves_selected: packageChoice?.halves_selected ?? null,
+        halves_count: splitHalvesCount,
+        expected_amount_cents: packageChoice?.amount_cents_snapshot ?? null,
         profiles: byId.get(r.user_id) ?? null,
         moderation_status: m?.moderation_status ?? "active",
         moderation_reason: m?.moderation_reason ?? null,

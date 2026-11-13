@@ -82,6 +82,8 @@ import { evaluateSessionAccess } from "@/lib/session-access";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
 import { useI18n } from "@/lib/i18n";
+import { SPLIT_HALVES_RELEASE_ENABLED, splitHalvesConfigSchema, splitHalvesTierLabel } from "@/lib/sessions/split-halves";
+import { withSplitHalvesWhatsAppDetails } from "@/lib/sessions/split-halves-whatsapp-share";
 import {
   SessionDetailRecovery,
   Row,
@@ -355,6 +357,7 @@ function SessionDetailPageInner() {
   const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
   const [pendingJoinPick, setPendingJoinPick] = useState<PickSpot | null>(null);
   const pendingProfileJoinPickRef = useRef<PickSpot | null>(null);
+  const pendingSplitHalvesChoiceRef = useRef<number | null>(null);
   const profileJoinResumeBusyRef = useRef(false);
   const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
   const lastJoinOkRef = useRef(false);
@@ -487,6 +490,50 @@ function SessionDetailPageInner() {
           : (sBase.host ?? null),
       }
     : undefined;
+  // Split-Halves is read separately so the old session-detail projection
+  // and its existing queries remain unchanged for every legacy session.
+  const { data: splitConfigRow, isPending: splitConfigLoading, isError: splitConfigError } = useQuery({
+    queryKey: ["session-split-config", sessionId],
+    enabled: SPLIT_HALVES_RELEASE_ENABLED && !!s,
+    queryFn: async () => {
+      const { data: config, error } = await (supabase as any)
+        .from("session_split_halves").select("halves_count, segment_minutes_note, tiers_cents")
+        .eq("session_id", sessionId).maybeSingle();
+      if (error) throw error;
+      return config as { halves_count: number; segment_minutes_note: number | null;
+        tiers_cents: Record<string, number> } | null;
+    },
+  });
+  const splitConfig = splitConfigRow
+    ? splitHalvesConfigSchema.parse({
+        enabled: true, halves_count: splitConfigRow.halves_count,
+        segment_minutes_note: splitConfigRow.segment_minutes_note,
+        currency: "MYR",
+        tiers: Object.entries(splitConfigRow.tiers_cents).map(([n, price_cents]) =>
+          ({ halves: Number(n), price_cents })),
+      })
+    : null;
+  const { data: mySplitBooking } = useQuery({
+    queryKey: ["session-split-booking", sessionId, authUser?.id ?? null],
+    enabled: SPLIT_HALVES_RELEASE_ENABLED && !!authUser?.id && !!splitConfig,
+    queryFn: async () => {
+      const { data: booking, error } = await (supabase as any)
+        .from("session_split_halves_bookings")
+        .select("halves_selected, amount_cents_snapshot")
+        .eq("session_id", sessionId).eq("user_id", authUser!.id).maybeSingle();
+      if (error) throw error;
+      return booking as { halves_selected: number; amount_cents_snapshot: number } | null;
+    },
+  });
+  const splitPayFeeLabel = splitConfig && mySplitBooking
+    ? `MYR ${(mySplitBooking.amount_cents_snapshot / 100).toFixed(2)}`
+    : null;
+  const splitPackageLabel = splitConfig && mySplitBooking
+    ? splitHalvesTierLabel(mySplitBooking.halves_selected, splitConfig.halves_count)
+    : null;
+  const splitPaymentReady = !SPLIT_HALVES_RELEASE_ENABLED ||
+    (!splitConfigLoading && !splitConfigError && (!splitConfig || !!mySplitBooking));
+
   // Prayer and mosque context belongs to this viewer and these session inputs.
   // Remount the existing consumers when a host edits the venue or timing.
   const prayerContextKey = [
@@ -1012,7 +1059,7 @@ function SessionDetailPageInner() {
     }
   }
 
-  async function doJoin(options: { suppressUnknownToast?: boolean; deferProfileSheet?: boolean; deferPaymentChoice?: boolean } = {}) {
+  async function doJoin(options: { suppressUnknownToast?: boolean; deferProfileSheet?: boolean; deferPaymentChoice?: boolean; halves_selected?: number } = {}) {
     // Reentrance guard: prevents double-fire of join_attempt/join_success when
     // realtime invalidations or rapid taps re-enter doJoin before the first
     // call resolves.
@@ -1036,7 +1083,8 @@ function SessionDetailPageInner() {
       __dedupe_ms: 3000,
     });
     try {
-      const r: any = await join({ data: { id: sessionId } });
+      const chosenHalves = options.halves_selected ?? pendingSplitHalvesChoiceRef.current;
+      const r: any = await join({ data: chosenHalves == null ? { id: sessionId } : { id: sessionId, halves_selected: chosenHalves } });
       if (r?.error) {
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
@@ -1094,6 +1142,7 @@ function SessionDetailPageInner() {
         return;
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-split-booking", sessionId] });
       lastJoinOkRef.current = true;
       const confirmedStatus = status as "joined" | "attended" | "waitlist";
       const outcome = confirmedStatus === "waitlist" ? "waitlist" : flow;
@@ -1169,8 +1218,9 @@ function SessionDetailPageInner() {
   }
 
   // Paid join from the sheet runs the existing doJoin unchanged. The payment stage opens on this page.
-  async function joinPaidFromPicker(): Promise<boolean | "waitlist" | "phone_required" | "category_required"> {
-    await doJoin({ deferProfileSheet: true, deferPaymentChoice: true });
+  async function joinPaidFromPicker(halvesSelected?: number): Promise<boolean | "waitlist" | "phone_required" | "category_required"> {
+    pendingSplitHalvesChoiceRef.current = halvesSelected ?? null;
+    await doJoin({ deferProfileSheet: true, deferPaymentChoice: true, halves_selected: halvesSelected });
     if (lastJoinOutcomeRef.current === "phone_required" || lastJoinOutcomeRef.current === "category_required") return lastJoinOutcomeRef.current;
     if (lastJoinOkRef.current && lastJoinStatusRef.current === "waitlist") return "waitlist";
     return lastJoinOkRef.current;
@@ -1288,8 +1338,9 @@ function SessionDetailPageInner() {
     }
   }
 
-  async function joinWaitlistFromPicker(): Promise<void> {
-    await doJoin({ suppressUnknownToast: true });
+  async function joinWaitlistFromPicker(halvesSelected?: number): Promise<void> {
+    pendingSplitHalvesChoiceRef.current = halvesSelected ?? null;
+    await doJoin({ suppressUnknownToast: true, halves_selected: halvesSelected });
     if (lastJoinOutcomeRef.current === "unknown" || lastJoinOutcomeRef.current === null) {
       throw new Error("WAITLIST_OUTCOME_UNCONFIRMED");
     }
@@ -1307,7 +1358,7 @@ function SessionDetailPageInner() {
   }
 
   // Plain text for the lineup list (host share and "You're in"). Null when the lineup is off.
-  const lineupText =
+  const standardLineupText =
     lineupEnabled && memberLineup && s
       ? buildLineupShareText({
           view: memberLineup,
@@ -1320,6 +1371,9 @@ function SessionDetailPageInner() {
           subLabel: t("sessions.lineup.sub"),
         })
       : null;
+  const lineupText = standardLineupText === null
+    ? null
+    : withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig);
   const youreInTick =
     youreIn === null
       ? null
@@ -1525,7 +1579,8 @@ function SessionDetailPageInner() {
     !joinLock.isBlocked &&
     (s as any).access !== "private" &&
     !(s as any).joins_locked &&
-    (capacity === null || joinedCount === null || joinedCount < capacity);
+    (capacity === null || joinedCount === null || joinedCount < capacity) &&
+    (!SPLIT_HALVES_RELEASE_ENABLED || (!splitConfigLoading && !splitConfigError));
 
   function handleLineupPick(teamIndex: number, slot: string) {
     const selected = { teamIndex, slot };
@@ -1623,11 +1678,15 @@ function SessionDetailPageInner() {
               Pay now with the host's QR and a receipt, or choose Pay at Venue.
             </DialogDescription>
           </DialogHeader>
-          {s.fee_cents > 0 && (
+          {s.fee_cents > 0 && !splitPaymentReady && (
+            <p role="alert" className="rounded-xl border border-gold/40 p-3 text-xs text-gold">Checking your selected package amount. Do not pay until it is verified.</p>
+          )}
+          {s.fee_cents > 0 && splitPaymentReady && (
             <CinematicPaymentStage
               sessionId={sessionId}
-              feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
-              paymentQrUrl={(s as any).payment_qr_url ?? null}
+              feeLabel={splitConfig ? (splitPayFeeLabel ?? "Amount verifying") : `${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
+              splitHalvesPackageLabel={splitPackageLabel}
+              paymentQrUrl={splitConfig && !mySplitBooking ? null : (s as any).payment_qr_url ?? null}
               onDone={() => setPaymentChoiceOpen(false)}
             />
           )}
@@ -2032,11 +2091,15 @@ function SessionDetailPageInner() {
               : ""
           }`}
         >
-          {s.fee_cents > 0 && !paymentChoiceOpen && (
+          {s.fee_cents > 0 && !splitPaymentReady && !paymentChoiceOpen && (
+            <p role="alert" className="rounded-xl border border-gold/40 p-3 text-xs text-gold">Cannot verify your selected payable amount. Do not pay until the package is confirmed.</p>
+          )}
+          {s.fee_cents > 0 && splitPaymentReady && !paymentChoiceOpen && (
             <CinematicPaymentStage
               sessionId={sessionId}
-              feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
-              paymentQrUrl={(s as any).payment_qr_url ?? null}
+              feeLabel={splitConfig ? (splitPayFeeLabel ?? "Amount verifying") : `${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
+              splitHalvesPackageLabel={splitPackageLabel}
+              paymentQrUrl={splitConfig && !mySplitBooking ? null : (s as any).payment_qr_url ?? null}
             />
           )}
           {s.fee_cents > 0 &&
@@ -2073,6 +2136,7 @@ function SessionDetailPageInner() {
         <div className="mt-4" />
         {showLineupBlock ? (
           <SessionLineupBlock
+            splitHalvesCount={splitConfig?.halves_count ?? null}
             sessionId={sessionId}
             viewerId={authUser?.id ?? null}
             // While the picker is open its own pitch owns the spot controls; leaving
@@ -2092,8 +2156,14 @@ function SessionDetailPageInner() {
         )}
         {authUser?.id && lineupText !== null && (
           <div data-testid="lineup-share-cta" className="mt-4 space-y-2 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-4">
-            <p className="text-sm font-semibold text-pearl">Let your WhatsApp group see who joined</p>
-            <p className="text-xs text-mist">Share the current lineup and invite your teammates to fill open spots.</p>
+            <p className="text-sm font-semibold text-pearl">
+              {splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"}
+            </p>
+            <p className="text-xs text-mist">
+              {splitConfig
+                ? "Share the available 1H / 2H / FULL prices and the current team. The host confirms exact H1/H2/H3 positions and rotation."
+                : "Share the current lineup and invite your teammates to fill open spots."}
+            </p>
             <ShareLineupButton shareText={lineupText} />
           </div>
         )}
@@ -2486,6 +2556,7 @@ function SessionDetailPageInner() {
           mode={pickMode}
           isFree={(s?.fee_cents ?? 0) <= 0}
           isSessionFull={sessionIsFull}
+          splitHalvesConfig={splitConfig}
           initial={pickInitial}
           onJoinPaid={joinPaidFromPicker}
           onProfileRequired={requestProfileForSpot}

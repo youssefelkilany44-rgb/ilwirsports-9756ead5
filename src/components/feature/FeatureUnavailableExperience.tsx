@@ -99,6 +99,14 @@ const CONFIG: Record<FeatureKey, FeatureUnavailableConfig> = {
     fallbackLabel: "Open chats",
     fallbackTo: "/chats",
   },
+  // Policy switch for host creation, not a dedicated member page.
+  split_halves_hosting: {
+    Icon: CalendarDays,
+    eyebrow: "Pay as You Play",
+    capabilities: ["Choose playing halves", "See the exact package price", "Keep existing match bookings"],
+    fallbackLabel: "Browse sessions",
+    fallbackTo: "/sessions",
+  },
   // Policy switch, not a page: the create page renders its own "Leagues are created by ILWIR" state.
   // The entry exists so every FeatureKey has copy and the Record stays exhaustive.
   clubs_may_create_leagues: {

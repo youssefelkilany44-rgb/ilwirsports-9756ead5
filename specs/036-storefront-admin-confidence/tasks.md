@@ -834,6 +834,91 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C RELEASE] TypeScript + protected GitHub main push, Lovable exact import/deploy and verified production cron response with `bellsRestored` and `reconciliationFailed` metrics.
 - [ ] [D ACTUAL] A genuine MVP winner's award, bell, opt-in push/email, celebration and leaderboard counter readback; test missing bell recovery in isolated QA fixture without fabricating production awards.
 
+## A102 — Split-Halves / Pay-as-you-play (new Football/Futsal sessions only; release blocked, 13 Nov 2026)
+- [x] A102-A/B1 Source-only split model and gated host creation controls: 2/3/4 segments, count +/- stepper, per-tier MYR cents, optional minutes note, Football/Futsal sport-only; legacy OFF unchanged. Verified 10/10 focused tests and 0 TypeScript errors.
+- [x] A102-B2 Server fail-closed refusal before database mutations for any premature split create intent; old session and join RPCs remain unchanged.
+- [ ] A102-B3/B4 Additive secure DB persistence, atomic per-player package selection inside Pick Your Spot after Dua, exact receipt/OCR/host payment amount, lineup badge/bench and card tier prices, future-series handling and MCP parity. Do not turn on feature or migrate existing sessions until acceptance.
+- [ ] A102-C/D Signed-in QA (new vs existing; weekly; free and paid; phone and gender), PGlite 2..4 segments/receipt race, Chrome mobile, protected GitHub/Lovable deployment and post-publish release proof. Do not modify current paid or live sessions.
+- Source/spec acceptance: `a102-split-halves-spec-kit.md`. **FEATURE FLAG OFF — NOT PRODUCTION READY.**
+
+## A102 source integration checkpoint — 2026-11-13, NOT LIVE
+- [x] A102-B3-local: additive `20261113194000_spec036_split_halves_new_only.sql` drafted and executed in **disposable PGlite only**; no existing session updates/backfills; host full-match snapshot; atomic per-player selected-package join/claim; direct legacy join into opt-in mode denied; payment amount trigger uses immutable snapshot. 6/6 disposable SQL tests passed. **NOT APPLIED TO PRODUCTION**.
+- [x] A102-B4-local: existing host QR image reused; opt-in player amount banner above QR, selected-package display inside Pick Your Spot AFTER Dua, guarded session-detail amount read, host payment console package+expected-fee badge, OCR expected price from package. All behind `SPLIT_HALVES_RELEASE_ENABLED=false`; old session fee/QR paths stay unchanged. 24/24 focused A102 tests passed (local only).
+- [x] A102-C-unit: older session lifecycle hooks 17/17 and MCP host-confirm 7/7 green after preserving `supabase.rpc("join_session", ...)` literal for standard joins.
+- [ ] A102-B5: host edit/on-off of new configurations with joining/payment lock; safe recurring series inheritance; roster chip on pitch/bench, full-match preference without moving current players; session-list tier chips; guided MCP end-to-end create/edit/join. New mode MUST remain OFF until all are implemented and tested.
+- [ ] A102-C-integration: real authenticated end-to-end mobile browser, gender/phone profile resume, waitlist/paid/free QR host console, fixed-amount QR warnings, transaction races, team bench swap, 320px fit, existing session 100% parity, full release guard.
+- [ ] A102-D: apply migration after independent review, release exact SHA to GitHub/Lovable, custom-domain live proof. No production session or payment created in this checkpoint.
+
+## A102 review addendum — one QR / PayNet static-QR restriction, 13 Nov 2026
+- [x] PayNet primary specification: Static DuitNow (EMVCo initiation tag 01 = 11) with **no amount field tag 54** permits players to enter their own fee; dynamic (method 12) or fixed-amount QR cannot safely show different payable tiers. Sources: https://docs.paynet.my/docs/duitnow-qr/merchant-presented-qr/qr-data-object and https://knowledgebase.paynet.my/hc/en-us/articles/49585989620633-How-Do-I-Use-DuitNow-QR.
+- [x] Added opt-in-only host-upload validator `verifyReusableSplitHalvesQr`; requires EMVCo static QR, MY/458, no embedded amount, refuses unknown payment URLs and fixed-price dynamic QRs. Toggling ON clears an unverified preexisting flat-fee QR and requests one static QR upload. Existing standard payment upload remains unmodified.
+- [x] Restricted new joined-player badge RPC to participating users or hosts/admins; anonymous/public passers-by cannot obtain joined roster identities. Added disposable PostgreSQL regression.
+- [ ] SECURITY BLOCKER: Browser QR preflight is NOT server-side attestation. Before flipping release flag, bind verified static QR payload/hash to the uploaded object via authenticated server verification so a forged `payment_qr_verified` boolean cannot bypass the one-QR rule; check changes after host edits/recurrence. **Feature stays OFF** until end-to-end secure verification.
+
+## A102 third checkpoint — server-owned static QR attestation (NOT DEPLOYED)
+- [x] A102-C QR ownership: `ownedSplitHalvesQrPath` extracts only the same signed Supabase storage origin + current authenticated host folder + canonical `qr-*.png/jpg/webp`; rejects foreign owners, URL spoofing, path traversal, public bucket and arbitrary URLs. New 3 focused tests pass.
+- [x] A102-C QR content: for paid opt-in creates only, `assertOwnedStaticDuitNowQr` uses the existing service-side pixel QR decoder `verifyPaymentQrBytes` on the private host file and `verifyReusableSplitHalvesQr` to reject fixed-amount/dynamic and foreign QR **before any session DB write**. Standard creation is unchanged; feature remains OFF.
+- [ ] A102-C integration: actual private bucket download/service-role behavior on a QA host account and scanned real/static dynamic QR images, invalid tokens, signed URL reuse, transaction failure rollback, host payment console. Simulated test does not establish real asset eligibility.
+- [ ] A102-D is still blocked: host edit and recurrence, lineup/session list chips, MCP parity and live authenticated two-account QA. NEVER merge/deploy yet.
+
+## R64 / A102 — 7 owner screenshot annotations (13 Nov MYT, SOURCE ONLY)
+- [x] [SPEC] Seven annotated 492×814 mobile screenshots mapped to concrete picker, price, QR, payment, lineup/bench, card, admin-host-edit and MCP tasks. Crosswalk: `a102-owner-annotations-20261113.md`.
+- [x] [SOURCE] Independent admin availability policy `split_halves_hosting` is OFF by default, surfaced at /admin/features, and excluded from bulk module toggles. Server and direct-create RPC fail closed when admin row is OFF. The separate `SPLIT_HALVES_RELEASE_ENABLED=false` remains unchanged.
+- [x] [SOURCE] New host-edit control path supports OFF/ON and 2..4 tiers on unused existing Football/Futsal sessions only, with optional minutes note. SQL transaction locks repricing and disabling after participant history or payment, but allows minutes-only note. Rejects direct fee and QR editor bypasses for split mode.
+- [x] [SOURCE] Player picker moved directly below chosen position/question and above Confirm, with waitlist tier choice preserved. Opt-in session cards show clean 1H/2H/FULL MYR tier row; lineup portraits and bench get compact badges for authorized participants/host, protecting guest identities.
+- [x] [SQL] PGlite executed source migration (not production). Admin OFF denial, unused existing-session edits, immutable price after join/payment, generic fee/QR edit bypass all tested. Earlier amount/OCR/QR verification preserved.
+- [ ] [QA] Re-run focused and full TS on the final post-movement revision, diff review, commit and GitHub draft PR update.
+- [ ] [PRODUCT] Exact H1/H2/H3 selection rather than just count, roster fairness/rotation when slots are full, batch card performance, precise "which half" copy.
+- [ ] [MCP] Real host create/edit/join selector and administrative Staff Lens switch parity; current MCP opt-in create remains deliberately refused to avoid accidental flat-fee sessions.
+- [ ] [INTEGRATION] Future recurring/reuse handling, genuine authenticated two-account browser + 320px mobile, payment receipts, QR at venue, host moderation, private/guest, no duplicate charge, gender/phone onboarding, finished sessions.
+- [ ] [RELEASE] No production migration, Lovable publish, PR merge or live session mutations until all A102 gates have passed independently.
+
+- [x] [SECURITY HOLD] Discovered that raw authenticated create/edit RPC grants would bypass server static-QR image attestation. Migration now revokes CREATE, EDIT, JOIN RPC execution from direct authenticated clients; only private badge read remains granted. This intentionally keeps A102 unusable even if an admin toggles availability ON prematurely; compile RELEASE flag also stays OFF. Add audited server-only attestation-bound RPC authority before enabling.
+- [ ] [RELEASE BLOCKER] Both signed payment QR attestation and atomic join/lineup require secure server credentials or DB-verifiable signed claims that cannot be forged by authenticated clients. Simulated local success does NOT imply production bookability.
+
+## R65 / A102 — Phase A→B security and MCP convergence (13 Nov MYT; DRAFT / NOT LIVE)
+- [x] [A SPEC-KIT] Reviewed complete 7-owner-screenshot crosswalk and Spec 036 ledger with installed spec-kit, no-AI-slop, security-review, database-migrations, and MCP skills. Kept `.specify/feature.json` pointing at its unrelated existing Spec033 feature (do not silently overwrite).
+- [x] [A RESEARCH] PayNet static merchant-presented QR: same QR may be reused only if amount is entered separately; a QR with fixed amount cannot silently represent several tier prices. Reference PayNet merchant-presented QR spec: point-of-initiation tag 01=11, amount tag 54 omitted for customer-entered amount.
+- [x] [B DB] Proposed second additive migration `20261113230000_spec036_split_halves_trusted_qr_attestation.sql`: server-only private attestation records, 2-minute expiry, single-use, actor/action/session/private QR URL/full fee AND **complete JSONB request** identity. Raw unaudited create/edit functions remain revoked; attested wrappers consume certificate atomically. No production migration.
+- [x] [B SERVER] Service-only issuer downloads host-owned QR bytes, checks static DuitNow via PayNet parser, hashes image SHA-256, and records exact create/edit arguments. Valid JSONB arguments are checked inside SQL; unrelated field or package price tampering cannot redeem the certificate. Current release remains `false`.
+- [x] [B MCP] Guided host-create source now supports explicit tier MYR prices/count/minutes after release; no default silent fee. New `host_set_split_halves` MCP preview→confirm controls existing sessions via one guarded host edit core, already registered. Player MCP preview can list tier prices and requires explicit halves_selected for atomic join. Existing standard join source remains unchanged.
+- [x] [B UI] Picker copy no longer promises priority or a specific H1/H2/H3 schedule; badges show total halves, and host manages actual rotation. Existing selected position and confirmation placement retained.
+- [x] [C DISPOSABLE DB] Postgres PGlite tests cover wrong actor, URL, amount, exact create payload, expiration, replay, failed canonical transaction rollback, direct-grant denial, host edit guard, snapshot amount. Data is synthetic and no real member/payment altered.
+- [ ] [C COMPLETE] Final TypeScript/build, full legacy regression, lint/diff review, real private QR object test, two-account authenticated 320/375/1280 px browser joining and payment moderation across paid/free/bench/waitlist/gender/phone. Source-level checks cannot substitute live QA.
+- [ ] [B/D SECURITY BLOCKER] Private QR upload object may be overwritten after verification; server must pin immutable content/version or otherwise guarantee pixel bytes cannot change before clients scan. Do not release a mutable host QR based only on its signed URL/hash certificate.
+- [ ] [B/D FEATURE BLOCKER] The new SQL join and join-and-claim RPCs remain revoked from direct authenticated clients by design until genuine joined-player and secure rollout acceptance. Current runtime compile flag and admin availability flag remain OFF. UI/MCP flows must not be enabled prematurely.
+- [ ] [C/D PRODUCT] A package records *quantity* of halves only; host manually handles exact H1/H2/H3 scheduling and shared-position capacity. If explicit half assignment is added, design race-safe per-segment occupancy, bench and substitutions before promising automatic rotation.
+- [ ] [D RELEASE] Independent security/SQL review, controlled migration, protected PR merge, Lovable import/deploy SHA, real mobile/desktop smoke and payment read-back. No Laravel artifact exists in this TanStack/Supabase repository.
+
+## R66 / A102 — immutable host QR protection and final source regression (13 Nov MYT; NOT DEPLOYED)
+- [x] [SQL STORAGE SOURCE] Confirmed existing manual-payments Supabase storage RLS explicitly allows authenticated owner UPDATE/DELETE of host QR paths. Added narrow RESTRICTIVE UPDATE/DELETE policies in second proposed migration to prevent overwriting/deleting an image during active server QR attestation (2min) or while referenced by a live session_split_halves row. Existing standard session receipt and QR paths retain current access. SECURITY DEFINER helper checks exact canonical private file path; restricted policies and helper tested against disposable PGlite.
+- [x] [QA SOURCE] 16/16 disposable SQL tests after adding storage protection. Previously 93/93 targeted A102/legacy regression cases passed with one existing TODO; full TypeScript typecheck on same TS sources passed with zero errors.
+- [ ] [DB PRODUCTION QA] Independent reviewer must validate actual Supabase Storage RLS execution for authenticated host UPDATE/DELETE against real private QR while pending/live, and normal receipt upload, read, and update when no package mode. PGlite cannot simulate Supabase Storage service end-to-end, so this remains a release blocker.
+- [ ] [QA AUTH] Real two-account host/player preview, paid/free package/bench/join/waitlist/receipt and 320px/375px premium UI verification. Keep release OFF, no production migrations.
+
+## R71 / A102 new WhatsApp lineup owner annotation (14 Nov 2026 MYT, DRAFT ONLY)
+- [x] [A] Captured owner screenshot: with 1H/2H/FULL split mode ON, WhatsApp share and teams should indicate purchased half count, exact selected H1/H2/H3 when supported, player position/bench and names subject to roster privacy; mode OFF keeps existing share wording.
+- [x] [C FOCUSED] 26/26 PGlite/attestation/MCP/card tests PASS across 3 test files; static diff review 0 blocking/non-blocking, diff whitespace clean. No production database, QA payment, or session mutations.
+- [ ] [B PRODUCT] Exact segment occupancy/assignment, player substitutions and position per half remain unimplemented; never label a player H1/H2/H3 based on count alone or expose guest roster private names.
+- [ ] [C FINAL] Full 8GB TypeScript, authenticated host/player browser QA with real QR byte access and Supabase Storage policy; full protected main guard after rebasing on latest main.
+- [ ] [D RELEASE] Draft PR #43 update only; all release/availability flags remain OFF and SQL migration is NOT for production deployment. Do not merge until joined-player grants and full payment QA pass.
+
+## R73 / A102 owner WhatsApp share screenshot #2 (14 Nov 2026 MYT, DRAFT ONLY)
+- [x] [B COPY] For an opt-in split session, outgoing WhatsApp lineup appends factual count/pricing from the saved tiers (1H/2H/FULL). Explicitly says exact H1/H2/H3 assignment/position must be confirmed by host. Shares no new identities; calls existing viewer-scoped lineup builder.
+- [x] [B LEGACY] Split mode OFF/null preserves exactly the original WhatsApp payload, CTA heading and subtitle. No release flag change.
+- [x] [C focused] 10/10 focused WhatsApp/card tests passed in 2 suites (4 new WhatsApp assertions), diff review zero findings and whitespace clean.
+- [ ] [C full] Post-share-change 8 GB TypeScript compile and push new draft-only PR43 branch checkpoint.
+- [ ] [D BLOCKED] Exact segment allocations/position bench privacy joins/QR paid-flow QA remain unimplemented. No production release or migration.
+
+## R75 / A102 14 Nov owner paid mode security-convergence checkpoint (source-only)
+- [x] [A] Reconciled original seven A102 screenshots with new five owner screenshots: #1/#2 club addressed by R74, #3 picker, #4 QR price, #5 host payment console are existing A102 scope, no fake new count. See r75-a102-authorized-player-join-20261114.md.
+- [x] [A] Verified source host console already reads `halves_selected` and `amount_cents_snapshot`, renders 1H/2H/FULL chip and checks OCR expected amount; single static host QR; no new real session mutation.
+- [x] [B] SQL after QR-attested CREATE/EDIT now GRANTs authenticated player JOIN and JOIN+claim (uses own JWT, canonical join, price lock); keeps unauthenticated/anon and all raw unverified CREATE/EDIT restricted. Does not enable global compile flag.
+- [x] [C focused] Disposable PGlite actual authenticated ROLE join+1H price snapshot and rejected anon privilege; existing wrong-actor/replay/payment/roster tests included. 31/31 pass across four suites.
+- [ ] [C final] Full protected 8GB TypeScript and branch code review, push draft PR #43, rebase on latest main only after verifying no conflicts; no silent local build.
+- [ ] [D auth/payment QA] Real Supabase Storage RLS/token/QR handling, two-account join/position/payment/host console/receipt/venue testing at 320/375/491; app legacy OFF and staff ON/OFF across new and edited sessions.
+- [ ] [D release] PR #43 merge/main deployment only once all financial and source security acceptance passes. Exact H1/H2/H3 per-segment assignments and count/rotation still require explicit UX/data decisions before automatic labeling.
+
 ## R67 / existing R36-A101 — Finalized Google Search Console snapshots (13 Nov 2026)
 - [x] [PHASE A] Reconciled genuine connected GSC performance with misleading internal zero snapshot; date lag documented. Derived defect, not a new owner annotation.
 - [x] [PHASE B] Finalized date discovery (10 Pacific days), genuine property totals, no synthetic zero, cron auth unchanged; isolated from A102.
@@ -892,3 +977,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [D CLUB] Lovable matching SHA, public HTTP and authenticated 491/375px true mobile club header/keyboard/touch acceptance.
 - [ ] [A102] Reconcile new owner screenshots with A102 7 original; host staff ON/OFF, existing empty-session edit, 1H/2H/FULL selection, proper per-player QR price and host payment console, QR provenance, segment identity/rotation, real two-account paid/free auth QA. Preserve legacy OFF mode. PR43 remains separate.
 - [ ] [ADSENSE] Connected readiness heuristic does not confirm Google approval; review specific AdSense Sites status/payment steps; no ads turned on.
+
+## R76 / existing A102 — staff-controlled Step 2 and source-to-live schema parity, 14 Nov MYT
+- [x] [B UX] Step 2 Format staff policy visibility only; OFF by default per session; ON explains tiers, player-selected price, static QR, host moderation and manual rotation. Keep free/legacy unchanged.
+- [x] [B pricing review] Fixed Free label on Review/Access when opt-in price selected; added reusable mixed free/paid detection and accessible inline alert; prevent mismatched create/edit before database write.
+- [x] [DB] Applied 20261113194000 + 20261113230000 forward-only in single lock-timed transaction after 0-waiting-lock rollback dryrun; 3 schema tables and scoped RPC privileges independently verified, 0 split sessions/payments, staff hosting default OFF. Registered both Supabase migration versions.
+- [x] [C focused] After latest main merge: 39 canonical contract assertions PASS + 51 focused/legacy cases across 7 suites PASS; targeted review-diff 0 findings (prior to final changes). Code review used installed Kim/Spec Kit checklists; independent PC Codex network unavailable, not claimed.
+- [ ] [C release] Final diff review, 8GB TypeScript/pre-push guard on committed source, GitHub PR #43 review/merge and Lovable exact-source deployment.
+- [ ] [D read-only] Production QA staff OFF hides Step2 toggle for nonstaff and shows normal old session payment, no console errors, mobile 320/375/491; app contains released code on actual deployment ID.
+- [ ] [D end-to-end] Real authorized host/player paid and free split joins, QR static receiver/amount, receipt/pay-at-venue host approval, phone+gender gate, waitlist, session edit/disable after participation, roster badges/WhatsApp, replay/refund and private guest denial; no synthetic payments.
+- [ ] [H1 identity] Actual H1/H2/H3 segment scheduling is separate from count (1H/2H/FULL). Do not silently imply automatic half assignment or enable recurring inheritance.

@@ -18,6 +18,7 @@ import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
+import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesHasMixedPaymentClasses, splitHalvesPriceForChoice } from "@/lib/sessions/split-halves";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -84,6 +85,9 @@ const SessionInput = z.object({
   lng: z.number().min(-180).max(180).optional().nullable(),
   capacity: z.number().int().min(2).max(200),
   fee_cents: z.number().int().min(0).max(100000).default(0),
+  // Reserved optional field. A102 is fail-closed until atomic join and
+  // receipt authority are deployed; never silently discard a paid tier intent.
+  split_halves: z.unknown().optional(),
   currency: z.string().default("MYR"),
   visibility: z.enum(["public", "private", "club", "unlisted"]).default("public"),
   access: z.enum(["open", "private"]).default("open"),
@@ -136,6 +140,11 @@ export type SessionCreateData = z.infer<typeof SessionInput>;
  * posting rights, sport settings, hooks — runs identically for both.
  */
 export async function createSessionCore(supabase: any, userId: string, data: SessionCreateData) {
+  // The opt-in create mode must not produce a legacy flat-fee session by
+  // silently dropping tiers. Reject before ANY mutation while release is OFF.
+  if (!SPLIT_HALVES_RELEASE_ENABLED && data.split_halves != null && data.split_halves !== false) {
+    throw new Error("SPLIT_HALVES_NOT_RELEASED: package joining and payment validation are not available yet.");
+  }
   {
     // Sanitize play_format against the sport so callers can't sneak in
     // a "11v11" futsal or arbitrary string. Invalid values fall back to null.
@@ -147,6 +156,38 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
         .eq("id", data.sport_id)
         .maybeSingle();
       sportName = sportRow?.name ?? null;
+    }
+    const splitConfig = parseSplitHalvesForSport(sportName, data.split_halves);
+    if (splitConfig) {
+      if (splitHalvesHasMixedPaymentClasses(splitConfig)) {
+        throw new Error("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED: each package must be paid, or all must be free.");
+      }
+      // The admin visibility switch is not the release flag. Both must allow
+      // new Split-Halves sessions. A missing row or unreadable flag fails closed.
+      const { supabaseAdmin: flagsClient } = await import("@/integrations/supabase/client.server");
+      const { data: hostingFlag, error: hostingError } = await flagsClient
+        .from("feature_flags").select("enabled")
+        .eq("key", "split_halves_hosting").maybeSingle();
+      if (hostingError || hostingFlag?.enabled !== true) {
+        throw new Error("SPLIT_HALVES_HOSTING_DISABLED: ILWIR has temporarily hidden the mode.");
+      }
+      // The existing payment lifecycle distinguishes paid/free by session fee.
+      // Until mixed packages are supported, SQL requires each offered tier to
+      // belong to the same paid/free class. Both layers require the full fee.
+      const fullCents = splitHalvesPriceForChoice(splitConfig, splitConfig.halves_count);
+      if (data.fee_cents !== fullCents || data.currency !== "MYR") {
+        throw new Error("SPLIT_HALVES_PRICE_MISMATCH: full-match price must match the stored session fee in MYR.");
+      }
+      if (data.recurrence_rule) {
+        throw new Error("SPLIT_HALVES_SERIES_PENDING: weekly/recurring packages require verified series inheritance.");
+      }
+      if (fullCents > 0) {
+        // The browser's verified flag is never authoritative. Download only
+        // the host's own private QR object and decode it on the server to
+        // reject fixed-price dynamic QR before creating any paid booking.
+        const { assertOwnedStaticDuitNowQr } = await import("@/lib/sessions/split-halves-qr.server");
+        await assertOwnedStaticDuitNowQr(data.payment_qr_url, userId);
+      }
     }
     // Server-side validation: reject invalid cross-field combinations so we
     // never persist a known-bad state (e.g. Cricket T10 + leather ball).
@@ -278,9 +319,7 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
       if (!hook.ok) throw new Error(`${hook.code}: ${hook.message}`);
     }
 
-    const { data: row, error } = (await supabase.rpc(
-      "create_session_with_host_participant" as never,
-      {
+    const createArgs = {
         _title: cleaned.title,
         _description: cleaned.description ?? null,
         _sport_id: cleaned.sport_id ?? null,
@@ -308,7 +347,45 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
         _payment_qr_url: cleaned.payment_qr_url ?? null,
         _payment_qr_verified: cleaned.payment_qr_verified,
         _sport_settings: cleaned.sport_settings,
-      } as never,
+      };
+    // Split-only creates wrap the EXISTING secure create RPC inside the same
+    // PostgreSQL transaction. No extra QR: every tier reuses payment_qr_url.
+    // Legacy creates retain the original RPC and arguments unchanged.
+    // Server issues this short-lived certificate only after QR byte checks.
+    // The DB consumes it atomically with creation; direct unguarded RPCs
+    // remain revoked from authenticated clients.
+    const splitData = splitConfig
+      ? Object.fromEntries(Object.entries(createArgs).map(([key, value]) => [key.slice(1), value]))
+      : null;
+    const splitTiersCents = splitConfig
+      ? Object.fromEntries(splitConfig.tiers.map((tier) => [String(tier.halves), tier.price_cents]))
+      : null;
+    const splitAttestationId = splitConfig
+      ? await (await import("@/lib/sessions/split-halves-attestation.server"))
+          .issueSplitHalvesAttestation({
+            actorUserId: userId,
+            action: "create",
+            sessionId: null,
+            paymentQrUrl: cleaned.payment_qr_url ?? null,
+            fullAmountCents: splitHalvesPriceForChoice(splitConfig, splitConfig.halves_count),
+            requestArgs: {
+              p_data: splitData,
+              p_halves_count: splitConfig.halves_count,
+              p_segment_minutes_note: splitConfig.segment_minutes_note,
+              p_tiers_cents: splitTiersCents,
+            },
+          })
+      : null;
+    const splitArgs = splitConfig ? {
+      p_data: splitData,
+      p_attestation_id: splitAttestationId,
+      p_halves_count: splitConfig.halves_count,
+      p_segment_minutes_note: splitConfig.segment_minutes_note,
+      p_tiers_cents: splitTiersCents,
+    } : null;
+    const { data: row, error } = (await supabase.rpc(
+      (splitArgs ? "create_session_with_split_halves_attested" : "create_session_with_host_participant") as never,
+      (splitArgs ?? createArgs) as never,
     )) as { data: any; error: any };
     if (error) throw new Error(error.message);
     if (!row?.id) throw new Error("Session creation failed before host seating completed");
@@ -720,9 +797,31 @@ export const cancelParticipation = createServerFn({ method: "POST" })
 
 export const joinSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: { id: string; halves_selected?: number }) =>
+    z.object({ id: z.string().uuid(), halves_selected: z.number().int().min(1).max(4).optional() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+
+    // Legacy joins run the exact same RPC. Split-mode joins must carry a
+    // package chosen AFTER the Dua and inside Pick Your Spot.
+    if (!SPLIT_HALVES_RELEASE_ENABLED && data.halves_selected !== undefined) {
+      return { status: null, error: "SPLIT_HALVES_NOT_RELEASED", message: "Package joining is not available yet." };
+    }
+    let splitModeForJoin = false;
+    if (SPLIT_HALVES_RELEASE_ENABLED) {
+      const { data: config, error: configError } = await supabase
+        .from("session_split_halves" as never).select("halves_count")
+        .eq("session_id", data.id).maybeSingle();
+      if (configError) return { status: null, error: "JOIN_FAILED", message: "Package options cannot be verified." };
+      splitModeForJoin = !!config;
+      if (splitModeForJoin && data.halves_selected == null) {
+        return { status: null, error: "SPLIT_HALVES_CHOICE_REQUIRED", message: "Choose your playing halves before joining." };
+      }
+      if (!splitModeForJoin && data.halves_selected != null) {
+        return { status: null, error: "SPLIT_HALVES_NOT_ENABLED", message: "This session uses standard joining." };
+      }
+    }
 
     // Kicked means kicked (Astra blocker 3): a host-moderated removal must
     // not be reversible by re-calling join_session. The DB RPC gets the same
@@ -802,9 +901,14 @@ export const joinSession = createServerFn({ method: "POST" })
       if (!hook.ok) return { status: null, error: hook.code, message: hook.message };
     }
 
-    let { data: status, error } = await supabase.rpc("join_session", {
-      _session_id: data.id,
-    });
+    // Preserve the original canonical join_session call and exact old
+    // arguments for all legacy sessions. Only explicit new-mode sessions use
+    // the separate selected-package RPC.
+    let { data: status, error } = splitModeForJoin
+      ? await supabase.rpc("join_session_split_halves", {
+          p_session_id: data.id, p_halves_selected: data.halves_selected,
+        })
+      : await supabase.rpc("join_session", { _session_id: data.id });
     const recoverableRpcFailure =
       error &&
       (["42703", "42883", "PGRST202"].includes(error.code ?? "") ||

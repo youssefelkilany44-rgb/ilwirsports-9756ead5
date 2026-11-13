@@ -13,7 +13,8 @@ export type FeatureKey =
   | "memberships"
   | "home_store_drops"
   | "ai_calls"
-  | "clubs_may_create_leagues";
+  | "clubs_may_create_leagues"
+  | "split_halves_hosting";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -26,13 +27,14 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "home_store_drops",
   "ai_calls",
   "clubs_may_create_leagues",
+  "split_halves_hosting",
 ];
 
 /**
  * Switches that set who may act (spec 024 FR-028), not whether a module is on. Bulk enable and disable never
  * touch them, so "enable all modules" can never open league creation to clubs.
  */
-export const POLICY_FEATURE_KEYS: FeatureKey[] = ["clubs_may_create_leagues"];
+export const POLICY_FEATURE_KEYS: FeatureKey[] = ["clubs_may_create_leagues", "split_halves_hosting"];
 
 /** Module switches: the keys the admin "enable all" and the live count apply to. */
 export const MODULE_FEATURE_KEYS: FeatureKey[] = FEATURE_KEYS.filter(
@@ -121,6 +123,16 @@ DEFAULTS.clubs_may_create_leagues = {
   status: "coming_soon",
   title: "Clubs may create leagues",
   message: "Leagues are created by ILWIR.",
+};
+
+// Separate admin availability switch: OFF means do not offer this mode to hosts.
+// It never cancels or reprices an already joined session. Release flag remains independent.
+DEFAULTS.split_halves_hosting = {
+  key: "split_halves_hosting",
+  enabled: false,
+  status: "coming_soon",
+  title: "Split-Halves hosting",
+  message: "Pay as You Play will be available when ILWIR enables it.",
 };
 
 const Ctx = createContext<FlagMap>(DEFAULTS);

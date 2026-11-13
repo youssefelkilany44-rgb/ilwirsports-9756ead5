@@ -25,6 +25,7 @@ import { classifyToolError } from "../_telemetry";
 import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 import { claimSpot, saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
 import { digestUrl } from "@/lib/mcp/session-lineup-mcp";
+import { SPLIT_HALVES_RELEASE_ENABLED, splitHalvesAllowedSport, splitHalvesConfigSchema, splitHalvesPriceForChoice, splitHalvesPriceSummary, type SplitHalvesConfig } from "@/lib/sessions/split-halves";
 import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 
 /**
@@ -141,6 +142,10 @@ const Answers = {
   host_plays: z.boolean().optional().describe("Is the host playing (takes a roster spot)?"),
   fee_mode: z.enum(["free", "fixed", "split"]).optional(),
   fee_myr: z.number().min(0).max(10000).optional().describe("fixed: per player. split: TOTAL court cost."),
+  split_halves_enabled: z.boolean().optional().describe("Optional Football/Futsal Pay-as-you-play mode. The feature is still release-gated; if true, creation refuses rather than falling back to a flat fee."),
+  split_halves_count: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional().describe("Host-selected number of segments; release-gated."),
+  split_halves_minutes_note: z.number().int().min(1).max(120).nullable().optional().describe("Optional informational minutes per half; not match timing."),
+  split_halves_tiers: z.array(z.object({ halves: z.number().int().min(1).max(4), price_myr: z.number().min(0).max(1000) }).strict()).min(1).max(4).optional().describe("Explicit per-package MYR prices, e.g. [{halves:1,price_myr:7},{halves:2,price_myr:13},{halves:3,price_myr:18}]. Must include full match."),
   payment_qr_url: z.string().url().max(2048).optional().describe("From host_upload_payment_qr."),
   play_format: z.string().max(20).optional(),
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional(),
@@ -194,6 +199,14 @@ export default defineTool({
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
+    // A102: never silently create a flat-fee match if the host requested
+    // Pay-as-you-play. The guarded mode needs atomic per-player fees first.
+    if (!SPLIT_HALVES_RELEASE_ENABLED && (input.split_halves_enabled === true || input.split_halves_count !== undefined || input.split_halves_tiers !== undefined || input.split_halves_minutes_note !== undefined)) {
+      return errorResult(
+        "Split-Halves is still being verified. A football/futsal session with package pricing cannot be created yet; please use standard pricing or return when the feature is released.",
+        "SPLIT_HALVES_NOT_RELEASED",
+      );
+    }
     const access = input.access ?? "open";
     if (access !== "open" && access !== "private") {
       return errorResult("Choose open or private join approval for this session.", "invalid_access");
@@ -231,7 +244,38 @@ export default defineTool({
       sportName = hit.name;
     }
 
-    const missing = missingSteps(input, sportName);
+    if (SPLIT_HALVES_RELEASE_ENABLED && input.split_halves_enabled !== true &&
+        (input.split_halves_count !== undefined || input.split_halves_tiers !== undefined ||
+          input.split_halves_minutes_note !== undefined)) {
+      return errorResult("Enable Split-Halves before providing half packages, or remove package fields.", "SPLIT_HALVES_NOT_ENABLED");
+    }
+    if (input.split_halves_enabled === true && !splitHalvesAllowedSport(sportName) && sportName) {
+      return errorResult("Pay as You Play is available for Football and Futsal only.", "SPLIT_HALVES_SPORT_NOT_SUPPORTED");
+    }
+    const missing = missingSteps(input, sportName)
+      .filter((q) => !input.split_halves_enabled ||
+        !["fee_mode", "fee_myr", "payment_qr_url"].includes(q.field));
+    if (input.split_halves_enabled) {
+      if (input.split_halves_count === undefined) {
+        missing.push({
+          step: "Format", field: "split_halves_count",
+          ask: "How many playing halves: 2, 3 or 4? The default for new sessions is OFF.",
+          choices: [2,3,4].map(n => ({value:n,label:String(n)+" halves"})),
+        });
+      }
+      if (!input.split_halves_tiers?.length) {
+        missing.push({
+          step: "Payment",field: "split_halves_tiers",
+          ask: "How much for 1 half, 2 halves and full match? Include full-match price. Give MYR for each package.",
+        });
+      }
+      if (input.split_halves_tiers?.some(t => t.price_myr > 0) && !input.payment_qr_url) {
+        missing.push({
+          step: "Payment",field: "payment_qr_url",
+          ask: "Upload one reusable static DuitNow QR (not a fixed-amount QR). The same QR is shown for every price.",
+        });
+      }
+    }
     if (missing.length) {
       return jsonResult(
         {
@@ -311,7 +355,41 @@ export default defineTool({
       : null;
     const capacity = lineupCapacity?.capacity ?? requestedCapacity;
 
-    const feeCents = perPlayerCents(input.fee_mode, input.fee_myr, capacity);
+    let splitConfig: SplitHalvesConfig | null = null;
+    if (input.split_halves_enabled === true) {
+      if (input.fee_mode !== undefined || input.fee_myr !== undefined) {
+        return errorResult("Use split_halves_tiers for Pay as You Play prices. Remove legacy fee_mode/fee_myr to avoid contradictory prices.", "SPLIT_HALVES_PRICE_AMBIGUOUS");
+      }
+      const requestedTiers = input.split_halves_tiers ?? [];
+      if (requestedTiers.some(t => Math.abs(t.price_myr * 100 - Math.round(t.price_myr * 100)) > 0.000001)) {
+        return errorResult("Use prices in exact MYR cents (e.g. 7.50).", "SPLIT_HALVES_INVALID_CENTS");
+      }
+      const parsed = splitHalvesConfigSchema.safeParse({
+        enabled: true,currency: "MYR",
+        halves_count: input.split_halves_count,
+        segment_minutes_note: input.split_halves_minutes_note ?? null,
+        tiers: requestedTiers.map(t => ({
+          halves:t.halves,price_cents:Math.round(t.price_myr * 100),
+        })),
+      });
+      if (!parsed.success) {
+        return errorResult("Provide unique, valid 1H / 2H / full package prices. Full match is required.", "SPLIT_HALVES_INVALID_CONFIG");
+      }
+      splitConfig=parsed.data;
+      const feeClasses = new Set(splitConfig.tiers.map(t => t.price_cents === 0 ? "free" : "paid"));
+      if (feeClasses.size !== 1) {
+        return errorResult("All packages must be paid, or all free; mixed free/paid packages are not supported.", "SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED");
+      }
+      if (!plan.applicable || !plan.enabled) {
+        return errorResult("Pay as You Play needs a team lineup so players can choose a spot.", "SPLIT_HALVES_LINEUP_REQUIRED");
+      }
+    }
+    const feeCents = splitConfig
+      ? splitHalvesPriceForChoice(splitConfig,splitConfig.halves_count)
+      : perPlayerCents(input.fee_mode, input.fee_myr, capacity);
+    if (splitConfig && feeCents > 0 && !/\/storage\/v1\/object\/sign\/manual-payments\//.test(input.payment_qr_url ?? "")) {
+      return errorResult("Upload one private, reusable static DuitNow QR through host_upload_payment_qr.", "SPLIT_HALVES_STATIC_QR_REQUIRED");
+    }
     if (feeCents > 0 && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url ?? "")) {
       return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
     }
@@ -335,6 +413,7 @@ export default defineTool({
       lng: input.lng!,
       capacity,
       fee_cents: feeCents,
+      ...(splitConfig ? {split_halves:splitConfig} : {}),
       currency: "MYR",
       visibility: input.visibility!,
       access,
@@ -375,7 +454,8 @@ export default defineTool({
                   capacity_adjustment: `The selected lineup requires ${capacity} total places (you requested ${requestedCapacity}).`,
                 }
               : {}),
-            price:
+            ...(splitConfig ? { split_halves_packages: splitHalvesPriceSummary(splitConfig), segment_minutes_note:splitConfig.segment_minutes_note } : {}),
+            price: splitConfig ? splitHalvesPriceSummary(splitConfig) :
               feeCents > 0
                 ? `RM ${(feeCents / 100).toFixed(2)} per player${input.fee_mode === "split" ? ` (RM ${input.fee_myr} split ${payload.capacity} ways)` : ""} · paid to your verified DuitNow QR`
                 : "Free",
@@ -435,6 +515,22 @@ export default defineTool({
         `Session ${row?.id ?? "(unknown id)"} was created, but its saved payment QR could not be verified. Do not share it until an admin checks its payment setup.`,
         "payment_qr_readback_failed",
       );
+    }
+
+    if (splitConfig) {
+      const {data: persisted, error: splitReadError} = await sb
+        .from("session_split_halves")
+        .select("halves_count,tiers_cents")
+        .eq("session_id",row.id).maybeSingle();
+      const expectedTiers=Object.fromEntries(
+        splitConfig.tiers.map(t => [String(t.halves),t.price_cents]));
+      if (splitReadError || persisted?.halves_count !== splitConfig.halves_count ||
+          JSON.stringify(persisted?.tiers_cents ?? null) !== JSON.stringify(expectedTiers)) {
+        return errorResult(
+          "The session was created but package prices could not be verified in the database. Do not share or recreate it; contact an admin with session ID " + row.id + ".",
+          "split_halves_readback_failed",
+        );
+      }
     }
 
     // Prove the roster: the host must be seated when they play.

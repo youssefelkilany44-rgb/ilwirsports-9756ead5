@@ -21,6 +21,7 @@ import {
   type WhatsAppTeam,
 } from "@/lib/lineup/whatsapp-list";
 import { useI18n } from "@/lib/i18n";
+import { useSessionSplitHalvesBadges } from "@/hooks/use-session-split-halves-badges";
 
 export type SessionLineupQueryData =
   | { kind: "member"; view: LineupView | null }
@@ -174,6 +175,8 @@ export type SessionLineupBlockProps = {
   canPick: boolean;
   /** True only for a signed-in, non-host player who may join and pick. */
   canJoinAndPick?: boolean;
+  /** A102: optional session segment count; only authorized members see per-player badges. */
+  splitHalvesCount?: number | null;
   /** A "+" was tapped on the pitch. */
   onPick?: (teamIndex: number, slot: string) => void;
   /** The "Pick your spot" button was tapped. */
@@ -185,10 +188,12 @@ export function SessionLineupBlock({
   viewerId,
   canPick,
   canJoinAndPick = false,
+  splitHalvesCount = null,
   onPick,
   onPickYourSpot,
 }: SessionLineupBlockProps) {
   const query = useSessionLineupQuery(sessionId, viewerId);
+  const badges = useSessionSplitHalvesBadges(sessionId, viewerId, splitHalvesCount);
   const [chosenTeam, setChosenTeam] = useState<number | null>(null);
   // LINEUP-PREMIUM: tapping my own spot opens release / move. Only the viewer's own row is touched.
   const [mineOpen, setMineOpen] = useState(false);
@@ -337,6 +342,7 @@ export function SessionLineupBlock({
         canPick={pickable}
         sport={view.sport}
         format={view.format}
+        halvesBadges={member ? badges.data : undefined}
         onPick={(teamIndex, slot) => onPick?.(teamIndex, slot)}
         onMineTap={member && mine ? () => setMineOpen(true) : undefined}
         onHostTap={

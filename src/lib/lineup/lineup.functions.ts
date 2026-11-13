@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
 import {
   claimSpot,
   getPrivateLinks,
@@ -82,6 +83,35 @@ export const joinAndClaimLineupSpot = createServerFn({ method: "POST" })
       teamIndex: data.team_index,
       slot: data.slot,
     });
+  });
+
+/** A102: atomic selected-package join and pitch claim; legacy RPC is unchanged. */
+export const joinAndClaimSplitLineupSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    session_id: uuid, team_index: teamIndex, slot: slotKey,
+    halves_selected: z.number().int().min(1).max(4),
+  }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    if (!SPLIT_HALVES_RELEASE_ENABLED) {
+      return { ok: false as const, code: "SPLIT_HALVES_NOT_RELEASED",
+        message: "Package booking is not available yet." };
+    }
+    const { supabase } = context as { supabase: any };
+    const { data: joined, error } = await supabase.rpc("join_and_claim_split_halves_spot", {
+      p_session_id: data.session_id,
+      p_team_index: data.team_index,
+      p_slot_key: data.slot,
+      p_halves_selected: data.halves_selected,
+    });
+    if (error) {
+      const stableCode = String(error.message ?? "").match(
+        /SLOT_TAKEN|NO_FREE_SPOT|PHONE_REQUIRED|CATEGORY_RESTRICTED|SESSION_CLOSED|SPLIT_HALVES_CHOICE_(INVALID|LOCKED|REQUIRED)/,
+      )?.[0] ?? "JOIN_FAILED";
+      return { ok: false as const, code: stableCode, message: "Could not confirm that package and pitch spot. Please refresh and retry." };
+    }
+    return { ok: true as const, status: String(joined?.status ?? "joined"),
+      teamIndex: data.team_index, slot: data.slot };
   });
 
 export const saveSessionLineupSettings = createServerFn({ method: "POST" })

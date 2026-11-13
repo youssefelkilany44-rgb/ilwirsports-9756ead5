@@ -21,6 +21,8 @@ import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
 import { useI18n } from "@/lib/i18n";
 import { lineupSlotLabel } from "@/lib/lineup/formations";
+import { SplitHalvesPlayerPicker } from "@/components/sessions/SplitHalvesPlayerPicker";
+import type { SplitHalvesConfig } from "@/lib/sessions/split-halves";
 
 export type PickSpot = { teamIndex: number; slot: string };
 
@@ -36,14 +38,16 @@ export type PickSpotSheetProps = {
   mode: "join" | "claim";
   isFree: boolean;
   isSessionFull: boolean;
+  /** Optional, only for newly-created Football/Futsal matches explicitly opted in. */
+  splitHalvesConfig?: SplitHalvesConfig | null;
   /** Preselected spot (for example, a "+" tapped on the pitch). */
   initial?: PickSpot | null;
   /** Paid join: the page runs the existing join path. A waitlisted player is not ready to claim or pay. */
-  onJoinPaid: () => Promise<PaidJoinOutcome>;
+  onJoinPaid: (halvesSelected?: number) => Promise<PaidJoinOutcome>;
   /** The current confirm must continue in an inline profile sheet without losing the chosen slot. */
   onProfileRequired: (requirement: JoinProfileRequirement, spot: PickSpot) => void;
   /** The player explicitly chooses to continue through the page's authenticated join path. */
-  onJoinWaitlist: () => Promise<void>;
+  onJoinWaitlist: (halvesSelected?: number) => Promise<void>;
   /** Called once the spot is held (or, for paid join, once the join succeeded). */
   onDone: (result: PickSpotDone) => void;
   /** Called after SLOT_TAKEN so the page refetches the lineup. */
@@ -72,6 +76,7 @@ export function PickSpotSheet({
   mode,
   isFree,
   isSessionFull,
+  splitHalvesConfig = null,
   initial = null,
   onJoinPaid,
   onProfileRequired,
@@ -87,6 +92,7 @@ export function PickSpotSheet({
   const recoverySessionIdRef = useRef(sessionId);
   // Set once a paid join has succeeded, so a retry only claims and never joins twice.
   const [joinedPaid, setJoinedPaid] = useState(false);
+  const [halvesChoice, setHalvesChoice] = useState<number | null>(null);
   const { t } = useI18n();
 
   useEffect(() => {
@@ -102,6 +108,7 @@ export function PickSpotSheet({
     setPick(initial ?? null);
     setError(null);
     setJoinedPaid(false);
+    setHalvesChoice(null);
     // The view is read when the sheet opens; later refreshes must not reset a pick in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -112,6 +119,10 @@ export function PickSpotSheet({
 
   async function confirm() {
     if (!pick || busy) return;
+    if (mode === "join" && splitHalvesConfig && halvesChoice == null) {
+      setError("Choose how many halves you will play before confirming your spot.");
+      return;
+    }
     setBusy(true);
     setError(null);
     const input = {
@@ -121,7 +132,7 @@ export function PickSpotSheet({
     };
     try {
       // Loaded on demand, like the other server-function calls on this page.
-      const { claimLineupSpot, joinAndClaimLineupSpot } =
+      const { claimLineupSpot, joinAndClaimLineupSpot, joinAndClaimSplitLineupSpot } =
         await import("@/lib/lineup/lineup.functions");
       if (mode === "join" && !joinedPaid && isSessionFull) {
         setPick(null);
@@ -136,12 +147,14 @@ export function PickSpotSheet({
         return;
       }
       if (isFree) {
-        const r = await joinAndClaimLineupSpot({ data: input });
+        const r = splitHalvesConfig
+          ? await joinAndClaimSplitLineupSpot({ data: { ...input, halves_selected: halvesChoice! } })
+          : await joinAndClaimLineupSpot({ data: input });
         handleOutcome(r, true);
         return;
       }
       // Paid: the existing payment flow owns the join. The claim comes only after it succeeds.
-      const joined = await onJoinPaid();
+      const joined = await onJoinPaid(halvesChoice ?? undefined);
       if (joined === "waitlist") {
         onOpenChange(false);
         return;
@@ -217,10 +230,14 @@ export function PickSpotSheet({
 
   async function continueToJoin() {
     if (busy) return;
+    if (splitHalvesConfig && halvesChoice == null) {
+      setError("Choose your playing halves before joining the waitlist.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await onJoinWaitlist();
+      await onJoinWaitlist(halvesChoice ?? undefined);
       onOpenChange(false);
     } catch {
       setWaitlistRecovery(
@@ -243,6 +260,9 @@ export function PickSpotSheet({
       <div className="space-y-4">
         {mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery) ? (
           <div className="space-y-3">
+            {splitHalvesConfig && (
+              <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
+            )}
             <p role="alert" className="text-sm leading-relaxed text-gold">
               {waitlistRecovery ??
                 "This session is full. You can join the waitlist without choosing a lineup spot."}
@@ -252,7 +272,7 @@ export function PickSpotSheet({
                 variant="primary"
                 size="lg"
                 loading={busy}
-                disabled={busy}
+                disabled={busy || (!!splitHalvesConfig && halvesChoice == null)}
                 onClick={() => void continueToJoin()}
                 className="w-full uppercase tracking-[0.22em]"
               >
@@ -302,6 +322,10 @@ export function PickSpotSheet({
               {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
             </div>
 
+            {mode === "join" && splitHalvesConfig && (
+              <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
+            )}
+
             {error && (
               <p role="alert" className="text-sm text-gold">
                 {error}
@@ -313,7 +337,7 @@ export function PickSpotSheet({
                 variant="primary"
                 size="lg"
                 loading={busy}
-                disabled={!pick || busy}
+                disabled={!pick || busy || (!!splitHalvesConfig && mode === "join" && halvesChoice == null)}
                 onClick={() => void confirm()}
                 className="w-full uppercase tracking-[0.22em]"
               >
