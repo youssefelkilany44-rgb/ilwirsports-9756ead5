@@ -43,7 +43,7 @@ const LS_INNER_PATH = "ilwir.adsense_review.inner_path";
 const LS_ROUTES = "ilwir.adsense_review.routes";
 const LS_REVIEW_REQUESTED_AT = "ilwir.adsense_review.requested_at";
 
-const DEFAULT_ROUTES = "/\n/sessions\n/discover\n/clubs\n/store\n/deen";
+const DEFAULT_ROUTES = "/\n/blog\n/about\n/contact\n/privacy\n/terms\n/editorial-policy";
 const DEFAULT_HOSTS = ["https://ilwirsports.app", "https://www.ilwirsports.app"];
 
 const DEFAULT_PUB_ID = "pub-8601180242474373";
@@ -129,7 +129,12 @@ async function scanUrlForAdsense(url: string, pubId: string): Promise<RouteScanR
       status: res.status,
       ok: res.ok,
       hasMeta: Boolean(matchedContent && matchedContent.includes(pubId)),
-      hasScript: scriptRe.test(text),
+      // RootShell adds the provider's script after the consent defaults using
+      // a head bootstrap: React 19 otherwise hoists async scripts before consent.
+      // The raw HTML has the bootstrap JS rather than a literal <script src>.
+      hasScript: scriptRe.test(text) ||
+        (text.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-" + pubId) &&
+         text.includes("gtag('consent','default'") && text.includes("h.appendChild(s)")),
       matchedContent,
     };
   } catch (err) {

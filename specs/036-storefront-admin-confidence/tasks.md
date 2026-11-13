@@ -833,3 +833,17 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [C TEST] 18/18 focused tests including disposable PostgreSQL unique-index and source recovery checks PASS.
 - [ ] [C RELEASE] TypeScript + protected GitHub main push, Lovable exact import/deploy and verified production cron response with `bellsRestored` and `reconciliationFailed` metrics.
 - [ ] [D ACTUAL] A genuine MVP winner's award, bell, opt-in push/email, celebration and leaderboard counter readback; test missing bell recovery in isolated QA fixture without fabricating production awards.
+
+## R67 / existing R36-A101 — Finalized Google Search Console snapshots (13 Nov 2026)
+- [x] [PHASE A] Reconciled genuine connected GSC performance with misleading internal zero snapshot; date lag documented. Derived defect, not a new owner annotation.
+- [x] [PHASE B] Finalized date discovery (10 Pacific days), genuine property totals, no synthetic zero, cron auth unchanged; isolated from A102.
+- [x] [PHASE C focused] Initial 14/14 GSC/Article Brain MCP tests passed; diff whitespace check clean. Details: `r67-gsc-finalized-snapshot-20261113.md`.
+- [ ] [PHASE C release] Compile/CI, code review, main guard, non-force GitHub merge/push, Lovable source import and exact live SHA verification.
+- [ ] [PHASE D] Authenticated cron receipt and independently identical-day GSC totals, admin/mobile views, historical false-zero backfill policy, GA4/AdSense indexing checks.
+
+## R68 / existing A101 AdSense approval flow — owner activation (14 Nov 2026 MYT)
+- [x] [A] Read latest real AdSense account email (25 Oct 2026; publisher pub-8601180242474373); email confirms corrections needed but no specific issue.
+- [x] [B] Production-default review-only loader, shared SSR/client route exclusions, no paid ad units or approval claim; corrected admin scanner/default verification URLs.
+- [x] [C focused] 54/54 AdSense/GSC/Article Agent focused tests passed and diff whitespace clean. Spec: r68-adsense-review-only-loader-20261114.md.
+- [ ] [C release] Run full protected guard, secure GitHub main integration, Lovable same-SHA import/deploy, public code/network assertion.
+- [ ] [D] Inspect actual Google Sites/Policy Center issue, prove public script and no session/checkout/admin requests, ask owner to request review after Google requirements met; external decision not under our control.

@@ -7670,3 +7670,16 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 ## R63 — 2026-11-13 MVP notification delivery recovery
 - New source migration 20261113075500_spec036_mvp_winner_bell_idempotence.sql installed live; production notifications_mvp_winner_unique verified, 0 previous official MVP bell duplicates/rows. Cron and resolver source changes staged; inspect src/routes/api/public/hooks/session-mvp-autoclose.ts and src/lib/session-wrapup.functions.ts; 18/18 tests passed including PGlite.
 - Recovery checks official settled winners from last seven days, creates missing bell once under unique constraint and retries only missing notification_history event with pref-aware send; excludes left/waitlisted players from reveal; no XP/vote mutations. Need protected push, Lovable deploy exact SHA, new secure cron receipt, and real joined host/player QA still open. No actual recent winners exist yet.
+
+## R67 GSC snapshot source checkpoint (13 Nov 2026)
+- Isolated branch: `fix/spec036-gsc-snapshot-freshness-20261113`; production baseline `17009bccc`. A102 draft PR #43 and its uncommitted source are NOT touched.
+- Google Search Analytics final data is delayed; existing yesterday-only cron could persist synthetic zero. Change chooses latest observed finalized Pacific-date day, preserves correct byProperty totals and the cron security gate; no DB schema or content write.
+- Source evidence/spec/task crosswalk: `specs/036-storefront-admin-confidence/r67-gsc-finalized-snapshot-20261113.md`.
+- Initial focused regression 14/14 PASS and `git diff --check` clean; Spec Kit CLI self-check 0.16.4 reports optional newer release, NOT upgraded. Full TypeScript/main guard/push/hosted Lovable deploy/live cron have NOT been claimed.
+- NEXT: review scoped diff, repeat tests, evaluate protected merge versus PR. Only after exact Lovable deployment re-run authorized cron and confirm matched Google Pacific daily totals. No fabricated Google indexing, GA4 or AdSense approvals.
+
+## 2026-11-14 MYT — R68 AdSense review-only owner reactivation
+- Connected Google AdSense rejection email (25 Oct 2026) generic "fix issues", same pub-8601180242474373 as site; no exact Policy Center issue disclosed.
+- Existing review flag was ineffective because SSR and SPA loaders checked only ADS_ENABLED; new production default review flag bootstraps Google script on eligible public pages after Consent Mode, never any units while not approved, excludes sessions/payment/worship/admin/store. No production env secret required; explicit flags false roll back. Dashboard raw SSR scanner understands script injected by consent bootstrap.
+- All 54 focused tests PASS. Related PR #44 already exists for distinct R67 GSC final-data fix; both changes now in the same isolated branch, no A102 touch. Main/Lovable live SHA still requires verification, host CI pre-runner failures earlier recorded in issue #30. DO NOT claim release from branch push.
+- NEXT: review focused diff, commit, pre-push guard, GitHub protected integration, exact Lovable import, external script QA, then owner reviews AdSense Sites issue and only then requests approval. Do NOT turn on ADS_ENABLED or represent account as Ready.

@@ -61,14 +61,26 @@ export function adsEnabled(): boolean {
  * never a secret, and it is read isomorphically for the same reason ADS_ENABLED
  * is: Vite only inlines VITE_-prefixed vars.
  */
+/** Pure policy for server/browser parity and production-default regression tests. */
+export function resolveAdsReviewMode(
+  serverValue: string | undefined,
+  clientValue: string | undefined,
+  production: boolean,
+): boolean {
+  const read = (value: string): boolean =>
+    !FALSEY.has(String(value).trim().toLowerCase());
+  if (serverValue !== undefined) return read(serverValue);
+  if (clientValue !== undefined) return read(clientValue);
+  return production;
+}
+
 export function adsReviewMode(): boolean {
-  const read = (value: string | undefined): boolean =>
-    value !== undefined && !FALSEY.has(String(value).trim().toLowerCase());
   const serverVal =
     typeof process !== "undefined" && typeof process.env !== "undefined"
       ? process.env.ADS_REVIEW_MODE
       : undefined;
-  if (read(serverVal)) return true;
+  // Owner re-enabled the AdSense REVIEW / verification loader on 2026-11-14;
+  // this does NOT enable ad units or assert Google account approval.
   const clientVal =
     typeof import.meta !== "undefined" &&
     typeof (import.meta as { env?: Record<string, unknown> }).env !== "undefined"
@@ -76,7 +88,16 @@ export function adsReviewMode(): boolean {
           | string
           | undefined)
       : undefined;
-  return read(clientVal);
+  // Vite rewrites import.meta.env.PROD at build time in both SSR and browser
+  // bundles. Explicit env false wins; local dev/test still defaults OFF.
+  return resolveAdsReviewMode(
+    serverVal,
+    clientVal,
+    Boolean(
+      typeof import.meta !== "undefined" &&
+        (import.meta as { env?: { PROD?: boolean } }).env?.PROD,
+    ),
+  );
 }
 
 /**
