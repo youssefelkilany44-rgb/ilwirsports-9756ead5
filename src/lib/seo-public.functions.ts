@@ -307,7 +307,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
     const { data: club } = await supabaseAdmin
       .from("clubs")
       .select(
-        "id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,created_at,listing_kind,verified",
+        "id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,join_policy,created_at,listing_kind,verified",
       )
       .eq("slug", data.slug)
       .eq("is_public", true)

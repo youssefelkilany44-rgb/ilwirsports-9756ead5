@@ -14,6 +14,7 @@ import { UpdatedBadge } from "@/components/seo/UpdatedBadge";
 import { ClubCrest } from "@/components/clubs/ClubCrest";
 import { clubBannerGradient } from "@/lib/club-crest";
 import { clubSummaryParagraph } from "@/lib/club-summary";
+import { publicClubCopy } from "@/lib/public-club-copy";
 
 /**
  * T169: 13 sport cards exist in public/og/cards.
@@ -59,6 +60,8 @@ interface Props {
     tags: string[];
     sport: string | null;
     is_recruiting: boolean;
+    listing_kind?: string | null;
+    join_policy?: string | null;
   };
   sessions: PublicSessionLite[];
   tournaments: PublicTournamentLite[];
@@ -92,6 +95,7 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
   const cityLabel = club.city ?? club.region ?? null;
   const sportSlug = club.sport ? club.sport.toLowerCase().replace(/\s+/g, "-") : null;
   const citySlug = cityLabel ? cityLabel.toLowerCase().replace(/\s+/g, "-") : null;
+  const access = publicClubCopy(club);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -193,7 +197,7 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
             params={{ clubId: club.slug }}
             className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
           >
-            Apply to join
+            {access.action}
           </Link>
           <a
             href="/discover"
@@ -342,10 +346,10 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">
-            Join {club.name} on {APP_BRAND}
+            {access.headline}: {club.name} on {APP_BRAND}
           </h2>
           <p className="mt-2 text-sm text-mist">
-            Private chapter. Founder-led. Entry is by invitation or quiet apply.
+            {access.description}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link
@@ -356,7 +360,7 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
               params={{ clubId: club.slug }}
               className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
             >
-              Apply
+              {access.action}
             </Link>
             <a
               href="/login"
