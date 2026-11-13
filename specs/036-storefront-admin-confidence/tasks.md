@@ -860,9 +860,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Connected OpenSEO 50-page audit: 28 thin-content club/home warnings; production SQL confirms 112 public, unverified directory listings, largely one-member stock or empty pages.
 - [x] [B] Prepared shared pure quality gate for canonical and locale club pages plus sitemap; single-owner directory rows are noindex unless independent meaningful first-party content/verification/activity. No club, payment, session, or article record altered. Spec: r70-directory-club-substance-20261114.md.
 - [x] [C focused] 18/18 focused Vitest cases across two suites pass; diff review 0 findings; whitespace check clean.
-- [ ] [C full] Full 8 GB protected guard, TypeScript and committed-closure check.
-- [ ] [C release] Push branch, PR merge to main, Lovable exact SHA import/deploy.
-- [ ] [D live] Verify noindex thin club, retained indexability of substantial real clubs, sitemap output, public crawler health, and no AdSense regressions.
+- [x] [C full] Full 8 GB protected guard TypeScript and committed-closure PASS; see PR #46 and GitHub SEO issue #33 evidence.
+- [x] [C release] PR #46 merged main c29646da2; Lovable matching SHA published deployment 88c0fe78, exact live x-deployment-id verified.
+- [x] [D live] Thin Jakarta badminton and KL basketball noindex,follow, excluded from club sitemap; genuine ilwirsports indexable and retained; crawler-health 4/4, checkout no AdSense loader.
 
 ## R71 / six owner club and Ask ILWIR annotations (14 Nov 2026 MYT)
 - [x] [A] Audited screenshot #1 photo guide / real AvatarCropModal and #6 tab overflow; audited malformed club SQL, duplicate swimming club, PR43 hold and 112 public directory rows. See r71-six-club-ask-and-a102-annotations-20261114.md.
@@ -870,7 +870,16 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [D DB #5] Reclassified two-member Kuala Lumpur Swimming Club from community to directory via audited staff action. Duplicate same-name one-member hub still open to reconcile.
 - [x] [B UI #1/#6] Prepared direct localized photo guide and mobile club tab swipe/focus/hit-area improvement, isolated from A102.
 - [x] [C focused UI] 21/21 photo-guide/club mobile/deep walkthrough tests passed. Static diff review 0 findings, whitespace clean.
-- [ ] [C UI full/release] 8 GB TypeScript and protected guard, PR review, main merge, exact Lovable deploy.
-- [ ] [D UI] Real mobile 375/491px QA on Ask guide and club tabs, no side effects; live screenshot acceptance.
+- [x] [C UI full/release] 8 GB TypeScript + protected PRE-PUSH GUARD: OK; PR #47 merged main 1923cedeb; Lovable exact source SHA matched; deployment f6a08587 live HTTP200.
+- [x] [D source/public] New deployment verified on homepage, club, authenticated photo-editor shell, crawler-health 4/4 and checkout no AdSense loader; new guides and tab code verified in Lovable read_file by main SHA.
+- [ ] [D mobile interaction] Authenticated 375/491px real device QA for photo crop and horizontal tab interactions remains open; public HTTP and code tests cannot replace user gestures.
 - [ ] [A102 #2] Exact half H1/H2/H3, positions/bench per segment, WhatsApp share mode copy; server QR attestation, DB joins, two-player paid tests; draft PR43 release flag OFF.
 - [ ] [Public hubs #3] Source-backed individualized useful world hubs; ownerless moderation and chats; club content+join CTA; privacy, spam controls; article Agent Brain gated auto-publishing, Search Console live receipts, AdSense approval still external.
+
+## R72 / owner public hub annotation #3 — honest open-join copy (14 Nov 2026 MYT)
+- [x] [A] Verified 112 active open public directory hubs in production and hardcoded private/founder-led copy on all public club SSR pages; 2-member swimming club now public hub, malformed hub suspended.
+- [x] [B] Source change: real join_policy + listing_kind drive both public CTAs and accurate public hub/chapter copy without fabricated attendance, chapters or articles. Spec: r72-public-hub-true-join-copy-20261114.md.
+- [x] [C focused] 28/28 unit + legacy public club tests PASS across four suites, review-diff 0 findings, git diff --check clean.
+- [ ] [C full] 8 GB TypeScript and full protected guard; GitHub PR main merge.
+- [ ] [D] Lovable matching source SHA deployment and public SSR confirmation for directory/community, crawler-health and no AdSense serving on restricted pages.
+- [ ] [INDEX/ARTICLE] 112 unique location-specific articles require actual distinct facts/events/links and agent provenance; no forced auto-indexing or mass generation. GSC review receipts and Google AdSense still external.
