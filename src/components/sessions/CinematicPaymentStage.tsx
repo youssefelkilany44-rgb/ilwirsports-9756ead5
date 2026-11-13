@@ -46,6 +46,8 @@ import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 type Props = {
   sessionId: string;
   feeLabel: string;
+  /** A102 opt-in only: the player's selected package, e.g. 2H. The QR stays the same. */
+  splitHalvesPackageLabel?: string | null;
   onDone?: () => void;
   /** When true, show host-only Reject sheet instead of participant Refund. */
   hostMode?: boolean;
@@ -90,6 +92,7 @@ export function paymentPollInterval(status: string | null | undefined): number |
 export function CinematicPaymentStage({
   sessionId,
   feeLabel,
+  splitHalvesPackageLabel = null,
   onDone,
   hostMode = false,
   paymentId,
@@ -292,7 +295,7 @@ export function CinematicPaymentStage({
           above the stage switch means it is on screen at "idle" too, not only
           after the player opens the upload flow. */}
       {!hostMode && status !== "approved" && status !== "refunded" && (
-        <HostQrPanel url={paymentQrUrl ?? null} feeLabel={feeLabel} />
+        <HostQrPanel url={paymentQrUrl ?? null} feeLabel={feeLabel} splitHalvesPackageLabel={splitHalvesPackageLabel} />
       )}
       {paymentRowId && <PaymentAttemptAudit paymentId={paymentRowId} />}
       {hostMode && paymentRowId && (
@@ -572,7 +575,7 @@ export function CinematicPaymentStage({
  * Silence reads as "I must be looking in the wrong place". Say it instead, and
  * point at the two things that actually work: ask the host, or pay at venue.
  */
-function HostQrPanel({ url, feeLabel }: { url: string | null; feeLabel: string }) {
+function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string | null; feeLabel: string; splitHalvesPackageLabel?: string | null }) {
   if (!url) {
     return (
       <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3">
@@ -592,6 +595,18 @@ function HostQrPanel({ url, feeLabel }: { url: string | null; feeLabel: string }
       <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx/70">
         DuitNow QR · {feeLabel}
       </p>
+      {splitHalvesPackageLabel && (
+        <div className="mb-3 rounded-xl bg-emerald-950 px-3 py-3" data-testid="split-halves-qr-amount">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200">
+            {splitHalvesPackageLabel} · Amount to pay
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-white">{feeLabel}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-emerald-100/90">
+            Use the same host QR. Enter this exact amount in your bank if prompted.
+            If your banking app shows a different fixed amount, stop and ask the host.
+          </p>
+        </div>
+      )}
       <img
         src={url}
         alt="Host DuitNow QR"

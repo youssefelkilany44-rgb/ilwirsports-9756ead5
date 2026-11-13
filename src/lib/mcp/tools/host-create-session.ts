@@ -141,6 +141,8 @@ const Answers = {
   host_plays: z.boolean().optional().describe("Is the host playing (takes a roster spot)?"),
   fee_mode: z.enum(["free", "fixed", "split"]).optional(),
   fee_myr: z.number().min(0).max(10000).optional().describe("fixed: per player. split: TOTAL court cost."),
+  split_halves_enabled: z.boolean().optional().describe("Optional Football/Futsal Pay-as-you-play mode. The feature is still release-gated; if true, creation refuses rather than falling back to a flat fee."),
+  split_halves_count: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional().describe("Host-selected number of segments; release-gated."),
   payment_qr_url: z.string().url().max(2048).optional().describe("From host_upload_payment_qr."),
   play_format: z.string().max(20).optional(),
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional(),
@@ -194,6 +196,14 @@ export default defineTool({
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
+    // A102: never silently create a flat-fee match if the host requested
+    // Pay-as-you-play. The guarded mode needs atomic per-player fees first.
+    if (input.split_halves_enabled === true || input.split_halves_count !== undefined) {
+      return errorResult(
+        "Split-Halves is still being verified. A football/futsal session with package pricing cannot be created yet; please use standard pricing or return when the feature is released.",
+        "SPLIT_HALVES_NOT_RELEASED",
+      );
+    }
     const access = input.access ?? "open";
     if (access !== "open" && access !== "private") {
       return errorResult("Choose open or private join approval for this session.", "invalid_access");

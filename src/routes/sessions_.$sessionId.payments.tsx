@@ -1003,7 +1003,7 @@ function PaymentRow({
   const isVenue = row.method === "venue";
   const moderation: "active" | "blocked" | "removed" = (row.moderation_status as any) ?? "active";
   const isModerated = moderation !== "active";
-  const suspicious = isSuspicious(row, fee, hashCounts);
+  const suspicious = isSuspicious(row, row.expected_amount_cents ?? fee, hashCounts);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
   const isPending = row.status === "pending" || row.status === "reupload_requested";
   const ocr = row.receipt_ocr ?? null;
@@ -1048,6 +1048,16 @@ function PaymentRow({
           <div className="flex items-center gap-2">
             <p className="truncate font-display text-sm font-bold text-pearl">{name}</p>
             <StatusBadge status={row.status} />
+            {row.halves_selected != null && row.halves_count != null && (
+              <span
+                data-testid="split-halves-payment-badge"
+                className="shrink-0 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-bold text-emerald-glow"
+                title={`Expected payment: ${currency} ${((row.expected_amount_cents ?? 0) / 100).toFixed(2)}`}
+              >
+                {row.halves_selected === row.halves_count ? "FULL" : `${row.halves_selected}H`}
+                {" · "}{currency} {((row.expected_amount_cents ?? 0) / 100).toFixed(2)}
+              </span>
+            )}
             {isModerated && (
               <span
                 className={`flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] ${

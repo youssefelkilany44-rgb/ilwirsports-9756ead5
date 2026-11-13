@@ -37,7 +37,15 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
     expect(source).toContain("SPLIT_HALVES_RELEASE_ENABLED && isFootballish");
     expect(source).toContain("split_halves: null as SplitHalvesConfig | null");
     expect(backend).toContain("SPLIT_HALVES_NOT_RELEASED");
-    expect(backend).toContain("if (data.split_halves != null && data.split_halves !== false)");
+    expect(backend).toContain("!SPLIT_HALVES_RELEASE_ENABLED && data.split_halves != null");
     expect(source).not.toContain("split_halves: form.split_halves");
+  });
+  it("fails closed in guided host MCP creation rather than silently making a flat-fee session", () => {
+    const mcp = readFileSync("src/lib/mcp/tools/host-create-session.ts", "utf8");
+    expect(mcp).toContain("split_halves_enabled: z.boolean().optional()");
+    expect(mcp).toContain("split_halves_count: z.union([z.literal(2), z.literal(3), z.literal(4)])");
+    expect(mcp).toContain("input.split_halves_enabled === true || input.split_halves_count !== undefined");
+    expect(mcp).toContain("SPLIT_HALVES_NOT_RELEASED");
+    expect(mcp.indexOf("SPLIT_HALVES_NOT_RELEASED")).toBeLessThan(mcp.indexOf("const missing = missingSteps"));
   });
 });
