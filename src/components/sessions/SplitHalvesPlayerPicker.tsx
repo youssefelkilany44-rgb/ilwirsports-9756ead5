@@ -53,8 +53,8 @@ export function SplitHalvesPlayerPicker({
         })}
       </div>
       <p className="text-[11px] text-mist">
-        You pay only for your selected package. Full-match players receive a lineup
-        priority label; the host controls positions and bench rotation.
+        Your badge shows 1H, 2H or FULL. Your host manages the actual half timing,
+        positions and substitutions; choosing a package does not reserve a specific half.
       </p>
       <p className="sr-only">{splitHalvesPriceSummary(config)}</p>
     </fieldset>

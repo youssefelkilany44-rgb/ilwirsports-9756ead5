@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20261113194000_spec036_split_halves_new_only.sql", "utf8");
+const attestationMigration = readFileSync("supabase/migrations/20261113230000_spec036_split_halves_trusted_qr_attestation.sql", "utf8");
 const HOST = "00000000-0000-4000-8000-000000000001";
 const PLAYER = "00000000-0000-4000-8000-000000000002";
 const OTHER = "00000000-0000-4000-8000-000000000003";
@@ -14,8 +15,9 @@ const EDITABLE = "00000000-0000-4000-8000-000000000088";
 // A minimal stand-in for the pre-existing canonical RPCs and data types. The
 // migration itself runs unmodified against disposable PostgreSQL/PGlite.
 const fixture = `
-CREATE ROLE anon; CREATE ROLE authenticated;
-CREATE SCHEMA auth;
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA auth; CREATE SCHEMA storage;
+CREATE TABLE storage.objects(bucket_id text NOT NULL,name text NOT NULL);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT NULLIF(current_setting('test.user_id',true),'')::uuid $$;
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'authenticated'::text $$;
@@ -118,6 +120,17 @@ const newSessionData = {
   capacity:24,fee_cents:1800,currency:"MYR",visibility:"public",
   include_host:true,payment_qr_url:"https://example.com/host-qr.png",
 };
+const tiers3 = {"1":700,"2":1300,"3":1800};
+function createCertificateRequest(p_data: typeof newSessionData = newSessionData): string {
+  return JSON.stringify({
+    p_data,p_halves_count:3,p_segment_minutes_note:25,p_tiers_cents:tiers3,
+  });
+}
+function editCertificateRequest(session: string): string {
+  return JSON.stringify({
+    p_session_id:session,p_halves_count:3,p_segment_minutes_note:25,p_tiers_cents:tiers3,
+  });
+}
 let db: PGlite;
 let sessionId = "";
 
@@ -126,6 +139,7 @@ describe("A102 migration — disposable PostgreSQL, no production writes", () =>
     db = new PGlite();
     await db.exec(fixture);
     await db.exec(migration);
+    await db.exec(attestationMigration);
   }, 60_000);
   afterAll(async () => { await db?.close(); });
 
@@ -180,6 +194,109 @@ describe("A102 migration — disposable PostgreSQL, no production writes", () =>
     const full=await db.query("SELECT halves_selected,amount_cents_snapshot FROM public.session_split_halves_bookings WHERE session_id=$1",[sessionId]);
     expect(full.rows[0]).toMatchObject({halves_selected:3,amount_cents_snapshot:1800});
   });
+  it("locks verified host QR upload bytes during pending proof and after a session uses them", async () => {
+    const filePath = HOST + "/qr-1763040000000.png";
+    const url = "https://project.supabase.co/storage/v1/object/sign/manual-payments/" + filePath + "?token=example";
+    const before = await db.query("SELECT public.split_halves_qr_path_is_locked($1) AS locked",[filePath]);
+    expect(before.rows[0]).toEqual({locked:false});
+    await db.query(
+      "INSERT INTO public.session_split_halves_attestations(actor_user_id,action,payment_qr_url,full_amount_cents,verified_qr_sha256,request_args) VALUES ($1,'create',$2,1800,$3,'{}')",
+      [HOST,url,"a".repeat(64)],
+    );
+    const during = await db.query("SELECT public.split_halves_qr_path_is_locked($1) AS locked",[filePath]);
+    expect(during.rows[0]).toEqual({locked:true});
+    const unrelated = await db.query("SELECT public.split_halves_qr_path_is_locked($1) AS locked",[HOST+"/receipt.png"]);
+    expect(unrelated.rows[0]).toEqual({locked:false});
+    const policies=await db.query(
+      "SELECT policyname,permissive FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname LIKE 'split halves verified qr%' ORDER BY policyname");
+    expect(policies.rows).toHaveLength(2);
+    expect(policies.rows.every((row:any)=> row.permissive==='RESTRICTIVE')).toBe(true);
+  });
+  it("denies authenticated certificate writes and old unverified RPC access", async () => {
+    const noInsert = await db.query(
+      "SELECT has_table_privilege('authenticated','public.session_split_halves_attestations','INSERT') AS granted"
+    );
+    expect(noInsert.rows[0]).toEqual({granted:false});
+    const noSelect = await db.query(
+      "SELECT has_table_privilege('authenticated','public.session_split_halves_attestations','SELECT') AS granted"
+    );
+    expect(noSelect.rows[0]).toEqual({granted:false});
+    const checkedCreate = await db.query(
+      "SELECT has_function_privilege('authenticated','public.create_session_with_split_halves_attested(jsonb,smallint,smallint,jsonb,uuid)','EXECUTE') AS granted"
+    );
+    expect(checkedCreate.rows[0]).toEqual({granted:true});
+    const checkedEdit = await db.query(
+      "SELECT has_function_privilege('authenticated','public.update_session_split_halves_attested(uuid,smallint,smallint,jsonb,uuid)','EXECUTE') AS granted"
+    );
+    expect(checkedEdit.rows[0]).toEqual({granted:true});
+  });
+  it("requires a matching host/action/URL/price certificate and consumes it once", async () => {
+    const tiers = JSON.stringify({"1":700,"2":1300,"3":1800});
+    const cert = await db.query<{id:string}>(
+      "INSERT INTO public.session_split_halves_attestations(actor_user_id,action,payment_qr_url,full_amount_cents,verified_qr_sha256,request_args) VALUES ($1,'create',$2,1800,$3,$4::jsonb) RETURNING id",
+      [HOST,newSessionData.payment_qr_url,"a".repeat(64),createCertificateRequest()],
+    );
+    const id=cert.rows[0].id;
+    await db.query("SELECT set_config('test.user_id',$1,false)",[OTHER]);
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(newSessionData),tiers,id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    await db.query("SELECT set_config('test.user_id',$1,false)",[HOST]);
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify({...newSessionData,payment_qr_url:"https://wrong.example/qr.png"}),tiers,id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(newSessionData),JSON.stringify({"1":700,"2":1300,"3":1900}),id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    // A valid QR certificate is not permission to alter other creation
+    // fields after server host-limit/hooks validation has completed.
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify({...newSessionData,title:"Bypass server checks"}),tiers,id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    const made = await db.query<{id:string}>(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id AS id",
+      [JSON.stringify(newSessionData),tiers,id],
+    );
+    expect(made.rows[0].id).toMatch(/^[0-9a-f-]{36}$/);
+    const consumed = await db.query("SELECT count(*)::int AS n FROM public.session_split_halves_attestations WHERE id=$1",[id]);
+    expect(consumed.rows[0]).toEqual({n:0});
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(newSessionData),tiers,id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+  });
+  it("expires certificates; failed canonical create rolls consumption back atomically", async () => {
+    const tiers=JSON.stringify({"1":700,"2":1300,"3":1800});
+    const expired = await db.query<{id:string}>(
+      "INSERT INTO public.session_split_halves_attestations(actor_user_id,action,payment_qr_url,full_amount_cents,verified_qr_sha256,request_args,expires_at) VALUES ($1,'create',$2,1800,$3,$4::jsonb,now()-interval '1 second') RETURNING id",
+      [HOST,newSessionData.payment_qr_url,"b".repeat(64),createCertificateRequest()],
+    );
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(newSessionData),tiers,expired.rows[0].id],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    const badData = {...newSessionData,sport_id:BADMINTON};
+    const cert=await db.query<{id:string}>(
+      "INSERT INTO public.session_split_halves_attestations(actor_user_id,action,payment_qr_url,full_amount_cents,verified_qr_sha256,request_args) VALUES ($1,'create',$2,1800,$3,$4::jsonb) RETURNING id",
+      [HOST,newSessionData.payment_qr_url,"c".repeat(64),createCertificateRequest(badData)],
+    );
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(badData),tiers,cert.rows[0].id],
+    )).rejects.toThrow(/SPLIT_HALVES_SPORT_NOT_SUPPORTED/);
+    const afterFailure=await db.query("SELECT count(*)::int AS n FROM public.session_split_halves_attestations WHERE id=$1",[cert.rows[0].id]);
+    expect(afterFailure.rows[0]).toEqual({n:1});
+    await expect(db.query(
+      "SELECT (public.create_session_with_split_halves_attested($1::jsonb,3::smallint,25::smallint,$2::jsonb,$3::uuid)).id",
+      [JSON.stringify(badData),tiers,cert.rows[0].id],
+    )).rejects.toThrow(/SPLIT_HALVES_SPORT_NOT_SUPPORTED/);
+    const afterRetry=await db.query("SELECT count(*)::int AS n FROM public.session_split_halves_attestations WHERE id=$1",[cert.rows[0].id]);
+    expect(afterRetry.rows[0]).toEqual({n:1});
+  });
   it("allows safe existing-session enable/edit/disable before a player joins", async () => {
     const tiers = JSON.stringify({"1":700,"2":1300,"3":1800});
     const on = await db.query(
@@ -200,6 +317,36 @@ describe("A102 migration — disposable PostgreSQL, no production writes", () =>
     const untouched = await db.query("SELECT fee_cents FROM public.sessions WHERE id=$1",[EDITABLE]);
     // Disabling restores the original full-match flat fee rather than changing price.
     expect(untouched.rows[0]).toEqual({fee_cents:1900});
+  });
+  it("attested edits bind host/session/QR/fee and leave legacy editor ungranted", async () => {
+    await db.query("SELECT set_config('test.user_id',$1,false)",[HOST]);
+    const tierText=JSON.stringify({"1":700,"2":1300,"3":1800});
+    const check=await db.query(
+      "SELECT has_function_privilege('authenticated','public.update_session_split_halves(uuid,smallint,smallint,jsonb)','EXECUTE') AS granted");
+    expect(check.rows[0]).toEqual({granted:false});
+    const issue=async (session:string, amount:number) => {
+      const cert=await db.query<{id:string}>(
+        "INSERT INTO public.session_split_halves_attestations(actor_user_id,action,session_id,payment_qr_url,full_amount_cents,verified_qr_sha256,request_args) VALUES ($1,'edit',$2,$3,$4,$5,$6::jsonb) RETURNING id",
+        [HOST,session,"https://example.com/reusable-static-qr.png",amount,"f".repeat(64),editCertificateRequest(session)],
+      );
+      return cert.rows[0].id;
+    };
+    const wrong=await issue(LEGACY,1800);
+    await expect(db.query(
+      "SELECT public.update_session_split_halves_attested($1::uuid,3::smallint,25::smallint,$2::jsonb,$3::uuid)",
+      [EDITABLE,tierText,wrong],
+    )).rejects.toThrow(/SPLIT_HALVES_QR_ATTESTATION_REQUIRED/);
+    const good=await issue(EDITABLE,1800);
+    const changed=await db.query(
+      "SELECT public.update_session_split_halves_attested($1::uuid,3::smallint,25::smallint,$2::jsonb,$3::uuid) AS enabled",
+      [EDITABLE,tierText,good],
+    );
+    expect(changed.rows[0]).toEqual({enabled:true});
+    const certConsumed=await db.query("SELECT count(*)::int AS n FROM public.session_split_halves_attestations WHERE id=$1",[good]);
+    expect(certConsumed.rows[0]).toEqual({n:0});
+    const guest = await db.query(
+      "SELECT fee_cents FROM public.sessions WHERE id=$1",[EDITABLE]);
+    expect(guest.rows[0]).toEqual({fee_cents:1800});
   });
   it("blocks unpriced legacy join; snapshots a 2H choice and prevents switching after joining", async () => {
     await db.query("SELECT set_config('test.user_id',$1,false)",[PLAYER]);

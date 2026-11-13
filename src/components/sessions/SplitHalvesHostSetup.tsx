@@ -157,8 +157,8 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
               );
             })}
             <p className="text-[11px] leading-relaxed text-mist">
-              The player pays for their selected package. Full-match players are visually marked
-              for priority; existing lineup and bench permissions are not overridden.
+              The player pays for their chosen package. Badges show 1H, 2H or FULL;
+              you manage the actual half timing and bench rotations.
             </p>
           </div>
         </>

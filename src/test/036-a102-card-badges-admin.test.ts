@@ -43,6 +43,6 @@ describe("A102 seven owner annotations — simple premium tier prices and admin 
     const src = readFileSync("src/lib/sessions/split-halves-edit.functions.ts","utf8");
     expect(src).toContain('if (!SPLIT_HALVES_RELEASE_ENABLED)');
     expect(src).toContain('SPLIT_HALVES_NOT_RELEASED');
-    expect(src).toContain('assertOwnedStaticDuitNowQr');
+    expect(src).toContain('issueSplitHalvesAttestation');
   });
 });

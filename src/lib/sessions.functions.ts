@@ -348,18 +348,40 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     // Split-only creates wrap the EXISTING secure create RPC inside the same
     // PostgreSQL transaction. No extra QR: every tier reuses payment_qr_url.
     // Legacy creates retain the original RPC and arguments unchanged.
+    // Server issues this short-lived certificate only after QR byte checks.
+    // The DB consumes it atomically with creation; direct unguarded RPCs
+    // remain revoked from authenticated clients.
+    const splitData = splitConfig
+      ? Object.fromEntries(Object.entries(createArgs).map(([key, value]) => [key.slice(1), value]))
+      : null;
+    const splitTiersCents = splitConfig
+      ? Object.fromEntries(splitConfig.tiers.map((tier) => [String(tier.halves), tier.price_cents]))
+      : null;
+    const splitAttestationId = splitConfig
+      ? await (await import("@/lib/sessions/split-halves-attestation.server"))
+          .issueSplitHalvesAttestation({
+            actorUserId: userId,
+            action: "create",
+            sessionId: null,
+            paymentQrUrl: cleaned.payment_qr_url ?? null,
+            fullAmountCents: splitHalvesPriceForChoice(splitConfig, splitConfig.halves_count),
+            requestArgs: {
+              p_data: splitData,
+              p_halves_count: splitConfig.halves_count,
+              p_segment_minutes_note: splitConfig.segment_minutes_note,
+              p_tiers_cents: splitTiersCents,
+            },
+          })
+      : null;
     const splitArgs = splitConfig ? {
-      p_data: Object.fromEntries(
-        Object.entries(createArgs).map(([key, value]) => [key.slice(1), value]),
-      ),
+      p_data: splitData,
+      p_attestation_id: splitAttestationId,
       p_halves_count: splitConfig.halves_count,
       p_segment_minutes_note: splitConfig.segment_minutes_note,
-      p_tiers_cents: Object.fromEntries(
-        splitConfig.tiers.map((tier) => [String(tier.halves), tier.price_cents]),
-      ),
+      p_tiers_cents: splitTiersCents,
     } : null;
     const { data: row, error } = (await supabase.rpc(
-      (splitArgs ? "create_session_with_split_halves" : "create_session_with_host_participant") as never,
+      (splitArgs ? "create_session_with_split_halves_attested" : "create_session_with_host_participant") as never,
       (splitArgs ?? createArgs) as never,
     )) as { data: any; error: any };
     if (error) throw new Error(error.message);
