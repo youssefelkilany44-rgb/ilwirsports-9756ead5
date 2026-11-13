@@ -169,6 +169,13 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
       if (data.recurrence_rule) {
         throw new Error("SPLIT_HALVES_SERIES_PENDING: weekly/recurring packages require verified series inheritance.");
       }
+      if (fullCents > 0) {
+        // The browser's verified flag is never authoritative. Download only
+        // the host's own private QR object and decode it on the server to
+        // reject fixed-price dynamic QR before creating any paid booking.
+        const { assertOwnedStaticDuitNowQr } = await import("@/lib/sessions/split-halves-qr.server");
+        await assertOwnedStaticDuitNowQr(data.payment_qr_url, userId);
+      }
     }
     // Server-side validation: reject invalid cross-field combinations so we
     // never persist a known-bad state (e.g. Cricket T10 + leather ball).
