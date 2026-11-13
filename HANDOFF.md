@@ -7677,3 +7677,9 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - Source evidence/spec/task crosswalk: `specs/036-storefront-admin-confidence/r67-gsc-finalized-snapshot-20261113.md`.
 - Initial focused regression 14/14 PASS and `git diff --check` clean; Spec Kit CLI self-check 0.16.4 reports optional newer release, NOT upgraded. Full TypeScript/main guard/push/hosted Lovable deploy/live cron have NOT been claimed.
 - NEXT: review scoped diff, repeat tests, evaluate protected merge versus PR. Only after exact Lovable deployment re-run authorized cron and confirm matched Google Pacific daily totals. No fabricated Google indexing, GA4 or AdSense approvals.
+
+## 2026-11-14 MYT — R68 AdSense review-only owner reactivation
+- Connected Google AdSense rejection email (25 Oct 2026) generic "fix issues", same pub-8601180242474373 as site; no exact Policy Center issue disclosed.
+- Existing review flag was ineffective because SSR and SPA loaders checked only ADS_ENABLED; new production default review flag bootstraps Google script on eligible public pages after Consent Mode, never any units while not approved, excludes sessions/payment/worship/admin/store. No production env secret required; explicit flags false roll back. Dashboard raw SSR scanner understands script injected by consent bootstrap.
+- All 54 focused tests PASS. Related PR #44 already exists for distinct R67 GSC final-data fix; both changes now in the same isolated branch, no A102 touch. Main/Lovable live SHA still requires verification, host CI pre-runner failures earlier recorded in issue #30. DO NOT claim release from branch push.
+- NEXT: review focused diff, commit, pre-push guard, GitHub protected integration, exact Lovable import, external script QA, then owner reviews AdSense Sites issue and only then requests approval. Do NOT turn on ADS_ENABLED or represent account as Ready.

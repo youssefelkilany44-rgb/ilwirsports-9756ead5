@@ -39,3 +39,13 @@ export function isAdForbiddenRoute(pathname: string): boolean {
   const p = stripLocale(pathname);
   return isWorshipContext(pathname) || AD_FORBIDDEN.some((re) => re.test(p));
 }
+
+/** AdSense ownership-code review is for editorial/public discovery, not private
+ * play, joining, payment, account or commerce workflows (including localized URLs).
+ * It never grants ad-unit permission: adsAllowedOnRoute remains the separate gate.
+ */
+export function isAdSenseVerificationRoute(pathname: string): boolean {
+  if (isAdForbiddenRoute(pathname)) return false;
+  const p = stripLocale(pathname);
+  return !/^\/(sessions|session|store|cart|account|login|signin|sign-in|signup|sign-up|register|join|pay|payment|profile|bookings|my-sessions)(\/|$)/i.test(p);
+}
