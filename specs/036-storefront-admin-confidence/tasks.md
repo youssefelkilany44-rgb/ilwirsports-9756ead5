@@ -833,3 +833,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [C TEST] 18/18 focused tests including disposable PostgreSQL unique-index and source recovery checks PASS.
 - [ ] [C RELEASE] TypeScript + protected GitHub main push, Lovable exact import/deploy and verified production cron response with `bellsRestored` and `reconciliationFailed` metrics.
 - [ ] [D ACTUAL] A genuine MVP winner's award, bell, opt-in push/email, celebration and leaderboard counter readback; test missing bell recovery in isolated QA fixture without fabricating production awards.
+
+## A102 — Split-Halves / Pay-as-you-play (new Football/Futsal sessions only; release blocked, 13 Nov 2026)
+- [x] A102-A/B1 Source-only split model and gated host creation controls: 2/3/4 segments, count +/- stepper, per-tier MYR cents, optional minutes note, Football/Futsal sport-only; legacy OFF unchanged. Verified 10/10 focused tests and 0 TypeScript errors.
+- [x] A102-B2 Server fail-closed refusal before database mutations for any premature split create intent; old session and join RPCs remain unchanged.
+- [ ] A102-B3/B4 Additive secure DB persistence, atomic per-player package selection inside Pick Your Spot after Dua, exact receipt/OCR/host payment amount, lineup badge/bench and card tier prices, future-series handling and MCP parity. Do not turn on feature or migrate existing sessions until acceptance.
+- [ ] A102-C/D Signed-in QA (new vs existing; weekly; free and paid; phone and gender), PGlite 2..4 segments/receipt race, Chrome mobile, protected GitHub/Lovable deployment and post-publish release proof. Do not modify current paid or live sessions.
+- Source/spec acceptance: `a102-split-halves-spec-kit.md`. **FEATURE FLAG OFF — NOT PRODUCTION READY.**

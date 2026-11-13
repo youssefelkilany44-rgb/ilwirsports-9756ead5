@@ -84,6 +84,9 @@ const SessionInput = z.object({
   lng: z.number().min(-180).max(180).optional().nullable(),
   capacity: z.number().int().min(2).max(200),
   fee_cents: z.number().int().min(0).max(100000).default(0),
+  // Reserved optional field. A102 is fail-closed until atomic join and
+  // receipt authority are deployed; never silently discard a paid tier intent.
+  split_halves: z.unknown().optional(),
   currency: z.string().default("MYR"),
   visibility: z.enum(["public", "private", "club", "unlisted"]).default("public"),
   access: z.enum(["open", "private"]).default("open"),
@@ -136,6 +139,11 @@ export type SessionCreateData = z.infer<typeof SessionInput>;
  * posting rights, sport settings, hooks — runs identically for both.
  */
 export async function createSessionCore(supabase: any, userId: string, data: SessionCreateData) {
+  // The opt-in create mode must not produce a legacy flat-fee session by
+  // silently dropping tiers. Reject before ANY mutation while release is OFF.
+  if (data.split_halves != null && data.split_halves !== false) {
+    throw new Error("SPLIT_HALVES_NOT_RELEASED: package joining and payment validation are not available yet.");
+  }
   {
     // Sanitize play_format against the sport so callers can't sneak in
     // a "11v11" futsal or arbitrary string. Invalid values fall back to null.

@@ -95,6 +95,11 @@ import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } fr
 import { capacityForLineup } from "@/lib/lineup/capacity";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
+import {
+  SPLIT_HALVES_RELEASE_ENABLED,
+  type SplitHalvesConfig,
+} from "@/lib/sessions/split-halves";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => requireAuthClient(),
@@ -173,6 +178,9 @@ const DEFAULT_FORM = {
   capacity: 12,
   fee_mode: "free" as "free" | "split" | "fixed",
   fee_cents: 0,
+  // New-session-only opt-in. Deliberately absent from server create payload
+  // until atomic package joins, price/receipt matching and MCP are released.
+  split_halves: null as SplitHalvesConfig | null,
   currency: "MYR" as (typeof CURRENCIES)[number],
   visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
@@ -1687,6 +1695,14 @@ function FormatStep({
             </p>
           )}
         </Field>
+      )}
+
+      {SPLIT_HALVES_RELEASE_ENABLED && isFootballish && (
+        <SplitHalvesHostSetup
+          sportName={form.sport_name}
+          value={form.split_halves ?? null}
+          onChange={(config) => update({ split_halves: config })}
+        />
       )}
 
       <TeamsLineupStep
