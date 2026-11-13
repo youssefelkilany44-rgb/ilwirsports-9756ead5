@@ -838,19 +838,28 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [PHASE A] Reconciled genuine connected GSC performance with misleading internal zero snapshot; date lag documented. Derived defect, not a new owner annotation.
 - [x] [PHASE B] Finalized date discovery (10 Pacific days), genuine property totals, no synthetic zero, cron auth unchanged; isolated from A102.
 - [x] [PHASE C focused] Initial 14/14 GSC/Article Brain MCP tests passed; diff whitespace check clean. Details: `r67-gsc-finalized-snapshot-20261113.md`.
-- [ ] [PHASE C release] Compile/CI, code review, main guard, non-force GitHub merge/push, Lovable source import and exact live SHA verification.
+- [x] [PHASE C release] 8 GB protected guard and diff review passed; PR #44 merged to main e772437ee; Lovable imported matching source and deployed f1f4fba6; public release checked. Hosted GitHub CI remained pre-runner-unavailable (issue #30), not a code failure.
 - [ ] [PHASE D] Authenticated cron receipt and independently identical-day GSC totals, admin/mobile views, historical false-zero backfill policy, GA4/AdSense indexing checks.
 
 ## R68 / existing A101 AdSense approval flow — owner activation (14 Nov 2026 MYT)
 - [x] [A] Read latest real AdSense account email (25 Oct 2026; publisher pub-8601180242474373); email confirms corrections needed but no specific issue.
 - [x] [B] Production-default review-only loader, shared SSR/client route exclusions, no paid ad units or approval claim; corrected admin scanner/default verification URLs.
 - [x] [C focused] 54/54 AdSense/GSC/Article Agent focused tests passed and diff whitespace clean. Spec: r68-adsense-review-only-loader-20261114.md.
-- [ ] [C release] Run full protected guard, secure GitHub main integration, Lovable same-SHA import/deploy, public code/network assertion.
-- [ ] [D] Inspect actual Google Sites/Policy Center issue, prove public script and no session/checkout/admin requests, ask owner to request review after Google requirements met; external decision not under our control.
+- [x] [C release] Full 8 GB protected guard, PR #44 main integration, exact Lovable source import/deploy f1f4fba6; public AdSense loader verified on /, /blog, /about and absent from sessions, /deen, /checkout, /store and /settings/adsense-review.
+- [x] [D owner action] Owner screenshot proves site ownership verified and review requested 2026-11-14 01:12 MYT; Google Sites status now Getting ready, payments information present.
+- [ ] [D Google] Approval decision and specific Policy Center status remain external/unverified. The owner's Sites list reports ads.txt Not found even though live /ads.txt is HTTP200 with correct pub-ID; allow Google recrawl, do not reapply.
 
 ## R69 / existing SEO/Article Brain annotation — public crawler-health 500 (14 Nov 2026 MYT)
 - [x] [A] Captured live GET /api/crawler-health 500 "Server function info not found" after real Lovable release; deduplicated into existing SEO-health group.
 - [x] [B] Split server-side computation from RPC wrapper; public HTTP route now directly executes diagnostic; sanitize unexpected error response.
 - [x] [C focused] 21/21 crawler-health regression/contract tests PASS, diff review 0 findings. Spec: r69-crawler-health-500-20261114.md.
-- [ ] [C release] Protected full guard, non-force GitHub merge, Lovable same-source publish, independent public deploy verification.
-- [ ] [D live] GET /api/crawler-health returns 200 or honest structured 503 (not missing server-function registry), inspect four checks; no change to AdSense approvals or sensitive paths.
+- [x] [C release] Full protected 8 GB guard PASS; PR #45 merged to main 8d7ccdc21; Lovable imported identical SHA and published deployment 3ed6ca3f; independent x-deployment-id verified.
+- [x] [D live] Public GET /api/crawler-health HTTP200, ok=true with four checks passing (ads.txt, 378 sitemap URLs, thin hubs, canonical origin). Sensitive routes exclude executable AdSense script; no approval claim.
+
+## R70 / existing A101 SEO content quality — club directory substantiation (14 Nov 2026 MYT)
+- [x] [A] Connected OpenSEO 50-page audit: 28 thin-content club/home warnings; production SQL confirms 112 public, unverified directory listings, largely one-member stock or empty pages.
+- [x] [B] Prepared shared pure quality gate for canonical and locale club pages plus sitemap; single-owner directory rows are noindex unless independent meaningful first-party content/verification/activity. No club, payment, session, or article record altered. Spec: r70-directory-club-substance-20261114.md.
+- [x] [C focused] 18/18 focused Vitest cases across two suites pass; diff review 0 findings; whitespace check clean.
+- [ ] [C full] Full 8 GB protected guard, TypeScript and committed-closure check.
+- [ ] [C release] Push branch, PR merge to main, Lovable exact SHA import/deploy.
+- [ ] [D live] Verify noindex thin club, retained indexability of substantial real clubs, sitemap output, public crawler health, and no AdSense regressions.

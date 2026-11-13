@@ -60,6 +60,8 @@ export const Route = createFileRoute("/$locale/club/$slug")({
     const substantial = isSubstantialClub({
       member_count: (club as any)?.member_count,
       description: club?.description,
+      listing_kind: club?.listing_kind,
+      verified: club?.verified,
       sessionsCount: loaderData?.sessions?.length ?? 0,
       tournamentsCount: loaderData?.tournaments?.length ?? 0,
     });
