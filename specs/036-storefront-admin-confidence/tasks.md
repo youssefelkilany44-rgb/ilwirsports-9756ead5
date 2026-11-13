@@ -833,3 +833,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [C TEST] 18/18 focused tests including disposable PostgreSQL unique-index and source recovery checks PASS.
 - [ ] [C RELEASE] TypeScript + protected GitHub main push, Lovable exact import/deploy and verified production cron response with `bellsRestored` and `reconciliationFailed` metrics.
 - [ ] [D ACTUAL] A genuine MVP winner's award, bell, opt-in push/email, celebration and leaderboard counter readback; test missing bell recovery in isolated QA fixture without fabricating production awards.
+
+## R67 / existing R36-A101 — Finalized Google Search Console snapshots (13 Nov 2026)
+- [x] [PHASE A] Reconciled genuine connected GSC performance with misleading internal zero snapshot; date lag documented. Derived defect, not a new owner annotation.
+- [x] [PHASE B] Finalized date discovery (10 Pacific days), genuine property totals, no synthetic zero, cron auth unchanged; isolated from A102.
+- [x] [PHASE C focused] Initial 14/14 GSC/Article Brain MCP tests passed; diff whitespace check clean. Details: `r67-gsc-finalized-snapshot-20261113.md`.
+- [ ] [PHASE C release] Compile/CI, code review, main guard, non-force GitHub merge/push, Lovable source import and exact live SHA verification.
+- [ ] [PHASE D] Authenticated cron receipt and independently identical-day GSC totals, admin/mobile views, historical false-zero backfill policy, GA4/AdSense indexing checks.

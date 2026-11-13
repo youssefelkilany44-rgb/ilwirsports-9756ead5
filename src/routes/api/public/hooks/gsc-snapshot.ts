@@ -5,21 +5,21 @@
  * admin dashboard can render 7/28/90-day trends without re-querying
  * Google every page load.
  *
- * Auth: anon `apikey` header (Supabase pattern). The route lives under
- * /api/public/* so the published-site auth guard is bypassed.
+ * Auth: requireCronAuth validates a private bearer against the Supabase vault.
+ * The /api/public/* path bypasses site auth, so the per-hook gate is mandatory.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import {
-  readGscMetricRows, propertyTotals, type GscMetricRow,
+  readGscMetricRows, propertyTotals, latestObservedGscDate, gscPacificDay, type GscMetricRow,
 } from "@/lib/gsc-snapshot-aggregation";
 
 type GscRow = GscMetricRow;
 
 async function queryGsc(
-  start: string, end: string, dimension: "property" | "page",
+  start: string, end: string, dimension: "property" | "page" | "date",
 ): Promise<GscRow[] | null> {
   const lk = process.env.LOVABLE_API_KEY;
   const ck = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
@@ -36,7 +36,9 @@ async function queryGsc(
       },
       body: JSON.stringify({
         startDate: start, endDate: end, type: "web",
+        dataState: "final",
         ...(dimension === "page" ? { dimensions: ["page"], rowLimit: 500 }
+          : dimension === "date" ? { dimensions: ["date"], rowLimit: 10, aggregationType: "byProperty" }
           : { rowLimit: 1, aggregationType: "byProperty" }),
       }),
     });
@@ -89,7 +91,19 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
       POST: async ({ request }) => {
         const gate = await requireCronAuth(request);
         if (gate) return gate;
-        const end = new Date(Date.now() - 86400000).toISOString().slice(0, 10); // yesterday (GSC lag)
+        // Google Search Analytics defaults to FINAL data. Recently completed
+        // days may not be available yet; discover the latest actual finalized
+        // Pacific-time day rather than silently saving a false zero for yesterday.
+        const now = new Date();
+        const newestAllowed = gscPacificDay(now, 1);
+        const dateRows = await queryGsc(gscPacificDay(now, 10), newestAllowed, "date");
+        if (!dateRows) {
+          return Response.json({ ok: false, reason: "gsc-unavailable" }, { status: 502 });
+        }
+        const end = latestObservedGscDate(dateRows, newestAllowed);
+        if (!end) {
+          return Response.json({ ok: false, reason: "gsc-no-finalized-traffic-day" }, { status: 503 });
+        }
         const start = end;
         // A page-dimension response is capped at 500 rows. Its sum is NOT the
         // site's total, and unweighted page CTR/position averages are wrong.
@@ -101,7 +115,8 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
         if (!propertyRows || !pageRows) {
           return Response.json({ ok: false, reason: "gsc-unavailable" }, { status: 502 });
         }
-        if (propertyRows.length === 0 && pageRows.length > 0) {
+        if (propertyRows.length === 0 ||
+            (propertyRows[0].impressions > 0 && pageRows.length === 0)) {
           return Response.json({ ok: false, reason: "gsc-aggregates-inconsistent" }, { status: 502 });
         }
         const totals = propertyTotals(propertyRows);
