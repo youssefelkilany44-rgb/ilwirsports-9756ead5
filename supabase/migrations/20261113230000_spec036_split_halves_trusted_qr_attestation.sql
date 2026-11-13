@@ -179,7 +179,18 @@ ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
 USING (bucket_id <> 'manual-payments' OR
   NOT public.split_halves_qr_path_is_locked(name));
 
--- Intentionally leave join_session_split_halves and join_and_claim_split_halves_spot
--- without authenticated EXECUTE pending full two-player QA and exact segment
--- allocation semantics. All public release flags remain OFF.
+-- The host's immutable QR was attested on CREATE/EDIT and the pixel bytes
+-- are locked by the Storage policies above. A player JOIN cannot set QR,
+-- tiers, full-match price, or another user's booking. It only selects their
+-- own quantity (1H/2H/FULL) against a DB-locked canonical tier and then
+-- executes the original join/lineup authorization+capacity checks atomically.
+-- Those functions already reject missing config, invalid tier, kicked users,
+-- and re-selection of a different package. Grant them to authenticated
+-- players *after* establishing the attested host creation boundary, never
+-- to anon/PUBLIC. This is not a release-flag enablement and does not promise
+-- individual H1/H2/H3 allocation (host controls rotation separately).
+GRANT EXECUTE ON FUNCTION public.join_session_split_halves(uuid,smallint),
+  public.join_and_claim_split_halves_spot(uuid,integer,text,smallint)
+  TO authenticated;
+-- All application release flags remain OFF until real two-player QA.
 COMMIT;

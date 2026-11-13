@@ -7,6 +7,7 @@ const attestationMigration = readFileSync("supabase/migrations/20261113230000_sp
 const HOST = "00000000-0000-4000-8000-000000000001";
 const PLAYER = "00000000-0000-4000-8000-000000000002";
 const OTHER = "00000000-0000-4000-8000-000000000003";
+const PLAYER2 = "00000000-0000-4000-8000-000000000004";
 const FOOTBALL = "00000000-0000-4000-8000-000000000011";
 const BADMINTON = "00000000-0000-4000-8000-000000000012";
 const LEGACY = "00000000-0000-4000-8000-000000000099";
@@ -143,16 +144,25 @@ describe("A102 migration — disposable PostgreSQL, no production writes", () =>
   }, 60_000);
   afterAll(async () => { await db?.close(); });
 
-  it("does not grant raw paid create/edit/join RPC access before server QR attestation is enforceable", async () => {
+  it("keeps raw create/edit denied but permits authenticated package joining only after QR attestation migration", async () => {
     for (const signature of [
       "public.create_session_with_split_halves(jsonb,smallint,smallint,jsonb)",
-      "public.join_session_split_halves(uuid,smallint)",
-      "public.join_and_claim_split_halves_spot(uuid,integer,text,smallint)",
       "public.update_session_split_halves(uuid,smallint,smallint,jsonb)",
     ]) {
       const r = await db.query(
         "SELECT has_function_privilege('authenticated',$1,'EXECUTE') AS allowed",[signature]);
       expect(r.rows[0]).toEqual({allowed:false});
+    }
+    for (const signature of [
+      "public.join_session_split_halves(uuid,smallint)",
+      "public.join_and_claim_split_halves_spot(uuid,integer,text,smallint)",
+    ]) {
+      const permitted = await db.query(
+        "SELECT has_function_privilege('authenticated',$1,'EXECUTE') AS allowed", [signature]);
+      const anon = await db.query(
+        "SELECT has_function_privilege('anon',$1,'EXECUTE') AS allowed", [signature]);
+      expect(permitted.rows[0]).toEqual({allowed:true});
+      expect(anon.rows[0]).toEqual({allowed:false});
     }
     const r = await db.query(
       "SELECT has_function_privilege('authenticated','public.get_session_split_halves_badges(uuid)','EXECUTE') AS allowed");
@@ -359,6 +369,34 @@ describe("A102 migration — disposable PostgreSQL, no production writes", () =>
     const repeat=await db.query("SELECT public.join_session_split_halves($1::uuid,2::smallint) AS status",[sessionId]);
     expect(repeat.rows[0]).toEqual({status:"joined"});
   });
+  it("executes the canonical split package join as authenticated JWT role, never anonymous", async () => {
+    await db.query("SELECT set_config('test.user_id',$1,false)",[PLAYER2]);
+    await db.exec("SET ROLE authenticated;");
+    try {
+      const joined=await db.query(
+        "SELECT public.join_session_split_halves($1::uuid,1::smallint) AS status",[sessionId]);
+      expect(joined.rows[0]).toEqual({status:"joined"});
+    } finally {
+      await db.exec("RESET ROLE;");
+    }
+    const booking=await db.query(
+      "SELECT halves_selected, amount_cents_snapshot FROM public.session_split_halves_bookings WHERE session_id=$1 AND user_id=$2",
+      [sessionId,PLAYER2]);
+    expect(booking.rows[0]).toEqual({halves_selected:1, amount_cents_snapshot:700});
+    // Keep this fixture isolated: clean up the test-only fourth player
+    // so the following private-roster assertions retain their original scope.
+    await db.query("DELETE FROM public.session_participants WHERE session_id=$1 AND user_id=$2",
+      [sessionId,PLAYER2]);
+    // An anonymous JWT has no EXECUTE privilege on either player join RPC.
+    for(const signature of [
+      "public.join_session_split_halves(uuid,smallint)",
+      "public.join_and_claim_split_halves_spot(uuid,integer,text,smallint)",
+    ]) {
+      const acl=await db.query("SELECT has_function_privilege('anon',$1,'EXECUTE') AS ok",[signature]);
+      expect(acl.rows[0]).toEqual({ok:false});
+    }
+  });
+
   it("locks package prices after joining but allows information-only minutes changes", async () => {
     await db.query("SELECT set_config('test.user_id',$1,false)",[HOST]);
     await expect(db.query(

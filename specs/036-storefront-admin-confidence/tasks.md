@@ -909,3 +909,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [C focused] 10/10 focused WhatsApp/card tests passed in 2 suites (4 new WhatsApp assertions), diff review zero findings and whitespace clean.
 - [ ] [C full] Post-share-change 8 GB TypeScript compile and push new draft-only PR43 branch checkpoint.
 - [ ] [D BLOCKED] Exact segment allocations/position bench privacy joins/QR paid-flow QA remain unimplemented. No production release or migration.
+
+## R75 / A102 14 Nov owner paid mode security-convergence checkpoint (source-only)
+- [x] [A] Reconciled original seven A102 screenshots with new five owner screenshots: #1/#2 club addressed by R74, #3 picker, #4 QR price, #5 host payment console are existing A102 scope, no fake new count. See r75-a102-authorized-player-join-20261114.md.
+- [x] [A] Verified source host console already reads `halves_selected` and `amount_cents_snapshot`, renders 1H/2H/FULL chip and checks OCR expected amount; single static host QR; no new real session mutation.
+- [x] [B] SQL after QR-attested CREATE/EDIT now GRANTs authenticated player JOIN and JOIN+claim (uses own JWT, canonical join, price lock); keeps unauthenticated/anon and all raw unverified CREATE/EDIT restricted. Does not enable global compile flag.
+- [x] [C focused] Disposable PGlite actual authenticated ROLE join+1H price snapshot and rejected anon privilege; existing wrong-actor/replay/payment/roster tests included. 31/31 pass across four suites.
+- [ ] [C final] Full protected 8GB TypeScript and branch code review, push draft PR #43, rebase on latest main only after verifying no conflicts; no silent local build.
+- [ ] [D auth/payment QA] Real Supabase Storage RLS/token/QR handling, two-account join/position/payment/host console/receipt/venue testing at 320/375/491; app legacy OFF and staff ON/OFF across new and edited sessions.
+- [ ] [D release] PR #43 merge/main deployment only once all financial and source security acceptance passes. Exact H1/H2/H3 per-segment assignments and count/rotation still require explicit UX/data decisions before automatic labeling.

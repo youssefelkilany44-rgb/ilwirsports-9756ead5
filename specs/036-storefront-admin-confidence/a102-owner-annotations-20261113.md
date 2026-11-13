@@ -36,3 +36,6 @@
 - [ ] Recurrence, reuse, payment/cancellation/refunds, host-initiated moves with modified packages; migrated data authority.
 - [ ] Real signed-in two-player mobile/desktop QA + QR payment screenshot/host moderation + guest privacy; empty/full/waitlist, newcomer phone/gender gates.
 - [ ] Independent SQL schema/trigger review, approved migration, protected merge, exact Lovable deploy and live readback. **DO NOT RELEASE UNTIL ACCEPTED.**
+
+## R75 addendum — 14 Nov 2026 authorization correction (draft)
+Earlier source snapshots described both JOIN RPC grants revoked. After short-lived server QR attestation and storage protection were implemented, that withholding also accidentally denied normal signed-in players their own tier-selected atomic join. R75 adds *player-only* authenticated EXECUTE after attested CREATE/EDIT; both raw host CREATE/EDIT remain denied, anonymous player joins denied, the app release flag and staff availability remain OFF in the draft. **This is not proof of real Supabase or QR payment flow acceptance**. Disposable PGlite test proved canonical actual ROLE authenticated package JOIN and MYR tier snapshot; two-account provider/browser QA still required before enabling the workflow.
