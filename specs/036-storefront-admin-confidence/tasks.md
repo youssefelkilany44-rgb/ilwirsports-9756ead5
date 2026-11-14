@@ -1022,3 +1022,8 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] Protected 8GB pre-push guard, branch PR, review/merge, matching Lovable source SHA and new live x-deployment-id.
 - [ ] [D A102] Staff-authorized global toggle, controlled real QA host/member create+edit, all-free and all-paid tiers, QR/receipt/pay-venue, roster and permission-negative cases in actual mobile browser. Keep permission OFF until reviewed controlled test window.
 - [ ] [D reporting] Group and reconcile all owner annotations into G1-G8 with distinct verified merge/publish/test receipts; 100% only when every owner acceptance row has proof.
+## R81 / Existing A102 — anonymous Split-Halves policy must not execute restricted helper (14 Nov MYT)
+- [x] [A] Real 375px guest /sessions reproduced HTTP200 error boundary and split config 401; exact PostgreSQL can_view_session SECURITY DEFINER ACL and RLS OR branch inspected (r81-guest-split-policy-20261114.md).
+- [x] [B] Forward-only, role-split public/authorized SELECT policies; original booking, money, QR, session privacy and can_view_session function grants preserved. 3/3 real PGlite regression and 39/39 session-core contract pass.
+- [ ] [C] Protected guard, independent SQL review, source commit and normal GitHub PR merge; migration rollback-only preflight + apply/tracking; Lovable deploy only matching commit.
+- [ ] [D] Real guest 320/375/491 /sessions no forbidden function error, anon only public config, authenticated host/member negative roles, source/live deployment proof, no fake payment actions.
