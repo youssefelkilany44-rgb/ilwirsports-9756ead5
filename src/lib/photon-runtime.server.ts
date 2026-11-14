@@ -3,11 +3,15 @@ import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
 
 let photonReady: Promise<void> | null = null;
 
-function isWorkersRuntime(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-}
-
-/** Initialize Photon once, using the same runtime-specific path as store image processing. */
+/**
+ * Initialize Photon from the emitted WASM asset in every server runtime.
+ *
+ * Do NOT import @cf-wasm/photon/workerd, even via a conditional dynamic import:
+ * Vite follows that branch during its client build and the package's raw .wasm
+ * ESM import fails in vite:wasm-fallback. The /others entrypoint takes explicit
+ * bytes through initPhoton, avoiding a workerd-only loader while preserving
+ * the exact same QR/image decoder on Cloudflare and Node.
+ */
 export async function ensurePhotonRuntime(): Promise<void> {
   if (photonReady) return photonReady;
 
@@ -17,11 +21,6 @@ export async function ensurePhotonRuntime(): Promise<void> {
   }
 
   photonReady = (async () => {
-    if (isWorkersRuntime()) {
-      await import("@cf-wasm/photon/workerd");
-      return;
-    }
-
     const base =
       (globalThis as { location?: { origin?: string } }).location?.origin ??
       process.env.PUBLIC_SITE_URL ??
@@ -29,7 +28,7 @@ export async function ensurePhotonRuntime(): Promise<void> {
     const response = await fetch(new URL(String(photonWasmUrl), base));
     if (!response.ok) throw new Error(`photon wasm fetch ${response.status}`);
     const wasmBytes = new Uint8Array(await response.arrayBuffer());
-    await initPhoton({ module: wasmBytes } as never);
+    await initPhoton({ module_or_path: wasmBytes });
   })().catch((error) => {
     photonReady = null;
     throw error;
