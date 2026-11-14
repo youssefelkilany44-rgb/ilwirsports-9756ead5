@@ -55,6 +55,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
+import { authBoot } from "@/lib/auth-boot";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession, checkSessionCreateCommit, getSessionJoinedCount } from "@/lib/sessions.functions";
 import { reportClientError } from "@/lib/error-reporter";
@@ -263,7 +264,57 @@ type CreateOutcome = "idle" | "submitting" | "delayed" | "unknown" | "succeeded"
 
 const wizardSlotsCountRequests = new Map<string, Promise<{ count: number }>>();
 
+/**
+ * The SSR beforeLoad auth gate intentionally cannot read browser storage.
+ * On hydration TanStack may reuse the already-loaded route without rerunning
+ * beforeLoad; therefore guard the component itself. Never paint the private
+ * host wizard until the canonical auth boot resolves to a user.
+ */
 function NewSessionPage() {
+  const navigate = useNavigate();
+  const [authorized, setAuthorized] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const resolve = () => {
+      if (!active) return;
+      const state = authBoot.getState();
+      // Auth boot's ~900ms timeout means "still unknown", NOT signed out.
+      // Await actual getSession/auth-event confirmation before redirecting.
+      if (!state.authConfirmed) return;
+      if (state.user) {
+        setAuthorized(true);
+      } else {
+        navigate({
+          to: "/login",
+          search: { redirect: "/sessions/new" } as never,
+          replace: true,
+        });
+      }
+    };
+    const unsubscribe = authBoot.subscribe(resolve);
+    void authBoot.ready().then(resolve).catch(() => {
+      // Failed boot alone cannot prove anonymous. Wait for a verified event,
+      // and leave the explicit sign-in link below as a manual recovery.
+    });
+    resolve();
+    return () => { active = false; unsubscribe(); };
+  }, [navigate]);
+
+  if (!authorized) {
+    return (
+      <div role="status" className="min-h-[70vh] flex flex-col items-center justify-center gap-4 bg-background px-6 text-center text-sm text-muted-foreground">
+        <p>Checking your account before opening the host wizard…</p>
+        <Link to="/login" search={{ redirect: "/sessions/new" } as never}
+          className="rounded-full border border-emerald-500/40 px-5 py-3 text-xs font-semibold text-foreground">
+          Sign in instead
+        </Link>
+      </div>
+    );
+  }
+  return <NewSessionEditor />;
+}
+
+function NewSessionEditor() {
   const navigate = useNavigate();
   const router = useRouter();
   const qc = useQueryClient();
