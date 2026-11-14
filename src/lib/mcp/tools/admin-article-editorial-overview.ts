@@ -6,6 +6,7 @@ import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { ILWIR_ARTICLE_CATEGORIES, summarizeEditorialCatalog } from "@/lib/article-editorial-categories";
 import { SPORTS } from "@/lib/seo-taxonomy";
+import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
 
 export default defineTool({
   name: "admin_article_editorial_overview",
@@ -30,9 +31,10 @@ export default defineTool({
         .select("id, slug, title, session_id, product_id, status, hero_job_status, hero_url, published_at, updated_at", { count: "exact" })
         .order("updated_at", { ascending: false }).range(0, 499),
       sb.from("gsc_snapshots").select("captured_for,source,clicks,impressions")
-        .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+        .order("captured_for", { ascending: false }).limit(30),
     ]);
     if (catalog.error) return errorResult("Could not read the editorial inventory.", "database_unavailable");
+    const gscEvidence = summarizeGscSnapshotEvidence((gsc.data ?? []) as GscSnapshotEvidenceRow[]);
     const rows = catalog.data ?? [];
     const totalCount = catalog.count ?? rows.length;
     const summary = summarizeEditorialCatalog(rows);
@@ -53,9 +55,13 @@ export default defineTool({
         updated_at: a.updated_at,
       })),
       search_console: gsc.error ? { state: "unavailable" }
-        : gsc.data ? { state: "snapshot", captured_for: gsc.data.captured_for, source: gsc.data.source,
-            clicks: gsc.data.clicks, impressions: gsc.data.impressions }
-          : { state: "no_snapshot" },
+        : gscEvidence.observed ? { state: "snapshot",
+            captured_for: gscEvidence.observed.captured_for, source: gscEvidence.observed.source,
+            clicks: gscEvidence.observed.clicks, impressions: gscEvidence.observed.impressions,
+            latest_saved_for: gscEvidence.latestSavedFor,
+            newer_zero_only_rows: gscEvidence.newerZeroOnlyRows,
+            observation_basis: gscEvidence.observationBasis }
+          : { state: "no_observed_traffic", latest_saved_for: gscEvidence.latestSavedFor },
       existing_mcp_commands: {
         discover: ["admin_article_editorial_overview", "store_list_articles", "store_get_article"],
         plan: ["admin_article_agent_plan", "admin_article_agent_status"],

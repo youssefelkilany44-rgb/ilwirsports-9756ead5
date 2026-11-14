@@ -2,6 +2,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
+import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
 
 export default defineTool({
   name: "admin_article_agent_status",
@@ -31,7 +32,7 @@ export default defineTool({
         .order("updated_at", { ascending: false }).limit(limit),
       sb.from("gsc_snapshots")
         .select("captured_for,source,clicks,impressions")
-        .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+        .order("captured_for", { ascending: false }).limit(30),
       sb.from("articles")
         .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
         .in("hero_job_status", ["failed", "processing", "completed"])
@@ -44,6 +45,7 @@ export default defineTool({
         .order("week_start", { ascending: false }).limit(limit),
     ]);
     if (articles.error) return errorResult("Article agent status unavailable: article query failed.", "database_unavailable");
+    const gscEvidence = summarizeGscSnapshotEvidence((gsc.data ?? []) as GscSnapshotEvidenceRow[]);
     return jsonResult({
       mode: "automatic_when_eligible",
       checked_at: new Date().toISOString(),
@@ -90,10 +92,16 @@ export default defineTool({
           provider_accepted_at: item.sent_at, reason: item.detail,
         })),
       },
-      search_console: gsc.error ? { state: "unavailable" } : gsc.data
-        ? { state: "snapshot", captured_for: gsc.data.captured_for, source: gsc.data.source,
-            clicks: gsc.data.clicks, impressions: gsc.data.impressions }
-        : { state: "no_snapshot" },
+      search_console: gsc.error ? { state: "unavailable" } : gscEvidence.observed
+        ? { state: "snapshot", captured_for: gscEvidence.observed.captured_for,
+            source: gscEvidence.observed.source, clicks: gscEvidence.observed.clicks,
+            impressions: gscEvidence.observed.impressions,
+            latest_saved_for: gscEvidence.latestSavedFor,
+            newer_zero_only_rows: gscEvidence.newerZeroOnlyRows,
+            observation_basis: gscEvidence.observationBasis,
+            note: "Last observed positive impressions; later 0/0 historical snapshots are not proof of finalized zero traffic." }
+        : { state: "no_observed_traffic", latest_saved_for: gscEvidence.latestSavedFor,
+            newer_zero_only_rows: gscEvidence.newerZeroOnlyRows },
     });
   },
 });

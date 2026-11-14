@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
+import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
 
 export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -18,7 +19,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         .order("updated_at", { ascending: false }).limit(20),
       supabaseAdmin.from("gsc_snapshots")
         .select("captured_for,clicks,impressions,source")
-        .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+        .order("captured_for", { ascending: false }).limit(30),
       supabaseAdmin.from("articles")
         .select("id,slug,title,status,hero_job_status,hero_job_started_at,hero_job_error,hero_url,metadata")
         .in("hero_job_status", ["failed", "processing", "completed"])
@@ -38,6 +39,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         .select("url,verdict,coverage_state,inspected_at,google_canonical,user_canonical")
         .order("inspected_at", { ascending: false }).limit(32),
     ]);
+    const gscEvidence = summarizeGscSnapshotEvidence((signals.data ?? []) as GscSnapshotEvidenceRow[]);
     return {
       ledgerAvailable: !runs.error,
       ledgerError: runs.error ? "Agent ledger is not installed or unavailable." : null,
@@ -92,7 +94,13 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         id: string; week_start: string; status: string; attempts: number;
         claimed_at: string; sent_at: string | null; detail: string | null;
       }>,
-      gsc: signals.data ?? null,
+      gsc: gscEvidence.observed,
+      gscEvidence: {
+        latestSavedFor: gscEvidence.latestSavedFor,
+        newerZeroOnlyRows: gscEvidence.newerZeroOnlyRows,
+        observationBasis: gscEvidence.observationBasis,
+        readAvailable: !signals.error,
+      },
       indexMonitorAvailable: !indexInspections.error,
       indexObservations: (indexInspections.data ?? []) as Array<{
         url: string; verdict: string; coverage_state: string | null;

@@ -82,10 +82,15 @@ function ArticleAgentAdmin() {
               <p className="mt-2 text-xs leading-5 text-muted-foreground">{data.ledgerError ?? "The cron schedule still requires independent verification on the deployed database."}</p>
             </section>
             <section className="rounded-2xl border border-border bg-card/60 p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Search Console snapshot</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Search Console · last observed traffic</p>
               <p className="mt-3 text-lg font-bold text-pearl">{data.gsc?.captured_for ?? "Not available"}</p>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                {data.gsc ? `${data.gsc.clicks} clicks, ${data.gsc.impressions} impressions; indexed status is not guaranteed.` : "A connected editor account does not confirm usable runtime credentials."}
+                {data.gsc ? `${data.gsc.clicks} clicks, ${data.gsc.impressions} impressions; Google indexing is not guaranteed.` : "No observed traffic snapshot. A connected editor account does not prove Google data delivery."}
+                {data.gscEvidence?.newerZeroOnlyRows > 0 && (
+                  <span className="mt-1 block text-amber-200">
+                    {data.gscEvidence.newerZeroOnlyRows} newer zero-only saved record(s) need finalization review, not a claim of no search traffic.
+                  </span>
+                )}
               </p>
             </section>
           </div>

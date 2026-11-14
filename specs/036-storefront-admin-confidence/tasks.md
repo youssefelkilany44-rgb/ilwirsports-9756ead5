@@ -1034,18 +1034,18 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R82 — HitPay health must report settings-first runtime rather than ambient env (14 Nov MYT)
 - [x] [A] Reproduced contradictory MCP sandbox top-level versus live settings+vault runtime, independently verified live PostgreSQL hitpay_runtime_mode() returns live.
 - [x] [B] Health-mode source fix isolated without money writes, two regression assertions and existing full MCP payment flow 13/13 pass.
-- [ ] [C] Protected TypeScript/guard, normal GitHub push and independent PR review, Lovable exact source and production deployment receipts.
-- [ ] [D] Production MCP reports actual live mode, distinguishes env-only vars, fails closed if resolver unavailable, no secret values leaked. Authenticated production payment-flow acceptance remains separate.
+- [x] [C] R82 PR #56 GitHub merge 5dac1dba5, protected TypeScript/guard, Lovable exact source, both-domain deployment proof.
+- [x] [D] R82 production read-only MCP reports effective live mode matching settings/Vault, clearly distinguishes environment-only diagnostics and fails closed. No secret value or transaction exposed. Actual paid checkout QA remains under A102.
 
 ## A103–A109 — 14 Nov 2026 browser screenshot annotations (7 distinct; see owner-a103-a109-20261114.md)
 - [x] [A103/A107 discovery] Global split_halves_hosting is currently ON; release flag true; real authenticated 320/375/491 wizard shows host setup. Host opt-in defaults OFF, staff OFF must hide without erasing existing config.
 - [ ] [A104] Community fee UI follows host package prices, blocks misleading fixed-price controls, respects single verified QR (or free no-QR) and server authority.
-- [ ] [A105] Descriptive full-title join/review/share URLs with collision-safe identity, canonical SEO and working legacy redirects; never rewrite old links blindly.
+- [x] [A105] Full-title slug deployed with transaction and alias; old/new /join, /session, /session/{slug}/review routes 200 and correct canonical in Chrome; unique collision checks passed; original old -foo URL preserved.
 - [ ] [A106] Tier price chips and fee labels only when a real split session is enabled; flat sessions preserve original amounts; responsive.
 - [ ] [A107] Live staff flip -> new host availability without manual reload, while off hides option, server authority consistent.
 - [ ] [A108] Admin can grant by exact unique friendly user handle with UUID confirmation, no ambiguous display-name matches and no accidental grants.
-- [ ] [A109] Investigate lost first-character usernames; safe generator/full display, uniqueness/collision protection, separate immutable auth UUID, no mass rename.
-- [ ] [C] Review/merge/deploy with protected gates, exact source and two-domain receipts.
+- [x] [A109] Root cause fixed for future automatic handles; exact 42 historical first-initial-loss accounts repaired via permanent aliases R83; one final NULL handle fixed R84; zero NULL/short/duplicates across 170 preserved profile UUIDs; Chrome old/new links and admin lookup passed.
+- [x] [C] A103–A109 source PR #57 merged, Lovable exact source/deployment verified on two domains; R83 PR #58 and R84 PR #59 follow-up identity patches also released. Other D payment and flag-off gates remain separately OPEN.
 - [ ] [D] Browser mobile/admin and auth/payment/privacy proof; no synthetic payments, membership grants or customer identity rewrites.
 
 ## A103–A109 Phase B checkpoint — 14 Nov 2026 19:06 MYT
@@ -1063,9 +1063,16 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R83 / A109 — repair 42 proven historical missing-first-letter player IDs while preserving old profile links
 - [x] [A] Database original-name provenance confirms 42 exact historical auto-generator failures, 42 distinct corrected handles, zero active collisions; no customer mutation during discovery.
 - [x] [B] Additive non-enumerable profile_username_aliases RLS/guards plus exact-match public RPC, staff-only rename archive trigger, old-handle profile and membership resolution, public canonical link. 4/4 PostgreSQL PGlite positive+negative and future-generator regressions.
-- [ ] [C] Protected TypeScript+git guard, GitHub PR merge, matching Lovable deploy ID on both domains, audited rollback-only PostgreSQL preflight, actual migration apply/tracking.
-- [ ] [D] Legacy and new profile URLs to same UUID with new canonical, no takeover and no paid membership grants; admin lookup by exact hyphen/old/new handle, mobile and privacy negative tests.
+- [x] [C] R83 PR #58 merged e0c8299, protected guard, both-domain Lovable f0512c20, rollback-only preflight, atomic migration 20261114193000 + receipt, 42 aliases.
+- [x] [D] R83 /u/ayan+zayan and /u/hmed+ahmed 320/375/491 HTTP200 + proper canonical; admin old/new exact handles same UUID, no grant; direct anon alias table enumeration revoked and three DB guards active; no alias takeover.
 
 ## Spec036 R84 / A109 — one final NULL historical player ID (no new annotation)
 - [x] 2026-11-14 production read-only audit: after 42 R83 corrected handles, zero remaining <3-character username, one historical NULL username with active auth and unchanged original display name. Proposed automatic lowercase handle has no current or retired collision; all 170 auth/profile UUIDs preserved.
-- [ ] R84 transactional minimal data-only migration/test/PR/release: ONLY one verified NULL username is assigned, no customer ID change or old-link loss. Source: r84-last-null-username-20261114.md.
+- [x] R84 PR #59 merged f959c857; Lovable both-domain deployment 4cad7795, rollback-only preflight, atomic data-only migration 20261114200500 and receipt. Real Chrome /u/yahia HTTP200 correct canonical at 320/375/491. 170 profiles same UUID checksum, 42 aliases, zero NULL/short/duplicate handles. No membership/payment/customer UUID changes.
+
+## R85 / G3 — Search Console observed-truth reporting (A38/A39/A52/A101, 14 Nov 2026 MYT)
+- [x] [A] OpenSEO FINAL property Nov 9: 51 impressions, Nov 10: 49; DB still saved Nov 11/12 premature 0/0 before R67. Latest-by-date status misleading; no automatic backfill or Google indexing guarantee.
+- [x] [B] Admin home/article page, weekly report and two Article Brain MCP responses use shared last-positive observed snapshot and warn on newer zero-only rows; raw history preserved. 18/18 focused tests pass.
+- [ ] [C] Protected TypeScript/guard + reviewed PR -> exact Lovable SHA, both-domain HTTP200 deployment.
+- [ ] [D] Signed-in admin/mobile GSC display and live MCP shows 2026-11-10 49 and two newer zero-only records, public routes no regression.
+- [ ] [G3 external] Google finalized daily cron/write receipts, historical premature zero backfill policy, Article Brain editorial quality, provider indexing and AdSense decision require separately verifiable evidence.

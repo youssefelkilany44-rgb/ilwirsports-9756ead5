@@ -98,13 +98,13 @@ export function HomeArticleAgentTodayCard() {
               )}
             </div>
             <div className="rounded-xl border border-border/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Search Console saved snapshot</p>
+              <p className="text-[11px] text-muted-foreground">Search Console · last observed traffic</p>
               <p data-testid="article-pulse-gsc" className="mt-1 text-sm font-bold text-foreground">
                 {!data.gsc.ok
                   ? "Unavailable"
                   : data.gsc.value
                     ? data.gsc.value.capturedFor
-                    : "No snapshot"}
+                    : "No observed traffic day"}
               </p>
               {data.gsc.ok && data.gsc.value && (
                 <p className="mt-1 text-[11px] text-muted-foreground">
@@ -113,6 +113,11 @@ export function HomeArticleAgentTodayCard() {
                     Saved source: {data.gsc.value.source} · Google API confirmation not established
                     by this card
                   </span>
+                  {data.gsc.value.newerZeroOnlyRows > 0 && (
+                    <span className="block text-amber-200">
+                      {data.gsc.value.newerZeroOnlyRows} newer zero-only snapshot(s) need finalization verification; not proof of zero visits.
+                    </span>
+                  )}
                 </p>
               )}
             </div>

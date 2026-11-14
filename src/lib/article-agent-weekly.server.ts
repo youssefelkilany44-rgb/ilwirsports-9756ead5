@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { malaysiaDate } from "@/lib/article-agent-budget.server";
 import { sha256Hex } from "@/lib/sha256";
+import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
 
 export type AgentWeeklyResult = {
   status: "not_due" | "disabled" | "sent" | "no_confirmed_admins" | "no_email_provider" | "failed" | "already_sent";
@@ -67,7 +68,7 @@ export async function runWeeklyArticleReport(
     db.from("article_agent_runs" as never).select("kind,status,detail,claimed_at")
       .gte("claimed_at", from).lt("claimed_at", to).limit(120),
     db.from("gsc_snapshots").select("captured_for,clicks,impressions,source")
-      .order("captured_for", { ascending: false }).limit(1).maybeSingle(),
+      .order("captured_for", { ascending: false }).limit(30),
     db.from("article_agent_memory" as never).select("topic_key,kind,state,last_action,keywords,checked_at")
       .gte("checked_at", from).lt("checked_at", to).limit(150),
     db.from("user_roles").select("user_id").in("role", ["admin", "super_admin"]).limit(10),
@@ -88,7 +89,8 @@ export async function runWeeklyArticleReport(
   const sourceTopics = (topics.data ?? []) as Array<{ kind: string; state: string; keywords: unknown }>;
   const terms = [...new Set(sourceTopics.flatMap((r) => Array.isArray(r.keywords)
     ? r.keywords.filter((k): k is string => typeof k === "string").slice(0, 2) : []))].slice(0, 6);
-  const snapshot = snapshots.data;
+  const snapshotEvidence = summarizeGscSnapshotEvidence((snapshots.data ?? []) as GscSnapshotEvidenceRow[]);
+  const snapshot = snapshotEvidence.observed;
   const summary = [
     `Agent-published public articles: ${agentArticles.length}`,
     `Distinct article plans observed: ${sourceTopics.length}`,
@@ -97,8 +99,11 @@ export async function runWeeklyArticleReport(
     `Completed claims: ${receipts.filter((r) => r.status === "completed").length}`,
     `Failed claims: ${receipts.filter((r) => r.status === "failed").length}`,
     `Research terms recorded: ${terms.join(", ") || "No sourced terms recorded"}`,
-    snapshot ? `Search Console snapshot (${snapshot.captured_for}): ${snapshot.clicks} clicks / ${snapshot.impressions} impressions`
-      : "Search Console: no verified snapshot",
+    snapshot ? `Search Console last observed traffic (${snapshot.captured_for}): ${snapshot.clicks} clicks / ${snapshot.impressions} impressions`
+      : "Search Console: no observed traffic snapshot",
+    snapshotEvidence.newerZeroOnlyRows > 0
+      ? `${snapshotEvidence.newerZeroOnlyRows} newer zero-only saved day(s) require finalization verification.`
+      : "No later zero-only GSC snapshot gap observed.",
     "Published articles are not necessarily indexed by Google. AdSense approval is independent.",
   ].join("\n");
 
