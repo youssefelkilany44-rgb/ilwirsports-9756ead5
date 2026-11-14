@@ -7714,3 +7714,9 @@ Nine new screenshots de-duplicated against A01–A83. Details: specs/036-storefr
 - Source branch fix/spec036-r77-free-halves-20261114 from merged PR43 main a54b281b; isolated from draft A102 and other worktrees.
 - Live SELECT confirms all-zero config allowed, all-positive allowed, mixed rejected. Staff `split_halves_hosting` missing/OFF; 0 existing split sessions. The UI now has Make all free quick action, free-vs-paid mode text, no payment/QR promise for free; pure immutable helper and corrected old assertion of compiled release flag false. First focused 44/44 tests pass.
 - Lovable initial PR43 deploy requests returned c500f77f... and 01e6647b... PENDING; source import exact a54b281b but custom domain and lovable.app deployment headers still old 9222e8e0... as last checked. Phase D old-vs-new not falsely marked complete. No staff enabling or fake receipts. Next: protect guard, PR, exact live deploy and two-account real QA.
+
+## 2026-11-14 R78 — Latest-main auth race repair and QA inventory
+- Lovable bot main 893efc80c removed preview broker per-key revisions after PR50; 3/5 auth race tests FAILED, restored only previewAuthStorage.ts in new isolated R78 branch; focused 5/5 PASSED. Preserve bot Vite/WASM and types changes.
+- Production auth 161 total, 61 explicit QA email candidates, 41 stale low-core-activity, 107 foreign keys. Both named qa-admin/qa-member credentials HTTP200, classified test using audited admin_user_action and both retained, no user or payment deletion.
+- PR43/R77 source merged but real public x-deployment-id still 9222e8e0 old at last check; do not claim live split-mode Phase D. Separate old 021/022 tests fail, worker timeouts; not R78 race failures.
+- Next: protected 8GB guard, GitHub PR, merge, verify Lovable exact SHA/live deploy, signed in QA, selective account retirement only with full dependency audit.

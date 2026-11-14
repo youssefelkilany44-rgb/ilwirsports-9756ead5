@@ -995,3 +995,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] Revalidate session core, full protected guard, push code via PR, exact Lovable publish; new standalone source deployment receipt.
 - [ ] [D] Authenticated QA in Chrome (staff OFF/ON, host Step2 free vs paid, two player accounts 1H/2H/FULL, free no QR, paid static QR, host moderation, mobile 320/375/491), no fake production payments.
 - [ ] [MIXED] All-free/ all-paid are supported; one free package among paid packages needs transaction-safe per-player fee-state rules across SQL, check-in, host moderation, mobile join and MCP before releasing. Do not change DB validator without complete Phase C and D.
+
+## R78 — Auth-preview concurrency and QA cleanup 14 Nov 2026 MYT
+- [x] [A] Verified bot-main regression by real 3/5 failures in existing previewAuthStorage race tests (late logout/login and A-B-A).
+- [x] [B] Restored previously reviewed per-key revision guard only; preserve latest bot WASM/build changes. Focused 5/5 auth tests PASS.
+- [x] [QA] Counted 161 auth users, 61 explicit and 64 broad QA suspects, 41 stale low-core-activity candidates, and 107 auth.users FK references. Preserved qa-admin and qa-member; audited two-stage reclassification real->test 2/2 verified; no user deletion.
+- [ ] [C] Protected 8GB guard, zero diff findings, GitHub PR merge, exact Lovable SHA and observed new x-deployment-id.
+- [ ] [D] Real QA browser split-mode staff OFF/ON, free vs paid 1H/2H/FULL, fixed QR/OCR/venue review, lineup, phone/gender, mobile and legacy parity; no fake payment records.
+- [ ] [QA deletion] Individually review all relation/storage/security dependencies and ensure account retention before guarded auth admin deletion; never bulk delete by QA email match.
+- [ ] [Legacy] Separate 021 CI guard baseline and 022 external links tests failed in unrelated combined run; resolve without conflating with R78 pass.
