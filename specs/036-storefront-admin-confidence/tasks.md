@@ -1013,3 +1013,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [Branch audit] PR25, PR28 and PR34 already merged (checked through GitHub); their old nonancestor refs are not missing PRs. A89 uniquely unmerged 9 commits and a review-as-attendance XP migration: recorded safe nonmerge in issue #24.
 - [ ] [A89] Reconcile joined review / validated attendance / XP truth, PGlite and two-account QA before considering migration/merge.
 - [x] [R79 real WASM] Verified installed Photon 0.3.6 initializer rejects stale `{module: bytes}`, accepts `{module_or_path: bytes}` and decodes a generated PNG in real WASM (not a mocked ABI). Added real decoder regression test; updated runtime and mock contract. Focused new tests 12/12 PASS.
+
+## R80 — Latest Lovable-bot auth regression plus Split-Halves live acceptance, 14 Nov 2026
+- [x] [A] Inspected latest GitHub+Lovable source 7c0e462f, two-domain live deployment ebe98940, A102 source/host editor/flags and actual zero Split-Halves production records.
+- [x] [A] Reproduced preview-auth broker regression 3/5 tests FAILED, stale post-logout, stale post-login tombstone and A→B→A response after Lovable bot re-sync.
+- [x] [B] Reinstated only trusted per-key revision safety from PR52 merge 636465c; kept new A102 server-only QR code. Auth, QR boundary, wizard and MCP tests 22/22 PASS.
+- [x] [D discovery] Confirmed compiled mode release true, **no** split_halves_hosting feature flag row, staff_lens_enabled true; UI in create Step 2 conditional on staff global permission; 0 split config and 0 split bookings; no live member-flow acceptance is claimed.
+- [ ] [C] Protected 8GB pre-push guard, branch PR, review/merge, matching Lovable source SHA and new live x-deployment-id.
+- [ ] [D A102] Staff-authorized global toggle, controlled real QA host/member create+edit, all-free and all-paid tiers, QR/receipt/pay-venue, roster and permission-negative cases in actual mobile browser. Keep permission OFF until reviewed controlled test window.
+- [ ] [D reporting] Group and reconcile all owner annotations into G1-G8 with distinct verified merge/publish/test receipts; 100% only when every owner acceptance row has proof.
