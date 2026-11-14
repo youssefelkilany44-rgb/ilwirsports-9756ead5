@@ -1,6 +1,9 @@
 /** Server-only QR decoding; imported only inside authenticated admin handlers. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import type { StoreDuitNowQrChecks, StoreDuitNowQrPreviewResult } from "@/lib/hitpay-settings.types";
+import type {
+  StoreDuitNowQrChecks,
+  StoreDuitNowQrPreviewResult,
+} from "@/lib/hitpay-settings.types";
 
 const STORE_QR_BUCKET = "manual-payments";
 const STORE_QR_PREFIX = "store-duitnow-qr/";
@@ -21,26 +24,39 @@ export async function decodeAndVerifyStoreDuitNowQr(
   preview: StoreDuitNowQrPreviewResult;
   rawHash: string;
 }> {
-  if ((!filePath.startsWith(STORE_QR_PREFIX) && !(allowHistoricalMcpPath && filePath.startsWith("store-duitnow/"))) || filePath.includes("..")) {
-    throw new Error("[duitnow_qr_invalid] Invalid QR storage path — upload the QR image through the admin QR studio.");
+  if (
+    (!filePath.startsWith(STORE_QR_PREFIX) &&
+      !(allowHistoricalMcpPath && filePath.startsWith("store-duitnow/"))) ||
+    filePath.includes("..")
+  ) {
+    throw new Error(
+      "[duitnow_qr_invalid] Invalid QR storage path — upload the QR image through the admin QR studio.",
+    );
   }
 
-  const { data: blob, error } = await supabaseAdmin.storage.from(STORE_QR_BUCKET).download(filePath);
+  const { data: blob, error } = await supabaseAdmin.storage
+    .from(STORE_QR_BUCKET)
+    .download(filePath);
   if (error || !blob) {
-    throw new Error("[duitnow_qr_invalid] Uploaded QR file was not found in secure storage — upload the PNG again.");
+    throw new Error(
+      "[duitnow_qr_invalid] Uploaded QR file was not found in secure storage — upload the PNG again.",
+    );
   }
 
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_QR_IMAGE_BYTES) {
-    throw new Error("[duitnow_qr_invalid] QR image exceeds the 5 MB limit — upload a cropped PNG of the QR.");
+    throw new Error(
+      "[duitnow_qr_invalid] QR image exceeds the 5 MB limit — upload a cropped PNG of the QR.",
+    );
   }
 
-  const { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } = await import(
-    "@/lib/payment-qr-verify.server"
-  );
+  const { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } =
+    await import("@/lib/payment-qr-verify.server");
   const verified = await verifyPaymentQrBytes(bytes);
   if (!verified.ok) {
-    throw new Error(`[duitnow_qr_invalid] ${verified.reason} — upload a clear, uncropped DuitNow QR.`);
+    throw new Error(
+      `[duitnow_qr_invalid] ${verified.reason} — upload a clear, uncropped DuitNow QR.`,
+    );
   }
   const parsed = verified.parsed;
 
@@ -74,4 +90,3 @@ export async function decodeAndVerifyStoreDuitNowQr(
     rawHash,
   };
 }
-

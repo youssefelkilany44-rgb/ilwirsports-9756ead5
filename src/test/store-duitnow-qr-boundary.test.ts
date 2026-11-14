@@ -16,9 +16,13 @@ describe("store QR server import boundary", () => {
       const imports: ts.CallExpression[] = [];
       function visit(node: ts.Node) {
         if (
-          ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-          node.arguments.some((arg) => ts.isStringLiteral(arg) && arg.text === "@/lib/store-duitnow-qr.server")
-        ) imports.push(node);
+          ts.isCallExpression(node) &&
+          node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+          node.arguments.some(
+            (arg) => ts.isStringLiteral(arg) && arg.text === "@/lib/store-duitnow-qr.server",
+          )
+        )
+          imports.push(node);
         ts.forEachChild(node, visit);
       }
       visit(source);
@@ -26,8 +30,12 @@ describe("store QR server import boundary", () => {
         let ancestor: ts.Node | undefined = node.parent;
         let insideHandler = false;
         while (ancestor) {
-          if (ts.isCallExpression(ancestor) && ts.isPropertyAccessExpression(ancestor.expression) &&
-              ancestor.expression.name.text === "handler") insideHandler = true;
+          if (
+            ts.isCallExpression(ancestor) &&
+            ts.isPropertyAccessExpression(ancestor.expression) &&
+            ancestor.expression.name.text === "handler"
+          )
+            insideHandler = true;
           if (ts.isVariableDeclaration(ancestor) && ancestor.name.getText(source) === action) {
             return insideHandler;
           }
@@ -42,7 +50,8 @@ describe("store QR server import boundary", () => {
   it("leaves no shared QR verifier import in the client-reachable module", () => {
     const paths: string[] = [];
     function visit(node: ts.Node) {
-      if (ts.isStringLiteral(node) && /payment-qr-verify|@cf-wasm\/photon/.test(node.text)) paths.push(node.text);
+      if (ts.isStringLiteral(node) && /payment-qr-verify|@cf-wasm\/photon/.test(node.text))
+        paths.push(node.text);
       ts.forEachChild(node, visit);
     }
     visit(source);
