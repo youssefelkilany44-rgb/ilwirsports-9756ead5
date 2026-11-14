@@ -1004,3 +1004,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [D] Real QA browser split-mode staff OFF/ON, free vs paid 1H/2H/FULL, fixed QR/OCR/venue review, lineup, phone/gender, mobile and legacy parity; no fake payment records.
 - [ ] [QA deletion] Individually review all relation/storage/security dependencies and ensure account retention before guarded auth admin deletion; never bulk delete by QA email match.
 - [ ] [Legacy] Separate 021 CI guard baseline and 022 external links tests failed in unrelated combined run; resolve without conflating with R78 pass.
+## R79 — Fix Lovable publishing failed on Photon raw WASM in Vite client graph, Nov14 MYT
+- [x] [A] Inspected user Lovable screenshot failure and source `photon-runtime.server.ts` import; confirmed package `workerd.js` raw photon_rs_bg.wasm load.
+- [x] [B] Removed conditional workerd entry and unified Photon init via explicit `?url` bytes; preserved secure QR decoder, no payment/host/data behavior change.
+- [x] [B] Added focused runtime boundary test using Cloudflare Worker navigator, real `?url` import shape and once-only initialization. First three-suite run 11/11 PASS, rest tests follow.
+- [ ] [C] Full focused QR/A102 test, 39 contract assertions, protected 8GB guard, GitHub code review PR merge, Lovable exact source import and publish.
+- [ ] [D] Prove actual deployment-id on BOTH domains and authenticated host/member UI/QA for free and paid mode plus true QR processing. Do not label merged code as live without header.
+- [x] [Branch audit] PR25, PR28 and PR34 already merged (checked through GitHub); their old nonancestor refs are not missing PRs. A89 uniquely unmerged 9 commits and a review-as-attendance XP migration: recorded safe nonmerge in issue #24.
+- [ ] [A89] Reconcile joined review / validated attendance / XP truth, PGlite and two-account QA before considering migration/merge.
+- [x] [R79 real WASM] Verified installed Photon 0.3.6 initializer rejects stale `{module: bytes}`, accepts `{module_or_path: bytes}` and decodes a generated PNG in real WASM (not a mocked ABI). Added real decoder regression test; updated runtime and mock contract. Focused new tests 12/12 PASS.
