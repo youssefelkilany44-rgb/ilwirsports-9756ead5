@@ -14,6 +14,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { deriveMapMarkers } from "@/lib/sessions-list-derive";
 import { useGeoStore } from "@/lib/geo";
+import { useDiscoveryOrigin, useDiscoveryMode } from "@/lib/discovery-origin";
 import { useAuth } from "@/lib/auth";
 import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
@@ -82,6 +83,8 @@ function SessionsMapPage() {
   const navigate = useNavigate();
   const goBack = useBackNavigation("/sessions");
   const geo = useGeoStore();
+  const origin = useDiscoveryOrigin();
+  const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);
   const { user } = useAuth();
   const { reduced } = useMotionPreference();
   const search = useSearch({ from: "/sessions/map" });
@@ -98,6 +101,11 @@ function SessionsMapPage() {
     setSelection(value ? { actorId: user?.id ?? null, value } : null);
   }, [user?.id]);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
+  // A city typed into the map is a *manual search centre*, not GPS. Never
+  // store it in the device's last-known geolocation cache.
+  const [manualPlace, setManualPlace] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const mapLat = manualPlace?.lat ?? origin.lat;
+  const mapLng = manualPlace?.lng ?? origin.lng;
   const focusedForIdRef = useRef<string | null>(null);
 
   // Geolocation fallback flow:
@@ -107,14 +115,14 @@ function SessionsMapPage() {
   //    have no cached fix at all and the browser can prompt silently after
   //    a short delay.
   useEffect(() => {
-    if (geo.lat != null && geo.lng != null) return;
-    const hydrated = geo.hydrateFromCache();
-    if (!hydrated && geo.status === "idle") geo.request();
+    // A cached coordinate must be refreshed, not permanently treated as GPS.
+    // Avoid re-request loops: the store records lastRequestedAt immediately.
+    if (geo.status === "idle" || (geo.fromCache && geo.lastRequestedAt == null)) geo.request();
   }, [geo]);
 
   const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
-  const geoReady = geo.lat != null && geo.lng != null;
-  const usingCachedLocation = geoReady && geo.fromCache;
+  const geoReady = mapLat != null && mapLng != null;
+  const usingCachedLocation = origin.source === "gps" && geo.fromCache;
 
   const { data: sports } = useSportsCatalog({ allowedOnly: true });
 
@@ -127,7 +135,7 @@ function SessionsMapPage() {
       queryKey: [
         "nearby-sessions-map",
         user?.id ?? null,
-        { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
+        { sportId, when, query, radiusKm, lat: mapLat, lng: mapLng },
       ],
       initialPageParam: null as string | null,
       // D5-F3: a read in flight when the signed-in account changed is a
@@ -139,8 +147,8 @@ function SessionsMapPage() {
         try {
           return ((await readForSessionActor(user?.id ?? null, () => fetchNearby({
             data: {
-              lat: geo.lat,
-              lng: geo.lng,
+              lat: mapLat,
+              lng: mapLng,
               radius_km: radiusKm,
               sport_id: sportId,
               fee: "any",
@@ -287,8 +295,8 @@ function SessionsMapPage() {
     if (selected?.lat != null && selected?.lng != null) {
       return { lat: selected.lat, lng: selected.lng };
     }
-    return { lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 };
-  }, [geo.lat, geo.lng, selected?.lat, selected?.lng]);
+    return { lat: mapLat ?? 3.139, lng: mapLng ?? 101.6869 };
+  }, [mapLat, mapLng, selected?.lat, selected?.lng]);
 
   const filtersActive =
     query.trim().length > 0 ||
@@ -453,6 +461,21 @@ function SessionsMapPage() {
           ))}
         </div>
 
+        {/* The origin must agree with Home and the Sessions list. Region coordinates
+            are browsing centres, not the user's physical device position. */}
+        {origin.source !== "gps" && (
+          <button
+            type="button"
+            onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
+            className="pointer-events-auto inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full border border-gold/30 bg-background/90 px-3 py-1.5 text-[11px] font-semibold text-pearl backdrop-blur-xl"
+            aria-label={`Browsing around ${origin.label}. Use device location instead`}
+            data-testid="map-discovery-origin"
+          >
+            <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+            Around {origin.label} · Use GPS
+          </button>
+        )}
+
         {/* Cached location pill — offers an explicit refresh that prompts only when the user wants it. */}
         {usingCachedLocation && !geoBlocked && (
           <button
@@ -470,15 +493,20 @@ function SessionsMapPage() {
         )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
-        {geoBlocked && !geoReady && (
-          <ManualLocationBanner onPick={(lat, lng) => geo.set(lat, lng)} />
+        {geoBlocked && origin.source !== "gps" && !manualPlace && (
+          <ManualLocationBanner onPick={(lat, lng, label) => setManualPlace({ lat, lng, label })} />
+        )}
+        {manualPlace && (
+          <span className="pointer-events-auto inline-flex rounded-full border border-emerald-core/30 bg-background/90 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow">
+            Searching around {manualPlace.label} · selected place
+          </span>
         )}
       </div>
 
       {/* Premium preview sheet for tapped marker */}
       <SelectedSessionSheet
         session={selected}
-        geo={geo.lat != null && geo.lng != null ? { lat: geo.lat, lng: geo.lng } : null}
+        geo={origin.source === "gps" && origin.lat != null && origin.lng != null ? { lat: origin.lat, lng: origin.lng } : null}
         radiusKm={radiusKm}
         currentUserId={user?.id ?? null}
         onClose={() => setSelected(null)}
@@ -555,7 +583,7 @@ function formatTime(iso?: string | null) {
  * Offers a city search (Nominatim forward geocode) plus a one-tap
  * fallback to a sensible default city center so the map stays usable.
  */
-function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, label: string) => void }) {
   const [city, setCity] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -577,7 +605,9 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number) =
         setError("No place matched that name.");
         return;
       }
-      onPick(parseFloat(hit.lat), parseFloat(hit.lon));
+      const lat = Number(hit.lat), lng = Number(hit.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error("Invalid location");
+      onPick(lat, lng, q);
     } catch {
       setError("Couldn't look that up. Try a different city.");
     } finally {
@@ -630,7 +660,7 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number) =
           <button
             key={c.label}
             type="button"
-            onClick={() => onPick(c.lat, c.lng)}
+            onClick={() => onPick(c.lat, c.lng, c.label)}
             className="rounded-full bg-card/60 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-mist hairline-soft hover:text-pearl"
           >
             {c.label}

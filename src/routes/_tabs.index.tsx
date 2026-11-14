@@ -58,6 +58,7 @@ import {
 } from "@/lib/recommendation-text";
 import { track } from "@/lib/analytics";
 import { useGeoStore, haversine } from "@/lib/geo";
+import { useDiscoveryOrigin } from "@/lib/discovery-origin";
 import {
   CheckCircle2,
   Trophy,
@@ -1128,9 +1129,11 @@ function DiscoveryFeed() {
   const fetchAi = useServerFn(getAiRecommendations);
   const actor = useUserId() ?? null;
   const { isAuthenticated } = useAuth();
-  const lat = useGeoStore((s) => s.lat);
-  const lng = useGeoStore((s) => s.lng);
-  const area = useGeoStore((s) => s.area);
+  // Honor the same GPS/region choice as Home radar, Sessions and Map.
+  const discoveryOrigin = useDiscoveryOrigin();
+  const lat = discoveryOrigin.lat;
+  const lng = discoveryOrigin.lng;
+  const area = discoveryOrigin.label;
   const geoStatus = useGeoStore((s) => s.status);
   const TUNE_OPEN_KEY = "ilwir.tuneSheet.open";
   // SSR-safe: never read sessionStorage during initial render (would mismatch

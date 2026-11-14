@@ -38,15 +38,17 @@ type GeoState = {
 const LAST_LOC_KEY = "ilwir.geo.lastKnown.v1";
 const LAST_LOC_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7d
 
-function readLastKnown(): { lat: number; lng: number } | null {
+function readLastKnown(): { lat: number; lng: number; ts: number } | null {
   if (typeof localStorage === "undefined") return null;
   try {
     const raw = localStorage.getItem(LAST_LOC_KEY);
     if (!raw) return null;
     const j = JSON.parse(raw) as { lat: number; lng: number; ts: number };
-    if (!j || typeof j.lat !== "number" || typeof j.lng !== "number") return null;
-    if (Date.now() - (j.ts ?? 0) > LAST_LOC_TTL_MS) return null;
-    return { lat: j.lat, lng: j.lng };
+    if (!j || !Number.isFinite(j.lat) || !Number.isFinite(j.lng)
+      || Math.abs(j.lat) > 90 || Math.abs(j.lng) > 180
+      || !Number.isFinite(j.ts) || j.ts > Date.now()) return null;
+    if (Date.now() - j.ts > LAST_LOC_TTL_MS) return null;
+    return { lat: j.lat, lng: j.lng, ts: j.ts };
   } catch {
     return null;
   }
@@ -166,7 +168,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       fromCache: true,
       confidence: "cached",
       status: "granted",
-      lastUpdated: Date.now(),
+      lastUpdated: cached.ts,
     });
     get().loadArea();
     return true;
@@ -225,7 +227,14 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     const handleFailure = (err: GeolocationPositionError, final: boolean) => {
       if (requestId !== geoRequestSequence) return;
       if (err.code === err.PERMISSION_DENIED) {
-        set({ status: "denied" });
+        // A revoked permission must never keep filtering from a stale foreign
+        // coordinate (the cached-Jakarta / selected-Malaysia regression).
+        try { localStorage.removeItem(LAST_LOC_KEY); } catch { /* storage unavailable */ }
+        set({
+          status: "denied", lat: null, lng: null, accuracy: null,
+          fromCache: false, confidence: "none", lastUpdated: null,
+          area: null, areaStatus: "idle",
+        });
         return;
       }
 
@@ -265,17 +274,22 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     );
   },
   loadArea: async () => {
-    const { lat, lng, areaStatus, area: prevArea } = get();
+    const { lat, lng } = get();
     if (lat == null || lng == null) return;
-    if (areaStatus === "loading") return;
-    set({ areaStatus: "loading" });
+    const key = gridKey(lat, lng);
+    // Never display the previous city's name while resolving a different GPS
+    // fix; a late Jakarta response must not overwrite a new Malaysian position.
+    set({ area: null, areaStatus: "loading" });
     try {
       const area = await reverseGeocodeArea(lat, lng);
-      // Keep last known good label if the new lookup returns null but we had one.
-      const finalArea = area ?? prevArea ?? null;
-      set({ area: finalArea, areaStatus: finalArea ? "ready" : "error" });
+      const current = get();
+      if (current.lat == null || current.lng == null
+        || gridKey(current.lat, current.lng) !== key) return;
+      set({ area: area ?? null, areaStatus: area ? "ready" : "error" });
     } catch {
-      set({ areaStatus: "error" });
+      const current = get();
+      if (current.lat != null && current.lng != null
+        && gridKey(current.lat, current.lng) === key) set({ areaStatus: "error" });
     }
   },
 }));

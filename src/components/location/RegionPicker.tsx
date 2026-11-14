@@ -12,6 +12,8 @@ import {
 } from "@/lib/location";
 import { listCountriesFn } from "@/lib/location.functions";
 import { useRegionContext } from "@/lib/region-context";
+import { useDiscoveryMode } from "@/lib/discovery-origin";
+import { useGeoStore } from "@/lib/geo";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
@@ -89,12 +91,16 @@ function writeSaved(cc: string) {
  * Region chip for the home header. Reads from RegionProvider so the chip,
  * the venue picker, and the home feed all share one resolved region.
  *
- * IMPORTANT: This control only affects ecosystem / currency / venue
- * defaults. The live "Near You" map continues to use GPS independently.
+ * The same region selection also powers Home, Sessions and the discovery
+ * map when the player chooses a manual region. "Use my current location"
+ * restores the automatic GPS-first discovery path.
  */
 export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   const reduced = useReducedMotion();
   const { region, setRegion, manualOverride } = useRegionContext();
+  const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);
+  const discoveryMode = useDiscoveryMode((s) => s.mode);
+  const requestGps = useGeoStore((s) => s.request);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -128,7 +134,7 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => setOpen(true)}
               className="group inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-all hover:bg-emerald/10 hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]"
-              aria-label={`${visibleChip} — Ecosystem region: ${region.countryName ?? region.country} (${tooltip}). Tap to change. Does not affect live nearby map.`}
+              aria-label={`${visibleChip} — Region: ${region.countryName ?? region.country} (${tooltip}). Discovery: ${discoveryMode === "device" ? "device GPS" : manualOverride ? "selected region" : "automatic location"}. Tap to change.`}
               data-source={region.source}
               data-confidence={region.confidence}
             >
@@ -157,8 +163,10 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
             </p>
             <p className="mt-1 text-mist">
-              Tap to change ecosystem.{" "}
-              <span className="text-emerald">Live nearby map uses GPS separately.</span>
+              Tap to change region or restore GPS.{" "}
+              <span className="text-emerald">
+                {discoveryMode === "device" ? "Discovery follows GPS when available." : "Your region also controls nearby discovery."}
+              </span>
             </p>
           </TooltipContent>
         </Tooltip>
@@ -168,11 +176,18 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
         open={open}
         onOpenChange={setOpen}
         currentCountry={region.country}
+        onUseGps={() => {
+          setDiscoveryMode("device");
+          requestGps();
+          toast.info("Checking device location", { description: "If permission is unavailable, regional discovery stays available." });
+          setOpen(false);
+        }}
         onSelect={(country, city) => {
+          setDiscoveryMode("region");
           setRegion(country, city);
           writeSaved(country);
-          toast.success(`Ecosystem set to ${COUNTRY_NAMES[country] ?? country}`, {
-            description: city ? `${city} · live nearby map unchanged` : "Live nearby map unchanged",
+          toast.success(`Discovering ${COUNTRY_NAMES[country] ?? country}`, {
+            description: `${city ?? COUNTRY_NAMES[country] ?? country} is now the nearby search region. Use GPS to switch back.`,
           });
           setOpen(false);
         }}
@@ -185,11 +200,13 @@ function RegionPickerSheet({
   open,
   onOpenChange,
   currentCountry,
+  onUseGps,
   onSelect,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   currentCountry: string;
+  onUseGps: () => void;
   onSelect: (country: string, city?: string | null) => void;
 }) {
   const listCountries = useServerFn(listCountriesFn);
@@ -268,20 +285,27 @@ function RegionPickerSheet({
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-display text-lg text-pearl">
             <Globe2 className="h-5 w-5 text-emerald" />
-            Choose your ecosystem
+            Choose where to play
           </SheetTitle>
           <p className="text-xs text-mist">
-            Personalises venues, currency, and sports culture defaults.
+            Use your location for nearby games, or choose a region to explore manually.
           </p>
           <div className="mt-1 inline-flex items-start gap-1.5 rounded-lg border border-emerald/20 bg-emerald/[0.06] px-2.5 py-1.5 text-[10.5px] leading-snug text-pearl/85">
             <Info className="mt-[1px] h-3 w-3 shrink-0 text-emerald" />
             <span>
-              <strong className="font-semibold text-emerald">Independent system.</strong> Your live
-              nearby map and GPS-based discovery stay exactly as they are.
+              <strong className="font-semibold text-emerald">You control discovery.</strong> GPS finds games near you.
+              Choosing a region switches Home, Sessions and the discovery map to that area.
             </span>
           </div>
         </SheetHeader>
 
+        <button
+          type="button"
+          onClick={onUseGps}
+          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-core/40 bg-emerald-core/15 px-4 text-sm font-semibold text-emerald-glow transition-colors hover:bg-emerald-core/25"
+        >
+          <MapPin className="h-4 w-4" /> Use my current location
+        </button>
         <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
           <Search className="h-4 w-4 text-mist" />
           <Input

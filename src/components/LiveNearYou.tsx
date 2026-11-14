@@ -4,6 +4,7 @@ import { Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } fro
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
+import { useDiscoveryOrigin } from "@/lib/discovery-origin";
 import { haversine } from "@/lib/geo";
 import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
@@ -204,19 +205,23 @@ export function LiveNearYou({
   useMotionPreference();
   const reduced = true;
 
-  const lat = useGeoStore((s) => s.lat);
-  const lng = useGeoStore((s) => s.lng);
-  const area = useGeoStore((s) => s.area);
+  const origin = useDiscoveryOrigin();
+  const lat = origin.lat;
+  const lng = origin.lng;
+  const area = origin.label;
   const storeStatus = useGeoStore((s) => s.status);
-  const confidence = useGeoStore((s) => s.confidence);
-  const status = locationStatus ?? storeStatus;
+  const gpsConfidence = useGeoStore((s) => s.confidence);
+  const confidence = origin.source === "gps" ? gpsConfidence : "none";
+  const status = origin.source === "gps" ? (locationStatus ?? storeStatus) : storeStatus;
 
   // Quantize coords to a ~1km grid so tiny GPS drift doesn't churn the list.
   // Only meaningful movement (crossing a grid cell) recomputes facts.
   const stableLat = lat != null ? Number(lat.toFixed(STABLE_GRID_DECIMALS)) : null;
   const stableLng = lng != null ? Number(lng.toFixed(STABLE_GRID_DECIMALS)) : null;
   const geo = stableLat != null && stableLng != null ? { lat: stableLat, lng: stableLng } : null;
-  const cityLabel = city ?? area ?? "your area";
+  // The region selector and Sessions list now resolve the same discovery origin.
+  // Never allow a cached Jakarta area label to override a selected Malaysian region.
+  const cityLabel = origin.source === "gps" ? (city ?? area) : area;
   const radiusKm = preferredDistanceKm ?? DEFAULT_RADIUS_KM;
 
   // Smart distance gate: when geo is known, only sessions within radius feed
@@ -321,25 +326,10 @@ export function LiveNearYou({
     facts.nearby === 0 && progressive.tonight.count === 0 && progressive.week.count === 0;
   const rawHeadline = pickHeadline(facts, cityLabel);
 
-  // Rotating intelligent empty-state headlines — alive, sporty, energetic.
-  const ENERGY_HEADLINES = React.useMemo(
-    () => [
-      "Live athlete radar active",
-      `${cityLabel} is ready for the next kickoff`,
-      "Brotherhood energy starts nearby",
-      "Nearby players are waiting for momentum",
-      "Start the energy tonight",
-    ],
-    [cityLabel],
-  );
-  const rotatingHeadline = React.useMemo(() => {
-    // Stable per ~30s window so it doesn't flicker on every render.
-    const bucket = Math.floor(Date.now() / 30000);
-    return ENERGY_HEADLINES[bucket % ENERGY_HEADLINES.length];
-  }, [ENERGY_HEADLINES]);
-
+  // Plain, inviting empty-state copy: do not imply verified nearby players
+  // or rotate headlines randomly when actual nearby counts are zero.
   const headline = allZero
-    ? rotatingHeadline
+    ? "Your next game starts here"
     : rawHeadline.endsWith("quiet right now")
       ? `${progressive.week.count} ${progressive.week.count === 1 ? "session" : "sessions"} within ${progressive.week.radiusKm} km this week`
       : rawHeadline;
@@ -347,7 +337,9 @@ export function LiveNearYou({
   // AI-style helper line explaining WHY content appears.
   const rawInsight = pickInsight(facts, cityLabel);
   const insight = allZero
-    ? "Scanning the athlete network around you — the radar stays live 24/7."
+    ? origin.source === "gps"
+      ? "No matches nearby yet. Explore all sessions or host the next game."
+      : `Browsing around ${cityLabel}. Enable device location for accurate nearby games.`
     : facts.nearby > 0 && facts.topSport
       ? `Prioritizing ${facts.topSport.toLowerCase()} within ${radiusKm} km`
       : progressive.week.expanded && facts.nearby === 0
@@ -686,12 +678,22 @@ export function LiveNearYou({
                   ? `Approximate discovery active — within ~${radiusKm} km`
                   : confidence === "cached"
                     ? `Using your last known area — refreshing in the background`
-                    : `Showing live sessions within ${radiusKm} km of your location`}
+                    : origin.source === "region"
+                    ? `Browsing around ${cityLabel} (selected region, not live GPS)`
+                    : "Location unavailable — choose a region to explore sessions"}
             </p>
           </div>
         </div>
-        <GpsBadge confidence={confidence} status={status} reduced={reduced} onClick={openDiag} />
-        <GpsDiagnosticsPanel open={diagOpen} onClose={() => setDiagOpen(false)} />
+        {origin.source === "gps" ? (
+          <>
+            <GpsBadge confidence={confidence} status={status} reduced={reduced} onClick={openDiag} />
+            <GpsDiagnosticsPanel open={diagOpen} onClose={() => setDiagOpen(false)} />
+          </>
+        ) : (
+          <span className="shrink-0 rounded-full border border-gold/30 bg-gold/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-gold">
+            {origin.source === "region" ? "Region" : "All areas"}
+          </span>
+        )}
       </div>
 
       {/* Stat row — always render the premium dashboard, even at zero. */}
@@ -728,10 +730,8 @@ export function LiveNearYou({
         <div className="relative mt-3 rounded-2xl border border-emerald-core/25 bg-onyx/40 p-3">
           <p className="font-display text-[13px] font-semibold text-pearl">
             {geo
-              ? `Be the first to spark momentum within ${radiusKm} km — the network is listening.`
-              : status === "denied" || status === "unavailable"
-                ? "Turn on location to light up the athlete network around you."
-                : "Live athlete activity updates in real time."}
+              ? `No sessions found near ${cityLabel} within ${radiusKm} km. Explore the full list or host a game.`
+              : "Choose your region or enable device location to find nearby games."}
           </p>
         </div>
       )}
