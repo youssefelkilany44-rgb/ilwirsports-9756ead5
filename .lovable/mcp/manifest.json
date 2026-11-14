@@ -702,7 +702,8 @@
                       "enum": [
                         "direct_html",
                         "public_reader",
-                        "apify_actor"
+                        "apify_actor",
+                        "firecrawl_product"
                       ]
                     }
                   ]
@@ -811,7 +812,8 @@
                       "enum": [
                         "direct_html",
                         "public_reader",
-                        "apify_actor"
+                        "apify_actor",
+                        "firecrawl_product"
                       ]
                     }
                   ]

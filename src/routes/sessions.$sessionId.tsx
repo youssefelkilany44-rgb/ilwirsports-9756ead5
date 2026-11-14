@@ -1226,8 +1226,13 @@ function SessionDetailPageInner() {
     return lastJoinOkRef.current;
   }
 
-  function requestProfileForSpot(requirement: "phone" | "category", spot: PickSpot) {
+  function requestProfileForSpot(
+    requirement: "phone" | "category",
+    spot: PickSpot,
+    halvesSelected?: number,
+  ) {
     pendingProfileJoinPickRef.current = spot;
+    pendingSplitHalvesChoiceRef.current = halvesSelected ?? null;
     setPickOpen(false);
     setShowPhoneSheet(requirement === "phone");
     setShowCategorySheet(requirement === "category");
@@ -1252,7 +1257,7 @@ function SessionDetailPageInner() {
       slot: selected.slot,
     };
     try {
-      const { claimLineupSpot, joinAndClaimLineupSpot } =
+      const { claimLineupSpot, joinAndClaimLineupSpot, joinAndClaimSplitLineupSpot } =
         await import("@/lib/lineup/lineup.functions");
       if ((s.fee_cents ?? 0) > 0) {
         await doJoin({ deferProfileSheet: true, deferPaymentChoice: true });
@@ -1288,7 +1293,12 @@ function SessionDetailPageInner() {
         return;
       }
 
-      const claimed = await joinAndClaimLineupSpot({ data });
+      // Split-Halves sessions only accept joins that carry the chosen halves.
+      const splitHalves = pendingSplitHalvesChoiceRef.current;
+      const claimed =
+        splitHalves != null
+          ? await joinAndClaimSplitLineupSpot({ data: { ...data, halves_selected: splitHalves } })
+          : await joinAndClaimLineupSpot({ data });
       if (!claimed.ok) {
         if (claimed.code === "PHONE_REQUIRED") {
           setShowPhoneSheet(true);
