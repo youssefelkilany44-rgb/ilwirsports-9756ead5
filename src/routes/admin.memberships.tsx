@@ -352,7 +352,7 @@ function ManualGrant({
   const trimmed = userId.trim();
   const clean = trimmed.replace(/^@/, "");
   const validInput = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)
-    || /^[a-z0-9_]{2,60}$/i.test(clean);
+    || /^[a-z0-9_-]{2,60}$/i.test(clean);
   const invalid = trimmed.length > 0 && !validInput;
   return (
     <form

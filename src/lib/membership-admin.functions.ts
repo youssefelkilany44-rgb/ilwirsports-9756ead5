@@ -169,15 +169,31 @@ export const adminResolveMembershipTarget = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const input = data.identifier.trim().replace(/^@/, "");
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input);
-    if (!isUuid && !/^[a-z0-9_]{2,60}$/i.test(input)) {
+    if (!isUuid && !/^[a-z0-9_-]{2,60}$/i.test(input)) {
       throw new Error("Enter an exact @username or valid user UUID; display names are not unique.");
     }
-    const { data: user, error } = await supabaseAdmin
+    const { data: direct, error } = await supabaseAdmin
       .from("profiles")
       .select("id,username,display_name")
       .eq(isUuid ? "id" : "username", isUuid ? input : input.toLowerCase())
       .maybeSingle();
     if (error) throw new Error("Membership user lookup unavailable.");
+    let user = direct;
+    if (!user && !isUuid) {
+      // Existing share links and exact old handles must remain resolvable
+      // after the verified missing-initial repair. Never fuzzy-search names.
+      const { data: aliasId, error: aliasError } = await (supabaseAdmin as any)
+        .rpc("resolve_profile_username_alias", { p_alias: input.toLowerCase() });
+      if (aliasError) throw new Error("Membership user lookup unavailable.");
+      if (typeof aliasId === "string") {
+        const byId = await supabaseAdmin.from("profiles")
+          .select("id,username,display_name")
+          .eq("id", aliasId)
+          .maybeSingle();
+        if (byId.error) throw new Error("Membership user lookup unavailable.");
+        user = byId.data;
+      }
+    }
     if (!user) throw new Error("No account matches this exact ID or @username.");
     return {
       id: user.id,

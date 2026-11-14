@@ -30,7 +30,7 @@ const HandleInput = z
       .toLowerCase()
       .min(2)
       .max(32)
-      .regex(/^[a-z0-9_]+$/, "Letters, numbers, underscores only"),
+      .regex(/^[a-z0-9_-]+$/, "Letters, numbers, underscores and hyphens only"),
   })
   .strict();
 
@@ -139,13 +139,28 @@ export const resolveUserHandle = createServerFn({ method: "GET" })
     const { data: row } = await db
       .from("profiles")
       .select("id, username, display_name")
-      .ilike("username", data.handle)
+      .eq("username", data.handle)
       .maybeSingle();
-    if (!row) return { id: null as string | null, handle: data.handle };
+    let profile = row;
+    let viaAlias = false;
+    if (!profile) {
+      const { data: retiredId, error: aliasError } = await (db as any)
+        .rpc("resolve_profile_username_alias", { p_alias: data.handle });
+      if (!aliasError && typeof retiredId === "string") {
+        const { data: byId } = await db.from("profiles")
+          .select("id,username,display_name")
+          .eq("id", retiredId)
+          .maybeSingle();
+        profile = byId;
+        viaAlias = !!byId;
+      }
+    }
+    if (!profile) return { id: null as string | null, handle: data.handle, viaAlias: false };
     return {
-      id: row.id as string,
-      handle: row.username as string,
-      displayName: (row.display_name as string | null) ?? null,
+      id: profile.id as string,
+      handle: profile.username as string,
+      displayName: (profile.display_name as string | null) ?? null,
+      viaAlias,
     };
   });
 

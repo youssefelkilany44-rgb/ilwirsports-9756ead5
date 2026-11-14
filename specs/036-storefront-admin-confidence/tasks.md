@@ -1059,3 +1059,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B TESTS] 9 relevant test files / 70 tests PASS (A102 fee/wizard, slug alias, A105 and A109 real PGlite, edit-profile privacy). TypeScript noEmit and full protected pre-push guard PASS; diff security reviewer zero findings. Old 48-char session test updated to session-specific 180 and reran 70/70.
 - [ ] [C] Normal PR GitHub merge + exact Lovable source, then authenticated browser and migration rollback-only preflight, transactional apply/tracking and two-domain deployment proof.
 - [ ] [D] Real non-mutating staff/member QA at 320/375/491, old/new slug and review routes, fee preview, no unauthorized grant, no fake live payments. Historic username alias repair requires separate authority and preservation of existing links.
+
+## R83 / A109 — repair 42 proven historical missing-first-letter player IDs while preserving old profile links
+- [x] [A] Database original-name provenance confirms 42 exact historical auto-generator failures, 42 distinct corrected handles, zero active collisions; no customer mutation during discovery.
+- [x] [B] Additive non-enumerable profile_username_aliases RLS/guards plus exact-match public RPC, staff-only rename archive trigger, old-handle profile and membership resolution, public canonical link. 4/4 PostgreSQL PGlite positive+negative and future-generator regressions.
+- [ ] [C] Protected TypeScript+git guard, GitHub PR merge, matching Lovable deploy ID on both domains, audited rollback-only PostgreSQL preflight, actual migration apply/tracking.
+- [ ] [D] Legacy and new profile URLs to same UUID with new canonical, no takeover and no paid membership grants; admin lookup by exact hyphen/old/new handle, mobile and privacy negative tests.
