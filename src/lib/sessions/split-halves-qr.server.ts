@@ -57,13 +57,27 @@ export async function assertOwnedStaticDuitNowQr(
   const { data: file, error } = await supabaseAdmin.storage
     .from("manual-payments")
     .download(key);
-  if (error || !file || file.size > MAX_BYTES) {
-    throw new Error("SPLIT_HALVES_QR_UNREADABLE: re-upload a valid DuitNow QR screenshot.");
+  if (error || !file) {
+    // A private-bucket object retrieval issue is NOT an image-quality issue.
+    // Do not tell the host to replace an otherwise valid payment QR.
+    throw new Error("SPLIT_HALVES_QR_STORAGE_UNAVAILABLE: the server cannot access this uploaded QR.");
+  }
+  if (file.size > MAX_BYTES) {
+    throw new Error("SPLIT_HALVES_QR_IMAGE_TOO_LARGE: saved QR exceeds the server file limit.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const verified = await verifyPaymentQrBytes(bytes);
   if (!verified.ok) {
-    throw new Error("SPLIT_HALVES_QR_UNREADABLE: your QR could not be decoded on the server.");
+    if (verified.code === "image_too_large") {
+      throw new Error("SPLIT_HALVES_QR_IMAGE_TOO_LARGE: saved QR exceeds image dimension limits.");
+    }
+    if (verified.code === "decoder_unavailable") {
+      throw new Error("SPLIT_HALVES_QR_SERVER_UNAVAILABLE: the payment image decoder is not available.");
+    }
+    if (verified.code !== "qr_unreadable" && verified.code !== "qr_not_found") {
+      throw new Error("SPLIT_HALVES_QR_NOT_REUSABLE: the decoded QR does not contain an eligible DuitNow payment payload.");
+    }
+    throw new Error("SPLIT_HALVES_QR_UNREADABLE: the saved image does not contain a decodable QR.");
   }
   const suitable = verifyReusableSplitHalvesQr(verified.raw);
   if (!suitable.ok) {

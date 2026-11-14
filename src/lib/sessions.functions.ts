@@ -198,6 +198,9 @@ export const preflightSplitCreateQr = createServerFn({ method: "POST" })
         "SPLIT_HALVES_QR_UNTRUSTED",
         "SPLIT_HALVES_QR_UNREADABLE",
         "SPLIT_HALVES_QR_NOT_REUSABLE",
+        "SPLIT_HALVES_QR_STORAGE_UNAVAILABLE",
+        "SPLIT_HALVES_QR_SERVER_UNAVAILABLE",
+        "SPLIT_HALVES_QR_IMAGE_TOO_LARGE",
       ].includes(code)) {
         return { ok: false as const, code };
       }

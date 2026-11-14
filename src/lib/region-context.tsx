@@ -258,9 +258,14 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   // The server flags "user" when the row was saved via setRegionFn — treat as manual.
   const serverManual = savedRegion?.source === "user";
 
-  const [region, setRegionState] = useState<Region>(() =>
-    resolveRegion({ userPreferredCountry, userPreferredCity, ipCountry }),
-  );
+  // Hydration law: SSR has no navigator or localStorage. Rendering the
+  // browser locale/cache here gave e.g. New York on the first en-US client
+  // paint while SSR had Malaysia, causing React text mismatch #418 on
+  // /sessions. Start from the same neutral server value on both sides;
+  // the existing effect resolves and persists the real preference on mount.
+  const [region, setRegionState] = useState<Region>(DEFAULT_REGION);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   // Re-resolve whenever any input signal changes.
   useEffect(() => {
@@ -277,9 +282,10 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   }, [userPreferredCountry, userPreferredCity, ipCountry]);
 
   // Local manual-override flag (survives reloads even when not signed in).
-  const [localManual, setLocalManual] = useState<boolean>(() =>
-    readJson<boolean>(MANUAL_KEY, false),
-  );
+  const [localManual, setLocalManual] = useState<boolean>(false);
+  useEffect(() => {
+    setLocalManual(readJson<boolean>(MANUAL_KEY, false));
+  }, []);
   const manualOverride = serverManual || localManual;
 
   // Analytics: emit once per (source, country) combination.
@@ -326,15 +332,14 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   );
 
   // Low-confidence fallback prompt.
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+  const [dismissed, setDismissed] = useState<boolean>(false);
+  useEffect(() => {
     try {
-      return !!localStorage.getItem(DISMISS_KEY);
-    } catch {
-      return false;
-    }
-  });
+      setDismissed(!!localStorage.getItem(DISMISS_KEY));
+    } catch { /* private mode */ }
+  }, []);
   const needsConfirmation =
+    hydrated &&
     !dismissed &&
     region.source === "default" &&
     !userPreferredCountry &&
@@ -357,15 +362,18 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const detection = useMemo(() => autoDetectRegion(ipCountry), [ipCountry]);
   const autoDetected = detection.region;
 
-  const [suggestDismissed, setSuggestDismissed] = useState<Record<string, number>>(() =>
-    readJson<Record<string, number>>(SUGGEST_DISMISS_KEY, {}),
-  );
+  const [suggestDismissed, setSuggestDismissed] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setSuggestDismissed(readJson<Record<string, number>>(SUGGEST_DISMISS_KEY, {}));
+  }, []);
   // Session-level instant hide — clears the banner the moment the user
   // accepts or dismisses, without waiting for cross-state re-renders.
   const [sessionHidden, setSessionHidden] = useState(false);
 
   const suggestion = useMemo<Region | null>(() => {
-    if (sessionHidden) return null;
+    // Locale/timezone are browser-only. A suggestion cannot render until
+    // hydration, otherwise SSR and an en-US client paint different banners.
+    if (!hydrated || sessionHidden) return null;
     if (!autoDetected || autoDetected.source === "default") return null;
     if (autoDetected.country === region.country) return null;
     const ts = suggestDismissed[autoDetected.country] ?? 0;
@@ -399,7 +407,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     // country beats the default.
     if (!(firstLaunch || majorMismatch || majorTravel)) return null;
     return autoDetected;
-  }, [autoDetected, detection, region.country, suggestDismissed, sessionHidden, manualOverride]);
+  }, [hydrated, autoDetected, detection, region.country, suggestDismissed, sessionHidden, manualOverride]);
 
   const acceptSuggestion = useCallback(() => {
     if (!suggestion) return;

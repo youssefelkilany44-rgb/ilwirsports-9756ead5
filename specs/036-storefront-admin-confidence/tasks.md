@@ -1133,3 +1133,15 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Change multi-control fields to accessible div role=group, one reusable QR; normalize/rescan stored image, verify object with server before green badge, recheck restored signed QR; use authenticated folder; GPS same-country location source and accuracy/focus freshness.
 - [ ] [C] Focused tests, session-core and TypeScript, protected prepush, PR merge and exact Lovable SHA/deploy.
 - [ ] [D] Real paid/free create, join, edit/reuse/receipts and mobile GPS browser QA; no customer data or money mutation without appropriate authorization. All A125–A129 acceptance remains OPEN.
+
+## R93 — /sessions en-US SSR/browser locale mismatch (15 Nov MYT; not owner annotation)
+- [x] [A] Reproduced React #418 on current live R92 clean en-US 375px; en-MY/ms-MY clean; browser origin New York vs SSR Malaysia. Live guest smoke 25/27 (2 same hydration consequence), old user-auth guard and public routes otherwise passed.
+- [x] [B] Hydration-neutral initial RegionProvider and URL/default filter state; post-mount locale+cache+manual restore and persisted filters with URL precedence. 42/42 focused tests initially PASS.
+- [ ] [C] Full protected guard, normal PR/merge, exact Lovable and production deployment ID.
+- [ ] [D] Real Chrome en-US/en-MY/ms-MY, persisted filter and manual region, /sessions guest mobile 320/375/505, live smoke 27/27. QR paid and real player journeys remain separately open.
+
+## R94 owner A130–A131 — repeated false QR image rejection (15 Nov MYT)
+- [x] [A] Screenshot and toast evidence, exact generic server code path reviewed, client/server PNG decoder mismatch identified. Do NOT claim the private QR truly invalid or WASM outage definitively proven.
+- [x] [B] JS-only bounded PNG decoder with strict existing DuitNow EMV+CRC policy; actionable stage-specific server failure code and frontend Retry check preserving draft/signed QR.
+- [ ] [C] 8GB TS/QR/flow focused tests, protected guard, GitHub PR merge, exact Lovable import + production UUID.
+- [ ] [D] Affected signed-in host QR verified on production without reupload; full host-create/edit/reuse, paid/free join, payment moderation, WhatsApp link, GPS and browser acceptance. All A130/A131 stay OPEN.

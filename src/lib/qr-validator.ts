@@ -30,7 +30,8 @@ export type QrErrorCode =
   | "payload_too_short"
   | "payload_suspicious"
   | "non_payment_payload"
-  | "decode_failed";
+  | "decode_failed"
+  | "server_unavailable";
 
 const MIN_EDGE = 256;
 const MIN_PAYLOAD_LEN = 12;

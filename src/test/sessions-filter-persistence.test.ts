@@ -114,8 +114,15 @@ describe("sessions filter persistence", () => {
 
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
-    expect(hydration).toContain("const persisted = loadPersistedSessionsState()");
+    // SSR + first client render share defaults; persisted values restore only
+    // in an effect after hydration, with URL filters still taking precedence.
+    expect(hydration).toContain("const persisted = DEFAULT_PERSISTED");
     expect(hydration.indexOf("search.fee")).toBeLessThan(hydration.indexOf("persisted.fee"));
     expect(hydration.indexOf("search.when")).toBeLessThan(hydration.indexOf("persisted.when"));
+    const after = route.slice(end, route.indexOf("const debouncedQuery =", end));
+    expect(after).toContain("const persisted = loadPersistedSessionsState()");
+    expect(after.indexOf("search.fee")).toBeLessThan(after.indexOf("persisted.fee"));
+    expect(after.indexOf("search.when")).toBeLessThan(after.indexOf("persisted.when"));
+    expect(route).toContain("if (!filtersHydrated) return;");
   });
 });

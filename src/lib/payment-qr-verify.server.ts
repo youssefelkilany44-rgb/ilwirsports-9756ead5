@@ -66,6 +66,12 @@ class PaymentQrImageTooLargeError extends Error {
     this.name = "PaymentQrImageTooLargeError";
   }
 }
+class PaymentQrDecoderUnavailableError extends Error {
+  constructor() {
+    super("Payment QR image decoder unavailable");
+    this.name = "PaymentQrDecoderUnavailableError";
+  }
+}
 
 function pngDimensions(bytes: Uint8Array): ImageDimensions | null {
   if (bytes.length < 33 || bytes[8] !== 0 || bytes[9] !== 0 || bytes[10] !== 0 || bytes[11] !== 13 ||
@@ -179,12 +185,59 @@ function assertImageDimensionsWithinLimits(dimensions: ImageDimensions): void {
 
 type DecodedQrImage = { format: PaymentQrImageFormat; raw: string | null };
 
+/**
+ * R94: the host wizard stores a normalized PNG. Decode those bytes with a
+ * self-contained JS PNG decoder rather than the Photon WASM asset loader.
+ * That loader depends on an external runtime asset which need not be
+ * available in every Cloudflare server-function context. jsQR still reads
+ * actual decoded pixels, and parsePaymentQrPayload still strictly validates
+ * the DuitNow rail. This never trusts a client "verified" bit.
+ */
+async function decodePngQr(bytes: Uint8Array, expected: ImageDimensions): Promise<DecodedQrImage> {
+  const imports = await Promise.all([
+    import("fast-png"),
+    import("jsqr"),
+  ]).catch(() => { throw new PaymentQrDecoderUnavailableError(); });
+  const [{ decode }, jsQrModule] = imports;
+  const image = decode(bytes);
+  if (image.width !== expected.width || image.height !== expected.height ||
+      ![1, 2, 3, 4].includes(image.channels) || ![8, 16].includes(image.depth) ||
+      image.data.length !== expected.width * expected.height * image.channels) {
+    throw new Error("invalid PNG pixel shape");
+  }
+  const rgba = new Uint8ClampedArray(expected.width * expected.height * 4);
+  const sample = (n: number) => image.depth === 16 ? Number(image.data[n]) >>> 8 : Number(image.data[n]);
+  for (let i = 0; i < expected.width * expected.height; i++) {
+    const src = i * image.channels;
+    const dest = i * 4;
+    if (image.channels <= 2) {
+      const gray = sample(src);
+      rgba[dest] = gray;
+      rgba[dest + 1] = gray;
+      rgba[dest + 2] = gray;
+      rgba[dest + 3] = image.channels === 2 ? sample(src + 1) : 255;
+    } else {
+      rgba[dest] = sample(src);
+      rgba[dest + 1] = sample(src + 1);
+      rgba[dest + 2] = sample(src + 2);
+      rgba[dest + 3] = image.channels === 4 ? sample(src + 3) : 255;
+    }
+  }
+  return {
+    format: "png",
+    raw: jsQrModule.default(rgba, expected.width, expected.height, {
+      inversionAttempts: "attemptBoth",
+    })?.data ?? null,
+  };
+}
+
 async function decodeQrImage(bytes: Uint8Array): Promise<DecodedQrImage | null> {
   const format = imageFormat(bytes);
   if (!format) return null;
   const dimensions = imageDimensions(format, bytes);
   if (!dimensions) return null;
   assertImageDimensionsWithinLimits(dimensions);
+  if (format === "png") return decodePngQr(bytes, dimensions);
 
   const [{ PhotonImage }, { ensurePhotonRuntime }, jsQrModule] = await Promise.all([
     import("@cf-wasm/photon/others"),
@@ -410,6 +463,13 @@ export async function verifyPaymentQrBytes(
   } catch (error) {
     if (error instanceof PaymentQrImageTooLargeError) {
       return { ok: false, code: "image_too_large", reason: DIMENSION_LIMIT_REASON };
+    }
+    if (error instanceof PaymentQrDecoderUnavailableError) {
+      return {
+        ok: false,
+        code: "decoder_unavailable",
+        reason: "QR verification is temporarily unavailable. Retry without replacing the saved image.",
+      };
     }
     return {
       ok: false,
