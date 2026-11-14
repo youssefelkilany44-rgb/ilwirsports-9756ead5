@@ -11083,6 +11083,116 @@ export type Database = {
           },
         ]
       }
+      session_split_halves: {
+        Row: {
+          created_at: string
+          halves_count: number
+          segment_minutes_note: number | null
+          session_id: string
+          tiers_cents: Json
+        }
+        Insert: {
+          created_at?: string
+          halves_count: number
+          segment_minutes_note?: number | null
+          session_id: string
+          tiers_cents: Json
+        }
+        Update: {
+          created_at?: string
+          halves_count?: number
+          segment_minutes_note?: number | null
+          session_id?: string
+          tiers_cents?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_split_halves_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_split_halves_attestations: {
+        Row: {
+          action: string
+          actor_user_id: string
+          expires_at: string
+          full_amount_cents: number
+          id: string
+          issued_at: string
+          payment_qr_url: string | null
+          request_args: Json
+          session_id: string | null
+          verified_qr_sha256: string | null
+        }
+        Insert: {
+          action: string
+          actor_user_id: string
+          expires_at?: string
+          full_amount_cents: number
+          id?: string
+          issued_at?: string
+          payment_qr_url?: string | null
+          request_args: Json
+          session_id?: string | null
+          verified_qr_sha256?: string | null
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string
+          expires_at?: string
+          full_amount_cents?: number
+          id?: string
+          issued_at?: string
+          payment_qr_url?: string | null
+          request_args?: Json
+          session_id?: string | null
+          verified_qr_sha256?: string | null
+        }
+        Relationships: []
+      }
+      session_split_halves_bookings: {
+        Row: {
+          amount_cents_snapshot: number
+          halves_selected: number
+          selected_at: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents_snapshot: number
+          halves_selected: number
+          selected_at?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          amount_cents_snapshot?: number
+          halves_selected?: number
+          selected_at?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_split_halves_bookings_session_id_user_id_fkey"
+            columns: ["session_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "session_participants"
+            referencedColumns: ["session_id", "user_id"]
+          },
+          {
+            foreignKeyName: "session_split_halves_bookings_session_id_user_id_fkey"
+            columns: ["session_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "session_participants_host"
+            referencedColumns: ["session_id", "user_id"]
+          },
+        ]
+      }
       session_team_members: {
         Row: {
           fixture_id: string
@@ -15733,6 +15843,10 @@ export type Database = {
         }
         Returns: Json
       }
+      count_validated_public_sessions: {
+        Args: { _qa_regex: string }
+        Returns: number
+      }
       create_league_with_lifecycle_audit: {
         Args: {
           p_actor_id: string
@@ -15841,6 +15955,165 @@ export type Database = {
           _venue_name?: string
           _venue_type?: string
           _visibility?: Database["public"]["Enums"]["session_visibility"]
+        }
+        Returns: {
+          access: string
+          ai_calls_enabled: boolean
+          auto_release_unconfirmed: boolean
+          away_club_id: string | null
+          capacity: number
+          chat_archived_at: string | null
+          chat_ended_summary: Json | null
+          chat_locked_at: string | null
+          chat_read_only: boolean
+          chat_status: string
+          chat_unlocked_until: string | null
+          city: string | null
+          club_id: string | null
+          country_code: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          end_at: string | null
+          featured: boolean
+          fee_cents: number
+          flex_match_id: string | null
+          game_template: string | null
+          gender: string | null
+          geofence_m: number
+          golden_source: string | null
+          home_club_id: string | null
+          host_id: string
+          id: string
+          include_host: boolean
+          is_golden: boolean
+          joins_locked: boolean
+          lat: number | null
+          lng: number | null
+          min_confirmed: number | null
+          min_games_per_team: number | null
+          min_skill: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at: string | null
+          mvp_user_id: string | null
+          mvp_voting_closes_at: string | null
+          parent_session_id: string | null
+          payment_qr_url: string | null
+          payment_qr_verified: boolean
+          payment_verification_enabled: boolean
+          photographer: boolean
+          pinned_message_id: string | null
+          play_format: string | null
+          qr_token: string | null
+          recap_text: string | null
+          recurrence_rule: string | null
+          series_index: number | null
+          slug: string | null
+          slug_updated_at: string | null
+          sport_id: string | null
+          sport_settings: Json
+          start_at: string
+          status: Database["public"]["Enums"]["session_status"]
+          title: string
+          updated_at: string
+          venue_address: string | null
+          venue_id: string | null
+          venue_name: string | null
+          venue_type: string
+          visibility: Database["public"]["Enums"]["session_visibility"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_session_with_split_halves: {
+        Args: {
+          p_data: Json
+          p_halves_count: number
+          p_segment_minutes_note: number
+          p_tiers_cents: Json
+        }
+        Returns: {
+          access: string
+          ai_calls_enabled: boolean
+          auto_release_unconfirmed: boolean
+          away_club_id: string | null
+          capacity: number
+          chat_archived_at: string | null
+          chat_ended_summary: Json | null
+          chat_locked_at: string | null
+          chat_read_only: boolean
+          chat_status: string
+          chat_unlocked_until: string | null
+          city: string | null
+          club_id: string | null
+          country_code: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          end_at: string | null
+          featured: boolean
+          fee_cents: number
+          flex_match_id: string | null
+          game_template: string | null
+          gender: string | null
+          geofence_m: number
+          golden_source: string | null
+          home_club_id: string | null
+          host_id: string
+          id: string
+          include_host: boolean
+          is_golden: boolean
+          joins_locked: boolean
+          lat: number | null
+          lng: number | null
+          min_confirmed: number | null
+          min_games_per_team: number | null
+          min_skill: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at: string | null
+          mvp_user_id: string | null
+          mvp_voting_closes_at: string | null
+          parent_session_id: string | null
+          payment_qr_url: string | null
+          payment_qr_verified: boolean
+          payment_verification_enabled: boolean
+          photographer: boolean
+          pinned_message_id: string | null
+          play_format: string | null
+          qr_token: string | null
+          recap_text: string | null
+          recurrence_rule: string | null
+          series_index: number | null
+          slug: string | null
+          slug_updated_at: string | null
+          sport_id: string | null
+          sport_settings: Json
+          start_at: string
+          status: Database["public"]["Enums"]["session_status"]
+          title: string
+          updated_at: string
+          venue_address: string | null
+          venue_id: string | null
+          venue_name: string | null
+          venue_type: string
+          visibility: Database["public"]["Enums"]["session_visibility"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_session_with_split_halves_attested: {
+        Args: {
+          p_attestation_id: string
+          p_data: Json
+          p_halves_count: number
+          p_segment_minutes_note: number
+          p_tiers_cents: Json
         }
         Returns: {
           access: string
@@ -16152,6 +16425,13 @@ export type Database = {
           review_count: number
         }[]
       }
+      get_session_split_halves_badges: {
+        Args: { p_session_id: string }
+        Returns: {
+          halves_selected: number
+          user_id: string
+        }[]
+      }
       get_top_card_referrers: {
         Args: { _limit?: number; _window?: string }
         Returns: {
@@ -16179,6 +16459,14 @@ export type Database = {
           repeat_host_count: number
           session_count: number
           venue_id: string
+        }[]
+      }
+      golden_session_eligible_attendees: {
+        Args: { _session_ids: string[] }
+        Returns: {
+          attendance_source: string
+          session_id: string
+          user_id: string
         }[]
       }
       grant_league_staff: {
@@ -16366,8 +16654,21 @@ export type Database = {
         Args: { p_session_id: string; p_slot_key: string; p_team_index: number }
         Returns: Json
       }
+      join_and_claim_split_halves_spot: {
+        Args: {
+          p_halves_selected: number
+          p_session_id: string
+          p_slot_key: string
+          p_team_index: number
+        }
+        Returns: Json
+      }
       join_session: {
         Args: { _session_id: string }
+        Returns: Database["public"]["Enums"]["participant_status"]
+      }
+      join_session_split_halves: {
+        Args: { p_halves_selected: number; p_session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
       league_conduct_default_markdown: { Args: never; Returns: string }
@@ -17015,6 +17316,13 @@ export type Database = {
         }
         Returns: Json
       }
+      review_validated_player_counts: {
+        Args: { _session_ids: string[] }
+        Returns: {
+          review_player_count: number
+          session_id: string
+        }[]
+      }
       revoke_league_staff: {
         Args: { p_grant_id: string; p_reason: string }
         Returns: undefined
@@ -17054,6 +17362,14 @@ export type Database = {
         Returns: Json
       }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
+      session_attendance_leaderboard_facts: {
+        Args: never
+        Returns: {
+          attended_at: string
+          session_id: string
+          user_id: string
+        }[]
+      }
       session_chat_auto_lock_at: {
         Args: { _session_id: string }
         Returns: string
@@ -17100,7 +17416,20 @@ export type Database = {
         }[]
       }
       settle_order_refund: { Args: { _key: string }; Returns: Json }
+      settle_session_mvp_atomic: {
+        Args: { _session_id: string; _winner_user_id?: string }
+        Returns: {
+          award_inserted: boolean
+          final_winner_user_id: string
+          resolved_at: string
+          settled: boolean
+        }[]
+      }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      split_halves_qr_path_is_locked: {
+        Args: { p_path: string }
+        Returns: boolean
+      }
       staff_add_league_fixture_media: {
         Args: {
           p_fixture_id: string
@@ -17257,6 +17586,25 @@ export type Database = {
         }
         Returns: Json
       }
+      update_session_split_halves: {
+        Args: {
+          p_halves_count: number
+          p_segment_minutes_note: number
+          p_session_id: string
+          p_tiers_cents: Json
+        }
+        Returns: boolean
+      }
+      update_session_split_halves_attested: {
+        Args: {
+          p_attestation_id: string
+          p_halves_count: number
+          p_segment_minutes_note: number
+          p_session_id: string
+          p_tiers_cents: Json
+        }
+        Returns: boolean
+      }
       update_session_sport_settings_with_audit: {
         Args: { _session_id: string; _sport_settings: Json }
         Returns: Json
@@ -17266,6 +17614,10 @@ export type Database = {
         Returns: Json
       }
       user_membership_tier: { Args: { _uid: string }; Returns: string }
+      validate_split_halves_tiers: {
+        Args: { p_halves_count: number; p_tiers: Json }
+        Returns: boolean
+      }
       verification_stats: {
         Args: { _since: string }
         Returns: {

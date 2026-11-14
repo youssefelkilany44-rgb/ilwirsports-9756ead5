@@ -12,7 +12,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { probeHitpayLiveKey, supabaseRuntimeDb } from "@/lib/hitpay-runtime.server";
 import type { HitpayEnv } from "@/lib/hitpay-mode";
-import { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
+// payment-qr-verify.server.ts pulls in photon's wasm, which Vite cannot bundle
+// for the browser — it must be dynamic-imported inside the handler, never
+// statically imported into this client-graph module (see brand-image.functions.ts).
 import {
   getHitpayAdminView,
   HITPAY_GO_LIVE_PHRASE,
@@ -456,6 +458,9 @@ async function decodeAndVerifyStoreDuitNowQr(
     throw new Error("[duitnow_qr_invalid] QR image exceeds the 5 MB limit — upload a cropped PNG of the QR.");
   }
 
+  const { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } = await import(
+    "@/lib/payment-qr-verify.server"
+  );
   const verified = await verifyPaymentQrBytes(bytes);
   if (!verified.ok) {
     throw new Error(`[duitnow_qr_invalid] ${verified.reason} — upload a clear, uncropped DuitNow QR.`);
