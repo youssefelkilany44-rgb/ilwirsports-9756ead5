@@ -8019,6 +8019,42 @@ export type Database = {
           },
         ]
       }
+      profile_username_aliases: {
+        Row: {
+          alias_username: string
+          reason: string
+          retired_at: string
+          user_id: string
+        }
+        Insert: {
+          alias_username: string
+          reason?: string
+          retired_at?: string
+          user_id: string
+        }
+        Update: {
+          alias_username?: string
+          reason?: string
+          retired_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_username_aliases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "profile_username_aliases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           ai_call_trial_session_id: string | null
@@ -17243,6 +17279,10 @@ export type Database = {
       resolve_attendance_review: {
         Args: { _approve: boolean; _note: string; _proof_id: string }
         Returns: Json
+      }
+      resolve_profile_username_alias: {
+        Args: { p_alias: string }
+        Returns: string
       }
       resolve_provider_creation: {
         Args: {
