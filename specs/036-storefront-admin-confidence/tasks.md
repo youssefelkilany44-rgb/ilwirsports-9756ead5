@@ -1073,6 +1073,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R85 / G3 — Search Console observed-truth reporting (A38/A39/A52/A101, 14 Nov 2026 MYT)
 - [x] [A] OpenSEO FINAL property Nov 9: 51 impressions, Nov 10: 49; DB still saved Nov 11/12 premature 0/0 before R67. Latest-by-date status misleading; no automatic backfill or Google indexing guarantee.
 - [x] [B] Admin home/article page, weekly report and two Article Brain MCP responses use shared last-positive observed snapshot and warn on newer zero-only rows; raw history preserved. 18/18 focused tests pass.
-- [ ] [C] Protected TypeScript/guard + reviewed PR -> exact Lovable SHA, both-domain HTTP200 deployment.
-- [ ] [D] Signed-in admin/mobile GSC display and live MCP shows 2026-11-10 49 and two newer zero-only records, public routes no regression.
+- [x] [C] R85 PR #60 GitHub SHA 486ca263, full protected guard, exact Lovable source and both domains HTTP200 with deployment ID 6e508769.
+- [x] [D] R85 MCP Nov10 49 impressions and 2 zero-only newer rows; Chrome staff 375/491/853 admin Article Agent passed, guest redaction passed; live guest smoke 27/27.
 - [ ] [G3 external] Google finalized daily cron/write receipts, historical premature zero backfill policy, Article Brain editorial quality, provider indexing and AdSense decision require separately verifiable evidence.
+
+## R86 / G1 / existing A106 — hide contradictory legacy price when public split tiers exist
+- [x] [A] Source SessionChips always showed flat fee and PremiumSessionCard separately showed tier amounts; zero live opted-in config rows, so no legitimate published tier-card fixture yet.
+- [x] [B] Fee source resolver distinguishes normal flat, checking, validated split, invalid/unavailable; hides legacy money chip on split/pending/error, keeps normal fees unchanged. 18/18 focused tests pass.
+- [ ] [C] Full protected TypeScript/guard, normal review PR and exact Lovable both-domain publication proof.
+- [ ] [D] Signed-out normal sessions unchanged and no overflow; real 1H/2H/FULL public card acceptance with owner-controlled actual opted-in session required; do not fabricate payments or global flag changes.

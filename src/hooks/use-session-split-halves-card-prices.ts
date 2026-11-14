@@ -17,7 +17,10 @@ export function parseSplitHalvesCardTiers(
   const out: SplitHalvesCardTier[] = [];
   for (let halves = 1; halves <= halvesCount; halves += 1) {
     const cents = tiers[String(halves)];
-    if (typeof cents !== "number" || !Number.isInteger(cents) || cents < 0 || cents > 100000) continue;
+    // Split packages are sold as one complete set, never as a partial row.
+    // If any expected tier is missing/invalid, the card must fail closed
+    // instead of advertising incomplete or misleading prices.
+    if (typeof cents !== "number" || !Number.isInteger(cents) || cents < 0 || cents > 100000) return [];
     out.push({ halves, cents, label: splitHalvesTierLabel(halves, halvesCount) });
   }
   return out;

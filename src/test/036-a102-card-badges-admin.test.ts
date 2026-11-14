@@ -11,9 +11,8 @@ describe("A102 seven owner annotations — simple premium tier prices and admin 
     ]);
   });
   it("filters invalid prices instead of showing bogus zero or undefined amounts", () => {
-    expect(parseSplitHalvesCardTiers(3,{"1":"700","2":-2,"3":1800})).toEqual([
-      {halves:3,label:"FULL",cents:1800},
-    ]);
+    expect(parseSplitHalvesCardTiers(3,{"1":"700","2":-2,"3":1800})).toEqual([]);
+    expect(parseSplitHalvesCardTiers(3,{"1":700,"3":1800})).toEqual([]);
     expect(parseSplitHalvesCardTiers(5,{"1":700})).toEqual([]);
   });
   it("admin flag defaults OFF and is excluded from bulk module toggles", () => {

@@ -17,6 +17,6 @@ Date 2026-11-14 MYT. Derived defect of existing A38/A39/A52/A101 and R67; NOT a 
 ## C/D gates
 - [x] A: Source docs and live discrepancy checked against connected first-party GSC; no historical data altered.
 - [x] B: Shared helper, five staff/agent outputs, UI warning, unit/source permission tests 18/18.
-- [ ] C: TypeScript and protected guard, normal PR/merge, exact Lovable source and two-domain deployment header.
-- [ ] D: Connected admin Article Agent MCP returns Nov 10 49 impressions instead of Nov 12 zero; includes latest saved date and two zero-only entries; signed-in desktop/mobile Chrome UI, zero unauthorized data exposures; same HTTP200 crawler-health/AdSense review loader/27 guest smoke.
+- [x] C: PR #60 merged GitHub 486ca263745abbc71382775371fe24e7125b16e4; TypeScript, protected pre-push, 18/18 focused tests, zero diff findings; exact SHA Lovable source, both public domains HTTP200 and deployment ID 6e508769-4140-4b5d-b069-5bc5e2fd2cd5.
+- [x] D: Connected admin Article Agent MCP now returns Nov 10 49 impressions, latest saved Nov 12 and two newer zero-only entries; signed-in Chrome /admin/article-agent 375/491/853 all display same truth, HTTP200, no horizontal overflow, no JS or HTTP errors; signed-out access exposes no private metrics; general post-release guest smoke 27/27 PASS. Existing crawler-health/AdSense approval remain separate checks.
 - [ ] Follow-up in Group G3: independent daily cron finalized-day receipts; historical premature zero backfill/flag policy, actual Google inspection/index coverage and genuine AdSense approval remain separate.
