@@ -29,6 +29,21 @@ import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getDefaultSportSettings } from "@/lib/sport-settings";
 
+const authGate = vi.hoisted(() => ({
+  user: { id: "user-1" } as { id: string } | null,
+  confirmed: true,
+  listeners: new Set<() => void>(),
+}));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: {
+    ready: vi.fn(async () => undefined),
+    getState: () => ({ user: authGate.user, authConfirmed: authGate.confirmed }),
+    subscribe: (fn: () => void) => {
+      authGate.listeners.add(fn);
+      return () => { authGate.listeners.delete(fn); };
+    },
+  },
+}));
 const navigateSpy = vi.fn();
 const createSpy = vi.fn();
 const checkCommitSpy = vi.fn();
@@ -248,6 +263,9 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  authGate.user = { id: "user-1" };
+  authGate.confirmed = true;
+  authGate.listeners.clear();
   window.localStorage.clear();
   navigateSpy.mockClear();
   createSpy.mockReset();
@@ -628,5 +646,48 @@ describe("Spec036 R88 lost-response reconciliation", () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(sessionDestinations()).toHaveLength(0);
     expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+  });
+});
+
+describe("Spec036 R89 — SSR-hydrated wizard client auth gate", () => {
+  it("shows only account checking and navigates a signed-out visitor to login, never the editor", async () => {
+    authGate.user = null;
+    const { Route } = await import("@/routes/sessions.new");
+    const Page = (Route as any).options.component as React.ComponentType;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><Page /></QueryClientProvider>);
+
+    expect(screen.queryByTestId("session-create-wizard")).toBeNull();
+    expect(screen.getByText(/Checking your account before opening the host wizard/i)).toBeTruthy();
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith(expect.objectContaining({
+      to: "/login",
+      search: { redirect: "/sessions/new" },
+      replace: true,
+    })));
+    expect(screen.queryByRole("button", { name: /create session/i })).toBeNull();
+  });
+});
+
+describe("R89 slow auth boot is not an anonymous verdict", () => {
+  it("keeps the editor closed during an unconfirmed boot, then opens on a real authenticated event", async () => {
+    authGate.user = null;
+    authGate.confirmed = false;
+    seedDraft(futsalForm());
+    const { Route } = await import("@/routes/sessions.new");
+    const Page = (Route as any).options.component as React.ComponentType;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><Page /></QueryClientProvider>);
+
+    await act(async () => Promise.resolve());
+    expect(navigateSpy).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/login" }));
+    expect(screen.queryByTestId("session-create-wizard")).toBeNull();
+
+    await act(async () => {
+      authGate.user = { id: "user-1" };
+      authGate.confirmed = true;
+      authGate.listeners.forEach((fn) => fn());
+    });
+    expect(await screen.findByText(/Step 5 of 5/)).toBeTruthy();
+    expect(navigateSpy).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/login" }));
   });
 });
