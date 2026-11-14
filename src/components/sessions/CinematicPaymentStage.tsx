@@ -596,16 +596,9 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
         DuitNow QR · {feeLabel}
       </p>
       {splitHalvesPackageLabel && (
-        <div className="mb-3 rounded-xl bg-emerald-950 px-3 py-3" data-testid="split-halves-qr-amount">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200">
-            {splitHalvesPackageLabel} · Amount to pay
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold tabular-nums text-white">{feeLabel}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-emerald-100/90">
-            Use the same host QR. Enter this exact amount in your bank if prompted.
-            If your banking app shows a different fixed amount, stop and ask the host.
-          </p>
-        </div>
+        <p className="mb-2 text-[10px] font-semibold tracking-wide text-onyx/75" data-testid="split-halves-qr-amount">
+          {splitHalvesPackageLabel} · {feeLabel} · Enter the amount shown in your banking app if prompted.
+        </p>
       )}
       <img
         src={url}

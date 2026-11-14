@@ -308,7 +308,7 @@ export function LineupPitch({
                       data-tick-status={pendingTick ? "pending" : "confirmed"}
                       title={spot.tick.label}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -right-2 -top-2 z-30 grid h-6 min-w-6 place-items-center rounded-full border-2 border-[#101318] px-0.5 text-xs leading-none shadow-[0_3px_12px_rgba(0,0,0,0.9)] ring-1 ${pendingTick ? "bg-amber-400 text-black ring-amber-200/70" : "bg-emerald-500 text-white ring-emerald-200/70"}`}
+                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center text-base font-bold leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "rounded-full bg-emerald-500 text-white ring-1 ring-emerald-300/70"}`}
                     >
                       {spot.tick.symbol}
                     </span>
@@ -474,9 +474,12 @@ export function LineupPitch({
                     team: teamName,
                   })}
                   onClick={() => onPick?.(teamIndex, "SUB")}
-                  className="min-h-11 min-w-11 rounded-2xl border border-dashed border-pearl/40 px-3 text-lg text-pearl motion-safe:transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  aria-pressed={selected?.teamIndex === teamIndex && selected.slot === "SUB"}
+                  className={selected?.teamIndex === teamIndex && selected.slot === "SUB"
+                    ? "min-h-11 min-w-11 rounded-2xl border-2 border-emerald-glow bg-emerald-core/25 px-3 text-lg font-black text-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                    : "min-h-11 min-w-11 rounded-2xl border border-dashed border-pearl/40 px-3 text-lg text-pearl motion-safe:transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"}
                 >
-                  <span aria-hidden="true">+</span>
+                  <span aria-hidden="true">{selected?.teamIndex === teamIndex && selected.slot === "SUB" ? "✓" : "+"}</span>
                 </button>
               ) : (
                 <span

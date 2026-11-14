@@ -89,7 +89,7 @@ export function uvWord(uv: number | null): string {
 }
 
 const OPEN_METEO =
-  "https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&forecast_days=3&timezone=auto&timeformat=unixtime";
+  "https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&forecast_days=16&timezone=auto&timeformat=unixtime";
 
 export async function fetchVenueForecast({
   lat,
@@ -315,7 +315,7 @@ export function aqiRingFraction(value: number | null): number {
 }
 
 const OPEN_METEO_AQI =
-  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=us_aqi&forecast_days=3&timezone=auto&timeformat=unixtime";
+  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=us_aqi&forecast_days=7&timezone=auto&timeformat=unixtime";
 
 export async function fetchVenueAirQuality({
   lat,

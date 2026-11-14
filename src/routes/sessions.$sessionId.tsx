@@ -84,6 +84,8 @@ import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-re
 import { useI18n } from "@/lib/i18n";
 import { SPLIT_HALVES_RELEASE_ENABLED, splitHalvesConfigSchema, splitHalvesTierLabel } from "@/lib/sessions/split-halves";
 import { withSplitHalvesWhatsAppDetails } from "@/lib/sessions/split-halves-whatsapp-share";
+import { useSessionSplitHalvesBadges } from "@/hooks/use-session-split-halves-badges";
+import { SplitHalvesPriceChips } from "@/components/sessions/SplitHalvesPriceChips";
 import {
   SessionDetailRecovery,
   Row,
@@ -516,6 +518,8 @@ function SessionDetailPageInner() {
   const { data: mySplitBooking } = useQuery({
     queryKey: ["session-split-booking", sessionId, authUser?.id ?? null],
     enabled: SPLIT_HALVES_RELEASE_ENABLED && !!authUser?.id && !!splitConfig,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data: booking, error } = await (supabase as any)
         .from("session_split_halves_bookings")
@@ -525,6 +529,11 @@ function SessionDetailPageInner() {
       return booking as { halves_selected: number; amount_cents_snapshot: number } | null;
     },
   });
+  const { data: rosterPackages = {} } = useSessionSplitHalvesBadges(
+    sessionId,
+    authUser?.id ?? null,
+    splitConfig?.halves_count,
+  );
   const splitPayFeeLabel = splitConfig && mySplitBooking
     ? `MYR ${(mySplitBooking.amount_cents_snapshot / 100).toFixed(2)}`
     : null;
@@ -1143,6 +1152,8 @@ function SessionDetailPageInner() {
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       qc.invalidateQueries({ queryKey: ["session-split-booking", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-split-halves-badges", sessionId] });
+      qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       lastJoinOkRef.current = true;
       const confirmedStatus = status as "joined" | "attended" | "waitlist";
       const outcome = confirmedStatus === "waitlist" ? "waitlist" : flow;
@@ -1379,11 +1390,12 @@ function SessionDetailPageInner() {
           joinPath: (s as any).slug ? `/join/${(s as any).slug}` : `/sessions/${sessionId}`,
           origin: APP_ORIGIN,
           subLabel: t("sessions.lineup.sub"),
+          halvesBadges: splitConfig ? rosterPackages : undefined,
         })
       : null;
   const lineupText = standardLineupText === null
     ? null
-    : withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig);
+    : withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig, rosterPackages);
   const youreInTick =
     youreIn === null
       ? null
@@ -1484,7 +1496,16 @@ function SessionDetailPageInner() {
         return;
       }
       toast.success("Left the session");
+      setPaymentChoiceOpen(false);
+      setPaymentHighlight(false);
+      setShowApprovalCelebration(false);
+      setYoureIn(null);
       setJustLeft(true);
+      // Leaving clears only browser cache; server payment history and receipt
+      // audit remain untouched. A fresh join must offer the payment choice.
+      void qc.removeQueries({ queryKey: ["session-split-booking", sessionId] });
+      void qc.removeQueries({ queryKey: ["my-payment", sessionId] });
+      void qc.invalidateQueries({ queryKey: ["session-split-halves-badges", sessionId] });
       void qc.invalidateQueries({ queryKey: ["session", sessionId] });
       void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
     } catch (e: any) {
@@ -1873,7 +1894,9 @@ function SessionDetailPageInner() {
               }}
               max={10}
               density="default"
+              hideGroups={SPLIT_HALVES_RELEASE_ENABLED && (splitConfigLoading || splitConfigError || !!splitConfig) ? ["payment"] : undefined}
             />
+            <SplitHalvesPriceChips config={splitConfig} compact />
             {s.status === "cancelled" && (
               <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
                 Cancelled
@@ -2171,7 +2194,7 @@ function SessionDetailPageInner() {
             </p>
             <p className="text-xs text-mist">
               {splitConfig
-                ? "Share the available 1H / 2H / FULL prices and the current team. The host confirms exact H1/H2/H3 positions and rotation."
+                ? "Share current package choices and team positions. The host confirms the playing order and substitutions."
                 : "Share the current lineup and invite your teammates to fill open spots."}
             </p>
             <ShareLineupButton shareText={lineupText} />
@@ -2284,7 +2307,9 @@ function SessionDetailPageInner() {
               ...toSessionChipInput(s),
               is_completed: s.status === "completed",
             }}
+            hideGroups={SPLIT_HALVES_RELEASE_ENABLED && (splitConfigLoading || splitConfigError || !!splitConfig) ? ["payment"] : undefined}
           />
+          <SplitHalvesPriceChips config={splitConfig} />
         </div>
       </section>
       </MatchdayInfo>
@@ -2389,6 +2414,7 @@ function SessionDetailPageInner() {
         )}
 
       {isHost && (
+        <SessionSectionBoundary section="host-session-moment" label="Session capacity">
         <section className="mt-6 px-5">
           <SessionFullMoment
             sessionId={sessionId}
@@ -2396,10 +2422,12 @@ function SessionDetailPageInner() {
             isHost={isHost}
           />
         </section>
+        </SessionSectionBoundary>
       )}
 
       {/* Host-only Smart Attendance controls + audit trail */}
       {isHost && s && (
+        <SessionSectionBoundary section="host-attendance" label="Host attendance">
         <section className="mt-6 space-y-3 px-5">
           <HostAttendanceOverview sessionId={sessionId} startAt={s.start_at ?? null} />
           <HostAttendanceSettings
@@ -2417,10 +2445,12 @@ function SessionDetailPageInner() {
           )}
           <RsvpAuditTrail sessionId={sessionId} />
         </section>
+        </SessionSectionBoundary>
       )}
 
       {/* Host quick-actions: manage, host ops, scanner, requests, payments */}
       {isHost && (
+        <SessionSectionBoundary section="host-quick-actions" label="Host quick actions">
         <HostQuickActions
           sessionId={sessionId}
           access={(s as any).access ?? null}
@@ -2430,9 +2460,11 @@ function SessionDetailPageInner() {
           onOpenManage={() => setManageOpen(true)}
           onOpenHostOperations={openHostOperations}
         />
+        </SessionSectionBoundary>
       )}
 
       {isHost && s && (
+        <SessionSectionBoundary section="host-session-manage" label="Manage session">
         <div data-session-admin-ui data-session-id={sessionId}>
           <ManageSessionSheet
             open={manageOpen}
@@ -2467,9 +2499,11 @@ function SessionDetailPageInner() {
             }}
           />
         </div>
+        </SessionSectionBoundary>
       )}
 
       {isHost && (
+        <SessionSectionBoundary section="host-invites" label="Session invitations">
         <SessionInvitesSection
           sessionId={sessionId}
           session={{
@@ -2483,6 +2517,7 @@ function SessionDetailPageInner() {
             host_name: (s as any).host?.display_name ?? null,
           }}
         />
+        </SessionSectionBoundary>
       )}
       {isHost && (s as any).access === "private" && (
         <SessionAccessRequestsSection sessionId={sessionId} />
@@ -2513,13 +2548,13 @@ function SessionDetailPageInner() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                    Player share · Brotherhood
+                    Community Builder · Your invitation
                   </p>
-                  <p className="mt-1 truncate font-display text-base font-bold text-pearl">
-                    Drop a premium share poster
+                  <p className="mt-1 line-clamp-2 font-display text-sm font-bold leading-snug text-pearl sm:text-base">
+                    Invite your squad · Earn Builder XP
                   </p>
-                  <p className="mt-0.5 text-[11px] text-mist">
-                    Bring brothers in · earn Community Builder XP
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-mist">
+                    Your ILWIR invitation rewards successful joins · separate from Share lineup.
                   </p>
                 </div>
                 <ArrowRight className="h-5 w-5 text-mist transition-transform group-hover:translate-x-0.5" />

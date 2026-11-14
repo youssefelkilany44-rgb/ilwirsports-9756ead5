@@ -111,6 +111,8 @@ export function buildLineupShareText(input: {
   origin?: string;
   /** Localised label for bench spots ("Sub 1"). Defaults to English. */
   subLabel?: string;
+  /** Only badges returned through the private membership-scoped RPC. */
+  halvesBadges?: Record<string, string>;
 }): string {
   const { view } = input;
   const subLabel = input.subLabel ?? "Sub";
@@ -129,11 +131,17 @@ export function buildLineupShareText(input: {
         label: def.label,
         displayName: spot?.displayName ?? null,
         tick: spot?.tick ?? null,
+        packageLabel: spot?.userId && /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
+          ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
       };
     });
     if (defs.length === 0) {
       for (const spot of outfield) {
-        slots.push({ label: spot.slot, displayName: spot.displayName, tick: spot.tick });
+        slots.push({
+          label: spot.slot, displayName: spot.displayName, tick: spot.tick,
+          packageLabel: /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
+            ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
+        });
       }
     }
     const bench = spots.filter((s) => s.slot === "SUB");
@@ -142,6 +150,8 @@ export function buildLineupShareText(input: {
         label: `${subLabel} ${i + 1}`,
         displayName: spot.displayName,
         tick: spot.tick,
+        packageLabel: /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
+          ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
       });
     });
     const openBench = Math.max(0, benchCap - bench.length);

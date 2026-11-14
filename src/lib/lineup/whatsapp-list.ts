@@ -13,6 +13,8 @@ export type WhatsAppSlot = {
   /** The player's display name, or null when the slot is open. */
   displayName: string | null;
   tick: TickResult;
+  /** Public-facing selected package badge from the authorized session view. */
+  packageLabel?: "FULL" | `${number}H` | null;
 };
 
 export type WhatsAppTeam = {
@@ -44,7 +46,11 @@ const STANDARD_LABELS = new Set(["Confirmed", "Paid"]);
 function slotLine(slot: WhatsAppSlot): string {
   if (!slot.displayName) return `  ${slot.label}  open`;
   const tick = slot.tick ? ` ${slot.tick.symbol}` : "";
-  const note = slot.tick && !STANDARD_LABELS.has(slot.tick.label) ? ` (${slot.tick.label})` : "";
+  const packageText = slot.packageLabel && /^(?:FULL|[1-4]H)$/.test(slot.packageLabel)
+    ? ` · ${slot.packageLabel}` : "";
+  const note = slot.tick && !STANDARD_LABELS.has(slot.tick.label)
+    ? ` (${slot.tick.label}${packageText})`
+    : packageText ? ` (${slot.packageLabel})` : "";
   return `  ${slot.label}  ${slot.displayName}${tick}${note}`;
 }
 

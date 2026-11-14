@@ -23,7 +23,7 @@ export function SplitHalvesPlayerPicker({
       </legend>
       {config.segment_minutes_note && (
         <p className="text-[11px] text-mist">
-          Approximately {config.segment_minutes_note} min per half (information only).
+          Approximately {config.segment_minutes_note} min per half.
         </p>
       )}
       <div className="grid gap-2" role="radiogroup" aria-label="Playing halves and payable amount">
@@ -53,8 +53,10 @@ export function SplitHalvesPlayerPicker({
         })}
       </div>
       <p className="text-[11px] text-mist">
-        Your badge shows 1H, 2H or FULL. Your host manages the actual half timing,
-        positions and substitutions; choosing a package does not reserve a specific half.
+        Your badge shows the package you select ({[...config.tiers]
+          .sort((a, b) => a.halves - b.halves)
+          .map((tier) => splitHalvesTierLabel(tier.halves, config.halves_count))
+          .join(" / ")}). The host confirms the playing order, positions and substitutions.
       </p>
       <p className="sr-only">{splitHalvesPriceSummary(config)}</p>
     </fieldset>
