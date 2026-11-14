@@ -95,7 +95,7 @@ describe("sessions.new.tsx never routes on the optimistic id", () => {
   );
 
   it("passes pending to the scene and navigates only from liveSessionId", () => {
-    expect(source).toContain("pending={!!completion && !liveSessionId}");
+    expect(source).toContain('pending={createOutcome !== "succeeded" && createOutcome !== "idle"}');
     expect(source).toContain("params: { sessionId: liveSessionId }");
   });
 
@@ -105,5 +105,20 @@ describe("sessions.new.tsx never routes on the optimistic id", () => {
 
   it("does not navigate with the completion id", () => {
     expect(source).not.toContain("sessionId: completion.id");
+  });
+});
+
+describe("Spec036 A115 — mobile completion scene overlay", () => {
+  it("portals outside transformed route parents and locks underlying page scroll", () => {
+    document.body.style.overflow = "";
+    const { container, unmount } = render(
+      <CompletionScene open pending title="Saving your session" calm
+        pendingLabel="Checking server confirmation" />,
+    );
+    expect(container.querySelector(".fixed.inset-0")).toBeNull();
+    expect(document.body.querySelector(".fixed.inset-0")).not.toBeNull();
+    expect(document.body.style.overflow).toBe("hidden");
+    unmount();
+    expect(document.body.style.overflow).toBe("");
   });
 });

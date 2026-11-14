@@ -174,6 +174,38 @@ export const checkSessionCreateCommit = createServerFn({ method: "POST" })
       : { status: "unconfirmed" as const, id: null };
   });
 
+/**
+ * A paid Split-Halves QR is a prerequisite to creating a session, not a
+ * problem to discover *after* showing the completion scene. Owner-scoped,
+ * read-only preflight; no booking, payment, attestation or session write.
+ * The canonical create endpoint repeats the check (never trusts a browser).
+ */
+const SplitCreateQrCheckInput = z.object({
+  payment_qr_url: z.string().url().max(2048),
+}).strict();
+export const preflightSplitCreateQr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SplitCreateQrCheckInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { assertOwnedStaticDuitNowQr } = await import("@/lib/sessions/split-halves-qr.server");
+    try {
+      await assertOwnedStaticDuitNowQr(data.payment_qr_url, (context as {userId: string}).userId);
+      return { ok: true as const, code: null };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
+      const code = reason.split(":")[0];
+      if ([
+        "SPLIT_HALVES_QR_UNTRUSTED",
+        "SPLIT_HALVES_QR_UNREADABLE",
+        "SPLIT_HALVES_QR_NOT_REUSABLE",
+      ].includes(code)) {
+        return { ok: false as const, code };
+      }
+      // Unknown provider error: don't claim the QR is bad or create anything.
+      throw new Error("SPLIT_HALVES_QR_PREFLIGHT_UNAVAILABLE");
+    }
+  });
+
 /** The validated input the app wizard and the MCP connector both submit. */
 export const SessionCreateInput = SessionInput;
 export type SessionCreateData = z.infer<typeof SessionInput>;
