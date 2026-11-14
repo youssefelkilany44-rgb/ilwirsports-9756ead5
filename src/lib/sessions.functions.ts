@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
@@ -139,7 +139,7 @@ export type SessionCreateData = z.infer<typeof SessionInput>;
  * apply), so every rule — payment QR required for a fee, host cap, club
  * posting rights, sport settings, hooks — runs identically for both.
  */
-export async function createSessionCore(supabase: any, userId: string, data: SessionCreateData) {
+export const createSessionCore = createServerOnlyFn(async (supabase: any, userId: string, data: SessionCreateData) => {
   // The opt-in create mode must not produce a legacy flat-fee session by
   // silently dropping tiers. Reject before ANY mutation while release is OFF.
   if (!SPLIT_HALVES_RELEASE_ENABLED && data.split_halves != null && data.split_halves !== false) {
@@ -602,7 +602,7 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
 
     return row;
   }
-}
+});
 
 /**
  * Auth-only joined-count fetch for a session. Replaces the raw client HEAD

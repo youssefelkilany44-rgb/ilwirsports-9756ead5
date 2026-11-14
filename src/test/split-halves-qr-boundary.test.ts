@@ -40,4 +40,26 @@ describe("Split-Halves QR server boundary", () => {
     expect(mcp).toContain('from "@/lib/sessions/split-halves-edit.server"');
     expect(mcp).not.toContain("split-halves-edit.functions");
   });
+
+  it("guards the shared creation core so both QR import paths are stripped from browser code", () => {
+    const creation = ts.createSourceFile(
+      "sessions.functions.ts",
+      readFileSync("src/lib/sessions.functions.ts", "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const declarations: ts.VariableDeclaration[] = [];
+    function visit(node: ts.Node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText(creation) === "createSessionCore")
+        declarations.push(node);
+      ts.forEachChild(node, visit);
+    }
+    visit(creation);
+    expect(declarations).toHaveLength(1);
+    const initializer = declarations[0]?.initializer;
+    expect(initializer && ts.isCallExpression(initializer)
+      ? initializer.expression.getText(creation) : null).toBe("createServerOnlyFn");
+    expect(initializer?.getText(creation)).toContain("split-halves-qr.server");
+    expect(initializer?.getText(creation)).toContain("split-halves-attestation.server");
+  });
 });
