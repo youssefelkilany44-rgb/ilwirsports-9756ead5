@@ -43,6 +43,7 @@ import { formatSessionLocation } from "@/lib/venue-display";
 import { useI18n } from "@/lib/i18n";
 import { useUserId } from "@/hooks/use-user-id";
 import { useSessionSplitHalvesCardPrices } from "@/hooks/use-session-split-halves-card-prices";
+import { resolveCardFeeMode } from "@/lib/sessions/split-card-fee-display";
 
 export type PremiumSession = {
   id: string;
@@ -278,7 +279,14 @@ function PremiumSessionCardImpl({
   // Card-level tone overrides so visually-similar pitch sports don't share a
   // palette. Futsal gets a distinct cyan card while Football keeps emerald.
   const sportName = s.sports?.name ?? "";
-  const { data: splitCardPrices } = useSessionSplitHalvesCardPrices(s.id, sportName);
+  const {
+    data: splitCardPrices,
+    isPending: splitPricePending,
+    isError: splitPriceError,
+  } = useSessionSplitHalvesCardPrices(s.id, sportName);
+  const cardFeeMode = resolveCardFeeMode({
+    sportName, isPending: splitPricePending, isError: splitPriceError, tiers: splitCardPrices,
+  });
   const CARD_TONE_OVERRIDES: Record<string, Tone> = {
     Futsal: "cyan",
   };
@@ -852,12 +860,23 @@ function PremiumSessionCardImpl({
               // same overflow/dedup pipeline as everything else.
               tags: [...(s.tags ?? []), ...(minGamesLabel ? [minGamesLabel] : [])],
             }}
+            hideGroups={cardFeeMode !== "flat" ? ["payment"] : undefined}
             max={8}
             density="default"
           />
+          {cardFeeMode === "checking" && (
+            <p data-testid="split-halves-fee-checking" aria-live="polite" className="mt-1 text-[10px] text-mist">
+              Checking session package prices…
+            </p>
+          )}
+          {cardFeeMode === "unavailable" && (
+            <p data-testid="split-halves-fee-unavailable" role="status" className="mt-1 text-[10px] text-amber-300">
+              Package prices are unavailable. Open the session to confirm the fee.
+            </p>
+          )}
         </div>
 
-        {splitCardPrices && splitCardPrices.length > 0 && (
+        {cardFeeMode === "split" && splitCardPrices && splitCardPrices.length > 0 && (
           <div
             data-split-halves-card-prices
             aria-label="Pay as You Play packages"
