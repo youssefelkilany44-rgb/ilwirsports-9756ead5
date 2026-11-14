@@ -1,3 +1,9 @@
+## 2026-11-14 — QR Wasm client-build boundary repair
+
+- Build diagnostics `br_158a33a1-4765-4c40-850f-1f6267cee6d9` confirmed Photon workerd Wasm was reached during the client build. The earlier dynamic import remained inside a shared helper in `hitpay-settings.functions.ts`, not a stripped server handler.
+- Moved existing decoding/hash logic unchanged into `src/lib/store-duitnow-qr.server.ts`; upload, confirm and restore import it directly inside their authenticated, admin-checked handlers. No payment logic, settings, auth, dependencies or database changes.
+- Added `src/test/store-duitnow-qr-boundary.test.ts` for all three handler import boundaries. Existing QR verifier/settings/confirmation suites passed 31/31. Browser-transformed `hitpay-settings.functions.ts` no longer contains QR helper/Photon imports. Full hosted build and production journey remain unverified; no local production build or publish requested.
+
 ## 2026-11-11 — MCP D9 inventory and hero release source evidence
 
 - Protected GitHub main push `b6efe7aa87bfcc4b454c440877f997d78cb3d7ad` completed two full guards. Lovable source later matched exactly; deploy request `c1c1a1da-f112-411f-a4c3-cb7d82374257` accepted as pending, not automatically proof of live MCP discovery.
