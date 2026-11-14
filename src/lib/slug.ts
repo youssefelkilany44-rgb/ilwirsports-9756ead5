@@ -157,7 +157,7 @@ export async function ensureSessionSlug(
         .maybeSingle();
       return !!hit;
     };
-    const nextSlug = await uniqueSlugFrom(titleSeed, exists);
+    const nextSlug = await uniqueSessionSlugFrom(titleSeed, exists);
     const { error } = await client
       .from("sessions")
       .update({ slug: nextSlug, slug_updated_at: new Date().toISOString() })
@@ -166,4 +166,52 @@ export async function ensureSessionSlug(
   } catch {
     return null;
   }
+}
+
+
+/**
+ * Session titles are longer than the compact 48-char club/store slug grammar.
+ * Keep legacy compact slugs valid forever; only session URLs use this wider
+ * schema, matching sessions_slug_format_chk (A105). A saved legacy alias is
+ * always checked before a new session may claim its prior URL.
+ */
+export const SESSION_SLUG_MAX = 180;
+export const SESSION_SLUG_REGEX = /^[a-z0-9]([a-z0-9-]{1,178})[a-z0-9]$/;
+
+export function sessionSlugify(input: string): string {
+  return input.normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-")
+    .slice(0, SESSION_SLUG_MAX)
+    .replace(/-+$/g, "");
+}
+
+export function validateSessionSlugStrict(raw: string):
+  { ok: true; slug: string } | { ok: false; error: SlugError } {
+  const slug = raw.trim().toLowerCase();
+  if (slug.length < SLUG_MIN) return { ok: false, error: "too_short" };
+  if (slug.length > SESSION_SLUG_MAX) return { ok: false, error: "too_long" };
+  if (!SESSION_SLUG_REGEX.test(slug)) return { ok: false, error: "invalid_chars" };
+  if (RESERVED_SLUGS.has(slug)) return { ok: false, error: "reserved" };
+  if (PROFANITY.some((p) => slug.includes(p))) return { ok: false, error: "profane" };
+  return { ok: true, slug };
+}
+
+export async function uniqueSessionSlugFrom(
+  title: string, exists: (candidate: string) => Promise<boolean>,
+): Promise<string> {
+  const base = sessionSlugify(title) || "session";
+  const normalized = base.length < SLUG_MIN ? base.padEnd(SLUG_MIN, "0") : base;
+  if (!RESERVED_SLUGS.has(normalized) && !(await exists(normalized))) return normalized;
+  // Never truncate off the collision suffix (the old 48-char helper did).
+  for (let n = 2; n <= 40; n++) {
+    const suffix = `-${n}`;
+    const candidate = `${normalized.slice(0, SESSION_SLUG_MAX - suffix.length).replace(/-+$/g, "")}${suffix}`;
+    if (!RESERVED_SLUGS.has(candidate) && !(await exists(candidate))) return candidate;
+  }
+  throw new Error("Unable to reserve a unique session URL. Please try a different title.");
 }

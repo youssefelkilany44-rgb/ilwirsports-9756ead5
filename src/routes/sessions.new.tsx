@@ -268,6 +268,18 @@ function NewSessionPage() {
   const qc = useQueryClient();
   const { t } = useI18n();
   const splitHalvesHostingAllowed = useFeatureFlag("split_halves_hosting")?.enabled === true;
+  // A staff availability switch should update an open host wizard without
+  // a manual refresh. Poll only while this editor is mounted, not site-wide.
+  useEffect(() => {
+    const refresh = () => void qc.invalidateQueries({ queryKey: ["feature_flags"] });
+    refresh();
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [qc]);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{
@@ -601,6 +613,9 @@ function NewSessionPage() {
       return toast.error("This lineup exceeds the 200-player limit. Reduce the bench size first.");
     }
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (createForm.split_halves && !splitHalvesHostingAllowed) {
+      return toast.error("Split-Halves hosting is currently hidden by staff. Keep your draft and try after staff enable it.");
+    }
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
       splitHalvesHasMixedPaymentClasses(createForm.split_halves)) {
       return toast.error("Choose all paid or all free Split-Halves packages before publishing.");
@@ -1958,6 +1973,19 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
           <div className="space-y-3 rounded-xl border border-emerald-core/35 bg-emerald-core/5 p-3">
             <p className="text-xs font-bold text-pearl">Pay as you play</p>
             <p className="text-xs text-mist">{splitHalvesPriceSummary(form.split_halves)}</p>
+            <div data-testid="split-halves-fee-tier-review" role="list" aria-label="Player package prices" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {form.split_halves.tiers.map((tier: SplitHalvesConfig["tiers"][number]) => (
+                <div key={tier.halves} role="listitem" className="rounded-xl border border-emerald-core/25 bg-background/60 px-3 py-2 transition-colors motion-safe:hover:border-emerald-glow/50">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-mist">
+                    {tier.halves === form.split_halves.halves_count ? "Full match" : `${tier.halves} ${tier.halves === 1 ? "half" : "halves"}`}
+                  </span>
+                  <strong className="mt-1 block text-sm tabular-nums text-emerald-glow">
+                    MYR {(tier.price_cents / 100).toFixed(2)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-mist">Edit these package amounts in Step 2 · Format. No separate fixed-price total is applied.</p>
             <p className="text-[11px] leading-relaxed text-mist">
               Upload one reusable static DuitNow QR, with no fixed amount embedded.
               Every player sees the SAME QR, with their own selected package amount above it.

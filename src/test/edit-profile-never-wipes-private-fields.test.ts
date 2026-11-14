@@ -39,7 +39,8 @@ describe("Edit profile never wipes gender/phone after a failed read", () => {
       { displayName: "New name", username: "a", bio: "", gender: "", phone: "" },
       { gender: null, phone: null },
     );
-    expect(patch).toEqual({ display_name: "New name", username: "a", bio: null });
+    expect(patch).toEqual({ display_name: "New name", bio: null });
+    expect("username" in patch).toBe(false);
     expect("gender" in patch).toBe(false);
     expect("phone" in patch).toBe(false);
   });

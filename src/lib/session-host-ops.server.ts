@@ -531,9 +531,9 @@ export async function hostEditSession(
   // bad slug never half-applies the other edits.
   let nextSlug: string | null = null;
   if (p.slug !== undefined) {
-    const { validateSlugStrict, slugErrorMessage, slugify } = await import("@/lib/slug");
-    const clean = slugify(p.slug);
-    const v = validateSlugStrict(clean);
+    const { validateSessionSlugStrict, slugErrorMessage, sessionSlugify } = await import("@/lib/slug");
+    const clean = sessionSlugify(p.slug);
+    const v = validateSessionSlugStrict(clean);
     if (!v.ok) return fail("invalid_slug", slugErrorMessage(v.error));
     if (v.slug !== (current.slug ?? "")) {
       const { data: hit } = await sb.from("sessions").select("id").ilike("slug", v.slug).neq("id", input.session_id).maybeSingle();

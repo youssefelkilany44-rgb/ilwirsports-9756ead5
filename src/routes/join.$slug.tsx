@@ -77,6 +77,7 @@ export const Route = createFileRoute("/join/$slug")({
           startAt: res.startAt ?? null,
           venueName: res.venueName ?? null,
           sportName: res.sportName ?? null,
+          canonicalSlug: res.slug ?? params.slug,
         },
       };
     } catch {
@@ -90,13 +91,14 @@ export const Route = createFileRoute("/join/$slug")({
     // dropped. Point share crawlers at the static branded JPG so the
     // preview always renders an image.
     const ogImage = `${APP_ORIGIN}/og-default.jpg?v=3`;
+    const canonicalUrl = shareUrl.join(loaderData?.preview?.canonicalSlug ?? params.slug);
     return {
       meta: [
         { title: share.title },
         { name: "description", content: share.description },
         { property: "og:title", content: share.title },
         { property: "og:description", content: share.description },
-        { property: "og:url", content: shareUrl.join(params.slug) },
+        { property: "og:url", content: canonicalUrl },
         { property: "og:image", content: ogImage },
         { property: "og:image:secure_url", content: ogImage },
         { property: "og:image:type", content: "image/jpeg" },
@@ -109,7 +111,7 @@ export const Route = createFileRoute("/join/$slug")({
         { name: "twitter:description", content: share.description },
         { name: "twitter:image", content: ogImage },
       ],
-      links: [{ rel: "canonical", href: shareUrl.join(params.slug) }],
+      links: [{ rel: "canonical", href: canonicalUrl }],
     };
   },
   component: JoinSlugPage,

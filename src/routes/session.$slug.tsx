@@ -46,6 +46,7 @@ export const Route = createFileRoute("/session/$slug")({
         description: res.description,
         sportName: res.sportName,
         hostName: res.hostName,
+        canonicalSlug: res.slug ?? params.slug,
       },
     };
   },
@@ -53,8 +54,8 @@ export const Route = createFileRoute("/session/$slug")({
     // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
     // branded JPG so the link preview always renders.
     const ogImage = `${APP_ORIGIN}/og-default.jpg?v=3`;
-    const canonical = shareUrl.session(params.slug);
     const p = loaderData?.preview ?? null;
+    const canonical = shareUrl.session(p?.canonicalSlug ?? params.slug);
     // Build content-specific title + description from loader data.
     const fmtDate = (iso?: string) => {
       if (!iso) return "";

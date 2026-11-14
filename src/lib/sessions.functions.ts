@@ -1822,7 +1822,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       // Uses the admin client so it works for any viewer, not just the host.
       if (!(session as any).slug && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
         try {
-          const { uniqueSlugFrom } = await import("@/lib/slug");
+          const { uniqueSessionSlugFrom } = await import("@/lib/slug");
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const titleSeed = (session as any).title?.toString().trim() || "session";
           const exists = async (candidate: string): Promise<boolean> => {
@@ -1834,7 +1834,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
               .maybeSingle();
             return !!hit;
           };
-          const nextSlug = await uniqueSlugFrom(titleSeed, exists);
+          const nextSlug = await uniqueSessionSlugFrom(titleSeed, exists);
           const { error: upErr } = await supabaseAdmin
             .from("sessions")
             .update({

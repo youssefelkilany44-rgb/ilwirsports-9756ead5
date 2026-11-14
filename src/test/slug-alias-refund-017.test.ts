@@ -21,10 +21,11 @@ describe("suggestSessionSlug — premium link with Malaysia time", () => {
     expect(s.length).toBeLessThanOrEqual(48);
     expect(s).toMatch(/^[a-z0-9]([a-z0-9-]{1,46})[a-z0-9]$/);
   });
-  it("always fits the 48-char limit", async () => {
+  it("retains the full descriptive session title within the 180-char session limit", async () => {
     const { suggestSessionSlug } = await import("@/lib/session-slug-suggest");
     const s = suggestSessionSlug("A very very long session name for the whole brotherhood league night", "2026-10-08T13:00:00Z", "2026-10-08T15:30:00Z");
-    expect(s.length).toBeLessThanOrEqual(48);
+    expect(s.length).toBeLessThanOrEqual(180);
+    expect(s).toContain("whole-brotherhood-league-night");
     expect(s.endsWith("9-00pm-to-11-30pm")).toBe(true);
   });
 });

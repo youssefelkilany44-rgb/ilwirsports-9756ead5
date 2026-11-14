@@ -657,6 +657,17 @@ function PlayerCommandCenterPage() {
                             <div className="text-xs text-muted-foreground">
                               @{r.username ?? r.id.slice(0, 8)}
                             </div>
+                            <button
+                              type="button"
+                              title={r.id}
+                              aria-label={`Copy immutable account UUID for @${r.username ?? "player"}`}
+                              className="mt-1 rounded border border-border/70 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                              onClick={() => void navigator.clipboard.writeText(r.id)
+                                .then(() => toast.success("Account UUID copied"))
+                                .catch(() => toast.error("Could not copy account UUID"))}
+                            >
+                              ID {r.id.slice(0, 8)} · Copy
+                            </button>
                           </div>
                         </div>
                       </TableCell>

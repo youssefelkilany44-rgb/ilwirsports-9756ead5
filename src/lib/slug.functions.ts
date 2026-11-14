@@ -13,12 +13,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SLUG_REGEX, RESERVED_SLUGS, uniqueSlugFrom } from "@/lib/slug";
+import { SESSION_SLUG_REGEX, SESSION_SLUG_MAX, RESERVED_SLUGS, uniqueSessionSlugFrom } from "@/lib/slug";
 import type { PublicReadClient } from "@/lib/slug-public-client.server";
 
 const SlugInput = z
   .object({
-    slug: z.string().trim().toLowerCase().min(3).max(48).regex(SLUG_REGEX),
+    slug: z.string().trim().toLowerCase().min(3).max(SESSION_SLUG_MAX).regex(SESSION_SLUG_REGEX),
   })
   .strict();
 
@@ -151,7 +151,7 @@ export const resolveUserHandle = createServerFn({ method: "GET" })
 
 const ClaimInput = z.object({
   sessionId: z.string().uuid(),
-  desiredSlug: z.string().trim().toLowerCase().min(3).max(48).regex(SLUG_REGEX).optional(),
+  desiredSlug: z.string().trim().toLowerCase().min(3).max(SESSION_SLUG_MAX).regex(SESSION_SLUG_REGEX).optional(),
   fallbackTitle: z.string().min(1).max(200).optional(),
 });
 
@@ -203,7 +203,7 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
       nextSlug = data.desiredSlug;
     } else {
       const title = data.fallbackTitle ?? session.title ?? "session";
-      nextSlug = await uniqueSlugFrom(title, exists);
+      nextSlug = await uniqueSessionSlugFrom(title, exists);
     }
 
     if (nextSlug === session.slug) return { ok: true as const, slug: nextSlug, previousSlug: null };
