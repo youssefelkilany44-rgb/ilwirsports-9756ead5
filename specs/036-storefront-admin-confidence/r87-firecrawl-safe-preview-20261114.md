@@ -19,8 +19,9 @@
 ## Phase C/D release checklist
 - [x] A: Original A40/A42/A43 wording reopened, repo adapters and connected workspace catalog inspected, official Firecrawl docs and licenses checked.
 - [x] B: Opt-in server-only adapter, UI/MCP preference and media consent, rights skill, 34 focused tests.
-- [ ] C: Protected TypeScript/guard and normal PR -> Lovable exact source -> both-domain publish verified. No local production build per owner.
-- [ ] D: Authenticated browser mobile Firecrawl button, no-leak guest path, provider request only with actually linked project + configured bounded credits, real allowed product URL extraction and private draft with permission. **Blocked on provider/project runtime linking and a licensed live fixture.** Do not create fake products or copy protected photos to close a checkbox.
+- [x] C: PR #62 merged main cd8934c829e6bd7737db9c0efaff0535d2a4b326, TypeScript/prepush guard and 34/34 focused tests; Lovable exact source imported; both domains HTTP200 deployment cbf7c5ee-d283-4261-b506-02d7accb8fba. No local production build.
+- [x] D browser/role: authenticated Chrome 320/375/491/853 /admin/store/products HTTP200 Firecrawl CTA visible (disabled with empty URL), no overflow or JS errors; guest redirected /admin/login with private import hidden.
+- [ ] D provider acceptance: Firecrawl request requires actual linked project server secret + permitted licensed source and successful private draft, STILL BLOCKED_EXTERNAL. Do not create fake products or copy protected photos.
 - [ ] A41 TikTok and Shopee MY seller template/actual import rejection reasons and acceptance, source supplier rights, and per-provider marketplace anti-bot remain independent OPEN external gates.
 - [ ] A43 FishPilot-like unified multichannel provider parity remains PARTIAL; do not claim copied third-party proprietary backend or guaranteed scraping.
 - [ ] Follow-up G4: rights gate for OTHER legacy import actions, provider error budget/rate limits, actual seller-centre import fixture, price-stock parity and channel sync.

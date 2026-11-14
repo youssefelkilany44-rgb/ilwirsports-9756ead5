@@ -56,7 +56,8 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
+import { createSession, checkSessionCreateCommit, getSessionJoinedCount } from "@/lib/sessions.functions";
+import { reportClientError } from "@/lib/error-reporter";
 import { getHostedSessionReuseTemplate } from "@/lib/sessions-reuse.functions";
 import {
   checkSessionPayment,
@@ -252,7 +253,7 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
  * "unknown" and the host is never invited to submit again.
  */
 const DEFINITE_CREATE_REFUSAL_RE =
-  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
   return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
@@ -526,6 +527,7 @@ function NewSessionPage() {
   }, [form.start_at]);
 
   const create = useServerFn(createSession);
+  const checkCommittedCreate = useServerFn(checkSessionCreateCommit);
   const saveLineup = useServerFn(saveSessionLineupSettings);
   const saveLink = useServerFn(setSessionWhatsappLink);
 
@@ -641,6 +643,7 @@ function NewSessionPage() {
     if (Object.keys(settingsErrors).length) {
       return toast.error(Object.values(settingsErrors)[0]!);
     }
+    const createAttemptedAt = new Date().toISOString();
     setSubmitting(true);
     // A previous attempt must never leak its real id into this attempt's scene.
     setLiveSessionId(null);
@@ -881,8 +884,42 @@ function NewSessionPage() {
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
       const msg = String(e?.message ?? "Failed to create");
       if (!isDefiniteCreateRefusal(msg)) {
-        // The row may already exist. Keep the scene (and the draft) as-is and
-        // never retry: the host decides when to look, not us.
+        // Read-only reconciliation may find an already-committed session after
+        // a response was lost. Never re-run create; never trust title alone.
+        try {
+          const checked = await checkCommittedCreate({
+            data: {
+              title: form.title,
+              start_at: optimisticRow.start_at,
+              attempted_at: createAttemptedAt,
+            },
+          });
+          if (checked?.status === "found" && SESSION_ID_RE.test(checked.id ?? "")) {
+            setLiveSessionId(checked.id);
+            setCompletion({ id: checked.id, title: form.title });
+            setCreateOutcome("succeeded");
+            createSucceededRef.current = true;
+            clearDraft();
+            void qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+            void qc.invalidateQueries({ queryKey: ["nearby-sessions"] });
+            toast.message("Your session was found and confirmed. Review its lineup before sharing.");
+            return;
+          }
+        } catch {
+          // Recovery lookup can fail during the same outage. Keep the original
+          // draft and uncertain outcome, do not imply an absent session.
+        }
+        // Report a privacy-safe diagnostic; no title, venue, payment or QR.
+        void reportClientError({
+          source: "sessions.create.unconfirmed",
+          message: "Session creation response could not be confirmed",
+          route: "/sessions/new",
+          context: {
+            error_name: typeof e?.name === "string" ? e.name.slice(0, 40) : "unknown",
+            server_code: typeof e?.code === "string" ? e.code.slice(0, 32) : "unknown",
+            transport: /fetch|network|timeout|abort/i.test(msg) ? "network" : "other",
+          },
+        });
         setCreateOutcome("unknown");
         return;
       }
@@ -923,7 +960,7 @@ function NewSessionPage() {
    * re-submitted.
    */
   const checkMySessions = () => {
-    navigate({ to: "/sessions" });
+    navigate({ to: "/sessions", search: { tab: "mine" } as never });
   };
 
   const requiresSeriesAcknowledgement =
@@ -990,12 +1027,14 @@ function NewSessionPage() {
           completion
             ? createOutcome === "succeeded"
               ? `${completion.title} is on.`
-              : `Locking in ${completion.title}`
+              : createOutcome === "unknown"
+                ? `Checking whether ${completion.title} was saved`
+                : `Locking in ${completion.title}`
             : ""
         }
         subtitle={
           createOutcome === "unknown"
-            ? "We lost the connection before the server answered."
+            ? "The server response could not be verified. No second session will be created automatically."
             : createOutcome !== "succeeded"
               ? "Holding your spot until the server confirms."
               : completion?.seriesStatus === "failed"
@@ -1008,7 +1047,8 @@ function NewSessionPage() {
                     ? `${completion.seriesCreated + 1} sessions created in this series.`
                     : tagline || "Your matchday is locked in. Rally your squad and step on."
         }
-        icon={Flame}
+        icon={createOutcome === "unknown" ? AlertTriangle : Flame}
+        calm={createOutcome === "unknown"}
         autoCloseMs={requiresSeriesAcknowledgement ? undefined : 1700}
         // The scene opens on the optimistic row so the CTA feels instant, but it
         // must not dismiss — and therefore must not navigate — until the server

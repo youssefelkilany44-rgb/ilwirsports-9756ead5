@@ -31,6 +31,7 @@ import { getDefaultSportSettings } from "@/lib/sport-settings";
 
 const navigateSpy = vi.fn();
 const createSpy = vi.fn();
+const checkCommitSpy = vi.fn();
 const saveLineupSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
 const claimSpotSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
 const linkSpy = vi.fn(async (_args: unknown) => ({ ok: true, saved: true }));
@@ -50,10 +51,12 @@ vi.mock("@/lib/lineup/lineup.functions", () => ({
 
 vi.mock("@/lib/sessions.functions", () => ({
   createSession: (...args: unknown[]) => createSpy(...(args as [unknown])),
+  checkSessionCreateCommit: (...args: unknown[]) => checkCommitSpy(...(args as [unknown])),
   getSessionJoinedCount: vi.fn(async () => ({ count: 1 })),
 }));
 
 vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/error-reporter", () => ({ reportClientError: vi.fn(async () => undefined) }));
 
 vi.mock("@tanstack/react-start", () => {
   const chain: any = {
@@ -248,6 +251,8 @@ beforeEach(() => {
   window.localStorage.clear();
   navigateSpy.mockClear();
   createSpy.mockReset();
+  checkCommitSpy.mockReset();
+  checkCommitSpy.mockResolvedValue({status:"unconfirmed",id:null});
   saveLineupSpy.mockReset();
   saveLineupSpy.mockImplementation(async () => ({ ok: true }));
   claimSpotSpy.mockReset();
@@ -425,7 +430,7 @@ describe("027 US1 delayed outcome", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /check my sessions/i }));
 
-    expect(navigateSpy).toHaveBeenCalledWith({ to: "/sessions" });
+    expect(navigateSpy).toHaveBeenCalledWith({ to: "/sessions", search: { tab: "mine" } });
     expect(sessionDestinations()).toHaveLength(0);
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
@@ -587,5 +592,41 @@ describe("027 US1 duplicate protection", () => {
 
     await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4000 });
     expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+  });
+});
+
+describe("Spec036 R88 lost-response reconciliation", () => {
+  it("finds an already committed session without issuing a second create", async () => {
+    createSpy.mockRejectedValue(new TypeError("Failed to fetch"));
+    checkCommitSpy.mockResolvedValue({ status: "found", id: SESSION_ID });
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+    await waitFor(() => expect(checkCommitSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sessionDestinations()).toHaveLength(1), { timeout: 4500 });
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(checkCommitSpy.mock.calls[0][0].data).toMatchObject({
+      title: "Futsal Night",
+      start_at: expect.stringContaining("2030-11-01"),
+      attempted_at: expect.any(String),
+    });
+    expect(sessionDestinations()[0].params).toEqual({ sessionId: SESSION_ID });
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("does not trust an ambiguous or unverified recovered session id", async () => {
+    createSpy.mockRejectedValue(new TypeError("Network error"));
+    checkCommitSpy.mockResolvedValue({ status: "found", id: "optimistic-invalid" });
+    seedDraft(futsalForm());
+    await renderWizard();
+
+    fireEvent.click(createButton());
+    await waitFor(() => expect(checkCommitSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText(/couldn't confirm your session/i)).toBeTruthy());
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(sessionDestinations()).toHaveLength(0);
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
   });
 });

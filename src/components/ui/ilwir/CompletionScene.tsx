@@ -58,6 +58,8 @@ export interface CompletionSceneProps {
   pending?: boolean;
   /** Status line shown only while `pending` is true. */
   pendingLabel?: string;
+  /** Pause decorative loops while an outcome is unconfirmed or needs manual review. */
+  calm?: boolean;
   children?: ReactNode;
 }
 
@@ -78,10 +80,11 @@ export function CompletionScene({
   onDone,
   pending = false,
   pendingLabel,
+  calm = false,
   children,
 }: CompletionSceneProps) {
   const t = TONES[tone];
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || calm;
 
   // Track whether the one-shot feedback (chime + haptic) has fired for the
   // current open cycle so React Strict Mode double-invokes — and any parent
@@ -175,7 +178,7 @@ export function CompletionScene({
       {open && (
         <motion.div
           key="completion-scene"
-          className="fixed inset-0 z-[120] overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[120] overflow-x-hidden overflow-y-auto overscroll-contain"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
