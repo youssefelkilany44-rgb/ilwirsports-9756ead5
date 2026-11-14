@@ -20,7 +20,7 @@ export type ImportSourceProvider =
   | "generic";
 
 /** Which extraction strategy produced (or attempted) the payload. */
-export type ExtractorKind = "direct_html" | "public_reader" | "apify_actor" | "apify_dataset";
+export type ExtractorKind = "direct_html" | "public_reader" | "apify_actor" | "apify_dataset" | "firecrawl_product";
 
 export type CanonicalVariant = {
   source_variant_id: string | null;
@@ -69,6 +69,7 @@ export type ImportStage =
   | "public_reader"
   | "apify_actor"
   | "apify_dataset"
+  | "firecrawl_product"
   | "variants"
   | "media";
 
@@ -81,6 +82,7 @@ export type ImportAttempt = {
 /** Machine-readable recovery paths. The UI renders the buttons, not raw jargon. */
 export type RecoveryAction =
   | "retry_browser_import"
+  | "retry_firecrawl_import"
   | "upload_images"
   | "import_dataset_advanced"
   | "enter_manually";

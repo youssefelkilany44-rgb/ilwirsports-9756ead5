@@ -120,6 +120,7 @@ export function recoveryLabels(
 ): Array<{ action: string; label: string }> {
   const map: Record<RecoveryAction, string> = {
     retry_browser_import: "Retry with browser import",
+    retry_firecrawl_import: "Try Firecrawl product reader (project connection required)",
     upload_images: "Upload product images",
     import_dataset_advanced: "Import dataset (Advanced)",
     enter_manually: "Enter manually",
