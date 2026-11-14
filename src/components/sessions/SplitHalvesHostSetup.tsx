@@ -5,6 +5,7 @@
 import { Minus, Plus } from "lucide-react";
 import {
   initialSplitHalvesDraft,
+  makeSplitHalvesFree,
   splitHalvesAllowedSport,
   splitHalvesConfigSchema,
   splitHalvesHasMixedPaymentClasses,
@@ -48,7 +49,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
           <h3 className="font-semibold text-pearl">Split-Halves · Pay as You Play</h3>
           <p className="text-xs leading-relaxed text-mist">
             Optional for football and futsal. OFF by default: everyone uses the normal session fee.
-            Turn ON to let players book 1 half, 2 halves or the full match at prices you set.
+            Turn ON to let players book 1 half, 2 halves or the full match — all free or at prices you set.
           </p>
         </div>
         <button
@@ -68,9 +69,9 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
         <>
           <div data-testid="split-halves-guidance" className="space-y-2 rounded-xl border border-border/70 bg-background/60 p-3 text-xs leading-relaxed">
             <p className="font-semibold text-pearl">How Pay as You Play works</p>
-            <p className="text-mist"><span className="font-semibold text-pearl">1.</span> Choose 2, 3 or 4 playing segments and set each package price in MYR. The full-match package is required.</p>
-            <p className="text-mist"><span className="font-semibold text-pearl">2.</span> A player picks a team spot and how many halves to play. Their selected price appears above your same reusable DuitNow QR; they upload a receipt or choose Pay at Venue.</p>
-            <p className="text-mist"><span className="font-semibold text-pearl">3.</span> Your Payments Console shows each player's 1H / 2H / FULL choice and expected amount. You confirm payments and manage who actually plays H1, H2, H3 or H4.</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">1.</span> Choose 2, 3 or 4 playing segments. Set every offered package to RM0.00 for a free match, or set each to a paid price. Full match is required.</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">2.</span> Players pick a team spot and 1H / 2H / FULL. Free: no QR or receipt. Paid: each player sees their selected amount above the same reusable DuitNow QR, then uploads a receipt or chooses Pay at Venue.</p>
+            <p className="text-mist"><span className="font-semibold text-pearl">3.</span> Your roster shows each player's package. For paid games, the Payments Console shows their expected amount for approval. You manage who plays H1, H2, H3 or H4.</p>
             <p className="text-mist">This mode does not shorten the session or assign specific half times automatically. Turning it OFF before players book returns to the normal fee; existing paid bookings cannot be silently repriced.</p>
           </div>
           <div className="flex items-center justify-between gap-4 rounded-xl bg-background/45 p-3">
@@ -122,7 +123,18 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
             />
           </label>
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-pearl">Packages players can choose</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-pearl">Packages players can choose</p>
+              <button
+                type="button"
+                disabled={disabled || priceLocked || config.tiers.every((tier) => tier.price_cents === 0)}
+                onClick={() => onChange(makeSplitHalvesFree(config))}
+                className="min-h-11 rounded-xl border border-emerald-core/50 bg-emerald-core/10 px-3 text-xs font-semibold text-emerald-glow disabled:cursor-default disabled:opacity-50"
+                aria-label="Make all offered Split-Halves packages free"
+              >
+                Make all free
+              </button>
+            </div>
             {Array.from({ length: config.halves_count }, (_, index) => {
               const halves = index + 1;
               const isFull = halves === config.halves_count;
@@ -164,6 +176,16 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                 </div>
               );
             })}
+            {config.tiers.every((tier) => tier.price_cents === 0) && (
+              <p data-testid="split-halves-free-booking" role="status" className="rounded-xl border border-emerald-core/40 bg-emerald-core/10 p-3 text-xs leading-relaxed text-pearl">
+                Free match · all offered packages are RM0.00. Players can book their chosen halves without a QR, receipt or Pay at Venue payment.
+              </p>
+            )}
+            {!splitHalvesHasMixedPaymentClasses(config) && config.tiers.some((tier) => tier.price_cents > 0) && (
+              <p data-testid="split-halves-paid-booking" role="status" className="rounded-xl border border-border/70 bg-background/50 p-3 text-xs leading-relaxed text-mist">
+                Paid match · upload one reusable static DuitNow QR in Community &amp; Access. Every player sees their own selected amount.
+              </p>
+            )}
             {splitHalvesHasMixedPaymentClasses(config) && (
               <p role="alert" className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-200">
                 Set every offered package to a paid price, or all to RM0.00 for a free game.
@@ -171,7 +193,7 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
               </p>
             )}
             <p className="text-[11px] leading-relaxed text-mist">
-              The player pays for their chosen package. Badges show 1H, 2H or FULL;
+              Each player books their chosen package, free or paid. Badges show 1H, 2H or FULL;
               you manage the actual half timing and bench rotations.
             </p>
           </div>

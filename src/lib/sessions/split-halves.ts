@@ -72,6 +72,16 @@ export function splitHalvesHasMixedPaymentClasses(
     config.tiers.some((t) => t.price_cents > 0);
 }
 
+/** One-tap free preset; preserves the offered 1H/2H/FULL packages and timing.
+ * Returns a new validated config without mutating a saved paid-price draft. */
+export function makeSplitHalvesFree(config: SplitHalvesConfig): SplitHalvesConfig {
+  const parsed = splitHalvesConfigSchema.parse(config);
+  return splitHalvesConfigSchema.parse({
+    ...parsed,
+    tiers: parsed.tiers.map((tier) => ({ ...tier, price_cents: 0 })),
+  });
+}
+
 /**
  * Validation is by canonical database sport name on the server, never a free
  * text label from the client. OFF/null means no feature and preserves legacy.

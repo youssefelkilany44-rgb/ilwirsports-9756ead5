@@ -33,6 +33,30 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
     expect(on).toContain("H1, H2, H3 or H4");
     expect(on).toContain("existing paid bookings cannot be silently repriced");
   });
+  it("explains that all-free Split-Halves bookings need no payment QR or receipt", () => {
+    const freeMarkup = render("Football", true);
+    expect(freeMarkup).toContain('data-testid="split-halves-free-booking"');
+    expect(freeMarkup).toContain("Free match");
+    expect(freeMarkup).toContain("Make all free");
+    expect(freeMarkup).toContain("without a QR, receipt or Pay at Venue payment");
+    expect(freeMarkup).not.toContain('data-testid="split-halves-paid-booking"');
+
+    const paid = initialSplitHalvesDraft();
+    paid.tiers = paid.tiers.map((tier) => ({ ...tier, price_cents: tier.halves * 700 }));
+    const paidMarkup = renderToStaticMarkup(createElement(SplitHalvesHostSetup, {
+      sportName: "Football", value: paid, onChange: () => {},
+    }));
+    expect(paidMarkup).toContain('data-testid="split-halves-paid-booking"');
+    expect(paidMarkup).toContain("reusable static DuitNow QR");
+    expect(paidMarkup).not.toContain('data-testid="split-halves-free-booking"');
+  });
+  it("keeps free mode free at the server, never requiring a host payment QR", () => {
+    const backend = readFileSync("src/lib/sessions.functions.ts", "utf8");
+    const certs = readFileSync("src/lib/sessions/split-halves-attestation.server.ts", "utf8");
+    expect(backend).toContain("if (fullCents > 0)");
+    expect(certs).toContain("request.fullAmountCents > 0");
+    expect(certs).toContain("request.fullAmountCents === 0 || !!request.paymentQrUrl");
+  });
   it("warns about mixed free/paid package drafts without preventing sequential price editing", () => {
     const mixed = initialSplitHalvesDraft(3);
     mixed.tiers[0].price_cents = 700;
