@@ -129,6 +129,51 @@ export const createSession = createServerFn({ method: "POST" })
     return createSessionCore(supabase, userId, data);
   });
 
+/**
+ * Production create-response recovery. This is a READ ONLY owner-scoped lookup:
+ * it never resubmits a create RPC or guesses success from a timeout.
+ *
+ * A late/lost server-function response may follow an atomic commit. Checking
+ * only a just-attempted EXACT title/start pair + owning host avoids linking
+ * somebody else's event or an older session with the same title.
+ */
+const SessionCreateRecoveryInput = z.object({
+  title: z.string().trim().min(1).max(160),
+  start_at: z.string().datetime({ offset: true }),
+  attempted_at: z.string().datetime({ offset: true }),
+}).strict();
+
+export const checkSessionCreateCommit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SessionCreateRecoveryInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const attempt = new Date(data.attempted_at).getTime();
+    if (!Number.isFinite(attempt) || attempt > Date.now() + 60_000 ||
+        Date.now() - attempt > 15 * 60_000) {
+      return { status: "unconfirmed" as const, id: null };
+    }
+    const earliest = new Date(attempt - 60_000).toISOString();
+    const { data: rows, error } = await supabase
+      .from("sessions")
+      .select("id")
+      .eq("host_id", userId)
+      .eq("title", data.title)
+      .eq("start_at", data.start_at)
+      .gte("created_at", earliest)
+      .limit(2);
+    if (error) throw new Error("Create status lookup unavailable");
+    const matches = (rows ?? []).filter((r: { id?: string }) =>
+      typeof r?.id === "string" &&
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.id),
+    );
+    // Exactly one is the only safe positive. Zero could be an in-flight write;
+    // two are ambiguous and must never trigger an automatic navigation.
+    return matches.length === 1 && (rows ?? []).length === 1
+      ? { status: "found" as const, id: matches[0].id as string }
+      : { status: "unconfirmed" as const, id: null };
+  });
+
 /** The validated input the app wizard and the MCP connector both submit. */
 export const SessionCreateInput = SessionInput;
 export type SessionCreateData = z.infer<typeof SessionInput>;
