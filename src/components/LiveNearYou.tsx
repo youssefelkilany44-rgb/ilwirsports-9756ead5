@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
-import { motion, useMotionValue, useTransform, animate } from "framer-motion";
+import { ArrowRight, Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
+import { motion, useMotionValue, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { useDiscoveryOrigin } from "@/lib/discovery-origin";
@@ -448,39 +448,10 @@ export function LiveNearYou({
   const weekN = useCountUp(progressive.week.count, reduced);
   const tonightN = useCountUp(progressive.tonight.count, reduced);
 
-  // Parallax for background typography
-  const drift = useMotionValue(0);
-  React.useEffect(() => {
-    if (reduced) return;
-    const c = animate(drift, 1, {
-      duration: 18,
-      ease: "linear",
-      repeat: Infinity,
-      repeatType: "reverse",
-    });
-    return () => c.stop();
-  }, [reduced, drift]);
-  const xA = useTransform(drift, [0, 1], [-20, 20]);
-  const xB = useTransform(drift, [0, 1], [10, -14]);
-  const xC = useTransform(drift, [0, 1], [-8, 14]);
-
+  // Keep motion for informative counters only, not decorative drift.
   const linkProps = liveSessionId
     ? ({ to: "/sessions/map", search: { focus: liveSessionId, mode: "discover" } } as const)
     : ({ to: "/sessions/map", search: { mode: "discover" } } as const);
-
-  // Deterministic particle positions (no SSR mismatch).
-  const particles = Array.from({ length: 10 }).map((_, i) => ({
-    left: `${(i * 11 + 5) % 95}%`,
-    delay: (i * 0.35) % 3,
-    duration: 5 + (i % 4),
-    size: 3 + (i % 3),
-  }));
-
-  const bgWords = [
-    { text: "PLAY", x: xA, top: "8%", left: "-4%", size: "text-[120px]" },
-    { text: "LIVE", x: xB, top: "38%", right: "-6%", size: "text-[96px]" },
-    { text: "ACTIVE", x: xC, top: "62%", left: "-8%", size: "text-[84px]" },
-  ];
 
   const chips: { icon: React.ReactNode; label: string; tone: "emerald" | "gold" | "rose" }[] = [];
   if (facts.almostFull > 0)
@@ -579,101 +550,36 @@ export function LiveNearYou({
     <Link
       {...linkProps}
       aria-label={`Discovery: ${headline}. ${insight}`}
-      className="group relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
+      className="group relative mx-5 mt-5 block overflow-hidden rounded-2xl border border-gold/20 bg-[#0b1713] px-4 py-4 shadow-[0_14px_35px_-24px_rgba(0,0,0,0.9)] transition-colors hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
     >
-      {/* Breathing emerald glow ring */}
-      {!reduced && (
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute -inset-px rounded-[28px]"
-          style={{
-            background:
-              "radial-gradient(60% 80% at 20% 10%, oklch(0.68 0.16 158 / 0.18), transparent 65%), radial-gradient(40% 60% at 90% 90%, oklch(0.78 0.12 82 / 0.10), transparent 70%)",
-          }}
-          animate={{ opacity: [0.7, 1, 0.7] }}
-          transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-        />
-      )}
-
-      {/* Oversized blurred typography — parallax */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {bgWords.map((w, i) => (
-          <motion.span
-            key={i}
-            style={{
-              x: reduced ? 0 : w.x,
-              top: w.top,
-              left: w.left,
-              right: w.right,
-            }}
-            className={`absolute font-display ${w.size} font-black uppercase leading-none tracking-tighter text-pearl/[0.035] blur-[2px] select-none`}
-          >
-            {w.text}
-          </motion.span>
-        ))}
-      </div>
-
-      {/* Floating particles */}
-      {!reduced && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          {particles.map((p, i) => (
-            <motion.span
-              key={i}
-              className="absolute bottom-0 rounded-full bg-emerald-glow/30 blur-[1px]"
-              style={{ left: p.left, width: p.size, height: p.size }}
-              initial={{ y: 0, opacity: 0 }}
-              animate={{ y: -140, opacity: [0, 0.8, 0] }}
-              transition={{
-                duration: p.duration,
-                delay: p.delay,
-                repeat: Infinity,
-                ease: "easeOut",
-              }}
-            />
-          ))}
-        </div>
-      )}
-
+      {/* Content leads; no parallax words, glow ring, or particle effects. */}
       {/* Header row */}
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
-            {/* Static radar decoration — concentric rings + crosshair, no animation */}
-            <span
-              aria-hidden
-              className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
-            />
-            <span
-              aria-hidden
-              className="absolute inset-1 rounded-xl border border-emerald-glow/25"
-            />
-            <span
-              aria-hidden
-              className="absolute inset-2 rounded-lg border border-emerald-glow/15"
-            />
-            <Radar className="relative h-5 w-5 text-emerald-glow" />
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/30 bg-emerald-core/10">
+            <Radar className="h-5 w-5 text-emerald-200" aria-hidden />
           </div>
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-200">
               <span className="relative inline-flex h-1.5 w-1.5">
                 {!reduced && (
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
                 )}
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
               </span>
-              {origin.source === "gps" ? "Live near you" : "Explore your region"}
+              {origin.source === "gps" ? "Live sessions" : "Selected region"}
             </p>
             <p
-              className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl"
+              className="mt-1 font-display text-[20px] font-semibold leading-tight tracking-tight text-pearl sm:text-[22px]"
               aria-live="polite"
               aria-atomic="true"
             >
               {headline}
             </p>
 
-            <p className="mt-1 text-[11px] leading-snug text-mist">
+            <p className="mt-1 text-[12px] leading-snug text-pearl/80">
               {confidence === "precise"
-                ? `Live accurate sessions within ${radiusKm} km of you`
+                ? `Live sessions within ${radiusKm} km of you`
                 : confidence === "approximate"
                   ? `Approximate discovery active — within ~${radiusKm} km`
                   : confidence === "cached"
@@ -697,7 +603,7 @@ export function LiveNearYou({
       </div>
 
       {/* Stat row — always render the premium dashboard, even at zero. */}
-      <div className="relative mt-4 grid grid-cols-3 gap-2">
+      <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-black/20">
         <Stat
           icon={<MapPin className="h-3 w-3" />}
           label={`Within ${radiusKm} km`}
@@ -770,8 +676,8 @@ export function LiveNearYou({
               </p>
               <p className="mt-1.5 text-mist">
                 Only {facts.nearby} {facts.nearby === 1 ? "session is" : "sessions are"} live within
-                your preferred {radiusKm} km radius right now, so the radar widened to{" "}
-                {expandedToKm} km to surface more brotherhood energy nearby.
+                your preferred {radiusKm} km radius right now, so search widened to{" "}
+                {expandedToKm} km to show additional sessions.
               </p>
             </PopoverContent>
           </Popover>
@@ -808,7 +714,7 @@ export function LiveNearYou({
         <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
           <MapPin className="h-3 w-3" /> {cityLabel}
         </span>
-        {chips.map((c, i) => (
+        {chips.slice(0, 1).map((c, i) => (
           <motion.span
             key={i}
             initial={reduced ? false : { opacity: 0, y: 4 }}
@@ -827,6 +733,9 @@ export function LiveNearYou({
             {c.label}
           </motion.span>
         ))}
+        <span className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-200 transition-transform group-hover:translate-x-0.5">
+          View on map <ArrowRight className="h-4 w-4" aria-hidden />
+        </span>
       </div>
     </Link>
   );
@@ -851,10 +760,9 @@ function Stat({
 }) {
   const toneCls =
     tone === "gold" ? "border-gold/30 text-gold" : "border-emerald-core/30 text-emerald-glow";
-  const glowCls =
-    tone === "gold"
-      ? "0 0 0 1px rgba(212,175,84,0.0), 0 0 18px rgba(212,175,84,0.18)"
-      : "0 0 0 1px rgba(16,185,129,0.0), 0 0 18px rgba(16,185,129,0.22)";
+  const glowCls = tone === "gold"
+    ? "0 0 12px rgba(212,175,84,0.08)"
+    : "0 0 12px rgba(16,185,129,0.09)";
   return (
     <motion.div
       animate={
@@ -863,12 +771,9 @@ function Stat({
           : undefined
       }
       transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-      className={
-        "relative overflow-hidden rounded-2xl border bg-gradient-to-br from-emerald-core/10 to-card/60 px-2.5 py-2 backdrop-blur-md " +
-        toneCls
-      }
+      className={"relative min-w-0 px-2.5 py-2.5 " + toneCls}
     >
-      <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist">
+      <p className="flex min-w-0 items-center gap-1 text-[10px] font-semibold leading-tight text-pearl/80">
         {icon}
         {label}
       </p>

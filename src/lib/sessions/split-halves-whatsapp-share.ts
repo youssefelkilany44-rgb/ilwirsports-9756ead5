@@ -31,6 +31,6 @@ export function withSplitHalvesWhatsAppDetails(
       ? `Current picks: ${counts.map((t) => `${t.label} × ${t.count}`).join(" · ")}`
       : "Pick your half or full-match package when you join.",
     "The host confirms rotation, exact playing periods and positions before kickoff.",
-    "Show up ready. Play with purpose. Bring the brotherhood.",
+    "Play with purpose. Lead with Iman, Workrate, Ikhlas and Respect.",
   ].join("\n");
 }

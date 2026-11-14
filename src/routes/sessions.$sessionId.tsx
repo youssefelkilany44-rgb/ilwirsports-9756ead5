@@ -1718,6 +1718,7 @@ function SessionDetailPageInner() {
               feeLabel={splitConfig ? (splitPayFeeLabel ?? "Amount verifying") : `${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
               splitHalvesPackageLabel={splitPackageLabel}
               paymentQrUrl={splitConfig && !mySplitBooking ? null : (s as any).payment_qr_url ?? null}
+              allowPendingRechoice
               onDone={() => setPaymentChoiceOpen(false)}
             />
           )}

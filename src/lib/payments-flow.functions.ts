@@ -64,6 +64,33 @@ function payerRpcError(error: { message?: string | null }): Error {
   return new Error(code ? PAYER_RPC_MESSAGES[code] : "Couldn't save your payment. Please try again.");
 }
 
+/** Keep a durable, non-financial audit event when a player changes methods.
+ * The prior receipt is never silently represented as a new approved payment. */
+async function auditPayerMethodChange(
+  supabase: any,
+  sessionId: string,
+  paymentId: string | undefined,
+  before: { method?: string | null; receipt_path?: string | null } | null,
+  nextMethod: "venue" | "upload",
+) {
+  if (!paymentId || !before?.method || before.method === nextMethod) return;
+  try {
+    const { error } = await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "payer_method_changed",
+      _severity: "info",
+      _message: "Player changed the pending payment method.",
+      // The previous proof path stays in the restricted audit for a host to
+      // reconcile; never send a signed receipt URL or personal identifiers.
+      _metadata: { from: before.method, to: nextMethod, previous_receipt_path: before.receipt_path ?? null },
+    });
+    if (error) console.warn("[payment-choice] audit could not be recorded", error.code ?? "unknown");
+  } catch {
+    console.warn("[payment-choice] audit unavailable");
+  }
+}
+
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -193,11 +220,17 @@ export const choosePayAtVenue = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const { data: previous } = await supabase.from("participant_payments")
+      .select("id, method, status, receipt_path")
+      .eq("session_id", data.session_id).eq("user_id", userId).maybeSingle();
     const { data: claimed, error: rpcError } = await supabase.rpc("resubmit_my_payment_receipt", {
       _session_id: data.session_id,
       _method: "venue",
     });
-    if (!rpcError) return claimed;
+    if (!rpcError) {
+      await auditPayerMethodChange(supabase, data.session_id, (claimed as any)?.id, previous, "venue");
+      return claimed;
+    }
     if (!isMissingPayerRpc(rpcError)) throw payerRpcError(rpcError);
     // Legacy path until 20261019130000 is applied.
     const { data: row, error } = await supabase
@@ -294,6 +327,9 @@ export const submitReceipt = createServerFn({ method: "POST" })
 
     // The RPC resets prior analysis itself and reads verification from the
     // session, so a re-upload after "Re-upload required" is accepted.
+    const { data: previousPayment } = await supabase.from("participant_payments")
+      .select("id, method, status, receipt_path")
+      .eq("session_id", data.session_id).eq("user_id", userId).maybeSingle();
     let row: any;
     const { data: claimed, error: rpcError } = await supabase.rpc("resubmit_my_payment_receipt", {
       _session_id: data.session_id,
@@ -338,6 +374,8 @@ export const submitReceipt = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       row = legacy;
     }
+
+    await auditPayerMethodChange(supabase, data.session_id, row?.id, previousPayment, "upload");
 
     // Auto-open the private payment thread with a structured AI notice
     // addressed to the host. Best-effort — never block submission on this.
