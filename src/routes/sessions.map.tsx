@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, Users2, X as XIcon } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, SlidersHorizontal, Users2, X as XIcon } from "lucide-react";
 import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
 import { MapChip as Chip } from "@/components/map/MapChip";
@@ -89,6 +89,8 @@ function SessionsMapPage() {
   const { reduced } = useMotionPreference();
   const search = useSearch({ from: "/sessions/map" });
   const [query, setQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [showCitySearch, setShowCitySearch] = useState(false);
   const [sportId, setSportId] = useState<string | null>(search.sport ?? null);
   const [when, setWhen] = useState<WhenFilter>(search.when ?? "any");
   const [radiusKm, setRadiusKm] = useState<RadiusKm>(
@@ -338,17 +340,17 @@ function SessionsMapPage() {
       />
 
       {/* Top floating overlay: back, search, quick chips */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-3 px-4 pt-[max(env(safe-area-inset-top),12px)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] sm:px-5">
         <div className="pointer-events-auto flex items-center gap-2.5">
           <button
             type="button"
             onClick={goBack}
             aria-label="Back to sessions"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl backdrop-blur-xl hairline-soft transition active:scale-[0.94]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/20 bg-[#081411]/95 text-pearl shadow-lg backdrop-blur-md transition hover:border-gold/40 active:scale-[0.96]"
           >
             <ArrowLeft className="h-[18px] w-[18px]" />
           </button>
-          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
+          <div className="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-white/20 bg-[#081411]/95 px-4 py-3 shadow-lg backdrop-blur-md focus-within:border-emerald-glow focus-within:ring-2 focus-within:ring-emerald-glow/25">
             <Search
               className="h-4 w-4 text-mist group-focus-within:text-emerald-glow"
               aria-hidden="true"
@@ -357,14 +359,14 @@ function SessionsMapPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search nearby…"
-              className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+              className="min-w-0 w-full bg-transparent text-sm font-medium text-pearl placeholder:text-pearl/65 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="rounded-full p-1 text-mist hover:text-pearl"
+                className="grid min-h-8 min-w-8 place-items-center rounded-full text-pearl/75 hover:text-pearl"
               >
                 <XIcon className="h-3.5 w-3.5" />
               </button>
@@ -372,8 +374,9 @@ function SessionsMapPage() {
           </div>
         </div>
 
-        {/* Mode toggle: Discover / Hosting */}
-        <div className="pointer-events-auto inline-flex w-fit gap-1 rounded-full bg-[var(--surface-glass)] p-1 backdrop-blur-xl hairline-soft">
+        {/* Clear primary mode, with detailed filters available on demand. */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex w-fit gap-1 rounded-2xl border border-white/20 bg-[#081411]/95 p-1 shadow-lg">
           <ModeTab
             active={mode === "discover"}
             onClick={() => {
@@ -393,7 +396,24 @@ function SessionsMapPage() {
             label="Hosting"
           />
         </div>
-
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
+          aria-expanded={showFilters}
+          aria-controls="session-map-filters"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-[#081411]/95 px-3 text-[12px] font-semibold text-pearl shadow-lg transition hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden />
+          Filters{filtersActive ? " · Active" : ""}
+        </button>
+        </div>
+        {showFilters && (
+        <div id="session-map-filters" data-testid="map-filter-panel" className="pointer-events-auto max-h-[min(48dvh,420px)] space-y-3 overflow-y-auto rounded-2xl border border-white/20 bg-[#081411]/95 p-3 shadow-2xl backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[12px] font-semibold text-pearl">Refine your search</p>
+          <button type="button" onClick={resetFilters} className="min-h-8 rounded-lg px-2 text-[11px] font-semibold text-emerald-200 hover:bg-white/10">Reset</button>
+        </div>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-pearl/75">When</p>
         {/* Time chips */}
         <div
           role="group"
@@ -421,6 +441,7 @@ function SessionsMapPage() {
           ))}
         </div>
 
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-pearl/75">Distance</p>
         {/* Radius chips */}
         <div
           role="group"
@@ -441,6 +462,7 @@ function SessionsMapPage() {
           ))}
         </div>
 
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-pearl/75">Sport</p>
         {/* Sport chips */}
         <div
           role="group"
@@ -460,20 +482,32 @@ function SessionsMapPage() {
             />
           ))}
         </div>
+        </div>
+        )}
 
         {/* The origin must agree with Home and the Sessions list. Region coordinates
             are browsing centres, not the user's physical device position. */}
         {origin.source !== "gps" && (
-          <button
-            type="button"
-            onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
-            className="pointer-events-auto inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full border border-gold/30 bg-background/90 px-3 py-1.5 text-[11px] font-semibold text-pearl backdrop-blur-xl"
-            aria-label={`Browsing around ${origin.label}. Use device location instead`}
-            data-testid="map-discovery-origin"
-          >
-            <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-            Around {origin.label} · Use GPS
-          </button>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
+              className="inline-flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-xl border border-gold/30 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              aria-label={`Browsing around ${origin.label}. Use device location instead`}
+              data-testid="map-discovery-origin"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+              <span className="truncate">{origin.label} · Use GPS</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCitySearch((v) => !v)}
+              aria-expanded={showCitySearch}
+              className="inline-flex min-h-11 items-center rounded-xl border border-white/20 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            >
+              {showCitySearch ? "Close city" : "Choose city"}
+            </button>
+          </div>
         )}
 
         {/* Cached location pill — offers an explicit refresh that prompts only when the user wants it. */}
@@ -493,8 +527,11 @@ function SessionsMapPage() {
         )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
-        {geoBlocked && origin.source !== "gps" && !manualPlace && (
-          <ManualLocationBanner onPick={(lat, lng, label) => setManualPlace({ lat, lng, label })} />
+        {showCitySearch && origin.source !== "gps" && (
+          <ManualLocationBanner onPick={(lat, lng, label) => {
+            setManualPlace({ lat, lng, label });
+            setShowCitySearch(false);
+          }} />
         )}
         {manualPlace && (
           <span className="pointer-events-auto inline-flex rounded-full border border-emerald-core/30 bg-background/90 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow">
@@ -616,7 +653,7 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, l
   };
 
   return (
-    <div className="pointer-events-auto rounded-2xl bg-[var(--surface-glass)] p-3 backdrop-blur-xl hairline-soft">
+    <div className="pointer-events-auto rounded-2xl border border-white/25 bg-[#081411]/95 p-4 shadow-2xl backdrop-blur-md">
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-core/10 text-emerald-glow">
           <MapPinOff className="h-3.5 w-3.5" />
@@ -640,12 +677,12 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, l
           onChange={(e) => setCity(e.target.value)}
           placeholder="e.g. Singapore"
           aria-label="City"
-          className="h-9 flex-1 rounded-full bg-card/70 px-3.5 text-[12px] text-pearl placeholder:text-mist hairline-soft focus:outline-none focus:ring-1 focus:ring-emerald-glow"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/25 bg-[#1a2925] px-3.5 text-[14px] text-pearl placeholder:text-pearl/65 focus:outline-none focus:ring-2 focus:ring-emerald-glow"
         />
         <button
           type="submit"
           disabled={searching || !city.trim()}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+          className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl bg-emerald-core text-onyx disabled:opacity-50"
           aria-label="Find city"
         >
           {searching ? (
@@ -661,7 +698,7 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, l
             key={c.label}
             type="button"
             onClick={() => onPick(c.lat, c.lng, c.label)}
-            className="rounded-full bg-card/60 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-mist hairline-soft hover:text-pearl"
+            className="min-h-10 rounded-lg border border-white/20 bg-[#162621] px-3 text-[11px] font-semibold text-pearl hover:border-gold/50"
           >
             {c.label}
           </button>
@@ -870,17 +907,17 @@ function BottomSheet({
       }}
       animate={{ height: h || 240 }}
       transition={transitions.springSoft}
-      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl bg-[var(--surface-glass)] backdrop-blur-md hairline-soft shadow-[0_-24px_60px_-20px_rgba(0,0,0,0.6)]"
+      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl border-t border-white/20 bg-[#081411]/[0.97] shadow-[0_-18px_44px_-18px_rgba(0,0,0,0.72)] backdrop-blur-lg"
     >
       <button
         type="button"
         onClick={() => onSnapChange(snap === "peek" ? "mid" : snap === "mid" ? "full" : "peek")}
-        className="flex w-full flex-col items-center justify-center pt-3"
+        className="flex min-h-14 w-full flex-col items-center justify-center pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
         aria-label="Toggle nearby list"
       >
         <span className="h-1 w-10 rounded-full bg-mist/40" aria-hidden />
-        <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
-          Nearby Sessions {sessions.length ? `· ${sessions.length}` : ""}
+        <span className="mt-2 text-[12px] font-bold tracking-[0.06em] text-pearl">
+          Nearby sessions {sessions.length ? `· ${sessions.length}` : ""}
         </span>
       </button>
       <div className="mt-3 h-[calc(100%-56px)] overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),16px)]">

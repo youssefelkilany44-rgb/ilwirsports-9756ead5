@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   RefreshCw,
   XCircle,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +43,7 @@ import { ReuploadChecklist, deriveMissingFields } from "@/components/sessions/Re
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
+import { mayChangeUnsettledPayment, shouldOfferPaymentChoices } from "@/lib/payment-rechoice";
 
 type Props = {
   sessionId: string;
@@ -49,6 +51,8 @@ type Props = {
   /** A102 opt-in only: the player's selected package, e.g. 2H. The QR stays the same. */
   splitHalvesPackageLabel?: string | null;
   onDone?: () => void;
+  /** On a fresh booking/payment dialog, show both choices despite an old pending claim. */
+  allowPendingRechoice?: boolean;
   /** When true, show host-only Reject sheet instead of participant Refund. */
   hostMode?: boolean;
   /** Required for hostMode: payment row id to act on. */
@@ -94,6 +98,7 @@ export function CinematicPaymentStage({
   feeLabel,
   splitHalvesPackageLabel = null,
   onDone,
+  allowPendingRechoice = false,
   hostMode = false,
   paymentId,
   paymentQrUrl,
@@ -114,6 +119,7 @@ export function CinematicPaymentStage({
   const qc = useQueryClient();
   const [refundOpen, setRefundOpen] = useState(false);
   const [hostRejectOpen, setHostRejectOpen] = useState(false);
+  const [rechooseOpen, setRechooseOpen] = useState(false);
 
   // Shares the session route's ["my-payment", sessionId, uid] entry: the
   // route's user-filtered participant_payments channel invalidates exactly
@@ -134,7 +140,12 @@ export function CinematicPaymentStage({
   const ocr: any = (myPay.data as any)?.receipt_ocr ?? null;
   const ocrStatus: string | null = (myPay.data as any)?.receipt_ocr_status ?? null;
   const step = statusToStep(status);
-  const showTimeline = !hostMode && !!status;
+  // An old payment row survives a leave/rejoin to preserve proof and moderation
+  // history. It must not silently suppress the newly offered payment choices.
+  // Settled/refund payments remain locked; the server RPC is authoritative.
+  const canChangePendingMethod = mayChangeUnsettledPayment(status);
+  const showChoices = shouldOfferPaymentChoices(status, allowPendingRechoice || rechooseOpen);
+  const showTimeline = !hostMode && !!status && !showChoices;
   // Only show the per-field re-upload checklist when a previous attempt
   // actually failed (rejected, host asked for re-upload, or OCR came back
   // low-confidence). Otherwise we keep the generic upload tips.
@@ -291,6 +302,17 @@ export function CinematicPaymentStage({
           onReupload={() => setStage("upload")}
         />
       )}
+      {!hostMode && canChangePendingMethod && !showChoices && (
+        <button type="button" onClick={() => { setStage("idle"); setRechooseOpen(true); }}
+          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-core/40 bg-emerald-core/10 px-4 text-xs font-semibold text-emerald-glow">
+          Change payment method
+        </button>
+      )}
+      {!hostMode && canChangePendingMethod && showChoices && (
+        <p role="status" data-testid="previous-payment-rechoice" className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-[11px] leading-relaxed text-pearl">
+          Your earlier request is still recorded. If you already transferred money, do not pay again — ask the host to review it.
+        </p>
+      )}
       {/* The pay-me code, for as long as the player still owes money. Sitting
           above the stage switch means it is on screen at "idle" too, not only
           after the player opens the upload flow. */}
@@ -307,7 +329,7 @@ export function CinematicPaymentStage({
         </button>
       )}
       <AnimatePresence mode="wait">
-        {stage === "idle" && !status && !hostMode && (
+        {stage === "idle" && showChoices && !hostMode && (
           <motion.div
             key="idle"
             initial={{ opacity: 0, y: 8 }}
@@ -486,8 +508,11 @@ export function CinematicPaymentStage({
               Pay at venue
             </p>
             <h3 className="mt-1 font-display text-lg font-bold text-pearl">Settle on arrival</h3>
-            <p className="mt-1 text-[12px] text-mist">
+            <p className="mt-1 text-[12px] leading-relaxed text-mist">
               The host will be notified. Show this confirmation when you check in.
+              {(myPay.data as any)?.method === "upload" && canChangePendingMethod
+                ? " A receipt is awaiting host review. Do not switch if money was already transferred."
+                : ""}
             </p>
             <div className="mt-4 flex gap-2">
               <button
@@ -576,6 +601,30 @@ export function CinematicPaymentStage({
  * point at the two things that actually work: ask the host, or pay at venue.
  */
 function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string | null; feeLabel: string; splitHalvesPackageLabel?: string | null }) {
+  const [savingQr, setSavingQr] = useState(false);
+  async function saveQr() {
+    if (!url || savingQr) return;
+    setSavingQr(true);
+    try {
+      const res = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (!res.ok) throw new Error("QR image unavailable");
+      const blob = await res.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("Not a QR image");
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `ilwir-duitnow-qr.${blob.type === "image/jpeg" ? "jpg" : blob.type === "image/webp" ? "webp" : "png"}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      toast.success("QR image saved");
+    } catch {
+      toast.error("Could not save the QR. Try opening the image in your browser.");
+    } finally {
+      setSavingQr(false);
+    }
+  }
   if (!url) {
     return (
       <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3">
@@ -597,17 +646,33 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
       </p>
       {splitHalvesPackageLabel && (
         <p className="mb-2 text-[10px] font-semibold tracking-wide text-onyx/75" data-testid="split-halves-qr-amount">
-          {splitHalvesPackageLabel} · {feeLabel} · Enter {feeLabel} if prompted. If your bank shows a different fixed amount, stop and ask the host.
+          {splitHalvesPackageLabel} · {feeLabel} · PAY EXACT AMOUNT
         </p>
       )}
       <img
         src={url}
         alt="Host DuitNow QR"
-        className="mx-auto max-h-64 w-auto rounded-xl object-contain"
+        className="mx-auto max-h-[min(50dvh,440px)] w-full max-w-[390px] rounded-xl object-contain"
       />
-      <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-onyx/60">
-        Scan with any Malaysian bank app
-      </p>
+      <div className="mt-2 flex items-center justify-center gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-onyx/65">
+          Scan with any Malaysian bank app
+        </p>
+        <button
+          type="button"
+          onClick={() => void saveQr()}
+          disabled={savingQr}
+          title="Save QR image"
+          aria-label="Save DuitNow QR image"
+          className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full border border-onyx/15 text-onyx/80 transition hover:bg-onyx/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-50"
+        >
+          {savingQr ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+        </button>
+        <a href={url} target="_blank" rel="noopener noreferrer"
+          className="text-[10px] font-semibold text-onyx/70 underline underline-offset-2">
+          Open QR
+        </a>
+      </div>
     </div>
   );
 }

@@ -1151,3 +1151,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Compact gold split card, session-details configured tier chips, opt-in legacy parity, isolated host error sections, pending icon+bench tick, forecast horizon, dynamic duration and tiers, compact QR line, leave/rejoin cache + background badge refetch, package-aware private WhatsApp lineup and separate Builder referral CTA.
 - [x] [C] 39/39 focused tests, including 9 new R95 assertions (at first pass); further typecheck/guard and normal release tracked in R95 evidence.
 - [ ] [D] Live host/private paid join/leave/payment moderation, future forecast source, WhatsApp share+referral, physical device GPS and mobile session UI require independently verified acceptance. Root host-control exception not captured.
+
+## R96 owner A147–A156 — 10 new session, home discovery and map annotations (15 Nov MYT)
+- [x] [A] All 10 screenshot owner comments mapped with financial/privacy constraints; R96 dossier above.
+- [x] [B] Pending payment re-choice without clearing approved/refunded; mobile QR expand/save, standalone confirmed tick, shorter package copy, premium home discovery & action hierarchy, map filter disclosure/manual city/contrast, WhatsApp five-pillars language.
+- [x] [C] Focused 9-suite 63/63 tests and 8GB TypeScript pass as of first run; final full pre-push guard still to execute after final commit.
+- [ ] [D] Authenticated two-role paid lifecycle/host payments and map; guest cross-width browser, actual live Lovable SHA/UUID.

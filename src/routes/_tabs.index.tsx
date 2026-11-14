@@ -701,29 +701,7 @@ function HomePage() {
               </defs>
               <rect width="100%" height="100%" fill="url(#ilwir-star-lattice)" />
             </svg>
-            {/* Floating orbs */}
-            <div
-              className="absolute h-32 w-32 rounded-full blur-3xl"
-              style={{
-                top: "10%",
-                left: "8%",
-                background: "radial-gradient(circle, oklch(0.55 0.18 160 / 0.45), transparent 70%)",
-                animation: "float-orb-1 9s ease-in-out infinite",
-              }}
-            />
-            <div
-              className="absolute h-24 w-24 rounded-full blur-3xl"
-              style={{
-                top: "30%",
-                right: "12%",
-                background: "radial-gradient(circle, oklch(0.78 0.15 92 / 0.35), transparent 70%)",
-                animation: "float-orb-2 11s ease-in-out infinite",
-              }}
-            />
-            <style>{`
-            @keyframes float-orb-1 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-18px) scale(1.08)} }
-            @keyframes float-orb-2 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-12px) scale(0.94)} }
-          `}</style>
+            {/* The subtle star lattice carries the brand identity without competing motion. */}
           </div>
 
           <div className="relative flex items-start justify-between gap-3">
@@ -743,11 +721,7 @@ function HomePage() {
             <Link
               to="/sessions/map"
               aria-label={t("home.discoveryMap")}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
-              style={{
-                boxShadow:
-                  "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
-              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-core px-4 py-2 text-[12px] font-bold tracking-[0.02em] text-onyx shadow-[0_6px_20px_-10px_rgba(0,0,0,0.7)] transition-colors hover:bg-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow active:scale-[0.99]"
             >
               <Radar className="h-3.5 w-3.5 text-onyx" />
               {t("home.discoveryMap")}
@@ -759,9 +733,8 @@ function HomePage() {
               // description alone as the name left none of it in there, so the
               // label leads and the description follows.
               aria-label={`${t("home.discover.label")} — ${t("home.discover.aria")}`}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-semibold tracking-normal text-gold underline-offset-4 transition hover:text-pearl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >
-              <Radar className="h-3.5 w-3.5" />
               {t("home.discover.label")}
             </Link>
           </div>

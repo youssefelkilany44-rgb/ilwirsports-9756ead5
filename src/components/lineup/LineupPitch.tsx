@@ -308,7 +308,7 @@ export function LineupPitch({
                       data-tick-status={pendingTick ? "pending" : "confirmed"}
                       title={spot.tick.label}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center text-base font-bold leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "rounded-full bg-emerald-500 text-white ring-1 ring-emerald-300/70"}`}
+                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center text-base font-bold leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-emerald-300"}`}
                     >
                       {spot.tick.symbol}
                     </span>
