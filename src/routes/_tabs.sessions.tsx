@@ -11,6 +11,7 @@ import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-quer
 import {
   loadPersistedSessionsState,
   savePersistedSessionsState,
+  DEFAULT_PERSISTED,
 } from "@/lib/sessions-filter-persistence";
 import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -293,9 +294,11 @@ function SessionsPage() {
     });
   };
 
-  // Hydrate persisted filter state once (URL > localStorage > defaults).
+  // SSR and the first client render must agree. Reading localStorage in
+  // this render causes React #418 when a returning player saved non-default
+  // filters. Restore after hydration without sacrificing URL precedence.
   const initial = useMemo(() => {
-    const persisted = loadPersistedSessionsState();
+    const persisted = DEFAULT_PERSISTED;
     return {
       fee: ((["any", "free", "paid"] as const).find((v) => v === search.fee) ?? persisted.fee) as
         | "any"
@@ -329,6 +332,30 @@ function SessionsPage() {
   const [filters, setFilters] = useState<SessionsFilterValues>(initial.filters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState(initial.query);
+  const [filtersHydrated, setFiltersHydrated] = useState(false);
+  useEffect(() => {
+    const persisted = loadPersistedSessionsState();
+    setFee(((["any", "free", "paid"] as const).find((v) => v === search.fee) ??
+      persisted.fee) as "any" | "free" | "paid");
+    setWhen(((["any", "today", "tomorrow", "week"] as const).find((v) => v === search.when) ??
+      persisted.when) as "any" | "today" | "tomorrow" | "week");
+    setQuery(typeof search.q === "string" ? search.q : persisted.query);
+    setFilters({
+      ...persisted.filters,
+      ...(search.skill && ["beginner", "intermediate", "advanced", "pro"].includes(search.skill)
+        ? { skill: search.skill as SessionsFilterValues["skill"] }
+        : {}),
+      ...(search.gender && ["male", "female", "any"].includes(search.gender)
+        ? { gender: search.gender as SessionsFilterValues["gender"] }
+        : {}),
+      ...(search.visibility && ["public", "club", "any"].includes(search.visibility)
+        ? { visibility: search.visibility as SessionsFilterValues["visibility"] }
+        : {}),
+    });
+    setFiltersHydrated(true);
+    // URL already belongs to the current mount. Restore exactly once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const debouncedQuery = useDebounce(query, 300);
   // Hydration guard: the "hosting" sort below reads `Date.now()` to float
   // live sessions to the top. That value differs between SSR and the first
@@ -354,6 +381,7 @@ function SessionsPage() {
   // browser location is still /sessions at the exact moment we navigate AND
   // (c) the search has actually changed.
   useEffect(() => {
+    if (!filtersHydrated) return;
     savePersistedSessionsState({ filters, fee, when, query, showMap: false });
     if (typeof window === "undefined") return;
     if (!didMountFilterSyncRef.current) {
@@ -389,7 +417,7 @@ function SessionsPage() {
     navLog("sessions", "filter-sync replace-navigate", next);
     void navigate({ search: next as any, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, fee, when, query]);
+  }, [filtersHydrated, filters, fee, when, query]);
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
