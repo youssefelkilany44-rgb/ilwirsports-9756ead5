@@ -47,6 +47,7 @@ vi.mock("@/lib/auth-boot", () => ({
 const navigateSpy = vi.fn();
 const createSpy = vi.fn();
 const checkCommitSpy = vi.fn();
+const qrPreflightSpy = vi.fn();
 const saveLineupSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
 const claimSpotSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
 const linkSpy = vi.fn(async (_args: unknown) => ({ ok: true, saved: true }));
@@ -67,6 +68,7 @@ vi.mock("@/lib/lineup/lineup.functions", () => ({
 vi.mock("@/lib/sessions.functions", () => ({
   createSession: (...args: unknown[]) => createSpy(...(args as [unknown])),
   checkSessionCreateCommit: (...args: unknown[]) => checkCommitSpy(...(args as [unknown])),
+  preflightSplitCreateQr: (...args: unknown[]) => qrPreflightSpy(...(args as [unknown])),
   getSessionJoinedCount: vi.fn(async () => ({ count: 1 })),
 }));
 
@@ -133,6 +135,10 @@ vi.mock("@/hooks/use-sports-catalog", () => ({
 vi.mock("@/lib/require-auth-client", () => ({
   requireAuthClient: async () => ({}),
   getClientUserId: async () => "user-1",
+}));
+
+vi.mock("@/lib/feature-flags", () => ({
+  useFeatureFlag: (key: string) => key === "split_halves_hosting" ? { enabled: true } : undefined,
 }));
 
 vi.mock("@/lib/venues.functions", () => ({
@@ -271,6 +277,8 @@ beforeEach(() => {
   createSpy.mockReset();
   checkCommitSpy.mockReset();
   checkCommitSpy.mockResolvedValue({status:"unconfirmed",id:null});
+  qrPreflightSpy.mockReset();
+  qrPreflightSpy.mockResolvedValue({ ok: true, code: null });
   saveLineupSpy.mockReset();
   saveLineupSpy.mockImplementation(async () => ({ ok: true }));
   claimSpotSpy.mockReset();
@@ -689,5 +697,52 @@ describe("R89 slow auth boot is not an anonymous verdict", () => {
     });
     expect(await screen.findByText(/Step 5 of 5/)).toBeTruthy();
     expect(navigateSpy).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/login" }));
+  });
+});
+
+function paidSplitFutsalForm() {
+  return futsalForm({
+    fee_mode: "fixed",
+    fee_cents: 1800,
+    payment_qr_url: "https://example.test/storage/v1/object/sign/manual-payments/private-qr",
+    payment_qr_verified: true,
+    split_halves: {
+      enabled: true,
+      halves_count: 2,
+      segment_minutes_note: 25,
+      currency: "MYR",
+      tiers: [
+        { halves: 1, price_cents: 1200 },
+        { halves: 2, price_cents: 1800 },
+      ],
+    },
+    lineup: { enabled: true, teamCount: 2, formationName: null },
+  });
+}
+
+describe("Spec036 R90 — paid split QR preflight before any optimistic creation", () => {
+  it("rejects an unreadable QR without creating a session or showing false completion", async () => {
+    qrPreflightSpy.mockResolvedValue({ ok: false, code: "SPLIT_HALVES_QR_UNREADABLE" });
+    seedDraft(paidSplitFutsalForm());
+    await renderWizard();
+    fireEvent.click(createButton());
+    await waitFor(() => expect(qrPreflightSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("session-create-recovery")).toBeNull();
+    expect(toastMock.error).toHaveBeenCalledWith(expect.stringMatching(/QR could not be read/i));
+    expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+  });
+  it("sends exactly one canonical paid create only after verified QR", async () => {
+    createSpy.mockResolvedValue(sessionRow());
+    seedDraft(paidSplitFutsalForm());
+    await renderWizard();
+    fireEvent.click(createButton());
+    await waitFor(() => expect(qrPreflightSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy.mock.calls[0][0].data).toMatchObject({
+      fee_cents: 1800,
+      split_halves: expect.objectContaining({ halves_count: 2 }),
+    });
+    expect(qrPreflightSpy.mock.invocationCallOrder[0]).toBeLessThan(createSpy.mock.invocationCallOrder[0]);
   });
 });

@@ -57,7 +57,7 @@ import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { authBoot } from "@/lib/auth-boot";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { createSession, checkSessionCreateCommit, getSessionJoinedCount } from "@/lib/sessions.functions";
+import { createSession, checkSessionCreateCommit, preflightSplitCreateQr, getSessionJoinedCount } from "@/lib/sessions.functions";
 import { reportClientError } from "@/lib/error-reporter";
 import { getHostedSessionReuseTemplate } from "@/lib/sessions-reuse.functions";
 import {
@@ -106,6 +106,7 @@ import {
   splitHalvesPriceForChoice,
   splitHalvesHasMixedPaymentClasses,
   splitHalvesPriceSummary,
+  splitHalvesTierLabel,
 } from "@/lib/sessions/split-halves";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -254,7 +255,7 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
  * "unknown" and the host is never invited to submit again.
  */
 const DEFINITE_CREATE_REFUSAL_RE =
-  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|SPLIT_HALVES_QR_UNTRUSTED:|SPLIT_HALVES_QR_UNREADABLE:|SPLIT_HALVES_QR_NOT_REUSABLE:|SPLIT_HALVES_ATTESTATION_INPUT_INVALID|SPLIT_HALVES_ATTESTATION_UNAVAILABLE|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
   return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
@@ -579,6 +580,7 @@ function NewSessionEditor() {
 
   const create = useServerFn(createSession);
   const checkCommittedCreate = useServerFn(checkSessionCreateCommit);
+  const checkSplitQr = useServerFn(preflightSplitCreateQr);
   const saveLineup = useServerFn(saveSessionLineupSettings);
   const saveLink = useServerFn(setSessionWhatsappLink);
 
@@ -685,6 +687,26 @@ function NewSessionEditor() {
       payment_qr_url: form.payment_qr_url,
     });
     if (!payCheck.ok) return toast.error(payCheck.reason!);
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
+        wizardFeeCents(form, Number(createForm.capacity) || 1) > 0) {
+      // Verify the actual private QR bytes before any completion animation or
+      // session write. A local client QR scan is not server attestation.
+      try {
+        const result = await checkSplitQr({
+          data: { payment_qr_url: String(form.payment_qr_url || "") },
+        });
+        if (!result?.ok) {
+          const message = result?.code === "SPLIT_HALVES_QR_UNTRUSTED"
+            ? "Payment QR must be uploaded from this account for this session. Re-upload it and review again."
+            : result?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
+              ? "This payment QR cannot be reused across packages. Upload a static DuitNow QR."
+              : "Your payment QR could not be read by the server. Re-upload a clear static DuitNow QR.";
+          return toast.error(message);
+        }
+      } catch {
+        return toast.error("Payment QR verification is unavailable. No session was created; keep your draft and try again.");
+      }
+    }
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     const linkProblem = whatsappLinkProblem(form.lineup?.whatsappUrl);
     if (linkProblem) return toast.error(t("sessions.lineup.setup.linkInvalid"));
@@ -981,6 +1003,10 @@ function NewSessionEditor() {
         toast.error(human, {
           action: { label: "Upgrade", onClick: () => navigate({ to: "/membership" as never }) },
         });
+      } else if (msg.startsWith("SPLIT_HALVES_QR_")) {
+        toast.error("Your payment QR could not pass the server checks. Re-upload a static DuitNow QR and review the package prices.");
+      } else if (msg.startsWith("SPLIT_HALVES_ATTESTATION_")) {
+        toast.error("Payment verification could not finish. No session was created; your draft is saved.");
       } else {
         toast.error(msg);
       }
@@ -1127,7 +1153,7 @@ function NewSessionEditor() {
             <p className="mt-1.5 text-xs leading-relaxed text-mist">
               {createOutcome === "delayed"
                 ? "This is taking longer than usual. Your session may already be created — don't submit it again. Your draft is saved."
-                : "The connection dropped before we got an answer. Your session may already exist, so we won't create it again automatically. Your draft is saved."}
+                : "We couldn't verify the server result. Your session may already exist, so we won't create it again automatically. Your draft is saved."}
             </p>
             <div className="mt-4 flex flex-col gap-2">
               {createOutcome === "delayed" && (
@@ -2310,12 +2336,12 @@ function ReviewStep({
   // of the creation-time slots indicator because a newly-created session has
   // no attendance state yet. Host inclusion follows the durable host row that
   // createSession now creates before returning success.
-  const [joinedCount, setJoinedCount] = useState(1);
+  const [joinedCount, setJoinedCount] = useState(form.include_host ? 1 : 0);
   const [countUnavailable, setCountUnavailable] = useState(false);
   const fetchJoinedCount = useServerFn(getSessionJoinedCount);
   useEffect(() => {
     if (!liveSessionId || !SESSION_ID_RE.test(liveSessionId)) {
-      setJoinedCount(1);
+      setJoinedCount(form.include_host ? 1 : 0);
       setCountUnavailable(false);
       return;
     }
@@ -2365,7 +2391,7 @@ function ReviewStep({
       cancelled = true;
       cleanup();
     };
-  }, [liveSessionId, fetchJoinedCount]);
+  }, [liveSessionId, fetchJoinedCount, form.include_host]);
 
   const remaining = Math.max(0, Number(form.capacity) - joinedCount);
   const pct = Math.min(1, joinedCount / Math.max(1, Number(form.capacity)));
@@ -2373,25 +2399,16 @@ function ReviewStep({
   return (
     <div className="space-y-4">
       <PremiumCard tone="emerald" pad="lg" className="relative overflow-hidden">
-        <div
-          className={cn(
-            "pointer-events-none absolute -inset-px bg-gradient-to-br opacity-60 blur-2xl",
-            TONE_RING[sportMeta?.tone ?? "emerald"],
-          )}
-        />
-        <div className="relative flex items-start gap-4">
-          <motion.div
-            animate={{ scale: [1, 1.05, 1], rotate: [0, 4, 0] }}
-            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-            className="grid h-16 w-16 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-3xl shadow-emerald-soft"
-          >
+        <div aria-hidden className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/55 to-transparent" />
+        <div className="relative flex items-start gap-3 sm:gap-4">
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-emerald-core/30 bg-emerald-core/10 text-2xl">
             {sportMeta?.emoji ?? "🏆"}
-          </motion.div>
-          <div className="flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
               {sportMeta?.name ?? "Session"}
             </p>
-            <h2 className="mt-0.5 font-display text-xl font-bold leading-tight text-pearl">
+            <h2 className="mt-1 break-words font-display text-[21px] font-semibold leading-tight tracking-tight text-pearl">
               {form.title || "Untitled session"}
             </h2>
             {tagline && (
@@ -2402,18 +2419,33 @@ function ReviewStep({
             )}
           </div>
         </div>
-        <div className="relative mt-5 grid grid-cols-2 gap-3 text-[12px]">
-          <Stat k="When" v={start ? start.toLocaleString() : "—"} />
+        <div className="relative mt-5 grid grid-cols-2 gap-2.5 text-[12px]">
+          <Stat k="When" v={start ? start.toLocaleString("en-MY", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—"} />
           <Stat k="Venue" v={form.venue_name || form.venue_address || "—"} />
           <Stat k="Capacity" v={`${form.capacity} players`} />
-          <Stat k="Fee" v={feeLabel} />
           <Stat k="Visibility" v={form.visibility} />
+          <div className="col-span-2 rounded-xl border border-emerald-core/25 bg-emerald-core/5 px-3 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-emerald-glow">
+              {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Pay as you play · package prices" : "Player fee"}
+            </p>
+            {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {form.split_halves.tiers.map((tier: SplitHalvesConfig["tiers"][number]) => (
+                  <span key={tier.halves} className="rounded-lg border border-white/10 bg-background/55 px-3 py-2 text-xs font-semibold text-pearl">
+                    {splitHalvesTierLabel(tier.halves, form.split_halves.halves_count)}
+                    <span className="ml-2 text-emerald-glow">RM{(tier.price_cents / 100).toFixed(2)}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 break-words text-sm font-semibold text-pearl">{feeLabel}</p>
+            )}
+          </div>
           <Stat k="Gender" v={form.gender} />
           <Stat k="Skill" v={form.min_skill ?? "Any"} />
-          <Stat
-            k="Recurrence"
-            v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"}
-          />
+          <div className="col-span-2">
+            <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
+          </div>
         </div>
       </PremiumCard>
 
@@ -2426,7 +2458,7 @@ function ReviewStep({
               <span className="relative h-2 w-2 rounded-full bg-emerald-glow" />
             </span>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              {liveSessionId ? "Live · slots remaining" : "Slots opening"}
+              {liveSessionId ? "Confirmed · available spots" : "Available spots after publishing"}
             </p>
           </div>
           <motion.span
@@ -2453,15 +2485,19 @@ function ReviewStep({
             ? "Live slots temporarily unavailable. Your session is still published."
             : liveSessionId
               ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
-              : `You're in as host — ${remaining} spots will open the moment you publish.`}
+              : form.include_host
+                ? `Host seat included · ${remaining} other spots available once confirmed.`
+                : `${remaining} spots available once creation is confirmed.`}
         </p>
       </PremiumCard>
 
       <PremiumCard tone="gold" pad="md" className="flex items-center gap-3">
         <Eye className="h-4 w-4 text-gold" />
         <p className="text-[12px] text-mist">
-          <span className="font-semibold text-pearl">{form.capacity} spots</span> open. Players near
-          you will see this within seconds.
+          <span className="font-semibold text-pearl">{form.capacity} total spots.</span>{" "}
+          {form.visibility === "public"
+            ? "After confirmation, eligible players can discover and join this session."
+            : "Share the confirmed session link with invited players."}
         </p>
       </PremiumCard>
     </div>
@@ -2529,7 +2565,7 @@ function Stat({ k, v }: { k: string; v: string }) {
   return (
     <div className="rounded-xl border border-border/60 bg-background/40 p-2.5">
       <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-mist">{k}</p>
-      <p className="mt-0.5 truncate text-[13px] font-semibold capitalize text-pearl">{v}</p>
+      <p className="mt-1 break-words text-[13px] font-semibold leading-snug text-pearl">{v}</p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { Check } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -104,13 +105,14 @@ export function CompletionScene({
     return () => clearTimeout(id);
   }, [open, autoCloseMs, onDone, pending]);
 
+  // The scene is portaled to <body>: transformed route ancestors must not
+  // turn a fixed viewport overlay into a tall, scrollable nested element.
+  // Prevent the underlying wizard/tab-bar from scrolling beneath it.
   useEffect(() => {
-    if (!open || typeof window === "undefined") return;
-    try {
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-    } catch {
-      window.scrollTo(0, 0);
-    }
+    if (!open || typeof document === "undefined") return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
   }, [open]);
 
   // Sporty success chime + haptic — fire exactly once per open cycle.
@@ -173,7 +175,7 @@ export function CompletionScene({
     drift: (i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 8),
   }));
 
-  return (
+  const scene = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -409,4 +411,5 @@ export function CompletionScene({
       )}
     </AnimatePresence>
   );
+  return typeof document !== "undefined" ? createPortal(scene, document.body) : scene;
 }
