@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   replayHitpayCompletedWebhook: vi.fn(),
   checkHitpayBootStatus: vi.fn(),
   saltCandidateReport: vi.fn(),
+  resolveHitpayCurrentMode: vi.fn(),
+  resolveHitpayRuntime: vi.fn(),
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
 }));
 
@@ -40,6 +42,10 @@ vi.mock("@/lib/hitpay-replay.functions", () => ({
 vi.mock("@/lib/hitpay-mode", () => ({
   checkHitpayBootStatus: state.checkHitpayBootStatus,
   saltCandidateReport: state.saltCandidateReport,
+}));
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayCurrentMode: state.resolveHitpayCurrentMode,
+  resolveHitpayRuntime: state.resolveHitpayRuntime,
 }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => ({
@@ -179,6 +185,13 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     state.saltCandidateReport.mockReset().mockResolvedValue([
       { name: "HITPAY_SANDBOX_WEBHOOK_SALT", fingerprint: "a1b2c3", length: 32 },
     ]);
+    state.resolveHitpayCurrentMode.mockReset().mockResolvedValue({
+      mode: "sandbox", modeSource: "env",
+    });
+    state.resolveHitpayRuntime.mockReset().mockImplementation(({mode}: {mode: string}) => {
+      if (mode === "sandbox") return Promise.resolve({credentialSource:"env"});
+      return Promise.reject(new Error("No live credentials"));
+    });
   });
 
   it("refuses non-admin players on both admin_payments_action and admin_payments_health", async () => {
@@ -330,6 +343,41 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
         HITPAY_LIVE_WEBHOOK_SALT: false,
       },
     });
+  });
+
+  it("uses actual owner settings and Vault readiness over stale sandbox environment", async () => {
+    state.resolveHitpayCurrentMode.mockResolvedValue({
+      mode: "live", modeSource: "settings",
+    });
+    state.resolveHitpayRuntime.mockImplementation(({mode}: {mode:string}) => {
+      if (mode === "live") return Promise.resolve({credentialSource:"vault"});
+      return Promise.resolve({credentialSource:"env"});
+    });
+    const res = await invokePaymentsHealthTool({
+      reason: "Verify active live mode differs from environment boot fallback",
+    });
+    const body = res.structuredContent as any;
+    expect(body.mode).toBe("live");
+    expect(body.ready).toBe(true);
+    expect(body.environment_mode).toBe("sandbox");
+    expect(body.environment_ready).toBe(true);
+    expect(body.runtime.mode_source).toBe("settings");
+    expect(body.runtime.live).toEqual({ready:true,credential_source:"vault"});
+    expect(body.secret_names.live.HITPAY_LIVE_API_KEY).toBe(false);
+    expect(body.credential_presence_scope).toBe("environment_only");
+    expect(JSON.stringify(body)).not.toContain(FAKE_LIVE_KEY);
+  });
+
+  it("fails closed if the authoritative settings resolver is unavailable", async () => {
+    state.resolveHitpayCurrentMode.mockRejectedValue(new Error("settings offline"));
+    const res = await invokePaymentsHealthTool({
+      reason: "Refuse to guess payment mode from ambient variables",
+    });
+    const body = res.structuredContent as any;
+    expect(body.mode).toBeNull();
+    expect(body.ready).toBe(false);
+    expect(body.environment_mode).toBe("sandbox");
+    expect(body.runtime.available).toBe(false);
   });
 
   it("refuses a replayed confirm_token (single-use) for the same action", async () => {
