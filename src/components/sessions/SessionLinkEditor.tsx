@@ -13,7 +13,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, Link2, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { claimSessionSlug } from "@/lib/slug.functions";
-import { slugify, validateSlugStrict, slugErrorMessage, SLUG_MAX } from "@/lib/slug";
+import { sessionSlugify, validateSessionSlugStrict, slugErrorMessage, SESSION_SLUG_MAX } from "@/lib/slug";
 import { suggestSessionSlug } from "@/lib/session-slug-suggest";
 
 const ORIGIN = "https://ilwirsports.app";
@@ -44,8 +44,8 @@ export function SessionLinkEditor({
   }, [currentSlug]);
 
   const suggestion = useMemo(() => suggestSessionSlug(title, startAt, endAt), [title, startAt, endAt]);
-  const clean = slugify(value).slice(0, SLUG_MAX);
-  const v = clean ? validateSlugStrict(clean) : null;
+  const clean = sessionSlugify(value).slice(0, SESSION_SLUG_MAX);
+  const v = clean ? validateSessionSlugStrict(clean) : null;
   const err = v && !v.ok ? slugErrorMessage(v.error) : null;
   const dirty = clean !== (live ?? "");
 
@@ -118,7 +118,7 @@ export function SessionLinkEditor({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          maxLength={SLUG_MAX + 8}
+          maxLength={SESSION_SLUG_MAX + 8}
           aria-label="Session link"
           aria-invalid={err ? true : undefined}
           className="h-11 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-pearl outline-none sm:pl-1"

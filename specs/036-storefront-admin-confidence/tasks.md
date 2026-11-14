@@ -1036,3 +1036,26 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Health-mode source fix isolated without money writes, two regression assertions and existing full MCP payment flow 13/13 pass.
 - [ ] [C] Protected TypeScript/guard, normal GitHub push and independent PR review, Lovable exact source and production deployment receipts.
 - [ ] [D] Production MCP reports actual live mode, distinguishes env-only vars, fails closed if resolver unavailable, no secret values leaked. Authenticated production payment-flow acceptance remains separate.
+
+## A103–A109 — 14 Nov 2026 browser screenshot annotations (7 distinct; see owner-a103-a109-20261114.md)
+- [x] [A103/A107 discovery] Global split_halves_hosting is currently ON; release flag true; real authenticated 320/375/491 wizard shows host setup. Host opt-in defaults OFF, staff OFF must hide without erasing existing config.
+- [ ] [A104] Community fee UI follows host package prices, blocks misleading fixed-price controls, respects single verified QR (or free no-QR) and server authority.
+- [ ] [A105] Descriptive full-title join/review/share URLs with collision-safe identity, canonical SEO and working legacy redirects; never rewrite old links blindly.
+- [ ] [A106] Tier price chips and fee labels only when a real split session is enabled; flat sessions preserve original amounts; responsive.
+- [ ] [A107] Live staff flip -> new host availability without manual reload, while off hides option, server authority consistent.
+- [ ] [A108] Admin can grant by exact unique friendly user handle with UUID confirmation, no ambiguous display-name matches and no accidental grants.
+- [ ] [A109] Investigate lost first-character usernames; safe generator/full display, uniqueness/collision protection, separate immutable auth UUID, no mass rename.
+- [ ] [C] Review/merge/deploy with protected gates, exact source and two-domain receipts.
+- [ ] [D] Browser mobile/admin and auth/payment/privacy proof; no synthetic payments, membership grants or customer identity rewrites.
+
+## A103–A109 Phase B checkpoint — 14 Nov 2026 19:06 MYT
+- [x] [B A103] Staff ON, host default OFF with opt-in in new Football/Futsal Step2; active host wizard refreshes flags every 15 sec/focus; newly disabled staff policy prevents create with stale split draft.
+- [x] [B A104] Tier fee review in Step4 displays individual packages and full MYR amounts. Existing price editor in Step2, one static DuitNow QR for paid; all-free omits QR, legacy fixed fee shows only when host OFF. No payment state or production session row mutated.
+- [x] [B A105] 180-character session-only full-title slug grammar, collision-aware, old alias preserved by DB trigger; existing products and clubs retain max48. Transactional migration for one annotated Sunday football session staged, not yet applied.
+- [x] [B A106] Existing package price hook and badge fallback confirmed in source; no live split session config, so card tier UI live acceptance remains OPEN.
+- [x] [B A107] Staff ON checked in MCP/Chrome and wizard local refetch; staff OFF controlled end-to-end switch remains OPEN and not turned off in this release.
+- [x] [B A108] Exact unique admin handle/UUID lookup, account identity confirmation and UUID copy; existing audited grant path untouched.
+- [x] [B A109] Auto-assigned future handles lowercase before ASCII regex, collision-serialized, authenticated profile edits blocked in DB, signup/profile UI read-only, immutable auth UUID unchanged. Existing broken historic handles deliberately NOT bulk-renamed.
+- [x] [B TESTS] 9 relevant test files / 70 tests PASS (A102 fee/wizard, slug alias, A105 and A109 real PGlite, edit-profile privacy). TypeScript noEmit and full protected pre-push guard PASS; diff security reviewer zero findings. Old 48-char session test updated to session-specific 180 and reran 70/70.
+- [ ] [C] Normal PR GitHub merge + exact Lovable source, then authenticated browser and migration rollback-only preflight, transactional apply/tracking and two-domain deployment proof.
+- [ ] [D] Real non-mutating staff/member QA at 320/375/491, old/new slug and review routes, fee preview, no unauthorized grant, no fake live payments. Historic username alias repair requires separate authority and preservation of existing links.

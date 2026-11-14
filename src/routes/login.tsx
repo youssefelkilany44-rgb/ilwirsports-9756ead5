@@ -6,7 +6,6 @@ import {
   Mail,
   Lock,
   User,
-  AtSign,
   MailCheck,
   RefreshCw,
   AlertTriangle,
@@ -19,6 +18,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
+import { suggestedAutomaticUsername } from "@/lib/auto-username";
 import {
   CURRENT_GUIDELINES_VERSION,
   CURRENT_PRIVACY_VERSION,
@@ -302,7 +302,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [username, setUsername] = useState("");
+  const username = suggestedAutomaticUsername(displayName);
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
   type FieldErrors = Partial<
@@ -622,7 +622,7 @@ function LoginPage() {
       password,
       confirmPassword,
       displayName,
-      username,
+      username: suggestedAutomaticUsername(displayName),
     });
     if (!parsed.success) {
       const fe: FieldErrors = {};
@@ -874,17 +874,14 @@ function LoginPage() {
                 autoComplete="name"
                 error={fieldErrors.displayName}
               />
-              <AuthField
-                icon={<AtSign className="h-4 w-4" />}
-                placeholder="Username"
-                value={username}
-                onChange={(v) => {
-                  setUsername(v);
-                  clearFieldError("username");
-                }}
-                autoComplete="username"
-                error={fieldErrors.username}
-              />
+              <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/5 px-4 py-3 text-xs">
+                <span className="font-bold text-pearl">Your player ID is assigned automatically</span>
+                <span className="mt-1 block font-mono text-emerald-glow">@{username}</span>
+                <span className="mt-1 block text-mist">
+                  Based on your full name; the final unique ID may receive a short number if someone already has it.
+                  Your internal account UUID is separate and never changes.
+                </span>
+              </div>
               <AuthField
                 icon={<Mail className="h-4 w-4" />}
                 type="email"

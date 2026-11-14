@@ -153,6 +153,39 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
     return data as Record<string, number | string>;
   });
 
+/** Resolve an exact, stable player handle for admin membership grants.
+ * Staff never pass a display name or fuzzy search result into a payment-affecting RPC.
+ * The UUID remains the immutable authority; the human-friendly username is a lookup only.
+ */
+export const adminResolveMembershipTarget = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { identifier: string }) =>
+    parseOrFriendly("adminResolveMembershipTarget", z.object({
+      identifier: z.string().trim().min(2).max(80),
+    }), d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const input = data.identifier.trim().replace(/^@/, "");
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input);
+    if (!isUuid && !/^[a-z0-9_]{2,60}$/i.test(input)) {
+      throw new Error("Enter an exact @username or valid user UUID; display names are not unique.");
+    }
+    const { data: user, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id,username,display_name")
+      .eq(isUuid ? "id" : "username", isUuid ? input : input.toLowerCase())
+      .maybeSingle();
+    if (error) throw new Error("Membership user lookup unavailable.");
+    if (!user) throw new Error("No account matches this exact ID or @username.");
+    return {
+      id: user.id,
+      username: user.username,
+      display_name: user.display_name,
+    };
+  });
+
 export const adminGrantMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(

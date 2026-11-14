@@ -17,6 +17,7 @@ import {
   adminListPendingIntents,
   adminMembershipKpis,
   adminGrantMembership,
+  adminResolveMembershipTarget,
   adminRevokeMembership,
   adminResetTestMembership,
 } from "@/lib/membership-admin.functions";
@@ -340,20 +341,47 @@ function ManualGrant({
   const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const [resolved, setResolved] = useState<{
+    id: string;
+    username: string | null;
+    display_name: string | null;
+    identifier: string;
+  } | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const lookup = useServerFn(adminResolveMembershipTarget);
   const trimmed = userId.trim();
-  const invalid = trimmed.length > 0 && !uuidRe.test(trimmed);
+  const clean = trimmed.replace(/^@/, "");
+  const validInput = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)
+    || /^[a-z0-9_]{2,60}$/i.test(clean);
+  const invalid = trimmed.length > 0 && !validInput;
   return (
     <form
       className="flex flex-wrap items-start gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (!uuidRe.test(trimmed)) {
-          setError("Enter a valid User UUID (e.g. 123e4567-e89b-12d3-a456-426614174000).");
+        if (!validInput) {
+          setError("Enter an exact @username or user UUID; names can match multiple accounts.");
           return;
         }
         setError(null);
-        onGrant({ user_id: trimmed, tier, note: note || undefined });
+        if (!resolved || resolved.identifier !== trimmed.toLowerCase()) {
+          setLookingUp(true);
+          setResolved(null);
+          try {
+            const target = await lookup({ data: { identifier: trimmed } });
+            setResolved({ ...target, identifier: trimmed.toLowerCase() });
+          } catch (error) {
+            setError(error instanceof Error ? error.message : "Could not find that exact user.");
+          } finally {
+            setLookingUp(false);
+          }
+          return;
+        }
+        if (!window.confirm(
+          `Grant ${tier.toUpperCase()} to @${resolved.username ?? "no-handle"} (${resolved.display_name ?? "Player"})?\n\nImmutable account ID: ${resolved.id}\n\nCheck the ID before granting.`,
+        )) return;
+        onGrant({ user_id: resolved.id, tier, note: note || undefined });
+        setResolved(null);
       }}
     >
       <div className="flex flex-col">
@@ -361,9 +389,11 @@ function ManualGrant({
           value={userId}
           onChange={(e) => {
             setUserId(e.target.value);
+            setResolved(null);
             if (error) setError(null);
           }}
-          placeholder="User UUID"
+          placeholder="Exact @username or user UUID"
+          aria-label="Exact unique username or user UUID"
           aria-invalid={invalid || !!error}
           aria-describedby="manual-grant-user-id-error"
           className={`w-[280px] rounded-md border bg-white/5 px-2 py-1.5 text-xs ${
@@ -372,9 +402,17 @@ function ManualGrant({
         />
         {(invalid || error) && (
           <p id="manual-grant-user-id-error" className="mt-1 text-[11px] text-red-300">
-            {error ?? "Invalid UUID format."}
+            {error ?? "Enter a complete @username or UUID."}
           </p>
         )}
+        {resolved && (
+          <div role="status" className="mt-2 max-w-[300px] rounded-lg border border-emerald-400/40 bg-emerald-400/10 p-2 text-[11px]">
+            <strong>Found exact account: @{resolved.username ?? "no-handle"}</strong>
+            <span className="block">{resolved.display_name ?? "Player"}</span>
+            <span className="block break-all font-mono text-mist">UUID: {resolved.id}</span>
+          </div>
+        )}
+        <p className="mt-1 max-w-[300px] text-[10px] text-mist">Search exact ID first; verify the returned UUID before granting. No partial-name grants.</p>
       </div>
       <select
         value={tier}
@@ -393,10 +431,10 @@ function ManualGrant({
       />
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || lookingUp || !validInput}
         className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-bold uppercase text-onyx hover:bg-emerald-400 disabled:opacity-60"
       >
-        Grant
+        {lookingUp ? "Checking…" : resolved ? "Confirm grant" : "Find account"}
       </button>
     </form>
   );

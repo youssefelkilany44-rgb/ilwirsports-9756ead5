@@ -48,7 +48,7 @@ interface ProfileRow {
   phone: string | null;
 }
 
-type ProfilePatch = Pick<TablesUpdate<"profiles">, "display_name" | "username" | "bio" | "gender" | "phone">;
+type ProfilePatch = Pick<TablesUpdate<"profiles">, "display_name" | "bio" | "gender" | "phone">;
 
 /**
  * The profile patch Save sends. Private fields (gender, phone) are included
@@ -61,7 +61,6 @@ export function buildProfileUpdate(
 ): ProfilePatch {
   const patch: ProfilePatch = {
     display_name: form.displayName.trim(),
-    username: form.username,
     bio: form.bio.trim() || null,
   };
   const gender = form.gender === "" ? null : form.gender;
@@ -71,7 +70,6 @@ export function buildProfileUpdate(
   return patch;
 }
 
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 export async function fetchMyProfile(): Promise<ProfileRow | null> {
@@ -125,7 +123,6 @@ function EditProfilePage() {
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [usernameError, setUsernameError] = React.useState<string | null>(null);
   const [contact, setContact] = React.useState<{
     email: string | null;
     emailConfirmed: boolean;
@@ -178,12 +175,11 @@ function EditProfilePage() {
       gender !== ((profile.gender ?? "") as "male" | "female" | "") ||
       phone !== (profile.phone ?? ""));
 
-  const usernameValid = username === "" || USERNAME_RE.test(username);
   const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
   const bioValid = bio.length <= 160;
   const phoneValid = phone === "" || PHONE_E164_RE.test(phone);
   const canSave =
-    dirty && !!username && usernameValid && displayValid && bioValid && phoneValid && !saving;
+    dirty && displayValid && bioValid && phoneValid && !saving;
 
   const invalidateEverywhere = React.useCallback(async () => {
     await Promise.all([
@@ -286,7 +282,6 @@ function EditProfilePage() {
   };
 
   const onSave = async () => {
-    setUsernameError(null);
     if (!canSave) return;
     setSaving(true);
     try {
@@ -303,21 +298,7 @@ function EditProfilePage() {
       }
       const uid = __uid;
 
-      if (username !== (profile?.username ?? "")) {
-        const { data: clash } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("username", username)
-          .neq("id", uid)
-          .maybeSingle();
-        if (clash) {
-          setUsernameError("Username already taken");
-          toast.error("Username already taken");
-          setSaving(false);
-          return;
-        }
-      }
-
+      // Immutable player IDs are never edited on a normal profile save.
       const { error } = await supabase
         .from("profiles")
         .update(
@@ -328,17 +309,12 @@ function EditProfilePage() {
         )
         .eq("id", uid);
       if (error) {
-        if (/duplicate|unique/i.test(error.message)) {
-          setUsernameError("Username already taken");
-          toast.error("Username already taken");
-        } else {
-          toast.error("Couldn't save changes", { description: error.message });
-        }
+        toast.error("Couldn't save changes", { description: error.message });
         return;
       }
 
       await supabase.auth
-        .updateUser({ data: { display_name: displayName.trim(), username } })
+        .updateUser({ data: { display_name: displayName.trim() } })
         .catch(() => null);
 
       await invalidateEverywhere();
@@ -501,11 +477,9 @@ function EditProfilePage() {
               </Field>
 
               <Field
-                label="Username"
-                hint={`${username.length}/20`}
-                error={
-                  usernameError ?? (username && !usernameValid ? "3–20 chars: a-z, 0-9, _" : null)
-                }
+                label="Player ID (permanent)"
+                hint="Automatically assigned · cannot be edited"
+                error={null}
               >
                 <div className="relative">
                   <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-mist">
@@ -515,11 +489,10 @@ function EditProfilePage() {
                     type="text"
                     value={username}
                     maxLength={20}
-                    onChange={(e) => {
-                      setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
-                      setUsernameError(null);
-                    }}
-                    placeholder="yourhandle"
+                    readOnly
+                    aria-readonly="true"
+                    title="Player ID is automatically assigned and permanent"
+                    placeholder="automatic handle"
                     className="w-full rounded-xl border border-border bg-background/60 pl-8 pr-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/50 focus:outline-none"
                   />
                 </div>
