@@ -1065,3 +1065,7 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Additive non-enumerable profile_username_aliases RLS/guards plus exact-match public RPC, staff-only rename archive trigger, old-handle profile and membership resolution, public canonical link. 4/4 PostgreSQL PGlite positive+negative and future-generator regressions.
 - [ ] [C] Protected TypeScript+git guard, GitHub PR merge, matching Lovable deploy ID on both domains, audited rollback-only PostgreSQL preflight, actual migration apply/tracking.
 - [ ] [D] Legacy and new profile URLs to same UUID with new canonical, no takeover and no paid membership grants; admin lookup by exact hyphen/old/new handle, mobile and privacy negative tests.
+
+## Spec036 R84 / A109 — one final NULL historical player ID (no new annotation)
+- [x] 2026-11-14 production read-only audit: after 42 R83 corrected handles, zero remaining <3-character username, one historical NULL username with active auth and unchanged original display name. Proposed automatic lowercase handle has no current or retired collision; all 170 auth/profile UUIDs preserved.
+- [ ] R84 transactional minimal data-only migration/test/PR/release: ONLY one verified NULL username is assigned, no customer ID change or old-link loss. Source: r84-last-null-username-20261114.md.
