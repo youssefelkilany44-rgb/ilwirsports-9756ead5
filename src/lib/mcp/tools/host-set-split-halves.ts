@@ -11,7 +11,7 @@ import {
 import {
   loadHostedSplitHalvesForActor,
   saveHostedSplitHalvesForActor,
-} from "@/lib/sessions/split-halves-edit.functions";
+} from "@/lib/sessions/split-halves-edit.server";
 
 const NAME = "host_set_split_halves";
 
