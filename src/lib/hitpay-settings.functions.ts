@@ -12,7 +12,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { probeHitpayLiveKey, supabaseRuntimeDb } from "@/lib/hitpay-runtime.server";
 import type { HitpayEnv } from "@/lib/hitpay-mode";
-import { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } from "@/lib/payment-qr-verify.server";
+// payment-qr-verify.server.ts pulls in photon's wasm, which Vite cannot bundle
+// for the browser — it must be dynamic-imported inside the handler, never
+// statically imported into this client-graph module (see brand-image.functions.ts).
 import {
   getHitpayAdminView,
   HITPAY_GO_LIVE_PHRASE,
