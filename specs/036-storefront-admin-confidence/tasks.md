@@ -1080,5 +1080,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R86 / G1 / existing A106 — hide contradictory legacy price when public split tiers exist
 - [x] [A] Source SessionChips always showed flat fee and PremiumSessionCard separately showed tier amounts; zero live opted-in config rows, so no legitimate published tier-card fixture yet.
 - [x] [B] Fee source resolver distinguishes normal flat, checking, validated split, invalid/unavailable; hides legacy money chip on split/pending/error, keeps normal fees unchanged. 18/18 focused tests pass.
-- [ ] [C] Full protected TypeScript/guard, normal review PR and exact Lovable both-domain publication proof.
-- [ ] [D] Signed-out normal sessions unchanged and no overflow; real 1H/2H/FULL public card acceptance with owner-controlled actual opted-in session required; do not fabricate payments or global flag changes.
+- [x] [C] R86 PR #61 merged SHA e95cd3077c11896b1454e660106b7405fb6a789d; full TypeScript and protected prepush guard passed, Lovable exact imported source and deployment 6a10c3f6 on BOTH domains (HTTP200).
+- [x] [D source/browser] 320/375/491 guest real flat session cards show original fees, 2 cards, no split strips/overflow/JS errors; Chrome-only intercepted 375px opt-in fixture displays 1H RM7, 2H RM13, FULL RM18 with flat-money chip count ZERO, 0 JS errors, no database or payment mutation.
+- [ ] [D real end-to-end] No real public opted-in split config exists yet, so host/player real QR/payment entitlement acceptance remains OPEN; do not fabricate paid bookings or toggle global flag.
+
+## R87 / G4 — existing A40/A42/A43 Firecrawl + rights-safe import (14 Nov MYT)
+- [x] [A] Original Nov10 comments reopened; Firecrawl is A40, related A42/A43 (A41 seller export remains separate); repo had direct/reader/Apify adapters, no Firecrawl implementation. Workspace connector enabled does not prove project runtime linked, owner screenshot showed 0 Projects.
+- [x] [B] Server-only opt-in Firecrawl v2 product extractor with product/variant/currency/stock/photo provenance; admin and MCP preview preference, real URL SSRF guard, no automatic provider credits and no writes on preview; photo reuse/ILWIR-branded media now requires separate rights checkbox for URL and Apify dataset batch; new safe import skill. 34/34 focused tests PASS.
+- [ ] [C] Protected TS/guard, normal GitHub PR/merge and exact Lovable both-domain deployment.
+- [ ] [D] Real Firecrawl provider project linkage + server secret/flag verified, permitted public source extracted, admin mobile preview + MCP and inactive draft confirmation, rights confirmation and licensed images; no fake supplier prices. BLOCKED_EXTERNAL until project linked and source rights established.
+- [ ] [G4 carryovers] A41 current MY TikTok/Shopee templates accepted by Seller Centre; A43 multichannel end-to-end/provider anti-bot/variant-stock/media-rights parity not yet proven. Do NOT mark A40/A42/A43 fully PASS.

@@ -235,6 +235,12 @@ export async function extractProductImportPreview(
 
   const { adaptersForUrl } = await import("@/lib/product-source-adapters.server");
   let ordered = adaptersForUrl(target);
+  // Firecrawl incurs external provider usage. Only add it for a deliberate
+  // staff/MCP retry, never to every URL preview automatically.
+  if (opts.preferredExtractor === "firecrawl_product") {
+    const { firecrawlProductAdapter } = await import("@/lib/firecrawl-product-adapter.server");
+    ordered = [firecrawlProductAdapter, ...ordered];
+  }
   if (opts.preferredExtractor) {
     const preferred = ordered.filter((a) => a.extractor === opts.preferredExtractor);
     ordered = [...preferred, ...ordered.filter((a) => a.extractor !== opts.preferredExtractor)];
@@ -244,7 +250,8 @@ export async function extractProductImportPreview(
   for (const adapter of ordered) {
     if (!adapter.canHandle(target)) {
       attempts.push({
-        stage: adapter.extractor === "apify_actor" ? "apify_actor" : "direct",
+        stage: adapter.extractor === "firecrawl_product" ? "firecrawl_product"
+          : adapter.extractor === "apify_actor" ? "apify_actor" : "direct",
         status: "skipped",
         detail: "Not available for this source.",
       });
@@ -255,7 +262,9 @@ export async function extractProductImportPreview(
       canonical.confidence = scoreConfidence(canonical);
       attempts.push({
         stage:
-          adapter.extractor === "apify_actor"
+          adapter.extractor === "firecrawl_product"
+            ? "firecrawl_product"
+            : adapter.extractor === "apify_actor"
             ? "apify_actor"
             : adapter.extractor === "public_reader"
               ? "public_reader"
@@ -275,14 +284,16 @@ export async function extractProductImportPreview(
       if (preview.degraded) {
         preview.message =
           "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
-        preview.recovery = ["retry_browser_import", "upload_images", "enter_manually"];
+        preview.recovery = ["retry_browser_import", "retry_firecrawl_import", "upload_images", "enter_manually"];
       }
       return preview;
     } catch (e: any) {
       const isPrivate = e instanceof SsrfBlockedError;
       attempts.push({
         stage:
-          adapter.extractor === "apify_actor"
+          adapter.extractor === "firecrawl_product"
+            ? "firecrawl_product"
+            : adapter.extractor === "apify_actor"
             ? "apify_actor"
             : adapter.extractor === "public_reader"
               ? "public_reader"
@@ -316,7 +327,7 @@ function failedPreview(
     ...previewFromCanonical(canonical, attempts, url),
     degraded: true,
     message,
-    recovery: ["retry_browser_import", "upload_images", "import_dataset_advanced", "enter_manually"],
+    recovery: ["retry_browser_import", "retry_firecrawl_import", "upload_images", "import_dataset_advanced", "enter_manually"],
   };
 }
 
@@ -324,7 +335,7 @@ function failedPreview(
 const ImportInput = z.object({
   url: z.string().url(),
   // Lets the admin "Retry with browser import" force the marketplace extractor.
-  preferredExtractor: z.enum(["direct_html", "public_reader", "apify_actor"]).optional(),
+  preferredExtractor: z.enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"]).optional(),
 });
 
 export const importProductFromUrl = createServerFn({ method: "POST" })

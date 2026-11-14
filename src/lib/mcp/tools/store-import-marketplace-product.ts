@@ -35,7 +35,7 @@ export default defineTool({
   inputSchema: {
     url: z.string().url(),
     preferred_extractor: z
-      .enum(["direct_html", "public_reader", "apify_actor"])
+      .enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"])
       .optional()
       .nullable(),
     request_id: z.string().uuid(),

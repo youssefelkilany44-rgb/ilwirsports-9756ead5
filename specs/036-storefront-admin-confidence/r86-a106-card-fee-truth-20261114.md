@@ -17,5 +17,6 @@
 ## Phase C/D
 - [x] A: mismatch code and production absence independently verified.
 - [x] B: isolated card-only authority fix and 18/18 targeted tests.
-- [ ] C: TypeScript/guard, GitHub normal PR, Lovable exact imported SHA and both-domain deployment.
-- [ ] D: Real 320/375/491 full flat card positive control + read-only split-price backend fixture or owner-controlled opted-in session card; 27/27 guest smoke. No synthetic paid account/receipt or change to current staff ON flag. Mark actual opted-in card acceptance OPEN until such a fixture is available.
+- [x] C: PR #61 merged e95cd3077c11896b1454e660106b7405fb6a789d; TS/guard passed, Lovable exact SHA imported, both domains HTTP200 with deployment 6a10c3f6.
+- [x] D browser presentation: signed-out real flat fixture cards 320/375/491 show original flat fees (2 cards), no overflow/JS exceptions. Chrome-only intercepted 375px 1H RM7.00/2H RM13.00/FULL RM18.00 shows zero legacy flat-fee chips. No data/payment writes.
+- [ ] D actual opted-in join/QR/payment: production split config table has zero opted-in fixtures; real end-to-end still BLOCKED by absence of an authorized genuine test session.

@@ -22,7 +22,7 @@ export default defineTool({
     retry_request_id: z.string().uuid(),
     confirm: z.boolean().default(false),
     preferred_extractor: z
-      .enum(["direct_html", "public_reader", "apify_actor"])
+      .enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"])
       .optional()
       .nullable(),
   },

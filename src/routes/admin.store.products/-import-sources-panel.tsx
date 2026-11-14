@@ -67,6 +67,7 @@ export type SingleImportPreview = {
 /** Plain-language recovery buttons. Admins never read machine jargon. */
 const RECOVERY_LABELS: Record<string, string> = {
   retry_browser_import: "Retry with browser import",
+  retry_firecrawl_import: "Try Firecrawl product reader",
   upload_images: "Upload product images",
   import_dataset_advanced: "Import dataset (Advanced)",
   enter_manually: "Enter manually",
@@ -96,6 +97,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [autoPolish, setAutoPolish] = useState(true);
+  const [datasetMediaRights, setDatasetMediaRights] = useState(false);
   const [creating, setCreating] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
@@ -104,6 +106,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const [stageIndex, setStageIndex] = useState(0);
 
   const [singleSaving, setSingleSaving] = useState(false);
+  const [singleMediaRights, setSingleMediaRights] = useState(false);
   const [singlePreview, setSinglePreview] = useState<SingleImportPreview | null>(null);
 
   function slugify(s: string) {
@@ -123,6 +126,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     setApifyLoading(true);
     setItems(null);
     setPicked(new Set());
+    setDatasetMediaRights(false);
     try {
       const r: any = await apifyFn({ data: { url: apifyUrl, limit: 60 } });
       const nextItems = Array.isArray(r.items) ? r.items : [];
@@ -204,11 +208,14 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               seo_title: copy.seo_title,
               seo_description: copy.seo_description,
               imported_from: it.source_url || apifyUrl,
+              source_media_rights_confirmed: datasetMediaRights,
             },
           },
         });
         const pid = saved?.id;
-        if (pid && Array.isArray(it.images)) {
+        // Third-party pictures cannot be copied, reframed or rehosted
+        // merely because a crawler found them. Only reuse with confirmed rights.
+        if (pid && datasetMediaRights && Array.isArray(it.images)) {
           let pos = 1;
           for (const url of it.images.slice(0, 6)) {
             try {
@@ -257,6 +264,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     if (!singleUrl) return;
     setSingleLoading(true);
     setSinglePreview(null);
+    setSingleMediaRights(false);
     setStageIndex(0);
     // Progress the admin can read: what we are doing, not which library does it.
     const stageTimer = setInterval(
@@ -277,6 +285,8 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         benefits: [],
       };
       try {
+        // Never ask AI to manufacture a product from a fully unreadable URL.
+        if (!r.title && !r.description) throw new Error("No source facts to polish");
         const p: any = await polishFn({
           data: { title: r.title || "", description: r.description || "", brand: r.brand || "" },
         });
@@ -356,6 +366,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             mpn: singlePreview.mpn || null,
             // Source variation facts kept verbatim for review. Stock is a claim.
             source_variants: singlePreview.variants,
+            source_media_rights_confirmed: singleMediaRights,
             import_extractor: singlePreview.extractor,
             import_confidence: singlePreview.confidence,
 
@@ -364,7 +375,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
       });
       const pid = saved?.id;
       let copiedImages = 0;
-      if (pid) {
+      if (pid && singleMediaRights) {
         let pos = 1;
         for (const url of singlePreview.images) {
           try {
@@ -399,6 +410,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
       onCreated();
       setSingleUrl("");
       setSinglePreview(null);
+      setSingleMediaRights(false);
       toast.success(
         copiedImages > 0
           ? `Draft saved with ${copiedImages} stored image${copiedImages === 1 ? "" : "s"}`
@@ -452,7 +464,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         <div className="mt-2 flex gap-2">
           <input
             value={apifyUrl}
-            onChange={(e) => setApifyUrl(e.target.value)}
+            onChange={(e) => { setApifyUrl(e.target.value); setItems(null); setPicked(new Set()); setDatasetMediaRights(false); }}
             placeholder="https://api.apify.com/v2/datasets/…/items?format=json"
             className={`${inputCls} flex-1`}
           />
@@ -478,6 +490,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                   type="checkbox"
                   checked={picked.has(i)}
                   onChange={(e) => {
+                    setDatasetMediaRights(false);
                     setPicked((prev) => {
                       const next = new Set(prev);
                       if (e.target.checked) next.add(i);
@@ -540,6 +553,12 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               />
               <DiamondIcon className="h-3 w-3" /> Auto-polish with ILWIR voice
             </label>
+            <label className="flex w-full items-start gap-2 text-[11px] leading-relaxed text-amber-100/80">
+              <input type="checkbox" checked={datasetMediaRights}
+                onChange={(e) => setDatasetMediaRights(e.target.checked)}
+                className="mt-0.5 accent-amber-400" />
+              I own or have permission to rehost and ILWIR-brand the source images for all selected products. Without this, drafts save without copying third-party photos.
+            </label>
             <button
               type="button"
               onClick={createSelected}
@@ -569,6 +588,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             onChange={(e) => {
               setSingleUrl(e.target.value);
               setSinglePreview(null);
+              setSingleMediaRights(false);
             }}
             placeholder="https://brand.com/products/…"
             className={`${inputCls} min-w-0 flex-1`}
@@ -585,8 +605,16 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         </div>
         <p className="mt-2 text-[10px] text-muted-foreground">
           Public pages use direct HTML or a public reader. Login/CAPTCHA marketplaces switch to a
-          guided dataset or media fallback without inventing facts.
+          guided dataset or media fallback without inventing facts. Firecrawl is an
+          opt-in product reader: project access and server credentials must be configured first.
         </p>
+        <button type="button"
+          onClick={() => void fetchSingle("firecrawl_product")}
+          disabled={singleLoading || singleSaving || !singleUrl}
+          className="mt-2 min-h-11 rounded-full border border-emerald-400/30 px-4 py-2 text-xs text-foreground hover:bg-emerald-500/10 disabled:opacity-50"
+          data-testid="firecrawl-product-preview">
+          Try Firecrawl product preview (public URL)
+        </button>
 
         {singlePreview && (
           <div className="mt-4 min-w-0 border-t border-emerald-500/20 pt-4">
@@ -651,6 +679,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                       type="button"
                       onClick={() => {
                         if (action === "retry_browser_import") void fetchSingle("apify_actor");
+                        else if (action === "retry_firecrawl_import") void fetchSingle("firecrawl_product");
                         else if (action === "upload_images" || action === "enter_manually")
                           toast.info("Fill in the fields below and attach your own photos.");
                         else if (action === "import_dataset_advanced")
@@ -864,10 +893,15 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               </div>
             </div>
 
+            <label className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/20 p-3 text-xs leading-relaxed text-foreground/75">
+              <input type="checkbox" checked={singleMediaRights}
+                onChange={(e) => setSingleMediaRights(e.target.checked)}
+                className="mt-0.5 accent-amber-400" />
+              I own or have permission to reuse, store and ILWIR-brand these images. Otherwise, save the private draft without copying source photos and add licensed images later.
+            </label>
             <div className="mt-4 grid gap-1 text-[10px] text-foreground/60">
               <p>
-                Saving stores a plain source copy plus an ILWIR-framed catalog variation when the
-                source image can be safely fetched.
+                Source images are copied and ILWIR-branded only after media rights confirmation. Otherwise, the private draft saves without source images.
               </p>
               <p>ILWIR copy and SEO fields are prepared for review in the full product editor.</p>
               <p>
