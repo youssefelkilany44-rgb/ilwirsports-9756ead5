@@ -32,7 +32,10 @@ export function useSessionSplitHalvesBadges(
       }
       return badges;
     },
-    staleTime: 20_000,
+    staleTime: 12_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 }

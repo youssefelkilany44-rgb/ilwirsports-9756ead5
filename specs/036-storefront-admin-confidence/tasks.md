@@ -1145,3 +1145,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] JS-only bounded PNG decoder with strict existing DuitNow EMV+CRC policy; actionable stage-specific server failure code and frontend Retry check preserving draft/signed QR.
 - [ ] [C] 8GB TS/QR/flow focused tests, protected guard, GitHub PR merge, exact Lovable import + production UUID.
 - [ ] [D] Affected signed-in host QR verified on production without reupload; full host-create/edit/reuse, paid/free join, payment moderation, WhatsApp link, GPS and browser acceptance. All A130/A131 stay OPEN.
+
+## R95 owner A132–A146 — session-detail 15 annotations (15 Nov MYT)
+- [x] [A] All 15 source references/screenshots mapped and feature contracts documented in `r95-owner-15-annotations-20261115.md`.
+- [x] [B] Compact gold split card, session-details configured tier chips, opt-in legacy parity, isolated host error sections, pending icon+bench tick, forecast horizon, dynamic duration and tiers, compact QR line, leave/rejoin cache + background badge refetch, package-aware private WhatsApp lineup and separate Builder referral CTA.
+- [x] [C] 39/39 focused tests, including 9 new R95 assertions (at first pass); further typecheck/guard and normal release tracked in R95 evidence.
+- [ ] [D] Live host/private paid join/leave/payment moderation, future forecast source, WhatsApp share+referral, physical device GPS and mobile session UI require independently verified acceptance. Root host-control exception not captured.

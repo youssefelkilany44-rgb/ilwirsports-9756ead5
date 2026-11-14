@@ -10,7 +10,7 @@
  * AQI caching is long-lived (2h staleTime, 6h gcTime) — air quality changes
  * slowly relative to a session window.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { isValidIanaTimezone } from "@/lib/timezone";
@@ -43,6 +43,7 @@ import {
   uvWord,
 } from "@/lib/weather";
 import { defaultUnitForLocale, formatTemp, formatWind, type UnitSystem } from "@/lib/weather-units";
+import { outsideForecastHorizon, forecastPendingCopy, VENUE_AIR_HORIZON_DAYS, VENUE_WEATHER_HORIZON_DAYS } from "@/lib/weather-forecast-horizon";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +114,8 @@ function useVenueAirQuality(
   startAt: string | null | undefined,
 ) {
   return useQuery({
-    enabled: lat != null && lng != null && !!startAt,
+    enabled: lat != null && lng != null && !!startAt &&
+      !outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS),
     queryKey: ["venue-aqi", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
     queryFn: ({ signal }) => fetchVenueAirQuality({ lat: lat!, lng: lng!, at: startAt!, signal }),
     // 30 min matches the design TTL table. `data` is retained across a failed
@@ -152,8 +154,9 @@ function IndoorWeather({
 }) {
   const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
   const { data: arrivalWeather } = useQuery({
-    enabled: lat != null && lng != null && !!startAt,
     queryKey: ["venue-weather", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
+    enabled: lat != null && lng != null && !!startAt &&
+      !outsideForecastHorizon(startAt, VENUE_WEATHER_HORIZON_DAYS),
     queryFn: ({ signal }) => fetchVenueForecast({ lat: lat!, lng: lng!, at: startAt!, signal }),
     staleTime: 15 * 60 * 1000,
     retry: 1,
@@ -179,7 +182,9 @@ function IndoorWeather({
             </p>
             <p className="mt-1 text-xs font-medium leading-relaxed text-pearl" data-testid="indoor-arrival-weather">
               {arrivalWeather?.precipitationProb == null
-                ? "Arrival rain forecast unavailable. Check local travel conditions before leaving. Indoor air is not measured here."
+                ? outsideForecastHorizon(startAt, VENUE_WEATHER_HORIZON_DAYS)
+                  ? "Travel weather will appear closer to kickoff. Indoor air is not measured here."
+                  : "Arrival rain forecast unavailable. Check local travel conditions before leaving. Indoor air is not measured here."
                 : `Forecast rain chance at arrival: ${Math.round(arrivalWeather.precipitationProb)}%. ${rainWord(arrivalWeather.precipitationProb)} rain during the journey; allow extra travel time if needed. Indoor air is not measured here.`}
             </p>
             {arrivalWeather?.forecastFor && (
@@ -247,9 +252,9 @@ function OutdoorWeather({
   // per user, defaulting from locale. Local useState seed keeps SSR honest.
   const [unit, setUnit] = useState<UnitSystem>(() => defaultUnitForLocale(locale));
   // Hydrate the persisted preference after mount (client only).
-  useState(() => {
-    if (typeof window !== "undefined") setUnit(readUnitPref(locale));
-  });
+  useEffect(() => {
+    setUnit(readUnitPref(locale));
+  }, [locale]);
   const changeUnit = (u: UnitSystem) => {
     setUnit(u);
     try {
@@ -266,6 +271,7 @@ function OutdoorWeather({
     refetch: refetchWeather,
   } = useQuery({
     queryKey: ["venue-weather", lat.toFixed(2), lng.toFixed(2), startAt.slice(0, 13)],
+    enabled: !outsideForecastHorizon(startAt, VENUE_WEATHER_HORIZON_DAYS),
     queryFn: ({ signal }) => fetchVenueForecast({ lat, lng, at: startAt, signal }),
     staleTime: 15 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
@@ -286,16 +292,17 @@ function OutdoorWeather({
     );
   }
   if (!data) {
+    const ahead = outsideForecastHorizon(startAt, VENUE_WEATHER_HORIZON_DAYS);
     return (
       <div className="mt-4 space-y-2">
-        <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div role={ahead ? "status" : "alert"} className="flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-pearl">Weather forecast unavailable</p>
+            <p className="text-sm font-semibold text-pearl">{ahead ? "Kickoff forecast is on its way" : "Weather forecast unavailable"}</p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
-              We could not load weather for this venue and kickoff time.
+              {ahead ? forecastPendingCopy("weather") : "We could not load weather for this venue and kickoff time."}
             </p>
           </div>
-          {!embedded && <button
+          {!ahead && !embedded && <button
             type="button"
             onClick={() => void refetchWeather()}
             disabled={weatherFetching}
@@ -310,6 +317,7 @@ function OutdoorWeather({
           isLoading={airLoading}
           isFetching={airFetching}
           onRetry={() => void refetchAir()}
+          startAt={startAt}
           embedded={embedded}
         />
       </div>
@@ -426,9 +434,11 @@ function AirQualityPanel({
   isLoading,
   isFetching,
   onRetry,
+  startAt,
   embedded,
 }: {
   air: VenueAirQuality | null;
+  startAt: string;
   isLoading: boolean;
   isFetching: boolean;
   onRetry: () => void;
@@ -444,7 +454,9 @@ function AirQualityPanel({
     ? getAirQualityCopy(band) ?? "No air-quality advisory for this time."
     : isLoading
       ? "Loading the air-quality forecast…"
-      : "We could not load air quality for this venue and time.";
+      : outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS)
+        ? forecastPendingCopy("air")
+        : "We could not load air quality for this venue and time.";
 
   return (
     <section
@@ -460,12 +472,14 @@ function AirQualityPanel({
               <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> Outdoor air near venue
             </p>
             <p className={cn("mt-1 text-sm font-semibold", acc.text)} aria-live="polite">
-              {hasValue ? aqiLabel(value) : isLoading ? "Checking air quality…" : "Air quality unavailable"}
+              {hasValue ? aqiLabel(value) : isLoading ? "Checking air quality…" :
+                outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS) ? "Air outlook coming soon" : "Air quality unavailable"}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-mist">{sentence}</p>
           </div>
         </div>
-        {!embedded && !isLoading && !air && (
+        {!embedded && !isLoading && !air &&
+          !outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS) && (
           <button
             type="button"
             onClick={onRetry}

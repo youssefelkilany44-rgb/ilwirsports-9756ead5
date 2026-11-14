@@ -44,7 +44,10 @@ describe("A102 one host QR, selected amount and receipts", () => {
     const hostConsole = readFileSync("src/routes/sessions_.$sessionId.payments.tsx", "utf8");
     expect(stage).toContain('data-testid="split-halves-qr-amount"');
     expect(stage).toContain('src={url}');
-    expect(stage).toContain("Use the same host QR.");
+    expect(stage).toContain('data-testid="split-halves-qr-amount"');
+    expect(stage).toContain("Enter {feeLabel} if prompted.");
+    expect(stage).toContain("If your bank shows a different fixed amount, stop and ask the host.");
+    expect(stage).not.toContain('className="mb-3 rounded-xl bg-emerald-950 px-3 py-3"');
     expect(stage).toContain("splitHalvesPackageLabel = null");
     expect(ocr).toContain("resolveSessionPaymentExpectedCents");
     expect(hostConsole).toContain('data-testid="split-halves-payment-badge"');

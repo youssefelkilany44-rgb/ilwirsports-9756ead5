@@ -400,7 +400,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
           <DiamondIcon className="h-3 w-3" /> Player Share
         </>
       }
-      title="Your vibe, your movement"
+      title="Your squad. Your invitation."
       className="max-w-md"
     >
       {/* Builder level chip */}

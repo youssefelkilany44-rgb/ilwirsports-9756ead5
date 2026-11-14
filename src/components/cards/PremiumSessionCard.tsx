@@ -880,11 +880,11 @@ function PremiumSessionCardImpl({
           <div
             data-split-halves-card-prices
             aria-label="Pay as You Play packages"
-            className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[11px] text-pearl"
+            className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-gold/25 bg-gold/[0.055] px-2.5 py-1.5 text-[10px] text-pearl"
           >
-            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-emerald-300">Pay as you play</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.13em] text-gold">Pay as you play</span>
             {splitCardPrices.map((tier) => (
-              <span key={tier.halves} className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-semibold tabular-nums">
+              <span key={tier.halves} className="rounded-full border border-gold/20 bg-black/20 px-1.5 py-0.5 font-semibold tabular-nums text-gold/95">
                 {tier.label} RM{(tier.cents / 100).toFixed(2)}
               </span>
             ))}

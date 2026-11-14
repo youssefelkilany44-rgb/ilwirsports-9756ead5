@@ -10,17 +10,27 @@ import { splitHalvesTierLabel } from "@/lib/sessions/split-halves";
 export function withSplitHalvesWhatsAppDetails(
   standardLineupText: string,
   config: SplitHalvesConfig | null,
+  authorizedBadges: Record<string, string> = {},
 ): string {
   if (!config) return standardLineupText;
   const prices = [...config.tiers].sort((a, b) => a.halves - b.halves)
     .map((tier) => `${splitHalvesTierLabel(tier.halves, config.halves_count)} RM${(tier.price_cents / 100).toFixed(2)}`)
     .join(" · ");
+  const offered = [...config.tiers].sort((a, b) => a.halves - b.halves)
+    .map((tier) => splitHalvesTierLabel(tier.halves, config.halves_count));
+  const counts = offered.map((label) => ({
+    label,
+    count: Object.values(authorizedBadges).filter((badge) => badge === label).length,
+  })).filter((tier) => tier.count > 0);
   return [
     standardLineupText,
     "",
-    `⚽ Pay as you play — ${config.halves_count} match segments`,
-    `Packages: ${prices}`,
-    "A package is how many segments a player selected, not an exact H1/H2/H3 assignment.",
-    "Ask the host to confirm segment order, team positions and substitutions before kickoff.",
+    "⚽ *PAY AS YOU PLAY* · Make every half count",
+    `Choose your match time: ${prices}`,
+    counts.length
+      ? `Current picks: ${counts.map((t) => `${t.label} × ${t.count}`).join(" · ")}`
+      : "Pick your half or full-match package when you join.",
+    "The host confirms rotation, exact playing periods and positions before kickoff.",
+    "Show up ready. Play with purpose. Bring the brotherhood.",
   ].join("\n");
 }

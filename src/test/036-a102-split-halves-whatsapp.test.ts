@@ -23,7 +23,7 @@ describe("Spec036 A102 screenshot #2 — WhatsApp share mode", () => {
     const share = withSplitHalvesWhatsAppDetails("Existing authorized lineup", config);
     expect(share).toContain("Existing authorized lineup");
     expect(share).toContain("1H RM7.00 · 2H RM13.00 · FULL RM18.00");
-    expect(share).toContain("host to confirm segment order");
+    expect(share).toContain("host confirms rotation, exact playing periods and positions");
     expect(share).not.toMatch(/Player \d+.*H[123]/);
   });
 
@@ -35,7 +35,7 @@ describe("Spec036 A102 screenshot #2 — WhatsApp share mode", () => {
 
   it("the session copy changes only when split mode config exists", () => {
     const file = readFileSync(resolve(process.cwd(), "src/routes/sessions.$sessionId.tsx"), "utf8");
-    expect(file).toContain("withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig)");
+    expect(file).toContain("withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig, rosterPackages)");
     expect(file).toContain('splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"');
     expect(file).toContain("Share the current lineup and invite your teammates to fill open spots.");
   });
