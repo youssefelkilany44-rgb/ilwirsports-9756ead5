@@ -45,7 +45,7 @@ export type PickSpotSheetProps = {
   /** Paid join: the page runs the existing join path. A waitlisted player is not ready to claim or pay. */
   onJoinPaid: (halvesSelected?: number) => Promise<PaidJoinOutcome>;
   /** The current confirm must continue in an inline profile sheet without losing the chosen slot. */
-  onProfileRequired: (requirement: JoinProfileRequirement, spot: PickSpot) => void;
+  onProfileRequired: (requirement: JoinProfileRequirement, spot: PickSpot, halvesSelected?: number) => void;
   /** The player explicitly chooses to continue through the page's authenticated join path. */
   onJoinWaitlist: (halvesSelected?: number) => Promise<void>;
   /** Called once the spot is held (or, for paid join, once the join succeeded). */
@@ -161,7 +161,7 @@ export function PickSpotSheet({
       }
       if (joined === "phone_required" || joined === "category_required") {
         onOpenChange(false);
-        onProfileRequired(joined === "phone_required" ? "phone" : "category", pick);
+        onProfileRequired(joined === "phone_required" ? "phone" : "category", pick, halvesChoice ?? undefined);
         return;
       }
       if (!joined) {
@@ -209,7 +209,7 @@ export function PickSpotSheet({
     if (free && (outcome.code === "PHONE_REQUIRED" || outcome.code === "CATEGORY_RESTRICTED")) {
       if (!pick) return;
       onOpenChange(false);
-      onProfileRequired(outcome.code === "PHONE_REQUIRED" ? "phone" : "category", pick);
+      onProfileRequired(outcome.code === "PHONE_REQUIRED" ? "phone" : "category", pick, halvesChoice ?? undefined);
       return;
     }
     if (outcome.code === "SLOT_TAKEN") {
