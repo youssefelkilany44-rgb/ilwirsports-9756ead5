@@ -1030,3 +1030,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 
 - [x] [R81 D guest] Real Chrome after SQL fix: signed-out /sessions and /join/rsx-9pm-to-11pm at 320/375/491/1280 8/8 passed, 375px guest full smoke 27/27, 0 restricted-function errors, 0 client JavaScript exceptions, no horizontal overflow; two domains served 7f04c793 deployment ID. Source 4be603c9a. No real booking/payment mutation.
 - [ ] [R81 D authenticated] Complete actual host/player split session QA, including free and paid 1/2/full packages, per-player QR/receipt/payment state, sign-up phone/category gate, negative authorization cases, two-account mobile and venue attendance. Feature flag not activated; no synthetic paid receipts.
+
+## R82 — HitPay health must report settings-first runtime rather than ambient env (14 Nov MYT)
+- [x] [A] Reproduced contradictory MCP sandbox top-level versus live settings+vault runtime, independently verified live PostgreSQL hitpay_runtime_mode() returns live.
+- [x] [B] Health-mode source fix isolated without money writes, two regression assertions and existing full MCP payment flow 13/13 pass.
+- [ ] [C] Protected TypeScript/guard, normal GitHub push and independent PR review, Lovable exact source and production deployment receipts.
+- [ ] [D] Production MCP reports actual live mode, distinguishes env-only vars, fails closed if resolver unavailable, no secret values leaked. Authenticated production payment-flow acceptance remains separate.

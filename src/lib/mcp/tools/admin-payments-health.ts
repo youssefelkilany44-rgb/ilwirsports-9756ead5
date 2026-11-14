@@ -49,6 +49,13 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
+    // Environment boot checks are diagnostics, not the effective checkout
+    // mode: the owner's settings row overrides HITPAY_MODE. Never show a
+    // green sandbox summary when real checkout resolves to live Vault keys.
+    const runtime = await resolverTruth();
+    const effectiveMode = runtime.available ? runtime.mode : null;
+    const effectiveReady = effectiveMode !== null &&
+      runtime[effectiveMode]?.ready === true;
     const status = checkHitpayBootStatus();
     const sandboxEnv = status.environments.sandbox;
     const liveEnv = status.environments.live;
@@ -73,8 +80,14 @@ export default defineTool({
 
     return jsonResult({
       ok: true,
-      mode: status.mode,
-      ready: Boolean(status.ready),
+      mode: effectiveMode,
+      ready: effectiveReady,
+      // These boot fields represent process.env only; never treat them as
+      // proof of which merchant endpoint would receive a checkout.
+      environment_mode: status.mode,
+      environment_ready: Boolean(status.ready),
+      credential_presence_scope: "environment_only",
+      ready_meaning: "credentials_configured_not_payment_verified",
       has_api_key: Boolean(status.hasApiKey),
       has_salt: Boolean(status.hasSalt),
       live_credentials_present: liveCredentialsPresent,
@@ -104,7 +117,7 @@ export default defineTool({
           webhookSalt: Boolean(liveEnv.webhookSalt),
         },
       },
-      runtime: await resolverTruth(),
+      runtime,
       /**
        * Names, 6-hex SHA-256 prefixes and lengths only — never a salt, never a
        * fragment of one. Compare a fingerprint against
