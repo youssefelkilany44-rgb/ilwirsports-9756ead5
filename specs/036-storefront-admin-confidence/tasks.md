@@ -992,7 +992,7 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Interpreted owner free-mode request against live PostgreSQL + prior 1H/2H/FULL screenshot set: all-free and all-paid allowed; mixed fee classes explicitly unsupported until payment-state redesign.
 - [x] [B UX] Added Make all free one-tap preset, obvious Free / Paid statuses and contextual QR/receipt/venue guidance; preserving halves count and manually assigned rotations; no QR for free.
 - [x] [B tests] Corrected stale config-test assumption requiring global release OFF even after DB/schema release; 44/44 focused tests pass on five suites including paid/QR/PGlite.
-- [ ] [C] Revalidate session core, full protected guard, push code via PR, exact Lovable publish; new standalone source deployment receipt.
+- [x] [C] Revalidate session core, full protected guard, push code via PR, exact Lovable publish; PR #50 merged, source included in GitHub/Lovable main 4be603c9a, live deployment 7f04c793 on both domains (2026-11-14).
 - [ ] [D] Authenticated QA in Chrome (staff OFF/ON, host Step2 free vs paid, two player accounts 1H/2H/FULL, free no QR, paid static QR, host moderation, mobile 320/375/491), no fake production payments.
 - [ ] [MIXED] All-free/ all-paid are supported; one free package among paid packages needs transaction-safe per-player fee-state rules across SQL, check-in, host moderation, mobile join and MCP before releasing. Do not change DB validator without complete Phase C and D.
 
@@ -1000,7 +1000,7 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Verified bot-main regression by real 3/5 failures in existing previewAuthStorage race tests (late logout/login and A-B-A).
 - [x] [B] Restored previously reviewed per-key revision guard only; preserve latest bot WASM/build changes. Focused 5/5 auth tests PASS.
 - [x] [QA] Counted 161 auth users, 61 explicit and 64 broad QA suspects, 41 stale low-core-activity candidates, and 107 auth.users FK references. Preserved qa-admin and qa-member; audited two-stage reclassification real->test 2/2 verified; no user deletion.
-- [ ] [C] Protected 8GB guard, zero diff findings, GitHub PR merge, exact Lovable SHA and observed new x-deployment-id.
+- [x] [C] Protected 8GB guard, zero diff findings, GitHub PR merge, exact Lovable SHA and observed new x-deployment-id. PR #51 merged; source included in GitHub/Lovable 4be603c9a, production deployment 7f04c793 on both domains.
 - [ ] [D] Real QA browser split-mode staff OFF/ON, free vs paid 1H/2H/FULL, fixed QR/OCR/venue review, lineup, phone/gender, mobile and legacy parity; no fake payment records.
 - [ ] [QA deletion] Individually review all relation/storage/security dependencies and ensure account retention before guarded auth admin deletion; never bulk delete by QA email match.
 - [ ] [Legacy] Separate 021 CI guard baseline and 022 external links tests failed in unrelated combined run; resolve without conflating with R78 pass.
@@ -1008,7 +1008,7 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Inspected user Lovable screenshot failure and source `photon-runtime.server.ts` import; confirmed package `workerd.js` raw photon_rs_bg.wasm load.
 - [x] [B] Removed conditional workerd entry and unified Photon init via explicit `?url` bytes; preserved secure QR decoder, no payment/host/data behavior change.
 - [x] [B] Added focused runtime boundary test using Cloudflare Worker navigator, real `?url` import shape and once-only initialization. First three-suite run 11/11 PASS, rest tests follow.
-- [ ] [C] Full focused QR/A102 test, 39 contract assertions, protected 8GB guard, GitHub code review PR merge, Lovable exact source import and publish.
+- [x] [C] Full focused QR/A102 test, 39 contract assertions, protected 8GB guard, GitHub code review PR merge, Lovable exact source import and publish. R79 PR #52 merged, Photon QR decoder verified, published as ancestor of production source 4be603c9a (deployment 7f04c793).
 - [ ] [D] Prove actual deployment-id on BOTH domains and authenticated host/member UI/QA for free and paid mode plus true QR processing. Do not label merged code as live without header.
 - [x] [Branch audit] PR25, PR28 and PR34 already merged (checked through GitHub); their old nonancestor refs are not missing PRs. A89 uniquely unmerged 9 commits and a review-as-attendance XP migration: recorded safe nonmerge in issue #24.
 - [ ] [A89] Reconcile joined review / validated attendance / XP truth, PGlite and two-account QA before considering migration/merge.
@@ -1019,11 +1019,14 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A] Reproduced preview-auth broker regression 3/5 tests FAILED, stale post-logout, stale post-login tombstone and A→B→A response after Lovable bot re-sync.
 - [x] [B] Reinstated only trusted per-key revision safety from PR52 merge 636465c; kept new A102 server-only QR code. Auth, QR boundary, wizard and MCP tests 22/22 PASS.
 - [x] [D discovery] Confirmed compiled mode release true, **no** split_halves_hosting feature flag row, staff_lens_enabled true; UI in create Step 2 conditional on staff global permission; 0 split config and 0 split bookings; no live member-flow acceptance is claimed.
-- [ ] [C] Protected 8GB pre-push guard, branch PR, review/merge, matching Lovable source SHA and new live x-deployment-id.
+- [x] [C] Protected 8GB pre-push guard, branch PR, review/merge, matching Lovable source SHA and new live x-deployment-id. R80 PR #53 merged at 49b7f5153; live production header first bd605585, then 7f04c793 on both domains.
 - [ ] [D A102] Staff-authorized global toggle, controlled real QA host/member create+edit, all-free and all-paid tiers, QR/receipt/pay-venue, roster and permission-negative cases in actual mobile browser. Keep permission OFF until reviewed controlled test window.
 - [ ] [D reporting] Group and reconcile all owner annotations into G1-G8 with distinct verified merge/publish/test receipts; 100% only when every owner acceptance row has proof.
 ## R81 / Existing A102 — anonymous Split-Halves policy must not execute restricted helper (14 Nov MYT)
 - [x] [A] Real 375px guest /sessions reproduced HTTP200 error boundary and split config 401; exact PostgreSQL can_view_session SECURITY DEFINER ACL and RLS OR branch inspected (r81-guest-split-policy-20261114.md).
 - [x] [B] Forward-only, role-split public/authorized SELECT policies; original booking, money, QR, session privacy and can_view_session function grants preserved. 3/3 real PGlite regression and 39/39 session-core contract pass.
-- [ ] [C] Protected guard, independent SQL review, source commit and normal GitHub PR merge; migration rollback-only preflight + apply/tracking; Lovable deploy only matching commit.
+- [x] [C] Protected guard, independent SQL review, source commit and normal GitHub PR merge; migration rollback-only preflight + apply/tracking; Lovable deploy only matching commit. R81 3/3 PGlite + 39/39 core; PR #54 merged at 4be603c9a; live migration tracked 20261114093000; 7f04c793 deployment confirmed on both domains.
 - [ ] [D] Real guest 320/375/491 /sessions no forbidden function error, anon only public config, authenticated host/member negative roles, source/live deployment proof, no fake payment actions.
+
+- [x] [R81 D guest] Real Chrome after SQL fix: signed-out /sessions and /join/rsx-9pm-to-11pm at 320/375/491/1280 8/8 passed, 375px guest full smoke 27/27, 0 restricted-function errors, 0 client JavaScript exceptions, no horizontal overflow; two domains served 7f04c793 deployment ID. Source 4be603c9a. No real booking/payment mutation.
+- [ ] [R81 D authenticated] Complete actual host/player split session QA, including free and paid 1/2/full packages, per-player QR/receipt/payment state, sign-up phone/category gate, negative authorization cases, two-account mobile and venue attendance. Feature flag not activated; no synthetic paid receipts.
