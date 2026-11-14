@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SPLIT_HALVES_RELEASE_ENABLED,
   initialSplitHalvesDraft,
+  makeSplitHalvesFree,
   parseSplitHalvesForSport,
   splitHalvesAllowedSport,
   splitHalvesConfigSchema,
@@ -24,8 +25,8 @@ const base = () => ({
 });
 
 describe("Spec 036 A102 — optional football/futsal split-halves model", () => {
-  it("remains release-disabled and absent from all legacy sessions by default", () => {
-    expect(SPLIT_HALVES_RELEASE_ENABLED).toBe(false);
+  it("has a released code path but keeps legacy sessions outside this opt-in mode", () => {
+    expect(SPLIT_HALVES_RELEASE_ENABLED).toBe(true);
     expect(parseSplitHalvesForSport("Football", null)).toBeNull();
     expect(parseSplitHalvesForSport("Futsal", false)).toBeNull();
     expect(parseSplitHalvesForSport("Badminton", undefined)).toBeNull();
@@ -48,6 +49,18 @@ describe("Spec 036 A102 — optional football/futsal split-halves model", () => 
     for (const n of [0, 1, 5, 7, 2.5, -1]) {
       expect(splitHalvesConfigSchema.safeParse({ ...base(), halves_count: n }).success).toBe(false);
     }
+  });
+  it("supports genuinely free 1H/2H/FULL packages without mutating past paid prices", () => {
+    const paid = parseSplitHalvesForSport("Football", base())!;
+    const free = makeSplitHalvesFree(paid);
+    expect(free.tiers.map((tier) => tier.price_cents)).toEqual([0, 0, 0]);
+    expect(free.halves_count).toBe(3);
+    expect(free.segment_minutes_note).toBe(25);
+    expect(splitHalvesPriceForChoice(free, 1)).toBe(0);
+    expect(splitHalvesPriceForChoice(free, 2)).toBe(0);
+    expect(splitHalvesPriceForChoice(free, 3)).toBe(0);
+    expect(splitHalvesConfigSchema.safeParse(free).success).toBe(true);
+    expect(paid.tiers.map((tier) => tier.price_cents)).toEqual([700, 1300, 1800]);
   });
   it("lets host increase or decrease segments, keeping existing tier prices", () => {
     const first = parseSplitHalvesForSport("Football", base())!;

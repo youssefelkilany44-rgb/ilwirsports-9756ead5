@@ -987,3 +987,11 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [D read-only] Production QA staff OFF hides Step2 toggle for nonstaff and shows normal old session payment, no console errors, mobile 320/375/491; app contains released code on actual deployment ID.
 - [ ] [D end-to-end] Real authorized host/player paid and free split joins, QR static receiver/amount, receipt/pay-at-venue host approval, phone+gender gate, waitlist, session edit/disable after participation, roster badges/WhatsApp, replay/refund and private guest denial; no synthetic payments.
 - [ ] [H1 identity] Actual H1/H2/H3 segment scheduling is separate from count (1H/2H/FULL). Do not silently imply automatic half assignment or enable recurring inheritance.
+
+## R77 / existing A102 owner clarification — entirely FREE split games (14 Nov 2026 MYT)
+- [x] [A] Interpreted owner free-mode request against live PostgreSQL + prior 1H/2H/FULL screenshot set: all-free and all-paid allowed; mixed fee classes explicitly unsupported until payment-state redesign.
+- [x] [B UX] Added Make all free one-tap preset, obvious Free / Paid statuses and contextual QR/receipt/venue guidance; preserving halves count and manually assigned rotations; no QR for free.
+- [x] [B tests] Corrected stale config-test assumption requiring global release OFF even after DB/schema release; 44/44 focused tests pass on five suites including paid/QR/PGlite.
+- [ ] [C] Revalidate session core, full protected guard, push code via PR, exact Lovable publish; new standalone source deployment receipt.
+- [ ] [D] Authenticated QA in Chrome (staff OFF/ON, host Step2 free vs paid, two player accounts 1H/2H/FULL, free no QR, paid static QR, host moderation, mobile 320/375/491), no fake production payments.
+- [ ] [MIXED] All-free/ all-paid are supported; one free package among paid packages needs transaction-safe per-player fee-state rules across SQL, check-in, host moderation, mobile join and MCP before releasing. Do not change DB validator without complete Phase C and D.
