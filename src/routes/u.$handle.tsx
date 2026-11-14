@@ -72,6 +72,8 @@ export const Route = createFileRoute("/u/$handle")({
   },
   head: ({ params, loaderData }) => {
     const name = loaderData?.displayName ?? params.handle;
+    const canonicalHandle = loaderData?.handle ?? params.handle;
+    const canonicalUrl = shareUrl.user(canonicalHandle);
     // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
     // branded JPG so the link preview always renders.
     const ogImage = `https://ilwirsports.app/og-default.jpg?v=3`;
@@ -84,7 +86,7 @@ export const Route = createFileRoute("/u/$handle")({
           property: "og:description",
           content: "A premium, prayer-aware sports identity on ILWIR.",
         },
-        { property: "og:url", content: shareUrl.user(params.handle) },
+        { property: "og:url", content: canonicalUrl },
         { property: "og:image", content: ogImage },
         { property: "og:image:secure_url", content: ogImage },
         { property: "og:image:type", content: "image/jpeg" },
@@ -100,7 +102,7 @@ export const Route = createFileRoute("/u/$handle")({
         },
         { name: "twitter:image", content: ogImage },
       ],
-      links: [{ rel: "canonical", href: shareUrl.user(params.handle) }],
+      links: [{ rel: "canonical", href: canonicalUrl }],
       scripts: [
         {
           type: "application/ld+json",
@@ -109,15 +111,15 @@ export const Route = createFileRoute("/u/$handle")({
             "@graph": [
               {
                 "@type": "ProfilePage",
-                url: shareUrl.user(params.handle),
+                url: canonicalUrl,
                 inLanguage: "en-MY",
                 isPartOf: { "@type": "WebSite", name: APP_BRAND, url: "https://ilwirsports.app" },
                 mainEntity: {
                   "@type": "Person",
                   name,
-                  alternateName: `@${params.handle}`,
-                  identifier: params.handle,
-                  url: shareUrl.user(params.handle),
+                  alternateName: `@${canonicalHandle}`,
+                  identifier: canonicalHandle,
+                  url: canonicalUrl,
                   image: ogImage,
                   memberOf: {
                     "@type": "SportsOrganization",
@@ -141,7 +143,7 @@ export const Route = createFileRoute("/u/$handle")({
                     name: "Athletes",
                     item: "https://ilwirsports.app/discover",
                   },
-                  { "@type": "ListItem", position: 3, name, item: shareUrl.user(params.handle) },
+                  { "@type": "ListItem", position: 3, name, item: canonicalUrl },
                 ],
               },
               {
