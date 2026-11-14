@@ -30,7 +30,7 @@ describe("A102 trusted QR attestation and guided MCP compatibility", () => {
   });
   it("routes paid create and existing edit through single-use attested RPCs", () => {
     const create = readFileSync("src/lib/sessions.functions.ts","utf8");
-    const edit = readFileSync("src/lib/sessions/split-halves-edit.functions.ts","utf8");
+    const edit = readFileSync("src/lib/sessions/split-halves-edit.server.ts","utf8");
     const issue = readFileSync("src/lib/sessions/split-halves-attestation.server.ts","utf8");
     expect(create).toContain('create_session_with_split_halves_attested');
     expect(edit).toContain('update_session_split_halves_attested');

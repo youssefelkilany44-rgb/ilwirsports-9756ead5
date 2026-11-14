@@ -74,7 +74,7 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
   it("uses selected tier prices in review and access copy, not the legacy Free fee mode", () => {
     const wizard = readFileSync("src/routes/sessions.new.tsx", "utf8");
     const backend = readFileSync("src/lib/sessions.functions.ts", "utf8");
-    const editor = readFileSync("src/lib/sessions/split-halves-edit.functions.ts", "utf8");
+    const editor = readFileSync("src/lib/sessions/split-halves-edit.server.ts", "utf8");
     expect(wizard).toContain('Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}');
     expect(wizard).toContain('const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0');
     expect(wizard).toContain("splitHalvesHasMixedPaymentClasses(createForm.split_halves)");
