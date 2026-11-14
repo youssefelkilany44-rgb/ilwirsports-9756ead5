@@ -1,3 +1,10 @@
+## 2026-11-14 08:24 UTC — Remaining create-core QR import boundary
+
+- Diagnostics `br_3a8ed2ab-6021-419f-afbf-4bb9c9a50090` confirmed the same client `createHash` failure persists despite the host-edit isolation. Remaining path: exported plain `createSessionCore` in `sessions.functions.ts` contains both QR and attestation dynamic imports outside a stripped handler. Earlier host-edit-only validation did not cover this path.
+- Wrapped the existing core body unchanged with TanStack `createServerOnlyFn`, preserving its exported name/signature and app/MCP callers. Added an AST regression for the creation guard and both protected QR paths in `src/test/split-halves-qr-boundary.test.ts`. No hash workaround, payment rule, ownership check, database, auth or dependency changes.
+- Focused command: `bunx vitest run src/test/split-halves-qr-boundary.test.ts src/test/036-a102-mcp-qr-attestation.test.ts src/test/036-a102-static-qr.test.ts src/test/036-a102-split-halves-wizard.test.tsx src/test/022-mcp-host-create-session-confirm.test.ts src/test/session-core-contract.test.ts` — 6 files / 38 tests PASS. `node scripts/verify-session-core-contract.cjs` — 39 disposable PGlite assertions PASS. Actual Vite browser transforms of BOTH `sessions.functions.ts` and `split-halves-edit.functions.ts` exclude QR/attestation/edit server modules, Photon and node crypto. Harness latest entry 08:23:33Z: build OK.
+- NOT DONE: no manual production build or publish, no real paid/free session creation. Production deployment unverified. Existing lint issues from prior checkpoint remain; no skill invocation. Architecture note remains omitted from root AGENTS.md due to its enforced size budget.
+
 ## 2026-11-14 — Split-Halves QR production import boundary repair
 
 - Root cause: `saveHostedSplitHalvesForActor` was a plain exported helper in browser-reachable `split-halves-edit.functions.ts`. Its dynamic attestation import was not stripped, reaching QR `node:crypto` and Photon Wasm during the client build. Changing the hash alone would not fix this transitive leak.
