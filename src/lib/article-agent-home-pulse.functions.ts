@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/require-admin.server";
+import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
 
 const DAY_MS = 86_400_000;
 const MYT_OFFSET = 8 * 60 * 60 * 1000;
@@ -36,6 +37,9 @@ export type GscBrief = {
   clicks: number;
   impressions: number;
   source: string;
+  latestSavedFor: string | null;
+  newerZeroOnlyRows: number;
+  observationBasis: "nonzero_impressions";
 } | null;
 export type HomeArticleAgentPulse = {
   dayMYT: string;
@@ -103,15 +107,18 @@ export const getHomeArticleAgentPulse = createServerFn({ method: "GET" })
           .from("gsc_snapshots")
           .select("captured_for,clicks,impressions,source")
           .order("captured_for", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+          .limit(30);
         if (error) throw error;
-        return data
+        const evidence = summarizeGscSnapshotEvidence((data ?? []) as GscSnapshotEvidenceRow[]);
+        return evidence.observed
           ? {
-              capturedFor: data.captured_for,
-              clicks: Number(data.clicks ?? 0),
-              impressions: Number(data.impressions ?? 0),
-              source: data.source ?? "unknown",
+              capturedFor: evidence.observed.captured_for,
+              clicks: Number(evidence.observed.clicks),
+              impressions: Number(evidence.observed.impressions),
+              source: evidence.observed.source ?? "unknown",
+              latestSavedFor: evidence.latestSavedFor,
+              newerZeroOnlyRows: evidence.newerZeroOnlyRows,
+              observationBasis: "nonzero_impressions" as const,
             }
           : null;
       }),
