@@ -1127,3 +1127,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B tests] Pure origin tests cover fresh GPS, saved MY against cached Jakarta, denied permissions, wrong-city lookup, unknown regions, explicit Indonesia and switching back to GPS. New UI contract tests ensure typed map cities never become saved device GPS and Home/Sessions share origin. Focused tests: 61/61 initial 7-suite; 48/48 follow-up 5-suite; session-core PGlite 39/39 and Vitest 9/9.
 - [ ] [C] Confirm guard and source review, preserve concurrent upstream bots, normal protected PR merge, exact Lovable source then live deployment proof.
 - [ ] [D] Signed-in and guest browser at 320/375/505/desktop; Malaysia granted GPS, denied, stale Jakarta, manual region switch, map and all sessions parity, zero JS exceptions/overflow; confirm real session results and no false distances. Do NOT mark A121–A124 complete until live checks.
+
+## Spec036 R92 — 15 Nov Step4 QR + distance owner annotations A125–A129
+- [x] [A] Preserve five owner comments/screenshots in owner-a125-a129-20261115.md; diagnose clickable package summaries nested in HTML label; distinguish browser-only QR verification from server attestation and GPS capital-centre fallback.
+- [x] [B] Change multi-control fields to accessible div role=group, one reusable QR; normalize/rescan stored image, verify object with server before green badge, recheck restored signed QR; use authenticated folder; GPS same-country location source and accuracy/focus freshness.
+- [ ] [C] Focused tests, session-core and TypeScript, protected prepush, PR merge and exact Lovable SHA/deploy.
+- [ ] [D] Real paid/free create, join, edit/reuse/receipts and mobile GPS browser QA; no customer data or money mutation without appropriate authorization. All A125–A129 acceptance remains OPEN.

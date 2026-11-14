@@ -199,6 +199,32 @@ function TabsLayout() {
       .catch(() => {});
   }, []);
 
+  // Refresh nearby distances after returning to the app, but only after a
+  // previously granted browser permission. No repeated permission prompts,
+  // no background GPS tracking, and never claim a stale cached coordinate is
+  // the current device position.
+  useEffect(() => {
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== "visible" || !navigator.permissions) return;
+      const last = useGeoStore.getState().lastRequestedAt;
+      if (last != null && Date.now() - last < 2 * 60_000) return;
+      void navigator.permissions.query({ name: "geolocation" as PermissionName })
+        .then((permission) => {
+          if (permission.state !== "granted") return;
+          const refreshed = useGeoStore.getState().lastRequestedAt;
+          if (refreshed == null || Date.now() - refreshed >= 2 * 60_000) {
+            useGeoStore.getState().request();
+          }
+        }).catch(() => {});
+    };
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => {
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
+  }, []);
+
   // Silently refresh the FCM token for the signed-in user when push is
   // already granted (covers account switch + new-install-on-known-device).
   useEffect(() => {

@@ -50,7 +50,7 @@ const DEFAULT_CITIES: Record<string, string> = {
 
 /** Pure resolver makes conflicts and denied-location recovery testable. */
 export function resolveDiscoveryOrigin({
-  region, manualOverride, mode, lat, lng, status, fromCache, confidence, area,
+  region, manualOverride, mode, lat, lng, status, fromCache, confidence, area, gpsCountry = null,
 }: {
   region: Region;
   manualOverride: boolean;
@@ -61,12 +61,18 @@ export function resolveDiscoveryOrigin({
   fromCache: boolean;
   confidence: GeoConfidence;
   area: string | null;
+  gpsCountry?: string | null;
 }): DiscoveryOrigin {
   const validGps = status === "granted" && !fromCache
     && lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)
     && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   const preferRegion = mode === "region" || (mode === "follow" && manualOverride);
-  if (!preferRegion && validGps) {
+  // A selected country is not a command to measure every local game from its
+  // capital. When Nominatim confirms the device is in that same country,
+  // calculate actual venue distances from the device. A different country,
+  // denied GPS, or unresolved country must not silently override the choice.
+  const deviceInSelectedCountry = !!gpsCountry && gpsCountry === region.country;
+  if (validGps && (!preferRegion || deviceInSelectedCountry)) {
     return { lat, lng, label: area || "your current location", source: "gps", confidence, approximate: false };
   }
 
@@ -97,5 +103,6 @@ export function useDiscoveryOrigin(): DiscoveryOrigin {
   const fromCache = useGeoStore((s) => s.fromCache);
   const confidence = useGeoStore((s) => s.confidence);
   const area = useGeoStore((s) => s.area);
-  return resolveDiscoveryOrigin({ region, manualOverride, mode, lat, lng, status, fromCache, confidence, area });
+  const gpsCountry = useGeoStore((s) => s.countryCode);
+  return resolveDiscoveryOrigin({ region, manualOverride, mode, lat, lng, status, fromCache, confidence, area, gpsCountry });
 }

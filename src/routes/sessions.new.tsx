@@ -2065,6 +2065,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
     <div className="space-y-5">
       <Field
         label="Photographer"
+        asGroup
         hint={
           form.photographer
             ? "A photographer will capture moments at this session."
@@ -2085,14 +2086,14 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </div>
       </Field>
 
-      <Field label={SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Split-Halves package payment" : "Fee"}>
+      <Field label={SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Split-Halves package payment" : "Fee"} asGroup>
         {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? (
           <div className="space-y-3 rounded-xl border border-emerald-core/35 bg-emerald-core/5 p-3">
             <p className="text-xs font-bold text-pearl">Pay as you play</p>
             <p className="text-xs text-mist">{splitHalvesPriceSummary(form.split_halves)}</p>
             <div data-testid="split-halves-fee-tier-review" role="list" aria-label="Player package prices" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {form.split_halves.tiers.map((tier: SplitHalvesConfig["tiers"][number]) => (
-                <div key={tier.halves} role="listitem" className="rounded-xl border border-emerald-core/25 bg-background/60 px-3 py-2 transition-colors motion-safe:hover:border-emerald-glow/50">
+                <div key={tier.halves} role="listitem" className="cursor-default rounded-xl border border-emerald-core/25 bg-background/60 px-3 py-2">
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-mist">
                     {tier.halves === form.split_halves.halves_count ? "Full match" : `${tier.halves} ${tier.halves === 1 ? "half" : "halves"}`}
                   </span>
@@ -2195,7 +2196,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         )}
       </Field>
 
-      <Field label="Visibility">
+      <Field label="Visibility" asGroup>
         <div className="grid grid-cols-2 gap-1.5">
           {VIS.map((opt) => {
             const Icon = opt.icon;
@@ -2214,7 +2215,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         <p className="mt-1.5 text-[11px] text-mist">Controls who can discover this session.</p>
       </Field>
 
-      <Field label="Access">
+      <Field label="Access" asGroup>
         <div className="grid grid-cols-2 gap-1.5">
           <Pill
             active={form.access === "open"}
@@ -2257,7 +2258,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </p>
       </Field>
 
-      <Field label="Skill level">
+      <Field label="Skill level" asGroup>
         <div className="flex flex-wrap gap-1.5">
           {SKILL.map((s) => (
             <Pill
@@ -2271,7 +2272,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </div>
       </Field>
 
-      <Field label="Gender">
+      <Field label="Gender" asGroup>
         <div className="grid grid-cols-3 gap-1.5">
           {GENDER.map((g) => (
             <Pill
@@ -2286,7 +2287,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </div>
       </Field>
 
-      <Field label="Recurrence">
+      <Field label="Recurrence" asGroup>
         <div className="flex flex-wrap gap-1.5">
           {RECURRENCE.map((r) => (
             <Pill
@@ -2510,14 +2511,19 @@ function Field({
   hint,
   error,
   children,
+  asGroup = false,
 }: {
   label: string;
   hint?: string;
   error?: string | null;
   children: React.ReactNode;
+  /** Use a group for a field with multiple controls. A wrapping HTML label
+   * delegates clicks on read-only tier cards to the hidden QR upload input. */
+  asGroup?: boolean;
 }) {
+  const Wrapper: "div" | "label" = asGroup ? "div" : "label";
   return (
-    <label className="block">
+    <Wrapper className="block" role={asGroup ? "group" : undefined} aria-label={asGroup ? label : undefined}>
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
         {hint && !error && <span className="text-[10px] text-mist">{hint}</span>}
@@ -2528,7 +2534,7 @@ function Field({
           {error}
         </p>
       )}
-    </label>
+    </Wrapper>
   );
 }
 
@@ -2619,6 +2625,46 @@ function FloatingParticles({ tone }: { tone: string }) {
   );
 }
 
+/**
+ * Server attestation decodes stored PNG/JPEG/WebP with a bounded 4 MP WASM
+ * pipeline; a browser can decode a >4 MP original because it scans a scaled
+ * canvas. Save a bounded PNG *and independently decode it again* so "Verified"
+ * describes the exact bytes the server receives, not only the original photo.
+ * This is an image conversion, not a QR payload transformation.
+ */
+async function prepareServerReadableQr(file: File, expectedPayload: string): Promise<File> {
+  const blobUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Could not open QR image — use a PNG or JPEG screenshot."));
+      image.src = blobUrl;
+    });
+    const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("This device cannot prepare the QR image. Try a PNG screenshot.");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob || blob.size > 5 * 1024 * 1024) {
+      throw new Error("The verified QR is too large to upload. Crop to the QR and try again.");
+    }
+    const prepared = new File([blob], "verified-qr.png", { type: "image/png" });
+    const rescanned = await validatePaymentQr(prepared);
+    if (!rescanned.ok || rescanned.payload !== expectedPayload) {
+      throw new Error("The saved image could not reproduce your QR. Use a clear PNG screenshot.");
+    }
+    return prepared;
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+  }
+}
+
 function PaymentQrUploader({
   value,
   verified,
@@ -2631,14 +2677,58 @@ function PaymentQrUploader({
   requireReusableStatic?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const checkUploadedQr = useServerFn(preflightSplitCreateQr);
   const [busy, setBusy] = useState(false);
+  const [checkingStored, setCheckingStored] = useState(false);
+  const [retryServerCheck, setRetryServerCheck] = useState(0);
+  const [serverValidatedUrl, setServerValidatedUrl] = useState<string | null>(null);
+  const lastCheckedUrlRef = useRef<string | null>(null);
   const [scanError, setScanError] = useState<{ message: string; code: QrErrorCode } | null>(null);
+
+  // A draft-restored "verified" bit is not proof of server verification.
+  // Recheck one existing private QR read-only before showing a green badge.
+  // The object and URL remain unchanged when the verification passes.
+  useEffect(() => {
+    if (!requireReusableStatic || !value) {
+      setServerValidatedUrl(null);
+      return;
+    }
+    if (lastCheckedUrlRef.current === value) return;
+    lastCheckedUrlRef.current = value;
+    let cancelled = false;
+    setCheckingStored(true);
+    void checkUploadedQr({ data: { payment_qr_url: value } })
+      .then((result) => {
+        if (cancelled) return;
+        if (result?.ok) {
+          setServerValidatedUrl(value);
+          setScanError(null);
+          if (!verified) onChange(value, true);
+        } else {
+          setServerValidatedUrl(null);
+          const message = result?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
+            ? "This QR cannot be reused across package prices. Replace it with a static DuitNow QR."
+            : "This saved QR could not pass server verification. Replace it with a clear PNG screenshot.";
+          setScanError({ message, code: "decode_failed" });
+          if (verified) onChange(value, false);
+        }
+      }).catch(() => {
+        if (cancelled) return;
+        setServerValidatedUrl(null);
+        setScanError({ message: "Server verification is unavailable. Retry the upload before creating the session.", code: "decode_failed" });
+        if (verified) onChange(value, false);
+      }).finally(() => {
+        if (!cancelled) setCheckingStored(false);
+      });
+    return () => { cancelled = true; };
+    // Last-checked URL dedupes rerenders caused by onChange and server-fn identity.
+  }, [value, requireReusableStatic, verified, onChange, checkUploadedQr, retryServerCheck]);
 
   async function pick(f: File | null) {
     if (!f) return;
     setScanError(null);
-    if (!isAllowedImage(f)) {
-      toast.error("Screenshots only — PNG, JPG, or HEIC");
+    if (!isAllowedImage(f) || /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name)) {
+      toast.error("QR screenshots must be PNG or JPG (HEIC is not supported)");
       return;
     }
     if (f.size > 5 * 1024 * 1024) {
@@ -2667,19 +2757,56 @@ function PaymentQrUploader({
           return;
         }
       }
-      const uid = getClientUserId() ?? "anon";
-      const ext = (f.name.split(".").pop() ?? "png").toLowerCase();
-      const path = `${uid}/qr-${Date.now()}.${ext}`;
+      const prepared = await prepareServerReadableQr(f, result.payload);
+      // Never upload into a guessed/anonymous or stale account folder. The
+      // server attestation requires ownership of this exact private key.
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const uid = authData.user?.id;
+      if (authError || !uid) throw new Error("Your session expired. Sign in again before uploading your payment QR.");
+      const path = `${uid}/qr-${Date.now()}.png`;
       const up = await supabase.storage
         .from("manual-payments")
-        .upload(path, f, { contentType: f.type, upsert: false });
+        .upload(path, prepared, { contentType: "image/png", upsert: false });
       if (up.error) throw up.error;
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      // The screenshot may decode in a browser but not on the server. Verify
+      // the *stored bytes* before presenting a green "Verified" badge. Submit
+      // still repeats attestation immediately before the canonical create.
+      if (requireReusableStatic) {
+        try {
+          const serverCheck = await checkUploadedQr({
+            data: { payment_qr_url: signed.signedUrl },
+          });
+          if (!serverCheck?.ok) {
+            const message = serverCheck?.code === "SPLIT_HALVES_QR_UNTRUSTED"
+              ? "The server could not confirm this upload belongs to your signed-in account."
+              : serverCheck?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
+                ? "This QR does not allow different player package amounts. Use a static DuitNow QR without a locked total."
+                : "The server could not read the saved PNG. Try a clearer screenshot, cropped around the QR.";
+            setScanError({ message, code: "decode_failed" });
+            // Failed replacement never deletes the existing, verified QR.
+            void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
+            toast.error("Server QR check failed", { description: message });
+            return;
+          }
+        } catch {
+          const message = "QR verification service is unavailable. Your session was not created. Please retry the upload.";
+          setScanError({ message, code: "decode_failed" });
+          // Preserve the original QR when a replacement cannot be checked.
+          void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
+          toast.error("Server QR check unavailable", { description: message });
+          return;
+        }
+      }
+      if (requireReusableStatic) {
+        lastCheckedUrlRef.current = signed.signedUrl;
+        setServerValidatedUrl(signed.signedUrl);
+      }
       onChange(signed.signedUrl, true);
-      toast.success("Verified Payment QR", { description: result.previewLabel });
+      toast.success("Verified Payment QR", { description: requireReusableStatic ? "Client and server verified this one reusable QR." : result.previewLabel });
       void reportScanAnalytics({
         scan_kind: "host_qr",
         outcome: "success",
@@ -2707,25 +2834,41 @@ function PaymentQrUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
+        accept="image/png,image/jpeg,image/jpg"
         className="hidden"
-        onChange={(e) => pick(e.target.files?.[0] ?? null)}
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0] ?? null;
+          e.currentTarget.value = "";
+          void pick(file);
+        }}
       />
       {value ? (
         <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
           <img src={value} alt="DuitNow QR" className="h-24 w-24 rounded-xl object-cover" />
           <div className="flex flex-1 flex-col justify-between py-1">
-            {verified ? (
+            {verified && (!requireReusableStatic || serverValidatedUrl === value) ? (
               <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Verified Payment QR
+                {requireReusableStatic ? "Server-verified reusable QR" : "Verified Payment QR"}
               </p>
             ) : (
-              <p className="text-[11px] text-mist">
-                Players will see this QR when uploading their receipt.
+              <p className="text-[11px] text-mist" role="status">
+                {checkingStored ? "Checking saved QR with the server…" : "QR needs server verification before publishing."}
               </p>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {requireReusableStatic && value !== serverValidatedUrl && !checkingStored && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    lastCheckedUrlRef.current = null;
+                    setRetryServerCheck((n) => n + 1);
+                  }}
+                  className="rounded-full border border-emerald-core/40 px-3 py-1.5 text-[10px] font-bold text-emerald-glow"
+                >
+                  Retry check
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}

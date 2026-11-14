@@ -7792,3 +7792,15 @@ New owner A112–A120 (9 comments; 120 total) documented in specs/036-storefront
 **Evidence:** 8/8 new origin tests; broader 61/61 7-suite run after adjusting one stale string assertion in `021-sessions-radius-recovery`; session SQL PGlite 39/39 and session-core test 9/9; TypeScript initial check exit 0; independent diff review no blocking findings. Full gate, branch PR and Lovable/live acceptance recorded separately when available.
 
 **Not done:** production browser/device location matrix, newly created account free/paid final join acceptance, remaining Spec036 annotation backlog, exact deployment proof. Do not mark A121–A124 fully complete without Phase D verification. See `specs/036-storefront-admin-confidence/owner-a121-a124-20261115.md` and tasks ledger.
+
+## 15 Nov 2026 R92 — A125–A129 Step4 QR / GPS coordinate source
+
+**Working branch:** `fix/spec036-r92-qr-creation-cards` based on merged R91 main `338c7ee2e`. The owner reported: restored paid session has a green client "Verified QR" but server refuses create; the 1H/FULL tier information cards open the hidden uploader; there should be ONE static DuitNow QR; Wangsa Maju card distance changed from ~0.5 to 9km despite user being nearby.
+
+**Source findings:** Fee Field wrapped tier cards + hidden file input in `<label>`, so clicking any tier could activate file picker. Client QR verification decoded at browser-reduced pixels; server decodes uploaded original bytes under 4MP WASM limit, and client upload folder had `getClientUserId() ?? "anon"` fallback. These are plausible causes; no exact private QR decoded or production error subtype independently proven.
+
+**Changes:** Accessible `div role=group` in multi-control fields, non-button tier visuals; convert QR screenshot to under-4MP PNG then re-validate identical payload before upload with authenticated owner, *server* preflight after upload and on restored draft before green badge; existing QR retained if server passes. Retry server check without forcing image change. Pre-submit server check and canonical create remain fail-closed. GPS reverse geocodes country code; when permitted fresh GPS country equals saved region, distance uses device fix, otherwise shows truthful regional fallback. High-accuracy request no longer falsely implies precise fix; granted GPS refresh on window focus after 2min. No production SQL / payment / customer mutations.
+
+**Evidence:** focused R92 QR/location/creation/join set 87/87 PASS, session-core PGlite 39/39 PASS, diff review 0 findings; remaining protected TypeScript/guard, PR merge, Lovable exact-source deploy, real browser signed-in and device GPS acceptance are independently OPEN.
+
+**Skill use:** `skills-source/ilwir-qa/SKILL.md` (focused tests and separate evidence), `skills-source/ilwir-release-convergence/SKILL.md` (source ≠ provider ≠ live distinctions), Spec-Kit constitution inspected. Source reference: `specs/036-storefront-admin-confidence/owner-a125-a129-20261115.md`.
