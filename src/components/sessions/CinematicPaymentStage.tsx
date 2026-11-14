@@ -597,7 +597,7 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
       </p>
       {splitHalvesPackageLabel && (
         <p className="mb-2 text-[10px] font-semibold tracking-wide text-onyx/75" data-testid="split-halves-qr-amount">
-          {splitHalvesPackageLabel} · {feeLabel} · Enter the amount shown in your banking app if prompted.
+          {splitHalvesPackageLabel} · {feeLabel} · Enter {feeLabel} if prompted. If your bank shows a different fixed amount, stop and ask the host.
         </p>
       )}
       <img
