@@ -561,7 +561,7 @@ export function LiveNearYou({
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-              Live near you
+              {origin.source === "gps" ? "Live near you" : "Explore your region"}
             </p>
             <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
               Finding your position…
@@ -661,7 +661,7 @@ export function LiveNearYou({
                 )}
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
               </span>
-              Live near you
+              {origin.source === "gps" ? "Live near you" : "Explore your region"}
             </p>
             <p
               className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl"

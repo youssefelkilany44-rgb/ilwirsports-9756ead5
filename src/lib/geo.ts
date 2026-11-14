@@ -26,6 +26,8 @@ type GeoState = {
   /** Time-to-first-fix in ms (stage 1 coarse fix). null until measured. */
   ttffMs: number | null;
   area: string | null;
+  /** ISO alpha-2 country returned for this *fresh* device fix. Never inferred from the saved region. */
+  countryCode: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
   /** Hydrate from persisted last-known location without prompting. */
   hydrateFromCache: () => boolean;
@@ -79,7 +81,7 @@ const AREA_TTL_MS = 24 * 60 * 60 * 1000;
 const MIN_REQUEST_GAP_MS = 1200;
 const GRID_DECIMALS = 3; // ~111m at the equator
 
-type AreaCacheEntry = { area: string | null; ts: number };
+type AreaCacheEntry = { area: string | null; countryCode?: string | null; ts: number };
 type AreaCache = Record<string, AreaCacheEntry>;
 
 function gridKey(lat: number, lng: number): string {
@@ -105,15 +107,19 @@ function writeCache(cache: AreaCache) {
 }
 
 let lastRequestAt = 0;
-let inflight: Promise<string | null> | null = null;
+let inflight: Promise<{ area: string | null; countryCode: string | null }> | null = null;
 let inflightKey: string | null = null;
 let geoRequestSequence = 0;
 
-export async function reverseGeocodeArea(lat: number, lng: number): Promise<string | null> {
+export async function reverseGeocodeArea(lat: number, lng: number): Promise<{ area: string | null; countryCode: string | null }> {
   const key = gridKey(lat, lng);
   const cache = readCache();
   const hit = cache[key];
-  if (hit && Date.now() - hit.ts < AREA_TTL_MS) return hit.area;
+  // Older entries have only an area label; refetch once to establish country
+  // rather than assuming a cached city belongs to the selected region.
+  if (hit && hit.countryCode && Date.now() - hit.ts < AREA_TTL_MS) {
+    return { area: hit.area, countryCode: hit.countryCode };
+  }
 
   if (inflight && inflightKey === key) return inflight;
 
@@ -132,10 +138,12 @@ export async function reverseGeocodeArea(lat: number, lng: number): Promise<stri
       const a = json.address ?? {};
       const area =
         a.suburb || a.neighbourhood || a.city || a.town || a.village || a.county || a.state || null;
+      const countryCode = /^[a-z]{2}$/i.test(a.country_code ?? "")
+        ? a.country_code.toUpperCase() : null;
       const next = readCache();
-      next[key] = { area, ts: Date.now() };
+      next[key] = { area, countryCode, ts: Date.now() };
       writeCache(next);
-      return area;
+      return { area, countryCode };
     } finally {
       inflight = null;
       inflightKey = null;
@@ -155,6 +163,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
   lastRequestedAt: null,
   ttffMs: null,
   area: null,
+  countryCode: null,
   areaStatus: "idle",
   hydrateFromCache: () => {
     const cached = readLastKnown();
@@ -205,7 +214,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     const requestId = ++geoRequestSequence;
     let upgraded = false;
     let firstFixAt: number | null = null;
-    const applyFix = (pos: GeolocationPosition, precise: boolean) => {
+    const applyFix = (pos: GeolocationPosition) => {
       if (requestId !== geoRequestSequence) return;
       const acc = pos.coords.accuracy ?? null;
       const now = Date.now();
@@ -216,7 +225,9 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         accuracy: acc,
         status: "granted",
         fromCache: false,
-        confidence: precise || (acc != null && acc <= 100) ? "precise" : "approximate",
+        // Asking for high accuracy does not mean the returned fix is accurate.
+        // Only the browser-reported accuracy can earn a "precise" badge.
+        confidence: acc != null && acc <= 100 ? "precise" : "approximate",
         lastUpdated: now,
         ttffMs: get().ttffMs ?? firstFixAt - requestedAt,
       });
@@ -233,7 +244,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         set({
           status: "denied", lat: null, lng: null, accuracy: null,
           fromCache: false, confidence: "none", lastUpdated: null,
-          area: null, areaStatus: "idle",
+          area: null, countryCode: null, areaStatus: "idle",
         });
         return;
       }
@@ -253,7 +264,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     // from "Locating" → "Cached"/"Approximate" quickly rather than spinning.
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (!upgraded) applyFix(pos, false);
+        if (!upgraded) applyFix(pos);
       },
       (err) => {
         handleFailure(err, false);
@@ -265,7 +276,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         upgraded = true;
-        applyFix(pos, true);
+        applyFix(pos);
       },
       (err) => {
         handleFailure(err, true);
@@ -279,13 +290,17 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     const key = gridKey(lat, lng);
     // Never display the previous city's name while resolving a different GPS
     // fix; a late Jakarta response must not overwrite a new Malaysian position.
-    set({ area: null, areaStatus: "loading" });
+    set({ area: null, countryCode: null, areaStatus: "loading" });
     try {
-      const area = await reverseGeocodeArea(lat, lng);
+      const location = await reverseGeocodeArea(lat, lng);
       const current = get();
       if (current.lat == null || current.lng == null
         || gridKey(current.lat, current.lng) !== key) return;
-      set({ area: area ?? null, areaStatus: area ? "ready" : "error" });
+      set({
+        area: location.area,
+        countryCode: location.countryCode,
+        areaStatus: location.area || location.countryCode ? "ready" : "error",
+      });
     } catch {
       const current = get();
       if (current.lat != null && current.lng != null

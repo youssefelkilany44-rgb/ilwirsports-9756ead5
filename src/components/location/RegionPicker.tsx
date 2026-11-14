@@ -293,8 +293,8 @@ function RegionPickerSheet({
           <div className="mt-1 inline-flex items-start gap-1.5 rounded-lg border border-emerald/20 bg-emerald/[0.06] px-2.5 py-1.5 text-[10.5px] leading-snug text-pearl/85">
             <Info className="mt-[1px] h-3 w-3 shrink-0 text-emerald" />
             <span>
-              <strong className="font-semibold text-emerald">You control discovery.</strong> GPS finds games near you.
-              Choosing a region switches Home, Sessions and the discovery map to that area.
+              <strong className="font-semibold text-emerald">You control discovery.</strong> Use GPS for real nearby distances.
+              Choose another country to explore there; when you're in the selected country, your device location takes priority.
             </span>
           </div>
         </SheetHeader>
