@@ -40,7 +40,7 @@ describe("A102 seven owner annotations — simple premium tier prices and admin 
     expect(confirmAfterPicker).toBeGreaterThan(pickerAfterQuestion);
   });
   it("edit host service does not execute while release gate is OFF", () => {
-    const src = readFileSync("src/lib/sessions/split-halves-edit.functions.ts","utf8");
+    const src = readFileSync("src/lib/sessions/split-halves-edit.server.ts","utf8");
     expect(src).toContain('if (!SPLIT_HALVES_RELEASE_ENABLED)');
     expect(src).toContain('SPLIT_HALVES_NOT_RELEASED');
     expect(src).toContain('issueSplitHalvesAttestation');
