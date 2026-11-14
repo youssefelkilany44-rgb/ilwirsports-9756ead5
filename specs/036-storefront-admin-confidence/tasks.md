@@ -1139,3 +1139,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Hydration-neutral initial RegionProvider and URL/default filter state; post-mount locale+cache+manual restore and persisted filters with URL precedence. 42/42 focused tests initially PASS.
 - [ ] [C] Full protected guard, normal PR/merge, exact Lovable and production deployment ID.
 - [ ] [D] Real Chrome en-US/en-MY/ms-MY, persisted filter and manual region, /sessions guest mobile 320/375/505, live smoke 27/27. QR paid and real player journeys remain separately open.
+
+## R94 owner A130–A131 — repeated false QR image rejection (15 Nov MYT)
+- [x] [A] Screenshot and toast evidence, exact generic server code path reviewed, client/server PNG decoder mismatch identified. Do NOT claim the private QR truly invalid or WASM outage definitively proven.
+- [x] [B] JS-only bounded PNG decoder with strict existing DuitNow EMV+CRC policy; actionable stage-specific server failure code and frontend Retry check preserving draft/signed QR.
+- [ ] [C] 8GB TS/QR/flow focused tests, protected guard, GitHub PR merge, exact Lovable import + production UUID.
+- [ ] [D] Affected signed-in host QR verified on production without reupload; full host-create/edit/reuse, paid/free join, payment moderation, WhatsApp link, GPS and browser acceptance. All A130/A131 stay OPEN.

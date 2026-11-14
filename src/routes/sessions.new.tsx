@@ -71,6 +71,7 @@ import { useRegionContext } from "@/lib/region-context";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { verifyReusableSplitHalvesQr } from "@/lib/sessions/split-halves-qr";
+import { splitQrPreflightFeedback } from "@/lib/sessions/split-halves-qr-feedback";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
@@ -255,7 +256,7 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
  * "unknown" and the host is never invited to submit again.
  */
 const DEFINITE_CREATE_REFUSAL_RE =
-  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|SPLIT_HALVES_QR_UNTRUSTED:|SPLIT_HALVES_QR_UNREADABLE:|SPLIT_HALVES_QR_NOT_REUSABLE:|SPLIT_HALVES_ATTESTATION_INPUT_INVALID|SPLIT_HALVES_ATTESTATION_UNAVAILABLE|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
+  /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|SPLIT_HALVES_QR_UNTRUSTED:|SPLIT_HALVES_QR_UNREADABLE:|SPLIT_HALVES_QR_NOT_REUSABLE:|SPLIT_HALVES_QR_STORAGE_UNAVAILABLE:|SPLIT_HALVES_QR_SERVER_UNAVAILABLE:|SPLIT_HALVES_QR_IMAGE_TOO_LARGE:|SPLIT_HALVES_ATTESTATION_INPUT_INVALID|SPLIT_HALVES_ATTESTATION_UNAVAILABLE|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
   return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
@@ -696,12 +697,8 @@ function NewSessionEditor() {
           data: { payment_qr_url: String(form.payment_qr_url || "") },
         });
         if (!result?.ok) {
-          const message = result?.code === "SPLIT_HALVES_QR_UNTRUSTED"
-            ? "Payment QR must be uploaded from this account for this session. Re-upload it and review again."
-            : result?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
-              ? "This payment QR cannot be reused across packages. Upload a static DuitNow QR."
-              : "Your payment QR could not be read by the server. Re-upload a clear static DuitNow QR.";
-          return toast.error(message);
+          const failure = splitQrPreflightFeedback(result?.code);
+          return toast.error(failure.message);
         }
       } catch {
         return toast.error("Payment QR verification is unavailable. No session was created; keep your draft and try again.");
@@ -1004,7 +1001,7 @@ function NewSessionEditor() {
           action: { label: "Upgrade", onClick: () => navigate({ to: "/membership" as never }) },
         });
       } else if (msg.startsWith("SPLIT_HALVES_QR_")) {
-        toast.error("Your payment QR could not pass the server checks. Re-upload a static DuitNow QR and review the package prices.");
+        toast.error(splitQrPreflightFeedback(msg.split(":")[0]).message);
       } else if (msg.startsWith("SPLIT_HALVES_ATTESTATION_")) {
         toast.error("Payment verification could not finish. No session was created; your draft is saved.");
       } else {
@@ -2706,16 +2703,20 @@ function PaymentQrUploader({
           if (!verified) onChange(value, true);
         } else {
           setServerValidatedUrl(null);
-          const message = result?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
-            ? "This QR cannot be reused across package prices. Replace it with a static DuitNow QR."
-            : "This saved QR could not pass server verification. Replace it with a clear PNG screenshot.";
-          setScanError({ message, code: "decode_failed" });
+          const failure = splitQrPreflightFeedback(result?.code);
+          setScanError({
+            message: failure.message,
+            code: failure.category === "service" ? "server_unavailable" : failure.category === "image" ? "decode_failed" : "non_payment_payload",
+          });
           if (verified) onChange(value, false);
         }
       }).catch(() => {
         if (cancelled) return;
         setServerValidatedUrl(null);
-        setScanError({ message: "Server verification is unavailable. Retry the upload before creating the session.", code: "decode_failed" });
+        setScanError({
+          message: "QR verification is temporarily unavailable. Keep this saved image and tap Retry check.",
+          code: "server_unavailable",
+        });
         if (verified) onChange(value, false);
       }).finally(() => {
         if (!cancelled) setCheckingStored(false);
@@ -2781,23 +2782,41 @@ function PaymentQrUploader({
             data: { payment_qr_url: signed.signedUrl },
           });
           if (!serverCheck?.ok) {
-            const message = serverCheck?.code === "SPLIT_HALVES_QR_UNTRUSTED"
-              ? "The server could not confirm this upload belongs to your signed-in account."
-              : serverCheck?.code === "SPLIT_HALVES_QR_NOT_REUSABLE"
-                ? "This QR does not allow different player package amounts. Use a static DuitNow QR without a locked total."
-                : "The server could not read the saved PNG. Try a clearer screenshot, cropped around the QR.";
-            setScanError({ message, code: "decode_failed" });
-            // Failed replacement never deletes the existing, verified QR.
-            void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
-            toast.error("Server QR check failed", { description: message });
+            const failure = splitQrPreflightFeedback(serverCheck?.code);
+            const preserveApproved = !!value && verified && serverValidatedUrl === value;
+            if (failure.shouldKeepUpload && !preserveApproved) {
+              // First upload: keep the unverified URL in the saved draft for
+              // Retry check. Do not make the host re-upload on provider outage.
+              lastCheckedUrlRef.current = signed.signedUrl;
+              onChange(signed.signedUrl, false);
+            } else {
+              // Replacement failed; an existing server-attested QR always wins.
+              void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
+            }
+            if (!preserveApproved) {
+              setScanError({
+                message: failure.message,
+                code: failure.category === "service" ? "server_unavailable" : failure.category === "image" ? "decode_failed" : "non_payment_payload",
+              });
+            }
+            toast.error("QR verification incomplete", {
+              description: preserveApproved ? "Your previously verified QR is unchanged. The attempted replacement was not applied." : failure.message,
+            });
             return;
           }
         } catch {
-          const message = "QR verification service is unavailable. Your session was not created. Please retry the upload.";
-          setScanError({ message, code: "decode_failed" });
-          // Preserve the original QR when a replacement cannot be checked.
-          void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
-          toast.error("Server QR check unavailable", { description: message });
+          const preserveApproved = !!value && verified && serverValidatedUrl === value;
+          const message = preserveApproved
+            ? "The replacement check is unavailable. Your previously verified QR is unchanged."
+            : "The QR verification service could not respond. Your uploaded image is saved; tap Retry check.";
+          if (preserveApproved) {
+            void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
+          } else {
+            setScanError({ message, code: "server_unavailable" });
+            lastCheckedUrlRef.current = signed.signedUrl;
+            onChange(signed.signedUrl, false);
+          }
+          toast.error("QR verification unavailable", { description: message });
           return;
         }
       }
@@ -2976,6 +2995,15 @@ const ERROR_META: Record<QrErrorCode, { icon: React.ElementType; title: string; 
         "If it keeps failing, take a fresh screenshot from your banking app.",
       ],
     },
+    server_unavailable: {
+      icon: AlertTriangle,
+      title: "Server verification unavailable",
+      tips: [
+        "Your QR is not necessarily damaged.",
+        "The saved QR has been kept. Tap Retry check above.",
+        "No session will be published without server verification.",
+      ],
+    },
   };
 
 function QrRejectionCard({
@@ -3014,14 +3042,16 @@ function QrRejectionCard({
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="ml-10 mt-1 inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-red-300 transition hover:bg-red-500/15"
-      >
-        <RefreshCw className="h-3 w-3" />
-        Try another image
-      </button>
+      {error.code !== "server_unavailable" && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="ml-10 mt-1 inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-red-300 transition hover:bg-red-500/15"
+        >
+          <RefreshCw className="h-3 w-3" />
+          Try another image
+        </button>
+      )}
     </motion.div>
   );
 }

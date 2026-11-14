@@ -729,7 +729,7 @@ describe("Spec036 R90 — paid split QR preflight before any optimistic creation
     await waitFor(() => expect(qrPreflightSpy).toHaveBeenCalledTimes(1));
     expect(createSpy).not.toHaveBeenCalled();
     expect(screen.queryByTestId("session-create-recovery")).toBeNull();
-    expect(toastMock.error).toHaveBeenCalledWith(expect.stringMatching(/QR could not be read/i));
+    expect(toastMock.error).toHaveBeenCalledWith(expect.stringMatching(/saved image pixels do not contain a QR the server can decode/i));
     expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
   });
   it("sends exactly one canonical paid create only after verified QR", async () => {
