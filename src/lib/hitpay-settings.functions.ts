@@ -458,6 +458,9 @@ async function decodeAndVerifyStoreDuitNowQr(
     throw new Error("[duitnow_qr_invalid] QR image exceeds the 5 MB limit — upload a cropped PNG of the QR.");
   }
 
+  const { isMalaysiaMyrEmvQr, verifyPaymentQrBytes } = await import(
+    "@/lib/payment-qr-verify.server"
+  );
   const verified = await verifyPaymentQrBytes(bytes);
   if (!verified.ok) {
     throw new Error(`[duitnow_qr_invalid] ${verified.reason} — upload a clear, uncropped DuitNow QR.`);
