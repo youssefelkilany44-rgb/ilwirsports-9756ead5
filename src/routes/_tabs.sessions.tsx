@@ -30,6 +30,7 @@ import { buildReviewWhatsAppMessage } from "@/lib/session-review/copy";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
+import { useDiscoveryOrigin, useDiscoveryMode } from "@/lib/discovery-origin";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -320,6 +321,8 @@ function SessionsPage() {
   }, []);
 
   const geo = useGeoStore();
+  const origin = useDiscoveryOrigin();
+  const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">(initial.fee);
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">(initial.when);
@@ -404,12 +407,15 @@ function SessionsPage() {
   // 021 FR-008 — "Show all distances" removes ONLY the distance filter. Every
   // other filter stays exactly as the visitor set it.
   const [ignoreRadius, setIgnoreRadius] = useState(false);
+  const effectiveIgnoreRadius = ignoreRadius || origin.source === "unknown";
   const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
   const activeAdvanced = activeFilterCount(filters);
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (geo.status === "idle") geo.request();
+    // A cached coordinate must be refreshed, not permanently treated as GPS.
+    // Avoid re-request loops: the store records lastRequestedAt immediately.
+    if (geo.status === "idle" || (geo.fromCache && geo.lastRequestedAt == null)) geo.request();
   }, [geo]);
 
   const { data: sports } = useSportsCatalog({ allowedOnly: true });
@@ -450,7 +456,7 @@ function SessionsPage() {
     queryKey: [
       "nearby-sessions",
       viewerId,
-      { sportId, fee, when, query: debouncedQuery, radiusKm, ignoreRadius, lat: geo.lat, lng: geo.lng },
+      { sportId, fee, when, query: debouncedQuery, radiusKm, ignoreRadius: effectiveIgnoreRadius, lat: origin.lat, lng: origin.lng },
     ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
@@ -460,10 +466,10 @@ function SessionsPage() {
       try {
         return ((await readForSessionActor(viewerId ?? null, () => fetchNearby({
           data: {
-            lat: geo.lat,
-            lng: geo.lng,
+            lat: origin.lat,
+            lng: origin.lng,
             radius_km: radiusKm,
-            ignore_radius: ignoreRadius,
+            ignore_radius: effectiveIgnoreRadius,
             sport_id: sportId,
             fee,
             when,
@@ -498,8 +504,8 @@ function SessionsPage() {
               when,
               query: debouncedQuery || null,
               radiusKm,
-              lat: geo.lat,
-              lng: geo.lng,
+              lat: origin.lat,
+              lng: origin.lng,
             },
             cursor: pageParam,
             error:
@@ -967,10 +973,36 @@ function SessionsPage() {
       {/* FR-079u — the map/list must state the origin it resolves distances
           from. Uses the reverse-geocoded area when available; signed-out or
           no-fix visitors get the honest default. */}
-      {!isMineTab && geo.area && (
-        <p className="mt-1 px-1 text-[10px] uppercase tracking-[0.18em] text-mist">
-          {t("sessions.results.origin", { origin: geo.area })}
-        </p>
+      {!isMineTab && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-mist" data-testid="sessions-discovery-origin">
+          <p className="min-w-0 leading-relaxed">
+            {origin.source === "gps"
+              ? `Near your device · ${origin.label}`
+              : origin.source === "region"
+                ? `Around ${origin.label} · selected region, not GPS`
+                : "Location unavailable · browsing every area"}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {origin.source !== "gps" && (
+              <button
+                type="button"
+                className="min-h-10 rounded-full border border-emerald-core/40 px-3 font-semibold text-emerald-glow"
+                onClick={() => { setDiscoveryMode("device"); geo.request(); }}
+              >
+                Use my GPS
+              </button>
+            )}
+            <button
+              type="button"
+              aria-pressed={effectiveIgnoreRadius}
+              disabled={origin.source === "unknown"}
+              onClick={() => setIgnoreRadius((v) => !v)}
+              className="min-h-10 rounded-full border border-border px-3 font-semibold text-pearl disabled:cursor-default disabled:opacity-70"
+            >
+              {origin.source === "unknown" ? "All areas shown" : ignoreRadius ? "Nearby only" : "All sessions"}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Screen-reader announcement of result counts and loading state */}

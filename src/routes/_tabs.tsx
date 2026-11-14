@@ -12,6 +12,7 @@ import { PageTransition } from "@/components/ui/page-transition";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { useGeoStore } from "@/lib/geo";
+import { useDiscoveryMode } from "@/lib/discovery-origin";
 import { withTimeout } from "@/lib/timeout";
 import { bootFcmAfterAuth } from "@/lib/fcm";
 import { VerificationJourneyStrip } from "@/components/identity/VerificationJourneyStrip";
@@ -185,6 +186,7 @@ function TabsLayout() {
   // if the user previously granted permission (no prompt is shown).
   useEffect(() => {
     const store = useGeoStore.getState();
+    useDiscoveryMode.getState().hydrate();
     store.hydrateFromCache();
     if (typeof navigator === "undefined" || !navigator.permissions) {
       return;

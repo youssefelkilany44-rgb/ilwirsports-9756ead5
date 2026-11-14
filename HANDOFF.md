@@ -7782,3 +7782,13 @@ After R88 PR #63 GitHub 750c7e1a, Lovable both domains deployment eeee9c9f live,
 
 ## R90 15 Nov 01:08 MYT
 New owner A112–A120 (9 comments; 120 total) documented in specs/036-storefront-admin-confidence/owner-a112-a120-20261115.md, grouped G1 A112–A115 & G5 A116–A120. Production creation exception was source sessions.create.unconfirmed at 16:28:42 UTC, error_name Error, transport other, same actor 0 saved sessions/0 split-halves attestations and a recently-uploaded private QR filename (contents NOT inspected). Flag split_halves_hosting true, SQL authenticated EXECUTE on create and join. R90 authenticated read-only paid QR preflight before completion/optimistic write, known QR/attestation errors actionable; final create still repeats QR attestation. Step5 review full-width tiers, legible wrap, non-bouncing icon, honest slot and visibility copy; CompletionScene portaled body with overflow lock. Protected TS guard passes, 41/41 focused tests. R89 21 join test failures baseline, R90 one more static stale completion assertion (also R89 baseline) updated; no proof of actual paid create. Need PR+Lovable deploy+Chrome QA; G5 world map/home polish open. No synthetic live paid session or hidden payment data inspected.
+
+## 2026-11-15 R91 location/discovery source handoff (A121–A124)
+
+**Branch:** `feat/spec036-r91-discovery-map-ux` from verified R90 merged `origin/main` SHA `736eef8f7`. The owner's screenshot shows Malaysia selected while stale discovery says Jakarta and zero games.
+
+**Implementation:** `src/lib/discovery-origin.ts` creates one discovery-origin resolver (fresh permitted GPS or user-picked region; cache never counted as current GPS); Home radar/recommendations, Sessions list and Map use it. Region picker explains and changes discovery; GPS button restores location-first, Sessions has All sessions; geo cache/permission and reverse-geocode stale-label guards. No migrations or customer/payment writes.
+
+**Evidence:** 8/8 new origin tests; broader 61/61 7-suite run after adjusting one stale string assertion in `021-sessions-radius-recovery`; session SQL PGlite 39/39 and session-core test 9/9; TypeScript initial check exit 0; independent diff review no blocking findings. Full gate, branch PR and Lovable/live acceptance recorded separately when available.
+
+**Not done:** production browser/device location matrix, newly created account free/paid final join acceptance, remaining Spec036 annotation backlog, exact deployment proof. Do not mark A121–A124 fully complete without Phase D verification. See `specs/036-storefront-admin-confidence/owner-a121-a124-20261115.md` and tasks ledger.

@@ -33,7 +33,9 @@ describe("021 T023 radius recovery controls", () => {
 
   it("show-all removes distance only, keeping the other filters", () => {
     // The distance-free flag is a separate input; the filter object is untouched.
-    expect(SRC).toContain("ignore_radius: ignoreRadius");
+    // Unknown GPS also must not suppress the full browseable list.
+    expect(SRC).toContain('ignore_radius: effectiveIgnoreRadius');
+    expect(SRC).toContain('const effectiveIgnoreRadius = ignoreRadius || origin.source === "unknown"');
     expect(SRC).toContain("onShowAllDistances={() => setIgnoreRadius(true)}");
     expect(SRC).not.toMatch(/onShowAllDistances=\{\(\) => setFilters\(DEFAULT_FILTERS\)\}/);
   });
