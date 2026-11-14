@@ -1,3 +1,10 @@
+## 2026-11-14 — Split-Halves QR production import boundary repair
+
+- Root cause: `saveHostedSplitHalvesForActor` was a plain exported helper in browser-reachable `split-halves-edit.functions.ts`. Its dynamic attestation import was not stripped, reaching QR `node:crypto` and Photon Wasm during the client build. Changing the hash alone would not fix this transitive leak.
+- Moved both existing actor helpers unchanged to `src/lib/sessions/split-halves-edit.server.ts`. The authenticated GET/POST handlers now dynamically import them directly inside `.handler()`. Server MCP caller imports the same server module. Updated three source-inspection suites to follow the relocated implementation; added `src/test/split-halves-qr-boundary.test.ts`. No payment rules, QR ownership validation, auth, database, dependencies or settings changed.
+- Validation: `bunx vitest run src/test/split-halves-qr-boundary.test.ts src/test/036-a102-mcp-qr-attestation.test.ts src/test/036-a102-split-halves-qr-server.test.ts src/test/036-a102-static-qr.test.ts src/test/036-a102-card-badges-admin.test.ts src/test/036-a102-split-halves-wizard.test.tsx src/test/session-core-contract.test.ts` — 7 files / 39 tests PASS. `node scripts/verify-session-core-contract.cjs` — 39 assertions PASS (disposable PGlite, not live DB proof). Latest harness build log 08:19:30Z: build OK. Actual browser-transformed edit-functions module excludes server helpers, attestation, QR, node crypto, Photon and admin imports.
+- Focused ESLint reported 185 errors (182 formatting-fixable; remaining inherited explicit-any declarations); not claimed green. No manual production build, push, publish or live payment/host edit performed. Production deployment remains unverified. Skills invoked: none. Root AGENTS.md architecture note was refused by the enforced size budget; owner rules were not shortened.
+
 ## 2026-11-14 — QR Wasm client-build boundary repair
 
 - Build diagnostics `br_158a33a1-4765-4c40-850f-1f6267cee6d9` confirmed Photon workerd Wasm was reached during the client build. The earlier dynamic import remained inside a shared helper in `hitpay-settings.functions.ts`, not a stripped server handler.
