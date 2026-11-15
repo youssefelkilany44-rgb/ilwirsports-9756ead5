@@ -22,6 +22,7 @@ export function RecapXpActivity({sessionId}:{sessionId:string}){
       </li>)}</ul>}
       <ul className="mt-4 space-y-3">{q.data.players.map((player,index) => <li key={index} className="border-t border-border pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-pearl"><ReviewPlayerIdentity profile={player.profile} fallback="Anonymous player" /><span className="text-gold">+{player.totalXp} XP</span></div>
+        <p className="mt-1 text-xs text-mist">{player.acceptedAttendance ? "Accepted attendance proof" : "No accepted attendance proof"}</p>
         {player.events.map(event => <p key={event.reason} className="mt-1 text-xs text-mist">{event.reason} · {event.count} · +{event.xp} XP</p>)}
       </li>)}</ul>
       <p className="mt-3 text-xs leading-5 text-mist">Joining and feedback do not prove attendance. Private players remain anonymous.</p>
