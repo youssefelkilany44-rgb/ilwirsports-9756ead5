@@ -314,6 +314,14 @@ describe("FR-023 SessionReviewsSection states", () => {
 });
 
 describe("FR-023 visibility filter on listPublicSessionReviews", () => {
+  // The server reader intentionally fails closed without configured service keys.
+  // This in-memory Supabase test double must enable that branch with dummy values.
+  beforeEach(() => {
+    vi.stubEnv("SUPABASE_URL", "https://unit-test.invalid");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "unit-test-only");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
   it("returns only visible + consented reviews of a public session", async () => {
     const sessions = [
       { id: PUBLIC_SESSION, visibility: "public" },
