@@ -17,14 +17,23 @@ Source baseline `976e0dcbf380646e3716fab390963120ec4e4c10` is an ancestor of wor
 Use shared privacy-safe projections, existing server functions and recap/article components. Sign media after checking session and album visibility; never use stored public object URLs. Query own review through authenticated RLS and explicit reviewer filter. Keep public SSR reviews while refreshing approved projections. Aggregate XP internally by actual actor IDs but return no IDs. Read MVP ledger without changing settlement. Resolve published article aliases before redirecting to the canonical slug.
 
 ## Tasks
-- [ ] Media signing and shared video/retry surface; browser upload validation.
-- [ ] Owner review status, safe public profile projections, realtime/focus/polling.
-- [ ] Ledger player identities and authoritative MVP award display.
-- [ ] Historical slug resolver and future title slug budgets.
+- [x] Media signing and shared video/retry surface; browser upload validation.
+- [x] Owner review status, safe public profile projections, realtime/focus/polling.
+- [x] Ledger player identities and authoritative MVP award display.
+- [x] Historical slug resolver and future title slug budgets.
 - [ ] Focused tests, TypeScript, convergence and handoff evidence.
 
 ## Analyze
 No migration is needed. Existing review RLS permits own rows and consented visible rows. Public readers still require explicit public session checks. Live `xp_on_mvp` awards 120 (`mvp/match`) when `sessions.mvp_user_id` changes; `settle_session_mvp_atomic` updates that column, while app code may additionally award 25 (`mvp_award/mvp_win`) after proof. This is a potential double-credit path: report it, do not alter award writes in this scope. Existing verified-only aggregate-rating rule remains unchanged. Target article slug must not be changed until alias code is deployed and verified separately.
 
 ## Converge
-Pending focused tests and source review; live release remains owner-gated.
+70 focused tests across 7 files PASS; disposable session-core 39 assertions PASS. Harness TypeScript/build OK at 20:18:49 UTC. New-file lint remains failing (83 errors, 81 formatting). Signed-out 375px recap loads without overflow/page errors; supplied ID resolves RSX on connected dataset with no gallery. Authenticated owner/media/target 24-event flow remains UNVERIFIED; connected read returned 5 events/+160, so +440/24 proof is a regression fixture, not production proof.
+
+READ-ONLY correction: live `xp_on_mvp` function contains legacy 120 credit but current `sessions` trigger inventory does not bind that function. Its coexistence with app 25 credit is a potential path, not evidence of active double-credit. No settlement changes. Live article slug update remains forbidden until deployed redirect verification. No release or customer writes performed.
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| ilwir-spec-convergence | Loaded knowledge skill and followed specify/clarify/plan/tasks/analyze/implement/converge | Seven-ticket traceability and evidence limits |
+| ilwir-react-tanstack | Loaded knowledge skill and followed server/query patterns | Authenticated owner reader and lifecycle-cleaned refresh |
+
+NOT DONE: real target media and signed-in owner acceptance, production 301 verification, dataset reconciliation, clean lint. Self-score: 7/10; source verified, production not claimed.
