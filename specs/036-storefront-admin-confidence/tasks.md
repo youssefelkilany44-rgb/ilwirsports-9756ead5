@@ -1247,3 +1247,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Disposable PGlite security test and React-hook coverage.
 - [ ] [C] Protected 8GB TS, migration safe DDL read/rollback, PRE-PUSH GUARD, PR review and merge.
 - [ ] [D] Lovable import/publish confirmed, live DB migration apply after lock check, WebSocket event receipt with no manual page refresh, real browser XP/review/guest privacy acceptance.
+
+## R167 current client-error crash fix (16 Nov 2026)
+- [x] Read ILWIR admin error telemetry fallback from production client_errors after MCP diagnostic internally failed; identify own_review_unavailable and older homepage SSR issues.
+- [x] Confirm authenticated/anon SELECT revoked despite own-row RLS, and direct client own review status throws.
+- [x] Narrow server-role personal review lookup after auth; result discriminated found/none/unavailable; UI never crashes parent and can retry; do not grant browser SELECT.
+- [x] Source and error-handling security tests pass 5/5, adjacent regression checks pass.
+- [ ] Full 8GB protected guard, PR/merge, exact-source import, deploy, live signed-in actor acceptance, postrelease telemetry trend and real review moderation action.

@@ -3,17 +3,59 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { getOwnSessionReview } from "@/lib/session-reviews.functions";
 import { Button } from "@/components/ui/button";
+
+/** Personal, auth-only status. It must NEVER blank the public recap or article. */
 export function OwnSessionReview({ sessionId }: { sessionId: string }) {
   const { user } = useAuth();
   const load = useServerFn(getOwnSessionReview);
-  const q = useQuery({ queryKey: ["own-session-review", sessionId, user?.id], enabled: !!user,
-    queryFn: () => load({ data: { session_id: sessionId } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
-  if (!user) return null;
-  if (q.isError) return <p role="alert">Your review status could not load. <Button variant="outline" onClick={() => void q.refetch()}>Retry</Button></p>;
-  if (!q.data) return null;
-  return <section aria-label="Your review" className="my-4 border-l-2 border-gold pl-4">
-    <h3 className="font-semibold text-pearl">Your review · {q.data.status === "pending" ? "Awaiting staff moderation" : q.data.status}</h3>
-    <p aria-label={`${q.data.stars} out of 5 stars`} className="text-gold">{"★".repeat(q.data.stars)}</p>
-    <p className="text-sm text-mist">{q.data.verified_attendance ? "QR-verified attendance" : "Not QR verified"}</p>
-  </section>;
+  const q = useQuery({
+    queryKey: ["own-session-review", sessionId, user?.id],
+    enabled: !!user,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return await load({ data: { session_id: sessionId } });
+      } catch {
+        // Network/auth revalidation failures are isolated to this optional tile.
+        return { kind: "unavailable" } as const;
+      }
+    },
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
+  });
+
+  if (!user || q.isPending || q.data?.kind === "none") return null;
+
+  if (q.isError || !q.data || q.data.kind === "unavailable") {
+    return (
+      <section
+        aria-label="Your review status"
+        className="my-4 rounded-xl border border-border/60 p-4"
+      >
+        <p className="text-sm text-muted-foreground">
+          Your review status is temporarily unavailable. The match recap and public reviews are
+          still available.
+        </p>
+        <Button className="mt-3" variant="outline" onClick={() => void q.refetch()}>
+          Retry review status
+        </Button>
+      </section>
+    );
+  }
+
+  const review = q.data.review;
+  const stars = Math.min(5, Math.max(0, Math.round(review.stars ?? 0)));
+  return (
+    <section aria-label="Your review" className="my-4 border-l-2 border-gold pl-4">
+      <h3 className="font-semibold text-pearl">
+        Your review · {review.status === "pending" ? "Awaiting staff moderation" : review.status}
+      </h3>
+      <p aria-label={`${stars} out of 5 stars`} className="text-gold">
+        {"★".repeat(stars)}
+      </p>
+      <p className="text-sm text-mist">
+        {review.verified_attendance ? "QR-verified attendance" : "Not QR verified"}
+      </p>
+    </section>
+  );
 }
