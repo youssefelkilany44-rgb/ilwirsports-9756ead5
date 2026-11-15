@@ -550,6 +550,9 @@ export async function uploadItems(
   const out: GalleryItem[] = [];
   let done = 0;
   for (const raw of files) {
+    if (!raw.type.startsWith("image/") && !["video/mp4", "video/webm", "video/quicktime"].includes(raw.type))
+      throw new Error("Choose an image or a supported video (MP4, WebM or MOV).");
+    if (!raw.size) throw new Error("The selected file is empty.");
     const isVideo = raw.type.startsWith("video/");
     const file = isVideo
       ? raw
@@ -587,7 +590,11 @@ export async function uploadItems(
       })
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
+    if (error || !item) {
+      const cleanup = await supabase.storage.from(BUCKET).remove([path]);
+      if (cleanup.error) console.warn("[gallery] failed upload cleanup");
+      throw new Error(error?.message || "The media could not be saved.");
+    }
     out.push(item as GalleryItem);
     done++;
     opts?.onProgress?.(done, files.length);
@@ -602,7 +609,8 @@ export async function uploadItems(
       .maybeSingle();
     if (!alb?.cover_url) {
       const firstImg = out.find((i) => !i.is_video) ?? out[0];
-      await supabase.from("gallery_albums").update({ cover_url: firstImg.url }).eq("id", albumId);
+      const cover = await supabase.from("gallery_albums").update({ cover_url: firstImg.url }).eq("id", albumId);
+      if (cover.error) throw new Error("Media uploaded, but the album cover could not be saved.");
     }
   }
 

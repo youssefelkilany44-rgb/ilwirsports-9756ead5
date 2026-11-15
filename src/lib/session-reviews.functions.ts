@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { publicReviewProjection, type PublicPlayer } from "@/lib/session-review/public-projections";
+import { createServerOnlyFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { computeVerifiedAggregateRating, type VerifiedAggregateRating } from "@/lib/recap-seo";
@@ -550,9 +552,11 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
  * email or IP hash.
  */
 const PUBLIC_REVIEW_COLUMNS =
-  "id, stars, tags, review_text, created_at, host_reply, host_replied_at, reviewer_kind, verified_attendance, guest_name";
+  "id, reviewer_id, stars, tags, review_text, created_at, host_reply, host_replied_at, reviewer_kind, verified_attendance, guest_name";
 
 type PublicReviewRow = {
+  reviewer_id?: string | null;
+  profile?: PublicPlayer | null;
   id: string;
   stars: number;
   tags: string[];
@@ -626,7 +630,12 @@ export const listPublicSessionReviews = createServerFn({ method: "POST" })
       .range(offset, offset + limit);
     if (error) throw new Error(error.message);
     const fetched = (rows ?? []) as PublicReviewRow[];
-    const reviews = fetched.slice(0, limit);
+    const page = fetched.slice(0, limit);
+    const reviewerIds = page.map(r => r.reviewer_id).filter((id): id is string => !!id);
+    const profiles = reviewerIds.length ? await supabaseAdmin.from("profiles")
+      .select("id,is_public,display_name,avatar_url,display_tier").in("id", reviewerIds).eq("is_public", true) : { data: [], error: null };
+    if (profiles.error) throw new Error("public_review_profiles_unavailable");
+    const reviews = page.map(r => publicReviewProjection(r, profiles.data ?? []));
     const hasMore = fetched.length > limit;
 
     const { data: ratingRows, error: ratingError } = await (supabaseAdmin as any)
@@ -651,25 +660,22 @@ export const listPublicSessionReviews = createServerFn({ method: "POST" })
     };
   });
 
-export type PublicSessionPhoto = { id: string; url: string; caption: string | null };
-export async function loadPublicSessionPhotos(db: any, sessionId: string): Promise<{ count: number; photos: PublicSessionPhoto[] }> {
-  const { data: albums, error: albumsError } = await db.from("gallery_albums").select("id")
-    .eq("session_id", sessionId).eq("is_public", true).eq("visibility", "public")
-    .is("hidden_at", null).is("deleted_at", null).is("archived_at", null).limit(100);
-  if (albumsError) throw new Error(albumsError.message);
-  const albumIds = (albums ?? []).map((a: { id: string }) => a.id);
-  if (!albumIds.length) return { count: 0, photos: [] };
-  const [total, media] = await Promise.all([
-    db.from("gallery_items").select("id", {count:"exact",head:true}).in("album_id",albumIds).eq("is_video",false),
-    db.from("gallery_items").select("id,url,caption").in("album_id",albumIds).eq("is_video",false)
-      .order("created_at",{ascending:false}).limit(12),
-  ]);
-  if(total.error || media.error) throw new Error("public_gallery_unavailable");
-  const photos = ((media.data ?? []) as Array<{id:string;url:string;caption?:string|null}>)
-    .filter((p)=> typeof p.url==="string" && /^https:\/\//i.test(p.url))
-    .map((p)=>({id:p.id,url:p.url,caption:typeof p.caption==="string"?p.caption.slice(0,180):null}));
-  return {count:Number(total.count??0),photos};
-}
+export type PublicSessionPhoto = { id: string; url: string; caption: string | null; is_video: boolean };
+export const loadPublicSessionPhotos = createServerOnlyFn(async (db: any, sessionId: string): Promise<{ count: number; photos: PublicSessionPhoto[] }> => {
+  const { readSignedPublicGallery } = await import("@/lib/session-review/public-gallery.server");
+  return readSignedPublicGallery(db, sessionId);
+});
+
+export const getOwnSessionReview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase.from("session_reviews")
+      .select("stars,status,review_text,verified_attendance,consent_public")
+      .eq("session_id", data.session_id).eq("reviewer_id", context.userId).is("deleted_at", null).maybeSingle();
+    if (error) throw new Error("own_review_unavailable");
+    return row;
+  });
 
 /** Safe public match-gallery listing; gallery images are not attributed to reviews. */
 export const listPublicSessionPhotos = createServerFn({method:"POST"})
@@ -678,7 +684,8 @@ export const listPublicSessionPhotos = createServerFn({method:"POST"})
     if(!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) return {photos:[] as PublicSessionPhoto[],count:0};
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
     const {data:session,error}=await supabaseAdmin.from("sessions").select("visibility").eq("id",data.session_id).maybeSingle();
-    if(error || session?.visibility!=="public") return {photos:[] as PublicSessionPhoto[],count:0};
+    if(error) throw new Error("public_gallery_unavailable");
+    if(session?.visibility!=="public") return {photos:[] as PublicSessionPhoto[],count:0};
     return loadPublicSessionPhotos(supabaseAdmin,data.session_id);
   });
 
@@ -731,7 +738,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     const { data: reviews, error: reviewError } = hasServiceKey
       ? await db
           .from("session_reviews")
-          .select("id, stars, review_text, created_at, reviewer_kind, verified_attendance, guest_name")
+          .select("id, reviewer_id, stars, review_text, created_at, reviewer_kind, verified_attendance, guest_name")
           .eq("session_id", resolvedSessionId)
           .eq("status", "visible")
           .eq("consent_public", true)
@@ -739,6 +746,11 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
           .limit(100)
       : { data: [], error: null };
     if (reviewError) throw new Error(reviewError.message);
+    const reviewerIds = (reviews ?? []).map((r: { reviewer_id: string | null }) => r.reviewer_id).filter(Boolean);
+    const profiles = reviewerIds.length ? await db.from("profiles")
+      .select("id,is_public,display_name,avatar_url,display_tier").in("id", reviewerIds).eq("is_public", true) : { data: [], error: null };
+    if (profiles.error) throw new Error("public_review_profiles_unavailable");
+    const safeReviews = (reviews ?? []).map((r: any) => publicReviewProjection(r, profiles.data ?? []));
 
     // Show only already-public gallery media. These are session photographs,
     // not attachments to a particular review.
@@ -813,7 +825,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         mvp_voting_closes_at: (session as any).mvp_voting_closes_at ?? null,
         mvp_resolved_at: (session as any).mvp_resolved_at ?? null,
       },
-      reviews: ((reviews ?? []) as Array<{ id: string; stars: number; review_text: string; created_at: string; reviewer_kind?: string; verified_attendance?: boolean; guest_name?: string | null }>),
+      reviews: (safeReviews as Array<{ profile?: PublicPlayer | null; id: string; stars: number; review_text: string; created_at: string; reviewer_kind?: string; verified_attendance?: boolean; guest_name?: string | null }>),
       aggregateRating: computeVerifiedAggregateRating(verifiedReviews),
       writeUp,
       writeUpWords: recap.summary.writeUpWords,
