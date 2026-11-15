@@ -666,15 +666,24 @@ export const loadPublicSessionPhotos = createServerOnlyFn(async (db: any, sessio
   return readSignedPublicGallery(db, sessionId);
 });
 
+/** The personal tile is optional. Direct authenticated SELECT on session_reviews is
+ * intentionally revoked even when the viewer owns the row. After auth middleware,
+ * use a narrow service-role read scoped to the current user; never expose the key
+ * or let an unavailable private lookup crash public recap/article pages. */
 export const getOwnSessionReview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).strict().parse(d))
   .handler(async ({ data, context }) => {
-    const { data: row, error } = await context.supabase.from("session_reviews")
-      .select("stars,status,review_text,verified_attendance,consent_public")
-      .eq("session_id", data.session_id).eq("reviewer_id", context.userId).is("deleted_at", null).maybeSingle();
-    if (error) throw new Error("own_review_unavailable");
-    return row;
+    if (!context.userId || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return { kind: "unavailable" } as const;
+    }
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { readOwnReviewScoped } = await import("@/lib/session-review/own-review.server");
+      return await readOwnReviewScoped(supabaseAdmin, data.session_id, context.userId);
+    } catch {
+      return { kind: "unavailable" } as const;
+    }
   });
 
 /** Safe public match-gallery listing; gallery images are not attributed to reviews. */
