@@ -1169,3 +1169,8 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [G5 source] Reject invalid / nonfinite lat/lng before Leaflet marker construction; preserve coordinate-free host list. 60/60 targeted tests (6 suites) first pass.
 - [ ] [R98 C/D] Full protected guard, GitHub merge, Lovable exact imported source and served deployment UUID, guest 320/375/535/768/mobile smoke. Authenticated actual host/guest auth and radar acceptance separately OPEN.
 - [ ] [OTHER OWNER GROUPS] Outstanding real host/player paid/free joining and payment moderation, phone/gender onboarding, forecast/provider, 48h FCM, GSC/AdSense, attendance/XP migration remain open; external review/credentials required, no synthetic production writes.
+
+## R99 G1 — joined-player T14 regression harness recovery (15 Nov MYT)
+- [x] Legacy `023-join-pick-confirm.test.tsx` baseline independently reproduced 31 passed / 20 failed on R98 main; root cause absent split-halves mock export and outdated 2-arg onProfileRequired assertion. Test-only repair returns 51/51 PASS without touching live join logic.
+- [ ] [R99 release] Test-only protected guard and PR merge, Lovable exact merged SHA sync and served deployment confirmation if published.
+- [ ] [G1 authenticated] New-player phone/category, free/paid 1H/FULL, waitlist, join/leave/rejoin, host QR/receipt moderation and private/guest two-account mobile E2E still require authorized role identities; no real payment or attendance claims from Vitest.
