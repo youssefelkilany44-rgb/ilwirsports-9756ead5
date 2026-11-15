@@ -1174,3 +1174,8 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] Legacy `023-join-pick-confirm.test.tsx` baseline independently reproduced 31 passed / 20 failed on R98 main; root cause absent split-halves mock export and outdated 2-arg onProfileRequired assertion. Test-only repair returns 51/51 PASS without touching live join logic.
 - [ ] [R99 release] Test-only protected guard and PR merge, Lovable exact merged SHA sync and served deployment confirmation if published.
 - [ ] [G1 authenticated] New-player phone/category, free/paid 1H/FULL, waitlist, join/leave/rejoin, host QR/receipt moderation and private/guest two-account mobile E2E still require authorized role identities; no real payment or attendance claims from Vitest.
+
+## R100 G5 — show genuine discovery and hosted markers above mobile bottom sheet (15 Nov MYT)
+- [x] R98 live guest Chrome: Discover 2 sessions returned with valid 9.2/9.5km distances, 320/375/535 px 0 visible pins after 7.5s; 768 px 2 pins. Reproduced viewport-framing gap, no JS error. Official Leaflet fitBounds API researched.
+- [x] R100 source: include actual region/GPS origin and marker coords in Discover bounds, only hosted venues in Hosting bounds, reserve top overlays/bottom mid-sheet and fit even one hosted pin, preserve selected focus; 11 focused unit checks.
+- [ ] [R100 release] Guard, PR, Lovable exact SHA and new stable production deployment UUID, live mobile smoke. Signed-in host pins/GPS physically and touch-interactions remain D-phase open.
