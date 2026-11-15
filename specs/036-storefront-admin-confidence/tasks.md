@@ -1245,12 +1245,20 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Discover inactive Postgres Changes and restricted session_reviews SELECT privileges; choose sanitized Broadcast, no raw table publication or GRANT SELECT.
 - [x] [B] Implement scoped after-triggers for approved review public visibility changes and public album/item changes, content-free signal, client subscribe + automatic refresh/fallback/throttle.
 - [x] [B] Disposable PGlite security test and React-hook coverage.
-- [ ] [C] Protected 8GB TS, migration safe DDL read/rollback, PRE-PUSH GUARD, PR review and merge.
-- [ ] [D] Lovable import/publish confirmed, live DB migration apply after lock check, WebSocket event receipt with no manual page refresh, real browser XP/review/guest privacy acceptance.
+- [x] [C] R166 8GB TypeScript/security PRE-PUSH GUARD, rollback-only DDL preflight, PR #84 merge and migration apply verified (2 functions/3 triggers).
+- [x] [D] R166 Lovable exact-source import/deploy, DB migration applied, staff-approved genuine review appeared on already-open recap/article via 20s automatic refetch.
+- [ ] [D] WebSocket Broadcast frame delivery still unproven; do not claim instant push. Physical video upload/QR paid/free acceptance remains separate.
 
 ## R167 current client-error crash fix (16 Nov 2026)
 - [x] Read ILWIR admin error telemetry fallback from production client_errors after MCP diagnostic internally failed; identify own_review_unavailable and older homepage SSR issues.
 - [x] Confirm authenticated/anon SELECT revoked despite own-row RLS, and direct client own review status throws.
 - [x] Narrow server-role personal review lookup after auth; result discriminated found/none/unavailable; UI never crashes parent and can retry; do not grant browser SELECT.
 - [x] Source and error-handling security tests pass 5/5, adjacent regression checks pass.
-- [ ] Full 8GB protected guard, PR/merge, exact-source import, deploy, live signed-in actor acceptance, postrelease telemetry trend and real review moderation action.
+- [x] R167 8GB protected gate PASS, PR #85 merge, matching Lovable deployment 71e4992d live, 12/12 guest/admin/player browser acceptance, zero immediate fresh client errors, real review moderated/visible.
+
+## R168 derived visual refinement (16 Nov MYT)
+- [x] Reuse existing AvatarTier holographic/gold tier ring around public player photos in recap XP/reviews/article; remove visible free/pro membership words.
+- [x] Prioritize first public session media image as eager; rest remain lazy with video controls and retry.
+- [x] Rename MVP honours; read existing review_attendance +40 XP linked via metadata.session_id, dedupe by event ID; recap should show +480 across 25 events and Yusuf +75 while retaining non-QR label.
+- [x] 36/36 focused tier-ring, gallery, XP metadata merge/duplicate prevention, crash/privacy and previous-regression tests PASS; full guard still required.
+- [ ] Protected guard, PR/merge, Lovable exact-source deploy, mobile guest/admin photo/tier/XP acceptance.

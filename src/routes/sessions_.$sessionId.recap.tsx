@@ -364,14 +364,14 @@ function RecapPage() {
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-                  Award breakdown
+                  MVP awards &amp; recognitions
                 </p>
                 <h3 className="mt-1 font-display text-lg font-bold text-pearl">
                   {awards.length} {awards.length === 1 ? "recognition" : "recognitions"}
                 </h3>
               </div>
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">MVP winner XP recorded</p>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Official MVP winner XP</p>
                 <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
               </div>
             </div>
@@ -379,7 +379,7 @@ function RecapPage() {
             {awardsLoading ? (
               <p className="mt-4 text-sm text-mist">Loading awards…</p>
             ) : awards.length === 0 ? (
-              <p className="mt-4 text-sm text-mist">No awards yet for this session.</p>
+              <p className="mt-4 text-sm text-mist">No official MVP award has been recorded yet. Winner XP appears after the vote is settled; joining, voting and review XP are listed separately below.</p>
             ) : (
               <ul className="mt-4 space-y-2">
                 {[...mvpAwards, ...rest].map((a, i) => {
