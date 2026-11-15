@@ -684,7 +684,8 @@ export const listPublicSessionPhotos = createServerFn({method:"POST"})
     if(!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) return {photos:[] as PublicSessionPhoto[],count:0};
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
     const {data:session,error}=await supabaseAdmin.from("sessions").select("visibility").eq("id",data.session_id).maybeSingle();
-    if(error || session?.visibility!=="public") return {photos:[] as PublicSessionPhoto[],count:0};
+    if(error) throw new Error("public_gallery_unavailable");
+    if(session?.visibility!=="public") return {photos:[] as PublicSessionPhoto[],count:0};
     return loadPublicSessionPhotos(supabaseAdmin,data.session_id);
   });
 

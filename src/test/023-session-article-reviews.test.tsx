@@ -155,7 +155,7 @@ describe("FR-023 SessionReviewsSection states", () => {
       <SessionReviewsSection sessionId="s1" sessionSlug="sat-futsal" sessionEnded />,
     );
     expect(screen.getByRole("heading", { name: "Reviews" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/loading reviews/i);
+    expect(screen.getAllByRole("status").some(node => /loading reviews/i.test(node.textContent ?? ""))).toBe(true);
   });
 
   it("renders stars with a text alternative, the verified badge and the display name", async () => {
