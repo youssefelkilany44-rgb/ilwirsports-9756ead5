@@ -17,6 +17,8 @@ export type ImportSourceProvider =
   | "amazon"
   | "lazada"
   | "tiktok"
+  | "pinduoduo"
+  | "temu"
   | "generic";
 
 /** Which extraction strategy produced (or attempted) the payload. */
@@ -90,6 +92,9 @@ export type RecoveryAction =
 export function detectSourceProvider(urlStr: string): ImportSourceProvider {
   try {
     const host = new URL(urlStr).hostname.toLowerCase().replace(/^www\./, "");
+    const isHost = (root: string) => host === root || host.endsWith(`.${root}`);
+    if (isHost("pinduoduo.com") || isHost("yangkeduo.com")) return "pinduoduo";
+    if (isHost("temu.com") || isHost("temu.to")) return "temu";
     if (host.includes("aliexpress.")) return "aliexpress";
     if (host === "shopee.com.my" || host.includes("shopee.")) return "shopee";
     if (host.includes("amazon.")) return "amazon";
@@ -107,7 +112,9 @@ export function isProtectedMarketplace(provider: ImportSourceProvider): boolean 
     provider === "shopee" ||
     provider === "aliexpress" ||
     provider === "amazon" ||
-    provider === "lazada"
+    provider === "lazada" ||
+    provider === "pinduoduo" ||
+    provider === "temu"
   );
 }
 
@@ -116,6 +123,13 @@ export function sourceProductIdFromUrl(urlStr: string): string | null {
   try {
     const u = new URL(urlStr);
     const path = u.pathname;
+    const provider = detectSourceProvider(urlStr);
+    // These marketplaces commonly identify the product in a query parameter.
+    // Keep the original link/query; never interpret an arbitrary site parameter as a product ID.
+    if (provider === "pinduoduo" || provider === "temu") {
+      const productId = u.searchParams.get("goods_id") ?? u.searchParams.get("goodsId");
+      if (productId && /^\d{5,24}$/.test(productId)) return productId;
+    }
     const ali = path.match(/\/item\/(\d+)\.html/i)?.[1];
     if (ali) return ali;
     // Shopee: /product/<shopId>/<itemId> or /...-i.<shopId>.<itemId>
