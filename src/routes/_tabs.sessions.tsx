@@ -1324,8 +1324,7 @@ function SessionRow({
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
       {isPast && !isCancelled && s?.id && (
         <div data-testid="history-session-review-actions" className="relative z-50 mt-2 flex flex-col gap-2 rounded-xl border border-emerald-core/25 bg-onyx/70 p-2">
-          {s.is_host ? (
-            <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}
+          <button type="button" aria-label={`Copy a ready-to-send review invitation for ${s.title || "this session"}`}
               onClick={async () => {
                 const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
                 const invitation = `⚽ *One match, one team — your voice matters!*\n\n${buildReviewWhatsAppMessage({ title: String(s.title ?? "your session"), reviewUrl })}\n\n🎖️ *Your effort counts:* Signed-in members can earn 10 review XP where eligible. If you joined as a non-host player, reviewing your ended session confirms attendance automatically, adds +40 attendance XP and counts toward the attendance leaderboard. No QR scan required.\n\n🏆 *Help crown our MVP:* The host and every eligible joined non-host player can each vote once for a joined non-host teammate within 48 hours of the match ending. No QR scan needed to vote. The system selects the winner when voting closes — no host override. Guests and people who did not join cannot cast MVP votes.\n\n💚 *More than a game:* ILWIR SPORTS stands for *Iman · Leadership · Workrate · Ikhlas · Respect*. An honest review helps us build better sessions for everyone.\n\n🤝 Couldn't vote this time? Join an ILWIR SPORTS session next time and be part of the team.\n\n*No Ego. Just ILWIR.*`;
@@ -1333,8 +1332,8 @@ function SessionRow({
               }}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-bold text-gold focus-visible:ring-2 focus-visible:ring-gold">
               {reviewLinkCopied ? "Invitation ready to paste" : "Copy player review invitation"}
-            </button>
-          ) : (
+          </button>
+          {!s.is_host && (
             <a href={`${reviewPath}#leave-review`}
               aria-label={`Review ${s.title || "this session"} and see your XP eligibility`}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-glow px-3 text-xs font-bold text-onyx focus-visible:ring-2 focus-visible:ring-gold">
