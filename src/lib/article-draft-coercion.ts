@@ -68,7 +68,7 @@ export function slugifyArticle(s: string): string {
     .replace(new RegExp("[\u0300-\u036f]", "g"), "")
     .replace(new RegExp("[^a-z0-9]+", "g"), "-")
     .replace(new RegExp("^-+|-+$", "g"), "")
-    .slice(0, 80);
+    .slice(0, 160).replace(/-+$/g, "");
 }
 
 /**

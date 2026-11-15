@@ -33,7 +33,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/session-reviews.functions", () => ({
   listPublicSessionReviews: (...args: unknown[]) => mocks.listPublicSessionReviews(...args),
+  listPublicSessionPhotos: vi.fn().mockResolvedValue({ photos: [], count: 0 }),
+  getOwnSessionReview: vi.fn().mockResolvedValue(null),
 }));
+
+vi.mock("@/hooks/use-session-public-refresh", () => ({ useSessionPublicRefresh: vi.fn() }));
+vi.mock("@/components/reviews/OwnSessionReview", () => ({ OwnSessionReview: () => null }));
 
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -150,7 +155,7 @@ describe("FR-023 SessionReviewsSection states", () => {
       <SessionReviewsSection sessionId="s1" sessionSlug="sat-futsal" sessionEnded />,
     );
     expect(screen.getByRole("heading", { name: "Reviews" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/loading reviews/i);
+    expect(screen.getAllByRole("status").some(node => /loading reviews/i.test(node.textContent ?? ""))).toBe(true);
   });
 
   it("renders stars with a text alternative, the verified badge and the display name", async () => {

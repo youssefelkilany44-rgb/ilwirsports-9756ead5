@@ -1,3 +1,4 @@
+import { slugifyArticle } from "@/lib/article-draft-coercion";
 /**
  * Spec 036 / FR036-41: non-destructive article auto-fix.
  * Suggestions are local editor values only. The caller must never persist
@@ -14,15 +15,7 @@ export type EditorialFields = {
   faq: EditorialFaq[] | null;
 };
 
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
+function slugify(s: string): string { return slugifyArticle(s); }
 
 export function hasAuthoredArticleBody(form: Pick<EditorialFields, "body_md">): boolean {
   return form.body_md.trim().length > 0;

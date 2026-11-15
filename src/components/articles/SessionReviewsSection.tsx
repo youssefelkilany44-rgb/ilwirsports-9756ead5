@@ -1,3 +1,8 @@
+import { OwnSessionReview } from "@/components/reviews/OwnSessionReview";
+import { ReviewPlayerIdentity } from "@/components/reviews/ReviewPlayerIdentity";
+import type { PublicPlayer } from "@/lib/session-review/public-projections";
+import { useSessionPublicRefresh } from "@/hooks/use-session-public-refresh";
+import { Button } from "@/components/ui/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,6 +16,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 const PAGE_SIZE = 10;
 
 type ArticleReviewRow = {
+  profile?: PublicPlayer | null;
   id: string;
   stars: number;
   review_text: string;
@@ -65,6 +71,7 @@ function formatDate(value: string): string | null {
  * public review still carries its own stars, including member/guest reviews.
  */
 export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: Props) {
+  useSessionPublicRefresh(sessionId);
   const listFn = useServerFn(listPublicSessionReviews);
   const listPhotos = useServerFn(listPublicSessionPhotos);
   const photosQ = useQuery({ queryKey: ["session-public-gallery",sessionId], queryFn:()=>listPhotos({ data:{session_id:sessionId} }) });
@@ -151,9 +158,9 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
                       </span>
                     </span>
                     <span className="text-sm font-medium text-foreground">
-                      {displayName(row, t)}
+                      <ReviewPlayerIdentity profile={row.profile} fallback={displayName(row, t)} />
                     </span>
-                    {row.verified_attendance === true ? (
+                    {row.verified_attendance === true && row.reviewer_kind === "verified" ? (
                       <span className="rounded-full border border-emerald-glow/40 px-2 py-0.5 text-xs text-emerald-glow">
                         {t("articles.reviews.verified")}
                       </span>
@@ -206,7 +213,10 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
 
   return (
     <>
-    {photosQ.data?.photos?.length ? <PublicSessionGallery photos={photosQ.data.photos} /> : null}
+    <OwnSessionReview sessionId={sessionId} />
+    {photosQ.isError ? <p role="alert">Gallery could not load. <Button variant="outline" onClick={() => void photosQ.refetch()}>Retry</Button></p> : null}
+    {photosQ.isPending ? <p role="status">Loading gallery…</p> : null}
+    {photosQ.data?.photos?.length ? <PublicSessionGallery photos={photosQ.data.photos} onRetry={() => void photosQ.refetch()} /> : null}
     <section aria-labelledby={headingId} className="mt-12">
       <h2 id={headingId} className="font-display text-xl font-semibold">
         {t("articles.reviews.heading")}

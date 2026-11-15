@@ -1,3 +1,5 @@
+import { OwnSessionReview } from "@/components/reviews/OwnSessionReview";
+import { useSessionPublicRefresh } from "@/hooks/use-session-public-refresh";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -44,48 +46,42 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,179}$/;
 
 const CATEGORY_META: Record<
   MvpCategory,
-  { label: string; icon: any; tone: string; xp: number; tagline: string }
+  { label: string; icon: any; tone: string; tagline: string }
 > = {
   mvp: {
     label: "Session MVP",
     icon: Crown,
     tone: "from-gold/40 via-amber-300/20 to-transparent border-gold/70 text-gold",
-    xp: 120,
     tagline: "Carried the session with conviction.",
   },
   leadership: {
     label: "Leadership",
     icon: Shield,
     tone: "from-emerald-core/30 via-emerald-glow/10 to-transparent border-emerald-core/60 text-emerald-glow",
-    xp: 80,
     tagline: "Set the tone for everyone on the pitch.",
   },
   workrate: {
     label: "Workrate",
     icon: Flame,
     tone: "from-rose-400/25 via-amber-300/10 to-transparent border-rose-400/50 text-rose-200",
-    xp: 80,
     tagline: "Never stopped running.",
   },
   respect: {
     label: "Respect",
     icon: HandHeart,
     tone: "from-sky-400/25 via-emerald-glow/10 to-transparent border-sky-400/50 text-sky-200",
-    xp: 60,
     tagline: "Brought adab to every interaction.",
   },
   most_improved: {
     label: "Most Improved",
     icon: TrendingUp,
     tone: "from-violet-400/25 via-emerald-glow/10 to-transparent border-violet-400/50 text-violet-200",
-    xp: 50,
     tagline: "Leveled up visibly this session.",
   },
   brotherhood: {
     label: "Brotherhood",
     icon: Users,
     tone: "from-emerald-glow/25 via-gold/10 to-transparent border-emerald-glow/50 text-emerald-glow",
-    xp: 40,
     tagline: "Held the circle together.",
   },
 };
@@ -157,6 +153,9 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
         // index would publish every thin recap.
         { name: "robots", content: recapRobots(loaderData.decision) },
         { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        { name: "twitter:card", content: "summary" },
         { property: "og:url", content: url },
       ],
       links: [{ rel: "canonical", href: url }],
@@ -192,7 +191,14 @@ function RecapPage() {
   const router = useRouter();
   // The recap body renders from the loader, so the server HTML carries the write-up,
   // the verified reviews and the rating, not a spinner.
-  const loaderData = Route.useLoaderData();
+  const initialData = Route.useLoaderData();
+  const refreshPublic = useServerFn(getRecapPublicData);
+  const publicQ = useQuery({ queryKey: ["recap-public-live", initialData?.session.id ?? sessionId],
+    enabled: !!initialData, queryFn: () => refreshPublic({ data: { session_id: initialData?.session.id ?? sessionId } }),
+    refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const live = publicQ.data;
+  const loaderData = initialData && live ? { ...initialData, ...live, pageRating: live.aggregateRating.ratingValue == null ? null : { ...live.aggregateRating, ratingValue: live.aggregateRating.ratingValue } } : initialData;
+  useSessionPublicRefresh(initialData?.session.id ?? sessionId);
   const actualSessionId = loaderData?.session.id ?? sessionId;
 
   // T144 — awards and XP stay behind sign-in. The recap itself is public;
@@ -220,7 +226,7 @@ function RecapPage() {
   const isTied = mvpAwards.length > 1;
 
   const totalXp = awards.reduce(
-    (sum, a) => sum + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0),
+    (sum, a) => sum + (a.category === "mvp" ? a.xp ?? 0 : 0),
     0,
   );
 
@@ -326,7 +332,7 @@ function RecapPage() {
                       </p>
                     )}
                     <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                      <DiamondIcon className="h-3 w-3" />+{CATEGORY_META.mvp.xp} XP awarded
+                      <DiamondIcon className="h-3 w-3" />{mvp.xp == null ? "Winner XP ledger unavailable" : `+${mvp.xp} XP recorded`}
                     </div>
                   </motion.li>
                 ))}
@@ -365,7 +371,7 @@ function RecapPage() {
                 </h3>
               </div>
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Honour XP only</p>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">MVP winner XP recorded</p>
                 <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
               </div>
             </div>
@@ -399,7 +405,7 @@ function RecapPage() {
                         </p>
                       </div>
                       <span className="rounded-full border border-current/40 bg-onyx/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em]">
-                        +{meta.xp} XP
+                        {a.xp == null ? "Recognition" : `+${a.xp} XP recorded`}
                       </span>
                     </motion.li>
                   );
@@ -416,8 +422,8 @@ function RecapPage() {
           {mvpAwards.map((mvp, idx) => {
             const extras = rest.filter((a) => a.user_id === mvp.user_id);
             const lifetimeXp =
-              CATEGORY_META.mvp.xp +
-              extras.reduce((s, a) => s + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0), 0);
+              (mvp.xp ?? 0) +
+              extras.reduce((s, a) => s + (a.xp ?? 0), 0);
             return (
               <motion.section
                 key={`hl-${mvp.id}`}
@@ -455,7 +461,7 @@ function RecapPage() {
                   })}
                   <li className="flex items-start gap-2">
                     <TrendingUp className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
-                    <span>+{lifetimeXp} XP added to lifetime totals</span>
+                    <span>+{lifetimeXp} MVP winner XP recorded</span>
                   </li>
                 </ul>
               </motion.section>
@@ -549,7 +555,8 @@ function RecapPage() {
             </div>
           </section>
 
-          <PublicSessionGallery photos={loaderData.publicPhotos} />
+          <OwnSessionReview sessionId={actualSessionId} />
+          <PublicSessionGallery photos={loaderData.publicPhotos} onRetry={() => void publicQ.refetch()} />
           <RecapReviewsBlock
             reviews={loaderData.reviews}
             rating={loaderData.pageRating}

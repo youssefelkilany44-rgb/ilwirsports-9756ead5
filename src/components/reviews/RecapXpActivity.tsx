@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getRecapXpActivity } from "@/lib/session-recap-activity.functions";
+import { ReviewPlayerIdentity } from "./ReviewPlayerIdentity";
 
 export function RecapXpActivity({sessionId}:{sessionId:string}){
   const load=useServerFn(getRecapXpActivity);
@@ -19,7 +20,12 @@ export function RecapXpActivity({sessionId}:{sessionId:string}){
         <span>{x.reason} <span className="text-mist">· {x.count} event{x.count===1?"":"s"}</span></span>
         <span className="shrink-0 tabular-nums font-semibold text-gold">{x.xp>=0?"+":""}{x.xp}</span>
       </li>)}</ul>}
-      <p className="mt-3 text-xs leading-5 text-mist">Ledger events are separate from official MVP honours. Joining and submitting feedback do not by themselves prove QR attendance or a verified public review. No individual identities are shown.</p>
+      <ul className="mt-4 space-y-3">{q.data.players.map((player,index) => <li key={index} className="border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-pearl"><ReviewPlayerIdentity profile={player.profile} fallback="Anonymous player" /><span className="text-gold">+{player.totalXp} XP</span></div>
+        <p className="mt-1 text-xs text-mist">{player.acceptedAttendance ? "Accepted attendance proof" : "No accepted attendance proof"}</p>
+        {player.events.map(event => <p key={event.reason} className="mt-1 text-xs text-mist">{event.reason} · {event.count} · +{event.xp} XP</p>)}
+      </li>)}</ul>
+      <p className="mt-3 text-xs leading-5 text-mist">Joining and feedback do not prove attendance. Private players remain anonymous.</p>
     </>}
   </section>;
 }
