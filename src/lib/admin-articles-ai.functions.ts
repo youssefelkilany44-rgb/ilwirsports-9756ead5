@@ -14,7 +14,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
-import { coerceArticleDraft } from "@/lib/article-draft-coercion";
+import { coerceArticleDraft, slugifyArticle } from "@/lib/article-draft-coercion";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { assertAdmin } from "@/lib/require-admin.server";
 
@@ -30,7 +30,7 @@ const Output = z.object({
   slug: z
     .string()
     .min(1)
-    .max(120)
+    .max(160)
     .regex(/^[a-z0-9-]+$/),
   excerpt: z.string().max(280),
   seo_title: z.string().max(60),
@@ -42,15 +42,7 @@ const Output = z.object({
     .max(6),
 });
 
-function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
+function slugify(s: string): string { return slugifyArticle(s); }
 
 export const generateArticleDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

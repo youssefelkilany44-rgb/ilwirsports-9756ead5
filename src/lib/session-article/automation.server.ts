@@ -1,3 +1,4 @@
+import { slugifyArticle } from "@/lib/article-draft-coercion";
 import { sha256Hex } from "@/lib/sha256";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { isQaSessionRow } from "@/lib/session-qa";
@@ -71,17 +72,7 @@ function isPrivateSession(session: SessionRow): boolean {
   );
 }
 
-function slugify(value: unknown): string {
-  const slug = String(value ?? "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 90)
-    .replace(/-+$/g, "");
-  return slug || "session-story";
-}
+function slugify(value: unknown): string { return slugifyArticle(String(value ?? "")) || "session-story"; }
 
 function initialFacts(session: SessionRow): SessionArticleFacts {
   const ended =
@@ -169,7 +160,7 @@ export async function createSessionArticle(
   const facts = initialFacts(session);
   const base = slugify(session.slug ?? session.title);
   for (let suffix = 1; suffix <= 20; suffix++) {
-    const slug = suffix === 1 ? base : `${base}-${suffix}`;
+    const slug = suffix === 1 ? base : `${base.slice(0, 160 - String(suffix).length - 1).replace(/-+$/g, "")}-${suffix}`;
     const payload = articlePayload(session, facts, slug);
     const { error } = await client.from("articles").insert(payload);
     if (!error) return { created: true, slug };

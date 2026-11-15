@@ -1,3 +1,4 @@
+import { authoritativeMvpXp } from "@/lib/session-recap-activity.functions";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -42,8 +43,12 @@ export const getSessionMvpAwards = createServerFn({ method: "GET" })
       }
     }
 
+    const ledger = await supabase.from("xp_events").select("user_id,reason,ref_type,amount")
+      .eq("ref_id", data.session_id).in("ref_type", ["match", "mvp_win"]).limit(1001);
+    if (ledger.error || !ledger.data || ledger.data.length >= 1001) throw new Error("mvp_ledger_unavailable");
     return {
       awards: (rows ?? []).map((r: any) => ({
+        xp: r.category === "mvp" ? authoritativeMvpXp(ledger.data.filter((x: any) => x.user_id === r.user_id)) : null,
         ...r,
         profile: profiles[r.user_id] ?? { display_name: null, avatar_url: null },
       })),

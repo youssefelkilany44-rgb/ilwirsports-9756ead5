@@ -1,3 +1,4 @@
+import { slugifyArticle } from "@/lib/article-draft-coercion";
 /**
  * Product → SEO marketing article generator ("the store markets itself").
  *
@@ -93,15 +94,7 @@ export type ProductArticleInput = {
   catalog_visible?: boolean | null;
 };
 
-export function slugifyProductArticle(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
+export function slugifyProductArticle(s: string): string { return slugifyArticle(s); }
 
 /** Human-readable price for the prompt, resilient to missing values. */
 function priceLabel(p: ProductArticleInput): string {

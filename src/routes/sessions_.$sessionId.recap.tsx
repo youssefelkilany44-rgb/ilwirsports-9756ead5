@@ -203,7 +203,7 @@ function RecapPage() {
     enabled: !!initialData, queryFn: () => refreshPublic({ data: { session_id: initialData?.session.id ?? sessionId } }),
     refetchInterval: 60_000, refetchOnWindowFocus: true });
   const live = publicQ.data;
-  const loaderData = initialData && live ? { ...initialData, ...live, pageRating: live.aggregateRating } : initialData;
+  const loaderData = initialData && live ? { ...initialData, ...live, pageRating: live.aggregateRating.ratingValue == null ? null : { ...live.aggregateRating, ratingValue: live.aggregateRating.ratingValue } } : initialData;
   useSessionPublicRefresh(initialData?.session.id ?? sessionId);
   const actualSessionId = loaderData?.session.id ?? sessionId;
 
@@ -232,7 +232,7 @@ function RecapPage() {
   const isTied = mvpAwards.length > 1;
 
   const totalXp = awards.reduce(
-    (sum, a) => sum + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0),
+    (sum, a) => sum + (a.xp ?? 0),
     0,
   );
 
@@ -338,7 +338,7 @@ function RecapPage() {
                       </p>
                     )}
                     <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                      <DiamondIcon className="h-3 w-3" />+{CATEGORY_META.mvp.xp} XP awarded
+                      <DiamondIcon className="h-3 w-3" />{mvp.xp == null ? "Winner XP ledger unavailable" : `+${mvp.xp} XP recorded`}
                     </div>
                   </motion.li>
                 ))}
@@ -377,7 +377,7 @@ function RecapPage() {
                 </h3>
               </div>
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Honour XP only</p>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">MVP winner XP recorded</p>
                 <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
               </div>
             </div>
@@ -411,7 +411,7 @@ function RecapPage() {
                         </p>
                       </div>
                       <span className="rounded-full border border-current/40 bg-onyx/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em]">
-                        +{meta.xp} XP
+                        {a.xp == null ? "Recognition" : `+${a.xp} XP recorded`}
                       </span>
                     </motion.li>
                   );
@@ -428,8 +428,8 @@ function RecapPage() {
           {mvpAwards.map((mvp, idx) => {
             const extras = rest.filter((a) => a.user_id === mvp.user_id);
             const lifetimeXp =
-              CATEGORY_META.mvp.xp +
-              extras.reduce((s, a) => s + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0), 0);
+              (mvp.xp ?? 0) +
+              extras.reduce((s, a) => s + (a.xp ?? 0), 0);
             return (
               <motion.section
                 key={`hl-${mvp.id}`}
@@ -467,7 +467,7 @@ function RecapPage() {
                   })}
                   <li className="flex items-start gap-2">
                     <TrendingUp className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
-                    <span>+{lifetimeXp} XP added to lifetime totals</span>
+                    <span>+{lifetimeXp} MVP winner XP recorded</span>
                   </li>
                 </ul>
               </motion.section>
