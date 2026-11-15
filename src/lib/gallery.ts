@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { compressImage } from "@/lib/image-compress";
 import { computeFocalPoint } from "@/lib/focal-point";
+import { galleryPathFromUrl, gallerySignedUrls, safeGalleryStoragePath } from "@/lib/gallery-signed-media";
 
 const BUCKET = "gallery-media";
 
@@ -65,6 +66,31 @@ export type Comment = {
   author?: { display_name: string | null; avatar_url: string | null } | null;
 };
 
+/** Sign private-bucket media only after the existing gallery RLS has granted the row.
+ * We never return a stale "public" URL for a storage object in a private bucket.
+ */
+async function signedPathMap(paths: string[]) {
+  return gallerySignedUrls(paths, (batch, ttl) =>
+    supabase.storage.from(BUCKET).createSignedUrls(batch, ttl));
+}
+async function withSignedAlbumCovers<T extends Album>(albums: T[]): Promise<T[]> {
+  const paths=albums.map(a=>galleryPathFromUrl(a.cover_url)).filter((p):p is string=>!!p);
+  const signed=await signedPathMap(paths);
+  return albums.map(a=>{
+    const path=galleryPathFromUrl(a.cover_url);
+    return path ? {...a,cover_url:signed.get(path)??null} : a;
+  });
+}
+async function withSignedItems<T extends GalleryItem>(items:T[]): Promise<T[]> {
+  const paths=items.map(i=>safeGalleryStoragePath(i.storage_path,i.album_id)).filter((p):p is string=>!!p);
+  const signed=await signedPathMap(paths);
+  return items.map(i=>{
+    if (!i.storage_path) return i;
+    const path=safeGalleryStoragePath(i.storage_path,i.album_id);
+    return {...i,url:path ? signed.get(path)??"" : ""};
+  });
+}
+
 export async function listAlbums(): Promise<Album[]> {
   const { data, error } = await supabase
     .from("gallery_albums")
@@ -75,13 +101,13 @@ export async function listAlbums(): Promise<Album[]> {
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);
-  return (data ?? []) as Album[];
+  return withSignedAlbumCovers((data ?? []) as Album[]);
 }
 
 export async function getAlbum(id: string): Promise<Album> {
   const { data, error } = await supabase.from("gallery_albums").select("*").eq("id", id).single();
   if (error) throw new Error(error.message);
-  return data as Album;
+  return (await withSignedAlbumCovers([data as Album]))[0];
 }
 
 export async function createAlbum(input: {
@@ -138,7 +164,7 @@ export async function createAlbum(input: {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
-  return data as Album;
+  return (await withSignedAlbumCovers([data as Album]))[0];
 }
 
 export async function setAlbumCoverFromFile(albumId: string, file: File): Promise<string> {
@@ -159,13 +185,18 @@ export async function setAlbumCoverFromFile(albumId: string, file: File): Promis
     .update({ cover_url: url })
     .eq("id", albumId);
   if (error) throw new Error(error.message);
-  return url;
+  const display = await signedPathMap([path]);
+  return display.get(path)??"";
 }
 
 export async function setAlbumCoverFromUrl(albumId: string, url: string): Promise<void> {
+  // Never persist an expiring signed URL or its token as the canonical cover.
+  // Keep the unprivileged path reference; client display paths are signed after RLS.
+  const path = galleryPathFromUrl(url);
+  const storedUrl = path ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : url;
   const { error } = await supabase
     .from("gallery_albums")
-    .update({ cover_url: url })
+    .update({ cover_url: storedUrl })
     .eq("id", albumId);
   if (error) throw new Error(error.message);
 }
@@ -284,7 +315,7 @@ export async function listAlbumsByScope(scope: AlbumLifecycleScope): Promise<Alb
   }
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return (data ?? []) as Album[];
+  return withSignedAlbumCovers((data ?? []) as Album[]);
 }
 
 export type AlbumSort = "recent" | "oldest" | "title_asc" | "title_desc";
@@ -338,7 +369,7 @@ export async function listAlbumsByScopePage(opts: {
   const last = items[items.length - 1];
   const nextCursor =
     hasMore && last ? (sort.startsWith("title") ? last.title : last.created_at) : null;
-  return { items, nextCursor };
+  return { items: await withSignedAlbumCovers(items), nextCursor };
 }
 
 /** Bulk restore soft-deleted albums (owner-scoped via the RPC). */
@@ -524,7 +555,7 @@ export async function listItems(albumId: string): Promise<GalleryItem[]> {
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error(error.message);
-  return (data ?? []) as GalleryItem[];
+  return withSignedItems((data ?? []) as GalleryItem[]);
 }
 
 async function getImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
@@ -614,7 +645,7 @@ export async function uploadItems(
     }
   }
 
-  return out;
+  return withSignedItems(out);
 }
 
 export async function deleteItem(item: GalleryItem) {

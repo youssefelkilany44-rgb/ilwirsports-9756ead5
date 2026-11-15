@@ -1230,3 +1230,11 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] Final TypeScript and prepush guard, reviewed protected PR/merge, exact Lovable import and live deployment.
 - [ ] [D] Admin 320/375/505 mobile read-only UI, unauthorised refusal and real token/phone/email ownership test with approved fixtures; no paid test message/call without explicit owner approval.
 - [ ] [Security remaining] Revoked invite semantics: live has_session_invite checks revoked/expiry; joined membership/access requests grant separate session read rights. Review business intent before revoking legitimate joined members. CSV/venues warning: no direct export in venues.functions.ts; shared csvSafeCell exists but wider spreadsheet injection/Unicode re-open QA remains open. See security-r163-admin-test-communications-20261116.md.
+
+## R165 — derived authenticated Gallery private-storage media fix (16 Nov MYT)
+- [x] [A] Read-only production: gallery-media bucket private, public-style links stored in gallery_items.url / cover_url; photo existed, legacy recap/article naturalWidth=0 in 8/8 baseline browser checks. Gallery upload code already accepts validated video and returns an unusable public-style link on private bucket.
+- [x] [B] Added authenticated RLS-bound short-lived batch signing for Gallery list, album cover, photo/video media and new upload outputs; never makes private bucket public and never persists signed token in cover_url. See r165-gallery-private-bucket-browser-signing-20261116.md.
+- [x] [B focused] R165 pure source/path/RLS-fail-closed suite 6/6 PASS.
+- [x] [B integrity] Lovable R164 import removed previewAuthStorage per-key A-B-A revision guard; restored known-good guard from 976e0d in 53b5f7e4d.
+- [ ] [C] Combined protected TypeScript + full pre-push security/lockfile/guard, safe PR merge onto latest Lovable bot SHA d56136f, exact Lovable import, publish and live deployment ID.
+- [ ] [D] Authenticated Gallery photo/video at 375/505, mobile upload using approved fixture, public recap and article new signed image loads, guest privacy, video controls, article full slug old->new verified post migration, sessions 27/27 smoke. No fake media or user writes in tests.
