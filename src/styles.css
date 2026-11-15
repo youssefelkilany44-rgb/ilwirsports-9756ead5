@@ -1523,6 +1523,16 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   animation: ilwir-live-glint 3.4s ease-in-out infinite;
 }
 
+/* R97: a real radar sector rotates only while the home card is visible;
+   motion-reduction is enforced both in React and the CSS media query. */
+@keyframes ilwir-home-radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="home-region-radar"] > span { animation: none !important; }
+}
+
 /* map-026 */
 .ilwir-map-pin-icon,
 .ilwir-map-cluster-icon {
@@ -1530,6 +1540,7 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   border: 0;
 }
 .ilwir-map-pin {
+  position: relative;
   --map-pin-fill: var(--emerald-core);
   --map-pin-ring: var(--emerald-glow);
   display: grid;
@@ -1563,6 +1574,27 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
 .ilwir-map-pin--personal {
   --map-pin-fill: var(--emerald-core);
   --map-pin-ring: var(--gold-soft);
+}
+/* R97: Hosted map pins are intentionally distinct from ordinary and joined
+   pins. Gold crown with text is legible even without colour perception. */
+.ilwir-map-pin--hosted {
+  --map-pin-fill: var(--gold);
+  --map-pin-ring: var(--gold-soft);
+}
+.ilwir-map-pin__host-label {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--gold-soft);
+  background: var(--obsidian);
+  color: var(--gold-soft);
+  font-size: 8px;
+  line-height: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
 }
 .ilwir-map-pin--selected .ilwir-map-pin__core {
   transform: scale(1.14);

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
-import { motion, useMotionValue, animate } from "framer-motion";
+import { motion, useMotionValue, animate, useInView } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { useDiscoveryOrigin } from "@/lib/discovery-origin";
@@ -198,11 +198,12 @@ export function LiveNearYou({
   loading = false,
   locationStatus,
 }: Props) {
-  // Static-premium: force reduced motion for this card. The radar ping rings,
-  // floating particles, parallax word drift, breathing glow ring, and stat
-  // glow pulses were running infinitely on the home feed. The card now
-  // renders fully static; the live data still updates as usual.
-  useMotionPreference();
+  // Keep the R96 content/stats quiet; animate only the newly requested radar.
+  // The tiny scan runs only while in view and only when motion is permitted.
+  const { reduced: reducedMotion } = useMotionPreference();
+  const radarRef = React.useRef<HTMLDivElement>(null);
+  const radarVisible = useInView(radarRef, { amount: 0.25 });
+  const radarActive = radarVisible && !reducedMotion;
   const reduced = true;
 
   const origin = useDiscoveryOrigin();
@@ -556,8 +557,21 @@ export function LiveNearYou({
       {/* Header row */}
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/30 bg-emerald-core/10">
-            <Radar className="h-5 w-5 text-emerald-200" aria-hidden />
+          <div
+            ref={radarRef}
+            data-testid="home-region-radar"
+            data-radar-motion={radarActive ? "running" : "paused"}
+            className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-[#092b21]"
+            aria-hidden="true"
+          >
+            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-300/25" />
+            <span className="pointer-events-none absolute inset-[10px] rounded-full border border-emerald-300/20" />
+            <span
+              className={`pointer-events-none absolute inset-[4px] rounded-full ${radarActive ? "motion-safe:animate-[ilwir-home-radar-sweep_4.8s_linear_infinite]" : ""}`}
+              style={{ background: "conic-gradient(from 0deg, transparent 0deg 269deg, rgb(74 222 128 / 0.02) 280deg, rgb(74 222 128 / 0.4) 354deg, transparent 360deg)" }}
+            />
+            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-300/25" />
+            <Radar className="relative z-10 h-5 w-5 text-emerald-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]" />
           </div>
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-200">
