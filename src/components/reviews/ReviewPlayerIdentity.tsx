@@ -1,7 +1,31 @@
 import type { PublicPlayer } from "@/lib/session-review/public-projections";
-export function ReviewPlayerIdentity({ profile, fallback = "ILWIR player" }: { profile?: PublicPlayer | null; fallback?: string }) {
-  return <span className="inline-flex min-w-0 items-center gap-2">
-    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : null}
-    <span className="min-w-0 break-words">{profile?.display_name ?? fallback}{profile?.display_tier ? <span className="ml-2 text-xs text-gold">{profile.display_tier}</span> : null}</span>
-  </span>;
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+
+/**
+ * The canonical ILWIR tier ring carries membership visually; never print
+ * "free", "plus", "pro" or "elite" beside reviewer/player names.
+ * An unpublished profile retains its existing anonymous fallback.
+ */
+export function ReviewPlayerIdentity({
+  profile,
+  fallback = "ILWIR player",
+}: {
+  profile?: PublicPlayer | null;
+  fallback?: string;
+}) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      {profile ? (
+        <AvatarTier
+          userId={null}
+          avatarUrl={profile.avatar_url}
+          displayName={profile.display_name}
+          tier={asDisplayTier(profile.display_tier)}
+          size={32}
+          noOpen
+        />
+      ) : null}
+      <span className="min-w-0 break-words">{profile?.display_name ?? fallback}</span>
+    </span>
+  );
 }
