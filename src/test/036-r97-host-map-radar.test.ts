@@ -65,9 +65,11 @@ describe("Spec036 R97 A157 — hosted sessions are not a nearby-discovery subset
   });
 
   it("viewport fits hosted pins and marks them as hosted without assuming GPS", () => {
-    expect(map).toContain('fitToMarkers={mode === "hosting" && !selected}');
-    expect(map).toContain('mapRef.current.fitBounds(hostBounds');
-    expect(map).toContain('mapRef.current.setView([markers[0].lat, markers[0].lng], 14');
+    // R100: both modes fit valid session pins in visible map area; Hosting
+    // still omits the viewer's GPS/region center even with one hosted marker.
+    expect(map).toContain('fitScope={mode}');
+    expect(map).toContain('buildMapFitCoordinates(fitScope, center, markers, selectedId)');
+    expect(map).toContain('mapRef.current.fitBounds(L.latLngBounds(fitPoints)');
     expect(map).toContain('isHosted: mode === "hosting" && s?.host_id === user?.id');
     expect(map).toContain('if (mode === "hosting") return;');
     expect(map).toContain('marker.hostId === user?.id ||');
