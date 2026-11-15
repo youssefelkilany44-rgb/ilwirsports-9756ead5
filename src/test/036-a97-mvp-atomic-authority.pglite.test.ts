@@ -67,6 +67,7 @@ beforeAll(async () => {
     GRANT ALL ON public.session_mvp_votes TO service_role;
   `);
   await db.exec(migr("20261113054700_spec036_mvp_system_atomic_settlement.sql"));
+  await db.exec(migr("20261115173000_spec036_mvp_host_joined_nominee.sql"));
   await db.exec(migr("20261113055500_spec036_mvp_ballot_server_write_only.sql"));
   await db.exec(migr("20261113061000_spec036_mvp_session_fields_system_only.sql"));
   await db.exec(migr("20261113075500_spec036_mvp_winner_bell_idempotence.sql"));
@@ -118,17 +119,15 @@ describe("Spec036 A97 live-equivalent PostgreSQL MVP authority", () => {
       [session,joined,host]);
     expect(await count("public.session_mvp_awards")).toBe(1);
   });
-  it("requires service role and a closed window; refuses host/waitlist nominees",async()=>{
+  it("requires service role and a closed window; refuses waitlisted nominees",async()=>{
     await role("authenticated");
     await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,joined]))
       .rejects.toThrow(/service_role_required/);
     await role("service_role");
-    await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,host]))
-      .rejects.toThrow(/invalid_mvp_nominee/);
     await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,waitlisted]))
       .rejects.toThrow(/invalid_mvp_nominee/);
     await db.query("UPDATE public.sessions SET mvp_voting_closes_at=now()+interval '2 days' WHERE id=$1",[session]);
-    await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,joined]))
+    await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,host]))
       .rejects.toThrow(/mvp_voting_not_closed/);
     expect(await count("public.session_mvp_awards")).toBe(0);
   });
@@ -142,6 +141,22 @@ describe("Spec036 A97 live-equivalent PostgreSQL MVP authority", () => {
     expect(b.rows[0]).toMatchObject({settled:false,award_inserted:false});
     expect(await count("public.session_mvp_awards")).toBe(1);
   });
+  it("allows a joined playing host to win the same atomic system MVP award",async()=>{
+    const result=await db.query<{ settled:boolean; award_inserted:boolean; final_winner_user_id:string }>(
+      "SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,host]);
+    expect(result.rows[0]).toMatchObject({settled:true,award_inserted:true,final_winner_user_id:host});
+    const award=await db.query<{user_id:string}>(
+      "SELECT user_id FROM public.session_mvp_awards WHERE session_id=$1 AND category='mvp'",[session]);
+    expect(award.rows).toEqual([{user_id:host}]);
+    expect(await count("public.session_mvp_awards")).toBe(1);
+  });
+  it("still rejects an organiser-only host without joined or attended participation",async()=>{
+    await db.query("DELETE FROM public.session_participants WHERE session_id=$1 AND user_id=$2",[session,host]);
+    await expect(db.query("SELECT * FROM public.settle_session_mvp_atomic($1,$2)",[session,host]))
+      .rejects.toThrow(/invalid_mvp_nominee/);
+    expect(await count("public.session_mvp_awards")).toBe(0);
+  });
+
   it("uniquely stores one official MVP bell per winner/session without affecting other notifications",async()=>{
     const link = "/sessions/" + session + "/review";
     const q = "INSERT INTO public.notifications(user_id,type,link) VALUES($1,$2,$3)";

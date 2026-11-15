@@ -224,7 +224,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           <Trophy className="h-3.5 w-3.5" /> Wrap up
         </div>
         <p className="mt-1 text-sm text-mist">
-          Hosts and joined non-host players can vote once for an eligible joined non-host teammate within 48 hours of the match ending. Guests and unjoined members cannot vote. No QR scan is needed to vote.
+          Hosts and joined non-host players can vote once for a joined teammate, including a playing host, within 48 hours of the match ending. Guests and unjoined members cannot vote. No QR scan is needed to vote.
         </p>
         {data.can_open_voting ? <button
           type="button"

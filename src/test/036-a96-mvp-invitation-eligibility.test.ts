@@ -18,14 +18,17 @@ describe("Spec036 A96 — joined-player MVP invitation and vote protection", () 
     { user_id: null, status: "joined" },
   ], host);
 
-  it("allows only real joined/attended non-host players, without requiring QR", () => {
-    expect(roster).toEqual(["alice", "bob"]);
+  it("includes the joined host alongside real joined/attended players, without requiring QR", () => {
+    expect(roster).toEqual(["alice", "bob", "host"]);
     expect(canCastMvpBallot("alice", host, roster)).toBe(true);
     expect(canCastMvpBallot("bob", host, roster)).toBe(true);
     expect(canCastMvpBallot(host, host, roster)).toBe(true);
     expect(canCastMvpBallot("guest", host, roster)).toBe(false);
     expect(canCastMvpBallot("left", host, roster)).toBe(false);
     expect(canCastMvpBallot(null, host, roster)).toBe(false);
+    expect(eligibleMvpPlayerIds([{ user_id: host, status: "waitlist" }], host)).toEqual([]);
+    expect(eligibleMvpPlayerIds([{ user_id: "alice", status: "joined" }], host)).toEqual(["alice"]);
+    expect(server).toContain('if (data.nominee_user_id === userId)'); // One vote, never for yourself.
   });
 
   it("enforces voter eligibility on the server, not merely in button visibility", () => {

@@ -20,8 +20,8 @@ describe("Spec036 A97-A101 — host + joined player MVP and automatic selection"
     { user_id: "other", status: "attended" },
     { user_id: "guest", status: "waitlist" },
   ], host);
-  it("accepts host and real joined-player ballot once, excludes host nomination, guests and outsiders", () => {
-    expect(nominees).toEqual(["other", "player"]);
+  it("allows joined host as nominee and voter while rejecting guests and outsiders", () => {
+    expect(nominees).toEqual(["host", "other", "player"]);
     expect(canCastMvpBallot(host, host, nominees)).toBe(true);
     expect(canCastMvpBallot("player", host, nominees)).toBe(true);
     expect(canCastMvpBallot("guest", host, nominees)).toBe(false);
