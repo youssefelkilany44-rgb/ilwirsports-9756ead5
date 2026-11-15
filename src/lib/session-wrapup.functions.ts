@@ -2,8 +2,8 @@
  * Session wrap-up + player MVP voting.
  *
  * Handles the real-world case where scores/MVP were never entered live.
- * Voting opens for 48h on any completed session, joined non-host players cast one
- * vote each, host may pick directly, auto-close resolves MVP gracefully
+ * Voting opens for 48h on any completed session. The host and joined players cast
+ * one ballot each, playing hosts can be nominated, and auto-close resolves MVP gracefully
  * (zero votes is fine — session is DONE on attendance alone).
  *
  * Reuses the existing award_xp RPC and session_mvp_awards table so profile
@@ -77,8 +77,8 @@ async function loadVoteRoll(sessionId: string): Promise<Set<string>> {
 }
 
 /**
- * Ballot NOMINEES are confirmed joined or attended players, independently of
- * QR attendance proofs. A vote is not an attendance award or proof.
+ * Ballot NOMINEES are confirmed joined or attended players (including the host
+ * when on that roster), independently of QR proof. A vote is not attendance proof.
  * Use the private server client and disclose only opted-in/public identities.
  */
 async function loadMvpNomineeRoll(sessionId: string, hostId: string | null): Promise<string[]> {
@@ -149,7 +149,8 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
     // require an accepted QR attendance proof, unlike attendance XP.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
-      const joinedPlayers = await loadMvpNomineeRoll(data.session_id, s.host_id);
+      const joinedPlayers = (await loadMvpNomineeRoll(data.session_id, s.host_id))
+        .filter((id) => id !== s.host_id); // Host gets the separate wrap-up notification below.
       if (joinedPlayers.length) {
         await notifyUsers({
           userIds: joinedPlayers,
@@ -312,8 +313,8 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
     const allVotes = (votes ?? []) as Array<{ nominee_user_id: string; voter_user_id: string }>;
 
     // QR evidence is only a legacy attendance indicator, not a voting gate.
-    // The authoritative nominees/voters are joined/attended non-host players.
-    // Both are read server-side because ordinary RLS hides other players.
+    // Nominees are joined/attended players including any participating host.
+    // Voters also include the host by role; RLS hides other players, so read server-side.
     const attended = Array.from(await loadVoteRoll(data.session_id)); // verification legacy signal, never voting gate
     const nominees = await loadMvpNomineeRoll(data.session_id, s.host_id);
     let totalValidVotes = 0;
@@ -440,7 +441,7 @@ export async function _resolveSessionMvpInternal(
     const counts = new Map<string, number>();
     const firstSeen = new Map<string, number>();
     for (const v of (votes ?? []) as any[]) {
-      // Reject legacy outsider/host-nominee votes from the winning tally.
+      // Reject outsider or nonjoined organizer nominee votes; joined hosts are eligible.
       if (!canCastMvpBallot(v.voter_user_id, s.host_id, nominees) || !nominees.includes(v.nominee_user_id)) continue;
       counts.set(v.nominee_user_id, (counts.get(v.nominee_user_id) ?? 0) + 1);
       const t = new Date(v.created_at).getTime();
