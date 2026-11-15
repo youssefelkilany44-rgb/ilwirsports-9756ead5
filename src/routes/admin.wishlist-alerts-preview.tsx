@@ -59,6 +59,11 @@ function WishlistAlertsPreviewPage() {
 
   useEffect(() => {
     void refreshLogs();
+    // A sample send can only target the signed-in admin's confirmed inbox.
+    void import("@/integrations/supabase/client").then(async ({supabase})=>{
+      const {data}=await supabase.auth.getUser();
+      setRecipient(data.user?.email_confirmed_at ? (data.user.email ?? "") : "");
+    }).catch(()=>setRecipient(""));
   }, [refreshLogs]);
 
   async function loadPreview(kind: WishlistAlertKind) {
@@ -141,11 +146,11 @@ function WishlistAlertsPreviewPage() {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Recipient (for resend)</span>
+          <span className="text-muted-foreground">Your verified admin email (test resend)</span>
           <input
             type="email"
             value={recipient}
-            onChange={(e) => setRecipient(e.target.value)}
+            readOnly
             className="rounded-md border border-border bg-card px-3 py-2 text-sm"
             placeholder="you@example.com"
           />

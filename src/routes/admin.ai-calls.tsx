@@ -815,14 +815,14 @@ function AiCallTestPanel() {
         </CardTitle>
         <CardDescription>
           Places a REAL Bland call using the production script + selected voice. Test mode isolates
-          the outcome — no session RSVP is ever touched. Capped at 5 tests / 24h per admin.
+          the outcome — no session RSVP is ever touched. Only your own verified profile number can be called. Capped at 5 tests / 24h per admin.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <Label>Phone (E.164, e.g. +60123456789)</Label>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+60…" />
+            <Label>Your verified profile phone (E.164)</Label>
+            <Input value={phone} readOnly placeholder="Verify your number in Profile first" aria-label="Your own verified phone number" />
           </div>
           <div>
             <Label>Voice override</Label>

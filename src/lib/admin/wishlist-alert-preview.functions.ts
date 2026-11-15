@@ -142,6 +142,16 @@ export const sendWishlistAlertPreview = createServerFn({ method: "POST" })
     const title = data.title?.trim() || "Sample product";
     const templateName = TEMPLATE_BY_KIND[data.kind];
     const templateData = buildSampleData(data.kind, slug, title);
+    // Staff preview is never permission to email arbitrary addresses. Only the
+    // caller's confirmed own auth email may receive a sample, even if the
+    // browser sends an altered recipientEmail.
+    const { data: caller, error: callerError } = await context.supabase.auth.getUser();
+    const verifiedSelf = caller?.user;
+    if (callerError || !verifiedSelf || verifiedSelf.id !== userId ||
+        !verifiedSelf.email || !verifiedSelf.email_confirmed_at ||
+        verifiedSelf.email.trim().toLowerCase() !== data.recipientEmail.trim().toLowerCase()) {
+      throw new Error("wishlist_test_email_requires_verified_admin_inbox");
+    }
     const result = await sendTransactionalEmailServer({
       templateName,
       recipientEmail: data.recipientEmail,

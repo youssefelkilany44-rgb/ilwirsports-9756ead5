@@ -691,6 +691,18 @@ export const placeAdminTestCall = createServerFn({ method: "POST" })
     if (!normalized.ok) throw new Error(describeNormalizeError(normalized));
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // A paid admin test call must only dial this admin's own verified profile phone.
+    // A client-supplied number and admin role alone never establish consent.
+    const { data: self, error: profileError } = await supabaseAdmin
+      .from("profiles").select("phone,phone_verified_at")
+      .eq("id", context.userId).maybeSingle();
+    if (profileError || !self?.phone || !self?.phone_verified_at) {
+      throw new Error("test_call_requires_verified_admin_phone");
+    }
+    const trustedPhone = normalizeToE164(self.phone);
+    if (!trustedPhone.ok || trustedPhone.e164 !== normalized.e164) {
+      throw new Error("test_call_requires_own_verified_phone");
+    }
     const config = await loadAiCallConfig();
     const voice = data.voice || config.voice;
 

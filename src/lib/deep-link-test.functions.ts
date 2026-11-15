@@ -143,6 +143,13 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
+    // Never let an admin test-push to an arbitrary external device token.
+    // Only an FCM token currently registered to this exact admin may receive it.
+    const { data: ownDevice, error: deviceError } = await supabaseAdmin
+      .from("fcm_tokens").select("id")
+      .eq("user_id", context.userId).eq("token", data.token).maybeSingle();
+    if (deviceError) throw new Error("test_push_device_lookup_failed");
+    if (!ownDevice) throw new Error("test_push_requires_own_registered_device");
     const resolved = resolveDeepLink(data.target);
     // T036: refuse a push to a target that does not exist — BEFORE writing
     // campaign/history rows, so a typo cannot pollute diagnostics as "sent".
