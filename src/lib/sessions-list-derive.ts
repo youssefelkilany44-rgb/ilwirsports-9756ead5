@@ -183,10 +183,21 @@ export function deriveMineList<T = any>(
   return singleVisibleSeriesOccurrence(dedupe("active", "upcoming", "hosting", "invited") as any[], opts.now) as T[];
 }
 
-/** Map pins for the rows that actually carry coordinates. */
+/**
+ * Only pass real, in-range coordinates to Leaflet. One malformed imported
+ * venue or stale geocode must not crash the entire hosted/discovery map.
+ * A session without a valid location stays in its list, never as a fake pin.
+ */
 export function deriveMapMarkers<T = any>(list: readonly T[] | null | undefined): SessionMapMarker[] {
   return (list ?? [])
-    .filter((s: any) => s.lat != null && s.lng != null)
+    .filter((s: any) =>
+      typeof s.lat === "number" &&
+      Number.isFinite(s.lat) &&
+      Math.abs(s.lat) <= 90 &&
+      typeof s.lng === "number" &&
+      Number.isFinite(s.lng) &&
+      Math.abs(s.lng) <= 180,
+    )
     .map((s: any) => ({
       id: s.id,
       lat: s.lat,
