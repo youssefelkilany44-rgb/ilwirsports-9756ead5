@@ -9,8 +9,9 @@ This is a **derived G4 implementation slice**, NOT a new owner screenshot annota
 - [x] Existing optional Apify adapter can use APIFY_ACTOR_PINDUODUO or APIFY_ACTOR_TEMU when configured with a permitted actor that accepts the existing startUrls gateway contract. NO unreviewed default Actor was chosen and NO provider connection or data-extraction success is assumed.
 - [x] No credentials, scheduled crawls, third-party asset rehosting, live catalog edits, stock/price invention, checkout changes or auto-publication.
 - [x] Source detection, protected routing and identifier regression tests.
-- [ ] Full TypeScript/guard, non-force PR/merge, Lovable import and live link-preview validation.
-- [ ] Provider QA: actual project-linked credentials, source rights, licensed supplier fixture, accurate price/currency/variants/media provenance and rate-limit/privacy behavior.
+- [x] Full protected TypeScript/guard passed; PR #79 merged SHA 45460089ace8cdd17e730146ef9579a3cfd550fe, Lovable exact-source deploy 3e4e5189-20f5-4237-bb60-0811f16a4b73 confirmed live.
+- [x] Admin source-link input/role UI acceptance at 320/375/505/768: 4/4 pass, query retained in form, Fetch disabled empty, Firecrawl CTA present, guest import hidden. No provider fetch or product write; post-deploy guest smoke 27/27 pass.
+- [ ] Provider QA: actual project-linked credentials, source rights, licensed supplier fixture, accurate price/currency/variants/media provenance and rate-limit/privacy behavior remain external.
 
 ## External source verification
 - Firecrawl structured product scrape (fields when available): https://github.com/firecrawl/firecrawl-docs/blob/main/advanced-scraping-guide.mdx
