@@ -126,6 +126,10 @@ vi.mock("@/lib/lineup/lineup.functions", () => ({
   getPublicSessionLineup: vi.fn(),
   claimLineupSpot: vi.fn(),
   joinAndClaimLineupSpot: vi.fn(),
+  // Opt-in split-halves join is imported by PickSpotSheet even when OFF.
+  // Missing this export makes Vitest's mock namespace throw before the
+  // ordinary free/paid join path can execute.
+  joinAndClaimSplitLineupSpot: vi.fn(),
   releaseMyLineupSpot: vi.fn(),
   getSessionPrivateLinks: vi.fn(),
 }));
@@ -657,7 +661,7 @@ describe("023 T14 PickSpotSheet", () => {
         expect(props.onProfileRequired).toHaveBeenCalledWith(requirement, {
           teamIndex: 0,
           slot: "FIXO",
-        }),
+        }, undefined), // optional halves_selected is omitted in legacy mode
       );
       expect(props.onOpenChange).toHaveBeenCalledWith(false);
       expect(props.onJoinPaid).not.toHaveBeenCalled();
@@ -683,7 +687,7 @@ describe("023 T14 PickSpotSheet", () => {
         expect(props.onProfileRequired).toHaveBeenCalledWith(requirement, {
           teamIndex: 0,
           slot: "FIXO",
-        }),
+        }, undefined), // optional halves_selected is omitted in legacy mode
       );
       expect(props.onOpenChange).toHaveBeenCalledWith(false);
       expect(props.onDone).not.toHaveBeenCalled();
