@@ -68,7 +68,7 @@ export const Route = createFileRoute("/sitemap-recaps.xml")({
 
           const { data: sessionRows, error: sessionErr } = await (supabaseAdmin as any)
             .from("sessions")
-            .select("id, title, city, venue_name, start_at, end_at, updated_at, status, visibility, recap_text")
+            .select("id, slug, title, city, venue_name, start_at, end_at, updated_at, status, visibility, recap_text")
             .eq("visibility", "public")
             .neq("status", "cancelled")
             .lt("end_at", nowIso)
@@ -83,20 +83,34 @@ export const Route = createFileRoute("/sitemap-recaps.xml")({
 
           const sessionIds = rows.map((r) => r.id).filter(Boolean);
 
-          const [{ data: reviewRows }, { data: photoRows }] = await Promise.all([
+          const [{ data: reviewRows, error: reviewErr }, { data: albumRows, error: albumErr }] = await Promise.all([
             (supabaseAdmin as any)
               .from("session_reviews")
               .select("session_id, stars, review_text")
               .in("session_id", sessionIds)
               .eq("status", "visible")
               .eq("consent_public", true)
-              .eq("verified_attendance", true) // Phase C: verified reviews only (guest/member never count)
+              .eq("verified_attendance", true)
               .eq("reviewer_kind", "verified"),
             (supabaseAdmin as any)
-              .from("gallery_photos")
-              .select("session_id")
-              .in("session_id", sessionIds),
+              .from("gallery_albums")
+              .select("id,session_id")
+              .in("session_id", sessionIds)
+              .eq("is_public", true)
+              .eq("visibility", "public")
+              .is("hidden_at", null)
+              .is("deleted_at", null)
+              .is("archived_at", null)
+              .limit(2000),
           ]);
+          if (reviewErr || albumErr || (albumRows ?? []).length >= 2000) throw new Error("recap_source_incomplete");
+          const albumSession = new Map<string,string>((albumRows ?? []).map((a: {id:string;session_id:string})=>[a.id,a.session_id]));
+          const albumIds = [...albumSession.keys()];
+          const {data: photoRows,error:photoErr} = albumIds.length
+            ? await (supabaseAdmin as any).from("gallery_items").select("album_id")
+                .in("album_id", albumIds).eq("is_video", false).limit(5000)
+            : {data:[],error:null};
+          if (photoErr || (photoRows ?? []).length >= 5000) throw new Error("recap_photo_sample_incomplete");
 
           const reviewsBySession = new Map<string, Array<{ stars: number; review_text?: string | null }>>();
           for (const rev of (reviewRows ?? []) as Array<any>) {
@@ -108,8 +122,8 @@ export const Route = createFileRoute("/sitemap-recaps.xml")({
           }
 
           const photosBySession = new Map<string, number>();
-          for (const ph of (photoRows ?? []) as Array<any>) {
-            const sid = String(ph.session_id ?? "");
+          for (const ph of (photoRows ?? []) as Array<{ album_id: string }>) {
+            const sid = albumSession.get(ph.album_id);
             if (!sid) continue;
             photosBySession.set(sid, (photosBySession.get(sid) ?? 0) + 1);
           }
@@ -121,6 +135,7 @@ export const Route = createFileRoute("/sitemap-recaps.xml")({
             const writeUp = String(r.recap_text ?? "");
             return {
               id: r.id,
+              slug: r.slug ?? null,
               title: r.title ?? "Session",
               city: r.city ?? null,
               venue_name: r.venue_name ?? null,

@@ -385,7 +385,7 @@ export async function notifyIndexNowIfRecapQualifies(
     const [sessionRes, reviewRes, photoRes] = await Promise.all([
       admin
         .from("sessions")
-        .select("id, title, city, venue_name, start_at, end_at, status, visibility, recap_text")
+        .select("id, slug, title, city, venue_name, start_at, end_at, status, visibility, recap_text")
         .eq("id", sessionId)
         .maybeSingle(),
       admin
@@ -396,10 +396,7 @@ export async function notifyIndexNowIfRecapQualifies(
         .eq("consent_public", true)
         .eq("verified_attendance", true)
         .eq("reviewer_kind", "verified"),
-      admin
-        .from("gallery_photos")
-        .select("id", { count: "exact", head: true })
-        .eq("session_id", sessionId),
+      loadPublicSessionPhotos(admin, sessionId),
     ]);
     if (sessionRes.error || reviewRes.error) {
       console.warn("[indexnow] recap read failed; ping skipped", sessionId);
@@ -410,6 +407,7 @@ export async function notifyIndexNowIfRecapQualifies(
 
     const recap = buildAutoRecapOnSessionEnd({
       id: session.id,
+      slug: session.slug ?? null,
       title: session.title ?? "Session",
       city: session.city ?? null,
       venue_name: session.venue_name ?? null,
@@ -653,7 +651,38 @@ export const listPublicSessionReviews = createServerFn({ method: "POST" })
     };
   });
 
-const recapInput = z.object({ session_id: z.string().uuid() }).strict();
+export type PublicSessionPhoto = { id: string; url: string; caption: string | null };
+export async function loadPublicSessionPhotos(db: any, sessionId: string): Promise<{ count: number; photos: PublicSessionPhoto[] }> {
+  const { data: albums, error: albumsError } = await db.from("gallery_albums").select("id")
+    .eq("session_id", sessionId).eq("is_public", true).eq("visibility", "public")
+    .is("hidden_at", null).is("deleted_at", null).is("archived_at", null).limit(100);
+  if (albumsError) throw new Error(albumsError.message);
+  const albumIds = (albums ?? []).map((a: { id: string }) => a.id);
+  if (!albumIds.length) return { count: 0, photos: [] };
+  const [total, media] = await Promise.all([
+    db.from("gallery_items").select("id", {count:"exact",head:true}).in("album_id",albumIds).eq("is_video",false),
+    db.from("gallery_items").select("id,url,caption").in("album_id",albumIds).eq("is_video",false)
+      .order("created_at",{ascending:false}).limit(12),
+  ]);
+  if(total.error || media.error) throw new Error("public_gallery_unavailable");
+  const photos = ((media.data ?? []) as Array<{id:string;url:string;caption?:string|null}>)
+    .filter((p)=> typeof p.url==="string" && /^https:\/\//i.test(p.url))
+    .map((p)=>({id:p.id,url:p.url,caption:typeof p.caption==="string"?p.caption.slice(0,180):null}));
+  return {count:Number(total.count??0),photos};
+}
+
+/** Safe public match-gallery listing; gallery images are not attributed to reviews. */
+export const listPublicSessionPhotos = createServerFn({method:"POST"})
+  .inputValidator((d:unknown)=>z.object({session_id:z.string().uuid()}).strict().parse(d))
+  .handler(async({data})=>{
+    if(!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) return {photos:[] as PublicSessionPhoto[],count:0};
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const {data:session,error}=await supabaseAdmin.from("sessions").select("visibility").eq("id",data.session_id).maybeSingle();
+    if(error || session?.visibility!=="public") return {photos:[] as PublicSessionPhoto[],count:0};
+    return loadPublicSessionPhotos(supabaseAdmin,data.session_id);
+  });
+
+const recapInput = z.object({ session_id: z.union([z.string().uuid(), z.string().regex(/^[a-z0-9][a-z0-9-]{1,179}$/)]) }).strict();
 
 /**
  * T144 — the public recap payload.
@@ -687,8 +716,8 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
 
     const { data: session, error: sessionError } = await db
       .from("sessions")
-      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug, host_id, venue_id, capacity, fee_cents, currency, description")
-      .eq("id", data.session_id)
+      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status, slug, host_id, venue_id, capacity, fee_cents, currency, description, mvp_voting_closes_at, mvp_resolved_at")
+      .eq(/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(data.session_id) ? "id" : "slug", data.session_id)
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
     if (!session) return null;
@@ -696,27 +725,26 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     // missing visibility. Cancelled / QA / not-ended recaps stay readable but are never
     // index-eligible (the shared predicate below decides).
     if (String((session as any).visibility ?? "").toLowerCase() !== "public") return null;
-    // Only reviews the reviewer consented to publish, visible, and QR-verified
-    // count toward the public recap aggregate.
+    const resolvedSessionId = String((session as any).id);
+    // Display every approved, public-consented review (guest/member/verified).
+    // Only QR-verified reviews count toward SEO aggregate stars and indexing.
     const { data: reviews, error: reviewError } = hasServiceKey
       ? await db
           .from("session_reviews")
-          .select("id, stars, review_text, created_at, reviewer_kind, verified_attendance")
-          .eq("session_id", data.session_id)
+          .select("id, stars, review_text, created_at, reviewer_kind, verified_attendance, guest_name")
+          .eq("session_id", resolvedSessionId)
           .eq("status", "visible")
           .eq("consent_public", true)
-          .eq("verified_attendance", true)
-          .eq("reviewer_kind", "verified")
           .order("created_at", { ascending: false })
           .limit(100)
       : { data: [], error: null };
     if (reviewError) throw new Error(reviewError.message);
 
-    // Photos live in the session gallery album (T182 writes them there).
-    const { count: photoCount } = await db
-      .from("gallery_photos")
-      .select("id", { count: "exact", head: true })
-      .eq("session_id", data.session_id);
+    // Show only already-public gallery media. These are session photographs,
+    // not attachments to a particular review.
+    const { count: photoCount, photos: publicPhotos } = hasServiceKey
+      ? await loadPublicSessionPhotos(db, resolvedSessionId)
+      : { count: 0, photos: [] as PublicSessionPhoto[] };
 
     const writeUp = String((session as any).recap_text ?? "");
     const verifiedReviews = (
@@ -727,6 +755,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         created_at: string;
         reviewer_kind?: string;
         verified_attendance?: boolean;
+        guest_name?: string | null;
       }>
     ).filter((r) => r.verified_attendance === true && r.reviewer_kind === "verified");
 
@@ -735,6 +764,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     const { buildAutoRecapOnSessionEnd } = await import("@/lib/recap-auto.server");
     const recap = buildAutoRecapOnSessionEnd({
       id: (session as any).id,
+      slug: (session as any).slug ?? null,
       title: (session as any).title ?? "Session",
       start_at: (session as any).start_at ?? null,
       end_at: (session as any).end_at ?? null,
@@ -752,7 +782,7 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
     const indexEligible = recap.eligible;
     // 027 T041: the automatic story, read with the failure-aware lookup. A private draft or a
     // missing article yields no URL; a failed read is reported as failed, never as "none".
-    const storyLookup = await loadSessionArticleRowOutcome(db, data.session_id);
+    const storyLookup = await loadSessionArticleRowOutcome(db, resolvedSessionId);
     const story =
       storyLookup.state === "found"
         ? { lookup: "found" as const, ...summarizeSessionArticleRow(storyLookup.row) }
@@ -779,12 +809,16 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
         venue_name: (session as any).venue_name ?? null,
         city: (session as any).city ?? null,
         slug: (session as any).slug ?? null,
+        status: (session as any).status ?? null,
+        mvp_voting_closes_at: (session as any).mvp_voting_closes_at ?? null,
+        mvp_resolved_at: (session as any).mvp_resolved_at ?? null,
       },
-      reviews: verifiedReviews,
+      reviews: ((reviews ?? []) as Array<{ id: string; stars: number; review_text: string; created_at: string; reviewer_kind?: string; verified_attendance?: boolean; guest_name?: string | null }>),
       aggregateRating: computeVerifiedAggregateRating(verifiedReviews),
       writeUp,
       writeUpWords: recap.summary.writeUpWords,
       photoCount: photoCount ?? 0,
+      publicPhotos,
       indexEligible,
       story,
     };
