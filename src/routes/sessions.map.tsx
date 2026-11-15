@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { isUUID } from "@/lib/routes";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,10 +10,10 @@ import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text"
 import { z } from "zod";
 import { MapChip as Chip } from "@/components/map/MapChip";
 import { cn } from "@/lib/utils";
-import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMyHostedMapSessions } from "@/lib/sessions/host-map.functions";
 import { hostedMapLocations } from "@/lib/sessions/host-map-derive";
+import { resolveHostingMapAccess } from "@/lib/sessions/hosting-map-access";
 import { deriveMapMarkers } from "@/lib/sessions-list-derive";
 import { useGeoStore } from "@/lib/geo";
 import { useDiscoveryOrigin, useDiscoveryMode } from "@/lib/discovery-origin";
@@ -55,7 +55,9 @@ const mapSearchSchema = z.object({
  */
 export const Route = createFileRoute("/sessions/map")({
   validateSearch: (s) => mapSearchSchema.parse(s),
-  beforeLoad: async () => requireAuthClient(),
+  // Public discovery stays open to guests. Hosted sessions are client-gated
+  // until authBoot.authConfirmed, not a 900ms timeout that can falsely log
+  // out a slow signed-in user. The host endpoint independently enforces auth.
   head: () => ({
     meta: [
       { title: "Discovery Map — ILWIR Sessions" },
@@ -88,7 +90,7 @@ function SessionsMapPage() {
   const geo = useGeoStore();
   const origin = useDiscoveryOrigin();
   const setDiscoveryMode = useDiscoveryMode((s) => s.setMode);
-  const { user } = useAuth();
+  const { user, authConfirmed } = useAuth();
   const { reduced } = useMotionPreference();
   const search = useSearch({ from: "/sessions/map" });
   const [query, setQuery] = useState("");
@@ -100,6 +102,20 @@ function SessionsMapPage() {
     (RADIUS_OPTIONS.find((r) => r === search.radius) ?? 25) as RadiusKm,
   );
   const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
+  // Direct links and same-route navigation must update the visible mode too.
+  // A local tab click does not alter the URL, but a changed route search does.
+  useEffect(() => { setMode(search.mode ?? "discover"); }, [search.mode]);
+  // Keep the selected public session on a post-login return, but never
+  // accept an arbitrary external URL as an auth redirect destination.
+  const hostingReturnPath = useMemo(
+    () => `/sessions/map?mode=hosting${search.focus && isUUID(search.focus) ? `&focus=${encodeURIComponent(search.focus)}` : ""}`,
+    [search.focus],
+  );
+  const hostingAccess = resolveHostingMapAccess(mode, user?.id, authConfirmed);
+  useEffect(() => {
+    if (hostingAccess !== "sign-in") return;
+    navigate({ to: "/login", search: { redirect: hostingReturnPath } as never, replace: true });
+  }, [hostingAccess, hostingReturnPath, navigate]);
   const [selection, setSelection] = useState<{ actorId: string | null; value: any } | null>(null);
   const selected = selection?.actorId === (user?.id ?? null) ? selection?.value : null;
   const setSelected = useCallback((value: any | null) => {
@@ -326,6 +342,38 @@ function SessionsMapPage() {
     setRadiusKm(25);
     setMode("discover");
   };
+
+  // Server-side beforeLoad cannot see browser storage and TanStack may reuse
+  // its result during hydration. Gate Hosted UI until a real user resolves,
+  // not until the auth boot's ~900ms fallback (unknown is not anonymous).
+  // Crucially this prevents "0 hosted sessions" being shown to guests.
+  if (hostingAccess === "checking" || hostingAccess === "sign-in") {
+    return (
+      <div role="region" aria-label="Hosting map account access" data-testid="map-hosting-auth-gate" className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#07120f] px-5 py-10 text-pearl">
+        <section className="w-full max-w-sm rounded-3xl border border-gold/25 bg-[#0b1b16] p-6 shadow-[0_18px_52px_-23px_rgba(0,0,0,0.8)]">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl border border-gold/35 bg-gold/10 text-gold"><Crown className="h-6 w-6" aria-hidden /></div>
+          <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">Your hosting map</h1>
+          <p className="mt-2 text-sm leading-relaxed text-pearl/80">
+            {authConfirmed
+              ? "Sign in to see sessions you host, even when they are private or outside your selected region."
+              : "Checking your account before opening your hosted sessions…"}
+          </p>
+          <Link
+            to="/login"
+            search={{ redirect: hostingReturnPath } as never}
+            className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-core px-4 text-sm font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            Sign in to view hosting
+          </Link>
+          <Link to="/sessions/map" search={{ mode: "discover" } as never}
+            onClick={() => setMode("discover")}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-white/25 px-4 text-sm font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
+            Explore public sessions
+          </Link>
+        </section>
+      </div>
+    );
+  }
 
   return (
     /* T094 — mapOpen preset (src/lib/motion-presets.ts): the destination must

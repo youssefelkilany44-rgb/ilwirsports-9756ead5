@@ -1161,4 +1161,11 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R97 new owner annotations A157–A158 (15 Nov MYT)
 - [x] [A157][Group 1] Fix hosting map to query authenticated, host-owned upcoming/in-progress rows independently of nearby discovery; all locations + private; gold crown/host label, fit bounds, explicit missing-coordinates and empty states; source test coverage added.
 - [x] [A158][Group 2] Add motion-safe radar sweep to homepage Selected Region card icon only, pause offscreen and honor reduced-motion; source test coverage added.
-- [ ] [R97] Protected guard + GitHub/Lovable deployment confirmation, authenticated host-map QA. See r97-host-map-radar-20261115.md.
+- [x] [R97 release] Protected guard passed; PR #71 merged SHA 608549b8ba38460b35eb192e488b200a83e9e208; Lovable imported exact SHA and custom-domain HTTP 200 x-deployment-id stable UUID 4fb3ae1c-8ec2-4c79-a8e7-f789ef877929. See PR #71 QA closeout.
+- [ ] [R97 D authenticated] Actual host-owned rows/pins and signed-in home radar visual QA still require role-specific browser access.
+
+## R98 — post-R97 remaining groups G1/G5 (15 Nov MYT)
+- [x] [G1 source] Auth-confirmed Hosting map UI; never show '0 hosted' for guests/unknown, preserve Discover guest, sign-in deep-link and real host-only query. 14 new assertions.
+- [x] [G5 source] Reject invalid / nonfinite lat/lng before Leaflet marker construction; preserve coordinate-free host list. 60/60 targeted tests (6 suites) first pass.
+- [ ] [R98 C/D] Full protected guard, GitHub merge, Lovable exact imported source and served deployment UUID, guest 320/375/535/768/mobile smoke. Authenticated actual host/guest auth and radar acceptance separately OPEN.
+- [ ] [OTHER OWNER GROUPS] Outstanding real host/player paid/free joining and payment moderation, phone/gender onboarding, forecast/provider, 48h FCM, GSC/AdSense, attendance/XP migration remain open; external review/credentials required, no synthetic production writes.
