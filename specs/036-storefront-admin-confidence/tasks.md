@@ -1238,3 +1238,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B integrity] Lovable R164 import removed previewAuthStorage per-key A-B-A revision guard; restored known-good guard from 976e0d in 53b5f7e4d.
 - [ ] [C] Combined protected TypeScript + full pre-push security/lockfile/guard, safe PR merge onto latest Lovable bot SHA d56136f, exact Lovable import, publish and live deployment ID.
 - [ ] [D] Authenticated Gallery photo/video at 375/505, mobile upload using approved fixture, public recap and article new signed image loads, guest privacy, video controls, article full slug old->new verified post migration, sessions 27/27 smoke. No fake media or user writes in tests.
+
+## R166 safe public review/gallery Realtime (derived R164, 16 Nov 2026)
+- [x] [A] Confirm R164/R165 deployment and public signed photo HTTP 200 real pixels; 12/12 live Chrome guest/admin 375/536 PASS.
+- [x] [A] Article old short slug -> full premium-title 301, canonical 200, old alias in DB metadata.
+- [x] [B] Discover inactive Postgres Changes and restricted session_reviews SELECT privileges; choose sanitized Broadcast, no raw table publication or GRANT SELECT.
+- [x] [B] Implement scoped after-triggers for approved review public visibility changes and public album/item changes, content-free signal, client subscribe + automatic refresh/fallback/throttle.
+- [x] [B] Disposable PGlite security test and React-hook coverage.
+- [ ] [C] Protected 8GB TS, migration safe DDL read/rollback, PRE-PUSH GUARD, PR review and merge.
+- [ ] [D] Lovable import/publish confirmed, live DB migration apply after lock check, WebSocket event receipt with no manual page refresh, real browser XP/review/guest privacy acceptance.
