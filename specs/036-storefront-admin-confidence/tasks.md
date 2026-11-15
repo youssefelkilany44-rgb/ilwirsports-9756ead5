@@ -1167,15 +1167,23 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R98 — post-R97 remaining groups G1/G5 (15 Nov MYT)
 - [x] [G1 source] Auth-confirmed Hosting map UI; never show '0 hosted' for guests/unknown, preserve Discover guest, sign-in deep-link and real host-only query. 14 new assertions.
 - [x] [G5 source] Reject invalid / nonfinite lat/lng before Leaflet marker construction; preserve coordinate-free host list. 60/60 targeted tests (6 suites) first pass.
-- [ ] [R98 C/D] Full protected guard, GitHub merge, Lovable exact imported source and served deployment UUID, guest 320/375/535/768/mobile smoke. Authenticated actual host/guest auth and radar acceptance separately OPEN.
+- [x] [R98 release/guest] Protected full guard and 60/60 tests; PR #72 merged SHA db70f64412552d7e06c4fdeb8e29b317ca2b80de; Lovable imported exact SHA, HTTP200 stable deployment 87131b6b-fa3b-4b18-b30f-769788e4597a; guest Chrome Hosting sign-in/deep-link and Discover parity on 320/375/535/768px passed.
+- [ ] [R98 D authenticated] Real host-owned rows/private pins and signed-in radar/account-restore remain unverified because connected host query failed internally.
 - [ ] [OTHER OWNER GROUPS] Outstanding real host/player paid/free joining and payment moderation, phone/gender onboarding, forecast/provider, 48h FCM, GSC/AdSense, attendance/XP migration remain open; external review/credentials required, no synthetic production writes.
 
 ## R99 G1 — joined-player T14 regression harness recovery (15 Nov MYT)
 - [x] Legacy `023-join-pick-confirm.test.tsx` baseline independently reproduced 31 passed / 20 failed on R98 main; root cause absent split-halves mock export and outdated 2-arg onProfileRequired assertion. Test-only repair returns 51/51 PASS without touching live join logic.
-- [ ] [R99 release] Test-only protected guard and PR merge, Lovable exact merged SHA sync and served deployment confirmation if published.
+- [x] [R99 test-only release] Protected guard PASS and 82/82 combined tests; PR #73 merged SHA 8e8f3962dfdbd27f43a81589551dbe766386cfa3, Lovable imported exact SHA. No redundant standalone app publish; subsequent R100 deployment includes R99 test fixes.
 - [ ] [G1 authenticated] New-player phone/category, free/paid 1H/FULL, waitlist, join/leave/rejoin, host QR/receipt moderation and private/guest two-account mobile E2E still require authorized role identities; no real payment or attendance claims from Vitest.
 
 ## R100 G5 — show genuine discovery and hosted markers above mobile bottom sheet (15 Nov MYT)
 - [x] R98 live guest Chrome: Discover 2 sessions returned with valid 9.2/9.5km distances, 320/375/535 px 0 visible pins after 7.5s; 768 px 2 pins. Reproduced viewport-framing gap, no JS error. Official Leaflet fitBounds API researched.
 - [x] R100 source: include actual region/GPS origin and marker coords in Discover bounds, only hosted venues in Hosting bounds, reserve top overlays/bottom mid-sheet and fit even one hosted pin, preserve selected focus; 11 focused unit checks.
-- [ ] [R100 release] Guard, PR, Lovable exact SHA and new stable production deployment UUID, live mobile smoke. Signed-in host pins/GPS physically and touch-interactions remain D-phase open.
+- [x] [R100 release/guest] Full guard PASS and 88/88 tests; PR #74 merged SHA a61d65b4f0ff87336f7240dbf310fced1ae6a086, Lovable imported exact SHA, production HTTP200 deployment 41c2fe9c-920d-47d2-b964-8a6048604e52; real Chrome 320/375/535/768px, 2 list sessions and 2 actual pins above bottom sheet each, no errors/overflow, 4/4 PASS.
+- [ ] [R100 D authenticated/device] Signed-in host pins, real GPS on physical phone, true touch/gesture acceptance still require approved account/device QA.
+
+## R101 G5 — city/manual browse controls remain honest with GPS granted (15 Nov MYT)
+- [x] [A] Live Chrome permission-denied and synthetic GPS-granted: selecting Singapore updated nearby query but stale origin pill still said Kuala Lumpur; while GPS granted, no Choose city control. Pin preview backdrop closes normally on unobscured tap.
+- [x] [B] Public Discover always permits city selection; correct browse label, active-GPS vs manual override, conditional Location is off text, hide cached GPS refresh badge during manual browse. No device GPS or session coordinate mutations.
+- [ ] [C] Focused regression and protected full guard; normal PR + Lovable exact SHA.
+- [ ] [D] Actual custom-domain deployment UUID and clean Chrome 320/375/535/768 GPS denied/granted/manual city controls. Physical device and signed-in host remain independent open.

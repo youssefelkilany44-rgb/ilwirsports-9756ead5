@@ -31,6 +31,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { createSessionClusterIcon, createSessionPinIcon } from "@/lib/map/pins";
 import { buildMapFitCoordinates, mapFitPadding, type SessionMapScope } from "@/lib/map/map-viewport-fit";
+import { deriveMapBrowseLocation } from "@/lib/map/map-location-ui";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -145,7 +146,10 @@ function SessionsMapPage() {
 
   const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
   const geoReady = mapLat != null && mapLng != null;
-  const usingCachedLocation = origin.source === "gps" && geo.fromCache;
+  // A manually chosen city overrides the map's search centre, not the device
+  // fix. Never advertise that a manual place is GPS or show its old region.
+  const { shownBrowsePlace, browsingByGps } = deriveMapBrowseLocation(origin, manualPlace);
+  const usingCachedLocation = browsingByGps && geo.fromCache;
 
   const { data: sports } = useSportsCatalog({ allowedOnly: true });
 
@@ -564,18 +568,26 @@ function SessionsMapPage() {
 
         {/* The origin must agree with Home and the Sessions list. Region coordinates
             are browsing centres, not the user's physical device position. */}
-        {mode === "discover" && origin.source !== "gps" && (
+        {mode === "discover" && (
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
-              className="inline-flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-xl border border-gold/30 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
-              aria-label={`Browsing around ${origin.label}. Use device location instead`}
-              data-testid="map-discovery-origin"
-            >
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-              <span className="truncate">{origin.label} · Use GPS</span>
-            </button>
+            {browsingByGps ? (
+              <span data-testid="map-device-gps-active" role="status" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-core/35 bg-[#081411]/95 px-3 text-[11px] font-semibold text-emerald-glow shadow-md">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Device GPS · active
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
+                className="inline-flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-xl border border-gold/30 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                aria-label={`Browsing around ${shownBrowsePlace}. Use device location instead`}
+                data-testid="map-discovery-origin"
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+                <span className="truncate">{shownBrowsePlace} · Use GPS</span>
+              </button>
+            )}
+            {/* City browsing is a voluntary override even with GPS enabled. */}
             <button
               type="button"
               onClick={() => setShowCitySearch((v) => !v)}
@@ -604,8 +616,8 @@ function SessionsMapPage() {
         )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
-        {mode === "discover" && showCitySearch && origin.source !== "gps" && (
-          <ManualLocationBanner onPick={(lat, lng, label) => {
+        {mode === "discover" && showCitySearch && (
+          <ManualLocationBanner gpsUnavailable={geoBlocked} onPick={(lat, lng, label) => {
             setManualPlace({ lat, lng, label });
             setShowCitySearch(false);
           }} />
@@ -699,11 +711,11 @@ function formatTime(iso?: string | null) {
 }
 
 /**
- * Banner shown when browser geolocation is denied or unavailable.
- * Offers a city search (Nominatim forward geocode) plus a one-tap
- * fallback to a sensible default city center so the map stays usable.
+ * Explicit manual city chooser, available whether the device GPS is granted
+ * or unavailable. City coordinates are only the browse/search centre.
+ * Uses Nominatim search with preset city fallbacks.
  */
-function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, label: string) => void }) {
+function ManualLocationBanner({ onPick, gpsUnavailable }: { onPick: (lat: number, lng: number, label: string) => void; gpsUnavailable: boolean }) {
   const [city, setCity] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -739,12 +751,14 @@ function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number, l
     <div className="pointer-events-auto rounded-2xl border border-white/25 bg-[#081411]/95 p-4 shadow-2xl backdrop-blur-md">
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-core/10 text-emerald-glow">
-          <MapPinOff className="h-3.5 w-3.5" />
+          {gpsUnavailable ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold text-pearl">Location is off</p>
+          <p className="text-[12px] font-semibold text-pearl">{gpsUnavailable ? "Location is off" : "Choose a city"}</p>
           <p className="mt-0.5 text-[11px] text-mist">
-            Type a city to center the map, or use a default below.
+            {gpsUnavailable
+              ? "Type a city to browse without turning GPS on, or use a suggested place below."
+              : "Browse another city without changing your device location."}
           </p>
         </div>
       </div>
