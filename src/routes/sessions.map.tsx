@@ -30,6 +30,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { createSessionClusterIcon, createSessionPinIcon } from "@/lib/map/pins";
+import { buildMapFitCoordinates, mapFitPadding, type SessionMapScope } from "@/lib/map/map-viewport-fit";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -391,7 +392,7 @@ function SessionsMapPage() {
         center={center}
         markers={visibleMarkers}
         selectedId={selected?.id ?? null}
-        fitToMarkers={mode === "hosting" && !selected}
+        fitScope={mode}
         onSelect={(id) => {
           const s = sessions.find((x: any) => x.id === id);
           if (s) {
@@ -802,13 +803,13 @@ function DarkLeafletMap({
   center,
   markers,
   selectedId,
-  fitToMarkers,
+  fitScope,
   onSelect,
 }: {
   center: { lat: number; lng: number };
   markers: Marker[];
   selectedId: string | null;
-  fitToMarkers?: boolean;
+  fitScope: SessionMapScope;
   onSelect: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -875,21 +876,19 @@ function DarkLeafletMap({
         cluster.addLayer(mk);
       });
       cluster.addTo(mapRef.current);
-      // Host pins may be outside the viewer's selected region. Reframe the
-      // entire authored fixture set (not nearby/GPS), keeping markers below
-      // the overlay and above the bottom sheet. A selected pin wins focus.
-      if (fitToMarkers && markers.length > 0 && !selectedId) {
-        if (markers.length === 1) {
-          mapRef.current.setView([markers[0].lat, markers[0].lng], 14, { animate: false });
-        } else {
-          const hostBounds = L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number]));
-          mapRef.current.fitBounds(hostBounds, {
-            paddingTopLeft: [32, 150],
-            paddingBottomRight: [32, 180],
-            maxZoom: 14,
-            animate: false,
-          });
-        }
+      // R100: mobile map tiles rendered while discover sessions ~9km from
+      // the region centre had NO visible pins at 320–535px, even though the
+      // list had two rows. Frame real session pins in the uncovered portion
+      // above the bottom sheet. Discover includes the honest GPS/region origin;
+      // Hosting fits ONLY the owner's global venues. Focused pin wins.
+      const fitPoints = buildMapFitCoordinates(fitScope, center, markers, selectedId);
+      if (fitPoints.length > 0) {
+        const mapSize = mapRef.current.getSize();
+        mapRef.current.fitBounds(L.latLngBounds(fitPoints), {
+          ...mapFitPadding(mapSize.x, mapSize.y),
+          maxZoom: 14,
+          animate: false,
+        });
       }
       const invalidate = createInvalidator(() => mapRef.current);
       const detachResize = attachResizeListeners(ref.current, invalidate);
@@ -906,7 +905,7 @@ function DarkLeafletMap({
       cleanup?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center.lat, center.lng, JSON.stringify(markers), selectedId, fitToMarkers]);
+  }, [center.lat, center.lng, JSON.stringify(markers), selectedId, fitScope]);
 
   return (
     <>
