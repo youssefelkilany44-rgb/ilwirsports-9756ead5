@@ -7826,3 +7826,8 @@ New branch fix/spec036-r96-ten-annotations from main R95 merged SHA 1751b389b1d5
 
 ## R97 A157-A158 follow-up (15 Nov MYT)
 Two grouped owner browser annotations after R96: Hosting map omitted owned sessions because it filtered the already-nearby public first page by host ID; now uses owner-scoped `listMyHostedMapSessions` with independent GPS/radius, mappable owned markers auto-framed and gold-host label, plus true empty/unmapped states. Homepage regional icon is authentic radar conic sweep, visibility-gated and reduced-motion safe. Full rationale, test/release limitations: specs/036-storefront-admin-confidence/r97-host-map-radar-20261115.md. Real host account and privacy QA must be verified separately, do not claim from source alone.
+
+## 2026-11-15 MYT — R102-H / A159 in isolated non-host History invitation branch
+- Worktree `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/r102-history-invite`, branch `fix/036-history-player-invite-r102`, based on origin/main `b2fca09dc8b1b5cefd61e31df7d5aa6823720b7e` (GitHub/Lovable source match at initial read). All existing dirty old agent worktrees preserved.
+- Source `src/routes/_tabs.sessions.tsx`: existing one-copy-CTA message/handler promoted outside host-only ternary, while non-host keeps original Review session · Check XP link. Host remains with one review invitation CTA, separate Use again untouched. No auth, review/attendance, XP, payment, QR or DB change.
+- Tests: review route UX + MVP invitation 10/10 PASS in isolated worktree (new regression in 036-review-70-82-route-ux.test.ts). No production release claimed yet. Run 8 GB TypeScript, focused guards, protected main release gate, diff review, safe PR/merge/Lovable deploy and real authorized browser acceptance before closure.

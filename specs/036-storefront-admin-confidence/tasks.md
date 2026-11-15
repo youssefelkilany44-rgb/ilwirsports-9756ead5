@@ -1187,3 +1187,10 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Public Discover always permits city selection; correct browse label, active-GPS vs manual override, conditional Location is off text, hide cached GPS refresh badge during manual browse. No device GPS or session coordinate mutations.
 - [ ] [C] Focused regression and protected full guard; normal PR + Lovable exact SHA.
 - [ ] [D] Actual custom-domain deployment UUID and clean Chrome 320/375/535/768 GPS denied/granted/manual city controls. Physical device and signed-in host remain independent open.
+
+## R102-H / A159 — non-host participant review-invitation sharing (15 Nov MYT)
+- [x] [A] Owner History screenshot /sessions?tab=mine&sub=history and Comment 1: host has Copy player review invitation; joined non-host must retain Review session · Check XP AND gain the exact same copy invitation button/message. No new message wording, attendance/review eligibility or XP changes.
+- [x] [B] History SessionRow now renders one shared invitation button for both roles, conditionally retains non-host review link, and leaves host's separate Use again link alone. Existing clipboard fallback and premium review link shared unchanged.
+- [x] [B tests] Review-route and MVP invitation focused suites 10/10 PASS, including new one-copy-button/one-nonhost-link regression; no database/migration dependency.
+- [ ] [C] Independent TypeScript, focused security/route and protected pre-push guard; non-force PR/merge after checking newer Lovable bot ancestry; Lovable import exact main SHA.
+- [ ] [D] Actual signed-in host/non-host finished-session History at 320/375/505/desktop: host single invitation in review-action container, non-host both actions, copy clipboard exact same body/URL, review link opens original ended session, no overflow/JS errors; confirm published deployment ID and live custom domain. Do not mark live until witnessed.

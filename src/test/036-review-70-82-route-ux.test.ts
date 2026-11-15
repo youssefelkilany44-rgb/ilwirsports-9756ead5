@@ -42,6 +42,22 @@ describe("Spec036 A76-A81 owner annotations — review route and clarity", () =>
     expect(history).not.toContain("Earn +40 XP on review");
   });
 
+  it("shows a shared copy invitation to hosts and non-host participants, keeping the participant review action", () => {
+    const start = history.indexOf('data-testid="history-session-review-actions"');
+    const end = history.indexOf('<span aria-live="polite"', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const actions = history.slice(start, end);
+    expect(actions).toContain("Copy player review invitation");
+    expect(actions).toContain("buildReviewWhatsAppMessage");
+    expect(actions).toContain("setReviewLinkCopied(await copyTextWithFallback(invitation))");
+    expect(actions).not.toContain("s.is_host ? (");
+    expect(actions).toContain("{!s.is_host && (");
+    expect(actions).toContain("Review session · Check XP");
+    expect((actions.match(/<button\b/g) ?? []).length).toBe(1);
+    expect((actions.match(/<a href=/g) ?? []).length).toBe(1);
+  });
+
   it("places one set of recap/article links AFTER the review form, not before", () => {
     expect((reviewRoute.match(/<SessionReviewReadingLinks/g) ?? []).length).toBe(1);
     expect(reviewRoute.indexOf("<SessionReviewReadingLinks")).toBeGreaterThan(reviewRoute.indexOf("<SessionReviewDeepLinkSheet"));
