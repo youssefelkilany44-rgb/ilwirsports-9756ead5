@@ -1,3 +1,5 @@
+import { OwnSessionReview } from "@/components/reviews/OwnSessionReview";
+import { useSessionPublicRefresh } from "@/hooks/use-session-public-refresh";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -157,6 +159,9 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
         // index would publish every thin recap.
         { name: "robots", content: recapRobots(loaderData.decision) },
         { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        { name: "twitter:card", content: "summary" },
         { property: "og:url", content: url },
       ],
       links: [{ rel: "canonical", href: url }],
@@ -192,7 +197,14 @@ function RecapPage() {
   const router = useRouter();
   // The recap body renders from the loader, so the server HTML carries the write-up,
   // the verified reviews and the rating, not a spinner.
-  const loaderData = Route.useLoaderData();
+  const initialData = Route.useLoaderData();
+  const refreshPublic = useServerFn(getRecapPublicData);
+  const publicQ = useQuery({ queryKey: ["recap-public-live", initialData?.session.id ?? sessionId],
+    enabled: !!initialData, queryFn: () => refreshPublic({ data: { session_id: initialData?.session.id ?? sessionId } }),
+    refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const live = publicQ.data;
+  const loaderData = initialData && live ? { ...initialData, ...live, pageRating: live.aggregateRating } : initialData;
+  useSessionPublicRefresh(initialData?.session.id ?? sessionId);
   const actualSessionId = loaderData?.session.id ?? sessionId;
 
   // T144 — awards and XP stay behind sign-in. The recap itself is public;
@@ -549,7 +561,8 @@ function RecapPage() {
             </div>
           </section>
 
-          <PublicSessionGallery photos={loaderData.publicPhotos} />
+          <OwnSessionReview sessionId={actualSessionId} />
+          <PublicSessionGallery photos={loaderData.publicPhotos} onRetry={() => void publicQ.refetch()} />
           <RecapReviewsBlock
             reviews={loaderData.reviews}
             rating={loaderData.pageRating}

@@ -1,6 +1,9 @@
+import { ReviewPlayerIdentity } from "./ReviewPlayerIdentity";
+import type { PublicPlayer } from "@/lib/session-review/public-projections";
 import { ReviewStaffChip } from "./ReviewStaffChip";
 
 export type RecapReviewRow = {
+  profile?: PublicPlayer | null;
   id: string;
   stars: number;
   review_text: string;
@@ -55,7 +58,7 @@ export function RecapReviewsBlock({
             <li key={review.id} className="rounded-2xl border border-border/60 bg-onyx/40 p-3">
               <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-mist">
                 <span className="font-semibold text-pearl">
-                  {review.reviewer_kind === "guest" ? (review.guest_name?.trim() || "Guest") : "ILWIR player"}
+                  <ReviewPlayerIdentity profile={review.profile} fallback={review.reviewer_kind === "guest" ? (review.guest_name?.trim() || "Guest") : "ILWIR player"} />
                 </span>
                 <span className="rounded-full border border-border/60 px-2 py-0.5">
                   {review.reviewer_kind === "verified" && review.verified_attendance ? "QR-verified attendee" : review.reviewer_kind === "guest" ? "Guest review" : "Member feedback · not QR verified"}
