@@ -35,8 +35,12 @@ import {
 } from "@/lib/recap-seo";
 import { RecapReviewsBlock } from "@/components/reviews/RecapReviewsBlock";
 import { RecapStoryLink } from "@/components/reviews/RecapStoryLink";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
+import { RecapXpActivity } from "@/components/reviews/RecapXpActivity";
+import { PublicSessionGallery } from "@/components/reviews/PublicSessionGallery";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,179}$/;
 
 const CATEGORY_META: Record<
   MvpCategory,
@@ -88,7 +92,7 @@ const CATEGORY_META: Record<
 
 export const Route = createFileRoute("/sessions_/$sessionId/recap")({
   beforeLoad: async ({ params }) => {
-    if (!UUID_RE.test(params.sessionId)) {
+    if (!UUID_RE.test(params.sessionId) && !SLUG_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
     }
     // T144 — the recap is publicly readable, because a page only a signed-in
@@ -99,17 +103,21 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
   loader: async ({ params }) => {
     const data = await getRecapPublicData({ data: { session_id: params.sessionId } });
     if (!data) return null;
-    // Every review in this table is an authenticated, QR-verified attendee
-    // until T180 adds reviewer kinds; then the same call narrows to verified.
+    // Keep existing UUID links working, but use the unique, readable session slug
+    // as the public recap URL. No private recap is redirected or exposed.
+    if (data.session.slug && params.sessionId !== data.session.slug) {
+      throw redirect({ to: "/sessions/$sessionId/recap", params: { sessionId: data.session.slug }, replace: true });
+    }
+    // Verified rating and SEO exclude unverified approved member/guest feedback.
     // Phase C review (Major): index only an eligible session (public, ended, not cancelled,
     // not QA) that also clears the content threshold; otherwise noindex and no rating.
     const threshold = recapIndexDecision({
-      verifiedReviews: data.reviews.length,
+      verifiedReviews: data.reviews.filter((r) => r.verified_attendance === true && r.reviewer_kind === "verified").length,
       writeUpWords: data.writeUpWords,
       photos: data.photoCount,
     });
     const decision = data.indexEligible ? threshold : { ...threshold, indexable: false };
-    const verifiedForRecap = data.reviews.map((r) => ({
+    const verifiedForRecap = data.reviews.filter((r) => r.verified_attendance && r.reviewer_kind === "verified").map((r) => ({
       stars: r.stars,
       reviewerKind: "verified" as const,
     }));
@@ -120,7 +128,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
     return { ...data, decision, pageRating, structuredRating };
   },
   head: ({ loaderData, params }) => {
-    const url = `${APP_ORIGIN}/sessions/${params.sessionId}/recap`;
+    const url = `${APP_ORIGIN}/sessions/${encodeURIComponent(loaderData?.session.slug ?? params.sessionId)}/recap`;
     if (!loaderData) {
       return {
         meta: [{ title: "Session Recap — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
@@ -185,14 +193,15 @@ function RecapPage() {
   // The recap body renders from the loader, so the server HTML carries the write-up,
   // the verified reviews and the rating, not a spinner.
   const loaderData = Route.useLoaderData();
+  const actualSessionId = loaderData?.session.id ?? sessionId;
 
   // T144 — awards and XP stay behind sign-in. The recap itself is public;
   // who won MVP is not.
   const { user: authUser } = useAuth();
   const awardsQ = useQuery({
-    queryKey: ["mvp-awards", sessionId],
-    enabled: !!authUser?.id,
-    queryFn: () => fetchAwards({ data: { session_id: sessionId } }),
+    queryKey: ["mvp-awards", actualSessionId],
+    enabled: !!authUser?.id && !!loaderData,
+    queryFn: () => fetchAwards({ data: { session_id: actualSessionId } }),
   });
 
   if (!loaderData) {
@@ -200,6 +209,9 @@ function RecapPage() {
   }
 
   const s = loaderData.session;
+  const matchEnded = !!s.end_at && Date.parse(s.end_at) <= Date.now() && s.status !== "cancelled";
+  const mvpClosesAt = s.mvp_voting_closes_at;
+  const votingStillOpen = !!mvpClosesAt && Date.parse(mvpClosesAt) > Date.now() && !s.mvp_resolved_at;
   const awardsLoading = !!authUser?.id && awardsQ.isLoading;
   const awards = ((awardsQ.data as any)?.awards ?? []) as Array<any>;
   const mvpAwards = awards.filter((a) => a.category === "mvp");
@@ -216,7 +228,7 @@ function RecapPage() {
     <>
       <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+3rem)]">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur-xl">
-          <BackButton fallbackTo={`/sessions/${sessionId}`} />
+          <BackButton fallbackTo={`/sessions/${actualSessionId}`} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
               Recap
@@ -259,7 +271,11 @@ function RecapPage() {
               <p className="mt-4 text-sm text-mist">Loading awards…</p>
             ) : mvpAwards.length === 0 ? (
               <p className="mt-4 text-sm text-mist">
-                No MVP selected yet. The host can still award one for 24 hours after the session.
+                {votingStillOpen && mvpClosesAt
+                  ? `No official MVP yet. Voting closes ${new Intl.DateTimeFormat("en-MY", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuala_Lumpur" }).format(new Date(mvpClosesAt))} MYT. The system selects the winner after voting closes.`
+                  : mvpClosesAt
+                    ? "MVP voting has closed. Awaiting automatic settlement and the official result."
+                    : "No official MVP selected. Voting is managed by the session-wide 48-hour ballot, not a manual host award."}
               </p>
             ) : (
               <ul className="mt-3 space-y-3">
@@ -318,6 +334,20 @@ function RecapPage() {
             )}
           </motion.section>
 
+          {/* The same protected, live MVP ballot/tally as the session review page.
+              Public recap stays readable; guests never get private player profiles or vote controls. */}
+          {matchEnded ? (
+            authUser?.id ? (
+              <section aria-label="Session MVP voting" data-testid="recap-mvp-voting">
+                <SessionWrapupCard sessionId={actualSessionId} status="completed" />
+              </section>
+            ) : (
+              <p className="rounded-2xl border border-border/60 bg-card/60 p-4 text-sm text-mist">
+                MVP voting is open only to the host and joined players. Sign in to see the public tally; private player profiles stay protected.
+              </p>
+            )
+          ) : null}
+
           {/* Award breakdown */}
           <motion.section
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -335,7 +365,7 @@ function RecapPage() {
                 </h3>
               </div>
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Total XP</p>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Honour XP only</p>
                 <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
               </div>
             </div>
@@ -377,6 +407,10 @@ function RecapPage() {
               </ul>
             )}
           </motion.section>
+
+          {/* Record actual earned XP separately from official MVP honours.
+              A review submission or join is never inferred as verified attendance. */}
+          {authUser?.id ? <RecapXpActivity sessionId={actualSessionId} /> : null}
 
           {/* Highlights — one block per tied #1 winner */}
           {mvpAwards.map((mvp, idx) => {
@@ -515,6 +549,7 @@ function RecapPage() {
             </div>
           </section>
 
+          <PublicSessionGallery photos={loaderData.publicPhotos} />
           <RecapReviewsBlock
             reviews={loaderData.reviews}
             rating={loaderData.pageRating}
@@ -525,7 +560,7 @@ function RecapPage() {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link
               to="/sessions/$sessionId"
-              params={{ sessionId }}
+              params={{ sessionId: actualSessionId }}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-pearl"
             >
               Back to session
