@@ -1157,3 +1157,8 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Pending payment re-choice without clearing approved/refunded; mobile QR expand/save, standalone confirmed tick, shorter package copy, premium home discovery & action hierarchy, map filter disclosure/manual city/contrast, WhatsApp five-pillars language.
 - [x] [C] Focused 9-suite 63/63 tests and 8GB TypeScript pass as of first run; final full pre-push guard still to execute after final commit.
 - [ ] [D] Authenticated two-role paid lifecycle/host payments and map; guest cross-width browser, actual live Lovable SHA/UUID.
+
+## R97 new owner annotations A157–A158 (15 Nov MYT)
+- [x] [A157][Group 1] Fix hosting map to query authenticated, host-owned upcoming/in-progress rows independently of nearby discovery; all locations + private; gold crown/host label, fit bounds, explicit missing-coordinates and empty states; source test coverage added.
+- [x] [A158][Group 2] Add motion-safe radar sweep to homepage Selected Region card icon only, pause offscreen and honor reduced-motion; source test coverage added.
+- [ ] [R97] Protected guard + GitHub/Lovable deployment confirmation, authenticated host-map QA. See r97-host-map-radar-20261115.md.

@@ -12,6 +12,8 @@ import { MapChip as Chip } from "@/components/map/MapChip";
 import { cn } from "@/lib/utils";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
+import { listMyHostedMapSessions } from "@/lib/sessions/host-map.functions";
+import { hostedMapLocations } from "@/lib/sessions/host-map-derive";
 import { deriveMapMarkers } from "@/lib/sessions-list-derive";
 import { useGeoStore } from "@/lib/geo";
 import { useDiscoveryOrigin, useDiscoveryMode } from "@/lib/discovery-origin";
@@ -74,6 +76,7 @@ type Marker = {
   /** Occupancy tone: emerald=open, gold=filling, rose=last spots, neutral=unknown. */
   tone?: "open" | "filling" | "last" | "unknown";
   isJoinedOrHosted?: boolean;
+  isHosted?: boolean;
 };
 
 const MAX_PERSONAL_MAP_SESSION_IDS = 100;
@@ -117,10 +120,11 @@ function SessionsMapPage() {
   //    have no cached fix at all and the browser can prompt silently after
   //    a short delay.
   useEffect(() => {
-    // A cached coordinate must be refreshed, not permanently treated as GPS.
-    // Avoid re-request loops: the store records lastRequestedAt immediately.
+    // Hosting uses owned sessions regardless of location. Never prompt for
+    // device GPS just to display the user's own hosted map.
+    if (mode === "hosting") return;
     if (geo.status === "idle" || (geo.fromCache && geo.lastRequestedAt == null)) geo.request();
-  }, [geo]);
+  }, [geo, mode]);
 
   const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
   const geoReady = mapLat != null && mapLng != null;
@@ -132,6 +136,13 @@ function SessionsMapPage() {
   const backendWhen: "any" | "today" | "tomorrow" | "week" = when === "weekend" ? "week" : when;
 
   const fetchNearby = useServerFn(listNearbySessions);
+  const fetchHosted = useServerFn(listMyHostedMapSessions);
+  const hostedQuery = useQuery({
+    queryKey: ["session-map-hosted", user?.id ?? null],
+    enabled: mode === "hosting" && Boolean(user?.id),
+    staleTime: 30_000,
+    queryFn: () => readForSessionActor(user?.id ?? null, () => fetchHosted({ data: {} })),
+  });
   const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useInfiniteQuery({
       queryKey: [
@@ -166,7 +177,7 @@ function SessionsMapPage() {
         }
       },
       getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-      enabled: geoReady,
+      enabled: mode === "discover" && geoReady,
       placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === (user?.id ?? null) ? prev : undefined,
       staleTime: 30_000,
     });
@@ -177,20 +188,21 @@ function SessionsMapPage() {
   );
 
   const sessions = useMemo<any[]>(() => {
-    let list = rawSessions;
-    // Hosting mode: only sessions where the current user is host.
-    if (mode === "hosting" && user?.id) {
-      list = list.filter((s: any) => s.host_id === user.id);
+    // Hosting is independent of public discovery radius/time/sport/GPS. Own
+    // sessions are authorised server-side, including private or distant ones.
+    if (mode === "hosting") {
+      const own = ((hostedQuery.data as any)?.items ?? []) as any[];
+      const term = query.trim().toLocaleLowerCase();
+      return term ? own.filter((s) => String(s.title ?? "").toLocaleLowerCase().includes(term)) : own;
     }
-    // Weekend = Fri/Sat/Sun within the week window.
     if (when === "weekend") {
-      list = list.filter((s: any) => {
+      return rawSessions.filter((s: any) => {
         const d = new Date(s.start_at).getDay();
         return d === 5 || d === 6 || d === 0;
       });
     }
-    return list;
-  }, [rawSessions, mode, user?.id, when]);
+    return rawSessions;
+  }, [rawSessions, mode, when, hostedQuery.data, query]);
 
   const toneFor = (s: any): Marker["tone"] => {
     const cap = Number(s.capacity ?? 0);
@@ -218,6 +230,7 @@ function SessionsMapPage() {
         sportSlug: s?.sports?.slug ?? null,
         hostId: s?.host_id ?? null,
         tone: toneFor(s),
+        isHosted: mode === "hosting" && s?.host_id === user?.id,
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,8 +281,8 @@ function SessionsMapPage() {
     () => markers.map((marker) => ({
       ...marker,
       isJoinedOrHosted:
-        ownMapParticipationAvailable &&
-        (marker.hostId === user?.id || ownMapSessionIds.has(marker.id)),
+        marker.hostId === user?.id ||
+        (ownMapParticipationAvailable && ownMapSessionIds.has(marker.id)),
     })),
     [markers, ownMapParticipationAvailable, ownMapSessionIds, user?.id],
   );
@@ -301,11 +314,11 @@ function SessionsMapPage() {
   }, [mapLat, mapLng, selected?.lat, selected?.lng]);
 
   const filtersActive =
-    query.trim().length > 0 ||
-    sportId !== null ||
-    when !== "any" ||
-    radiusKm !== 25 ||
-    mode !== "discover";
+    mode === "discover" &&
+    (query.trim().length > 0 ||
+      sportId !== null ||
+      when !== "any" ||
+      radiusKm !== 25);
   const resetFilters = () => {
     setQuery("");
     setSportId(null);
@@ -330,6 +343,7 @@ function SessionsMapPage() {
         center={center}
         markers={visibleMarkers}
         selectedId={selected?.id ?? null}
+        fitToMarkers={mode === "hosting" && !selected}
         onSelect={(id) => {
           const s = sessions.find((x: any) => x.id === id);
           if (s) {
@@ -358,7 +372,7 @@ function SessionsMapPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search nearby…"
+              placeholder={mode === "hosting" ? "Search your hosted sessions…" : "Search nearby…"}
               className="min-w-0 w-full bg-transparent text-sm font-medium text-pearl placeholder:text-pearl/65 focus:outline-none"
             />
             {query && (
@@ -382,6 +396,9 @@ function SessionsMapPage() {
             onClick={() => {
               haptic(8);
               setMode("discover");
+              setSelected(null);
+              setShowFilters(false);
+              setQuery("");
             }}
             icon={<Radar className="h-3 w-3" />}
             label="Discover"
@@ -391,12 +408,17 @@ function SessionsMapPage() {
             onClick={() => {
               haptic(8);
               setMode("hosting");
+              setSelected(null);
+              setShowFilters(false);
+              setShowCitySearch(false);
+              setQuery("");
+              setSheetSnap("mid");
             }}
             icon={<Crown className="h-3 w-3" />}
             label="Hosting"
           />
         </div>
-        <button
+        {mode === "discover" && <button
           type="button"
           onClick={() => setShowFilters((v) => !v)}
           aria-expanded={showFilters}
@@ -405,9 +427,15 @@ function SessionsMapPage() {
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
           Filters{filtersActive ? " · Active" : ""}
-        </button>
+        </button>}
         </div>
-        {showFilters && (
+        {mode === "hosting" && (
+          <div data-testid="host-map-scope" role="status" className="pointer-events-auto inline-flex w-fit max-w-full items-center gap-2 rounded-xl border border-gold/45 bg-[#081411]/95 px-3 py-2 text-[12px] font-semibold text-gold shadow-lg">
+            <Crown className="h-4 w-4 shrink-0" aria-hidden />
+            {hostedQuery.isLoading ? "Finding your hosted sessions…" : `${sessions.length} hosted ${sessions.length === 1 ? "session" : "sessions"} · All locations`}
+          </div>
+        )}
+        {mode === "discover" && showFilters && (
         <div id="session-map-filters" data-testid="map-filter-panel" className="pointer-events-auto max-h-[min(48dvh,420px)] space-y-3 overflow-y-auto rounded-2xl border border-white/20 bg-[#081411]/95 p-3 shadow-2xl backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[12px] font-semibold text-pearl">Refine your search</p>
@@ -487,7 +515,7 @@ function SessionsMapPage() {
 
         {/* The origin must agree with Home and the Sessions list. Region coordinates
             are browsing centres, not the user's physical device position. */}
-        {origin.source !== "gps" && (
+        {mode === "discover" && origin.source !== "gps" && (
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -511,7 +539,7 @@ function SessionsMapPage() {
         )}
 
         {/* Cached location pill — offers an explicit refresh that prompts only when the user wants it. */}
-        {usingCachedLocation && !geoBlocked && (
+        {mode === "discover" && usingCachedLocation && !geoBlocked && (
           <button
             type="button"
             onClick={() => {
@@ -527,13 +555,13 @@ function SessionsMapPage() {
         )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
-        {showCitySearch && origin.source !== "gps" && (
+        {mode === "discover" && showCitySearch && origin.source !== "gps" && (
           <ManualLocationBanner onPick={(lat, lng, label) => {
             setManualPlace({ lat, lng, label });
             setShowCitySearch(false);
           }} />
         )}
-        {manualPlace && (
+        {mode === "discover" && manualPlace && (
           <span className="pointer-events-auto inline-flex rounded-full border border-emerald-core/30 bg-background/90 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow">
             Searching around {manualPlace.label} · selected place
           </span>
@@ -554,19 +582,25 @@ function SessionsMapPage() {
         snap={sheetSnap}
         onSnapChange={setSheetSnap}
         sessions={sessions}
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={() => refetch()}
-        isFetchingNextPage={isFetchingNextPage}
-        hasNextPage={!!hasNextPage}
-        onLoadMore={() => fetchNextPage()}
+        isLoading={mode === "hosting" ? (!user?.id || hostedQuery.isLoading) : isLoading}
+        isError={mode === "hosting" ? hostedQuery.isError : isError}
+        onRetry={() => { if (mode === "hosting") void hostedQuery.refetch(); else void refetch(); }}
+        isFetchingNextPage={mode === "discover" && isFetchingNextPage}
+        hasNextPage={mode === "discover" && !!hasNextPage}
+        onLoadMore={() => { if (mode === "discover") void fetchNextPage(); }}
         onPickPin={(s) => {
           setSelected(s);
         }}
         filtersActive={filtersActive}
         onResetFilters={resetFilters}
-        geoReady={geoReady}
-        geoBlocked={geoBlocked}
+        geoReady={mode === "hosting" || geoReady}
+        geoBlocked={mode === "discover" && geoBlocked}
+        hostingMode={mode === "hosting"}
+        unmappedHostedCount={mode === "hosting" ? sessions.length - hostedMapLocations(sessions).length : 0}
+        hostedTruncated={mode === "hosting" && Boolean((hostedQuery.data as any)?.truncated)}
+        hostingSearchActive={mode === "hosting" && query.trim().length > 0}
+        hostedTotalCount={mode === "hosting" ? ((hostedQuery.data as any)?.items?.length ?? 0) : 0}
+        onClearHostedSearch={() => setQuery("")}
       />
       </motion.div>
   );
@@ -720,11 +754,13 @@ function DarkLeafletMap({
   center,
   markers,
   selectedId,
+  fitToMarkers,
   onSelect,
 }: {
   center: { lat: number; lng: number };
   markers: Marker[];
   selectedId: string | null;
+  fitToMarkers?: boolean;
   onSelect: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -783,6 +819,7 @@ function DarkLeafletMap({
             tone: m.tone,
             selected: m.id === selectedId,
             isJoinedOrHosted: m.isJoinedOrHosted,
+            isHosted: m.isHosted,
           }),
         });
         mk.on("click", () => onSelect(m.id));
@@ -790,6 +827,22 @@ function DarkLeafletMap({
         cluster.addLayer(mk);
       });
       cluster.addTo(mapRef.current);
+      // Host pins may be outside the viewer's selected region. Reframe the
+      // entire authored fixture set (not nearby/GPS), keeping markers below
+      // the overlay and above the bottom sheet. A selected pin wins focus.
+      if (fitToMarkers && markers.length > 0 && !selectedId) {
+        if (markers.length === 1) {
+          mapRef.current.setView([markers[0].lat, markers[0].lng], 14, { animate: false });
+        } else {
+          const hostBounds = L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number]));
+          mapRef.current.fitBounds(hostBounds, {
+            paddingTopLeft: [32, 150],
+            paddingBottomRight: [32, 180],
+            maxZoom: 14,
+            animate: false,
+          });
+        }
+      }
       const invalidate = createInvalidator(() => mapRef.current);
       const detachResize = attachResizeListeners(ref.current, invalidate);
       const detachLock = installModalLock(() => mapRef.current);
@@ -805,7 +858,7 @@ function DarkLeafletMap({
       cleanup?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center.lat, center.lng, JSON.stringify(markers), selectedId]);
+  }, [center.lat, center.lng, JSON.stringify(markers), selectedId, fitToMarkers]);
 
   return (
     <>
@@ -849,6 +902,12 @@ function BottomSheet({
   onResetFilters,
   geoReady,
   geoBlocked,
+  hostingMode,
+  unmappedHostedCount,
+  hostedTruncated,
+  hostingSearchActive,
+  hostedTotalCount,
+  onClearHostedSearch,
 }: {
   snap: "peek" | "mid" | "full";
   onSnapChange: (s: "peek" | "mid" | "full") => void;
@@ -864,6 +923,12 @@ function BottomSheet({
   onResetFilters: () => void;
   geoReady: boolean;
   geoBlocked: boolean;
+  hostingMode: boolean;
+  unmappedHostedCount: number;
+  hostedTruncated: boolean;
+  hostingSearchActive: boolean;
+  hostedTotalCount: number;
+  onClearHostedSearch: () => void;
 }) {
   const [vh, setVh] = useState(0);
   useEffect(() => {
@@ -913,14 +978,22 @@ function BottomSheet({
         type="button"
         onClick={() => onSnapChange(snap === "peek" ? "mid" : snap === "mid" ? "full" : "peek")}
         className="flex min-h-14 w-full flex-col items-center justify-center pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-        aria-label="Toggle nearby list"
+        aria-label={hostingMode ? "Toggle my hosted sessions list" : "Toggle nearby list"}
       >
         <span className="h-1 w-10 rounded-full bg-mist/40" aria-hidden />
         <span className="mt-2 text-[12px] font-bold tracking-[0.06em] text-pearl">
-          Nearby sessions {sessions.length ? `· ${sessions.length}` : ""}
+          {hostingMode ? "My hosted sessions" : "Nearby sessions"} · {sessions.length}
         </span>
       </button>
       <div className="mt-3 h-[calc(100%-56px)] overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
+        {hostingMode && unmappedHostedCount > 0 && (
+          <p role="status" data-testid="host-map-missing-venue" className="mb-2 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-[12px] leading-snug text-pearl">
+            {unmappedHostedCount} hosted {unmappedHostedCount === 1 ? "session has" : "sessions have"} no map coordinates. {unmappedHostedCount === 1 ? "It is" : "They are"} listed below; set a venue location to show {unmappedHostedCount === 1 ? "its pin" : "their pins"}.
+          </p>
+        )}
+        {hostedTruncated && (
+          <p role="status" className="mb-2 text-[12px] text-gold">Showing the first 200 upcoming hosted sessions.</p>
+        )}
         {showWaitingForLocation ? (
           <div className="space-y-2" aria-busy="true">
             {[0, 1, 2].map((i) => (
@@ -947,7 +1020,7 @@ function BottomSheet({
         ) : isError && sessions.length === 0 ? (
           <div className="grid place-items-center px-4 py-12 text-center">
             <p className="font-display text-base font-semibold text-pearl">
-              Couldn't load nearby sessions
+              {hostingMode ? "Couldn't load hosted sessions" : "Couldn't load nearby sessions"}
             </p>
             <p className="mt-1 max-w-xs text-[12px] text-mist">
               Your connection blinked. Tap retry to try again.
@@ -961,7 +1034,28 @@ function BottomSheet({
             </button>
           </div>
         ) : sessions.length === 0 ? (
-          <EmptyMapState
+          hostingMode ? (
+            <div data-testid="host-map-empty" className="grid place-items-center px-4 py-12 text-center">
+              <Crown className="h-9 w-9 text-gold" aria-hidden />
+              <p className="mt-3 font-display text-base font-semibold text-pearl">
+                {hostingSearchActive && hostedTotalCount > 0 ? "No hosted sessions match this search" : "No active or upcoming hosted sessions"}
+              </p>
+              <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-pearl/75">
+                {hostingSearchActive && hostedTotalCount > 0
+                  ? "Try a different session title, or clear the search to see all your hosted games."
+                  : "Sessions you host appear here, even when they're outside your region or marked private."}
+              </p>
+              {hostingSearchActive && hostedTotalCount > 0 ? (
+                <button type="button" onClick={onClearHostedSearch} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-core px-4 text-[12px] font-bold text-onyx">
+                  Clear search
+                </button>
+              ) : (
+                <Link to="/sessions/new" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-core px-4 text-[12px] font-bold text-onyx">
+                  Host a session
+                </Link>
+              )}
+            </div>
+          ) : <EmptyMapState
             filtersActive={filtersActive}
             onResetFilters={onResetFilters}
             geoBlocked={geoBlocked && !geoReady}
@@ -986,8 +1080,10 @@ function BottomSheet({
                         {s.title}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
+                        {hostingMode && <span className="inline-flex items-center gap-1 font-semibold text-gold"><Crown className="h-3 w-3" aria-hidden /> Host</span>}
                         <span className="text-emerald-glow">{s.sports?.name ?? "Session"}</span>
                         <span>{formatTime(s.start_at)}</span>
+                        {hostingMode && hostedMapLocations([s]).length === 0 && <span className="text-amber-200">Location not mapped</span>}
                         {s.distance_km != null && (
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
@@ -1013,7 +1109,7 @@ function BottomSheet({
                       onSnapChange("peek");
                     }}
                     aria-label={`Show ${s.title} on map`}
-                    className="absolute right-10 top-3 grid h-7 w-7 place-items-center rounded-full bg-card/80 text-mist hairline-soft hover:text-emerald-glow"
+                    className="absolute right-10 top-2 grid min-h-11 min-w-11 place-items-center rounded-xl bg-card/80 text-pearl hairline-soft hover:text-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow"
                   >
                     <MapPin className="h-3.5 w-3.5" />
                   </button>
