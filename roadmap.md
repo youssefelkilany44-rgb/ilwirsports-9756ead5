@@ -1,5 +1,8 @@
 # Commerce + Competition Release Convergence
 
+## Spec036 R164 (source only)
+- [ ] Seven targeted media/review/XP/MVP/slug repairs and regression tests; no live writes or release.
+
 ## Spec036 P0/P1 safety slice (2026-11-09)
 - [ ] Review eligibility, distinct exactly-once review XP, and no review-derived attendance; reviewed forward-only SQL plus regressions.
 - [ ] Hero job request lifetime, stale ownership fencing, provider/storage errors and retry coverage.
