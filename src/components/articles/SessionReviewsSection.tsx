@@ -1,7 +1,8 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { listPublicSessionReviews } from "@/lib/session-reviews.functions";
+import { listPublicSessionReviews, listPublicSessionPhotos } from "@/lib/session-reviews.functions";
+import { PublicSessionGallery } from "@/components/reviews/PublicSessionGallery";
 import { useI18n } from "@/lib/i18n";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -60,11 +61,13 @@ function formatDate(value: string): string | null {
  * time, paged on the server (SB-31): "Show more reviews" asks for the next
  * offset and appends it, so a long list costs one small read per page instead of
  * one big read. Read-only for everyone; the review link appears only after the
- * session has ended. The aggregate rating the server returns is deliberately not
- * shown here (spec 022 FR-073).
+ * session has ended. Show the verified-only aggregate separately; every approved
+ * public review still carries its own stars, including member/guest reviews.
  */
 export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: Props) {
   const listFn = useServerFn(listPublicSessionReviews);
+  const listPhotos = useServerFn(listPublicSessionPhotos);
+  const photosQ = useQuery({ queryKey: ["session-public-gallery",sessionId], queryFn:()=>listPhotos({ data:{session_id:sessionId} }) });
   const { t } = useI18n();
   const reviewsQ = useInfiniteQuery({
     queryKey: ["session-article-reviews", sessionId],
@@ -202,11 +205,19 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
   }
 
   return (
+    <>
+    {photosQ.data?.photos?.length ? <PublicSessionGallery photos={photosQ.data.photos} /> : null}
     <section aria-labelledby={headingId} className="mt-12">
       <h2 id={headingId} className="font-display text-xl font-semibold">
         {t("articles.reviews.heading")}
       </h2>
+      {reviewsQ.data?.pages?.[0]?.aggregateRating?.reviewCount && reviewsQ.data.pages[0].aggregateRating.ratingValue != null ? (
+        <p data-testid="article-verified-rating" className="mt-2 text-sm text-amber-200">
+          ★ {reviewsQ.data.pages[0].aggregateRating.ratingValue.toFixed(1)} / 5 · {reviewsQ.data.pages[0].aggregateRating.reviewCount} QR-verified public reviews
+        </p>
+      ) : null}
       {body}
     </section>
+    </>
   );
 }

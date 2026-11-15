@@ -2,9 +2,9 @@
  * T184 (FR-087) — Automated Session Recap Engine, IndexNow ping, and internal links.
  *
  * Design invariants:
- * 1. Canonical recap URLs always use the immutable session UUID
- *    (`https://ilwirsports.app/sessions/${session.id}/recap`), so two sessions
- *    with the exact same title never collide.
+ * 1. Canonical recap URLs prefer the unique, stored session slug for a readable
+ *    title link; sessions without a slug retain the immutable UUID fallback.
+ *    The sessions_slug_unique database index prevents duplicate public slugs.
  * 2. Refuses non-ended, cancelled, non-public (private/unlisted), or `[QA]`
  *    sessions so test or private sessions never leak into recaps, sitemaps, or
  *    internal link rails.
@@ -34,6 +34,7 @@ export const INDEXNOW_TIMEOUT_MS = 5000;
 export type AutoRecapSessionInput = {
   id: string;
   title: string;
+  slug?: string | null;
   sport_name?: string | null;
   city?: string | null;
   host_id?: string | null;
@@ -90,7 +91,9 @@ export { isQaSessionTitle };
 
 export function buildAutoRecapOnSessionEnd(session: AutoRecapSessionInput): AutoRecapResult {
   const cleanId = String(session.id ?? "").trim();
-  const path = `/sessions/${encodeURIComponent(cleanId)}/recap`;
+  const candidateSlug = String(session.slug ?? "").trim();
+  const canonicalKey = /^[a-z0-9][a-z0-9-]{1,179}$/.test(candidateSlug) ? candidateSlug : cleanId;
+  const path = `/sessions/${encodeURIComponent(canonicalKey)}/recap`;
   const url = `${APP_ORIGIN}${path}`;
 
   const rawReviews = session.verified_reviews ?? [];
