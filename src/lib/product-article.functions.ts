@@ -44,7 +44,7 @@ export const ProductArticleOutput = z.object({
   slug: z
     .string()
     .min(1)
-    .max(120)
+    .max(160)
     .regex(/^[a-z0-9-]+$/),
   excerpt: z.string().max(280),
   seo_title: z.string().max(60),

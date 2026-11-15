@@ -46,48 +46,42 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,179}$/;
 
 const CATEGORY_META: Record<
   MvpCategory,
-  { label: string; icon: any; tone: string; xp: number; tagline: string }
+  { label: string; icon: any; tone: string; tagline: string }
 > = {
   mvp: {
     label: "Session MVP",
     icon: Crown,
     tone: "from-gold/40 via-amber-300/20 to-transparent border-gold/70 text-gold",
-    xp: 120,
     tagline: "Carried the session with conviction.",
   },
   leadership: {
     label: "Leadership",
     icon: Shield,
     tone: "from-emerald-core/30 via-emerald-glow/10 to-transparent border-emerald-core/60 text-emerald-glow",
-    xp: 80,
     tagline: "Set the tone for everyone on the pitch.",
   },
   workrate: {
     label: "Workrate",
     icon: Flame,
     tone: "from-rose-400/25 via-amber-300/10 to-transparent border-rose-400/50 text-rose-200",
-    xp: 80,
     tagline: "Never stopped running.",
   },
   respect: {
     label: "Respect",
     icon: HandHeart,
     tone: "from-sky-400/25 via-emerald-glow/10 to-transparent border-sky-400/50 text-sky-200",
-    xp: 60,
     tagline: "Brought adab to every interaction.",
   },
   most_improved: {
     label: "Most Improved",
     icon: TrendingUp,
     tone: "from-violet-400/25 via-emerald-glow/10 to-transparent border-violet-400/50 text-violet-200",
-    xp: 50,
     tagline: "Leveled up visibly this session.",
   },
   brotherhood: {
     label: "Brotherhood",
     icon: Users,
     tone: "from-emerald-glow/25 via-gold/10 to-transparent border-emerald-glow/50 text-emerald-glow",
-    xp: 40,
     tagline: "Held the circle together.",
   },
 };
@@ -232,7 +226,7 @@ function RecapPage() {
   const isTied = mvpAwards.length > 1;
 
   const totalXp = awards.reduce(
-    (sum, a) => sum + (a.xp ?? 0),
+    (sum, a) => sum + (a.category === "mvp" ? a.xp ?? 0 : 0),
     0,
   );
 

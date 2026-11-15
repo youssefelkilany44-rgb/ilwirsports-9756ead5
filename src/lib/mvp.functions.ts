@@ -43,7 +43,10 @@ export const getSessionMvpAwards = createServerFn({ method: "GET" })
       }
     }
 
-    const ledger = await supabase.from("xp_events").select("user_id,reason,ref_type,amount")
+    const visibleSession = await supabase.from("sessions").select("id").eq("id", data.session_id).maybeSingle();
+    if (visibleSession.error || !visibleSession.data) throw new Error("mvp_session_unavailable");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ledger = await supabaseAdmin.from("xp_events").select("user_id,reason,ref_type,amount")
       .eq("ref_id", data.session_id).in("ref_type", ["match", "mvp_win"]).limit(1001);
     if (ledger.error || !ledger.data || ledger.data.length >= 1001) throw new Error("mvp_ledger_unavailable");
     return {
