@@ -3,7 +3,9 @@
  * routes (e.g. /blog/best-futsal-courts-kuala-lumpur) match first;
  * unknown slugs fall through to this dynamic route.
  */
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { resolvePublicArticleAlias } from "@/lib/article-slug-alias.functions";
+import { safeArticleSlug } from "@/lib/article-slug-alias";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
 import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
@@ -48,6 +50,10 @@ function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: s
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
+    if (safeArticleSlug(params.slug)) {
+      const canonicalSlug = await resolvePublicArticleAlias({ data: { slug: params.slug } });
+      if (canonicalSlug) throw redirect({ to: "/blog/$slug", params: { slug: canonicalSlug }, statusCode: 301 });
+    }
     let article;
     try {
       // Timeout → null → the same non-500 notFound as a backend hiccup.
@@ -119,6 +125,7 @@ export const Route = createFileRoute("/blog/$slug")({
         },
         { property: "og:site_name", content: APP_BRAND },
         { name: "twitter:card", content: "summary_large_image" },
+        ...(loaderData.hero_url?.startsWith("https://") ? [{ name: "twitter:image", content: loaderData.hero_url }] : []),
         loaderData.published_at
           ? { property: "article:published_time", content: loaderData.published_at }
           : null,
