@@ -28,11 +28,19 @@ describe("source detection", () => {
     expect(detectSourceProvider("https://shopee.com.my/product/123/456")).toBe("shopee");
     expect(detectSourceProvider("https://www.aliexpress.com/item/100500.html")).toBe("aliexpress");
     expect(detectSourceProvider("https://brand.example/products/boot")).toBe("generic");
+    expect(detectSourceProvider("https://mobile.yangkeduo.com/goods.html?goods_id=1234567")).toBe("pinduoduo");
+    expect(detectSourceProvider("https://www.pinduoduo.com/goods.html?goods_id=1234567")).toBe("pinduoduo");
+    expect(detectSourceProvider("https://www.temu.com/product.html?goods_id=99887766")).toBe("temu");
+    expect(detectSourceProvider("https://temu.to/redirect")).toBe("temu");
+    expect(detectSourceProvider("https://temu.com.evil.example/goods")).toBe("generic");
+    expect(detectSourceProvider("https://notyangkeduo.com/goods")).toBe("generic");
     expect(detectSourceProvider("not a url")).toBe("generic");
   });
 
   it("marks JS/anti-bot marketplaces as protected", () => {
     expect(isProtectedMarketplace("shopee")).toBe(true);
+    expect(isProtectedMarketplace("pinduoduo")).toBe(true);
+    expect(isProtectedMarketplace("temu")).toBe(true);
     expect(isProtectedMarketplace("generic")).toBe(false);
   });
 
@@ -40,6 +48,10 @@ describe("source detection", () => {
     expect(sourceProductIdFromUrl("https://www.aliexpress.com/item/100500.html")).toBe("100500");
     expect(sourceProductIdFromUrl("https://shopee.com.my/thing-i.123.456")).toBe("123.456");
     expect(sourceProductIdFromUrl("https://brand.example/p/boot")).toBeNull();
+    expect(sourceProductIdFromUrl("https://mobile.yangkeduo.com/goods.html?goods_id=1234567&foo=bar")).toBe("1234567");
+    expect(sourceProductIdFromUrl("https://www.temu.com/goods.html?goods_id=99887766")).toBe("99887766");
+    expect(sourceProductIdFromUrl("https://other.example/goods.html?goods_id=99887766")).toBeNull();
+    expect(sourceProductIdFromUrl("https://www.temu.com/goods.html?goods_id=not-a-number")).toBeNull();
   });
 });
 
@@ -48,6 +60,17 @@ describe("adapter routing", () => {
     const order = adaptersForUrl("https://shopee.com.my/product/1/2").map((a) => a.extractor);
     expect(order[0]).not.toBe("direct_html");
     expect(order).toContain("public_reader");
+  });
+
+  it("uses the protected-marketplace routing for Pinduoduo and Temu, not naive HTML first", () => {
+    for (const url of [
+      "https://mobile.yangkeduo.com/goods.html?goods_id=1234567",
+      "https://www.temu.com/goods.html?goods_id=99887766",
+    ]) {
+      const order = adaptersForUrl(url).map((a) => a.extractor);
+      expect(order[0]).not.toBe("direct_html");
+      expect(order).toContain("public_reader");
+    }
   });
 
   it("uses direct HTML first for a normal public product page", () => {

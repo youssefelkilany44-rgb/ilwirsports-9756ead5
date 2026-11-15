@@ -68,11 +68,13 @@ async function assertStoreStaff(userId: string) {
 const FETCH_TIMEOUT_MS = 8000;
 const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
-type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "generic";
+type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "pinduoduo" | "temu" | "generic";
 // ImportAttempt now lives in product-source-types.ts (shared with the UI + MCP).
 
 
 function marketplaceProvider(urlStr: string): MarketplaceProvider {
+  const detected = detectSourceProvider(urlStr);
+  if (detected === "pinduoduo" || detected === "temu") return detected;
   const host = new URL(urlStr).hostname.toLowerCase().replace(/^www\./, "");
   if (host.includes("aliexpress.")) return "aliexpress";
   // Spec 017: every Shopee storefront (shopee.com.my, .sg, .co.id, .ph …).
@@ -96,8 +98,9 @@ function importCandidates(urlStr: string): string[] {
     }
   }
 
-  // Tracking parameters make marketplace bot checks less predictable and add no product truth.
-  if (provider !== "generic") source.search = "";
+  // Preserve product-identity query parameters (goods_id) for Pinduoduo / Temu.
+  // Legacy marketplaces keep their existing tracking-parameter normalization.
+  if (provider !== "generic" && provider !== "pinduoduo" && provider !== "temu") source.search = "";
   candidates.push(source.toString());
   return Array.from(new Set(candidates)).slice(0, 3);
 }
