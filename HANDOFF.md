@@ -1,3 +1,10 @@
+## 2026-11-17 MYT — R178 seven NEW chat owner annotations A176–A182
+
+- See `specs/036-storefront-admin-confidence/r178-seven-chat-annotations-20261117.md`. Current user screenshots cover DM footer over conversation, one-time membership Playbook reminder, explicit RSX weekly chat duplicates, member Official Support → admin inbox notifications, friend Requests/search and full mobile chat UX. Prior 13-Nov chat requirements preserved; existing conversations not deleted.
+- R178 isolated branch `fix/036-r178-chat-inbox-ux` from 31f84a63 main. Scoped: hide global SSR SEO footer & Playbook pill on private chat surfaces only, DM scroll containment, caller-RLS explicit recurrence metadata and one next/current thread in Chats (without deleting/hiding past archive data), improve admin Support Inbox default `open` when zero unread, label true open counts, and local per-user Playbook X suppression without claiming completion. Support backend sends existing FCM/email; production read-only aggregates 16 open, 0 admin unread, 45 push accepted and 2 email accepted, 0 undelivered (not device receipt proof).
+- The auth preview guard R174 is still on main; R177 live SQL policy readback confirmed pending request no longer grants direct private session access and host-only invite creation. No user/chat/roster/payment mutations during R178.
+- Post-source release gates: robust tests, guarded 8GB TypeScript, PR, Lovable exact source and live authenticated/mobile verification. Cross-device membership completion and staff push/email receipt remain separate OPEN.
+
 ## 2026-11-16 MYT — R177 private invite/requester row-level security
 
 - Read-only live policy audit: users could potentially self-approve access-request rows, self-create/unrevoke private invite grants, and self-create invite-join audit rows. `can_view_session` granted a private read for merely `pending` requests. There were 2 nonpublic sessions, 0 pending private requests and 0 revoked private invites; **no live exploit write**.

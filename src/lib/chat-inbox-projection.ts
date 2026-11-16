@@ -36,6 +36,8 @@ export type ChatRow = {
   participantUserId?: string;
   /** session_dm only: session title, shown as the chip that gives the thread context. */
   contextTitle?: string;
+  /** Database-backed recurrence series; only used to collapse future inbox rows. */
+  recurrenceSeriesId?: string;
 };
 
 export function projectInboxRecords(records: ChatInboxRecord[], uid: string): ChatRow[] {

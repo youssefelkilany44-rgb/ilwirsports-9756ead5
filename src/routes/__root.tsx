@@ -93,6 +93,7 @@ import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProv
 import { useMembership } from "@/hooks/use-membership";
 import { MembershipBanner } from "@/components/membership/MembershipBanner";
 import { PlaybookPill } from "@/components/membership/PlaybookPill";
+import { isChatSurface } from "@/lib/chat-surface-routes";
 import { PlaybookCelebrationBridge } from "@/components/membership/PlaybookCelebrationBridge";
 
 function MembershipHydrator() {
@@ -906,12 +907,12 @@ function RootComponent() {
                   <Outlet />
                 </main>
                 {!hideAdSlot && adsEnabled() && <AdSlot />}
-                <SiteFooterLinks />
+                {!isChatSurface(pathname) && <SiteFooterLinks />}
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
             {!hideBottomNav && <BottomNav />}
             <Toaster theme={toasterTheme} position="top-center" richColors />
-            {!isStoreSurface && !isAdminSurface && <PlaybookPill />}
+            {!isStoreSurface && !isAdminSurface && !isChatSurface(pathname) && <PlaybookPill />}
             <PlaybookCelebrationBridge />
             <NetworkStatusIndicator />
             <AnalyticsDebugOverlay />

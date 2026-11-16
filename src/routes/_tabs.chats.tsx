@@ -20,6 +20,7 @@ import { useChatsUnreadSnapshot } from "@/hooks/use-chats-unread-total";
 import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 import { loadInboxPages } from "@/lib/chat-inbox-pages";
 import { projectInboxRecords, type ChatRow } from "@/lib/chat-inbox-projection";
+import { nextRecurringChats, tagRecurringSessionRows, type SessionRecurrenceMeta } from "@/lib/chat-inbox-recurrence";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -120,10 +121,12 @@ function ChatsPage() {
   // Archived is a shelf, not a segment: an ended session and a blocked person
   // are both "done with", and mixing them into the live list is what made the
   // inbox feel like a pile.
-  const live = useMemo(
-    () => rows.filter((r) => isArchivedRow(r) === showArchived),
-    [rows, showArchived],
-  );
+  const live = useMemo(() => {
+    const shelf = rows.filter((r) => isArchivedRow(r) === showArchived);
+    // Past sessions remain in Archive. Only the current/next occurrence of
+    // a verified recurrence series appears on the live chat shelf.
+    return showArchived ? shelf : nextRecurringChats(shelf);
+  }, [rows, showArchived]);
   const counts = useMemo(() => segmentCounts(live), [live]);
   const segments = useMemo(() => visibleSegments(counts), [counts]);
 
@@ -774,7 +777,25 @@ async function fetchChats(uid: string, signal?: AbortSignal): Promise<ChatRow[]>
     return data;
   }, signal);
 
-  return projectInboxRecords(records, uid);
+  const rows = projectInboxRecords(records, uid);
+  const ids = rows.filter((row) => row.kind === "session").map((row) => row.refId);
+  if (ids.length < 2) return rows;
+
+  // The thin inbox RPC intentionally excludes private recurrence metadata.
+  // Fetch only sessions already visible under this caller's normal RLS, in
+  // batches, with no privileged role and no assumption that equal titles
+  // identify the same series. On a failed metadata read preserve every row.
+  const metadata: SessionRecurrenceMeta[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    if (signal?.aborted) throw new Error("Inbox request cancelled");
+    let query = supabase.from("sessions")
+      .select("id,parent_session_id,recurrence_rule").in("id", ids.slice(i, i + 100));
+    if (signal) query = query.abortSignal(signal);
+    const { data, error } = await query;
+    if (error) return rows;
+    metadata.push(...(data ?? []) as SessionRecurrenceMeta[]);
+  }
+  return tagRecurringSessionRows(rows, metadata);
 }
 
 

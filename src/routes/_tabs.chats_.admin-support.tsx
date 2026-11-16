@@ -26,7 +26,9 @@ function AdminSupportInChats() {
   const navigate = useNavigate();
   const { threads, loading, error, retry } = useAdminSupportThreads(isAdmin === true);
   const [selected, setSelected] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("waiting");
+  // Surface existing open conversations even after every message is read.
+  // The previous "waiting" default made a populated support inbox appear empty.
+  const [filter, setFilter] = useState<Filter>("open");
 
   useEffect(() => {
     if (isAdmin === false) navigate({ to: "/chats" });

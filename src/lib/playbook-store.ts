@@ -143,6 +143,8 @@ type State = {
    *  their auth uid lands here; the pill and route treat them as completed
    *  forever after, regardless of membership_id changes or re-subscribes. */
   completedUsers: Record<string, true>;
+  /** User-scoped local reminder opt-out; deliberately separate from completion. */
+  hiddenUsers: Record<string, true>;
   /** Current viewer's auth uid — used so `mark()` can record completion
    *  against the right user without changing its callsite signature. */
   userId: string | null;
@@ -162,6 +164,7 @@ type State = {
   setDropsCelebrated: () => void;
   setUserId: (uid: string | null) => void;
   isCompletedForUser: (uid: string | null | undefined) => boolean;
+  isHiddenForUser: (uid: string | null | undefined) => boolean;
 };
 
 export const usePlaybookStore = create<State>()(
@@ -173,6 +176,7 @@ export const usePlaybookStore = create<State>()(
       dismissed: false,
       completed: false,
       completedUsers: {},
+      hiddenUsers: {},
       userId: null,
       drops_celebrated: false,
       lastMarked: null,
@@ -186,6 +190,7 @@ export const usePlaybookStore = create<State>()(
         set({ userId: uid, completedUsers });
       },
       isCompletedForUser: (uid) => !!uid && !!get().completedUsers[uid],
+      isHiddenForUser: (uid) => !!uid && !!get().hiddenUsers?.[uid],
       start: (tier, membershipKey = null) => {
         const s = get();
         if (s.userId && s.completedUsers[s.userId]) {
@@ -219,7 +224,12 @@ export const usePlaybookStore = create<State>()(
         set({ done, completed: allDone, completedUsers, lastMarked: { id, at: Date.now() } });
         return true;
       },
-      dismiss: () => set({ dismissed: true }),
+      dismiss: () => set((s) => ({
+        dismissed: true,
+        // Clicking X is a one-time reminder opt-out for this browser/user,
+        // NOT fabricated proof that every membership walkthrough was done.
+        hiddenUsers: s.userId ? { ...s.hiddenUsers, [s.userId]: true } : s.hiddenUsers,
+      })),
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();
@@ -235,6 +245,10 @@ export const usePlaybookStore = create<State>()(
             ...(persisted?.completedUsers ?? {}),
             ...s.completedUsers,
           };
+          const hiddenUsers = {
+            ...(persisted?.hiddenUsers ?? {}),
+            ...s.hiddenUsers,
+          };
           const permanentlyDone = !!s.userId && !!completedUsers[s.userId];
           return {
             tier,
@@ -245,6 +259,7 @@ export const usePlaybookStore = create<State>()(
             lastMarked: persisted?.lastMarked ?? s.lastMarked,
             completed: permanentlyDone || progressIsComplete(tier, done),
             completedUsers,
+            hiddenUsers,
           };
         });
         return true;
