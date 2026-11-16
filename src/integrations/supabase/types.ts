@@ -16626,6 +16626,10 @@ export type Database = {
         Args: { _extend_minutes?: number; _session_id: string }
         Returns: Json
       }
+      ilwir_r166_emit_public_session_refresh: {
+        Args: { _session_id: string }
+        Returns: undefined
+      }
       is_club_admin: {
         Args: { _club_id: string; _user_id: string }
         Returns: boolean
