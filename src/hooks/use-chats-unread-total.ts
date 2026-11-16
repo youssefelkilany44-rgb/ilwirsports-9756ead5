@@ -6,6 +6,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 import { parseChatUnreadSnapshot, summarizeChatUnreads } from "@/lib/chats-unread-snapshot";
 import { sessionEndMs, SESSION_CHAT_GRACE_MS } from "@/lib/session-chat-lifecycle";
+import { peopleSuggestionsQueryKey } from "@/lib/people-suggestions-cache";
 
 export const chatsUnreadKey = (uid: string | null | undefined) => ["chats-unread", uid] as const;
 // Message-table events are unfiltered (RLS scopes delivery), so every visible
@@ -29,6 +30,7 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
     let running = false;
     let dirty = false;
     let overviewDirty = false;
+    let socialDirty = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
       timer = undefined;
@@ -37,6 +39,8 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
       dirty = false;
       const refreshOverview = overviewDirty;
       overviewDirty = false;
+      const refreshSocial = socialDirty;
+      socialDirty = false;
       try {
         // Events during a fetch leave dirty=true; reconcile once afterwards.
         await Promise.all([
@@ -45,15 +49,21 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
             qc.invalidateQueries({ queryKey: ["chats-overview", uid] }, { cancelRefetch: false }),
             qc.invalidateQueries({ queryKey: ["friend-requests-incoming", uid] }, { cancelRefetch: false }),
           ] : []),
+          // Only a social event refetches expensive personalized suggestions,
+          // never an unrelated DM or session chat message.
+          ...(refreshSocial ? [
+            qc.invalidateQueries({ queryKey: peopleSuggestionsQueryKey(uid) }, { cancelRefetch: false }),
+          ] : []),
         ]);
       } finally {
         running = false;
         if (dirty) scheduleRefresh();
       }
     };
-    const scheduleRefresh = (overview = false) => {
+    const scheduleRefresh = (overview = false, social = false) => {
       dirty = true;
       overviewDirty ||= overview;
+      socialDirty ||= social;
       if (disposed || running || timer || document.hidden) return;
       timer = setTimeout(() => { void refresh().catch(() => {}); }, DEBOUNCE_MS);
     };
@@ -65,7 +75,17 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
       for (const [table, column] of [["dm_reads", "user_id"], ["session_chat_reads", "user_id"], ["session_dm_reads", "reader_user_id"]]) {
         ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `${column}=eq.${uid}` }, () => scheduleRefresh());
       }
-      ch.on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` }, () => scheduleRefresh(true));
+      // Friendships isn't in the Realtime publication. A published, RLS-owned
+      // notification row is emitted by requestFriend on a NEW pending request;
+      // use it as the recipient's safe invalidation signal instead of a dead
+      // friendships listener. Never process notification bodies here.
+      ch.on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "notifications",
+        filter: `user_id=eq.${uid}`,
+      }, (payload) => {
+        const kind = (payload.new as { type?: unknown } | undefined)?.type;
+        if (kind === "friend_request") scheduleRefresh(true, true);
+      });
       ch.on("postgres_changes", { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${uid}` }, () => scheduleRefresh(true));
       ch.on("postgres_changes", { event: "*", schema: "public", table: "club_members", filter: `user_id=eq.${uid}` }, () => scheduleRefresh(true));
     }, (status) => { if (status === "SUBSCRIBED") scheduleRefresh(true); });

@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   stop: vi.fn(),
   channel: vi.fn(),
-  callbacks: new Map<string, () => void>(),
+  callbacks: new Map<string, (payload?: { new?: { type?: string } }) => void>(),
   listeners: new Set<() => void>(),
 }));
 vi.mock("@/hooks/use-user-id", () => ({ useUserId: () => state.uid }));
@@ -31,7 +31,7 @@ beforeEach(() => {
   state.rpc.mockReset().mockImplementation(async () => reply());
   state.stop.mockReset();
   state.channel.mockReset().mockImplementation((_name, configure) => {
-    const channel = { on: (_event: string, config: {table: string}, cb: () => void) => { state.callbacks.set(config.table, cb); return channel; } };
+    const channel = { on: (_event: string, config: {table: string}, cb: (payload?: {new?: {type?: string}}) => void) => { state.callbacks.set(config.table, cb); return channel; } };
     configure(channel);
     return state.stop;
   });
@@ -76,7 +76,7 @@ describe("shared chats unread hook", () => {
   it("only message tables are unfiltered and a burst waits the full 5s window for one RPC", async () => {
     const configs: Array<{ table: string; filter?: string }> = [];
     state.channel.mockImplementation((_name, configure) => {
-      const channel = { on: (_event: string, config: { table: string; filter?: string }, cb: () => void) => { configs.push(config); state.callbacks.set(config.table, cb); return channel; } };
+      const channel = { on: (_event: string, config: { table: string; filter?: string }, cb: (payload?: {new?: {type?: string}}) => void) => { configs.push(config); state.callbacks.set(config.table, cb); return channel; } };
       configure(channel);
       return state.stop;
     });
@@ -90,6 +90,34 @@ describe("shared chats unread hook", () => {
     expect(state.rpc).toHaveBeenCalledTimes(1);
     await tick(2);
     expect(state.rpc).toHaveBeenCalledTimes(2);
+  });
+  it("refreshes only this actor's Requests and suggestions on a friend_request notification", async () => {
+    const configs: Array<{ table: string; filter?: string; event?: string; transport?: string }> = [];
+    state.channel.mockImplementation((_name, configure) => {
+      const channel = { on: (event: string, config: { table: string; filter?: string }, cb: (payload?: {new?: {type?: string}}) => void) => {
+        configs.push({ ...config, transport: event }); state.callbacks.set(config.table, cb); return channel;
+      } };
+      configure(channel);
+      return state.stop;
+    });
+    renderHook(useChatsUnreadSnapshot, { wrapper });
+    await tick();
+    expect(configs).toContainEqual(expect.objectContaining({
+      table:"notifications",event:"INSERT",transport:"postgres_changes",filter:"user_id=eq.actor-a",
+    }));
+    expect(state.callbacks.has("friendships")).toBe(false);
+    const invalidate = vi.spyOn(qc,"invalidateQueries");
+    state.callbacks.get("notifications")!({new:{type:"system_info"}});
+    await tick(5001);
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(invalidate).not.toHaveBeenCalledWith({queryKey:["friend-requests-incoming","actor-a"]},{cancelRefetch:false});
+    state.callbacks.get("notifications")!({new:{type:"friend_request"}});
+    state.callbacks.get("notifications")!({new:{type:"friend_request"}});
+    await tick(5001);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({queryKey:["friend-requests-incoming","actor-a"]},{cancelRefetch:false});
+    expect(invalidate).toHaveBeenCalledWith({queryKey:["people-you-might-know","actor-a"]},{cancelRefetch:false});
+    expect(invalidate).not.toHaveBeenCalledWith({queryKey:["people-you-might-know","actor-b"]},{cancelRefetch:false});
   });
   it("drops the old actor immediately and rejects its late in-flight response", async () => {
     let finish!: (value: unknown) => void;

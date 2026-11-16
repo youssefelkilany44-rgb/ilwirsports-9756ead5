@@ -1341,3 +1341,7 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A181 platform audit] Production `friendships` table is in ZERO Realtime publications; a client `postgres_changes` subscription alone cannot provide immediate cross-device updates. Avoid risky replication/authorization changes in R180. [ ] Design and test private Realtime + auth permission/fallback and real two-account request accept/reject/block before marking complete.
 - [ ] [R180 C/D] Guard, PR merge, Lovable exact-source deploy, signed-in mobile /chats acceptance. All prior A176–A182 tracked separately; no new annotation number.
 - [x] [A181 request outcome truth] Existing incoming friend request accepted by `requestFriend` displays `Connected`; only confirmed pending returns `Sent`. Unknown/error-shaped responses do not falsely mark success; client protects actor switch.
+
+## R181 — A181 friend request realtime source follow-up (17 Nov MYT)
+- [x] Replaced nonpublished `friendships` postgres_changes listener with published RLS-owned `notifications` INSERT for current uid, type `friend_request`, 5s debounced query invalidation; request count RPC includes pending friendship rows; no private table publication. 18/18 focused including account-switch and unrelated event negative. Dossier `r181-friend-request-notification-realtime-20261117.md`.
+- [ ] Protected 8GB guard/PR/merge/Lovable exact SHA/live header and authorized real two-account delivery; accept response to original requester and full A181 lifecycle still OPEN.
