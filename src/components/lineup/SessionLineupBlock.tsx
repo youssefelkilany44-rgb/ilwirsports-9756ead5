@@ -6,8 +6,9 @@
  * (same key, so one request). Members get the full view; guests get the public view, which shows names
  * only for a public session and team counts only for a private one.
  */
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
@@ -49,11 +50,16 @@ export function useSessionLineupQuery(sessionId: string, viewerId: string | null
       return { kind: "guest", view: (r?.lineup ?? null) as PublicLineupView | null };
     },
     retry: 1,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    // Guest/member approval views share one server-owned status projection.
+    // Reconcile while visible even if a payment table cannot broadcast to spectators.
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
 
-/** The public view as the pitch expects it. Guests never get ticks or user ids. */
+/** Public pitch projection: no IDs or payer records, only safe commitment markers. */
 function guestAsView(v: PublicLineupView): LineupView {
   return {
     sessionId: v.sessionId,
@@ -70,7 +76,7 @@ function guestAsView(v: PublicLineupView): LineupView {
       slot: spot.slot,
       userId: "",
       displayName: spot.displayName,
-      tick: null,
+      tick: spot.tick,
     })),
     mySpot: null,
     canEdit: false,
@@ -203,7 +209,35 @@ export function SessionLineupBlock({
   onPickYourSpot,
 }: SessionLineupBlockProps) {
   const query = useSessionLineupQuery(sessionId, viewerId);
+  const queryClient = useQueryClient();
   const badges = useSessionSplitHalvesBadges(sessionId, viewerId, splitHalvesCount);
+  useEffect(() => {
+    if (!sessionId) return;
+    const reconcile = () => {
+      void queryClient.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reconcile();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    // Realtime updates are an acceleration, never a dependency: non-host and
+    // guest roles cannot subscribe to raw private participant/payment events.
+    const unsubscribe = viewerId ? createSafeChannel(
+      `session-lineup-status-${sessionId}-${viewerId}`,
+      (channel) => {
+        for (const table of ["session_lineup_spots", "session_participants", "session_lineup_settings"]) {
+          channel.on("postgres_changes", {
+            event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}`,
+          }, reconcile);
+        }
+      },
+      (status) => { if (status === "SUBSCRIBED") reconcile(); },
+    ) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      unsubscribe?.();
+    };
+  }, [sessionId, viewerId, queryClient]);
   const [chosenTeam, setChosenTeam] = useState<number | null>(null);
   // LINEUP-PREMIUM: tapping my own spot opens release / move. Only the viewer's own row is touched.
   const [mineOpen, setMineOpen] = useState(false);

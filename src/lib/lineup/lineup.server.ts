@@ -344,6 +344,8 @@ export async function loadSessionLineup(
   client: any,
   sessionId: string,
   viewerId: string | null,
+  /** Trusted service client: for PUBLIC session commitment summaries only; never for private sessions. */
+  publicStatusClient?: any,
 ): Promise<LineupView | null> {
   const session = await readSessionStrict(client, sessionId);
   if (!session) return null;
@@ -371,7 +373,11 @@ export async function loadSessionLineup(
   const userIds = [...new Set(spotRows.map((row) => row.user_id))];
   const [profiles, state] = await Promise.all([
     profilePublic(client, userIds),
-    participantState(client, sessionId, userIds),
+    participantState(
+      isPublicSession(session) && publicStatusClient ? publicStatusClient : client,
+      sessionId,
+      userIds,
+    ),
   ]);
   const sessionIsFree = Number(session.fee_cents ?? 0) <= 0;
 
@@ -452,6 +458,14 @@ export async function loadPublicSessionLineup(
         displayName: profile?.displayName ?? "Player",
         ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
         ...(profile?.tier ? { tier: profile.tier } : {}),
+        // Publicly reveal only the same safe commitment marker the host sees.
+        // No raw payment status, receipt URL, amount, user ID or email leaves this endpoint.
+        tick: tickFor({
+          sessionIsFree: Number(session.fee_cents ?? 0) <= 0,
+          participantStatus: state.statusByUser.get(row.user_id) ?? null,
+          isHost: row.user_id === session.host_id,
+          payment: (state.paymentByUser.get(row.user_id) as TickPayment | undefined) ?? null,
+        }),
       };
     }),
   };

@@ -35,7 +35,10 @@ export const getSessionLineup = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const lineup = await loadSessionLineup(supabase, data.session_id, userId);
+    // Public sessions use a trusted status read so RLS cannot hide a different
+    // participant's approval from a non-host. Private sessions stay caller-scoped.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const lineup = await loadSessionLineup(supabase, data.session_id, userId, supabaseAdmin);
     return { ok: true as const, lineup };
   });
 

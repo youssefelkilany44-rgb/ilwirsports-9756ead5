@@ -101,7 +101,9 @@ export function tickFor(input: TickInput): TickResult {
     return { symbol: "⏳", label: "Awaiting payment" };
   }
   if (checkPassed(payment)) {
-    return { symbol: "✅", label: "Pending host approval" };
+    // A passed OCR/receipt check does NOT mean the host has approved payment.
+    // A green check is reserved for a joined free player, host, or approved paid player.
+    return { symbol: "⏳", label: "Pending host approval" };
   }
   return { symbol: "⏳", label: "Payment check needed" };
 }

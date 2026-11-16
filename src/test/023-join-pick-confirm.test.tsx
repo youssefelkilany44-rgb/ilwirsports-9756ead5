@@ -103,6 +103,7 @@ vi.mock("@/integrations/supabase/client", () => {
 vi.mock("@/integrations/supabase/safe-channel", () => ({
   safeSubscribe: vi.fn(),
   safeRemoveChannel: vi.fn(),
+  createSafeChannel: () => () => {},
 }));
 vi.mock("@/lib/sessions.functions", () =>
   Object.fromEntries(

@@ -118,7 +118,7 @@ describe("028 join repair: server-derived host lineup tick", () => {
       label: "Host",
     });
     expect(view?.spots.find((spot) => spot.userId === PLAYER)?.tick).toEqual({
-      symbol: "✅",
+      symbol: "⏳",
       label: "Pending host approval",
     });
   });

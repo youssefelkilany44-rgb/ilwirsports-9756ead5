@@ -45,6 +45,8 @@ export type PublicLineupSpot = {
   avatarUrl?: string | null;
   /** Membership tier key, public sessions only. Absent when unknown. */
   tier?: string | null;
+  /** Sanitized public commitment state: never includes payment, receipt or payer records. */
+  tick: LineupTick | null;
 };
 
 /** Anonymous view. `spots` is null for a private session: only the per-team counts are shown. */

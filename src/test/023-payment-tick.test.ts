@@ -45,7 +45,7 @@ describe("FR-014 payment tick rule", () => {
   it("paid + receipt uploaded + AI check passed -> Pending host approval (tick)", () => {
     expect(
       tickFor({ sessionIsFree: false, participantStatus: "joined", payment: PASSED_RECEIPT }),
-    ).toEqual({ symbol: "✅", label: "Pending host approval" });
+    ).toEqual({ symbol: "⏳", label: "Pending host approval" });
   });
 
   it("paid + check flagged (suspicious) -> Payment check needed (hourglass)", () => {
@@ -134,7 +134,7 @@ describe("FR-014 payment tick rule", () => {
   it("needs_review alone (set on every payer scan) with clean flags -> Pending host approval (SC-5)", () => {
     const payment: TickPayment = { ...PASSED_RECEIPT, manual_review_status: "needs_review" };
     expect(tickFor({ sessionIsFree: false, participantStatus: "joined", payment })).toEqual({
-      symbol: "✅",
+      symbol: "⏳",
       label: "Pending host approval",
     });
   });

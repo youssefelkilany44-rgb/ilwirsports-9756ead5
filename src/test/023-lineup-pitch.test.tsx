@@ -118,7 +118,7 @@ describe("T13 — LineupPitch geometry and slots", () => {
     for (const tick of [approved, pending]) {
       expect(tick.className).toContain("z-30");
       expect(tick.className).toContain("pointer-events-none");
-      expect(tick.className).toContain("-right-2");
+      expect(tick.className).toContain("-right-1");
       expect(tick.className).toContain("-top-2");
     }
     expect(approved.closest('[data-pitch-slot]')?.querySelector('button[title^="Move"]')).toBeTruthy();

@@ -586,6 +586,46 @@ describe("host actions write admin_audit_log", () => {
 });
 
 describe("loadPublicSessionLineup: public sessions show names, private sessions show counts only", () => {
+  it("non-host reads public approved ticks through the trusted status client, not its own RLS payments", async () => {
+    const participantScoped = baseTables({ visibility: "public" });
+    participantScoped.participant_payments = []; // RLS hides other users' receipts from non-hosts
+    const privileged = baseTables({ visibility: "public" });
+    const { client: viewer } = makeDb({ tables: participantScoped, user: PLAYER_B });
+    const { client: trusted } = makeDb({ tables: privileged });
+    const view = await loadSessionLineup(viewer, SESSION, PLAYER_B, trusted);
+    const approved = view?.spots.find((spot) => spot.userId === PLAYER_A);
+    expect(approved?.tick).toEqual({ symbol: "✅", label: "Paid" });
+    expect(JSON.stringify(view)).not.toMatch(/receipt_path|receipt_url|manual_review|@example|\+60/);
+  });
+
+  it("private sessions never use privileged public status access for a member", async () => {
+    const participantScoped = baseTables({ visibility: "private" });
+    participantScoped.participant_payments = [];
+    const privileged = baseTables({ visibility: "private" });
+    const { client: viewer } = makeDb({ tables: participantScoped, user: PLAYER_B });
+    const { client: trusted } = makeDb({ tables: privileged });
+    const view = await loadSessionLineup(viewer, SESSION, PLAYER_B, trusted);
+    expect(view?.spots.find((spot) => spot.userId === PLAYER_A)?.tick)
+      .toEqual({ symbol: "⏳", label: "Awaiting payment" });
+  });
+
+  it("paid rejected participant never shows a confirmed tick in the public projection", async () => {
+    const tables = baseTables({ visibility: "public" });
+    tables.participant_payments[0].status = "rejected";
+    const { client } = makeDb({ tables });
+    const view = await loadPublicSessionLineup(client, SESSION);
+    expect(view?.spots?.find((spot) => spot.displayName === "Amir")?.tick).toBeNull();
+  });
+
+  it("free joined player displays a green check publicly without payment records", async () => {
+    const tables = baseTables({ visibility: "public", fee: 0 });
+    tables.participant_payments = [];
+    const { client } = makeDb({ tables });
+    const view = await loadPublicSessionLineup(client, SESSION);
+    expect(view?.spots?.map((spot) => spot.tick))
+      .toEqual([{ symbol: "✅", label: "Confirmed" }, { symbol: "✅", label: "Confirmed" }]);
+  });
+
   it("hides names and user ids for a private session and keeps the per-team counts", async () => {
     const { client } = makeDb({ tables: baseTables({ visibility: "private" }) });
     const view = await loadPublicSessionLineup(client, SESSION);
@@ -598,17 +638,17 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     expect(JSON.stringify(view)).not.toMatch(/Amir|Bilal|user|phone|email/);
   });
 
-  it("shows display names and no user ids or payment ticks for a public session", async () => {
+  it("shows public names and sanitized commitment ticks, but no user IDs or raw payments", async () => {
     const { client } = makeDb({ tables: baseTables({ visibility: "public" }) });
     const view = await loadPublicSessionLineup(client, SESSION);
     expect(view?.isPublic).toBe(true);
     expect(view?.spots).toEqual(
       expect.arrayContaining([
-        { teamIndex: 0, slot: "GK", displayName: "Amir" },
-        { teamIndex: 1, slot: "CB", displayName: "Bilal" },
+        { teamIndex: 0, slot: "GK", displayName: "Amir", tick: { symbol: "✅", label: "Paid" } },
+        { teamIndex: 1, slot: "CB", displayName: "Bilal", tick: { symbol: "⏳", label: "Awaiting payment" } },
       ]),
     );
-    expect(JSON.stringify(view)).not.toMatch(/userId|tick|\+60|@example/);
+    expect(JSON.stringify(view)).not.toMatch(/userId|receipt|manual_review|created_at|\+60|@example/);
   });
 
   it("does not count a stale spot whose player is no longer active", async () => {
