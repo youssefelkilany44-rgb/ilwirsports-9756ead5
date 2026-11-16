@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Inbox, Loader2, ShieldAlert } from "lucide-react";
 import { useAdminSupportThreads } from "@/hooks/useAdminSupportThreads";
 import { supportThreadLabel } from "@/lib/support-thread-identity";
@@ -41,6 +41,13 @@ function AdminSupportInChats() {
     return t.status !== "resolved";
   });
   const selectedThread = threads.find((thread) => thread.id === selected);
+  const showConversation = !!selectedThread;
+  const backToListRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showConversation && window.matchMedia("(max-width: 767px)").matches) {
+      backToListRef.current?.focus();
+    }
+  }, [showConversation]);
 
   if (isAdmin === null) {
     return (
@@ -72,14 +79,16 @@ function AdminSupportInChats() {
         </div>
       </header>
 
-      <div className="mt-4 flex items-center gap-2 overflow-x-auto px-5 pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className={`mt-4 items-center gap-2 overflow-x-auto px-4 pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:px-5 ${showConversation ? "hidden md:flex" : "flex"}`}>
         {(["open", "waiting", "resolved", "all"] as Filter[]).map((f) => {
           const active = filter === f;
           return (
             <button
               key={f}
+              type="button"
+              aria-pressed={active}
               onClick={() => setFilter(f)}
-              className={`shrink-0 capitalize rounded-full px-3 py-1 transition ${
+              className={`min-h-11 shrink-0 capitalize rounded-full px-4 py-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow ${
                 active ? "bg-white/[0.08] text-pearl font-semibold" : "text-mist"
               }`}
             >
@@ -89,8 +98,8 @@ function AdminSupportInChats() {
         })}
       </div>
 
-      <main className="relative z-10 mx-auto mt-3 grid max-w-5xl gap-4 px-5 md:grid-cols-[300px_1fr]">
-        <aside className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+      <main className="relative z-10 mx-auto mt-3 grid max-w-6xl gap-3 px-4 pb-3 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:gap-4 md:px-5">
+        <aside aria-label="Support conversations" className={`min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] ${showConversation ? "hidden md:block" : "block"}`}>
           <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 text-xs uppercase tracking-wider text-mist">
             <Inbox className="h-3.5 w-3.5" /> {filtered.length} thread
             {filtered.length === 1 ? "" : "s"}
@@ -117,8 +126,11 @@ function AdminSupportInChats() {
               {filtered.map((t) => (
                 <li key={t.id}>
                   <button
+                    type="button"
+                    id={`support-thread-${t.id}`}
+                    aria-pressed={selected === t.id}
                     onClick={() => setSelected(t.id)}
-                    className={`flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-3 text-left text-sm transition ${
+                    className={`flex min-h-16 w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-3 text-left text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow ${
                       selected === t.id
                         ? "bg-emerald-glow/10 text-pearl"
                         : "text-mist hover:bg-white/[0.04] hover:text-pearl"
@@ -131,7 +143,9 @@ function AdminSupportInChats() {
                       <p className="text-[11px] text-mist">
                         {t.status === "resolved"
                           ? "Resolved · "
-                          : `Waiting ${waitingMins(t.last_message_at)} · `}
+                          : t.admin_unread_count > 0
+                            ? `Unread · ${waitingMins(t.last_message_at)} ago · `
+                            : "Last activity · "}
                         {new Date(t.last_message_at).toLocaleString([], {
                           month: "short",
                           day: "numeric",
@@ -151,16 +165,33 @@ function AdminSupportInChats() {
             </ul>
           )}
         </aside>
-        <section>
+        <section aria-label="Support conversation" className={`min-w-0 ${showConversation ? "block" : "hidden md:block"}`}>
           {selectedThread ? (
-            <SupportChat
-              threadId={selectedThread.id}
-              asRole="admin"
-              subjectLabel={supportThreadLabel(selectedThread)}
-            />
+            <>
+              <button
+                type="button"
+                ref={backToListRef}
+                onClick={() => {
+                  const previousId = selected;
+                  setSelected(null);
+                  window.requestAnimationFrame(() => {
+                    if (previousId) document.getElementById(`support-thread-${previousId}`)?.focus();
+                  });
+                }}
+                className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-medium text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow md:hidden"
+                aria-label="Back to support conversations"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden /> Back to conversations
+              </button>
+              <SupportChat
+                threadId={selectedThread.id}
+                asRole="admin"
+                subjectLabel={supportThreadLabel(selectedThread)}
+              />
+            </>
           ) : (
-            <div className="grid h-[60dvh] place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-mist">
-              Select a thread to reply.
+            <div className="hidden h-[55dvh] place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-sm text-mist md:grid">
+              Choose a conversation to reply.
             </div>
           )}
         </section>
