@@ -392,3 +392,9 @@ CHROMATIC_PROJECT_TOKEN=<token> bunx chromatic@latest \
 `main` (new tier color, spacing tweak, new story added to the matrix).
 Never run `--auto-accept-changes` on a feature branch or before review —
 it silently approves every pending diff and erases the audit trail.
+
+## Agent skills on the owner's Windows development PC
+
+For ILWIR SPORTS issue-by-issue engineering, the owner's installed skill directory is **`C:\Users\joo\.claude\skills`** (verified on 17 Nov 2026). Inspect a relevant `<skill>/SKILL.md` before implementing rather than assuming a skill is available on every machine. Relevant existing folders include `design-taste-frontend`, `design-ux-architect`, `frontend-a11y`, `review-animations`, `motion-ui`, `spec-kit`, `speckit-bug-fix` and WorkBuddy `wb-expert-*` skills. Use frontend/a11y skills for interface changes; motion review for animations; code-review/testing and payments expertise for financial flows. Skills supplement—not override—security, RLS and repository QA guards. Do not copy secrets or machine-specific binaries into Git.
+
+The continuous owner annotation tracker and release evidence live in `specs/036-storefront-admin-confidence/tasks.md`, `HANDOFF.md`, and the release-specific R### dossiers. Mark `source done`, `guarded`, `merged` and `live verified` separately; never mark an untested device/push/payment lifecycle as complete.

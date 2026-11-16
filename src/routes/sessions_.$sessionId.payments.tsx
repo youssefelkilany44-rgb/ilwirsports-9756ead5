@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { createRealtimeInvalidator } from "@/lib/realtime-invalidation";
+import { normalizeJoinedPaymentPlayers, partitionSessionPaymentRows, playersWithoutPayment } from "@/lib/session-payment-roster";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
@@ -285,7 +286,7 @@ function PaymentsConsole() {
     queryFn: async () => {
       const { data } = await supabase
         .from("sessions")
-        .select("fee_cents, currency, title, slug, visibility")
+        .select("fee_cents, currency, title, slug, visibility, host_id")
         .eq("id", sessionId)
         .maybeSingle();
       return data;
@@ -300,9 +301,12 @@ function PaymentsConsole() {
   } = useQuery({
     queryKey: joinedParticipantsQueryKey,
     queryFn: () => listParts({ data: { session_id: sessionId } }),
-    enabled: demoOpen,
-    refetchInterval: 30_000,
-    staleTime: 60_000,
+    // A joined player can have no payment row at all. Always fetch the host's
+    // live joined roster so the queue can name them without fabricating a
+    // receipt or granting approval to an unsubmitted payment.
+    enabled: true,
+    refetchInterval: 15_000,
+    staleTime: 15_000,
   });
 
   useEffect(() => {
@@ -353,22 +357,15 @@ function PaymentsConsole() {
       if (document.visibilityState === "visible") reconcile();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", reconcile);
+    window.addEventListener("online", reconcile);
 
     const ch = supabase
       .channel(`payments-console-${sessionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "participant_payments",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => {
-          invalidateSoon(queryKey);
-          invalidateSoon(joinedParticipantsQueryKey);
-        },
-      )
+      // participant_payments is NOT in the production realtime publication.
+      // A subscription there was a dead listener. Participant changes (join /
+      // leave) and the published payment audit ledger are the live signals;
+      // the existing 15-second query fallback reconciles direct payer edits.
       .on(
         "postgres_changes",
         {
@@ -390,21 +387,37 @@ function PaymentsConsole() {
           table: "payment_audit_logs",
           filter: `session_id=eq.${sessionId}`,
         },
-        () => invalidateSoon(auditQueryKey),
+        () => {
+          invalidateSoon(auditQueryKey);
+          invalidateSoon(queryKey);
+          invalidateSoon(joinedParticipantsQueryKey);
+        },
       );
     safeSubscribe(ch, (status) => {
       if (status === "SUBSCRIBED") reconcile();
     });
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", reconcile);
+      window.removeEventListener("online", reconcile);
       invalidations.clear();
       safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-  const rows = useMemo(() => (data ?? []) as any[], [data]);
+  const allPaymentRows = useMemo(() => (data ?? []) as any[], [data]);
+  const { active: rows, history: departedPaymentRows } = useMemo(
+    () => partitionSessionPaymentRows(allPaymentRows),
+    [allPaymentRows],
+  );
   const fee = sessionMeta?.fee_cents ?? undefined;
+  const joinedWithoutPayment = useMemo(
+    () => (fee ?? 0) > 0
+      ? playersWithoutPayment(normalizeJoinedPaymentPlayers(participants ?? []), allPaymentRows, sessionMeta?.host_id ?? null)
+      : [],
+    [participants, allPaymentRows, sessionMeta?.host_id, fee],
+  );
 
   // Map of receipt_hash -> count, used to flag duplicate uploads in the UI.
   const hashCounts = useMemo(() => buildHashCounts(rows), [rows]);
@@ -738,13 +751,52 @@ function PaymentsConsole() {
               </button>
             </div>
           )}
-          {!isLoading && !paymentsError && rows.length === 0 && (
+          {!isLoading && !paymentsError && rows.length === 0 && joinedWithoutPayment.length === 0 && (
             <EmptyState onCreate={() => setDemoOpen(true)} />
           )}
           {!isLoading && rows.length > 0 && filtered.length === 0 && (
             <p className="py-12 text-center text-[12px] text-mist">
-              No payments match this filter.
+              No active payments match this filter.
             </p>
+          )}
+          {!paymentsError && filter === "all" && joinedWithoutPayment.length > 0 && (
+            <section
+              aria-label="Joined players without payment submission"
+              data-testid="joined-awaiting-payment"
+              className="rounded-2xl border border-gold/35 bg-card/70 p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-pearl">
+                    Joined · no payment submitted
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-mist">
+                    These players hold a roster place but haven't chosen pay at venue or uploaded a receipt. They are not approved.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full border border-gold/35 px-2 py-1 text-xs font-semibold text-gold">
+                  {joinedWithoutPayment.length}
+                </span>
+              </div>
+              <ul className="divide-y divide-border/60">
+                {joinedWithoutPayment.map((player) => {
+                  const playerName = player.profiles?.display_name?.trim()
+                    || player.profiles?.username?.trim()
+                    || "Joined player";
+                  return (
+                    <li key={player.user_id} className="flex min-h-14 items-center gap-3 py-2">
+                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 font-semibold text-emerald-glow">
+                        {playerName.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-pearl">{playerName}</span>
+                      <span className="shrink-0 rounded-full border border-border px-2 py-1 text-[11px] text-mist">
+                        Not submitted
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
 
           <AnimatePresence initial={false}>
@@ -820,6 +872,29 @@ function PaymentsConsole() {
             ))}
           </AnimatePresence>
         </div>
+
+        {departedPaymentRows.length > 0 && (
+          <details className="mx-5 mt-5 rounded-2xl border border-border/70 bg-card/40 px-4 py-3" data-testid="departed-payment-history">
+            <summary className="cursor-pointer py-1 text-sm font-semibold text-mist">
+              Departed / inactive payment history · {departedPaymentRows.length}
+            </summary>
+            <p className="my-2 text-xs leading-relaxed text-mist">
+              Preserved for audit only. These records are not active payment requests and cannot be approved here.
+            </p>
+            <ul className="divide-y divide-border/60">
+              {departedPaymentRows.map((payment) => (
+                <li key={payment.id} className="flex items-center gap-2 py-3 text-xs">
+                  <span className="min-w-0 flex-1 truncate text-pearl">
+                    {payment.profiles?.display_name?.trim() || payment.profiles?.username?.trim() || "Former player"}
+                  </span>
+                  <span className="shrink-0 capitalize text-mist">
+                    {payment.participant_status === "left" ? "Left" : "Not active"} · {String(payment.status).replaceAll("_", " ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {openThread && (
           <PaymentThreadSheet

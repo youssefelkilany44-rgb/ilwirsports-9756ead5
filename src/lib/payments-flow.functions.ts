@@ -899,10 +899,14 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     // Read through the host-scoped view (T041 / D10-F5): moderation_reason is
     // revoked from authenticated on the base table, and this console is a
     // host-only surface — the reason is what the host acted on.
-    const { data: parts } = await supabase
+    const { data: parts, error: partsError } = await supabase
       .from("session_participants_host")
-      .select("user_id, moderation_status, moderation_reason, moderated_at")
+      .select("user_id, status, moderation_status, moderation_reason, moderated_at")
       .eq("session_id", data.session_id);
+    // The host queue must never call a departed payer "pending review" merely
+    // because an old payment row survives for reconciliation. If membership
+    // cannot be read, fail the entire query instead of guessing it is active.
+    if (partsError) throw new Error("Could not verify joined players for the payment console");
     const modByUser = new Map<string, any>((parts ?? []).map((p: any) => [p.user_id, p]));
     // New opt-in matches only: resolve each person's immutable package snapshot
     // so the host never mistakes a 2H payment for a full-match underpayment.
@@ -928,8 +932,9 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     const merged = (rows ?? []).map((r: any) => {
       const m = modByUser.get(r.user_id);
       const packageChoice = splitBookingsByUser.get(r.user_id);
-      if (splitHalvesCount !== null && !packageChoice) {
-        throw new Error("A paid player is missing their Split-Halves package. Do not approve this receipt.");
+      if (splitHalvesCount !== null && !packageChoice &&
+          (m?.status === "joined" || m?.status === "attended")) {
+        throw new Error("A joined paid player is missing their Split-Halves package. Do not approve this receipt.");
       }
       return {
         ...r,
@@ -937,6 +942,7 @@ export const listSessionPayments = createServerFn({ method: "POST" })
         halves_count: splitHalvesCount,
         expected_amount_cents: packageChoice?.amount_cents_snapshot ?? null,
         profiles: byId.get(r.user_id) ?? null,
+        participant_status: m?.status ?? null,
         moderation_status: m?.moderation_status ?? "active",
         moderation_reason: m?.moderation_reason ?? null,
         moderated_at: m?.moderated_at ?? null,
@@ -1014,6 +1020,20 @@ export const decidePayment = createServerFn({ method: "POST" })
       .single();
     if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
     const previousStatus = pay.status as string;
+    // A payment record is an audit artifact, not proof of a current roster
+    // seat. Prevent host payment decisions on players who left or were
+    // removed; this protects deep links and API callers as well as the UI.
+    const { data: participant, error: participantError } = await supabase
+      .from("session_participants_host")
+      .select("status, moderation_status")
+      .eq("session_id", pay.session_id)
+      .eq("user_id", pay.user_id)
+      .maybeSingle();
+    if (participantError || !participant ||
+      !["joined", "attended"].includes(participant.status) ||
+      participant.moderation_status === "removed" || participant.moderation_status === "blocked") {
+      throw new Error("The player is no longer an active participant. Their payment remains in history.");
+    }
     // DEF-03 retry idempotency: a host double-tap or a retried request for the
     // SAME decision must not rewrite state, append a second audit row, or fan
     // a duplicate bell row. The notifyUsers leg dedupes via its dedupe key,
@@ -1642,6 +1662,17 @@ export const confirmVenuePayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
+    const { data: participant, error: participantError } = await supabase
+      .from("session_participants_host")
+      .select("status, moderation_status")
+      .eq("session_id", data.session_id)
+      .eq("user_id", data.user_id)
+      .maybeSingle();
+    if (participantError || !participant ||
+      !["joined", "attended"].includes(participant.status) ||
+      participant.moderation_status === "removed" || participant.moderation_status === "blocked") {
+      throw new Error("Cannot confirm venue payment for someone who is not actively joined.");
+    }
     const { data: row, error } = await supabase.rpc("host_confirm_venue_payment", {
       _session_id: data.session_id,
       _user_id: data.user_id,
