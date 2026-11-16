@@ -1270,3 +1270,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [R169 C] Full guard, reviewed PR, merge, exact Lovable import & deployment.
 - [ ] [R169 D] Live admin/host export read-only source and full signed-in UX, real Excel/LibreOffice open-save-reopen with safe fixture. Security scanner finding not closed based on code alone.
 - [ ] [GSC G3] Nov13 scheduled source row now exists (1 click/61 impressions), Nov11 zero-only saved row still requires provider-backed reconciliation. Do not overwrite guessed values.
+
+## R170 production article crash hardening (16 Nov MYT)
+- [x] [A] Read-only client_errors/occurrences: one public article fatal at 14:23:33 MYT `Cannot read properties of undefined (reading 'stars')`. Minified stack; specific root cause unproven. Chat unread query-cache reports separate.
+- [x] [B] Optional OwnSessionReview now checks found review object/stars/status before dereferencing, keeps malformed state as inline retry without blocking public page; eight new React runtime test cases, adjust R167 stale source assertion.
+- [ ] [C] Protected tests/TS/guard, PR review/merge.
+- [ ] [D] Sequential exact-source Lovable deploy after R169 verified live, guest/admin/player mobile browser QA, future telemetry comparison.

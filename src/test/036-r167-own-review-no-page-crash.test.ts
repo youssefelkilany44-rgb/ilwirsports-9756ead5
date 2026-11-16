@@ -100,7 +100,8 @@ describe("Spec036 R167 — personal review lookup never crashes public recap", (
       "utf8",
     );
     expect(component).toContain('return { kind: "unavailable" } as const');
-    expect(component).toContain('q.data.kind === "unavailable"');
+    expect(component).toContain('const review = data?.kind === "found" ? data.review : null;');
+    expect(component).toContain("!review || !Number.isFinite(review.stars)");
     expect(component).toContain("Retry review status");
     expect(component).toContain("Awaiting staff moderation");
     expect(component).toContain("Not QR verified");

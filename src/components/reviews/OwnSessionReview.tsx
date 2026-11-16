@@ -24,9 +24,13 @@ export function OwnSessionReview({ sessionId }: { sessionId: string }) {
     refetchOnWindowFocus: true,
   });
 
-  if (!user || q.isPending || q.data?.kind === "none") return null;
+  const data = q.data;
+  if (!user || q.isPending || data?.kind === "none") return null;
 
-  if (q.isError || !q.data || q.data.kind === "unavailable") {
+  // R170: stale/legacy query shapes may have kind=found but no review object.
+  // This optional tile must never throw and take down the public article.
+  const review = data?.kind === "found" ? data.review : null;
+  if (q.isError || !review || !Number.isFinite(review.stars) || typeof review.status !== "string") {
     return (
       <section
         aria-label="Your review status"
@@ -43,8 +47,7 @@ export function OwnSessionReview({ sessionId }: { sessionId: string }) {
     );
   }
 
-  const review = q.data.review;
-  const stars = Math.min(5, Math.max(0, Math.round(review.stars ?? 0)));
+  const stars = Math.min(5, Math.max(0, Math.round(review.stars)));
   return (
     <section aria-label="Your review" className="my-4 border-l-2 border-gold pl-4">
       <h3 className="font-semibold text-pearl">
