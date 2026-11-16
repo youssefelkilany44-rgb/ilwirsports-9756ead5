@@ -1,7 +1,7 @@
 ﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ShieldAlert, MessageCircle, AlertCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, ShieldAlert, MessageCircle, AlertCircle, RefreshCw, Users, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
@@ -21,6 +21,8 @@ import {
   ModerationActionType,
 } from "@/components/clubs/chat/ChatModerationModal";
 import { cn } from "@/lib/utils";
+import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 
 export const Route = createFileRoute("/clubs_/$clubId/chat")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -52,10 +54,16 @@ function ClubChatSkeleton() {
 
 function ClubChatPage() {
   const { clubId } = Route.useParams();
+  const actorId = useUserId();
   const { t } = useI18n();
   const qc = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
+  const [showMemberRoles, setShowMemberRoles] = useState(false);
+  useEffect(() => {
+    // Reset an open private roster panel on sign-out/account switch.
+    setShowMemberRoles(false);
+  }, [actorId]);
   const [modModalState, setModModalState] = useState<{
     open: boolean;
     actionType: ModerationActionType;
@@ -69,8 +77,14 @@ function ClubChatPage() {
 
   // Fetch club detail for name and authority
   const { data: clubDetail } = useQuery({
-    queryKey: ["club-detail", clubId],
-    queryFn: () => getClubDetail({ data: { id: clubId } }),
+    // Both roster and authority are caller-scoped. Never reuse the same club
+    // cache entry between account A and account B on a shared device.
+    queryKey: ["club-detail", clubId, actorId],
+    enabled: !!actorId,
+    queryFn: () => {
+      if (!actorId) throw new Error("Sign in required");
+      return readForActor(actorId, () => getClubDetail({ data: { id: clubId } }));
+    },
   });
 
   const isClubAdmin =
@@ -84,8 +98,12 @@ function ClubChatPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["club-chat", clubId],
-    queryFn: () => getClubChatMessages({ data: { clubId } }),
+    queryKey: ["club-chat", clubId, actorId],
+    enabled: !!actorId,
+    queryFn: () => {
+      if (!actorId) throw new Error("Sign in required");
+      return readForActor(actorId, () => getClubChatMessages({ data: { clubId } }));
+    },
     refetchInterval: 10_000, // gentle polling
   });
 
@@ -100,7 +118,7 @@ function ClubChatPage() {
   const sendMutation = useMutation({
     mutationFn: (body: string) => sendClubChatMessage({ data: { clubId, body } }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["club-chat", clubId] });
+      void qc.invalidateQueries({ queryKey: ["club-chat", clubId, actorId] });
     },
   });
 
@@ -132,7 +150,7 @@ function ClubChatPage() {
         data: { clubId, messageId: modModalState.messageId, reason },
       });
     }
-    void qc.invalidateQueries({ queryKey: ["club-chat", clubId] });
+    void qc.invalidateQueries({ queryKey: ["club-chat", clubId, actorId] });
   };
 
   const handleOpenModeration = (
@@ -148,38 +166,107 @@ function ClubChatPage() {
     });
   };
 
-  const clubName = (clubDetail as any)?.club?.name ?? "Club";
+  // Generated getClubDetail's spread type only exposes current_division,
+  // though its runtime club object includes name and owner_id. Validate
+  // these dynamic fields explicitly rather than trusting a cast.
+  const clubRecord = clubDetail?.club as unknown as Record<string, unknown> | undefined;
+  const clubName = typeof clubRecord?.name === "string" ? clubRecord.name : "Club";
+  // Reuse the caller-scoped membership roster already returned by getClubDetail;
+  // never create an unprivileged new member directory or assume a failed
+  // members read means the club is empty.
+  const rolesAvailable = clubDetail?.sections?.members === "ready";
+  const members = rolesAvailable ? clubDetail.members : [];
+  const ownerId = typeof clubRecord?.owner_id === "string" ? clubRecord.owner_id : null;
+  const roleOf = (userId: string | null) => {
+    if (!rolesAvailable || !userId) return null;
+    if (userId === ownerId) return "owner";
+    return members.find((member) => member.user_id === userId)?.role ?? null;
+  };
+  const roleLabel = (role: string) => role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member";
+  const roleRank = (role: string) => role === "owner" ? 0 : role === "admin" ? 1 : 2;
+  const sortedMembers = [...members].sort((a, b) =>
+    roleRank(a.role) - roleRank(b.role) ||
+    String(a.profiles?.display_name ?? "").localeCompare(String(b.profiles?.display_name ?? "")),
+  );
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-background text-pearl">
-      {/* Top App Bar */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-background text-pearl" data-testid="club-chat-viewport">
+      {/* A full-screen conversation owns its composer. The root layout must
+          hide the fixed tab bar on /clubs/:id/chat, exactly as for session DM. */}
+      <header className="z-20 shrink-0 border-b border-border/60 bg-background/95 backdrop-blur-md">
+        <div className="flex min-h-[64px] items-center gap-2 px-3 sm:px-4">
           <Link
             to="/clubs/$clubId"
             params={{ clubId }}
-            className="grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border/70 bg-card/60 text-mist hover:text-pearl transition"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border/70 bg-card/60 text-mist transition hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
             aria-label="Back to club"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
-          <div>
-            <h1 className="text-sm font-bold text-pearl flex items-center gap-1.5">
-              <MessageCircle className="h-4 w-4 text-emerald-glow" />
-              {t("club.chat.title")}
-            </h1>
-            <p className="text-[11px] text-mist truncate max-w-[200px]">{clubName}</p>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[15px] font-bold text-pearl">{clubName}</h1>
+            <p className="flex items-center gap-1.5 truncate text-xs text-mist">
+              <MessageCircle className="h-3.5 w-3.5 text-emerald-glow" aria-hidden />
+              Club chat
+              {rolesAvailable ? <span>· {members.length} {members.length === 1 ? "member" : "members"}</span> : null}
+            </p>
           </div>
+          {rolesAvailable && chatData?.status === "ok" && (
+            <button
+              type="button"
+              onClick={() => setShowMemberRoles((open) => !open)}
+              aria-expanded={showMemberRoles}
+              aria-controls="club-chat-members"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-card/60 px-3 text-xs font-semibold text-pearl transition hover:border-emerald-glow/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
+            >
+              <Users className="h-4 w-4 text-emerald-glow" aria-hidden />
+              Members
+            </button>
+          )}
         </div>
-
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-mist/80">
+        <p className="border-t border-border/40 px-4 py-1.5 text-[11px] text-mist">
           {t("club.chat.retentionNotice")}
-        </span>
+        </p>
       </header>
 
-      {/* Main Chat Area: Distinct 5 States */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {isLoading ? (
+      {showMemberRoles && rolesAvailable && chatData?.status === "ok" && (
+        <section
+          id="club-chat-members"
+          aria-label="Club members and roles"
+          className="z-10 max-h-[min(32dvh,240px)] shrink-0 overflow-y-auto border-b border-border bg-card/80 px-4 py-3"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-semibold text-pearl">Members · {members.length}</h2>
+            <button type="button" onClick={() => setShowMemberRoles(false)}
+              className="grid h-11 w-11 place-items-center rounded-full text-mist hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
+              aria-label="Close members list">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          <ul className="space-y-1">
+            {sortedMembers.map((member) => {
+              const name = member.profiles?.display_name || "Club member";
+              return (
+                <li key={member.user_id} className="flex min-h-11 items-center gap-2.5 rounded-lg px-1.5">
+                  <PlayerAvatar userId={member.user_id} avatarUrl={member.profiles?.avatar_url}
+                    displayName={name} size={32} />
+                  <span className="min-w-0 flex-1 truncate text-sm text-pearl">{name}</span>
+                  <span className={cn("rounded-full border px-2 py-1 text-[11px] font-semibold",
+                    member.role === "owner" ? "border-gold/40 bg-gold/10 text-gold" :
+                    member.role === "admin" ? "border-emerald-glow/30 bg-emerald-glow/10 text-emerald-glow" :
+                    "border-border bg-background text-mist")}>
+                    {roleLabel(member.role)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* One flex child scrolls. Composer stays a sibling, never under global tabs. */}
+      <main className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+        {!actorId || isLoading ? (
           <ClubChatSkeleton />
         ) : isError || chatData?.status === "error" ? (
           /* State 1: Failed State (query threw OR the read function reported a
@@ -255,15 +342,19 @@ function ClubChatPage() {
               <MessageCircle className="h-6 w-6" />
             </div>
             <h2 className="text-sm font-semibold text-pearl">{t("club.chat.empty")}</h2>
-            <p className="text-xs text-mist max-w-xs">
-              Be the first to share an update, organize a session, or welcome players.
+            <p className="max-w-xs text-sm leading-relaxed text-mist">
+              Share a fixture, ask a question or welcome a teammate. Messages stay within this club.
             </p>
+            {chatData?.status === "ok" && (
+              <p className="pt-1 text-xs font-medium text-emerald-glow">Write your first message below</p>
+            )}
           </div>
         ) : (
           /* State 5: Populated Feed */
           <div className="space-y-4" data-testid="chat-feed" role="log" aria-label="Messages">
             {chatData?.messages.map((msg: ClubChatMessage) => {
               const senderName = msg.sender?.display_name ?? "Club Member";
+              const senderRole = roleOf(msg.sender_id);
               const timeStr = new Date(msg.created_at).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
@@ -285,8 +376,16 @@ function ClubChatPage() {
 
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-pearl">{senderName}</span>
-                      <span className="text-[10px] text-mist">{timeStr}</span>
+                      <span className="max-w-[160px] truncate text-xs font-semibold text-pearl">{senderName}</span>
+                      {senderRole && (
+                        <span className={cn("shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                          senderRole === "owner" ? "border-gold/40 bg-gold/10 text-gold" :
+                          senderRole === "admin" ? "border-emerald-glow/30 bg-emerald-glow/10 text-emerald-glow" :
+                          "border-border text-mist")}>
+                          {roleLabel(senderRole)}
+                        </span>
+                      )}
+                      <span className="shrink-0 text-[11px] text-mist">{timeStr}</span>
                     </div>
 
                     <div className="relative inline-block rounded-2xl bg-card/90 border border-border/60 px-4 py-2.5 text-sm text-pearl leading-relaxed shadow-sm">
@@ -294,7 +393,7 @@ function ClubChatPage() {
                     </div>
                   </div>
 
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity self-center">
+                  <div className="self-center opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                     <ChatMessageActions
                       messageId={msg.id}
                       messageBody={msg.body}
@@ -315,7 +414,7 @@ function ClubChatPage() {
       {/* Fixed Composer Footer (only active if chat is live and user is member) */}
       {chatData?.status === "ok" && (
         <footer
-          className="border-t border-border/60 bg-background/95 px-4 pt-2 pb-3 backdrop-blur-md"
+          className="z-10 shrink-0 border-t border-border/60 bg-background/95 px-3 pt-2 pb-3 backdrop-blur-md sm:px-4"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
         >
           <ChatMessageComposer
