@@ -1,3 +1,8 @@
+## 2026-11-17 MYT — R179 recurring chat live inbox rollover
+
+- R178 PR #97 merged `c1c28e754`, deployed exact Lovable request `82fc4dc2-87c3-4d50-b24a-58cf857b27f6` (public domain HTTP 200 and matching `x-deployment-id`). Focused 131/131 + guard passed; authenticated visual/device receipts and Playbook account-wide completion remain open. No destructive user sends in QA.
+- Isolated R179 branch `fix/036-r179-chat-series-boundary` based on merged R178: the current/next verified recurrence series row now advances at real `end_at`, not 3h chat grace, via one-shot visibility-aware timer and RLS-scoped `sessions` end column. Dedicated source/test dossier `specs/036-storefront-admin-confidence/r179-recurring-chat-end-boundary-20261117.md`. Focused 38/38 passed. Full guard and PR/deploy pending; protect preview-auth revision guard from Lovable bot.
+
 ## 2026-11-17 MYT — R178 seven NEW chat owner annotations A176–A182
 
 - See `specs/036-storefront-admin-confidence/r178-seven-chat-annotations-20261117.md`. Current user screenshots cover DM footer over conversation, one-time membership Playbook reminder, explicit RSX weekly chat duplicates, member Official Support → admin inbox notifications, friend Requests/search and full mobile chat UX. Prior 13-Nov chat requirements preserved; existing conversations not deleted.

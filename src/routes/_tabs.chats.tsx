@@ -118,15 +118,39 @@ function ChatsPage() {
     staleTime: 30_000,
   });
 
+  // Advance recurring conversations at the actual session end, not after
+  // the chat transcript's 3-hour grace. A one-shot timer tracks the closest
+  // known end rather than polling every second or requiring a manual reload.
+  const [seriesNow, setSeriesNow] = useState(() => Date.now());
+  useEffect(() => {
+    const nearestEnd = rows
+      .filter((row) => row.kind === "session" && row.recurrenceSeriesId)
+      .map((row) => row.recurrenceEndsAtMs)
+      .filter((end): end is number => end != null && Number.isFinite(end) && end > seriesNow)
+      .reduce((min, end) => Math.min(min, end), Number.POSITIVE_INFINITY);
+    const delay = Number.isFinite(nearestEnd)
+      ? Math.min(2_147_483_647, Math.max(100, nearestEnd - Date.now() + 25))
+      : null;
+    const timer = delay === null ? null : window.setTimeout(() => setSeriesNow(Date.now()), delay);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setSeriesNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [rows, seriesNow]);
+
   // Archived is a shelf, not a segment: an ended session and a blocked person
   // are both "done with", and mixing them into the live list is what made the
   // inbox feel like a pile.
   const live = useMemo(() => {
     const shelf = rows.filter((r) => isArchivedRow(r) === showArchived);
-    // Past sessions remain in Archive. Only the current/next occurrence of
-    // a verified recurrence series appears on the live chat shelf.
-    return showArchived ? shelf : nextRecurringChats(shelf);
-  }, [rows, showArchived]);
+    // Keep historic transcripts available directly and through Archive;
+    // advance one current/next occurrence at end_at automatically.
+    return showArchived ? shelf : nextRecurringChats(shelf, seriesNow);
+  }, [rows, showArchived, seriesNow]);
   const counts = useMemo(() => segmentCounts(live), [live]);
   const segments = useMemo(() => visibleSegments(counts), [counts]);
 
@@ -789,7 +813,7 @@ async function fetchChats(uid: string, signal?: AbortSignal): Promise<ChatRow[]>
   for (let i = 0; i < ids.length; i += 100) {
     if (signal?.aborted) throw new Error("Inbox request cancelled");
     let query = supabase.from("sessions")
-      .select("id,parent_session_id,recurrence_rule").in("id", ids.slice(i, i + 100));
+      .select("id,parent_session_id,recurrence_rule,end_at").in("id", ids.slice(i, i + 100));
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query;
     if (error) return rows;

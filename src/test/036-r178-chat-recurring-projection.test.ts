@@ -53,13 +53,44 @@ describe("Spec036 R178 recurring session inbox: one relevant occurrence",()=>{
     const active=tagged.map(r=>r.refId===week1?{...r,lifecycle:"active" as const}:r);
     expect(nextRecurringChats(active.filter(r=>r.lifecycle!=="locked")).filter(r=>r.recurrenceSeriesId===parent).map(r=>r.refId)).toEqual([week1]);
   });
+  it("hands off on the exact session end even while old chat retains its 3-hour grace",()=>{
+    const withEnds=metadata.map(m=>({
+      ...m,
+      end_at: m.id===week1 ? new Date(WED+2*3600_000).toISOString()
+        : m.id===week2 ? new Date(WED+7*86400_000+2*3600_000).toISOString()
+        : null,
+    }));
+    const tagged=tagRecurringSessionRows(rows,withEnds).map(r=>r.refId===week1
+      ? {...r,lifecycle:"active" as const} : r);
+    const live=tagged.filter(r=>r.lifecycle!=="locked");
+    const series=(at:number)=>nextRecurringChats(live,at)
+      .filter(r=>r.recurrenceSeriesId===parent).map(r=>r.refId);
+    expect(series(WED+2*3600_000-1)).toEqual([week1]);
+    expect(series(WED+2*3600_000)).toEqual([week2]);
+    expect(tagged.find(r=>r.refId===week1)?.recurrenceEndsAtMs).toBe(WED+2*3600_000);
+    // The old session remains in source; this is only the live inbox shortcut.
+    expect(tagged.some(r=>r.refId===week1)).toBe(true);
+  });
+  it("preserves the last running row when there is no later occurrence",()=>{
+    const lone=tagRecurringSessionRows([session(week1,WED,"active")],[{
+      id:week1,parent_session_id:parent,recurrence_rule:"FREQ=WEEKLY",
+      end_at:new Date(WED+2*3600_000).toISOString(),
+    }]);
+    expect(nextRecurringChats(lone,WED+3*3600_000)).toHaveLength(1);
+  });
+  it("schedules one visibility-aware boundary timer, not noisy per-second polling",()=>{
+    const src=readFileSync("src/routes/_tabs.chats.tsx","utf8");
+    expect(src).toContain('nearestEnd - Date.now() + 25');
+    expect(src).toContain('document.addEventListener("visibilitychange", onVisible)');
+    expect(src).toContain('nextRecurringChats(shelf, seriesNow)');
+  });
   it("gracefully preserves all source rows when recurrence metadata is unavailable",()=>{
     expect(nextRecurringChats(tagRecurringSessionRows(rows,[]))).toHaveLength(rows.length);
   });
   it("uses caller-scoped session RLS and applies collapse only to live rows, leaving archive intact",()=>{
     const src=readFileSync("src/routes/_tabs.chats.tsx","utf8");
-    expect(src).toContain('.select("id,parent_session_id,recurrence_rule").in("id", ids.slice(i, i + 100))');
-    expect(src).toContain("return showArchived ? shelf : nextRecurringChats(shelf)");
+    expect(src).toContain('.select("id,parent_session_id,recurrence_rule,end_at").in("id", ids.slice(i, i + 100))');
+    expect(src).toContain("return showArchived ? shelf : nextRecurringChats(shelf, seriesNow)");
     expect(src).toContain("if (error) return rows;");
     expect(src).not.toContain("service_role");
   });
