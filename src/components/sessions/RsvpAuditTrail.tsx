@@ -44,10 +44,6 @@ const RANGE_MS: Record<RangeFilter, number | null> = {
 function csvEscape(v: string): string {
   return csvSpreadsheetCell(v);
 }
-function _legacyCsvEscape(v: string): string {
-  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-  return v;
-}
 
 function classifyEvent(r: RsvpAuditEntry): {
   event_type: "rsvp" | "reconfirm" | "settings";

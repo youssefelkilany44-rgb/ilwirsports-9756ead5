@@ -76,12 +76,6 @@ function StatusBadge({ s }: { s: string }) {
 function csvEscape(v: unknown): string {
   return csvSpreadsheetCell(v);
 }
-function _legacyCsvEscape(v: unknown): string {
-  if (v == null) return "";
-  const s = String(v);
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
 
 function downloadRerankCsv(diff: any[], scope: { ecosystem: string; country: string }) {
   const header = [
