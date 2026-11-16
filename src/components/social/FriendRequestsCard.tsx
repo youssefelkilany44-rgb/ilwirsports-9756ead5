@@ -13,6 +13,7 @@ import { respondFriend } from "@/lib/social.functions";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useUserId } from "@/hooks/use-user-id";
+import { peopleSuggestionsQueryKey } from "@/lib/people-suggestions-cache";
 import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 
 export function FriendRequestsCard() {
@@ -56,6 +57,7 @@ export function FriendRequestsCard() {
     onSuccess: (_d, vars) => {
       toast.success(vars.accept ? "Friend added" : "Request declined");
       qc.invalidateQueries({ queryKey: ["player-quick"] });
+      if (uid) void qc.invalidateQueries({ queryKey: peopleSuggestionsQueryKey(uid) });
     },
     onSettled: (_data, _error, _vars, ctx) => {
       if (!ctx) return;
@@ -123,18 +125,18 @@ export function FriendRequestsCard() {
               <button
                 type="button"
                 onClick={() => respondMut.mutate({ userId: r.user_id, accept: false })}
-                aria-label="Decline"
+                aria-label={`Decline friend request from ${r.display_name ?? r.username ?? "player"}`}
                 disabled={respondMut.isPending}
-                className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-rose-300 disabled:opacity-50"
+                className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-rose-300 disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => respondMut.mutate({ userId: r.user_id, accept: true })}
-                aria-label="Accept"
+                aria-label={`Accept friend request from ${r.display_name ?? r.username ?? "player"}`}
                 disabled={respondMut.isPending}
-                className="grid h-9 min-w-9 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-500 px-3 text-onyx shadow-emerald-soft disabled:opacity-50"
+                className="grid h-11 min-w-11 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-500 px-3 text-onyx shadow-emerald-soft disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />
               </button>
