@@ -28,6 +28,7 @@ import { inputCls } from "./-constants";
 import { defaultImageAlt } from "@/lib/store-product-editor";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { APIFY_DATASET_AGENT_PROMPT } from "@/lib/apify-agent-prompt";
+import { parseAgentProductJson } from "@/lib/product-import-agent-json";
 
 export type SingleImportPreview = {
   source_url: string;
@@ -93,6 +94,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const getUpload = useServerFn(getProductImageUploadUrl);
 
   const [apifyUrl, setApifyUrl] = useState("");
+  const [agentJson, setAgentJson] = useState("");
   const [apifyLoading, setApifyLoading] = useState(false);
   const [items, setItems] = useState<any[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -144,6 +146,20 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
       toast.error(e?.message || "Apify import failed");
     } finally {
       setApifyLoading(false);
+    }
+  }
+
+  function reviewAgentJson() {
+    try {
+      const rows = parseAgentProductJson(agentJson);
+      setItems(rows);
+      setPicked(new Set(rows.map((_, i) => i)));
+      setDatasetMediaRights(false);
+      // Preserve extracted supplier facts unless the owner opts back into AI copy editing.
+      setAutoPolish(false);
+      toast.success(`Loaded ${rows.length} verified-title JSON draft${rows.length === 1 ? "" : "s"}. Review before saving.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Invalid agent JSON");
     }
   }
 
@@ -209,6 +225,11 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               seo_description: copy.seo_description,
               imported_from: it.source_url || apifyUrl,
               source_media_rights_confirmed: datasetMediaRights,
+              ...(it.agent_import ? {
+                source_variants_preview: Array.isArray(it.variants) ? it.variants.slice(0, 50) : [],
+                source_warnings: Array.isArray(it.import_warnings) ? it.import_warnings.slice(0, 12) : [],
+                source_requires_variant_review: true,
+              } : {}),
             },
           },
         });
@@ -429,22 +450,22 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-2">
-      {/* A — Apify dataset */}
-      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+      {/* Advanced fallback — optional dataset or agent-produced JSON */}
+      <div className="order-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-200/80">
-          <Download className="h-3.5 w-3.5" /> Import from Apify dataset
+          <Download className="h-3.5 w-3.5" /> Advanced: Agent JSON / Apify dataset
         </div>
         <p className="mt-1 text-[11px] text-amber-200/60">
-          Paste an accessible Apify dataset JSON items URL (Shopee · Lazada · AliExpress · Amazon · permitted public actor).
+          No Apify account required. Paste agent-produced structured JSON, or use an authorised public dataset URL as a fallback.
         </p>
         <details className="mt-2 rounded-lg border border-amber-500/20 bg-black/20 p-3 text-xs text-amber-100/80" data-testid="apify-import-help">
           <summary className="cursor-pointer font-semibold text-amber-200">
             How to get the JSON URL with an AI agent
           </summary>
           <ol className="mt-2 list-decimal space-y-1.5 pl-4 leading-relaxed">
-            <li>Give your agent the public product URL and the prompt below. It should choose an authorized Apify Actor or compatible public extractor.</li>
-            <li>Run the Actor, open its Dataset, then copy an accessible dataset items link such as <code className="break-all">https://api.apify.com/v2/datasets/ID/items?format=json</code>.</li>
-            <li>Paste that URL above. Fetch the preview, inspect title, variants, price and image rights, then select products to save as inactive drafts.</li>
+            <li>Give your agent the public product URL and the structured prompt below. Prefer verifiable JSON-LD, supplier API or connected Firecrawl; use a permitted open-source extractor only where authorised.</li>
+            <li>Paste the resulting structured JSON in the box below and select Review JSON. No Apify account or URL is needed.</li>
+            <li>Optional Apify fallback: paste a public dataset items URL such as <code className="break-all">https://api.apify.com/v2/datasets/ID/items?format=json</code> into Fetch, inspect fields, then save inactive drafts.</li>
           </ol>
           <p className="mt-2 text-[11px] text-amber-200/70">
             Private/authenticated datasets need an approved, expiring share method. Never paste API keys or access tokens into URLs or public chats. Some marketplaces cannot be imported without supplier authorization.
@@ -461,7 +482,29 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             Copy agent prompt
           </button>
         </details>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-3 space-y-2 rounded-lg border border-amber-500/20 p-3">
+          <label htmlFor="agent-product-json" className="text-xs font-semibold text-amber-100">
+            Agent JSON fallback (ChatGPT · Gemini · Antigravity)
+          </label>
+          <textarea
+            id="agent-product-json"
+            value={agentJson}
+            onChange={(e) => setAgentJson(e.target.value)}
+            rows={4}
+            maxLength={250000}
+            placeholder={'{"schema_version":"ilwir.product-import.v1","source":{"url":"https://supplier.example/product"},"products":[{"source_url":"https://supplier.example/product","title":"Verified product title","price_cents":null,"currency":"MYR"}]}'}
+            className={`${inputCls} w-full min-w-0 resize-y font-mono text-[11px]`}
+          />
+          <button type="button" onClick={reviewAgentJson}
+            disabled={!agentJson.trim()}
+            className="min-h-11 rounded-full bg-amber-500/20 px-4 text-xs text-amber-100 ring-1 ring-amber-400/40 disabled:opacity-50">
+            Review JSON as inactive drafts
+          </button>
+          <p className="text-[10px] text-muted-foreground">
+            JSON is parsed locally; no scraping credits. Product options remain a preview in draft metadata until verified in the product editor. Images are not reused without explicit rights.
+          </p>
+        </div>
+        <div className="mt-3 flex gap-2">
           <input
             value={apifyUrl}
             onChange={(e) => { setApifyUrl(e.target.value); setItems(null); setPicked(new Set()); setDatasetMediaRights(false); }}
@@ -573,10 +616,10 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         )}
       </div>
 
-      {/* B — Single URL */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+      {/* Preferred one-link import, first in the visual layout */}
+      <div className="order-1 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground/80">
-          <Download className="h-3.5 w-3.5" /> Import from any website URL
+          <Download className="h-3.5 w-3.5" /> One-link product import (recommended)
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
           URL → extract → ILWIR polish → media protection → editable draft. Nothing publishes
@@ -604,10 +647,20 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           </button>
         </div>
         <p className="mt-2 text-[10px] text-muted-foreground">
-          Public pages use direct HTML or a public reader. Login/CAPTCHA marketplaces switch to a
-          guided dataset or media fallback without inventing facts. Firecrawl is an
-          opt-in product reader: project access and server credentials must be configured first.
+          Public HTML / product JSON-LD first. Firecrawl is optional and needs both an authorised
+          project connection and working server-side import configuration. Protected Shopee/Lazada/Temu
+          pages may return 429: use Agent JSON instead, not a CAPTCHA bypass or invented facts.
         </p>
+        <button type="button"
+          onClick={async () => {
+            const copied = await copyTextWithFallback(APIFY_DATASET_AGENT_PROMPT);
+            copied ? toast.success("Structured product-import agent prompt copied")
+              : toast.error("Could not copy the agent prompt");
+          }}
+          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/30 px-4 text-xs text-foreground hover:bg-emerald-500/10">
+          <Copy className="h-4 w-4" aria-hidden="true" />
+          Copy structured AI agent prompt
+        </button>
         <button type="button"
           onClick={() => void fetchSingle("firecrawl_product")}
           disabled={singleLoading || singleSaving || !singleUrl}

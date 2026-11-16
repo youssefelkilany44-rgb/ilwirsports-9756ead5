@@ -1,3 +1,11 @@
+## 2026-11-16 MYT — Spec 036 R172 seven owner store import/export annotations
+
+- Branch `fix/036-r172-store-import-export-seven` built on GitHub main with R171 plus Lovable connector-plan bot revision. See `specs/036-storefront-admin-confidence/r172-seven-store-annotations-20261116.md` and tasks.md A167–A173.
+- Implemented one-link-first import UX, structured copy-agent JSON schema, local validated JSON fallback to inactive drafts, stronger live-product-only marketplace scope and exclusion of QA/power-ups, channel-specific category refusal, and browser filling the exact owner-supplied official TikTok/Shopee templates.
+- Real templates match repo assets byte-for-byte; old generated workbooks were ~4KB and rejected all 30 variants; production read-only catalog has 1 genuine physical + 2 [QA] digital + 3 XP power-ups marked published.
+- Keep Firecrawl separate: workspace managed connection exists but project linkage awaits explicit owner approval in Lovable. Existing MCP tool handles preview/confirm; do not message the Lovable agent again or bypass site anti-bot.
+- Source tests 6 suites / 51 PASS and standalone 8GB TypeScript PASS. Final protected pre-push guard, PR, Lovable exact-source deployment and role/browser/marketplace acceptance must each be marked independently; no source result is customer-live proof.
+
 ## 2026-11-14 08:24 UTC — Remaining create-core QR import boundary
 
 - Diagnostics `br_3a8ed2ab-6021-419f-afbf-4bb9c9a50090` confirmed the same client `createHash` failure persists despite the host-edit isolation. Remaining path: exported plain `createSessionCore` in `sessions.functions.ts` contains both QR and attestation dynamic imports outside a stripped handler. Earlier host-edit-only validation did not cover this path.

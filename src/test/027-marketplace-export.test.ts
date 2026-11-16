@@ -63,6 +63,7 @@ function product(over: Partial<ParcelExportProduct> = {}): ParcelExportProduct {
     description: "Kit",
     price_cents: 12900,
     currency: "MYR",
+    metadata: { tiktok_category_id: "123456", shopee_category_id: "654321" },
     fulfillment_type: "physical",
     requires_package: true,
     primary_image: "https://cdn.example/kit.jpg",
@@ -197,13 +198,14 @@ describe("027 T027 strict completeness", () => {
     expect(result.rejected[0].reasons).toContain("sku");
   });
 
-  it("never exports a digital product, and counts it as excluded", () => {
+  it("audits digital goods as channel-restricted instead of silently dropping them", () => {
     const result = buildParcelExport(
       [item({ fulfillment_type: "digital", requires_package: false })],
       "tiktok",
     );
     expect(result.rows).toHaveLength(0);
-    expect(result.rejected).toHaveLength(0);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0].reason).toContain("unsupported on TikTok Shop Malaysia");
     expect(result.scope.digitalExcluded).toBe(1);
   });
 
@@ -273,7 +275,8 @@ describe("027 T027 server scope", () => {
       ]),
     );
     expect(h.calls.some((c) => c.method === "is" && c.args[0] === "archived_at")).toBe(true);
-    expect(h.calls.some((c) => c.method === "in")).toBe(false);
+    expect(h.calls.some((c) => c.method === "in" && c.args[0] === "product_kind")).toBe(true);
+    expect(h.calls.some((c) => c.method === "in" && c.args[0] === "id")).toBe(false);
   });
 
   it("narrows to the selected ids without dropping the eligibility filters", async () => {
@@ -296,6 +299,14 @@ describe("027 T027 server scope", () => {
         id: "p1",
         title: "Home Kit",
         slug: "home-kit",
+        status: "published",
+        is_active: true,
+        archived_at: null,
+        draft_of: null,
+        publish_at: null,
+        catalog_visible: true,
+        product_kind: "physical",
+        metadata: { tiktok_category_id: "123456", shopee_category_id: "654321" },
         description: "Kit",
         price_cents: 12900,
         currency: "MYR",

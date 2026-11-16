@@ -36,22 +36,26 @@ describe("Spec 036 admin mobile/geo/data safety", () => {
   it("keeps the strict catalog privacy health check and does not call raw products HTTP 206 healthy", () => {
     expect(health).toContain('pass: rawTable.status === 401 || rawTable.status === 403');
     expect(health).toContain('products?select=id&limit=1');
-    expect(health).not.toContain('rawTable.status === 206');
+    expect(health).not.toContain('pass: rawTable.status === 206');
   });
 });
 
-describe("Spec 036 Apify import guidance is safe and executable by a human", () => {
-  it("explains the exact items JSON endpoint, permitted extraction, and no guessed/secret data", () => {
-    expect(APIFY_DATASET_AGENT_PROMPT).toContain("/v2/datasets/{DATASET_ID}/items?format=json");
-    expect(APIFY_DATASET_AGENT_PROMPT).toContain("INACTIVE DRAFTS");
-    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Do NOT bypass login, CAPTCHA");
-    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Never expose an API token");
-    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Do not invent stock");
+describe("Spec 036 structured product agent JSON and optional dataset guidance", () => {
+  it("provides actionable structured output and forbids guesswork, scraping abuse and secret leakage", () => {
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain("ilwir.product-import.v1");
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain("store_import_marketplace_product");
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Do not evade CAPTCHA, login");
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Do not emit API keys");
+    expect(APIFY_DATASET_AGENT_PROMPT).toMatch(/do not invent product facts/i);
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain("Apify is OPTIONAL");
+    expect(APIFY_DATASET_AGENT_PROMPT).toContain('"publish": false');
   });
-  it("exposes an in-admin copy button without initiating a scrape or publication", () => {
+  it("exposes copy + local JSON fallback without silently scraping or publishing", () => {
     expect(importPanel).toContain('data-testid="apify-import-help"');
     expect(importPanel).toContain("copyTextWithFallback(APIFY_DATASET_AGENT_PROMPT)");
     expect(importPanel).toContain("Copy agent prompt");
-    expect(importPanel).toContain("select products to save as inactive drafts");
+    expect(importPanel).toContain("Agent JSON fallback");
+    expect(importPanel).toContain("Review JSON as inactive drafts");
+    expect(importPanel).toContain('className="order-1 rounded-2xl');
   });
 });

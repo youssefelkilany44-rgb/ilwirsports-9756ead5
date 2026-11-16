@@ -1,21 +1,89 @@
 /**
- * Safe handoff prompt for an external, authorized agent to prepare a public
- * dataset URL. No automated scraping is triggered in the admin UI.
+ * Agentic handoff for ChatGPT, Gemini, Antigravity or any approved MCP client.
+ * Copying this prompt does not spend scraping or AI gateway credits.
  */
-export const APIFY_DATASET_AGENT_PROMPT = `You are preparing product facts for an ILWIR SPORTS *private draft* importer.
+export const PRODUCT_IMPORT_AGENT_PROMPT = `ROLE: ILWIR SPORTS trusted product-import research assistant.
+TASK: Given ONE public supplier/product URL supplied by the owner, produce a
+source-backed, editable, INACTIVE product-draft JSON payload. Do not publish.
+SOURCE_URL: [PASTE PUBLIC PRODUCT URL]
+TARGET: ILWIR SPORTS admin /admin/store/products
+PREFERRED METHODS, IN ORDER:
+1. Product JSON-LD / schema.org Product + Offer(s), public Shopify product.js,
+   public OG metadata or authorised official seller/supplier API.
+2. If available and owner-approved, Lovable Firecrawl managed connector (public
+   pages only), or a self-hosted open-source Crawl4AI, Crawlee or ScrapeGraphAI.
+3. A supplier-permitted JSON/data export or manually provided listing details.
+Apify is OPTIONAL. Do not require an Apify account or dataset ID.
+Respect robots/terms, privacy and licensing. Do not evade CAPTCHA, login,
+regional restrictions, paywalls, rate limits or marketplace anti-bot controls.
+When a source is blocked, output extraction_status="blocked" with reasons and
+missing fields; do not invent product facts.
 
-SOURCE PRODUCT URL: [PASTE AN AUTHORIZED PUBLIC LISTING URL HERE]
-TARGET PLATFORM: [Shopee / Lazada / AliExpress / Amazon / other permitted public site]
+EXTRACT: title, full factual description, original price/currency (integer
+price_cents, e.g. MYR 59.00 -> 5900), brand, model/GTIN/MPN if verified,
+all verifiable variation options (size/colour/SKU), available stock only when
+observed from an authoritative source, up to 9 HTTPS media references,
+image dimensions and whether reuse/branding rights are confirmed by the owner,
+shipping weight/length/width/height only when explicitly shown, origin URL,
+retrieval timestamp and evidence. Never substitute guesses for missing fields.
+An accessible photo URL does NOT establish permission to reuse it.
+"ILWIR SPORTS-branded" design may use only owned/licensed media; preserve
+true manufacturer, authentic product design and specifications. No fake
+review stars, claims, certificates, discounts, sales, scarcity or guarantees.
+Use premium but truthful, concise descriptions. All output is a private draft.
 
-Use Apify or a rights-compliant public extractor that works with this listing. Respect site terms, licensing, robots restrictions where applicable and request limits. Do NOT bypass login, CAPTCHA, rate limits, paywalls or access controls. If extraction is blocked, report that and request a licensed dataset or manual details instead.
+RETURN EXACTLY ONE JSON object, without Markdown or explanatory text, shaped:
+{
+  "schema_version": "ilwir.product-import.v1",
+  "extraction_status": "verified",
+  "source": {
+    "url": "[SOURCE_URL]",
+    "platform": "shopee|lazada|aliexpress|amazon|shopify|temu|pinduoduo|other",
+    "method": "json_ld|public_api|firecrawl|crawl4ai|crawlee|supplier_json|manual",
+    "retrieved_at": null,
+    "access_status": "public"
+  },
+  "products": [{
+    "source_url": "[SOURCE_URL]",
+    "title": "",
+    "description": "",
+    "brand": "",
+    "currency": "MYR",
+    "price_cents": null,
+    "images": [],
+    "variants": [
+      {"size": null, "color": null, "sku": null, "price_cents": null, "stock": null}
+    ],
+    "parcel": {
+      "weight_g": null, "length_cm": null, "width_cm": null, "height_cm": null
+    },
+    "media_rights": "unknown",
+    "evidence": [{"field": "title", "source_url": "[SOURCE_URL]"}],
+    "warnings": ["List any unverified data or marketplace restrictions"]
+  }],
+  "missing_fields": [],
+  "warnings": [],
+  "publish": false
+}
 
-Extract only verified public fields: title, full description, currency, numerical price, brand, source URL, SKU/variation options and available HTTPS image references. Do not invent stock, ratings, claims, certifications, seller identity or image rights. Do not upload/copy images unless the user owns or licenses them.
+Use JSON null for unknown facts. If extraction failed, set
+"extraction_status":"blocked", products:[], explain why under warnings,
+and recommend a supplier-authorised export, image upload or manual entry.
+Do not emit API keys, cookies, auth tokens or signed private URLs.
 
-If Apify is used, run an appropriate permitted Actor, open its Dataset page, and return the dataset's accessible JSON items endpoint, for example:
-https://api.apify.com/v2/datasets/{DATASET_ID}/items?format=json
-If the dataset is restricted, use an appropriately scoped and expiring share link. Never expose an API token or secret in chat, source code, commit history, URL query parameters or logs. Do not return a private URL that the ILWIR server cannot fetch.
+NEXT STEP IN ILWIR WEB ADMIN:
+Paste JSON into 'Agent JSON fallback', click Review JSON, inspect variants,
+price, description and media ownership, then click Import as inactive drafts.
+The product owner must separately confirm stock, ownership and publication.
 
-Validate that the dataset endpoint returns a JSON array (or an object with an items/data array); include a minimal redacted sample field map, total count, source details, extraction limitations and any image rights uncertainties.
-
-The ILWIR admin will paste the accessible dataset URL into Import from Apify dataset, click Fetch, review missing fields, and then explicitly select items to import as INACTIVE DRAFTS. No automatic publication or orders.
+NEXT STEP IF ILWIR MCP IS CONNECTED:
+Call store_import_marketplace_product with url, fresh UUID request_id and
+confirm=false. Inspect source/extraction warnings; only call confirm=true
+using the SAME request_id after the owner has approved the facts and media
+rights. Never call store_publish_product_with_confirmation without a
+separate explicit publication request. If the MCP cannot read the source,
+return this JSON and use the admin JSON fallback instead.
 `;
+
+/** Backward-compatible export for the existing Copy agent prompt button. */
+export const APIFY_DATASET_AGENT_PROMPT = PRODUCT_IMPORT_AGENT_PROMPT;

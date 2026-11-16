@@ -27,17 +27,19 @@ import {
 } from "./parcel-export";
 import { buildMarketplaceWorkbook } from "./marketplace-template";
 import { loadMarketplaceTemplateBytes } from "./marketplace-template.server";
+import { isPublishedMarketplaceCandidate } from "./marketplace-catalog-scope";
 
 const Input = z
   .object({
     format: z.enum(["tiktok", "shopee"]),
     /** Optional selection from the admin list. Empty/omitted means all-active. */
     product_ids: z.array(z.string().uuid()).max(500).optional(),
+    delivery: z.enum(["browser", "legacy"]).optional(),
   })
   .strict();
 
 const PRODUCT_COLUMNS =
-  "id, title, slug, description, price_cents, currency, fulfillment_type, requires_package, primary_media, metadata, product_images(url, position)";
+  "id, title, slug, description, price_cents, currency, status, is_active, archived_at, draft_of, publish_at, catalog_visible, product_kind, fulfillment_type, requires_package, primary_media, metadata, product_images(url, position)";
 const PRODUCT_PARCEL_COLUMNS = "weight_g, length_cm, width_cm, height_cm";
 const VARIANT_COLUMNS = "product_variants(id, sku, size, color, stock, price_cents)";
 const VARIANT_PARCEL_COLUMNS =
@@ -105,7 +107,8 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
         .is("archived_at", null)
         .is("draft_of", null)
         .or(`publish_at.is.null,publish_at.lte.${now}`)
-        .or("catalog_visible.eq.true,product_kind.eq.power_up");
+        .eq("catalog_visible", true)
+        .in("product_kind", ["physical", "digital_download"]);
       if (scopeToSelection) scoped = scoped.in("id", selectedIds);
       return scoped;
     };
@@ -130,6 +133,10 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
     } else {
       throw new Error(full.error.message);
     }
+
+    // Match actual public-store truth and exclude QA/test products even when marked published.
+    // This second check is essential because the query uses a privileged server client.
+    rows = (rows ?? []).filter((row: any) => isPublishedMarketplaceCandidate(row));
 
     // T083: check product_parcels table when present live, scoped strictly to fetched products
     const productParcelsMap = new Map<string, { weight_g: number; length_cm: number; width_cm: number; height_cm: number }>();
@@ -185,7 +192,8 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
           description: p.description,
           price_cents: p.price_cents,
           currency: p.currency,
-          fulfillment_type: p.fulfillment_type,
+          fulfillment_type:
+            p.fulfillment_type ?? (p.product_kind === "physical" ? "physical" : "digital"),
           requires_package: p.requires_package,
           metadata: p.metadata ?? null,
           primary_image: primaryMediaUrl,
@@ -227,15 +235,14 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
             .join(" · "),
         }));
 
-    // Generate workbook with full seller-centre template parity + Rejected sheet
-    const templateBytes = loadMarketplaceTemplateBytes(format);
-    const bytes = buildMarketplaceWorkbook(
-      format,
-      result.rawRows,
-      rejected,
-      templateBytes,
-      result.keyedRows,
-    );
+    // Web clients fill the exact bundled official XLSX in the browser.
+    // Worker node:fs cannot read the repo's binary assets at runtime.
+    const bytes = data.delivery === "browser"
+      ? new Uint8Array()
+      : buildMarketplaceWorkbook(
+          format, result.rawRows, rejected,
+          loadMarketplaceTemplateBytes(format), result.keyedRows,
+        );
     const filename = `ilwir-${format}-parcels-${stamp()}.xlsx`;
 
     return {
@@ -249,6 +256,8 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
       rowCount: result.rows.length,
       rejectedCount: rejected.length,
       rejected: rejected.slice(0, 50),
+      rawRows: data.delivery === "browser" ? result.rawRows : [],
+      keyedRows: data.delivery === "browser" ? result.keyedRows : [],
       base64: bytesToBase64(bytes),
     };
   });
