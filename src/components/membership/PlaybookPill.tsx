@@ -16,6 +16,7 @@ import { X } from "lucide-react";
 import { usePlaybookStore, playbookProgress } from "@/lib/playbook-store";
 import { useMembership } from "@/hooks/use-membership";
 import { useUserId } from "@/hooks/use-user-id";
+import { isChatSurface } from "@/lib/chat-surface-routes";
 
 export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
@@ -44,15 +45,21 @@ export function PlaybookPill() {
   const dismissed = usePlaybookStore((s) => s.dismissed);
   const completed = usePlaybookStore((s) => s.completed);
   const isCompletedForUser = usePlaybookStore((s) => s.isCompletedForUser);
+  const isHiddenForUser = usePlaybookStore((s) => s.isHiddenForUser);
   const dismiss = usePlaybookStore((s) => s.dismiss);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  if (!mounted) return null;
+  if (!mounted || !uid) return null;
+  // Avoid unscoped dismissals before identity hydrates.
   // Permanently completed for this user — never show again, even on re-subscribe.
-  if (isCompletedForUser(uid)) return null;
+  if (isCompletedForUser(uid) || isHiddenForUser(uid)) return null;
   // Non-member or no current cycle → never show.
   if (isError || !isResolved || !liveTier || liveTier === "free") return null;
   if (!tier || dismissed || completed) return null;
+  // Chat transcripts, support conversations and inbox actions must never be
+  // obstructed by the onboarding chip. This route guard also protects the
+  // component when mounted outside the app shell.
+  if (isChatSurface(pathname)) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
   // D-321: the floating pill overlapped the checkout form fields.
@@ -81,7 +88,7 @@ export function PlaybookPill() {
         </Link>
         <button
           type="button"
-          aria-label="Hide playbook pill"
+          aria-label="Hide Playbook reminders on this device"
           onClick={dismiss}
           className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mist hover:text-pearl"
         >

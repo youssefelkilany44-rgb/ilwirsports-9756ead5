@@ -874,7 +874,7 @@ function DmPage() {
         </div>
       ) : (
         <>
-          <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
+          <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-4">
             {messages.length === 0 && (
               <p className="mt-8 text-center text-[12px] text-mist">
                 Say salaam — this is the start of your conversation with {otherName}.

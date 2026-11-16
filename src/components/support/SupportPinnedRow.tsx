@@ -7,6 +7,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { cn } from "@/lib/utils";
+import { supportInboxSummary } from "@/lib/support-inbox-summary";
 
 /**
  * Global Support pinned rows for the Chats tab.
@@ -17,7 +18,8 @@ export function SupportPinnedRows() {
   const uid = useUserId();
   const isAdmin = useIsAdmin();
   const [unread, setUnread] = useState(0);
-  const [adminWaiting, setAdminWaiting] = useState(0);
+  const [adminWaiting, setAdminWaiting] = useState<number | null>(null);
+  const [adminOpen, setAdminOpen] = useState<number | null>(null);
 
   // user's thread unread
   useEffect(() => {
@@ -51,11 +53,19 @@ export function SupportPinnedRows() {
     if (!isAdmin) return;
     let cancel = false;
     const load = async () => {
-      const { count } = await supabase
-        .from("support_threads")
-        .select("id", { count: "exact", head: true })
-        .gt("admin_unread_count", 0);
-      if (!cancel) setAdminWaiting(count ?? 0);
+      const [waiting, open] = await Promise.all([
+        supabase.from("support_threads")
+          .select("id", { count: "exact", head: true })
+          .neq("status", "resolved").gt("admin_unread_count", 0),
+        supabase.from("support_threads")
+          .select("id", { count: "exact", head: true })
+          .neq("status", "resolved"),
+      ]);
+      if (!cancel) {
+        // Never claim "no threads" when an admin read has failed.
+        setAdminWaiting(waiting.error ? null : waiting.count ?? 0);
+        setAdminOpen(open.error ? null : open.count ?? 0);
+      }
     };
     load();
     const ch = supabase
@@ -114,13 +124,13 @@ export function SupportPinnedRows() {
             <p
               className={cn(
                 "mt-0.5 truncate text-[13px]",
-                adminWaiting > 0 ? "text-emerald-glow" : "text-mist",
+                (adminWaiting ?? 0) > 0 ? "text-emerald-glow" : "text-mist",
               )}
             >
-              {adminWaiting > 0 ? `Support · ${adminWaiting} waiting` : "No threads waiting"}
+              {supportInboxSummary(adminOpen, adminWaiting)}
             </p>
           </div>
-          {adminWaiting > 0 && (
+          {(adminWaiting ?? 0) > 0 && (
             <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-emerald-glow px-1.5 text-[10px] font-bold text-onyx">
               {adminWaiting}
             </span>
