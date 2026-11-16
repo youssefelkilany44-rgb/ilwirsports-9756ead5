@@ -1358,3 +1358,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [A190 source] Empty-state composer guidance and touch-accessible message actions. Read-only production: this club has 1 owner, 6 members, 1 enabled channel, 0 messages. Empty feed expected; overlay defect real. 50/50 focused club test suite passed before rebase.
 - [ ] [R183 C/D] Repeat focused suite, guarded TS, PR merge, Lovable exact source/publish, signed-in 320/375/414/490 keyboard + roles QA. Dossier `r183-club-chat-owner-annotation-20261117.md`. Owner annotation count now A001–A190; all earlier A001–A189 and groups preserved, incomplete ones still OPEN.
 - [x] [A190 auth hardening] Account-scoped club detail/chat query keys and actor-guarded reads; old roster/drafts never reused for a second signed-in account on shared browser. Generated getClubDetail name/owner type validated at runtime; focused 56/56 after update. [ ] Re-run full protected pre-push gate.
+
+## R184–R185 — Seven new Golden and Payments annotations A191–A197 (17 Nov MYT)
+- [ ] [A191] Golden Week teaser said NONE LIVE while auto-picked RSX was Golden; inspect feed projection vs source truth and fix category/count wording, not picker randomness.
+- [ ] [A192] Golden session card gold motion: subtle premium metal only on real is_golden, reduced-motion safe, no continuous distraction.
+- [ ] [A193] Golden detail celebrates genuine auto-picked sessions; show transparent eligibility / exact XP by verified attendance, not marketing promises.
+- [ ] [A194] Golden hero strip metal gradient/contrast and one-shot motion; no fake scarcity.
+- [ ] [A195] Golden header badge metal treatment; accessible label and opt-out for reduced-motion.
+- [x] [A196 source] Muhtadi joined without payment is shown as Joined · no payment submitted (not falsely approved); host excluded from missing-payment list. 21/21 focused tests; full R184 guard/deploy/open QA pending.
+- [x] [A197 source] Khyou status left with pending venue attempt: excluded from actionable queue and counts, retained under read-only history; active membership check prevents host approve/venue-confirm for departures. Production read-only confirmed. Full guard/deploy and real host acceptance pending.
+- [ ] [A196/A197] Audit leave→rejoin, refund/cancellation and live cross-device flow separately; no financial records deleted or reconciled automatically. Dossier `r184-payments-live-roster-20261117.md`.
