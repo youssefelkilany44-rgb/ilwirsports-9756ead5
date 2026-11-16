@@ -23,7 +23,11 @@ const admin = createClient(URL, KEY, { auth: { persistSession: false } });
 
 const SEED_TAG = "money-pillar-proof";
 const CAPTAIN_EMAIL = "ilwir-e2e-money-captain@ilwir.test";
-const PASSWORD = "ilwir-e2e-Money#1";
+const PASSWORD = process.env.ILWIR_E2E_FIXTURE_PASSWORD;
+if (!PASSWORD || PASSWORD.length < 16) {
+  console.error("Set ILWIR_E2E_FIXTURE_PASSWORD (16+ chars) before seeding fixtures.");
+  process.exit(1);
+}
 
 async function ensureUser(email) {
   const { data: list } = await admin.auth.admin.listUsers({ perPage: 200 });

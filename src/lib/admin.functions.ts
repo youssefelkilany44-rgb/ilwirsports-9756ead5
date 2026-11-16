@@ -1849,7 +1849,24 @@ export const validateProductImage = createServerFn({ method: "POST" })
     }
 
     try {
-      const res = await fetch(data.url, { headers: { Range: "bytes=0-131071" } });
+      // Never auto-follow redirects: each hop must pass the SSRF guard again.
+      const { assertSafeUrl: recheck } = await import("@/lib/ssrf-guard.server");
+      let target = data.url;
+      let res: Response | null = null;
+      for (let hop = 0; hop < 4; hop++) {
+        res = await fetch(target, { headers: { Range: "bytes=0-131071" }, redirect: "manual" });
+        if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+          target = new URL(res.headers.get("location")!, target).toString();
+          await recheck(target);
+          res = null;
+          continue;
+        }
+        break;
+      }
+      if (!res) {
+        errors.push("Image URL redirected too many times.");
+        return { ok: false, width, height, bytes, contentType, warnings, errors };
+      }
       if (!res.ok && res.status !== 206) {
         errors.push(`Image not reachable (HTTP ${res.status}).`);
         return { ok: false, width, height, bytes, contentType, warnings, errors };

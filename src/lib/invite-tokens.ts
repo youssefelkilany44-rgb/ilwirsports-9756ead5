@@ -15,17 +15,18 @@
  * verification live in `invite-tokens.server.ts`.
  */
 
-export const INVITE_CODE_LEN = 6;
+export const INVITE_CODE_LEN = 16;
 export const INVITE_SIG_LEN = 6;
 
 const INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 // Code alphabet excludes confusing chars 0, O, 1, I, L.
-const INVITE_CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
+// Legacy 6-char codes stay valid; new codes are 16 chars (~79 bits).
+const INVITE_CODE_RE = /^(?:[A-HJKMNP-Z2-9]{6}|[A-HJKMNP-Z2-9]{16})$/;
 // Signature alphabet is the union of RFC4648 base32 (server signing output:
 // `[A-Z2-7]`) and the code alphabet's digits (`8`,`9`). Excludes `0`/`1` for
 // safety; tolerates legacy fixtures that use 8/9 in the sig half.
 const INVITE_SIG_RE = /^[A-Z2-9]{6}$/;
-const INVITE_TOKEN_RE = /^([A-HJKMNP-Z2-9]{6})-([A-Z2-9]{6})$/;
+const INVITE_TOKEN_RE = /^([A-HJKMNP-Z2-9]{6}|[A-HJKMNP-Z2-9]{16})-([A-Z2-9]{6})$/;
 
 export interface ParsedInvite {
   code: string;
@@ -56,14 +57,14 @@ export function isInviteSignature(v: string): boolean {
  */
 export function generateRawInviteCode(len = INVITE_CODE_LEN): string {
   const bytes = new Uint8Array(len);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
   let out = "";
-  for (let i = 0; i < len; i++) {
-    out += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  // Rejection sampling with a CSPRNG: no modulo bias, no Math.random fallback.
+  const limit = 256 - (256 % INVITE_ALPHABET.length);
+  while (out.length < len) {
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < len && out.length < len; i++) {
+      if (bytes[i] < limit) out += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+    }
   }
   return out;
 }

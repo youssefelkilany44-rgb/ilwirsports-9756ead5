@@ -264,18 +264,7 @@ export function ParticipantPaymentThread({
             >
               {m.body && <p className="whitespace-pre-wrap">{m.body}</p>}
               {m.media_url && (
-                <a
-                  href={m.media_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 block overflow-hidden rounded-xl border border-border"
-                >
-                  <img
-                    src={m.media_url}
-                    alt="Attachment"
-                    className="max-h-56 w-full object-cover"
-                  />
-                </a>
+                <FreshMediaLink storedUrl={m.media_url} />
               )}
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
                 {mine ? (m._optimistic ? "Sending…" : "You") : "Host"} ·{" "}
@@ -371,3 +360,41 @@ export function ParticipantPaymentThread({
 // Reference to satisfy the linter — supabase import retained for future
 // realtime hookups beyond the channel above.
 void supabase;
+
+/** Extract the chat-media object path from a stored signed URL, if any. */
+function chatMediaPath(url: string): string | null {
+  const m = url.match(/\/object\/sign\/chat-media\/([^?]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/**
+ * Re-signs payment-thread images at view time with a short lifetime, so
+ * storage RLS is re-checked and removed participants lose access.
+ */
+function FreshMediaLink({ storedUrl }: { storedUrl: string }) {
+  const path = chatMediaPath(storedUrl);
+  const { data: url } = useQuery({
+    queryKey: ["chat-media-signed", path ?? storedUrl],
+    enabled: !!path,
+    staleTime: 50 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage
+        .from("chat-media")
+        .createSignedUrl(path!, 60 * 60);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+  const href = path ? url : storedUrl;
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-2 block overflow-hidden rounded-xl border border-border"
+    >
+      <img src={href} alt="Attachment" className="max-h-56 w-full object-cover" />
+    </a>
+  );
+}
