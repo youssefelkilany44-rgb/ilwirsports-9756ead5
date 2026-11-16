@@ -1,3 +1,9 @@
+## 2026-11-16 MYT — R175 G5 owner A116 home discovery purpose (source slice)
+
+- Existing A116 owner complaint: two different home hero CTAs `Open Discovery Map` -> `/sessions/map` and `Discover ILWIR` -> `/discover` look conceptually duplicate. Existing R100/R101 map/city work cannot substitute for A117–A120 full mobile map/blank/permission acceptance.
+- Isolated `fix/036-r175-home-discovery-purpose` derived from protected R174 commit, with unchanged routes and functionality, seven locale labels clarified as `Explore Session Map` vs `Browse Sports & Clubs`, added distinct Compass icon alongside existing Radar. See `specs/036-storefront-admin-confidence/r175-g5-home-discovery-clarity-20261116.md`; source tests, guard, merge, live navigation separately gated. No new owner ID.
+- After R174 merges, rebase R175 onto exact latest main and run protected checks. Never publish R175 over unmerged auth guard or change payment/session data for UI QA.
+
 ## 2026-11-16 MYT — R174 Lovable security bot + protected preview-auth gate
 
 - Latest gpt-engineer-app bot series after R173/PR92 ended in `64ee0a6d7 Fixed 9 security findings`. Actual diff: 13 files including invite revocation and CSV/redirect improvements, but it also **removed the preview auth per-key revision guard again**. Confirmed 3/5 protected race tests fail at bot main.
