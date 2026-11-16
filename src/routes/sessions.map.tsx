@@ -656,6 +656,8 @@ function SessionsMapPage() {
         onResetFilters={resetFilters}
         geoReady={mode === "hosting" || geoReady}
         geoBlocked={mode === "discover" && geoBlocked}
+        browsePlace={shownBrowsePlace}
+        onChooseCity={() => { setShowCitySearch(true); setSheetSnap("peek"); }}
         hostingMode={mode === "hosting"}
         unmappedHostedCount={mode === "hosting" ? sessions.length - hostedMapLocations(sessions).length : 0}
         hostedTruncated={mode === "hosting" && Boolean((hostedQuery.data as any)?.truncated)}
@@ -963,6 +965,8 @@ function BottomSheet({
   onResetFilters,
   geoReady,
   geoBlocked,
+  browsePlace,
+  onChooseCity,
   hostingMode,
   unmappedHostedCount,
   hostedTruncated,
@@ -984,6 +988,8 @@ function BottomSheet({
   onResetFilters: () => void;
   geoReady: boolean;
   geoBlocked: boolean;
+  browsePlace: string;
+  onChooseCity: () => void;
   hostingMode: boolean;
   unmappedHostedCount: number;
   hostedTruncated: boolean;
@@ -1120,6 +1126,8 @@ function BottomSheet({
             filtersActive={filtersActive}
             onResetFilters={onResetFilters}
             geoBlocked={geoBlocked && !geoReady}
+            browsePlace={browsePlace}
+            onChooseCity={onChooseCity}
           />
         ) : (
           <ul className="space-y-2">
@@ -1205,10 +1213,14 @@ function EmptyMapState({
   filtersActive,
   onResetFilters,
   geoBlocked,
+  browsePlace,
+  onChooseCity,
 }: {
   filtersActive: boolean;
   onResetFilters: () => void;
   geoBlocked: boolean;
+  browsePlace: string;
+  onChooseCity: () => void;
 }) {
   if (geoBlocked) {
     return (
@@ -1217,8 +1229,11 @@ function EmptyMapState({
           Set a location to discover sessions
         </p>
         <p className="mt-1 max-w-xs text-[12px] text-mist">
-          We need a starting point to find games near you. Pick a city above to get started.
+          Choose a city to browse sessions without granting GPS permission.
         </p>
+        <button type="button" onClick={onChooseCity} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-core px-5 text-[12px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
+          Choose city
+        </button>
       </div>
     );
   }
@@ -1252,18 +1267,22 @@ function EmptyMapState({
         className="mb-3 h-10 w-10 rounded-full bg-emerald-core/10 ring-1 ring-emerald-glow/30 [animation:pulse_2.4s_ease-in-out_infinite]"
       />
       <p className="font-display text-base font-semibold text-pearl">
-        Your city is quiet right now.
+        No sessions found while browsing {browsePlace}.
       </p>
       <p className="mt-1 max-w-xs text-[12px] text-mist">
-        New sessions usually appear in the evening. Expand your range or host one to get the night
-        started.
+        This is your selected search area, not necessarily your device location. Choose another city, widen the radius, or host a session.
       </p>
-      <Link
-        to="/sessions/new"
-        className="mt-4 inline-flex rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
-      >
-        Host a session
-      </Link>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={onChooseCity} className="inline-flex min-h-11 items-center rounded-xl border border-gold/40 bg-gold/10 px-4 text-[12px] font-bold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+          Choose another city
+        </button>
+        <Link
+          to="/sessions/new"
+          className="inline-flex min-h-11 items-center rounded-xl bg-emerald-core px-4 text-[12px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        >
+          Host a session
+        </Link>
+      </div>
     </div>
   );
 }

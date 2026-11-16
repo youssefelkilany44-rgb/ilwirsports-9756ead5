@@ -1,3 +1,9 @@
+## 2026-11-16 MYT — R176 G5 A117/A120 map empty-region clarification
+
+- Live guest 375×812 /sessions/map: 8 OpenStreetMap tiles HTTP 200, 0 pins while browsing fallback New York. Using Choose city → Kuala Lumpur gave 12 loaded tiles, 2 correct real session pins and 2 results (RSX 9pm to 11pm; Run It Back 5s ok), with no JavaScript errors or horizontal overflow. Blank map is not necessarily a tile failure.
+- New isolated branch `fix/036-r176-map-empty-location` starts from PR94 main. Narrow source: state empty results as selected browsing region (not user's city), no fabricated evening-session claim, add in-sheet Choose another city and explicit GPS-denied city selection opening existing picker with sheet collapse, no provider switch. See `specs/036-storefront-admin-confidence/r176-g5-map-empty-location-truth-20261116.md`. All C/D gates and full A117/A120 mobile location acceptance remain open.
+- Official OSMF Nominatim policy limits public geocoding to aggregate max 1 req/s per app, with identification/caching/no autocomplete. Current direct client submit lacks evidenced app-wide throttling and must not be called scalable provider-proof; the source change makes no new geocoder traffic.
+
 ## 2026-11-16 MYT — R175 G5 owner A116 home discovery purpose (source slice)
 
 - Existing A116 owner complaint: two different home hero CTAs `Open Discovery Map` -> `/sessions/map` and `Discover ILWIR` -> `/discover` look conceptually duplicate. Existing R100/R101 map/city work cannot substitute for A117–A120 full mobile map/blank/permission acceptance.
