@@ -157,7 +157,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
       setDatasetMediaRights(false);
       // Preserve extracted supplier facts unless the owner opts back into AI copy editing.
       setAutoPolish(false);
-      toast.success(`Loaded ${rows.length} verified-title JSON draft${rows.length === 1 ? "" : "s"}. Review before saving.`);
+      toast.success(`Loaded ${rows.length} structured JSON draft${rows.length === 1 ? "" : "s"}. Verify source facts before saving.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Invalid agent JSON");
     }

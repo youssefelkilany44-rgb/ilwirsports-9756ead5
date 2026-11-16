@@ -3,7 +3,7 @@
 - Branch `fix/036-r172-store-import-export-seven` built on GitHub main with R171 plus Lovable connector-plan bot revision. See `specs/036-storefront-admin-confidence/r172-seven-store-annotations-20261116.md` and tasks.md A167–A173.
 - Implemented one-link-first import UX, structured copy-agent JSON schema, local validated JSON fallback to inactive drafts, stronger live-product-only marketplace scope and exclusion of QA/power-ups, channel-specific category refusal, and browser filling the exact owner-supplied official TikTok/Shopee templates.
 - Real templates match repo assets byte-for-byte; old generated workbooks were ~4KB and rejected all 30 variants; production read-only catalog has 1 genuine physical + 2 [QA] digital + 3 XP power-ups marked published.
-- Keep Firecrawl separate: workspace managed connection exists but project linkage awaits explicit owner approval in Lovable. Existing MCP tool handles preview/confirm; do not message the Lovable agent again or bypass site anti-bot.
+- Firecrawl: an initially pending link was fulfilled by Lovable bot commit `4f49365b8` (project link evidence only); the existing Firecrawl runtime adapter still requires server-side flag/credentials and remains unverified. MCP import tool already handles preview/confirm; do not spend Firecrawl credits or bypass anti-bot.
 - Source tests 6 suites / 51 PASS and standalone 8GB TypeScript PASS. Final protected pre-push guard, PR, Lovable exact-source deployment and role/browser/marketplace acceptance must each be marked independently; no source result is customer-live proof.
 
 ## 2026-11-14 08:24 UTC — Remaining create-core QR import boundary

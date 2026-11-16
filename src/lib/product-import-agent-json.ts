@@ -72,7 +72,7 @@ export function parseAgentProductJson(raw: string): AgentProductRow[] {
     const title = textValue(item.title, 200);
     const source_url = item.source_url ?? source.url ?? root.source_url;
     if (!title || !isPublicHttps(source_url)) {
-      throw new Error("Each product needs a verified title and public HTTPS source_url.");
+      throw new Error("Each product needs a non-empty title and public HTTPS source_url; verify facts before saving.");
     }
     const currency = textValue(item.currency, 3).toUpperCase();
     if (currency && !/^[A-Z]{3}$/.test(currency)) {
