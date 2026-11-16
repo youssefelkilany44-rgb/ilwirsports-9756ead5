@@ -1,3 +1,8 @@
+## 2026-11-16 MYT — R177 private invite/requester row-level security
+
+- Read-only live policy audit: users could potentially self-approve access-request rows, self-create/unrevoke private invite grants, and self-create invite-join audit rows. `can_view_session` granted a private read for merely `pending` requests. There were 2 nonpublic sessions, 0 pending private requests and 0 revoked private invites; **no live exploit write**.
+- New isolated `fix/036-r177-private-invite-rls`: transactional policy/function migration restricts requester statuses, host-only invite modifications, token-validated SECURITY DEFINER redemption and pending-only request status. PGlite actual RLS role tests 8/8 PASS, including valid token redemption. See `specs/036-storefront-admin-confidence/r177-private-invite-rls-20261116.md`. Requires full protected guard, latest bot/PR merge, live SQL readback/deploy and approved QA.
+- Do **not** conflate revoking a share token with revoking a real joined player's membership. Personal invite and direct participant rights are separate by design.
 ## 2026-11-16 MYT — R176 G5 A117/A120 map empty-region clarification
 
 - Live guest 375×812 /sessions/map: 8 OpenStreetMap tiles HTTP 200, 0 pins while browsing fallback New York. Using Choose city → Kuala Lumpur gave 12 loaded tiles, 2 correct real session pins and 2 results (RSX 9pm to 11pm; Run It Back 5s ok), with no JavaScript errors or horizontal overflow. Blank map is not necessarily a tile failure.
