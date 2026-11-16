@@ -1,3 +1,10 @@
+## 2026-11-16 MYT — R174 Lovable security bot + protected preview-auth gate
+
+- Latest gpt-engineer-app bot series after R173/PR92 ended in `64ee0a6d7 Fixed 9 security findings`. Actual diff: 13 files including invite revocation and CSV/redirect improvements, but it also **removed the preview auth per-key revision guard again**. Confirmed 3/5 protected race tests fail at bot main.
+- Source repair in isolated `fix/036-r174-restore-auth-gate-and-bot-audit`: restore known-good `previewAuthStorage.ts` per-key revisions and A→B→A guard; retest 16/16 focused PASS. Future guard includes existing push-gate GitHub Actions test but Lovable direct bot can still commit without waiting for branch review.
+- Owner groups G1–G8 reconciled from exact November canonical owner registry + A121–A175 additions: dossier `specs/036-storefront-admin-confidence/r174-bot-security-and-open-groups-20261116.md`. P0 G1 actual paid/free two-account QA and private access, G5 genuine blank/world-map UX gap, G4 Firecrawl/Seller Centre provider acceptance, G2 real XP/MVP, G3 GSC/AdSense, G6 physical Arena, G7 owner grants, G8 admin/mobile auth remain independent OPEN.
+- R174 full release guard/PR/Lovable deployment is tracked separately. Do not claim a fix before merged SHA and live custom-domain verification; do not mutate real payment/roster data.
+
 ## 2026-11-16 MYT — R173 RELEASE PROOF (supersedes earlier R173 pre-release snapshot)
 
 - **GitHub:** PR #91 reviewed, protected full 8GB TypeScript, guard tests, diff review and 152/152 focused tests PASS. Merged main SHA `a3278c56c4d7dae27f00779893a3b7710d981525`.
