@@ -55,7 +55,7 @@ describe("invite token parsing", () => {
   it("generated codes contain only the safe alphabet", () => {
     for (let i = 0; i < 100; i++) {
       const c = generateRawInviteCode();
-      expect(c).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+      expect(c).toMatch(/^[A-HJ-NP-Z2-9]{16}$/);
     }
   });
 
