@@ -1262,3 +1262,11 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] Rename MVP honours; read existing review_attendance +40 XP linked via metadata.session_id, dedupe by event ID; recap should show +480 across 25 events and Yusuf +75 while retaining non-QR label.
 - [x] 36/36 focused tier-ring, gallery, XP metadata merge/duplicate prevention, crash/privacy and previous-regression tests PASS; full guard still required.
 - [ ] Protected guard, PR/merge, Lovable exact-source deploy, mobile guest/admin photo/tier/XP acceptance.
+
+## R168 source/live closeout and R169 security CSV group (16 Nov MYT)
+- [x] R168 8GB TypeScript/protected guard passed, PR #86 merged main at 84a6b6728, exact Lovable import and custom-domain x-deployment-id 4102ea4f verified. Production guest/admin/player 375/505 browser 12/12 PASS, no JS/5xx/overflow; live XP 25 events/+480 total, Yusuf +75 including +40 non-QR review-attendance, genuine review/ring/720px gallery OK.
+- [x] R101 city clarity, R162 recap, R163 admin test communication source branches already ancestors of current main; do not repeat code implementation. Their distinct external/physical client tests remain unverified where noted above.
+- [x] [R169 A/B] Mapped R163 spreadsheet warning to true venue-coverage and host poll CSV injection paths; implemented Excel-oriented per-cell protection shared with existing admin serializer, preserves marketplace machine feeds. Focused 43/43 PASS.
+- [ ] [R169 C] Full guard, reviewed PR, merge, exact Lovable import & deployment.
+- [ ] [R169 D] Live admin/host export read-only source and full signed-in UX, real Excel/LibreOffice open-save-reopen with safe fixture. Security scanner finding not closed based on code alone.
+- [ ] [GSC G3] Nov13 scheduled source row now exists (1 click/61 impressions), Nov11 zero-only saved row still requires provider-backed reconciliation. Do not overwrite guessed values.

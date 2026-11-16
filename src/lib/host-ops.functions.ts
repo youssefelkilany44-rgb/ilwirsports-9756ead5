@@ -8,6 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { recordRefundLedgerRow } from "@/lib/payment-rpc";
 import { splitHostFromRoster } from "@/lib/session-roster";
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 
 async function assertHost(_supabase: any, userId: string, sessionId: string) {
   // Authorization must not depend on RLS row visibility. Use the service-role
@@ -288,15 +289,15 @@ export const exportPollSummary = createServerFn({ method: "POST" })
     const counts: { option_index: number; votes: number }[] = row.counts ?? [];
     const total: number = row.total_votes ?? 0;
     const lines = [
-      ["Question", row.question].join(","),
-      ["Total votes", String(total)].join(","),
-      ["Closed at", row.closed_at ?? ""].join(","),
+      ["Question", row.question].map(csvSpreadsheetCell).join(","),
+      ["Total votes", total].map(csvSpreadsheetCell).join(","),
+      ["Closed at", row.closed_at ?? ""].map(csvSpreadsheetCell).join(","),
       "",
       ["Option", "Votes", "Percent"].join(","),
       ...opts.map((label, i) => {
         const votes = counts.find((c) => c.option_index === i)?.votes ?? 0;
         const pct = total ? ((votes / total) * 100).toFixed(1) : "0.0";
-        return [`"${label.replace(/"/g, '""')}"`, String(votes), `${pct}%`].join(",");
+        return [label, votes, `${pct}%`].map(csvSpreadsheetCell).join(",");
       }),
     ];
     return { csv: lines.join("\n"), filename: `poll-${data.poll_id}.csv` };
