@@ -1345,3 +1345,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 ## R181 — A181 friend request realtime source follow-up (17 Nov MYT)
 - [x] Replaced nonpublished `friendships` postgres_changes listener with published RLS-owned `notifications` INSERT for current uid, type `friend_request`, 5s debounced query invalidation; request count RPC includes pending friendship rows; no private table publication. 18/18 focused including account-switch and unrelated event negative. Dossier `r181-friend-request-notification-realtime-20261117.md`.
 - [ ] Protected 8GB guard/PR/merge/Lovable exact SHA/live header and authorized real two-account delivery; accept response to original requester and full A181 lifecycle still OPEN.
+
+## R182 — 7 new support/Chats annotations A183–A189 (17 Nov MYT)
+- [x] [A183–A185] Source role distinction: member Official Support vs staff Inbox; existing contact support remains in Help; Open/Waiting/Resolved/All semantics and 44px focusable filters, accurate unread vs last-activity labels. [ ] Live role QA OPEN.
+- [x] [A186–A187] Admin mobile inbox is one-panel thread list OR conversation with Back/focus; desktop split view. Staff/customer support Realtime uses published RLS-owned notifications with 15s/20s foreground/focus recovery because support tables not published; no private table publications or data writes. [ ] Live real-user/device QA OPEN.
+- [ ] [A188–A189] Preserve approved Chats list appearance; still validate end-to-end support message delivery and all views. 31 focused tests plus 2 real-hook mocked tests passed; do not call mobile visual or FCM/email verified. Dossier `r182-seven-support-annotations-20261117.md`.
+- [ ] [R182 C/D] Full guarded TS, PR merge, exact Lovable source and production release ID. 189 total annotations prior to new club-chat A190.

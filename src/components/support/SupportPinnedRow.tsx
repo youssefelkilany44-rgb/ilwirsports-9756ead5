@@ -11,19 +11,22 @@ import { supportInboxSummary } from "@/lib/support-inbox-summary";
 
 /**
  * Global Support pinned rows for the Chats tab.
- * - All users see "Official ILWIR Support" → /settings/support/contact
- * - Admins see "Support inbox · N waiting" → /admin/support
+ * - Members see "Official ILWIR Support" → /settings/support/contact.
+ * - Staff see only the Support inbox in Chats. Staff may still use the
+ *   customer Contact Support page from Help when shopping personally.
  */
 export function SupportPinnedRows() {
   const uid = useUserId();
   const isAdmin = useIsAdmin();
   const [unread, setUnread] = useState(0);
+  const [unreadOwner, setUnreadOwner] = useState<string | null>(null);
   const [adminWaiting, setAdminWaiting] = useState<number | null>(null);
   const [adminOpen, setAdminOpen] = useState<number | null>(null);
+  const [adminOwner, setAdminOwner] = useState<string | null>(null);
 
   // user's thread unread
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || isAdmin !== false) return;
     let cancel = false;
     const load = async () => {
       const { data } = await supabase
@@ -31,26 +34,36 @@ export function SupportPinnedRows() {
         .select("user_unread_count")
         .eq("user_id", uid)
         .maybeSingle();
-      if (!cancel) setUnread((data?.user_unread_count as number) ?? 0);
+      if (!cancel) {
+        setUnread((data?.user_unread_count as number) ?? 0);
+        setUnreadOwner(uid);
+      }
     };
     load();
+    const onWake = () => { if (!document.hidden) void load(); };
     const ch = supabase
       .channel(`support-pinned-${uid}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "support_threads", filter: `user_id=eq.${uid}` },
-        load,
-      );
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}`,
+      }, (payload) => {
+        if ((payload.new as { type?: unknown } | undefined)?.type === "support_reply") onWake();
+      });
     safeSubscribe(ch);
+    const poll = window.setInterval(onWake, 20_000);
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
     return () => {
       cancel = true;
+      window.clearInterval(poll);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
       safeRemoveChannel(ch);
     };
-  }, [uid]);
+  }, [uid, isAdmin]);
 
   // admin: count threads with unread
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin || !uid) return;
     let cancel = false;
     const load = async () => {
       const [waiting, open] = await Promise.all([
@@ -65,21 +78,34 @@ export function SupportPinnedRows() {
         // Never claim "no threads" when an admin read has failed.
         setAdminWaiting(waiting.error ? null : waiting.count ?? 0);
         setAdminOpen(open.error ? null : open.count ?? 0);
+        setAdminOwner(uid);
       }
     };
     load();
+    const onWake = () => { if (!document.hidden) void load(); };
     const ch = supabase
-      .channel("support-pinned-admin")
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
+      .channel(`support-pinned-admin-${uid}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}`,
+      }, (payload) => {
+        if ((payload.new as { type?: unknown } | undefined)?.type === "support_message") onWake();
+      });
     safeSubscribe(ch);
+    const poll = window.setInterval(onWake, 20_000);
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
     return () => {
       cancel = true;
+      window.clearInterval(poll);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
       safeRemoveChannel(ch);
     };
-  }, [isAdmin]);
+  }, [isAdmin, uid]);
 
   return (
     <div className="border-b border-white/5">
+      {isAdmin === false && (
       <Link
         to="/settings/support/contact"
         className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
@@ -99,14 +125,15 @@ export function SupportPinnedRows() {
             We're here to help — usually reply within a few hours
           </p>
         </div>
-        {unread > 0 && (
+        {unreadOwner === uid && unread > 0 && (
           <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[#EFB23E] px-1.5 text-[10px] font-bold text-onyx">
             {unread}
           </span>
         )}
       </Link>
+      )}
 
-      {isAdmin && (
+      {isAdmin === true && (
         <Link
           to="/chats/admin-support"
           className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
@@ -124,13 +151,13 @@ export function SupportPinnedRows() {
             <p
               className={cn(
                 "mt-0.5 truncate text-[13px]",
-                (adminWaiting ?? 0) > 0 ? "text-emerald-glow" : "text-mist",
+                adminOwner === uid && (adminWaiting ?? 0) > 0 ? "text-emerald-glow" : "text-mist",
               )}
             >
-              {supportInboxSummary(adminOpen, adminWaiting)}
+              {supportInboxSummary(adminOwner === uid ? adminOpen : null, adminOwner === uid ? adminWaiting : null)}
             </p>
           </div>
-          {(adminWaiting ?? 0) > 0 && (
+          {adminOwner === uid && (adminWaiting ?? 0) > 0 && (
             <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-emerald-glow px-1.5 text-[10px] font-bold text-onyx">
               {adminWaiting}
             </span>

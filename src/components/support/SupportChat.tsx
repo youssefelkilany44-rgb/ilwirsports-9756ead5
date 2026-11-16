@@ -362,7 +362,70 @@ function SupportChatConversation({
       );
   }, [messages, asRole, meId, threadIdProp]);
 
-  // Realtime subscriptions
+  // R182: support_messages/support_threads are not in the current
+  // supabase_realtime publication. Do not pretend that subscribing to those
+  // tables alone makes a chat live. Recipient-owned support notifications are
+  // published; combine that event with a foreground interval and wake-up
+  // reconciliation. Never overwrite an authored composer or cross viewer scope.
+  useEffect(() => {
+    if (!thread?.id || !meId) return;
+    const currentThreadId = thread.id;
+    let cancelled = false;
+    let requestVersion = 0;
+    const reconcile = async () => {
+      if (cancelled || document.hidden) return;
+      const version = ++requestVersion;
+      const { data, error: messageError } = await supabase
+        .from("support_messages")
+        .select("*")
+        .eq("thread_id", currentThreadId)
+        .order("created_at", { ascending: true });
+      if (cancelled || version !== requestVersion || messageError) return;
+      const incoming = (data ?? []) as Msg[];
+      setMessages((previous) => {
+        const byId = new Map(previous.map((msg) => [msg.id, msg]));
+        for (const msg of incoming) byId.set(msg.id, msg);
+        const next = [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+        if (next.length === previous.length &&
+            next.every((msg, index) => msg.id === previous[index]?.id &&
+              msg.body === previous[index]?.body)) return previous;
+        return next;
+      });
+      const { data: snapshot } = await supabase.from("support_threads")
+        .select("*").eq("id", currentThreadId).maybeSingle();
+      if (!cancelled && version === requestVersion && snapshot) {
+        setThread(snapshot as Thread);
+      }
+    };
+    const onResume = () => { if (!document.hidden) void reconcile(); };
+    const expectedType = asRole === "admin" ? "support_message" : "support_reply";
+    const ownedChannel = supabase
+      .channel(`support-notifications-${currentThreadId}-${meId}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "notifications",
+        filter: `user_id=eq.${meId}`,
+      }, (payload) => {
+        if ((payload.new as { type?: unknown } | undefined)?.type === expectedType) {
+          onResume();
+        }
+      });
+    safeSubscribe(ownedChannel);
+    const poll = window.setInterval(onResume, 15_000);
+    window.addEventListener("focus", onResume);
+    window.addEventListener("online", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+      window.removeEventListener("focus", onResume);
+      window.removeEventListener("online", onResume);
+      document.removeEventListener("visibilitychange", onResume);
+      safeRemoveChannel(ownedChannel);
+    };
+  }, [thread?.id, meId, asRole]);
+
+  // Existing message/thread subscriptions are kept for projects where the
+  // tables are later explicitly and safely published to Realtime.
   useEffect(() => {
     if (!thread) return;
     const ch = supabase
@@ -407,7 +470,7 @@ function SupportChatConversation({
     return () => {
       safeRemoveChannel(ch);
     };
-  }, [thread, asRole]);
+  }, [thread?.id, asRole]);
 
   // Auto-scroll
   useEffect(() => {
