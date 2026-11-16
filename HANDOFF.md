@@ -1,3 +1,11 @@
+## 2026-11-16 MYT — R173 public lineup ticks + legacy admin trigger removal
+
+- New owner browser screenshots A174/A175 on public paid session `abb1befa-56cc-45e1-8393-2f95e527784f`: host sees paid green check, signed-in non-host/anonymous do not. 5 spot rows, 4 active, 1 host + 2 approved + 1 pending, 1 inactive. No customer writes.
+- Fixed `loadPublicSessionLineup` public sanitized tick and `guestAsView` projection; authenticated public `getSessionLineup` reads statuses through privileged service **only for public sessions** (private remains caller-scoped). `tickFor` returns ⏳ pending host approval even if receipt OCR passed. Guest/member pages poll visible 10s, refetch on focus, authorized table Realtime invalidation.
+- New cleanup migration drops old auth.users `support_auto_grant_admin_trg` and `public.support_auto_grant_admin()` (historical role granted by email equality). Live trigger already absent; function remains, matching account verified, zero unverified matching admin. No role deletion.
+- Six focused suites 148/148 PASS; follow-up static source security test and 8GB protected guard still required. Security screenshot also flags CSV spreadsheet injection (source R169 uses csvSpreadsheetCell), revoked private access, guessable invite, store arbitrary URL fetch, package vulnerabilities — do not call closed based on screenshots.
+- Previous R172 PR #90 and Lovable deployment confirmed on custom domain `psr2.0f48d65b`; previous seven annotations preserved. See `specs/036-storefront-admin-confidence/r173-public-lineup-ticks-security-20261116.md` for full gates and limitations. No paid marketplace scrape or seller uploads.
+
 ## 2026-11-16 MYT — Spec 036 R172 seven owner store import/export annotations
 
 - Branch `fix/036-r172-store-import-export-seven` built on GitHub main with R171 plus Lovable connector-plan bot revision. See `specs/036-storefront-admin-confidence/r172-seven-store-annotations-20261116.md` and tasks.md A167–A173.
