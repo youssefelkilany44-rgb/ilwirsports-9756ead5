@@ -27,3 +27,6 @@
 - [ ] Re-run focused tests after all edits + protected full 8GB TypeScript, lockfile/migration/pre-push guard, diff review.
 - [ ] PR review and merge non-force, Lovable exact source import, deployment request and custom-domain `x-deployment-id`, mobile signed-in visual/behavior acceptance.
 - [ ] Separate next group: server-backed membership completion sync & post-purchase entitlement matrix; support send/admin fanout delivery and social Requests two-account test. Do not message real people or change user memberships in QA.
+
+## Latest Lovable bot re-regression guard (17 Nov)
+- After PR #96, bot commits `456ec314e` → `7b0b53ef7` → `633bafea2` modified only `public/version.json` and again removed per-key auth revision checks from `src/integrations/supabase/previewAuthStorage.ts`. This is an exact regression of R174, not a new feature. R178 restores that file from verified `31f84a63a` before release; do not deploy bare bot source. Protected 5-case A→B→A/stale responses remain mandatory, independent of UI tests.
