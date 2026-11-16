@@ -21,3 +21,9 @@ Screenshot of `https://ilwirsports.app/clubs/222ba8e7-4e26-4308-82dc-020cfd3032e
 - [ ] Protected full 8 GB TypeScript / main guard, diff review, PR merge, exact Lovable SHA and custom domain `x-deployment-id` release proof.
 - [ ] Real authorized mobile 320/375/414/490/desktop and keyboard-open browser proof that composer is reachable and roles are correct; QA email account earlier stayed on login, so don't label visual QA passed.
 - [ ] Wider Spec036 groups including A001–A189, authenticated Requests/live support/FCM/email and membership Playbook cross-device sync remain tracked, not silently completed.
+
+### Additional auth/caching hardening found during review
+
+- Protected TypeScript initially rejected direct `clubDetail.club.name/owner_id` because its generated spread return type does not expose those fields. Fixed with explicit runtime type checks rather than unsafe assumptions.
+- Scoped `[club-detail, clubId, actorId]` and `[club-chat, clubId, actorId]` query keys to the signed-in account and guarded late reads with `readForSessionActor`. Suppressed private roster when identity is absent and reset open roster drawer when the account changes. No service-role client queries.
+- Repeated **56/56 focused tests across 9 suites**, including the protected auth A→B→A race suite, passed after these changes. Full protected 8GB TS/pre-push gate must pass again on final branch before release.

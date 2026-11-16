@@ -49,6 +49,17 @@ describe("Spec036 R183 A190 club chat composer and member roles",()=>{
   expect(source).toContain('ChatModerationModal');
   expect(source).toContain('mutedUntil={chatData?.mutedUntil}');
  });
+ it("never reuses an old member's club roster/chat cache after account changes",()=>{
+  expect(source).toContain('const actorId = useUserId()');
+  expect(source).toContain('queryKey: ["club-detail", clubId, actorId]');
+  expect(source).toContain('queryKey: ["club-chat", clubId, actorId]');
+  expect(source).toContain('return readForActor(actorId, () => getClubDetail');
+  expect(source).toContain('return readForActor(actorId, () => getClubChatMessages');
+  expect(source).toContain('enabled: !!actorId');
+  expect(source).toContain('setShowMemberRoles(false)');
+  expect(source).toContain('!actorId || isLoading');
+  expect(source).not.toContain('queryKey: ["club-chat", clubId],');
+ });
  it("empty state is a clear start action and touch messages expose moderation without requiring hover",()=>{
   expect(source).toContain("Write your first message below");
   expect(source).toContain("sm:group-focus-within:opacity-100");

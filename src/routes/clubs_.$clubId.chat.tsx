@@ -21,6 +21,8 @@ import {
   ModerationActionType,
 } from "@/components/clubs/chat/ChatModerationModal";
 import { cn } from "@/lib/utils";
+import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 
 export const Route = createFileRoute("/clubs_/$clubId/chat")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -52,11 +54,16 @@ function ClubChatSkeleton() {
 
 function ClubChatPage() {
   const { clubId } = Route.useParams();
+  const actorId = useUserId();
   const { t } = useI18n();
   const qc = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const [showMemberRoles, setShowMemberRoles] = useState(false);
+  useEffect(() => {
+    // Reset an open private roster panel on sign-out/account switch.
+    setShowMemberRoles(false);
+  }, [actorId]);
   const [modModalState, setModModalState] = useState<{
     open: boolean;
     actionType: ModerationActionType;
@@ -70,8 +77,14 @@ function ClubChatPage() {
 
   // Fetch club detail for name and authority
   const { data: clubDetail } = useQuery({
-    queryKey: ["club-detail", clubId],
-    queryFn: () => getClubDetail({ data: { id: clubId } }),
+    // Both roster and authority are caller-scoped. Never reuse the same club
+    // cache entry between account A and account B on a shared device.
+    queryKey: ["club-detail", clubId, actorId],
+    enabled: !!actorId,
+    queryFn: () => {
+      if (!actorId) throw new Error("Sign in required");
+      return readForActor(actorId, () => getClubDetail({ data: { id: clubId } }));
+    },
   });
 
   const isClubAdmin =
@@ -85,8 +98,12 @@ function ClubChatPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["club-chat", clubId],
-    queryFn: () => getClubChatMessages({ data: { clubId } }),
+    queryKey: ["club-chat", clubId, actorId],
+    enabled: !!actorId,
+    queryFn: () => {
+      if (!actorId) throw new Error("Sign in required");
+      return readForActor(actorId, () => getClubChatMessages({ data: { clubId } }));
+    },
     refetchInterval: 10_000, // gentle polling
   });
 
@@ -101,7 +118,7 @@ function ClubChatPage() {
   const sendMutation = useMutation({
     mutationFn: (body: string) => sendClubChatMessage({ data: { clubId, body } }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["club-chat", clubId] });
+      void qc.invalidateQueries({ queryKey: ["club-chat", clubId, actorId] });
     },
   });
 
@@ -133,7 +150,7 @@ function ClubChatPage() {
         data: { clubId, messageId: modModalState.messageId, reason },
       });
     }
-    void qc.invalidateQueries({ queryKey: ["club-chat", clubId] });
+    void qc.invalidateQueries({ queryKey: ["club-chat", clubId, actorId] });
   };
 
   const handleOpenModeration = (
@@ -149,13 +166,17 @@ function ClubChatPage() {
     });
   };
 
-  const clubName = clubDetail?.club?.name ?? "Club";
+  // Generated getClubDetail's spread type only exposes current_division,
+  // though its runtime club object includes name and owner_id. Validate
+  // these dynamic fields explicitly rather than trusting a cast.
+  const clubRecord = clubDetail?.club as unknown as Record<string, unknown> | undefined;
+  const clubName = typeof clubRecord?.name === "string" ? clubRecord.name : "Club";
   // Reuse the caller-scoped membership roster already returned by getClubDetail;
   // never create an unprivileged new member directory or assume a failed
   // members read means the club is empty.
   const rolesAvailable = clubDetail?.sections?.members === "ready";
   const members = rolesAvailable ? clubDetail.members : [];
-  const ownerId = clubDetail?.club?.owner_id;
+  const ownerId = typeof clubRecord?.owner_id === "string" ? clubRecord.owner_id : null;
   const roleOf = (userId: string | null) => {
     if (!rolesAvailable || !userId) return null;
     if (userId === ownerId) return "owner";
@@ -245,7 +266,7 @@ function ClubChatPage() {
 
       {/* One flex child scrolls. Composer stays a sibling, never under global tabs. */}
       <main className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
-        {isLoading ? (
+        {!actorId || isLoading ? (
           <ClubChatSkeleton />
         ) : isError || chatData?.status === "error" ? (
           /* State 1: Failed State (query threw OR the read function reported a
