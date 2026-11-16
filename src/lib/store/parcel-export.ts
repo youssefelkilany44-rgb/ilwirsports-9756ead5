@@ -61,7 +61,7 @@ export type ParcelExportItem = {
 export type ParcelExportRow = Record<string, string | number>;
 
 /** Every reason a marketplace row can be refused. */
-export type ParcelRejectionReason = "sku" | "price" | "stock" | "currency" | "image" | "parcel";
+export type ParcelRejectionReason = "sku" | "price" | "stock" | "currency" | "image" | "parcel" | "category" | "digital";
 
 export const PARCEL_REJECTION_LABELS: Record<ParcelRejectionReason, string> = {
   sku: "Missing SKU",
@@ -70,6 +70,8 @@ export const PARCEL_REJECTION_LABELS: Record<ParcelRejectionReason, string> = {
   currency: "Currency must be MYR",
   image: "Missing image",
   parcel: "Missing parcel data",
+  category: "Missing verified marketplace-specific category ID",
+  digital: "Digital product is not upload-ready for this marketplace",
 };
 
 export type ParcelRejection = {
@@ -155,10 +157,27 @@ function isMyr(product: ParcelExportProduct): boolean {
 }
 
 /** The structured reasons this row cannot be exported. Empty means it can. */
+function verifiedCategory(product: ParcelExportProduct, format: ParcelExportFormat): boolean {
+  const meta = product.metadata ?? {};
+  const root = meta.marketplace;
+  const marketplace = root && typeof root === "object"
+    ? (root as Record<string, unknown>)[format]
+    : null;
+  const platform = marketplace && typeof marketplace === "object"
+    ? marketplace as Record<string, unknown>
+    : {};
+  const raw = platform.category_id ?? platform.category_code ?? meta[`${format}_category_id`];
+  const category = typeof raw === "number" && Number.isSafeInteger(raw)
+    ? String(raw)
+    : typeof raw === "string" ? raw.trim() : "";
+  return /^\d{3,24}$/.test(category);
+}
+
 function rejectionReasons(
   product: ParcelExportProduct,
   variant: ParcelExportVariant | null,
   missingParcel: ParcelFieldKey[],
+  format: ParcelExportFormat,
 ): ParcelRejectionReason[] {
   const reasons: ParcelRejectionReason[] = [];
   if (!realSku(variant)) reasons.push("sku");
@@ -167,6 +186,7 @@ function rejectionReasons(
   if (!isMyr(product)) reasons.push("currency");
   if (!primaryImage(product)) reasons.push("image");
   if (missingParcel.length > 0) reasons.push("parcel");
+  if (!verifiedCategory(product, format)) reasons.push("category");
   return reasons;
 }
 
@@ -221,6 +241,14 @@ export function buildParcelExport(
     const { product } = item;
     if (!needsParcel(product)) {
       scope.digitalExcluded += 1;
+      rejected.push({
+        product: product.title,
+        sku: "",
+        reasons: ["digital"],
+        reason: format === "tiktok"
+          ? "Virtual/digital downloads are unsupported on TikTok Shop Malaysia"
+          : "Digital item: verify an approved Shopee category and fulfilment route; not an upload-ready physical listing",
+      });
       continue;
     }
     scope.physicalProducts += 1;
@@ -232,7 +260,7 @@ export function buildParcelExport(
     for (const variant of variants) {
       const sku = realSku(variant);
       const { parcel, missing } = getParcel(product, variant);
-      const reasons = rejectionReasons(product, variant, missing);
+      const reasons = rejectionReasons(product, variant, missing, format);
 
       if (reasons.length > 0 || !parcel) {
         rejected.push({

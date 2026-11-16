@@ -33,12 +33,21 @@ import {
 } from "lucide-react";
 import { getParcel, needsParcel } from "@/lib/store/parcel";
 import { exportStoreParcels } from "@/lib/store/parcel-export.functions";
+import { buildOfficialMarketplaceDownload, saveMarketplaceWorkbook } from "@/lib/store/client-marketplace-export";
 import { summarizeMarketplaceReadiness } from "@/lib/store/marketplace-readiness-summary";
+import { filterPublishedMarketplaceCandidates } from "@/lib/store/marketplace-catalog-scope";
 
 export type MarketplacePreflightProduct = {
   id: string;
   title: string;
   slug?: string | null;
+  status?: string | null;
+  is_active?: boolean | null;
+  archived_at?: string | null;
+  draft_of?: string | null;
+  publish_at?: string | null;
+  catalog_visible?: boolean | null;
+  product_kind?: string | null;
   fulfillment_type?: string | null;
   requires_package?: boolean | null;
   price_cents?: number | null;
@@ -90,25 +99,6 @@ type ProductAudit = {
   overallReady: boolean;
 };
 
-function downloadBase64Xlsx(base64: string, filename: string) {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps> = ({
   products = [],
   selectedProductIds,
@@ -121,17 +111,18 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
 
   // Scope to selected or all products
   const scopedProducts = useMemo(() => {
+    const live = filterPublishedMarketplaceCandidates(products);
     if (selectedProductIds && selectedProductIds.length > 0) {
       const set = new Set(selectedProductIds);
-      return products.filter((p) => set.has(p.id));
+      return live.filter((p) => set.has(p.id));
     }
-    return products;
+    return live;
   }, [products, selectedProductIds]);
 
   // Run preflight audits on scoped products
   const audits = useMemo<ProductAudit[]>(() => {
     return scopedProducts.map((p) => {
-      const isPhysical = needsParcel(p);
+      const isPhysical = p.product_kind === "physical" && needsParcel({ ...p, fulfillment_type: "physical" });
       const meta = (p.metadata ?? {}) as Record<string, any>;
 
       // 1. Image check: valid HTTPS URL + 4:5 >= 1200x1500px dimensions check when recorded
@@ -170,7 +161,7 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
       const skuHint = hasRealSku ? `${variants.length} SKU(s)` : "No valid variant SKU";
 
       // 4. Parcel check: weight and dimensions present and positive
-      const parcelRes = getParcel(p);
+      const parcelRes = getParcel({ ...p, fulfillment_type: isPhysical ? "physical" : "digital" });
       const parcelOk = !isPhysical || parcelRes.parcel !== null;
       const parcelHint = !isPhysical
         ? "Digital (exempt)"
@@ -179,16 +170,25 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
         : `Missing: ${parcelRes.missing.join(", ")}`;
 
       // 5. Category code check
-      const tiktokCat = meta.marketplace?.tiktok?.category_id ?? meta.tiktok_category_id;
-      const shopeeCat = meta.marketplace?.shopee?.category_id ?? meta.shopee_category_id;
-      const genericCat = meta.category_code ?? meta.category_id;
-      const categoryOk = Boolean(tiktokCat || shopeeCat || genericCat);
-      const categoryHint = categoryOk
-        ? String(tiktokCat || shopeeCat || genericCat)
-        : "Missing category code";
+      const tiktokCat = meta.marketplace?.tiktok?.category_id
+        ?? meta.marketplace?.tiktok?.category_code ?? meta.tiktok_category_id;
+      const shopeeCat = meta.marketplace?.shopee?.category_id
+        ?? meta.marketplace?.shopee?.category_code ?? meta.shopee_category_id;
+      const validCategory = (value: unknown): boolean =>
+        /^\d{3,24}$/.test(typeof value === "number" && Number.isSafeInteger(value)
+          ? String(value) : typeof value === "string" ? value.trim() : "");
+      const tiktokCategoryOk = validCategory(tiktokCat);
+      const shopeeCategoryOk = validCategory(shopeeCat);
+      const categoryOk = tiktokCategoryOk && shopeeCategoryOk;
+      const categoryHint = !isPhysical
+        ? "Digital — marketplace approval required"
+        : [
+          tiktokCategoryOk ? `TikTok ${tiktokCat}` : "TikTok category missing",
+          shopeeCategoryOk ? `Shopee ${shopeeCat}` : "Shopee category missing",
+        ].join(" · ");
 
-      const readyForTikTok = Boolean(imageOk && priceOk && skuOk && parcelOk && (tiktokCat || genericCat));
-      const readyForShopee = Boolean(imageOk && priceOk && skuOk && parcelOk && (shopeeCat || genericCat));
+      const readyForTikTok = Boolean(isPhysical && imageOk && priceOk && skuOk && parcelOk && tiktokCategoryOk);
+      const readyForShopee = Boolean(isPhysical && imageOk && priceOk && skuOk && parcelOk && shopeeCategoryOk);
       const overallReady = readyForTikTok || readyForShopee;
 
       return {
@@ -223,11 +223,13 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
         data: {
           format,
           product_ids: selectedProductIds?.length ? selectedProductIds : undefined,
+          delivery: "browser",
         },
       });
 
-      if (res.ok && res.base64) {
-        downloadBase64Xlsx(res.base64, res.filename);
+      if (res.ok && res.rawRows && res.keyedRows) {
+        const officialBytes = await buildOfficialMarketplaceDownload(format, res);
+        saveMarketplaceWorkbook(officialBytes, res.filename);
         setLastExportSummary(
           res.rowCount === 0
             ? `Downloaded ${res.filename}: no upload-ready ${format === "tiktok" ? "TikTok Shop" : "Shopee"} rows. ${res.rejectedCount} product/variant rows are in the Rejected sheet with reasons. Fix those fields before uploading to Seller Centre.`
@@ -255,10 +257,10 @@ export const MarketplacePreflightPanel: React.FC<MarketplacePreflightPanelProps>
           </div>
           <div>
             <h3 className="text-sm font-semibold tracking-wide text-zinc-100 uppercase">
-              Marketplace Preflight & Batch Export
+              Marketplace Preflight & Batch Export — Live Catalog
             </h3>
             <p className="text-xs text-zinc-400">
-              TikTok Shop & Shopee seller-centre parity (v2) with strict refusal auditing
+              Only published live products. QA, archives, drafts and XP boosts excluded.
             </p>
           </div>
         </div>

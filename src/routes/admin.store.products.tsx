@@ -20,6 +20,7 @@ import {
   auditProductSeo,
 } from "@/lib/admin.functions";
 import { exportStoreParcels } from "@/lib/store/parcel-export.functions";
+import { buildOfficialMarketplaceDownload, saveMarketplaceWorkbook } from "@/lib/store/client-marketplace-export";
 import {
   Plus,
   Trash2,
@@ -175,27 +176,18 @@ function ProductsPage() {
         data: {
           format,
           ...(selected.size > 0 ? { product_ids: Array.from(selected) } : {}),
+          delivery: "browser",
         },
       });
-      const binary = atob(result.base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-      const blob = new Blob([bytes], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = result.filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      const bytes = await buildOfficialMarketplaceDownload(format, result);
+      saveMarketplaceWorkbook(bytes, result.filename);
 
       const scopeText = result.selected
         ? `${result.scope.physicalProducts} selected physical`
         : `${result.scope.physicalProducts} active physical`;
       const summary =
         `Exported ${result.rowCount} rows · ${scopeText} · ` +
-        `${result.scope.digitalExcluded} digital skipped · ` +
+        `${result.scope.digitalExcluded} digital flagged (channel restricted) · ` +
         `${result.rejectedCount} refused · template ${result.templateStatus}`;
       setParcelSummary(summary);
 
@@ -502,9 +494,9 @@ function ProductsPage() {
       <p className="mt-2 text-[11px] text-muted-foreground">
         {selected.size > 0
           ? `Marketplace export: ${selected.size} selected product${selected.size === 1 ? "" : "s"} (published, active, not archived).`
-          : "Marketplace export: all active, published, non-archived physical products. Digital goods are skipped."}{" "}
-        Template status: provisional — TikTok Shop Malaysia and Shopee workbooks have not been
-        compared with the real seller-centre files yet.
+          : "Marketplace export: live physical products only, plus digital listings in the rejected audit. Power-ups, QA, drafts and archives excluded."}{" "}
+        Uses the exact TikTok 24 Oct / Shopee 29 Oct 2026 seller templates; category IDs,
+        parcel truth, media rights and actual Seller Centre acceptance must still be verified.
       </p>
       {parcelSummary && (
         <p role="status" className="mt-1 text-[11px] text-emerald-200/90">

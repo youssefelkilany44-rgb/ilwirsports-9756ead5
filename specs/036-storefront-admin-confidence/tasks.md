@@ -1282,3 +1282,14 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Paginated and stably ordered shared server checkout/payment ledger for UI+MCP; live and preview funnels separated, client counts remain directional; hardened CSV using existing `csvSpreadsheetCell`. 5 relevant suites 56/56 pass after TDD failures.
 - [ ] [C] 8 GB TypeScript, complete source review and guarded PR/merge, exact Lovable source import.
 - [ ] [D] Custom-domain deployment verification, live staff UI/MCP/CSV parity and 320/375/505/desktop acceptance, spreadsheet-client reopen proof. No real order/payment changes.
+## R172 — seven new owner annotations A167–A173 (16 Nov MYT, Store Products)
+- [x] [A] Captured all 7 owner screenshot comments, researched authorized open-source import paths, checked native Firecrawl connector availability, inspected actual Windows TikTok/Shopee templates, generated rejects and production catalog. Dossier: `r172-seven-store-annotations-20261116.md`.
+- [x] [A167] Copy prompt: source-backed ChatGPT/Gemini/Antigravity structured JSON schema, evidence/missing/rights, established two-step `store_import_marketplace_product` MCP tool instructions. No invented product facts.
+- [x] [A168] Keep Apify optional, add agent JSON offline fallback with 250KB/60-item limits, preview and explicit inactive draft import; preserve variant options only in draft review metadata.
+- [x] [A169] Single public URL primary UI; Firecrawl opt-in and login/CAPTCHA/429 recovery; no automatic live publishing.
+- [x] [A170 connector] Lovable bot reported project-linked Managed-by-Lovable Firecrawl connection in main commit `4f49365b8` (16 Nov); no scrape credits used in code QA. [ ] Runtime adapter still requires the server-side import flag and credential integration; no authenticated one-link Firecrawl extraction verified.
+- [x] [A171] Privileged export/preflight scoped to public active published physical/digital only, no XP power-ups, [QA] test products, draft, archive, scheduled, inactive or hidden. Channel-restricted digital always rejected with reason.
+- [x] [A172/A173] Original owner TikTok 2026-10-24 and Shopee 2026-10-29 seller templates byte-identical to bundled repo, generated 4KB exports lacked seller metadata. New web export fills original template through browser asset; no made-up categories, parcel data or seller-upload claims.
+- [x] [R172 B focused] Six relevant suites 51/51 PASS, including agent JSON, seller template preservation, current live-catalog scope, security/source, parcel eligibility and existing regression paths. Full release guard still required.
+- [ ] [R172 C] Final 8GB TypeScript, focused/all relevant tests, diff review, protected push guard, PR and merge onto latest bot main.
+- [ ] [R172 D] Lovable exact source+custom domain deployment and 320/375/505/desktop staff+guest acceptance; approved Firecrawl/supplier marketplace preview and seller-centre upload still separately NOT VERIFIED.

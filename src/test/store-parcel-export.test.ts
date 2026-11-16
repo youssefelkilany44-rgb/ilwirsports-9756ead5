@@ -10,6 +10,7 @@ const product = (over: Record<string, any> = {}) => ({
   description: "Matchday kit",
   price_cents: 12900,
   currency: "MYR",
+  metadata: { tiktok_category_id: "123456", shopee_category_id: "654321" },
   fulfillment_type: "physical",
   requires_package: false,
   weight_g: 450,
@@ -76,13 +77,14 @@ describe("buildParcelExport — TikTok v2", () => {
     expect(result.rejected[0]!.reason).toContain("Weight");
   });
 
-  it("excludes digital goods entirely", () => {
+  it("keeps unsupported digital goods in the actionable rejected audit", () => {
     const result = buildParcelExport(
       [item({ fulfillment_type: "digital", weight_g: null })],
       "tiktok",
     );
     expect(result.rows).toHaveLength(0);
-    expect(result.rejected).toHaveLength(0);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0]!.reason).toContain("unsupported on TikTok Shop Malaysia");
     expect(result.scope.digitalExcluded).toBe(1);
   });
 
