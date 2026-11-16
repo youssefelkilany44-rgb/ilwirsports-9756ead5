@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
   analyticsEventsReadErrorAtOffset: null as number | null,
   analyticsEventsOffsets: [] as number[],
   analyticsEventOrderBy: [] as string[],
+  storeEventsOffsets: [] as number[],
+  storeEventsOrderBy: [] as string[],
   authUsers: [] as Array<{ id: string; email?: string | null }>,
   authReadError: null as { message: string } | null,
   authPageCalls: [] as number[],
@@ -119,6 +121,7 @@ function queryFor(table: string) {
     },
     order: (column: string) => {
       if (table === "analytics_events") state.analyticsEventOrderBy.push(column);
+      if (table === "store_events") state.storeEventsOrderBy.push(column);
       return query;
     },
     limit: (count: number) => {
@@ -128,6 +131,7 @@ function queryFor(table: string) {
     range: (from: number, to: number) => {
       page = [from, to];
       if (table === "analytics_events") state.analyticsEventsOffsets.push(from);
+      if (table === "store_events") state.storeEventsOffsets.push(from);
       return query;
     },
     then: (
@@ -162,6 +166,7 @@ function queryFor(table: string) {
         "payments",
         "refund_requests",
         "analytics_events",
+        "store_events",
       ].includes(table)
         ? state.serverMaxRows
         : Infinity;
@@ -468,6 +473,8 @@ function setRevenueFixture() {
   state.analyticsEventsReadErrorAtOffset = null;
   state.analyticsEventsOffsets.length = 0;
   state.analyticsEventOrderBy.length = 0;
+  state.storeEventsOffsets.length = 0;
+  state.storeEventsOrderBy.length = 0;
   state.authUsers = [];
   state.authReadError = null;
   state.authPageCalls.length = 0;
@@ -795,7 +802,8 @@ describe("R028-15 store refund analytics", () => {
     );
     state.tables.store_events = ["checkout_start", "payment_success", "payment_failure"].flatMap(
       (event) =>
-        Array.from({ length: counts[event as keyof typeof counts] }, () => ({
+        Array.from({ length: counts[event as keyof typeof counts] }, (_, index) => ({
+          id: `money-${event}-${index}`,
           event,
           mode: "live",
           version_id: null,
@@ -833,6 +841,97 @@ describe("R028-15 store refund analytics", () => {
     expect(state.analyticsEventOrderBy).toEqual(
       Array.from({ length: 8 }, () => ["created_at", "id"]).flat(),
     );
+  });
+
+  it("uses the authoritative paged store ledger for checkout and payments in UI and MCP", async () => {
+    // Client events can be stale or spoofed. Neither surface may call them paid orders.
+    state.tables.analytics_events = [
+      ...Array.from({ length: 5 }, (_, index) => ({
+        id: `client-checkout-${index}`,
+        name: "checkout_start",
+        props: { mode: "live" },
+        created_at: "2026-11-01T12:00:00.000Z",
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: `client-payment-${index}`,
+        name: "payment_success",
+        props: { mode: "live" },
+        created_at: "2026-11-01T12:00:00.000Z",
+      })),
+    ];
+    state.tables.store_events = [
+      "checkout_start",
+      "checkout_start",
+      "payment_success",
+      "payment_failure",
+    ].map((event, index) => ({
+      id: `server-money-${index}`,
+      event,
+      mode: "live",
+      version_id: null,
+      user_id: null,
+      amount_cents: null,
+      created_at: "2026-11-01T12:00:00.000Z",
+    }));
+    state.serverMaxRows = 3;
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "all" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "all" }, MCP_CONTEXT);
+    const ui = (uiResult as { funnel: { live: Record<string, number> } }).funnel.live;
+    const mcp = (mcpResult as { structuredContent: { funnel: Record<string, number> } })
+      .structuredContent.funnel;
+
+    expect(ui).toMatchObject({ checkout_start: 2, payment_success: 1, payment_failure: 1 });
+    expect(mcp).toMatchObject({ checkout_start: 2, payment_success: 1, payment_failure: 1 });
+    expect(state.storeEventsOffsets).toEqual([0, 3, 0, 3]);
+    expect(state.storeEventsOrderBy).toEqual(
+      Array.from({ length: 4 }, () => ["created_at", "id"]).flat(),
+    );
+  });
+
+  it("does not mix preview activity into the MCP live funnel", async () => {
+    const timestamp = "2026-11-01T12:00:00.000Z";
+    state.tables.analytics_events = [
+      { id: "live-store", name: "store_view", props: { mode: "live" }, created_at: timestamp },
+      { id: "preview-store", name: "store_view", props: { mode: "preview" }, created_at: timestamp },
+    ];
+    state.tables.store_events = [
+      { id: "live-checkout", event: "checkout_start", mode: "live", created_at: timestamp },
+      { id: "preview-checkout", event: "checkout_start", mode: "preview", created_at: timestamp },
+      { id: "live-paid", event: "payment_success", mode: "live", created_at: timestamp },
+      { id: "preview-paid", event: "payment_success", mode: "preview", created_at: timestamp },
+    ];
+
+    const uiResult = await callServerFn(getStoreAnalytics, {
+      data: { time_range: "all" },
+      ...ADMIN_CONTEXT,
+    });
+    const mcpResult = await callMcpTool(getStoreAnalyticsTool, { time_range: "all" }, MCP_CONTEXT);
+    const ui = (uiResult as {
+      funnel: { live: Record<string, number>; preview: Record<string, number> };
+    }).funnel;
+    const mcp = (mcpResult as {
+      structuredContent: {
+        funnel: Record<string, number>;
+        preview_funnel: Record<string, number>;
+      };
+    }).structuredContent;
+
+    expect(ui.live).toMatchObject({ views: 1, checkout_start: 1, payment_success: 1 });
+    expect(ui.preview).toMatchObject({ views: 1, checkout_start: 1, payment_success: 1 });
+    expect(mcp.funnel).toMatchObject({
+      store_view: 1,
+      checkout_start: 1,
+      payment_success: 1,
+    });
+    expect(mcp.preview_funnel).toMatchObject({
+      store_view: 1,
+      checkout_start: 1,
+      payment_success: 1,
+    });
   });
 
   it("paginates auth users past the first thousand and keeps UI/MCP guest conversion in parity", async () => {

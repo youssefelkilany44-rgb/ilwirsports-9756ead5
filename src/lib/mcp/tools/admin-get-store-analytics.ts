@@ -12,6 +12,7 @@ import {
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
+import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 
 const TOOL_NAME = "admin_get_store_analytics";
 
@@ -42,7 +43,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: store analytics (read-only live SQL)",
   description:
-    "Admin only. Computes live SQL analytics matching getStoreAnalytics. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Important: checkout_start is a validated server-created order, NOT a checkout page visit; reached-checkout sessions are not measured by this tool. Strictly read-only; no confirm_token required.",
+    "Admin only. Computes server-backed live SQL analytics matching getStoreAnalytics, with live funnel and separate preview_funnel rather than mixing preview with real-store conversions. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Important: checkout_start is a validated server-created order, NOT a checkout page visit; reached-checkout sessions are not measured by this tool. Strictly read-only; no confirm_token required.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {
@@ -288,12 +289,13 @@ export default defineTool({
       id: string;
       name: string;
       created_at: string;
+      props?: { mode?: string } | null;
     };
     const eventsRead = await readStoreAnalyticsPages<StoreAnalyticsFunnelEvent>(
       (from, to) => {
         let query = sb
           .from("analytics_events")
-          .select("id, name, created_at", { count: "exact" })
+          .select("id, name, created_at, props", { count: "exact" })
           .in("name", eventNames);
         if (val.time_range !== "all") {
           query = query.gte("created_at", currentSince.toISOString());
@@ -313,10 +315,36 @@ export default defineTool({
     }
     const rawEvents = eventsRead.data ?? [];
     const funnelCounts: Record<string, number> = {};
-    for (const n of eventNames) funnelCounts[n] = 0;
-    for (const ev of rawEvents ?? []) {
-      if ((ev as any).name in funnelCounts) {
-        funnelCounts[(ev as any).name]++;
+    const previewFunnelCounts: Record<string, number> = {};
+    for (const n of eventNames) {
+      funnelCounts[n] = 0;
+      previewFunnelCounts[n] = 0;
+    }
+    for (const ev of rawEvents) {
+      const target = ev.props?.mode === "preview" ? previewFunnelCounts : funnelCounts;
+      if (Object.prototype.hasOwnProperty.call(target, ev.name)) target[ev.name] += 1;
+    }
+
+    // Browser analytics provide views and cart additions only; checkout and
+    // payment outcomes come from the same authoritative server ledger as the UI.
+    const moneyRead = await readStoreAnalyticsMoneyEvents(
+      sb,
+      val.time_range === "all" ? null : currentSince.toISOString(),
+    );
+    if (moneyRead.error) {
+      return errorResult(
+        "Could not read server checkout/payment events — retry once",
+        "analytics_read_failed",
+      );
+    }
+    for (const name of ["checkout_start", "payment_success", "payment_failure"]) {
+      funnelCounts[name] = 0;
+      previewFunnelCounts[name] = 0;
+    }
+    for (const event of moneyRead.data ?? []) {
+      if (new Date(event.created_at).getTime() >= currentSince.getTime()) {
+        const target = event.mode === "preview" ? previewFunnelCounts : funnelCounts;
+        target[event.event] += 1;
       }
     }
 
@@ -378,6 +406,20 @@ export default defineTool({
           store_to_paid_pct:
             funnelCounts.store_view > 0
               ? Math.round((funnelCounts.payment_success / funnelCounts.store_view) * 1000) / 10
+              : 0,
+        },
+        preview_funnel: {
+          store_view: previewFunnelCounts.store_view,
+          product_view: previewFunnelCounts.product_view,
+          cart_add: previewFunnelCounts.cart_add,
+          checkout_start: previewFunnelCounts.checkout_start,
+          payment_success: previewFunnelCounts.payment_success,
+          payment_failure: previewFunnelCounts.payment_failure,
+          store_to_paid_pct:
+            previewFunnelCounts.store_view > 0
+              ? Math.round(
+                  (previewFunnelCounts.payment_success / previewFunnelCounts.store_view) * 1000,
+                ) / 10
               : 0,
         },
         top_products: topProducts,

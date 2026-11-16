@@ -14,6 +14,7 @@ import {
   type StoreAnalyticsOrder,
 } from "@/lib/store-analytics-revenue";
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
+import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
@@ -820,18 +821,15 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       }
     }
 
-    // Decisive money-path from store_events (server-emitted, deduped).
-    let moneyQ = supabaseAdmin
-      .from("store_events")
-      .select("event, mode, version_id, user_id, amount_cents, created_at")
-      .in("event", ["checkout_start", "payment_success", "payment_failure"]);
-    if (range !== "all") {
-      moneyQ = moneyQ.gte("created_at", querySince);
-    }
-    const { data: rawMoneyEvents, error: moneyEventsError } = await moneyQ.limit(20000);
-    throwIfStoreReadFailed({ error: moneyEventsError }, "Store money-events read failed");
-
-    const moneyEvents = (rawMoneyEvents ?? []).filter((e: any) => new Date(e.created_at) >= currentSince);
+    // Authoritative server-emitted money events, paginated rather than capped.
+    const moneyRead = await readStoreAnalyticsMoneyEvents(
+      supabaseAdmin,
+      range === "all" ? null : currentSince.toISOString(),
+    );
+    throwIfStoreReadFailed(moneyRead, "Store money-events read failed");
+    const moneyEvents = (moneyRead.data ?? []).filter(
+      (event) => new Date(event.created_at) >= currentSince,
+    );
 
     for (const n of ["checkout_start", "payment_success", "payment_failure"]) {
       buckets[n] = { live: 0, preview: 0 };
