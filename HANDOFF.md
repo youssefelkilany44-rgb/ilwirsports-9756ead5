@@ -1,3 +1,8 @@
+## 2026-11-17 MYT — R180 A181 social suggestions account identity
+
+- After R179 merged PR #98 (`f70721342a9a32900216b91ce2188b482e5c04b5`) and Lovable imported exact source, publish request `2d571465-26dd-41b7-a54f-9723b88a0768` is pending live-domain confirmation. Preserve auth race guard.
+- Next isolated R180 worktree/branch `fix/036-r180-social-identity-cache`: fix unscoped 5-min personalized suggestion cache and per-account UI state, actor guarded suggestions and connect requests, contextual 44px Requests actions; bounded A181 scope. Production read-only found `friendships` NOT in realtime publication; instant cross-device updates and authorized two-account QA still OPEN, not silently marked complete. Targeted 28/28 tests pass. See `specs/036-storefront-admin-confidence/r180-social-identity-20261117.md`.
+
 ## 2026-11-17 MYT — R179 recurring chat live inbox rollover
 
 - R178 PR #97 merged `c1c28e754`, deployed exact Lovable request `82fc4dc2-87c3-4d50-b24a-58cf857b27f6` (public domain HTTP 200 and matching `x-deployment-id`). Focused 131/131 + guard passed; authenticated visual/device receipts and Playbook account-wide completion remain open. No destructive user sends in QA.

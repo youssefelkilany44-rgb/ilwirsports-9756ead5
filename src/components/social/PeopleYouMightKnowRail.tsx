@@ -9,39 +9,62 @@ import { useServerFn } from "@tanstack/react-start";
 import { UserPlus2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { suggestPeopleYouMightKnow, type SuggestedPerson } from "@/lib/social-extras.functions";
-import { withAuthFallbackArray } from "@/lib/query-client";
+import { withAuthFallbackArray, userMessage } from "@/lib/query-client";
 import { requestFriend } from "@/lib/social.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { TierName } from "@/components/identity/TierName";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useState } from "react";
+import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
+import { peopleSuggestionsQueryKey } from "@/lib/people-suggestions-cache";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function PeopleYouMightKnowRail() {
+  const uid = useUserId();
+  // On account switch, unmount the prior member's private rail and local
+  // requested/dismissed flags; no cached or in-flight results may appear
+  // under a different identity.
+  if (!uid) return null;
+  return <PeopleYouMightKnowForUser key={uid} uid={uid} />;
+}
+
+function PeopleYouMightKnowForUser({ uid }: { uid: string }) {
   const qc = useQueryClient();
   const fetchSuggested = useServerFn(suggestPeopleYouMightKnow);
   const requestFn = useServerFn(requestFriend);
   const openPlayer = useOpenPlayer();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  const [requested, setRequested] = useState<Set<string>>(new Set());
+  const [outcomes, setOutcomes] = useState<Record<string, "pending" | "accepted">>({});
 
   const { data: people } = useQuery<SuggestedPerson[]>({
-    queryKey: ["people-you-might-know"],
+    queryKey: peopleSuggestionsQueryKey(uid),
     // Auth-gated server fns can RESOLVE (not reject) with a non-array error
     // payload for guests / lapsed sessions after a 401 — the wrapper coerces
     // that to [] so the failure never becomes render data.
-    queryFn: withAuthFallbackArray(() => fetchSuggested()),
+    queryFn: withAuthFallbackArray(() => readForActor(uid, () => fetchSuggested())),
     staleTime: 5 * 60_000,
   });
 
   const reqMut = useMutation({
-    mutationFn: (userId: string) => requestFn({ data: { userId } }),
-    onSuccess: (_d, userId) => {
-      setRequested((prev) => new Set(prev).add(userId));
-      toast.success("Request sent");
-      qc.invalidateQueries({ queryKey: ["player-quick", userId] });
+    mutationFn: async (userId: string) => {
+      const result = await readForActor(uid, () => requestFn({ data: { userId } }));
+      if (result?.status !== "pending" && result?.status !== "accepted") {
+        throw new Error("Friend request could not be confirmed");
+      }
+      return result;
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
+    onSuccess: (result, userId) => {
+      // The server type also includes blocked/unknown states; only a proved
+      // successful pending/accepted outcome can update visible social state.
+      const status = result.status;
+      if (status !== "pending" && status !== "accepted") return;
+      setOutcomes((prev) => ({ ...prev, [userId]: status }));
+      toast.success(status === "accepted" ? "Connected" : "Request sent");
+      qc.invalidateQueries({ queryKey: ["player-quick", userId] });
+      qc.invalidateQueries({ queryKey: peopleSuggestionsQueryKey(uid) });
+    },
+    onError: (e: unknown) => toast.error(userMessage(e, "Couldn't send friend request")),
   });
 
   // Second layer: whatever the query yields (error payload, junk, undefined
@@ -63,7 +86,8 @@ export function PeopleYouMightKnowRail() {
       </header>
       <div className="flex gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {visible.map((p) => {
-          const isRequested = requested.has(p.user_id);
+          const outcome = outcomes[p.user_id];
+          const isRequested = !!outcome;
           return (
             <article
               key={p.user_id}
@@ -71,13 +95,13 @@ export function PeopleYouMightKnowRail() {
             >
               <button
                 type="button"
-                aria-label="Dismiss suggestion"
+                aria-label={`Dismiss suggestion for ${p.display_name ?? p.username ?? "player"}`}
                 onClick={() => setDismissed((prev) => new Set(prev).add(p.user_id))}
                 className="tap-44 absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[10px] text-mist hover:text-pearl"
               >
                 ×
               </button>
-              <button type="button" onClick={() => openPlayer(p.user_id)} className="mx-auto block">
+              <button type="button" onClick={() => openPlayer(p.user_id)} aria-label={`Open ${p.display_name ?? p.username ?? "player"} profile`} className="mx-auto block">
                 <PlayerAvatar
                   userId={p.user_id}
                   avatarUrl={p.avatar_url}
@@ -100,6 +124,7 @@ export function PeopleYouMightKnowRail() {
               <button
                 type="button"
                 disabled={isRequested || reqMut.isPending}
+                aria-label={outcome === "accepted" ? `Connected with ${p.display_name ?? p.username ?? "player"}` : outcome === "pending" ? `Friend request sent to ${p.display_name ?? p.username ?? "player"}` : `Send friend request to ${p.display_name ?? p.username ?? "player"}`}
                 onClick={() => reqMut.mutate(p.user_id)}
                 className={
                   "mt-2 inline-flex h-11 w-full items-center justify-center gap-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.12em] transition " +
@@ -110,7 +135,7 @@ export function PeopleYouMightKnowRail() {
               >
                 {isRequested ? (
                   <>
-                    <Check className="h-3 w-3" /> Sent
+                    <Check className="h-3 w-3" /> {outcome === "accepted" ? "Connected" : "Sent"}
                   </>
                 ) : (
                   <>
