@@ -92,6 +92,12 @@ describe("Spec036 R169 spreadsheet CSV formula safety", () => {
     expect(csv).not.toContain('country=MY",=2+2');
   });
 
+  it("store analytics export applies spreadsheet safety to its version labels", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/routes/admin.store.analytics.tsx"), "utf8");
+    expect(source).toContain('import { csvSpreadsheetCell } from "@/lib/csv-safe";');
+    expect(source).toContain(".map((r) => r.map(csvSpreadsheetCell).join(\",\"))");
+  });
+
   it("host poll questions and options use the same cell-by-cell serializer", () => {
     const source = readFileSync(resolve(process.cwd(), "src/lib/host-ops.functions.ts"), "utf8");
     const poll = source.slice(

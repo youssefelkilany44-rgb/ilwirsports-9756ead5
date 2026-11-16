@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import {
   LineChart,
@@ -202,7 +203,7 @@ function AnalyticsPage() {
         orders?.revenue_cents ?? 0,
       ]);
       const csv = [header, ...rows]
-        .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
+        .map((r) => r.map(csvSpreadsheetCell).join(","))
         .join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);

@@ -1276,3 +1276,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] [B] Optional OwnSessionReview now checks found review object/stars/status before dereferencing, keeps malformed state as inline retry without blocking public page; eight new React runtime test cases, adjust R167 stale source assertion.
 - [ ] [C] Protected tests/TS/guard, PR review/merge.
 - [ ] [D] Sequential exact-source Lovable deploy after R169 verified live, guest/admin/player mobile browser QA, future telemetry comparison.
+
+## R171 — store-analytics source authority and spreadsheet export (16 Nov MYT)
+- [x] [A] Reproduced 3 regression failures on current main: server event cap loses some payment rows; client-event MCP disagrees with server-ledger UI; Store Analytics CSV fails spreadsheet-formula source guard. See `r171-store-analytics-ledger-parity-20261116.md`.
+- [x] [B] Paginated and stably ordered shared server checkout/payment ledger for UI+MCP; live and preview funnels separated, client counts remain directional; hardened CSV using existing `csvSpreadsheetCell`. 5 relevant suites 56/56 pass after TDD failures.
+- [ ] [C] 8 GB TypeScript, complete source review and guarded PR/merge, exact Lovable source import.
+- [ ] [D] Custom-domain deployment verification, live staff UI/MCP/CSV parity and 320/375/505/desktop acceptance, spreadsheet-client reopen proof. No real order/payment changes.
