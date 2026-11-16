@@ -38,6 +38,8 @@ export type ChatRow = {
   contextTitle?: string;
   /** Database-backed recurrence series; only used to collapse future inbox rows. */
   recurrenceSeriesId?: string;
+  /** Actual fixture end timestamp; distinct from chat's 3-hour grace period. */
+  recurrenceEndsAtMs?: number | null;
 };
 
 export function projectInboxRecords(records: ChatInboxRecord[], uid: string): ChatRow[] {

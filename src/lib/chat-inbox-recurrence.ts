@@ -4,6 +4,7 @@ export type SessionRecurrenceMeta = {
   id: string;
   parent_session_id: string | null;
   recurrence_rule: string | null;
+  end_at?: string | null;
 };
 
 /**
@@ -21,13 +22,30 @@ export function tagRecurringSessionRows<T extends ChatRow>(
     if (row.kind !== "session") return row;
     const meta = byId.get(row.refId);
     if (!meta || (!meta.parent_session_id && !meta.recurrence_rule)) return row;
-    return { ...row, recurrenceSeriesId: meta.parent_session_id ?? row.refId };
+    const endMs = meta.end_at ? Date.parse(meta.end_at) : Number.NaN;
+    return {
+      ...row,
+      recurrenceSeriesId: meta.parent_session_id ?? row.refId,
+      recurrenceEndsAtMs: Number.isFinite(endMs) ? endMs : null,
+    };
   });
 }
 
-/** Exactly one current-or-next conversation per explicit recurrence series. */
-export function nextRecurringChats<T extends ChatRow>(rows: readonly T[]): T[] {
+/** Exactly one current-or-next conversation per explicit recurrence series.
+ * A session fixture ends at end_at. The historic transcript stays accessible
+ * through its normal chat grace period, but the live inbox should advance at
+ * the fixture's actual end rather than waiting for the grace lock.
+ */
+export function nextRecurringChats<T extends ChatRow>(
+  rows: readonly T[],
+  now = Date.now(),
+): T[] {
   const winners = new Map<string, T>();
+  const priority = (row: T): number => {
+    const hasEnded = row.recurrenceEndsAtMs != null && row.recurrenceEndsAtMs <= now;
+    if (hasEnded) return 2;
+    return row.lifecycle === "active" ? 0 : 1;
+  };
   for (const row of rows) {
     if (row.kind !== "session" || !row.recurrenceSeriesId ||
       (row.lifecycle !== "upcoming" && row.lifecycle !== "active")) continue;
@@ -35,10 +53,13 @@ export function nextRecurringChats<T extends ChatRow>(rows: readonly T[]): T[] {
     const existing = winners.get(key);
     const rowStart = row.startAtMs ?? Number.POSITIVE_INFINITY;
     const existingStart = existing?.startAtMs ?? Number.POSITIVE_INFINITY;
-    // The current session (active) takes priority over its future children.
-    if (!existing || (row.lifecycle === "active" && existing.lifecycle !== "active") ||
-        (row.lifecycle === existing.lifecycle && rowStart < existingStart) ||
-        (existing.lifecycle !== "active" && rowStart < existingStart)) winners.set(key, row);
+    // Prefer a running fixture, then the earliest upcoming, then the most
+    // recent ended fixture only if no future child can take its place.
+    if (!existing || priority(row) < priority(existing) ||
+      (priority(row) === priority(existing) &&
+        (priority(row) === 2 ? rowStart > existingStart : rowStart < existingStart))) {
+      winners.set(key, row);
+    }
   }
   return rows.filter((row) => row.kind !== "session" || !row.recurrenceSeriesId ||
     (row.lifecycle !== "upcoming" && row.lifecycle !== "active") ||
