@@ -1,3 +1,8 @@
+## 2026-11-17 MYT — R181 A181 live friend request badge via safe notifications
+
+- R180 PR #99 merged at `50106db2b472cb8ef2a56c150824fb1fd7ee1872`; exact Lovable import and publish request `8f98218b-49ea-47d3-94b5-3056965d596b` still requires live header verification.
+- R181 isolated branch replaces dead nonpublished `friendships` Realtime listener with recipient-owned, RLS-protected published `notifications` INSERT of type `friend_request` and debounced invalidation of scoped chats, requests, recommendations. 18/18 focused passed. See `specs/036-storefront-admin-confidence/r181-friend-request-notification-realtime-20261117.md`. Remaining two-account full lifecycle and live acceptance OPEN; no prod user writes.
+
 ## 2026-11-17 MYT — R180 A181 social suggestions account identity
 
 - After R179 merged PR #98 (`f70721342a9a32900216b91ce2188b482e5c04b5`) and Lovable imported exact source, publish request `2d571465-26dd-41b7-a54f-9723b88a0768` is pending live-domain confirmation. Preserve auth race guard.
