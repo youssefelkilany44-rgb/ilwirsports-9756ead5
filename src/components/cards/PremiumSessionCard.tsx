@@ -278,6 +278,9 @@ function PremiumSessionCardImpl({
       .catch(() => {});
   }, [router, s.id]);
   const reduce = useReducedMotion();
+  // SSR and the first client render must agree before showing the Golden sheen.
+  const [goldenMotionReady, setGoldenMotionReady] = React.useState(false);
+  React.useEffect(() => setGoldenMotionReady(true), []);
   const meta = getSportMeta(s.sports?.name ?? null);
   // Card-level tone overrides so visually-similar pitch sports don't share a
   // palette. Futsal gets a distinct cyan card while Football keeps emerald.
@@ -628,7 +631,7 @@ function PremiumSessionCardImpl({
               background: "linear-gradient(132deg, rgba(251,212,121,0.10) 0%, transparent 24%, transparent 74%, rgba(148,99,24,0.14) 100%)",
             }}
           />
-          {!reduce && (
+          {goldenMotionReady && !reduce && (
             <span
               aria-hidden
               className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3"

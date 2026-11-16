@@ -13,6 +13,7 @@ const week = readFileSync("src/components/sessions/GoldenWeekTeaser.tsx","utf8")
 const card = readFileSync("src/components/cards/PremiumSessionCard.tsx","utf8");
 const hero = readFileSync("src/components/sessions/GoldenHeroStrip.tsx","utf8");
 const badge = readFileSync("src/components/sessions/GoldenBadge.tsx","utf8");
+const localeSource = readFileSync("src/lib/i18n.tsx","utf8");
 const award = readFileSync("src/routes/api/public/hooks/golden-session-award.ts","utf8");
 const tier = readFileSync("supabase/migrations/20260823140000_golden_session_tier_bonus.sql","utf8");
 
@@ -41,8 +42,10 @@ describe("Spec036 A191–A195 Golden Week public feed truth and metallic highlig
   expect(card).toContain('const isGolden = s.is_golden === true && !isPast');
   expect(card).toContain('isGolden && <GoldenBadge size="sm" showTooltip />');
   expect(card).toContain('isGolden && "border-amber-300/65');
-  expect(card).toContain('!reduce && (');
+  expect(card).toContain('goldenMotionReady && !reduce && (');
   expect(card).toContain('animation: "ilwir-shimmer-sweep 1.2s ease-out 1 forwards"');
+  expect(localeSource).toContain('"sessions.golden.noneLive": "Tiada pilihan dipaparkan"');
+  expect(localeSource).not.toContain('"sessions.golden.noneLive": "Tiada yang langsung"');
   expect(card).not.toContain('isGolden = s.ai_pick');
  });
  it("premium detail and header explain real non-host attendance XP, without changing the awarder",()=>{
