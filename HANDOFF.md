@@ -1,3 +1,13 @@
+## 2026-11-16 MYT — R173 RELEASE PROOF (supersedes earlier R173 pre-release snapshot)
+
+- **GitHub:** PR #91 reviewed, protected full 8GB TypeScript, guard tests, diff review and 152/152 focused tests PASS. Merged main SHA `a3278c56c4d7dae27f00779893a3b7710d981525`.
+- **Lovable:** exact SHA imported, deploy request `5964a05b-dd82-4025-8ad2-0d958f5fff19`; custom domain `https://ilwirsports.app/` HTTP 200 with matching `x-deployment-id` prefix `psr2.5964a05b`. Source implementation and live deployment complete.
+- **Live anonymous session QA:** `/sessions/abb1befa-56cc-45e1-8393-2f95e527784f` Playwright 320/375/505/1280, switched real Green/Gold/White tabs. Each width shows exactly 3 green confirmed and 1 amber pending, no JS page errors or horizontal overflow. No test writes. **Signed-in non-host/host live role QA and live approval transitions still OPEN**; regression paths pass.
+- **Legacy admin security:** live SQL executed the idempotent R173 cleanup, then independently verified zero `support_auto_grant_admin_trg` triggers and zero `support_auto_grant_admin()` functions; no admin roles changed. Lovable security scanner rescan OPEN.
+- **Public ended-session review:** `/session/sunday-fun-in-the-sun-15th-nov-11vs11-social-football-sabr-lions-shukr-warriors/review` returned HTTP 200, rendered review journal on 375 and 1280, zero JS errors/overflow. No authenticated review-posting tested.
+- **Pending security findings:** R169 CSV formulas are already escaped in source but need real client/scan acceptance; live session private access `can_view_session` still has pending/approved request or participant paths and link revocation does not necessarily revoke redeemed access. Link tokens currently 18 random bytes (all 14 live non-null tokens 24 chars; no short ones). Store import validates SSRF redirect hops; DNS-rebind risk not proven resolved. See R173 dossier; do not auto-fix access logic without a scoped test.
+- **Previous R172 seven owner annotations A167–A173 remain tracked and deployed.** Firecrawl managed project link exists but runtime adapter still needs credential wiring; seller upload demands real category, dimensions and media rights. ILWIR MCP read-only lineup failed internally in this run. No fake shipping, marketplace upload, payments or roster edits.
+
 ## 2026-11-16 MYT — R173 public lineup ticks + legacy admin trigger removal
 
 - New owner browser screenshots A174/A175 on public paid session `abb1befa-56cc-45e1-8393-2f95e527784f`: host sees paid green check, signed-in non-host/anonymous do not. 5 spot rows, 4 active, 1 host + 2 approved + 1 pending, 1 inactive. No customer writes.
