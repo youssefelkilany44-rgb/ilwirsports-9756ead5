@@ -1836,7 +1836,7 @@ function PaymentThreadSheet({
       if (up.error) throw up.error;
       const { data: signed } = await supabase.storage
         .from("chat-media")
-        .createSignedUrl(path, 60 * 60 * 24 * 365);
+        .createSignedUrl(path, 60 * 60);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
       await send({
         data: {

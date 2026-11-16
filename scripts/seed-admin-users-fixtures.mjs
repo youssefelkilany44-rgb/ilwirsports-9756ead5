@@ -21,7 +21,11 @@ if (!URL || !KEY) {
 }
 const admin = createClient(URL, KEY, { auth: { persistSession: false } });
 
-const PASSWORD = "ilwir-e2e-Fixture#1";
+const PASSWORD = process.env.ILWIR_E2E_FIXTURE_PASSWORD;
+if (!PASSWORD || PASSWORD.length < 16) {
+  console.error("Set ILWIR_E2E_FIXTURE_PASSWORD (16+ chars) before seeding fixtures.");
+  process.exit(1);
+}
 const FIXTURES = [
   {
     key: "complete",

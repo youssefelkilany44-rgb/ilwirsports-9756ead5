@@ -1,3 +1,4 @@
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 /**
  * RsvpAuditTrail — host/organizer-only collapsible log of RSVP state
  * changes (and host-setting tweaks) for a session, sourced from the existing
@@ -41,6 +42,9 @@ const RANGE_MS: Record<RangeFilter, number | null> = {
 };
 
 function csvEscape(v: string): string {
+  return csvSpreadsheetCell(v);
+}
+function _legacyCsvEscape(v: string): string {
   if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
   return v;
 }
