@@ -35,6 +35,7 @@ import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
+import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { PlayerChip } from "@/components/identity/PlayerChip";
@@ -76,6 +77,8 @@ export type PremiumSession = {
   is_host?: boolean | null;
   ai_pick?: boolean | null;
   ai_reason?: string | null;
+  is_golden?: boolean | null;
+  golden_source?: string | null;
   energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
   game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
   min_games_per_team?: number | null;
@@ -547,6 +550,9 @@ function PremiumSessionCardImpl({
       : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
 
   const isPrivateOrClub = s.visibility === "private" || s.visibility === "club";
+  // Real sessions.is_golden flag comes through listNearbySessions projection;
+  // never infer gold status from featured/AI pick, host tier or price.
+  const isGolden = s.is_golden === true && !isPast;
 
   // UI state ------------------------------------------------------------------
 
@@ -610,8 +616,30 @@ function PremiumSessionCardImpl({
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
           : "border-border hover:[border-color:color-mix(in_oklab,var(--card-core)_45%,transparent)]",
+        isGolden && "border-amber-300/65 ring-1 ring-amber-300/25 shadow-[inset_0_1px_0_rgba(255,233,168,0.2)]",
       )}
     >
+      {isGolden && (
+        <>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: "linear-gradient(132deg, rgba(251,212,121,0.10) 0%, transparent 24%, transparent 74%, rgba(148,99,24,0.14) 100%)",
+            }}
+          />
+          {!reduce && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3"
+              style={{
+                background: "linear-gradient(100deg, transparent, rgba(255,229,154,0.16), transparent)",
+                animation: "ilwir-shimmer-sweep 1.2s ease-out 1 forwards",
+              }}
+            />
+          )}
+        </>
+      )}
       {/* Stadium ambience */}
       <div
         aria-hidden
@@ -684,6 +712,7 @@ function PremiumSessionCardImpl({
           <div className="min-w-0 flex-1">
             {/* Photo-1 style emoji-rich title line */}
             <div className="flex flex-wrap items-center gap-1.5">
+              {isGolden && <GoldenBadge size="sm" showTooltip />}
               {s.ai_pick && (
                 <motion.span
                   initial={{ opacity: 0, y: -4 }}

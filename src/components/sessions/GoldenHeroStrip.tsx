@@ -59,21 +59,23 @@ export function GoldenHeroStrip({
     goldenSource === "admin" || goldenSource === "staff"
       ? "Marked Golden by ILWIR staff this week."
       : goldenSource === "auto"
-        ? "Random weekly auto-pick. One per city."
+        ? "Automatic weekly selection by verified region."
         : "Chosen by the weekly auto-pick.";
 
   const roleLine = isHost
-    ? "Host this session with discipline — show up, run it clean."
-    : "Attend and scan in to earn the Golden Session bonus.";
+    ? "Golden attendance XP is for verified non-host players."
+    : "Join and verify attendance: QR check-in, or an eligible player review after the match.";
 
   return (
     <section className="px-4 pt-4 sm:px-5" aria-labelledby="golden-hero-title">
       <div
-        className="relative overflow-hidden rounded-3xl border border-gold/50 p-4 shadow-elegant motion-safe:animate-fade-in motion-reduce:animate-none"
+        className="relative overflow-hidden rounded-3xl border border-amber-200/55 p-4 shadow-elegant motion-safe:animate-fade-in motion-reduce:animate-none"
         style={{
           animationDuration: "480ms",
           background:
-            "linear-gradient(135deg, oklch(0.16 0.02 260) 0%, oklch(0.22 0.04 250) 45%, oklch(0.20 0.06 90 / 0.55) 100%)",
+            "linear-gradient(118deg, #10161b 0%, #29251e 37%, #5b4525 74%, #1b1711 100%)",
+          boxShadow:
+            "inset 0 1px 0 rgba(255,240,191,.40), inset 0 -2px 0 rgba(110,73,20,.34), 0 12px 28px rgba(0,0,0,.26)",
         }}
       >
         {/* One-shot gold sheen — motion-safe only. Kept inside overflow-hidden
@@ -116,7 +118,15 @@ export function GoldenHeroStrip({
               </span>
             </div>
             <p className="mt-1 text-[12.5px] leading-snug text-pearl/90">{sourceLine}</p>
-            <p className="mt-1 text-[11.5px] leading-snug text-mist">{roleLine}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-pearl/85">{roleLine}</p>
+            <div
+              className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200/25 bg-black/20 px-2.5 py-2"
+              aria-label="Golden Session attendance rewards"
+            >
+              <span className="font-display text-[16px] font-bold tabular-nums text-amber-100">+60 XP</span>
+              <span className="text-[11px] text-pearl/90">after verified attendance · awarded after session end</span>
+              <span className="text-[11px] text-amber-200/85">Plus / Pro / Elite: +30 additional XP if eligible</span>
+            </div>
 
             {canScanIn && !isHost && (
               <p
