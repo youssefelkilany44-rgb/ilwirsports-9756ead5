@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { VenueCoverageReport } from "@/lib/venues.functions";
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 
 type Filters = { country: string; ecosystem: string; sportSlug: string };
 
@@ -16,10 +17,7 @@ function ts() {
   return new Date().toISOString().replace(/[:.]/g, "-");
 }
 
-function csvEscape(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
+const csvEscape = csvSpreadsheetCell;
 
 function download(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -32,11 +30,13 @@ function download(filename: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function exportVenueCoverageCsv(report: VenueCoverageReport, filters: Filters) {
+/** Pure serializer for security regression tests; export action remains unchanged. */
+export function buildVenueCoverageCsv(report: VenueCoverageReport, filters: Filters): string {
   const lines: string[] = [];
   lines.push(`# Venue Coverage Audit`);
-  lines.push(`# Generated: ${report.generated_at}`);
-  lines.push(`# Filters: ${filtersLabel(filters)}`);
+  // These metadata values can contain untrusted city/filter text: encode as cells.
+  lines.push(["# Generated", report.generated_at].map(csvEscape).join(","));
+  lines.push(["# Filters", filtersLabel(filters)].map(csvEscape).join(","));
   lines.push(
     `# Totals: venues=${report.totals.venues}, cities_covered=${report.totals.cities_covered}, countries_covered=${report.totals.countries_covered}, countries_in_target=${report.totals.countries_in_target_market}, zero_countries=${report.totals.countries_with_zero_coverage}, zero_cities=${report.totals.cities_with_zero_coverage}`,
   );
@@ -67,7 +67,14 @@ export function exportVenueCoverageCsv(report: VenueCoverageReport, filters: Fil
     lines.push(["empty_audit", "", "", "", "", 0].map(csvEscape).join(","));
   }
 
-  download(`venue-coverage-${ts()}.csv`, new Blob([lines.join("\n")], { type: "text/csv" }));
+  return lines.join("\n");
+}
+
+export function exportVenueCoverageCsv(report: VenueCoverageReport, filters: Filters) {
+  download(
+    `venue-coverage-${ts()}.csv`,
+    new Blob([buildVenueCoverageCsv(report, filters)], { type: "text/csv" }),
+  );
 }
 
 export function exportVenueCoveragePdf(report: VenueCoverageReport, filters: Filters) {
