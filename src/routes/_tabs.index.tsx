@@ -6,7 +6,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useIsMutating } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Copy, ExternalLink } from "lucide-react";
+import { Compass, Copy, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
@@ -735,6 +735,7 @@ function HomePage() {
               aria-label={`${t("home.discover.label")} — ${t("home.discover.aria")}`}
               className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-semibold tracking-normal text-gold underline-offset-4 transition hover:text-pearl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >
+              <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {t("home.discover.label")}
             </Link>
           </div>
