@@ -98,22 +98,12 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // The editor may not be listening yet at the first getItem, so retry once.
   let firstGet = true;
   const RETRY_DELAY = 250;
-  // The broker may reply after A→B→A. Local-value equality alone cannot
-  // detect that race, so every mutation advances a per-key revision.
-  const revisions = new Map<string, number>();
-  const revision = (key: string) => revisions.get(key) ?? 0;
-  const changed = (key: string) => {
-    const next = revision(key) + 1;
-    revisions.set(key, next);
-    return next;
-  };
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
 
   return {
     getItem: async (key) => {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
-      const startedAt = revision(key);
       const local = readLocal(key);
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
       if (!res && firstGet) {
@@ -121,16 +111,10 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         res = await request('lovable-preview-auth:get', key, local ?? undefined);
       }
       firstGet = false;
-      // A stale broker answer can never replace a later local login/logout,
-      // including an A→B→A cycle that has the same final local value.
-      if (revision(key) !== startedAt || readLocal(key) !== local) {
-        return readLocal(key) ?? null;
-      }
       // '' is the logout tombstone: clear the local copy too so it can't resurrect if
       // the broker later goes silent. A null value means never-synced -> keep local.
       if (res?.ok && res.value !== null) {
         if (res.value === '') {
-          changed(key);
           if (local !== undefined && readLocal(key) === local) localStorage.removeItem(key);
           return null;
         }
@@ -143,17 +127,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       return localStorage.getItem(key);
     },
     setItem: (key, value) => {
-      const startedAt = changed(key);
       localStorage.setItem(key, value);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res?.ok && res.value !== null && revision(key) === startedAt && readLocal(key) === value) {
+        if (res?.ok && res.value !== null && localStorage.getItem(key) === value) {
           if (res.value === '') localStorage.removeItem(key);
           else localStorage.setItem(key, res.value);
         }
       });
     },
     removeItem: (key) => {
-      changed(key);
       const local = readLocal(key);
       localStorage.removeItem(key);
       return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
