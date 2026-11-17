@@ -1,0 +1,214 @@
+/**
+ * Spec036 R186 — finite, quality-first sports-guide publisher.
+ *
+ * One attempt per hourly tick, max 3 per Malaysia day by default (0–5
+ * configurable). The daily generation cap is NOT a guaranteed publication
+ * quota. Only curated distinct intents and pre-verified in-app source links.
+ *
+ * This service only inserts its own new articles. It never updates a
+ * pre-existing manual draft, author prose, session story or product page.
+ */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { claimDailyArticleSlot, malaysiaDate } from "@/lib/article-agent-budget.server";
+import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
+import { buildReadinessReport } from "@/lib/admin-articles.functions";
+import { submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
+import {
+  editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
+} from "@/lib/article-editorial-autopilot-policy";
+
+type Db = typeof supabaseAdmin;
+export type EditorialPublishingResult = {
+  state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero"
+    | "generated_and_published" | "quality_blocked_draft" | "failed" | "provider_unavailable";
+  slug: string | null;
+  readiness: number | null;
+  blockers: string[];
+  sitemap: string;
+  attempted: boolean;
+};
+const empty = (state: EditorialPublishingResult["state"]): EditorialPublishingResult =>
+  ({ state, slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false });
+
+export function editorialDailyLimit(value: string | undefined): number {
+  if (value === undefined) return 3;
+  if (!/^[0-9]+$/.test(value.trim())) return 0; // invalid config fails closed
+  return Math.max(0, Math.min(5, Number(value)));
+}
+export function editorialPrompt(topic: EditorialTopic): { system: string; user: string } {
+  const urls = topic.links.map(v => "- " + v).join("\n");
+  return {
+    system: buildArticleAgentSystemPrompt("hub"),
+    user: [
+      "Write ONE distinctive, useful, original English sports guide for ILWIR SPORTS readers.",
+      "This is AI-assisted ILWIR Editorial material, NOT a human's firsthand venue review.",
+      "Exact title: " + topic.title,
+      "Exact topic intent: " + topic.angle,
+      "Sport: " + topic.sport + "; local context: " + topic.city + ", Malaysia.",
+      "VERIFIED PUBLIC ILWIR SOURCES (the only links you may reference):",
+      urls,
+      "Write 2100–2600 words, NEVER pad to the target. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
+      "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
+      "For hypothetical game plans, identify exact figures as illustrative examples, not a real match or verified booking.",
+      "Use actionable, distinct ## sections, a worked illustrative example or decision table, a practical checklist and 4–6 helpful FAQ entries.",
+      "Directly answer the reader's question early. Avoid empty SEO filler, repetitive claims and artificial author experiences.",
+      "Include markdown links with EXACT relative hrefs [Find sessions](/sessions) and [Browse clubs](/clubs).",
+      "If a verified sport/city hub is present in the source pack, link it exactly once with a descriptive label.",
+      "Other links, if used, must be to the exact verified source URLs above; do not invent external citations or link to an unverified sport/city landing page.",
+      "Include no names of individual players, no private events and no fabricated testimonials, credentials or quotations.",
+      "Respond STRICT JSON with fields: excerpt (max 280 chars), seo_title (max 65), meta_description (max 165), body_md (Markdown), faq (array of 4–6 {q,a} objects).",
+      "Do not return a slug, publication status, author, source list or database instructions.",
+    ].join("\n\n"),
+  };
+}
+
+export async function runEditorialPublishingTick(
+  db: Db = supabaseAdmin,
+  env: Record<string, string | undefined> = process.env,
+  providerFetch: typeof fetch = globalThis.fetch,
+): Promise<EditorialPublishingResult> {
+  const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
+  if (dailyLimit <= 0) return empty("disabled");
+  if (env.ILWIR_AGENT_DRY_RUN === "1") return empty("dry_run");
+  if (!env.LOVABLE_API_KEY) return empty("gateway_missing");
+  // Read all title/slug identities, INCLUDING manual content and drafts.
+  // Never adopt, rewrite, change authorship or auto-publish any existing row.
+  const { data: existing, error: listError } = await db.from("articles")
+    .select("slug,title").order("created_at", { ascending: false }).limit(800);
+  if (listError) throw new Error("Editorial deduplication inventory unavailable");
+  const candidate = pickEditorialTopic((existing ?? []) as { slug: string; title: string }[]);
+  if (!candidate) return empty("no_new_topic");
+
+  const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit);
+  if (!claim) return empty("daily_budget_full");
+  const result: EditorialPublishingResult = { ...empty("failed"), slug: candidate.slug, attempted: true };
+  const finish = async (status: "completed" | "skipped" | "failed", detail: string) => {
+    const { error } = await db.from("article_agent_runs" as never)
+      .update({ status, finished_at: new Date().toISOString(), detail: detail.slice(0, 400) } as never)
+      .eq("id", claim.id).eq("kind", "hub");
+    if (error) throw new Error("Editorial attempt receipt unavailable");
+  };
+  try {
+    const instructions = editorialPrompt(candidate);
+    const response = await providerFetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.LOVABLE_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        max_tokens: 12000,
+        temperature: 0.45,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: instructions.system },
+          { role: "user", content: instructions.user },
+        ],
+      }),
+      signal: AbortSignal.timeout(65_000),
+    });
+    if (!response.ok) {
+      result.state = "provider_unavailable";
+      result.blockers = ["editorial_gateway_http_" + String(response.status)];
+      await finish("failed", result.blockers[0]);
+      return result;
+    }
+    const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const raw = payload.choices?.[0]?.message?.content;
+    if (!raw || raw.length > 135_000) throw new Error("Editorial response empty or oversized");
+    let generated: GeneratedGuide;
+    try { generated = JSON.parse(raw) as GeneratedGuide; }
+    catch { throw new Error("Editorial response invalid JSON"); }
+    const problems = editorialGuideGate(candidate, generated);
+    // An accepted source pack is informational; neither a fabricated source nor
+    // a claim that some other human author has reviewed the text.
+    const proof = {
+      auto: true, article_agent: "hub", generated_with_ai: true,
+      manual_lock: false, intent_key: candidate.slug,
+      sources: [...candidate.links], source_kind: "verified_public_platform_pages",
+      review_method: "bounded_editorial_quality_and_cms_readiness",
+      generated_at: new Date().toISOString(),
+    };
+    const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
+    if (!generated || typeof generated.body_md !== "string") throw new Error("Invalid generated article");
+    const heroUrl = "https://ilwirsports.app/og/cards/" + candidate.sport + ".png";
+    // Always save as an agent-owned draft first; never mutate a manually owned
+    // row or attempt to bypass the CMS readiness gate.
+    const { data: saved, error: insertError } = await db.from("articles").insert({
+      slug: candidate.slug,
+      title: candidate.title,
+      excerpt: String(generated.excerpt ?? "").slice(0, 280),
+      body_md: generated.body_md + editorialNote,
+      hero_url: heroUrl,
+      author_name: "ILWIR Editorial",
+      sport_slug: candidate.sport,
+      city: candidate.city,
+      country_code: "MY",
+      seo_title: String(generated.seo_title ?? "").slice(0, 65),
+      meta_description: String(generated.meta_description ?? "").slice(0, 165),
+      faq: Array.isArray(generated.faq) ? generated.faq : [],
+      status: "draft",
+      metadata: { ...proof, autopilot_status: "reviewing" },
+    }).select("id,updated_at").maybeSingle();
+    if (insertError?.code === "23505") {
+      result.state = "quality_blocked_draft";
+      result.blockers = ["topic_already_claimed_by_another_worker"];
+      await finish("skipped", result.blockers[0]);
+      return result;
+    }
+    if (insertError || !saved) throw new Error("Agent-owned editorial draft could not be saved");
+    let score = 0;
+    let readinessBlocked = true;
+    try {
+      const report = await buildReadinessReport({
+        id: saved.id, slug: candidate.slug, title: candidate.title,
+        body_md: generated.body_md + editorialNote,
+        hero_url: heroUrl, author_name: "ILWIR Editorial",
+        faq: Array.isArray(generated.faq) ? generated.faq : [],
+        sport_slug: candidate.sport, country_code: "MY", city: candidate.city,
+      });
+      score = report.score;
+      readinessBlocked = report.verdict === "block";
+    } catch { problems.push("cms_readiness_unavailable"); }
+    result.readiness = score;
+    if (score < 80) problems.push("cms_readiness_below_80");
+    if (readinessBlocked) problems.push("cms_publish_verdict_blocked");
+    if (problems.length) {
+      result.state = "quality_blocked_draft";
+      result.blockers = [...new Set(problems)];
+      await db.from("articles").update({
+        metadata: { ...proof, autopilot_status: "blocked", autopilot_blockers: result.blockers.join(",").slice(0, 800), readiness_score: score },
+      }).eq("id", saved.id).eq("status", "draft").eq("updated_at", saved.updated_at)
+        .contains("metadata", { auto: true, article_agent: "hub" });
+      await finish("skipped", JSON.stringify({ slug: candidate.slug, published: false, blocked: result.blockers }).slice(0, 400));
+      return result;
+    }
+    // CAS + agent identity guard; a person or another worker can safely take
+    // control of the draft before this point, in which case we do NOT publish.
+    const { data: published, error: publishError } = await db.from("articles")
+      .update({
+        status: "published", published_at: new Date().toISOString(),
+        metadata: {
+          ...proof, autopilot_status: "published", indexable: true,
+          readiness_score: score, autopilot_checked_at: new Date().toISOString(),
+        },
+      })
+      .eq("id", saved.id).eq("status", "draft").eq("updated_at", saved.updated_at)
+      .contains("metadata", { auto: true, article_agent: "hub" })
+      .select("slug").maybeSingle();
+    if (publishError || !published) {
+      result.state = "quality_blocked_draft";
+      result.blockers = ["editorial_draft_changed_before_publish"];
+      await finish("failed", result.blockers[0]);
+      return result;
+    }
+    result.state = "generated_and_published";
+    await finish("completed", JSON.stringify({ slug: candidate.slug, published: true, readiness: score }));
+    try { result.sitemap = await submitArticleSitemap(env); }
+    catch { result.sitemap = "submission_unavailable"; }
+    return result;
+  } catch (error) {
+    result.state = "failed";
+    result.blockers = [error instanceof Error ? error.message.slice(0, 100) : "editorial_worker_error"];
+    await finish("failed", result.blockers[0]);
+    return result;
+  }
+}
