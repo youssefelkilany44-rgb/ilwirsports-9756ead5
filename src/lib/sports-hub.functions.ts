@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSport, citySlug } from "@/lib/seo-taxonomy";
 import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
+import { isSubstantialClub } from "@/lib/club-seo-substance";
 
 const HUB_READ_ERROR = "Unable to load sport hub data. Please try again.";
 
@@ -192,7 +193,7 @@ export const getSportCityHub = createServerFn({ method: "GET" })
         .limit(200),
       supabaseAdmin
         .from("clubs")
-        .select("id, slug, name, city, region, member_count")
+        .select("id, slug, name, city, region, member_count, description, listing_kind, verified")
         .eq("is_public", true)
         .eq("sport_id", sportId)
         .order("member_count", { ascending: false, nullsFirst: false })
@@ -234,7 +235,9 @@ export const getSportCityHub = createServerFn({ method: "GET" })
     const cityScopedArticles = articles.filter((a) => a.city && matchCity(a.city));
     const indexable = isCityHubIndexable({
       sessions: recentSessions.length,
-      clubs: clubs.length,
+      // Directory-only stub listings remain browseable but are not unique
+      // first-party city evidence. Use the public club + sitemap quality gate.
+      clubs: clubs.filter((club) => isSubstantialClub(club)).length,
       cityScopedArticles: cityScopedArticles.length,
     });
 
@@ -280,7 +283,7 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
         .limit(2000),
       supabaseAdmin
         .from("clubs")
-        .select("city, region, updated_at, sport_id, sports!inner(name)")
+        .select("city, region, updated_at, sport_id, member_count, description, listing_kind, verified, sports!inner(name)")
         .eq("is_public", true)
         .limit(2000),
       supabaseAdmin
@@ -313,7 +316,9 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
       add(name, s.city, s.updated_at);
       add(name, null, s.updated_at);
     }
-    for (const c of clubs ?? []) {
+    // Reuse the city head quality rule; one-member seeded directory records
+    // must never be evidence to promote an indexable sport/city sitemap URL.
+    for (const c of (clubs ?? []).filter((club) => isSubstantialClub(club))) {
       const name = (c as any).sports?.name?.toLowerCase?.().replace(/\s+/g, "-");
       add(name, (c.city ?? c.region) as string | null, c.updated_at);
       add(name, null, c.updated_at);

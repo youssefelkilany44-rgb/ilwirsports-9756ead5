@@ -1450,3 +1450,12 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [FOLLOW-UP] Read authoritative sports-rule sources, repair older agent-owned published exact claims without modifying protected manual articles, add durable GSC-driven topic queue and product/session launch-event worker, authorized distribution and actual GA4 conversion reconciliation.
 - [ ] [MCP] v17 echo responding while historical v15 echo failed; investigate OAuth issuer/audience, refresh lifecycle, stale registration, redirect and live error receipts; never disable expiry/authorization.
 - [ ] [ACCEPTANCE] All open A001–A197 browser/device/provider and Google indexation tasks remain independent; do not infer completion from this R194 source improvement.
+
+
+### R195 - GSC index collapse evidence and sport/city canonical quality (2026-11-18)
+- [x] Inspect owner-uploaded GSC data: 1,244 to 240 indexed; 7,451 historical 404s; 72 canonical conflicts; missing URL examples.
+- [x] Reproduce live double sport/city canonicals and sports sitemap over-inclusion; verify the separate club sitemap and noindex already work.
+- [x] Patch source for one canonical owner and shared substantial-club quality in city page and city sitemap; write regression tests.
+- [ ] Focused tests, prepush guard, PR review+merge, Lovable import, exact-live verification.
+- [ ] Classify real affected GSC 404/canonical/crawled URLs using exported URL examples before redirect rewrites.
+- [ ] Post-crawl Google index monitoring, dynamic keyword-led editorial queue, all earlier Spec036 outstanding tasks.
