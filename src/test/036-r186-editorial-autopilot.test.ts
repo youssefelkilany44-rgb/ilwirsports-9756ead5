@@ -103,7 +103,7 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
     expect(server).toContain('status: "published"');
     expect(server).not.toContain('from("articles").upsert(');
     expect(server).not.toContain('update({ body_md:');
-    expect(parent).toContain("await runEditorialPublishingTick(db, env)");
+    expect(parent).toContain("await runEditorialPublishingTick(db, env, globalThis.fetch, searchSignals)");
     expect(parent).toContain("out.editorial =");
     expect(parent).toContain('out.hero?.budget === "completed"');
     expect(parent).toContain('out.budget = "product_generation_deferred_for_editorial"');

@@ -14,12 +14,12 @@ export type KeywordSignal = {
 };
 
 export type EditorialTopicSignal = KeywordSignal & {
-  sport: "futsal" | "football" | "badminton" | "padel" | "pickleball";
+  sport: "futsal" | "football" | "badminton" | "padel" | "pickleball" | "basketball";
   intent: "venue" | "join" | "learn";
   nextAction: "improve_existing_page_or_research";
 };
 
-const SPORT = /\b(futsal|football|badminton|padel|pickleball)\b/i;
+const SPORT = /\b(futsal|football|badminton|padel|pickleball|basketball)\b/i;
 const VENUE = /\b(court|courts|hall|halls|pitch|pitches|venue|venues)\b/i;
 const JOIN = /\b(near me|sessions?|play|join|club|clubs|players?|partners?|groups?)\b/i;
 const UNSAFE = /(?:@|https?:|www\.|\b\+?\d{8,}\b|\b(?:password|login|email|phone number)\b)/i;
