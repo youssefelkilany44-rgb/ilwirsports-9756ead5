@@ -71,3 +71,48 @@ describe("Spec 022 AD T104 public article metadata boundary", () => {
     expect(article).not.toHaveProperty("metadata");
   });
 });
+
+describe("Spec036 R188 — auto editorial hubs must not inherit product noindex", () => {
+  it("lets a genuine approved AI hub be indexable, without leaking private metadata", async () => {
+    mockDb.state.row = {
+      ...mockDb.state.row,
+      product_id: null,
+      metadata: { auto: true, article_agent: "hub", indexable: true, enriched: undefined,
+        private_claim: "DO_NOT_LEAK" },
+    };
+    const article = await getPublicArticle({ data: { slug: "sport-hub-guide" } });
+    expect(article).toMatchObject({ is_unenriched_product_article: false });
+    expect(article).not.toHaveProperty("metadata");
+    expect(JSON.stringify(article)).not.toContain("DO_NOT_LEAK");
+  });
+
+  it("keeps unenriched hub drafts fail-closed when the CMS indexable flag is absent or false", async () => {
+    for (const indexable of [undefined, false, "true"]) {
+      mockDb.state.row = {
+        ...mockDb.state.row,
+        product_id: null,
+        metadata: { auto: true, article_agent: "hub", indexable },
+      };
+      const article = await getPublicArticle({ data: { slug: "unfinished-guide" } });
+      expect(article?.is_unenriched_product_article).toBe(true);
+    }
+  });
+
+  it("does not let product-linked or session-story content impersonate an approved hub", async () => {
+    mockDb.state.row = {
+      ...mockDb.state.row,
+      product_id: "00000000-0000-4000-8000-000000000001",
+      metadata: { auto: true, article_agent: "hub", indexable: true },
+    };
+    const productLinked = await getPublicArticle({ data: { slug: "linked-product" } });
+    expect(productLinked?.is_unenriched_product_article).toBe(true);
+
+    mockDb.state.row = {
+      ...mockDb.state.row,
+      product_id: null,
+      metadata: { auto: true, article_agent: "hub", indexable: true, session_article: true },
+    };
+    const session = await getPublicArticle({ data: { slug: "session-story" } });
+    expect(session?.is_unenriched_product_article).toBe(true);
+  });
+});

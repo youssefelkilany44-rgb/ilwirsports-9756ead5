@@ -1105,8 +1105,21 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       articleMetadata && typeof articleMetadata === "object" && !Array.isArray(articleMetadata)
         ? (articleMetadata as Record<string, unknown>)
         : {};
+    // Product/legacy AI drafts stay noindex until enriched. R186's separate
+    // sport-guide lane intentionally does not set the PRODUCT enriched flag:
+    // it has its own CMS score >=80 + indexable=true publishing gate.
+    // Its three first guides exposed a false robots noindex despite CMS 91–100
+    // scores, because auto=true was misclassified as a product article.
+    // Only that explicit, published-quality hub class is exempt. Do not let an
+    // article linked to a catalog product or a session claim the hub exemption.
+    const approvedAutoHub =
+      articleMeta.auto === true &&
+      articleMeta.article_agent === "hub" &&
+      articleMeta.indexable === true &&
+      !productId &&
+      articleMeta.session_article !== true;
     const is_unenriched_product_article =
-      articleMeta.auto === true && articleMeta.enriched !== true;
+      articleMeta.auto === true && articleMeta.enriched !== true && !approvedAutoHub;
     // Spec 023 T25: a session article is noindex unless metadata.indexable === true.
     const is_session_article_noindex = isNoindexSessionArticle(articleMetadata);
     const sessionLink = await readSessionArticleLink(row.id, articleMetadata);
