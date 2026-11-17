@@ -5277,6 +5277,23 @@
               "type": "string",
               "format": "uuid"
             },
+            "recurrence_rule": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "FREQ=DAILY",
+                    "FREQ=WEEKLY",
+                    "FREQ=WEEKLY;INTERVAL=2",
+                    "FREQ=MONTHLY"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional repeat interval: daily, weekly, biweekly, monthly or one-off (null). A bounded future series requires available host slots."
+            },
             "lineup": {
               "type": "boolean",
               "description": "Football/futsal only. Lineup on or off. Default on."
