@@ -35,10 +35,10 @@ describe("Spec036 R192 /blog sport deep links", () => {
   });
   it("keeps the original /blog canonical while honoring ?sport and linking to live sessions", () => {
     const source=readFileSync(resolve(process.cwd(),"src/routes/blog.index.tsx"),"utf8");
-    expect(source).toContain("validateSearch: (search: Record<string, unknown>)");
+    expect(source).toContain("validateSearch: (search: Record<string, unknown>): { sport?: string }");
     expect(source).toContain("parseJournalSport(search.sport)");
     expect(source).toContain("Route.useSearch()");
-    expect(source).toContain("filterJournalBySport(catalogItems, requestedSport)");
+    expect(source).toContain("filterJournalBySport(catalogItems, requestedSport ?? null)");
     expect(source).toContain('links: [{ rel: "canonical", href: `${APP_ORIGIN}/blog` }]');
     expect(source).toContain("Find upcoming games");
     expect(source).toContain("Explore sports clubs");

@@ -188,9 +188,10 @@ const BLOG_DESC =
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    sport: parseJournalSport(search.sport),
-  }),
+  validateSearch: (search: Record<string, unknown>): { sport?: string } => {
+    const sport = parseJournalSport(search.sport);
+    return sport ? { sport } : {};
+  },
   // The live list and counts are read here, so SSR and the client render the
   // same hub. A failed read yields null: no count badge, static guides only.
   loader: async (): Promise<JournalOverview | null> => {
@@ -306,7 +307,7 @@ function BlogIndex() {
   const recaps: JournalOverview["recaps"] = overview?.recaps ?? [];
   const catalogItems = buildJournalCatalog(overview);
   const [activeFilter, setActiveFilter] = useState<JournalFilter>("all");
-  const sportItems = filterJournalBySport(catalogItems, requestedSport);
+  const sportItems = filterJournalBySport(catalogItems, requestedSport ?? null);
   const visibleArticles = activeFilter === "all"
     ? sportItems
     : sportItems.filter((item) => item.kind === activeFilter);
