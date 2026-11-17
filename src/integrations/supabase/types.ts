@@ -10943,6 +10943,48 @@ export type Database = {
           },
         ]
       }
+      session_recurrence_rollover_audit: {
+        Row: {
+          action: string
+          created_at: string
+          id: number
+          next_session_id: string | null
+          note: string | null
+          root_session_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          id?: number
+          next_session_id?: string | null
+          note?: string | null
+          root_session_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: number
+          next_session_id?: string | null
+          note?: string | null
+          root_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_recurrence_rollover_audit_next_session_id_fkey"
+            columns: ["next_session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_recurrence_rollover_audit_root_session_id_fkey"
+            columns: ["root_session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_review_reports: {
         Row: {
           created_at: string
@@ -15240,6 +15282,18 @@ export type Database = {
         }
         Returns: string
       }
+      admin_grant_timed_membership: {
+        Args: {
+          p_kind: string
+          p_note?: string
+          p_quantity: number
+          p_request_id: string
+          p_tier: Database["public"]["Enums"]["membership_tier"]
+          p_unit: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       admin_list_memberships: {
         Args: {
           _limit?: number
@@ -15473,6 +15527,10 @@ export type Database = {
           p_whatsapp_number: string
         }
         Returns: Json
+      }
+      advance_free_recurring_sessions: {
+        Args: { p_limit?: number }
+        Returns: number
       }
       apply_membership_event: {
         Args: {
