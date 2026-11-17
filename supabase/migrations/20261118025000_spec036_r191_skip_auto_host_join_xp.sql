@@ -42,3 +42,7 @@ BEGIN
   RETURN NEW;
 END
 $function$;
+
+-- Trigger-only function: deny arbitrary direct calls, keep existing trigger
+-- execution intact. No end-user or anonymous direct EXECUTE privilege.
+REVOKE ALL ON FUNCTION public.xp_on_participant_change() FROM PUBLIC, anon, authenticated;
