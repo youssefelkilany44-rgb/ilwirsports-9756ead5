@@ -1383,3 +1383,9 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [C] Full 8GB protected TypeScript, pre-push security/diff/lockfile guards, code review and PR. Do not merge over newer Lovable bot or agent changes.
 - [ ] [D] Verify Lovable exact SHA/build, public article URL and first three real hourly MY-day hub receipts. Do NOT equate cron-success with CMS publication or 3+ articles/day.
 - [ ] [SEO] GSC 3-month opportunities already saved in OpenSEO. Still need GA4 confirmed session-join/host creation key events and measuring link click -> signed-in confirmed join; A183–A189 live two-account support/contact QA and A196/A197 real host payments remain separately open.
+
+## R187 — Session join and host GA4 verified conversion measurement (17 Nov MYT)
+- [x] [SOURCE] Current GA4 has only purchase/lead conversions; internal join_success includes waitlist and cannot be blindly counted as booked players. No prior GA4 confirmed join/host bridge was implemented.
+- [x] [SOURCE] R187 privacy-safe GA4 event bridge emits only paid/free + fixed verified source for joined seats and persisted host-created sessions, without identifiers, consent bypass, private data or payment mutations. See r187-ga4-session-conversions-20261117.md.
+- [x] [UNIT] 5/5 tests positive, waitlist/unknown negative, sensitive attributes redacted, missing/throwing gtag safe. [ ] Release gate PR/TS/CI/production and real QA remain OPEN.
+- [ ] [GA4 ADMIN] Set session_join_confirmed and host_session_created as GA4 key events after receiving actual events, then measure organic landing pages -> successful joins; Windsor has no analytics admin write actions. Do not fabricate conversions.
