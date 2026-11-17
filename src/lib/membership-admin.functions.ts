@@ -226,12 +226,17 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabase, userId } = context as any;
     const before = await snapshotMembership(data.user_id, data.tier);
-    const { error } = await supabase.rpc("admin_grant_membership", {
-      _user_id: data.user_id,
-      _tier: data.tier,
-      _cycle: data.cycle ?? "monthly",
-      _note: data.note ?? null,
-    });
+    // Legacy MCP monthly/yearly grants now share the safe, non-renewing
+    // duration engine. Never replace an active HitPay recurring agreement.
+    const { error } = await supabase.rpc("admin_grant_timed_membership" as never, {
+      p_user_id: data.user_id,
+      p_tier: data.tier,
+      p_kind: "gift",
+      p_unit: "months",
+      p_quantity: data.cycle === "yearly" ? 12 : 1,
+      p_request_id: crypto.randomUUID(),
+      p_note: data.note ?? null,
+    } as never);
     if (error) throw new Error(error.message);
     const after = await snapshotMembership(data.user_id, data.tier);
     await auditSafe({
@@ -244,6 +249,70 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
       metadata: { tier: data.tier, cycle: data.cycle ?? "monthly", note: data.note ?? null },
     });
     return { ok: true };
+  });
+
+/** R190: non-renewing, precisely dated admin gifts and trials.
+ * This is a separate RPC from legacy monthly/yearly MCP grants so existing
+ * connectors remain backward-compatible. It never starts a payment.
+ */
+export const adminGrantTimedMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    user_id: string;
+    tier: "plus" | "pro" | "elite";
+    kind: "gift" | "trial";
+    unit: "days" | "months";
+    quantity: number;
+    request_id: string;
+    note?: string;
+  }) => parseOrFriendly(
+    "adminGrantTimedMembership",
+    z.object({
+      user_id: z.string().uuid(),
+      tier: TIER,
+      kind: z.enum(["gift", "trial"]),
+      unit: z.enum(["days", "months"]),
+      quantity: z.number().int().min(1).max(366),
+      request_id: z.string().uuid(),
+      note: z.string().max(500).optional(),
+    }).superRefine((value, ctx) => {
+      if (value.unit === "months" && value.quantity > 12) {
+        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Limit month grants to 12." });
+      }
+      if (value.kind === "trial" && (value.unit !== "days" || value.quantity > 30)) {
+        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Trials must be 1–30 days." });
+      }
+    }), d,
+  ))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
+    const { data: expiresAt, error } = await supabase.rpc("admin_grant_timed_membership" as never, {
+      p_user_id: data.user_id,
+      p_tier: data.tier,
+      p_kind: data.kind,
+      p_unit: data.unit,
+      p_quantity: data.quantity,
+      p_request_id: data.request_id,
+      p_note: data.note ?? null,
+    } as never);
+    if (error) throw new Error(error.message);
+    if (typeof expiresAt !== "string" || !Number.isFinite(Date.parse(expiresAt))) {
+      throw new Error("Membership grant receipt is unavailable. Check the user before retrying.");
+    }
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: data.kind === "trial" ? "membership.trial" : "membership.grant",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, duration: data.quantity, unit: data.unit,
+        kind: data.kind, request_id: data.request_id, note: data.note ?? null },
+    });
+    return { ok: true, expires_at: expiresAt };
   });
 
 export const adminRevokeMembership = createServerFn({ method: "POST" })

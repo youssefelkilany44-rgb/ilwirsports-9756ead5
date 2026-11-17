@@ -16,7 +16,7 @@ import {
   adminListMemberships,
   adminListPendingIntents,
   adminMembershipKpis,
-  adminGrantMembership,
+  adminGrantTimedMembership,
   adminResolveMembershipTarget,
   adminRevokeMembership,
   adminResetTestMembership,
@@ -37,6 +37,16 @@ function money(c: number) {
   );
 }
 
+type TimedGrant = {
+  user_id: string;
+  tier: "plus" | "pro" | "elite";
+  kind: "gift" | "trial";
+  unit: "days" | "months";
+  quantity: number;
+  request_id: string;
+  note?: string;
+};
+
 function AdminMembershipsRoute() {
   const qc = useQueryClient();
   const [tier, setTier] = useState<string>("");
@@ -46,7 +56,7 @@ function AdminMembershipsRoute() {
   const listFn = useServerFn(adminListMemberships);
   const intentsFn = useServerFn(adminListPendingIntents);
   const kpiFn = useServerFn(adminMembershipKpis);
-  const grantFn = useServerFn(adminGrantMembership);
+  const grantFn = useServerFn(adminGrantTimedMembership);
   const revokeFn = useServerFn(adminRevokeMembership);
   const resetFn = useServerFn(adminResetTestMembership);
   const approveFn = useServerFn(approveMembershipIntent);
@@ -74,10 +84,9 @@ function AdminMembershipsRoute() {
   });
 
   const grant = useMutation({
-    mutationFn: (vars: { user_id: string; tier: "plus" | "pro" | "elite"; note?: string }) =>
-      grantFn({ data: vars }),
-    onSuccess: () => {
-      toast.success("Membership granted");
+    mutationFn: (vars: TimedGrant) => grantFn({ data: vars }),
+    onSuccess: (result) => {
+      toast.success(`Non-renewing membership ends ${fmtDate(result.expires_at)}`);
       qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
       qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
     },
@@ -334,11 +343,15 @@ function ManualGrant({
   onGrant,
   pending,
 }: {
-  onGrant: (v: { user_id: string; tier: "plus" | "pro" | "elite"; note?: string }) => void;
+  onGrant: (v: TimedGrant) => void;
   pending: boolean;
 }) {
   const [userId, setUserId] = useState("");
   const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
+  const [kind, setKind] = useState<"gift" | "trial">("gift");
+  const [trialDays, setTrialDays] = useState(7);
+  const [preset, setPreset] = useState("1_months");
+  const [customDays, setCustomDays] = useState(30);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [resolved, setResolved] = useState<{
@@ -354,6 +367,19 @@ function ManualGrant({
   const validInput = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)
     || /^[a-z0-9_-]{2,60}$/i.test(clean);
   const invalid = trimmed.length > 0 && !validInput;
+  const chosen = kind === "trial" ? `${trialDays}_days` : preset;
+  const [rawQuantity, rawUnit] = chosen === "custom_days"
+    ? [String(customDays), "days"]
+    : chosen.split("_");
+  const quantity = Number(rawQuantity);
+  const unit = rawUnit === "months" ? "months" : "days";
+  const periodValid = Number.isSafeInteger(quantity) && quantity >= 1 &&
+    (unit === "months" ? quantity <= 12 : quantity <= 366) &&
+    (kind !== "trial" || (unit === "days" && quantity <= 30));
+  const unitLabel = unit === "days" ? (quantity === 1 ? "day" : "days")
+    : (quantity === 1 ? "month" : "months");
+  const periodLabel = kind === "trial" ? `${quantity}-day free trial`
+    : `${quantity} ${unitLabel} gift`;
   return (
     <form
       className="flex flex-wrap items-start gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
@@ -364,6 +390,10 @@ function ManualGrant({
           return;
         }
         setError(null);
+        if (!periodValid) {
+          setError("Pick a period of 1–366 days or 1–12 months (trials 1–30 days).");
+          return;
+        }
         if (!resolved || resolved.identifier !== trimmed.toLowerCase()) {
           setLookingUp(true);
           setResolved(null);
@@ -378,9 +408,10 @@ function ManualGrant({
           return;
         }
         if (!window.confirm(
-          `Grant ${tier.toUpperCase()} to @${resolved.username ?? "no-handle"} (${resolved.display_name ?? "Player"})?\n\nImmutable account ID: ${resolved.id}\n\nCheck the ID before granting.`,
+          `Grant ${tier.toUpperCase()} (${periodLabel}) to @${resolved.username ?? "no-handle"} (${resolved.display_name ?? "Player"})?\n\nImmutable account ID: ${resolved.id}\n\nThis is non-renewing and creates no HitPay charge. Existing paid subscriptions must be cancelled separately; this grant will REFUSE while a HitPay agreement is active.`,
         )) return;
-        onGrant({ user_id: resolved.id, tier, note: note || undefined });
+        onGrant({ user_id: resolved.id, tier, kind, unit, quantity,
+          request_id: window.crypto.randomUUID(), note: note || undefined });
         setResolved(null);
       }}
     >
@@ -423,6 +454,54 @@ function ManualGrant({
         <option value="pro">Pro</option>
         <option value="elite">Elite</option>
       </select>
+      <label className="flex flex-col gap-1 text-[11px] font-semibold text-mist">
+        Grant type
+        <select aria-label="Grant type" value={kind}
+          onChange={(e) => setKind(e.target.value as "gift" | "trial")}
+          className="min-h-10 rounded-md border border-white/15 bg-onyx px-2 text-xs text-pearl">
+          <option value="gift">Non-renewing gift</option>
+          <option value="trial">Free trial (non-renewing)</option>
+        </select>
+      </label>
+      {kind === "trial" && (
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-mist">
+          Trial duration
+          <select aria-label="Trial duration" value={trialDays}
+            onChange={(e) => setTrialDays(Number(e.target.value))}
+            className="min-h-10 rounded-md border border-white/15 bg-onyx px-2 text-xs text-pearl">
+            <option value={7}>7 days</option>
+            <option value={14}>14 days</option>
+            <option value={30}>30 days</option>
+          </select>
+        </label>
+      )}
+      {kind === "gift" && (
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-mist">
+          Grant period
+          <select aria-label="Grant period" value={preset}
+            onChange={(e) => setPreset(e.target.value)}
+            className="min-h-10 rounded-md border border-white/15 bg-onyx px-2 text-xs text-pearl">
+            <option value="1_days">1 day</option>
+            <option value="7_days">7 days</option>
+            <option value="14_days">14 days</option>
+            <option value="30_days">30 days</option>
+            <option value="1_months">1 month</option>
+            <option value="3_months">1 quarter (3 months)</option>
+            <option value="6_months">2 quarters (6 months)</option>
+            <option value="12_months">1 year</option>
+            <option value="custom_days">Custom days</option>
+          </select>
+        </label>
+      )}
+      {kind === "gift" && preset === "custom_days" && (
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-mist">
+          Custom days (1–366)
+          <input inputMode="numeric" type="number" min={1} max={366} step={1}
+            aria-label="Custom grant days" value={customDays}
+            onChange={(e) => setCustomDays(Number(e.target.value))}
+            className="w-28 min-h-10 rounded-md border border-white/15 bg-onyx px-2 text-xs text-pearl" />
+        </label>
+      )}
       <input
         value={note}
         onChange={(e) => setNote(e.target.value)}
@@ -431,7 +510,7 @@ function ManualGrant({
       />
       <button
         type="submit"
-        disabled={pending || lookingUp || !validInput}
+        disabled={pending || lookingUp || !validInput || !periodValid}
         className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-bold uppercase text-onyx hover:bg-emerald-400 disabled:opacity-60"
       >
         {lookingUp ? "Checking…" : resolved ? "Confirm grant" : "Find account"}

@@ -577,7 +577,7 @@ export default defineTool({
     // Do not tell the host that a weekly or monthly booking series exists
     // unless the database-confirmed series status says it was created.
     const seriesRequested = !!payload.recurrence_rule;
-    const seriesReady = !seriesRequested || (row?.series_status === "created" && Number(row?.series_created) > 0);
+    const seriesReady = !seriesRequested || row?.series_status === "deferred" || (row?.series_status === "created" && Number(row?.series_created) > 0);
     // Spec 023 FR-024: the session story article is written by createSessionCore; null until it exists.
     const article = await getSessionArticleSummary(sb, row.id);
     return jsonResult(
@@ -591,7 +591,9 @@ export default defineTool({
           status: row?.series_status ?? (seriesRequested ? "unknown" : "not_requested"),
           created_children: Number(row?.series_created ?? 0),
           note: seriesReady
-            ? (seriesRequested ? "The initial recurring series is saved; future occurrences are separate session records." : "One-off session.")
+            ? (row?.series_status === "deferred"
+              ? "Free-host recurrence saved. No extra upcoming slot is reserved now; the next occurrence is generated after this one ends, if host capacity permits."
+              : seriesRequested ? "The initial recurring series is saved; future occurrences are separate session records." : "One-off session.")
             : "The original session EXISTS, but additional recurrence is not confirmed. Do not recreate it or promise weekly availability. Open Manage Session or contact support to resolve the host-plan limit and series generation.",
         },
         session_id: row.id,

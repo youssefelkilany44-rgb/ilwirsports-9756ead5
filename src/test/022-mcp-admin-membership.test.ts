@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   adminListPendingIntents: vi.fn(),
   adminMembershipKpis: vi.fn(),
   adminGrantMembership: vi.fn(),
+  adminGrantTimedMembership: vi.fn(),
   adminRevokeMembership: vi.fn(),
   adminResetTestMembership: vi.fn(),
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
@@ -26,6 +27,7 @@ vi.mock("@/lib/membership-admin.functions", () => ({
   adminListPendingIntents: state.adminListPendingIntents,
   adminMembershipKpis: state.adminMembershipKpis,
   adminGrantMembership: state.adminGrantMembership,
+  adminGrantTimedMembership: state.adminGrantTimedMembership,
   adminRevokeMembership: state.adminRevokeMembership,
   adminResetTestMembership: state.adminResetTestMembership,
 }));
@@ -116,6 +118,7 @@ describe("T061 MCP admin_membership_action", () => {
       },
     ]);
     state.adminGrantMembership.mockReset().mockResolvedValue({ ok: true });
+    state.adminGrantTimedMembership.mockReset().mockResolvedValue({ ok: true, expires_at: "2026-12-01T00:00:00Z" });
     state.adminRevokeMembership.mockReset().mockResolvedValue({ ok: true });
     state.adminResetTestMembership.mockReset().mockResolvedValue({ ok: true });
   });
@@ -265,6 +268,45 @@ describe("T061 MCP admin_membership_action", () => {
       "membership.revoke",
       "membership.reset_test",
     ]);
+  });
+
+  it("MCP timed grants bind kind/unit/quantity into single-use confirmation", async () => {
+    const reason = "Owner requested a fourteen-day trial for outreach";
+    const vars = { action: "grant", user_id: TARGET_USER_ID, tier: "pro",
+      grant_kind: "trial", grant_unit: "days", grant_quantity: 14, reason };
+    const preview = await invokeMembershipTool(vars);
+    expect(preview.isError).toBeFalsy();
+    expect((preview.structuredContent as any).preview.grant_quantity).toBe(14);
+    const token = (preview.structuredContent as any).confirm_token;
+    const changed = await invokeMembershipTool({ ...vars, grant_quantity: 30, confirm_token: token });
+    expect(changed.isError).toBe(true);
+    expect(state.adminGrantTimedMembership).not.toHaveBeenCalled();
+    const applied = await invokeMembershipTool({ ...vars, confirm_token: token });
+    expect((applied.structuredContent as any).ok).toBe(true);
+    expect(state.adminGrantTimedMembership).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        user_id: TARGET_USER_ID, tier: "pro", kind: "trial",
+        unit: "days", quantity: 14, request_id: expect.any(String),
+      }),
+    });
+    expect(state.adminGrantMembership).not.toHaveBeenCalled();
+    const replay = await invokeMembershipTool({ ...vars, confirm_token: token });
+    expect(replay.isError).toBe(true);
+    expect(state.adminGrantTimedMembership).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses invalid grant periods before issuing a confirmation token", async () => {
+    const reason = "Safety test of invalid month or trial duration";
+    const tooLong = await invokeMembershipTool({
+      action: "grant", user_id: TARGET_USER_ID, tier: "plus",
+      grant_unit: "months", grant_quantity: 13, reason,
+    });
+    expect((tooLong.structuredContent as any).error.code).toBe("invalid_grant_duration");
+    const badTrial = await invokeMembershipTool({
+      action: "grant", user_id: TARGET_USER_ID, tier: "plus",
+      grant_kind: "trial", grant_unit: "days", grant_quantity: 31, reason,
+    });
+    expect((badTrial.structuredContent as any).error.code).toBe("invalid_trial_duration");
   });
 
   it("refuses a replayed confirm_token and keeps the grant to a single execution", async () => {

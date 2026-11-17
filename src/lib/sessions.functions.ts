@@ -634,7 +634,12 @@ export const createSessionCore = createServerOnlyFn(async (supabase: any, userId
     // The RPC is idempotent on (parent_session_id, start_at).
     row.series_created = 0;
     row.series_status = cleaned.recurrence_rule ? "unknown" : "not_requested";
-    if (cleaned.recurrence_rule) {
+    if (cleaned.recurrence_rule && !hasPerk(tierResult.tier, "host.unlimited")) {
+      // Free: never allocate seven future hosted sessions or bypass the
+      // two-upcoming cap. The restricted Postgres rollover creates exactly
+      // one successor after the current occurrence ends.
+      row.series_status = "deferred";
+    } else if (cleaned.recurrence_rule) {
       let seriesRpcStarted = false;
       try {
         const { additionalOccurrenceStarts } = await import("@/lib/session-recurrence");

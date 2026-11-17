@@ -7,7 +7,7 @@ import { StaffPlayerCompetitionActions } from "@/components/staff/StaffPlayerCom
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
 import { getStaffUserDetail } from "@/lib/staff-surfaces.functions";
 import { suspendUser, setUserSuspension } from "@/lib/admin.functions";
-import { adminGrantMembership } from "@/lib/membership-admin.functions";
+import { adminGrantTimedMembership } from "@/lib/membership-admin.functions";
 import { setProfileVerified } from "@/lib/organizer.functions";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import {
@@ -45,7 +45,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   const fetchDetail = useServerFn(getStaffUserDetail);
   const callSuspend = useServerFn(suspendUser);
   const callUnsuspend = useServerFn(setUserSuspension);
-  const callTier = useServerFn(adminGrantMembership);
+  const callTier = useServerFn(adminGrantTimedMembership);
   const callSetVerified = useServerFn(setProfileVerified);
 
   const { data, isLoading } = useQuery({
@@ -59,6 +59,8 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   const [reason, setReason] = useState("");
   const [tierOpen, setTierOpen] = useState(false);
   const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
+  const [grantPeriod, setGrantPeriod] = useState("1_months");
+  const [grantKind, setGrantKind] = useState<"gift" | "trial">("gift");
 
   const suspendMut = useMutation({
     mutationFn: async () =>
@@ -75,9 +77,17 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   });
 
   const tierMut = useMutation({
-    mutationFn: () => callTier({ data: { user_id: userId, tier, cycle: "monthly" } as any }),
-    onSuccess: () => {
-      toast.success(`Tier set to ${tier}`);
+    mutationFn: () => {
+      const [quantityText, unit] = grantKind === "trial" ? ["7", "days"] : grantPeriod.split("_");
+      const quantity = Number(quantityText);
+      return callTier({ data: {
+        user_id: userId, tier, kind: grantKind,
+        unit: unit === "months" ? "months" : "days",
+        quantity, request_id: window.crypto.randomUUID(),
+      } });
+    },
+    onSuccess: (result) => {
+      toast.success(`Non-renewing ${tier} ends ${fmt(result.expires_at)}`);
       setTierOpen(false);
       qc.invalidateQueries({ queryKey: ["staff-user-detail", userId] });
     },
@@ -177,14 +187,14 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
           <Dialog open={tierOpen} onOpenChange={setTierOpen}>
             <DialogTrigger asChild>
               <button className="rounded-md border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-medium text-gold hover:bg-gold/20">
-                Change tier
+                Grant tier / trial
               </button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Change membership tier</DialogTitle>
+                <DialogTitle>Grant membership or trial</DialogTitle>
                 <DialogDescription>
-                  Currently: <strong>{data.tier ?? "Unavailable"}</strong>
+                  Currently: <strong>{data.tier ?? "Unavailable"}</strong>. No HitPay charge is created. Active provider subscriptions must be cancelled separately before granting.
                 </DialogDescription>
               </DialogHeader>
               <Select value={tier} onValueChange={(v) => setTier(v as any)}>
@@ -197,6 +207,33 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
                   <SelectItem value="elite">Elite</SelectItem>
                 </SelectContent>
               </Select>
+              <label className="flex flex-col gap-1 text-xs text-mist">
+                Grant type
+                <Select value={grantKind} onValueChange={(v) => setGrantKind(v as "gift" | "trial")}>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="gift">Non-renewing gift</SelectItem>
+                    <SelectItem value="trial">7-day trial</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+              {grantKind === "gift" && (
+                <label className="flex flex-col gap-1 text-xs text-mist">
+                  Duration
+                  <Select value={grantPeriod} onValueChange={setGrantPeriod}>
+                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="7_days">7 days</SelectItem>
+                      <SelectItem value="14_days">14 days</SelectItem>
+                      <SelectItem value="30_days">30 days</SelectItem>
+                      <SelectItem value="1_months">1 month</SelectItem>
+                      <SelectItem value="3_months">1 quarter</SelectItem>
+                      <SelectItem value="6_months">6 months</SelectItem>
+                      <SelectItem value="12_months">1 year</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </label>
+              )}
               <DialogFooter>
                 <button
                   disabled={tierMut.isPending}

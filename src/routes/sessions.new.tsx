@@ -343,7 +343,7 @@ function NewSessionEditor() {
     /** Additional occurrences created for a recurring session. */
     seriesCreated?: number;
     /** Whether recurrence was not requested, completed, or confirmed after the parent was saved. */
-    seriesStatus?: "created" | "failed" | "unknown" | "not_requested" | "no_additional_occurrences";
+    seriesStatus?: "created" | "deferred" | "failed" | "unknown" | "not_requested" | "no_additional_occurrences";
   } | null>(null);
   // Live session id, set immediately after server returns — drives realtime slots indicator.
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
@@ -876,7 +876,9 @@ function NewSessionEditor() {
         title: form.title,
         seriesCreated: Number(row.series_created) || 0,
         seriesStatus:
-          row.series_status === "failed"
+          row.series_status === "deferred"
+            ? "deferred"
+            : row.series_status === "failed"
             ? "failed"
             : row.series_status === "unknown"
               ? "unknown"
@@ -1117,7 +1119,9 @@ function NewSessionEditor() {
             ? "The server response could not be verified. No second session will be created automatically."
             : createOutcome !== "succeeded"
               ? "Holding your spot until the server confirms."
-              : completion?.seriesStatus === "failed"
+              : completion?.seriesStatus === "deferred"
+                ? "Your match is ready. Your Free-plan repeat is queued to create ONE next session after this one ends, subject to your two-upcoming-session limit."
+                : completion?.seriesStatus === "failed"
                 ? "Your first session is ready, but the remaining sessions couldn't be scheduled. Keep this session; don't create it again."
                 : completion?.seriesStatus === "unknown"
                   ? "Your first session is ready, but we couldn't confirm whether the remaining sessions were scheduled. Check the series before retrying; don't create this session again."
