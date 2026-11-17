@@ -8712,7 +8712,29 @@
                 "monthly",
                 "yearly"
               ],
-              "description": "Billing cycle ('monthly' | 'yearly') when action='grant' (default 'monthly')."
+              "description": "Legacy grant duration ('monthly' | 'yearly', default monthly). These are non-renewing gifts, NOT HitPay billing."
+            },
+            "grant_kind": {
+              "type": "string",
+              "enum": [
+                "gift",
+                "trial"
+              ],
+              "description": "Optional non-renewing admin gift or free trial. A trial must be days, 1–30."
+            },
+            "grant_unit": {
+              "type": "string",
+              "enum": [
+                "days",
+                "months"
+              ],
+              "description": "Exact duration unit for a timed grant; provide grant_quantity too."
+            },
+            "grant_quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366,
+              "description": "1–366 days or 1–12 months; free trial is 1–30 days."
             },
             "hard": {
               "type": "boolean",
