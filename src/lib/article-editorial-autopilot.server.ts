@@ -12,7 +12,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { claimDailyArticleSlot, malaysiaDate } from "@/lib/article-agent-budget.server";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
-import { submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
+import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
+import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import {
   editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
 } from "@/lib/article-editorial-autopilot-policy";
@@ -68,6 +69,7 @@ export async function runEditorialPublishingTick(
   db: Db = supabaseAdmin,
   env: Record<string, string | undefined> = process.env,
   providerFetch: typeof fetch = globalThis.fetch,
+  searchSignals?: SearchSignals,
 ): Promise<EditorialPublishingResult> {
   const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
   if (dailyLimit <= 0) return empty("disabled");
@@ -78,7 +80,13 @@ export async function runEditorialPublishingTick(
   const { data: existing, error: listError } = await db.from("articles")
     .select("slug,title").order("created_at", { ascending: false }).limit(800);
   if (listError) throw new Error("Editorial deduplication inventory unavailable");
-  const candidate = pickEditorialTopic((existing ?? []) as { slug: string; title: string }[]);
+  const inventory = (existing ?? []) as { slug: string; title: string }[];
+  // Prefer real eligible first-party Google intent before curated evergreen
+  // seeds. The GSC queue only emits safe, predetermined educational facets;
+  // it never passes raw searches to the model or invents location pages.
+  const candidate = (searchSignals?.state === "available"
+    ? pickGscEditorialTopic(searchSignals.keywords, inventory) : null)
+    ?? pickEditorialTopic(inventory);
   if (!candidate) return empty("no_new_topic");
 
   const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit);
@@ -127,6 +135,9 @@ export async function runEditorialPublishingTick(
       manual_lock: false, intent_key: candidate.slug,
       sources: [...candidate.links], source_kind: "verified_public_platform_pages",
       review_method: "bounded_editorial_quality_and_cms_readiness",
+      topic_source: candidate.sourceTrigger ?? "curated_evergreen",
+      // Public metadata deliberately omits the raw GSC query.
+      gsc_observed_impressions: candidate.searchImpressions ?? null,
       generated_at: new Date().toISOString(),
     };
     const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";

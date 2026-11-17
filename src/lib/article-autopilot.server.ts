@@ -197,6 +197,20 @@ export async function runAutopilotTick(
       out.memory[status === "stored" ? "stored" : "unavailable"]++;
     } catch { out.memory.unavailable++; }
   };
+  // R196: Collect demand once, BEFORE the independent editorial and product
+  // lanes. Previously this happened only after the product generation gate;
+  // any attempted editorial guide skipped GSC research entirely.
+  const searchSignals = await readSearchSignals(env);
+  out.search = searchSignals.state === "available"
+    ? `available:${searchSignals.keywords.length}_queries`
+    : searchSignals.reason;
+  if (searchSignals.state === "available") {
+    for (const row of selectEditorialTopics(searchSignals.keywords, 3)) {
+      await remember("research", row.query, "research", "gsc_topic_observed",
+        `intent:${row.intent};sport:${row.sport};next:${row.nextAction};impressions:${row.impressions};clicks:${row.clicks};position:${row.position.toFixed(1)}`,
+        undefined, [row.query]);
+    }
+  }
   // Repair missing hero assets first, independently of the article-writing AI
   // budget. Gallery reuse is free; new illustrative images have a separate
   // durable one-per-day spending claim. Failures remain observable and do not
@@ -216,7 +230,7 @@ export async function runAutopilotTick(
     out.editorial = { state: "deferred_for_hero", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
   } else {
     try {
-      out.editorial = await runEditorialPublishingTick(db, env);
+      out.editorial = await runEditorialPublishingTick(db, env, globalThis.fetch, searchSignals);
     } catch (error) {
       out.editorial = { state: "failed", slug: null, readiness: null, blockers: ["editorial_lane_unavailable"], sitemap: "not_requested", attempted: false };
       console.error("[article-autopilot] editorial lane unavailable", error instanceof Error ? error.name : "unknown");
@@ -360,20 +374,6 @@ export async function runAutopilotTick(
   let finish: (status: "completed" | "skipped" | "failed", detail: string) => Promise<void> = async () => {};
   try {
     // Scan a bounded source window. Never select or publish private/draft products.
-    const signals = await readSearchSignals(env);
-    out.search = signals.state === "available" ? `available:${signals.keywords.length}_queries` : signals.reason;
-    // Research memory is evidence of what the agent investigated, not a
-    // promise that each GSC keyword warrants a new article. Avoid names,
-    // private identifiers and spam queries; plan only sports-related intents.
-    if (signals.state === "available") {
-      // Search analytics is a research suggestion, not an article to publish.
-      // Hub generation and canonical/quality gates remain separate.
-      for (const row of selectEditorialTopics(signals.keywords, 3)) {
-        await remember("research", row.query, "research", "gsc_topic_observed",
-          `intent:${row.intent};sport:${row.sport};next:${row.nextAction};impressions:${row.impressions};clicks:${row.clicks};position:${row.position.toFixed(1)}`,
-          undefined, [row.query]);
-      }
-    }
     const { data: products, error: sourceError } = await db.from("products")
       .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
       .eq("status", "published")
@@ -397,7 +397,7 @@ export async function runAutopilotTick(
     let existingDraftId: string | null = null;
     const candidates = [...((products ?? []) as AutoProduct[])].sort((a, b) =>
       (Number(priority.has(b.id)) - Number(priority.has(a.id))) * 1_000_000 +
-      priorityForProduct(b.title, signals) - priorityForProduct(a.title, signals));
+      priorityForProduct(b.title, searchSignals) - priorityForProduct(a.title, searchSignals));
     for (const product of candidates) {
       if (!productEvidenceReady(product).publish) continue;
       const existing = await db.from("articles")

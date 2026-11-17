@@ -11,6 +11,9 @@ export type EditorialTopic = {
   angle: string;
   city: string;
   links: readonly string[];
+  // Google Search Console demand is an intent signal, NEVER a factual source.
+  sourceTrigger?: "google_search_console";
+  searchImpressions?: number;
 };
 export type GeneratedGuide = {
   excerpt: string;

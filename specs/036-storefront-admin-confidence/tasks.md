@@ -1456,6 +1456,15 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [x] Inspect owner-uploaded GSC data: 1,244 to 240 indexed; 7,451 historical 404s; 72 canonical conflicts; missing URL examples.
 - [x] Reproduce live double sport/city canonicals and sports sitemap over-inclusion; verify the separate club sitemap and noindex already work.
 - [x] Patch source for one canonical owner and shared substantial-club quality in city page and city sitemap; write regression tests.
-- [ ] Focused tests, prepush guard, PR review+merge, Lovable import, exact-live verification.
+- [x] R195 release verified: 16/16 focused tests, full prepush guard, merged PR #116 main eb46092f21d151247e1da0e00329dc91d5254b92, Lovable imported exact SHA and both domains serve deployment 6d9f3169-6ecb-4870-9429-6639a218d5f0; /sports/volleyball/dubai now has one self-canonical and noindex for its stub-only city; /sports/volleyball parent has one self-canonical; sitemap-sports decreased 115 to 9 genuine tuples and sitemap-clubs still has 2 URLs. Google post-crawl indexing still pending.
 - [ ] Classify real affected GSC 404/canonical/crawled URLs using exported URL examples before redirect rewrites.
 - [ ] Post-crawl Google index monitoring, dynamic keyword-led editorial queue, all earlier Spec036 outstanding tasks.
+
+
+### R196 — GSC-triggered, server-owned editorial topic agent (2026-11-18)
+- [x] [SOURCE] Remove deferred-only GSC read path: fetch Search Analytics once before editorial and product lanes, reuse for research memory, eligible new-guide intent and published product ranking; no secrets or duplicate read.
+- [x] [SOURCE] Add bounded, deterministic six-sport educational-facet selector with direct genuine GSC evidence, no near-me/venue/prices/rules/medical doorway content, no raw user query in AI prompt/CMS metadata, and existing verified first-party source pack.
+- [x] [SOURCE] Preserve 18 existing curated topics as fail-closed fallback and all CMS manual author/draft locks, title overlap checks, one-model-call-per-tick, persisted AI budget claims, readiness >=80 and CAS before publish.
+- [x] [TEST] R196 new + legacy focused tests 21/21 PASS. Full 8GB protected prepush guard PASS including tsc --noEmit, security/diff and existing guard tests; no local production build by owner release rule. These checks alone do not prove live behavior.
+- [ ] [RELEASE] PR review + merge, Lovable exact source SHA import, new deployment ID, live public code behavior, fresh CMS article receipt and verified GSC-derived publication reason.
+- [ ] [ARCHITECTURE] Still open: authoritative external editorial sources, sustained distinct search-intent supply, product create-event webhook, consented marketing/social distribution, GA4 real joins/payments conversions, Google-indexed URL recovery and monitored 404 samples; keep all prior Spec036 tasks open.
