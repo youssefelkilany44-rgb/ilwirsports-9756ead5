@@ -1,7 +1,8 @@
 // Spec 023 RN-1b: review nudge copy (sessions.reviewNudge.*). The heads-up shown before a session ends (host and
 // player), the host share card shown after it ends, and the player call to action. Drafted for ms, ar, id, tr, ur
-// and fr: needs a native-speaker pass. Counts go in as {count} and {reviewed}; no XP figure appears anywhere, only
-// "earns XP". Plural forms use .one / .other siblings, and every locale defines both so English never leaks in.
+// and fr: needs a native-speaker pass. Counts go in as {count} and {reviewed}; the explicit
+// +40 community review-attested XP and +10 review XP reflect owner A89/A95, distinct
+// from QR check-in. Plural forms define .one / .other for every locale.
 export const sessionsReviewNudgeCopy = {
   en: {
     "sessions.reviewNudge.heads.eyebrow": "Heads up",
@@ -10,10 +11,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Share it in your players' WhatsApp group so they can review.",
     "sessions.reviewNudge.host.step3":
-      "Reviews help build a truthful session story. Attendance is verified separately.",
+      "Reviews tell the session story. Joined non-host player reviews can confirm community attendance (+40 XP), separately from QR verification.",
     "sessions.reviewNudge.player.title": "You can review this session after it ends",
     "sessions.reviewNudge.player.step1": "Once the session ends, leave your review here.",
-    "sessions.reviewNudge.earnsXp": "Reviews do not confirm attendance or attendance XP.",
+    "sessions.reviewNudge.earnsXp": "Joined non-host player reviews confirm community attendance (+40 XP) and earn 10 review XP; this is not QR verification.",
     "sessions.reviewNudge.starts": "Starts {when}",
     "sessions.reviewNudge.opens": "Reviews open {when}",
     "sessions.reviewNudge.gotIt": "Got it",
@@ -30,9 +31,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "Link copied",
     "sessions.reviewNudge.share.copyFailed": "Couldn't copy. Select the link above and copy it.",
     "sessions.reviewNudge.share.message":
-      "Thank you for joining {title}. Share your honest review: {url}. Reviews do not confirm attendance.",
+      "Thank you for joining {title}. Share your honest review: {url}. Joined non-host reviews confirm community attendance (+40 XP), not QR verification.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Thank you for joining. Share your honest review: {url}. Reviews do not confirm attendance.",
+      "Thank you for joining. Share your honest review: {url}. Joined non-host reviews confirm community attendance (+40 XP), not QR verification.",
     "sessions.reviewNudge.closes": "Reviews stay open until {when}.",
     "sessions.reviewNudge.cta.title": "Played in this session?",
     "sessions.reviewNudge.cta.button": "Review this session",
@@ -45,10 +46,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Kongsikannya dalam kumpulan WhatsApp pemain anda supaya mereka boleh mengulas.",
     "sessions.reviewNudge.host.step3":
-      "Ulasan membantu membina kisah sesi yang benar. Kehadiran disahkan secara berasingan.",
+      "Ulasan merekodkan kisah sesi. Ulasan pemain yang menyertai sesi dan bukan hos boleh mengesahkan kehadiran komuniti (+40 XP), berasingan daripada pengesahan QR.",
     "sessions.reviewNudge.player.title": "Anda boleh mengulas sesi ini selepas ia tamat",
     "sessions.reviewNudge.player.step1": "Apabila sesi tamat, tinggalkan ulasan anda di sini.",
-    "sessions.reviewNudge.earnsXp": "Ulasan tidak mengesahkan kehadiran atau XP kehadiran.",
+    "sessions.reviewNudge.earnsXp": "Ulasan pemain yang menyertai sesi dan bukan hos mengesahkan kehadiran komuniti (+40 XP) dan memberi 10 XP ulasan; ini bukan pengesahan QR.",
     "sessions.reviewNudge.starts": "Bermula {when}",
     "sessions.reviewNudge.opens": "Ulasan dibuka {when}",
     "sessions.reviewNudge.gotIt": "Faham",
@@ -66,9 +67,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Tidak dapat menyalin. Pilih pautan di atas dan salin.",
     "sessions.reviewNudge.share.message":
-      "Terima kasih kerana menyertai {title}. Kongsi ulasan jujur anda: {url}. Ulasan tidak mengesahkan kehadiran.",
+      "Terima kasih kerana menyertai {title}. Kongsi ulasan jujur anda: {url}. Ulasan pemain yang menyertai sesi dan bukan hos mengesahkan kehadiran komuniti (+40 XP), bukan imbasan QR.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Terima kasih kerana menyertai sesi ini. Kongsi ulasan jujur anda: {url}. Ulasan tidak mengesahkan kehadiran.",
+      "Terima kasih kerana menyertai sesi ini. Kongsi ulasan jujur anda: {url}. Ulasan pemain yang menyertai sesi dan bukan hos mengesahkan kehadiran komuniti (+40 XP), bukan imbasan QR.",
     "sessions.reviewNudge.closes": "Ulasan kekal dibuka sehingga {when}.",
     "sessions.reviewNudge.cta.title": "Bermain dalam sesi ini?",
     "sessions.reviewNudge.cta.button": "Ulas sesi ini",
@@ -80,10 +81,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step1": "عند انتهاء الجلسة، يظهر رابط التقييم هنا.",
     "sessions.reviewNudge.host.step2": "شاركه في مجموعة واتساب الخاصة بلاعبيك ليتمكنوا من التقييم.",
     "sessions.reviewNudge.host.step3":
-      "تساعد التقييمات على توثيق قصة الجلسة بصدق. يتم التحقق من الحضور بشكل منفصل.",
+      "تساعد التقييمات على توثيق الجلسة. تقييم اللاعب المنضم غير المضيف يؤكد الحضور المجتمعي (+40 XP)، وهو مختلف عن التحقق برمز QR.",
     "sessions.reviewNudge.player.title": "يمكنك تقييم هذه الجلسة بعد انتهائها",
     "sessions.reviewNudge.player.step1": "بعد انتهاء الجلسة، اكتب تقييمك هنا.",
-    "sessions.reviewNudge.earnsXp": "التقييم لا يؤكد الحضور ولا يمنح نقاط الحضور.",
+    "sessions.reviewNudge.earnsXp": "تقييم اللاعب المنضم غير المضيف يؤكد الحضور المجتمعي (+40 XP) ويمنح 10 XP للتقييم؛ ولا يُعد تحققًا برمز QR.",
     "sessions.reviewNudge.starts": "تبدأ {when}",
     "sessions.reviewNudge.opens": "تُفتح التقييمات {when}",
     "sessions.reviewNudge.gotIt": "فهمت",
@@ -100,9 +101,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "تم نسخ الرابط",
     "sessions.reviewNudge.share.copyFailed": "تعذّر النسخ. حدّد الرابط أعلاه وانسخه.",
     "sessions.reviewNudge.share.message":
-      "شكرًا لمشاركتك في {title}. شارك تقييمك الصادق: {url}. التقييم لا يثبت الحضور.",
+      "شكرًا لمشاركتك في {title}. شارك تقييمك الصادق: {url}. تقييم اللاعب المنضم غير المضيف يؤكد الحضور المجتمعي (+40 XP)، وليس تحققًا برمز QR.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "شكرًا لمشاركتك. شارك تقييمك الصادق: {url}. التقييم لا يثبت الحضور.",
+      "شكرًا لمشاركتك. شارك تقييمك الصادق: {url}. تقييم اللاعب المنضم غير المضيف يؤكد الحضور المجتمعي (+40 XP)، وليس تحققًا برمز QR.",
     "sessions.reviewNudge.closes": "تبقى التقييمات مفتوحة حتى {when}.",
     "sessions.reviewNudge.cta.title": "هل شاركت في هذه الجلسة؟",
     "sessions.reviewNudge.cta.button": "قيّم هذه الجلسة",
@@ -115,10 +116,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Bagikan ke grup WhatsApp pemainmu agar mereka bisa mengulas.",
     "sessions.reviewNudge.host.step3":
-      "Ulasan membantu membuat kisah sesi yang jujur. Kehadiran diverifikasi secara terpisah.",
+      "Ulasan membantu menceritakan sesi. Ulasan pemain yang bergabung dan bukan host dapat mengonfirmasi kehadiran komunitas (+40 XP), terpisah dari verifikasi QR.",
     "sessions.reviewNudge.player.title": "Kamu bisa mengulas sesi ini setelah berakhir",
     "sessions.reviewNudge.player.step1": "Setelah sesi berakhir, tulis ulasanmu di sini.",
-    "sessions.reviewNudge.earnsXp": "Ulasan tidak mengonfirmasi kehadiran atau XP kehadiran.",
+    "sessions.reviewNudge.earnsXp": "Ulasan pemain yang bergabung dan bukan host mengonfirmasi kehadiran komunitas (+40 XP) dan memberi 10 XP ulasan; ini bukan verifikasi QR.",
     "sessions.reviewNudge.starts": "Dimulai {when}",
     "sessions.reviewNudge.opens": "Ulasan dibuka {when}",
     "sessions.reviewNudge.gotIt": "Mengerti",
@@ -136,9 +137,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Tidak bisa menyalin. Pilih tautan di atas lalu salin.",
     "sessions.reviewNudge.share.message":
-      "Terima kasih telah mengikuti {title}. Bagikan ulasan jujurmu: {url}. Ulasan tidak membuktikan kehadiran.",
+      "Terima kasih telah mengikuti {title}. Bagikan ulasan jujurmu: {url}. Ulasan pemain yang bergabung dan bukan host mengonfirmasi kehadiran komunitas (+40 XP), bukan verifikasi QR.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Terima kasih telah mengikuti sesi ini. Bagikan ulasan jujurmu: {url}. Ulasan tidak membuktikan kehadiran.",
+      "Terima kasih telah mengikuti sesi ini. Bagikan ulasan jujurmu: {url}. Ulasan pemain yang bergabung dan bukan host mengonfirmasi kehadiran komunitas (+40 XP), bukan verifikasi QR.",
     "sessions.reviewNudge.closes": "Ulasan tetap dibuka sampai {when}.",
     "sessions.reviewNudge.cta.title": "Ikut bermain di sesi ini?",
     "sessions.reviewNudge.cta.button": "Ulas sesi ini",
@@ -151,10 +152,10 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Oyuncuların değerlendirme yapabilmesi için WhatsApp grubunda paylaş.",
     "sessions.reviewNudge.host.step3":
-      "Değerlendirmeler gerçek bir oturum hikâyesi oluşturur. Katılım ayrı doğrulanır.",
+      "Değerlendirmeler oturumu anlatır. Katılan ve ev sahibi olmayan oyuncunun değerlendirmesi topluluk katılımını (+40 XP) doğrulayabilir; QR doğrulaması ayrıdır.",
     "sessions.reviewNudge.player.title": "Oturum bittikten sonra bu oturumu değerlendirebilirsin",
     "sessions.reviewNudge.player.step1": "Oturum bittiğinde değerlendirmeni buraya bırak.",
-    "sessions.reviewNudge.earnsXp": "Değerlendirme katılımı veya katılım XP'sini doğrulamaz.",
+    "sessions.reviewNudge.earnsXp": "Katılan ve ev sahibi olmayan oyuncunun değerlendirmesi topluluk katılımını (+40 XP) doğrular ve 10 değerlendirme XP'si kazandırır; bu QR doğrulaması değildir.",
     "sessions.reviewNudge.starts": "Başlangıç: {when}",
     "sessions.reviewNudge.opens": "Değerlendirmeler açılır: {when}",
     "sessions.reviewNudge.gotIt": "Anladım",
@@ -171,9 +172,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copied": "Bağlantı kopyalandı",
     "sessions.reviewNudge.share.copyFailed": "Kopyalanamadı. Yukarıdaki bağlantıyı seçip kopyala.",
     "sessions.reviewNudge.share.message":
-      "{title} oturumuna katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Değerlendirme katılım kanıtı değildir.",
+      "{title} oturumuna katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Katılan ve ev sahibi olmayan oyuncu için değerlendirme topluluk katılımını (+40 XP) doğrular; QR doğrulaması değildir.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Değerlendirme katılım kanıtı değildir.",
+      "Katıldığın için teşekkürler. Dürüst değerlendirmeni paylaş: {url}. Katılan ve ev sahibi olmayan oyuncu için değerlendirme topluluk katılımını (+40 XP) doğrular; QR doğrulaması değildir.",
     "sessions.reviewNudge.closes": "Değerlendirmeler {when} tarihine kadar açık kalır.",
     "sessions.reviewNudge.cta.title": "Bu oturumda oynadın mı?",
     "sessions.reviewNudge.cta.button": "Bu oturumu değerlendir",
@@ -186,11 +187,11 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "اسے اپنے کھلاڑیوں کے واٹس ایپ گروپ میں شیئر کریں تاکہ وہ جائزہ دے سکیں۔",
     "sessions.reviewNudge.host.step3":
-      "جائزے سیشن کی حقیقی کہانی بنانے میں مدد دیتے ہیں۔ حاضری الگ سے تصدیق ہوتی ہے۔",
+      "جائزے سیشن کی تفصیل پیش کرتے ہیں۔ شامل ہونے والے غیر میزبان کھلاڑی کا جائزہ کمیونٹی حاضری (+40 XP) کی تصدیق کر سکتا ہے؛ QR کی تصدیق الگ ہے۔",
     "sessions.reviewNudge.player.title": "سیشن ختم ہونے کے بعد آپ اس کا جائزہ دے سکتے ہیں",
     "sessions.reviewNudge.player.step1": "سیشن ختم ہونے پر یہاں اپنا جائزہ لکھیں۔",
     "sessions.reviewNudge.earnsXp":
-      "جائزہ حاضری یا حاضری XP کی تصدیق نہیں کرتا۔",
+      "شامل ہونے والے غیر میزبان کھلاڑی کا جائزہ کمیونٹی حاضری (+40 XP) کی تصدیق کرتا ہے اور جائزے کے 10 XP دیتا ہے؛ یہ QR تصدیق نہیں ہے۔",
     "sessions.reviewNudge.starts": "شروع: {when}",
     "sessions.reviewNudge.opens": "جائزے کھلیں گے: {when}",
     "sessions.reviewNudge.gotIt": "ٹھیک ہے",
@@ -208,9 +209,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "کاپی نہیں ہو سکا۔ اوپر والا لنک منتخب کر کے کاپی کریں۔",
     "sessions.reviewNudge.share.message":
-      "سیشن {title} میں شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ جائزہ حاضری کا ثبوت نہیں ہے۔",
+      "سیشن {title} میں شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ غیر میزبان شامل کھلاڑی کا جائزہ کمیونٹی حاضری (+40 XP) کی تصدیق کرتا ہے، QR تصدیق نہیں۔",
     "sessions.reviewNudge.share.messageNoTitle":
-      "شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ جائزہ حاضری کا ثبوت نہیں ہے۔",
+      "شرکت کا شکریہ۔ اپنا سچا جائزہ دیں: {url}۔ غیر میزبان شامل کھلاڑی کا جائزہ کمیونٹی حاضری (+40 XP) کی تصدیق کرتا ہے، QR تصدیق نہیں۔",
     "sessions.reviewNudge.closes": "جائزے {when} تک کھلے رہیں گے۔",
     "sessions.reviewNudge.cta.title": "کیا آپ نے اس سیشن میں کھیلا؟",
     "sessions.reviewNudge.cta.button": "اس سیشن کا جائزہ دیں",
@@ -223,12 +224,12 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.host.step2":
       "Partagez-le dans le groupe WhatsApp de vos joueurs pour qu'ils puissent donner leur avis.",
     "sessions.reviewNudge.host.step3":
-      "Les avis aident à raconter fidèlement la session. La présence est vérifiée séparément.",
+      "Les avis racontent la session. L'avis d'un joueur inscrit non hôte peut attester une participation communautaire (+40 XP), distincte du contrôle QR.",
     "sessions.reviewNudge.player.title":
       "Vous pourrez donner votre avis une fois la session terminée",
     "sessions.reviewNudge.player.step1": "Une fois la session terminée, laissez votre avis ici.",
     "sessions.reviewNudge.earnsXp":
-      "Un avis ne confirme ni la présence ni les XP de présence.",
+      "L'avis d'un joueur inscrit non hôte atteste la participation communautaire (+40 XP) et donne 10 XP d'avis ; ce n'est pas une vérification QR.",
     "sessions.reviewNudge.starts": "Début : {when}",
     "sessions.reviewNudge.opens": "Avis ouverts : {when}",
     "sessions.reviewNudge.gotIt": "Compris",
@@ -246,9 +247,9 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.share.copyFailed":
       "Copie impossible. Sélectionnez le lien ci-dessus et copiez-le.",
     "sessions.reviewNudge.share.message":
-      "Merci d'avoir participé à {title}. Donnez votre avis sincère : {url}. Un avis ne prouve pas la présence.",
+      "Merci d'avoir participé à {title}. Donnez votre avis sincère : {url}. L'avis d'un joueur inscrit non hôte atteste la participation communautaire (+40 XP), pas le contrôle QR.",
     "sessions.reviewNudge.share.messageNoTitle":
-      "Merci d'avoir participé. Donnez votre avis sincère : {url}. Un avis ne prouve pas la présence.",
+      "Merci d'avoir participé. Donnez votre avis sincère : {url}. L'avis d'un joueur inscrit non hôte atteste la participation communautaire (+40 XP), pas le contrôle QR.",
     "sessions.reviewNudge.closes": "Les avis restent ouverts jusqu'au {when}.",
     "sessions.reviewNudge.cta.title": "Vous avez joué dans cette session ?",
     "sessions.reviewNudge.cta.button": "Donner mon avis",

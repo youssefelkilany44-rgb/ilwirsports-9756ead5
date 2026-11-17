@@ -80,7 +80,9 @@ describe("review reminder copy: the WhatsApp message", () => {
     expect(message).not.toContain("Thanks for playing");
     expect(message).toContain(`${ORIGIN}/sessions/${SESSION_ID}/review`);
     expect(message).toMatch(/review/i);
-    expect(message).toMatch(/not proof of attendance/i);
+    expect(message).toContain("+40 attendance XP");
+    expect(message).toContain("10 review XP");
+    expect(message).toMatch(/not QR verification/i);
     expect(message).not.toMatch(EMOJI);
   });
 
@@ -122,7 +124,7 @@ describe("review reminder copy: wording", () => {
     expect(publicCopy.body).toMatch(/after/i);
   });
 
-  it("says review feedback is separate from verified attendance and XP", () => {
+  it("distinguishes review-attested community attendance from QR proof", () => {
     for (const kind of ["player_headsup", "player_review_prompt", "player_final_reminder"] as const) {
       const message = reviewReminderMessage(reminder(kind), ORIGIN);
       expect(`${message.title} ${message.body}`).toMatch(/attendance/i);

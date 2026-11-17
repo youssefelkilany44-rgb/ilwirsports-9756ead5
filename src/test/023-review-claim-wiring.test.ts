@@ -40,12 +40,27 @@ describe("review claim copy: all seven locales", () => {
     }
   });
 
-  it("the English member note distinguishes review moderation from attendance proof", () => {
+  it("the English member note distinguishes community +40 and review +10 from QR verification", () => {
     const note = sessionsReviewCopy.en["sessions.review.memberNote"];
-    expect(note).toMatch(/Your check-in is not verified/);
-    expect(note).toMatch(/Your review may be moderated/);
-    expect(note).toMatch(/does not confirm attendance or award attendance XP/);
-    expect(note).not.toMatch(/marks you as played|earns your attendance XP/i);
+    expect(note).toContain("QR check-in is not verified");
+    expect(note).toContain("eligible joined non-host");
+    expect(note).toContain("+40 XP");
+    expect(note).toContain("+10 review XP");
+    expect(note).toMatch(/moderation may reverse/i);
+    expect(note).not.toMatch(/QR check-in is verified|does not confirm attendance or award attendance XP/i);
+  });
+
+  it("all seven member status strings preserve community review XP without claiming QR verification", () => {
+    for (const locale of LOCALES) {
+      const copy = (sessionsReviewCopy as Record<string, Record<string, string>>)[locale];
+      expect(copy["sessions.review.memberNote"], locale).toContain("+40 XP");
+      expect(copy["sessions.review.memberNote"], locale).toContain("+10");
+      expect(copy["sessions.review.memberNote"], locale).toMatch(/QR/i);
+      expect(copy["sessions.review.claimed"], locale).toContain("+40 XP");
+      expect(copy["sessions.review.claimed"], locale).toMatch(/QR/i);
+      expect(copy["sessions.review.rosterPlayed"], locale).toMatch(/QR/i);
+      expect(copy["xp.reason.reviewAttendance"], locale).not.toMatch(/legacy|old|eski|lama|قديمة|پرانے|hérités/i);
+    }
   });
 
   it("no locale's member note claims the verified check-in", () => {

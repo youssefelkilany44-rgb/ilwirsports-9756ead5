@@ -1,6 +1,6 @@
 /**
  * Spec 023 RN-1b: the call to action for a joined or attended player after the session has ended, until they
- * have reviewed. It explains that review feedback is separate from verified attendance and when reviews close. Same-origin
+ * have reviewed. It explains that community review-attested attendance is distinct from QR verification, and when reviews close. Same-origin
  * review pages open through the router. Once the player has reviewed, a short thank-you replaces the button.
  * Not wired into any route yet.
  */

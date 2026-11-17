@@ -72,7 +72,7 @@ export const template = {
   previewData: {
     sessionTitle: "Saturday futsal",
     headline: "How was Saturday futsal?",
-    intro: "Leave an honest review. Attendance and attendance XP require separate verification.",
+    intro: "Leave an honest review. Eligible joined non-host player reviews confirm community attendance (+40 XP) and earn 10 review XP. This is not QR verification.",
     reviewUrl: `${BRAND.url}/sessions/preview/review`,
     closesLine: "Reviews stay open until 21 Nov 2026, 21:00 MYT.",
   },
