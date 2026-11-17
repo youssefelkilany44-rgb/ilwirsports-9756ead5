@@ -1,0 +1,133 @@
+/**
+ * Spec036 R186 — curated topic inventory and PURE publication gates.
+ * No generative SEO doorway variations, invented local venue sources or edits to
+ * existing articles. A topic is a useful editorial question, not a quota.
+ */
+export type EditorialSport = "futsal" | "badminton" | "football" | "padel" | "pickleball" | "basketball";
+export type EditorialTopic = {
+  slug: string;
+  title: string;
+  sport: EditorialSport;
+  angle: string;
+  city: string;
+  links: readonly string[];
+};
+export type GeneratedGuide = {
+  excerpt: string;
+  seo_title: string;
+  meta_description: string;
+  body_md: string;
+  faq: Array<{ q: string; a: string }>;
+};
+const PUBLIC = ["https://ilwirsports.app/sessions", "https://ilwirsports.app/clubs"];
+const HUB: Partial<Record<EditorialSport, string>> = {
+  futsal: "https://ilwirsports.app/futsal-kuala-lumpur",
+  badminton: "https://ilwirsports.app/badminton-petaling-jaya",
+  football: "https://ilwirsports.app/football-kuala-lumpur",
+};
+// These source links were checked to return 200 on 17 Nov 2026. No unverified
+// /padel-kuala-lumpur, /pickleball-kuala-lumpur or /basketball-kuala-lumpur
+// page: all three actually returned HTTP 404.
+function topic(slug: string, title: string, sport: EditorialSport, angle: string, city = "Kuala Lumpur"): EditorialTopic {
+  return { slug, title, sport, angle, city, links: [...PUBLIC, ...(HUB[sport] ? [HUB[sport]!] : [])] };
+}
+
+/** Finite, meaningfully distinct topics. Never improvise city doorway pages. */
+export const EDITORIAL_TOPICS: readonly EditorialTopic[] = [
+  topic("first-social-futsal-match-preparation-malaysia", "Your First Social Futsal Match: A Practical Preparation Guide", "futsal", "Pack, arrive, communicate, choose a format and settle house rules without inventing a venue or claiming to have played."),
+  topic("badminton-doubles-partner-communication-guide", "Badminton Doubles Partner Communication for Social Games", "badminton", "Practical in-rally and between-rally communication, consent and etiquette; do not reproduce or invent official laws.", "Petaling Jaya"),
+  topic("football-7v7-social-team-formation-guide", "Social Football 7v7: Formations and Role-Sharing for New Teams", "football", "Show explicitly hypothetical 7v7 shape examples and rotation trade-offs; not a source of unverified match outcomes."),
+  topic("padel-first-social-doubles-session-checklist", "First Social Padel Doubles Session: A Beginner Checklist", "padel", "A beginner checklist and questions for an organizer, no fabricated court locations or availability."),
+  topic("pickleball-social-doubles-session-etiquette", "Pickleball Doubles Etiquette: A Guide for First-Time Players", "pickleball", "Agree on local rules, rotations and courtesy, with any official rule differences clearly marked as unverified."),
+  topic("basketball-pickup-three-v-three-organization", "Organizing a 3v3 Pickup Basketball Game: A Fair-Play Plan", "basketball", "Simple hypothetical roster, timed rounds, substitutions and dispute resolution."),
+  topic("futsal-player-captain-pre-match-brief", "Futsal Captain's Pre-Match Brief: Teams, Timing and Fair Play", "futsal", "A reusable organizer brief and roles without changing real venue, payments or roster."),
+  topic("badminton-eight-player-round-robin-rotation", "Badminton Round Robin: Planning for Eight Players and Two Courts", "badminton", "Workable illustrative pairings, rest and a complete example; not current real venue bookings.", "Petaling Jaya"),
+  topic("football-five-seven-eleven-a-side-choice", "5v5, 7v7 or 11v11 Football: Which Social Game Should You Join?", "football", "Compare player count, time, workload and team logistics; avoid unsupported injury claims."),
+  topic("padel-doubles-partner-communication-social-play", "Padel Doubles Communication for New Social Partners", "padel", "Who takes a ball, partner check-ins and practical beginner communication; not fabricated professional coaching."),
+  topic("pickleball-rotations-six-to-twelve-players", "Pickleball Rotation Ideas for Six to Twelve Social Players", "pickleball", "Illustrative rotation schedule and trade-offs with clear rest and consent conditions."),
+  topic("basketball-social-organizer-pre-game-checklist", "Pickup Basketball Organizer Checklist: Before the First Tip-Off", "basketball", "Rosters, format, attendance uncertainty, court sharing and explicit house rules."),
+  topic("futsal-venue-questions-before-confirming", "Questions to Ask Before Confirming a Social Futsal Venue", "futsal", "Condition, booking terms and deposits to verify personally; never invent venue ratings or local prices."),
+  topic("badminton-first-social-match-equipment-checklist", "What to Bring to Your First Social Badminton Session", "badminton", "Equipment, courtesy, shuttle agreement and preparation without medical claims.", "Petaling Jaya"),
+  topic("football-captain-matchday-communication-plan", "Matchday Communication Plan for Social Football Captains", "football", "A practical template for arrival updates, substitutions, cancellation rules and after-match followup."),
+  topic("padel-after-work-game-scheduling-guide", "How to Plan a Padel Game After Work with New Players", "padel", "Time coordination, shared expectations and credible public session discovery; no made-up venues."),
+  topic("pickleball-beginner-session-format-comparison", "Pickleball Beginner Sessions: Choosing a Friendly Game Format", "pickleball", "Compare doubles rotation, coaching versus free play and fair skill grouping without fake local availability."),
+  topic("basketball-court-sharing-etiquette-guide", "Court-Sharing Etiquette for Social Basketball Games", "basketball", "Practical communication and fair turns in shared spaces, no claims about specific court rules."),
+];
+
+const COMMON = new Set(["a", "an", "and", "for", "the", "to", "of", "how", "in", "with", "on", "your", "social", "game", "games", "guide", "malaysia"]);
+function tokens(s: string): Set<string> {
+  return new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !COMMON.has(x)));
+}
+export function editorialTitleOverlap(a: string, b: string): number {
+  const x = tokens(a), y = tokens(b);
+  if (!x.size || !y.size) return 0;
+  if (a.trim().toLowerCase() === b.trim().toLowerCase()) return 1;
+  if (Math.min(x.size, y.size) < 3) return 0;
+  const intersection = [...x].filter(v => y.has(v)).length;
+  return intersection / Math.min(x.size, y.size);
+}
+export function pickEditorialTopic(rows: readonly { slug: string; title: string }[]): EditorialTopic | null {
+  const slugs = new Set(rows.map(r => r.slug));
+  for (const candidate of EDITORIAL_TOPICS) {
+    if (slugs.has(candidate.slug)) continue;
+    // Do not silently produce another guide answering essentially the same intent.
+    if (rows.some(r => editorialTitleOverlap(r.title, candidate.title) >= 0.83)) continue;
+    return candidate;
+  }
+  return null;
+}
+export function guideWordCount(body: string): number {
+  return body.trim().split(/\s+/).filter(Boolean).length;
+}
+/** A preflight quality check, not a replacement for CMS SEO readiness. */
+export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGuide): string[] {
+  const problems: string[] = [];
+  if (!draft || typeof draft !== "object") return ["invalid_article_output"];
+  if (typeof draft.body_md !== "string") return ["missing_article_body"];
+  const body = draft.body_md.trim();
+  const words = guideWordCount(body);
+  if (words < 1800 || words > 3400) problems.push("guide_depth_outside_1800_3400");
+  if ((body.match(/^##\s+\S.+/gm) || []).length < 7) problems.push("too_few_useful_sections");
+  if (!Array.isArray(draft.faq) || draft.faq.length < 4 || draft.faq.length > 8 ||
+      draft.faq.some(f => !f.q || !f.a || f.a.trim().length < 45)) problems.push("faq_not_useful");
+  if (!draft.excerpt?.trim() || draft.excerpt.length > 280 ||
+      !draft.seo_title?.trim() || draft.seo_title.length > 65 ||
+      !draft.meta_description?.trim() || draft.meta_description.length > 165) problems.push("invalid_seo_metadata");
+  if (!body.includes("](/sessions)") || !body.includes("](/clubs)")) problems.push("verified_discovery_links_missing");
+  const sportHub = HUB[topicData.sport];
+  if (sportHub && !body.includes(new URL(sportHub).pathname)) problems.push("verified_sport_hub_link_missing");
+  const allowed = new Set(topicData.links.map(x => new URL(x).pathname));
+  const links = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1].split("#")[0]);
+  if (links.length < 2) problems.push("insufficient_source_links");
+  for (const link of links) {
+    try {
+      const u = new URL(link, "https://ilwirsports.app");
+      if (u.origin !== "https://ilwirsports.app" || !allowed.has(u.pathname) || u.search) {
+        problems.push("unverified_link_in_body");
+        break;
+      }
+    } catch { problems.push("invalid_link_in_body"); break; }
+  }
+  if (/\b(?:i visited|we personally tested|we surveyed|our field test|we inspected these courts)\b/i.test(body)) {
+    problems.push("unverified_firsthand_claim");
+  }
+  if (/\b(?:guaranteed ranking|guaranteed to rank|google will index|official partner of)\b/i.test(body)) {
+    problems.push("unsubstantiated_marketing_claim");
+  }
+  if (/<\s*(?:script|iframe|object|embed)\b|\b(?:javascript:|onerror\s*=|onload\s*=)/i.test(body)) {
+    problems.push("unsafe_article_markup");
+  }
+  if (/\bRM\s*\d[\d,.]*\b|\b(?:we visited|we booked|i played there|our team inspected)\b/i.test(body)) {
+    problems.push("unverified_local_price_or_experience");
+  }
+  if (!/\b(?:example|worked scenario|illustration)\b/i.test(body) || !/\b(?:checklist|decision|trade-off)\b/i.test(body)) {
+    problems.push("no_actionable_original_examples");
+  }
+  // Word-count padding by repeating the same paragraph is NOT substance.
+  const paragraphs = body.split(/\n\s*\n/).map(p => p.toLowerCase().replace(/\s+/g, " ").trim())
+    .filter(p => p.length >= 100);
+  if (paragraphs.length >= 5 && new Set(paragraphs).size / paragraphs.length < 0.82) {
+    problems.push("repeated_paragraph_padding");
+  }
+  return [...new Set(problems)];
+}

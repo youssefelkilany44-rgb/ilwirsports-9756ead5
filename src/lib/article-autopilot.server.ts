@@ -30,8 +30,9 @@ import { malaysiaDate, claimDailyArticleSlot } from "@/lib/article-agent-budget.
 import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.server";
 import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-agent-weekly.server";
 import { sha256Hex } from "@/lib/sha256";
+import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; memory: { stored: number; unavailable: number } };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -209,6 +210,18 @@ export async function runAutopilotTick(
     };
     console.error("[article-autopilot] hero maintenance failed", error instanceof Error ? error.name : "unknown");
   }
+  // Keep separate paid AI calls sequential across hourly ticks: do not add a
+  // long-form guide request to a tick that already spent time generating a hero.
+  if (out.hero?.budget === "completed" || out.hero?.budget === "failed") {
+    out.editorial = { state: "deferred_for_hero", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
+  } else {
+    try {
+      out.editorial = await runEditorialPublishingTick(db, env);
+    } catch (error) {
+      out.editorial = { state: "failed", slug: null, readiness: null, blockers: ["editorial_lane_unavailable"], sitemap: "not_requested", attempted: false };
+      console.error("[article-autopilot] editorial lane unavailable", error instanceof Error ? error.name : "unknown");
+    }
+  }
   // Durable memory of recent actual publications across all editorial
   // kinds. This observes source-backed CMS receipts; it never turns a draft
   // into a public page or treats noindex content as Google-indexed.
@@ -333,6 +346,13 @@ export async function runAutopilotTick(
   }
   if (!env.LOVABLE_API_KEY) {
     out.budget = "ai_gateway_not_configured";
+    return out;
+  }
+  // Never schedule a second paid AI generation after the editor has already
+  // attempted a guide on this worker request. Existing grounded product drafts
+  // and catalog lifecycle safety checks above still execute normally.
+  if (out.editorial?.attempted) {
+    out.budget = "product_generation_deferred_for_editorial";
     return out;
   }
   // Source discovery is free. Do not claim or consume the daily AI budget
