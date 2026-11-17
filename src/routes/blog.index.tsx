@@ -354,7 +354,7 @@ function BlogIndex() {
             <p className="text-sm text-pearl">
               Showing <strong className="capitalize">{requestedSport}</strong> journal guides.
             </p>
-            <Link to="/blog" search={{ sport: null }}
+            <Link to="/blog" search={{}}
               className="text-sm font-semibold text-emerald-glow underline underline-offset-4 hover:text-pearl">
               View all sports
             </Link>
@@ -511,7 +511,7 @@ function BlogIndex() {
               No published guides match the selected sport or article type. View all sports or find a game while the journal grows.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link to="/blog" search={{ sport: null }}
+              <Link to="/blog" search={{}}
                 className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
                 Explore all articles
               </Link>
