@@ -32,8 +32,11 @@ import { notifyAdmins } from "@/lib/notify-admins.server";
 /** Private bucket reached only through a server-minted signed URL. */
 export const DIGITAL_BUCKET = "store-digital";
 
-/** Signed-URL lifetime. Short by design: a leaked URL expires in 10 minutes. */
-export const DOWNLOAD_URL_TTL_SECONDS = 60; // short: revocation must take effect almost immediately
+/** Already minted storage URLs remain valid until expiry, even after a revoke.
+ * This bound is 60 seconds (not ten minutes), NOT instant revocation. A future
+ * authenticated byte-stream proxy is required for strict immediate cutoff.
+ */
+export const DOWNLOAD_URL_TTL_SECONDS = 60;
 
 export type DownloadDenyReason =
   | "unauthenticated"
@@ -227,8 +230,17 @@ export async function authorizeDownload(
     .update({ downloads_used: used + 1 })
     .eq("id", entitlementId)
     .eq("downloads_used", used)
+    // Recheck status AT the atomic consumption boundary: a refund/revoke
+    // arriving during private-object signing must never return a signed URL.
+    .eq("status", "active")
     .select("id");
   if (consumeError || !Array.isArray(consumed) || consumed.length === 0) {
+    const { data: current } = await db.from("product_entitlements")
+      .select("status").eq("id", entitlementId).maybeSingle();
+    if (current?.status && current.status !== "active") {
+      await recordEvent({ entitlementId, userId, allowed: false, reason: "revoked" });
+      return { allowed: false, status: 410, reason: "revoked" };
+    }
     await recordEvent({ entitlementId, userId, allowed: false, reason: "limit_reached" });
     return { allowed: false, status: 429, reason: "limit_reached" };
   }

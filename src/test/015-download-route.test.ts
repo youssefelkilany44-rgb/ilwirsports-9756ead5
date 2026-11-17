@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   queryLog: [] as Array<Record<string, unknown>>,
   tokens: {} as Record<string, string>,
   signResult: null as { data: unknown; error: unknown } | null,
+  revokeDuringSign: false,
   signedPath: null as string | null,
   signedTtl: null as number | null,
   signedOptions: null as unknown,
@@ -133,6 +134,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
         from: () => ({
           createSignedUrl: async (path: string, ttl: number, options?: unknown) => {
             state.signedPath = path;
+            if (state.revokeDuringSign) {
+              const row = state.entitlements.values().next().value;
+              if (row) row.status = "revoked";
+            }
             state.signedTtl = ttl;
             state.signedOptions = options;
             return state.signResult ?? { data: { signedUrl: SIGNED_URL }, error: null };
@@ -250,6 +255,7 @@ beforeEach(() => {
   state.queryLog = [];
   state.tokens = { "t-a": "user-a", "t-b": "user-b" };
   state.signResult = null;
+  state.revokeDuringSign = false;
   state.signedPath = null;
   state.signedTtl = null;
   state.signedOptions = null;
@@ -318,6 +324,19 @@ describe("GET /api/store/download/$entitlementId", () => {
 
     expect(res.status).toBe(410);
     expect(state.events[0]).toMatchObject({ allowed: false, reason: "revoked" });
+  });
+
+  it("a refund/revoke racing with object signing returns 410 without disclosing the signed link", async () => {
+    seedProduct();
+    seedAsset();
+    seedEntitlement();
+    state.revokeDuringSign = true;
+    const res = await invokeDownload({ bearer: "t-a" });
+    expect(res.status).toBe(410);
+    expect(res.headers.get("location")).toBeNull();
+    expect(state.entitlements.get(ENT)?.status).toBe("revoked");
+    expect(state.entitlements.get(ENT)?.downloads_used).toBe(0);
+    expect(state.events.at(-1)).toMatchObject({ allowed: false, reason: "revoked" });
   });
 
   it("downloads_used at the product limit → 429 and an audited refusal", async () => {

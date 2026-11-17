@@ -10,7 +10,7 @@
  * or from the guest token that must match the entitlement's own order. Every
  * decision is audited server-side by `authorizeDownload`.
  *
- * Responses: 302 → signed URL (600 s) on success; 401 no identity; 404 missing
+ * Responses: 302 → signed URL (60 s) on success; 401 no identity; 404 missing
  * / not-owner (anti-enumeration) / missing object; 410 revoked; 429 over limit.
  * The service-role client never leaves this handler — only the signed URL does.
  */
