@@ -20,8 +20,8 @@ const REVIEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
  *
  * Who is eligible (owner rule 2026-10-26): a `joined` row, or an `attended` row
  * carrying its check-in stamp. Joined players may leave unverified feedback,
- * but a review alone is not independent attendance proof or a basis for
- * attendance XP. An `attended` row without `attended_at` lacks QR proof. Rows whose moderation status is
+ * but eligible joined non-host reviews may attest community attendance for
+ * +40 XP under A89/A95, not QR-verified physical attendance. An `attended` row without `attended_at` lacks QR proof. Rows whose moderation status is
  * anything but `active` (blocked, removed) are skipped, and the host is never
  * asked. Each player receives at most one push; legacy attempt keys remain
  * recognized so upgrades preserve the cap.

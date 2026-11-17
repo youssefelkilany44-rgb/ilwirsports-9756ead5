@@ -29,10 +29,10 @@ export function sessionPagePath(sessionId: string): string {
   return `/sessions/${encodeURIComponent(sessionId)}`;
 }
 
-/** One line for WhatsApp: invite honest feedback without treating a review as attendance proof. */
+/** Host WhatsApp invite: community-attested attendance is distinct from a QR scan. */
 export function buildReviewWhatsAppMessage(input: { title: string; reviewUrl: string }): string {
   const title = input.title.replace(/\s+/g, " ").trim() || "your session";
-  return `Thanks for joining ${title}. Please leave your honest review here: ${input.reviewUrl}. If you joined as a non-host player, your review confirms attendance and earns +40 attendance XP plus 10 review XP. Guest feedback is welcome but does not award attendance.`;
+  return `Thanks for joining ${title}. Please leave your honest review here: ${input.reviewUrl}. If you joined as a non-host player, your review confirms community attendance (+40 attendance XP) and earns 10 review XP. This is not QR verification. Guest feedback is welcome but does not award attendance.`;
 }
 
 export type ReviewReminderMessage = {
@@ -67,8 +67,8 @@ export function reviewReminderMessage(
   switch (reminder.kind) {
     case "host_headsup": {
       const intro = reminder.publicStory
-        ? `After ${title} ends, share the review link with your players. Reviews do not confirm attendance; they help build the session story page.`
-        : `After ${title} ends, share the review link with your players. Reviews are feedback and do not verify attendance.`;
+        ? `After ${title} ends, share the review link with your players. Eligible joined non-host player reviews confirm community attendance (+40 XP), not QR verification; they also build the session story page.`
+        : `After ${title} ends, share the review link with your players. Eligible joined non-host player reviews confirm community attendance (+40 XP); QR verification stays separate.`;
       return {
         title: "Reviews open after your session",
         body: intro,
@@ -86,7 +86,7 @@ export function reviewReminderMessage(
     }
     case "player_headsup": {
       const intro =
-        "Reviews open when the session ends. Reviews are separate from verified attendance and attendance XP.";
+        "Reviews open when the session ends. A joined non-host player's review confirms community attendance (+40 XP) and earns 10 review XP, separately from QR check-in.";
       return {
         title: `Review ${title} once it ends`,
         body: intro,
@@ -106,7 +106,7 @@ export function reviewReminderMessage(
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
       return {
         title: "Send the review link to your players",
-        body: `${title} has ended. Share the review link for honest feedback; attendance is verified separately.`,
+        body: `${title} has ended. Share the review link for honest feedback; eligible joined non-host player reviews confirm community attendance (+40 XP), not QR proof.`,
         link: sessionPagePath(id),
         templateName,
         templateData: {
@@ -121,7 +121,7 @@ export function reviewReminderMessage(
     case "host_followup": {
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
       const intro =
-        "Fewer than half of your players have reviewed yet. Joined non-host player reviews confirm attendance and award +40 attendance XP automatically.";
+        "Fewer than half of your players have reviewed yet. Eligible joined non-host reviews confirm community attendance (+40 XP) and earn 10 review XP; QR check-in is separate.";
       return {
         title: `Few reviews yet for ${title}`,
         body: intro,
@@ -138,7 +138,7 @@ export function reviewReminderMessage(
     }
     case "player_review_prompt": {
       const intro =
-        "Leave an honest review. Attendance and attendance XP require separate verification.";
+        "Leave an honest review. For joined non-host players, this confirms community attendance (+40 XP) and earns 10 review XP; QR check-in is separate.";
       return {
         title: `How was ${title}?`,
         body: intro,
@@ -154,7 +154,7 @@ export function reviewReminderMessage(
       };
     }
     case "player_final_reminder": {
-      const intro = `Reviews stay open for ${REVIEW_WINDOW_DAYS} days after the session ends. Feedback does not confirm attendance.`;
+      const intro = `Reviews stay open for ${REVIEW_WINDOW_DAYS} days after the session ends. A joined non-host player's review can confirm community attendance (+40 XP); QR verification is separate.`;
       return {
         title: `Last reminder: review ${title}`,
         body: intro,
