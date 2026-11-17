@@ -10,6 +10,9 @@ import {
   type JournalOverview,
 } from "@/lib/journal.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import {
+  parseJournalSport, inferStaticJournalSport, filterJournalBySport,
+} from "@/lib/journal-sport-filter";
 
 const POSTS = [
   {
@@ -171,7 +174,7 @@ export function buildJournalCatalog(
       title: p.title,
       excerpt: p.excerpt,
       date: p.date,
-      sportSlug: null,
+      sportSlug: inferStaticJournalSport(p.slug),
       city: null,
       kind: "guide" as const,
     }),
@@ -185,6 +188,10 @@ const BLOG_DESC =
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({
+  validateSearch: (search: Record<string, unknown>): { sport?: string } => {
+    const sport = parseJournalSport(search.sport);
+    return sport ? { sport } : {};
+  },
   // The live list and counts are read here, so SSR and the client render the
   // same hub. A failed read yields null: no count badge, static guides only.
   loader: async (): Promise<JournalOverview | null> => {
@@ -294,14 +301,16 @@ export const Route = createFileRoute("/blog/")({
 
 function BlogIndex() {
   const overview = Route.useLoaderData();
+  const { sport: requestedSport } = Route.useSearch();
   const liveArticles = overview?.articles ?? [];
   const counts: JournalCounts | null = overview ? groupJournalCounts(liveArticles) : null;
   const recaps: JournalOverview["recaps"] = overview?.recaps ?? [];
   const catalogItems = buildJournalCatalog(overview);
   const [activeFilter, setActiveFilter] = useState<JournalFilter>("all");
+  const sportItems = filterJournalBySport(catalogItems, requestedSport ?? null);
   const visibleArticles = activeFilter === "all"
-    ? catalogItems
-    : catalogItems.filter((item) => item.kind === activeFilter);
+    ? sportItems
+    : sportItems.filter((item) => item.kind === activeFilter);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -327,9 +336,30 @@ function BlogIndex() {
           Sports in Malaysia, played better.
         </h1>
         <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-mist">
-          Court reviews, host playbooks, and tactical guides for futsal, badminton, padel, and
-          pickleball. Every count below reflects live published entries in the ILWIR Journal.
+          Court-selection guidance, host playbooks, and tactics for futsal, badminton,
+          padel and pickleball. Every count below reflects published entries in the ILWIR Journal.
         </p>
+        <div className="mt-6 flex flex-wrap gap-3" aria-label="Find and join real sports sessions">
+          <Link to="/sessions"
+            className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/25">
+            Find upcoming games
+          </Link>
+          <Link to="/clubs"
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
+            Explore sports clubs
+          </Link>
+        </div>
+        {requestedSport && (
+          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-gold/25 bg-card/40 p-4" role="status">
+            <p className="text-sm text-pearl">
+              Showing <strong className="capitalize">{requestedSport}</strong> journal guides.
+            </p>
+            <Link to="/blog" search={{}}
+              className="text-sm font-semibold text-emerald-glow underline underline-offset-4 hover:text-pearl">
+              View all sports
+            </Link>
+          </div>
+        )}
 
         {/* T146 — Live sport & city directory counts */}
         {counts && (counts.sports.length > 0 || counts.cities.length > 0) && (
@@ -417,8 +447,8 @@ function BlogIndex() {
           <p className="mt-2 text-sm text-mist">Find match stories, official kit guides, and practical advice for your next game.</p>
           <div role="group" aria-label="Filter journal articles" className="mt-4 flex flex-wrap gap-2">
             {JOURNAL_FILTERS.map((filter) => {
-              const itemCount = filter.key === "all" ? catalogItems.length
-                : catalogItems.filter((item) => item.kind === filter.key).length;
+              const itemCount = filter.key === "all" ? sportItems.length
+                : sportItems.filter((item) => item.kind === filter.key).length;
               return (
                 <button
                   type="button"
@@ -478,13 +508,13 @@ function BlogIndex() {
           <div className="mt-6 rounded-2xl border border-gold/20 bg-card/50 p-6 text-center">
             <h3 className="font-display text-xl font-bold text-pearl">New stories are on the way</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mist">
-              This section has no source-verified public articles yet. You can explore published guides or find a game while the journal grows.
+              No published guides match the selected sport or article type. View all sports or find a game while the journal grows.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <button type="button" onClick={() => setActiveFilter("all")}
-                className="min-h-11 rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
+              <Link to="/blog" search={{}}
+                className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
                 Explore all articles
-              </button>
+              </Link>
               <Link to="/sessions" className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/40 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/10">
                 Find a session
               </Link>
