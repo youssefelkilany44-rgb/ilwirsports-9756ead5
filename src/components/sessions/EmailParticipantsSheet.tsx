@@ -17,7 +17,6 @@ import {
   Mail,
   Loader2,
   ChevronRight,
-  ShieldAlert,
   CheckCircle2,
   XCircle,
   Clock,
@@ -39,7 +38,7 @@ import {
 } from "@/lib/email/session-email.functions";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
-const ALLOWED: { name: string; label: string; description: string; critical?: boolean }[] = [
+const ALLOWED: { name: string; label: string; description: string }[] = [
   {
     name: "session-prep",
     label: "24h Prep",
@@ -62,30 +61,7 @@ const ALLOWED: { name: string; label: string; description: string; critical?: bo
     label: "Ramadan Timing",
     description: "Updated timing for the holy month.",
   },
-  {
-    name: "session-rescheduled",
-    label: "Rescheduled",
-    description: "New time confirmed.",
-    critical: true,
-  },
-  {
-    name: "venue-update",
-    label: "Venue Update",
-    description: "Pitch / location change.",
-    critical: true,
-  },
-  {
-    name: "weather-alert",
-    label: "Weather Alert",
-    description: "Heads-up about conditions.",
-    critical: true,
-  },
-  {
-    name: "session-cancelled",
-    label: "Cancelled",
-    description: "Session is off — respectful notice.",
-    critical: true,
-  },
+
 ];
 
 type Props = {
@@ -493,23 +469,26 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
         )}
 
         {!batch && !picked && (
+          <p className="text-xs leading-relaxed text-mist">
+            Confirmed cancellations, time changes and venue changes send
+            system-generated notices after the session change is saved.
+            Emergency templates cannot be sent manually from this composer.
+          </p>
+        )}
+
+        {!batch && !picked && (
           <ul className="space-y-2">
             {ALLOWED.map((t) => (
               <li key={t.name}>
                 <button
                   onClick={() => setPicked(t.name)}
-                  disabled={remaining === 0 && !t.critical}
+                  disabled={remaining === 0}
                   className="group flex w-full items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-left transition hover:border-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-pearl">{t.label}</span>
-                      {t.critical && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.18em] text-amber-300">
-                          <ShieldAlert className="h-2.5 w-2.5" />
-                          Critical
-                        </span>
-                      )}
+
                     </div>
                     <p className="mt-1 text-[12px] leading-relaxed text-mist">{t.description}</p>
                   </div>
@@ -555,8 +534,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 />
               </div>
             )}
-            {(pickedEntry.name === "session-rescheduled" ||
-              pickedEntry.name === "ramadan-adjustment") && (
+            {pickedEntry.name === "ramadan-adjustment" && (
               <input
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
                 placeholder="New time (e.g. Saturday 9:00 PM)"
@@ -564,39 +542,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 onChange={(e) => setVars((v) => ({ ...v, newWhen: e.target.value }))}
               />
             )}
-            {pickedEntry.name === "session-cancelled" && (
-              <input
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
-                placeholder="Reason (e.g. venue closure)"
-                value={vars.reason ?? ""}
-                onChange={(e) => setVars((v) => ({ ...v, reason: e.target.value }))}
-              />
-            )}
-            {pickedEntry.name === "venue-update" && (
-              <input
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
-                placeholder="What changed (e.g. moved to Pitch 4)"
-                value={vars.note ?? ""}
-                onChange={(e) => setVars((v) => ({ ...v, note: e.target.value }))}
-              />
-            )}
-            {pickedEntry.name === "weather-alert" && (
-              <div className="space-y-2">
-                <input
-                  className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
-                  placeholder="Forecast (e.g. Heavy rain expected)"
-                  value={vars.forecast ?? ""}
-                  onChange={(e) => setVars((v) => ({ ...v, forecast: e.target.value }))}
-                />
-                <input
-                  className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
-                  placeholder="Guidance for participants"
-                  value={vars.guidance ?? ""}
-                  onChange={(e) => setVars((v) => ({ ...v, guidance: e.target.value }))}
-                />
-              </div>
-            )}
-
             <PremiumButton
               onClick={() => mutation.mutate()}
               disabled={mutation.isPending}

@@ -3,8 +3,9 @@
  *
  * Caps & safeguards (all server-side, can't be bypassed by the client):
  *   - Caller must be the session host.
- *   - Per-session cap: 2 host-sourced dispatches per 24h.
- *   - Templates restricted to the operational ILWIR transactional registry.
+ *   - Per-session cap: 2 MANUALLY COMPOSED batches per 24h.
+ *   - Event-critical templates are restricted to real server-owned state changes;
+ *     a host cannot invent an "emergency" to bypass the cap or user opt-out.
  *   - Each recipient: suppression + minimal_mode + quiet_hours +
  *     notif_session_emails respected (unless template is critical).
  *   - Every recipient produces ONE session_email_dispatches row with full
@@ -17,27 +18,12 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 import { isInQuietHours } from "@/lib/quiet-hours";
+import { hostComposerMaySend, hostRetryMaySend, sameCanonicalRecipient } from "@/lib/email/session-host-email-policy";
 
 const DAILY_CAP = 2;
-const CRITICAL_TEMPLATES = new Set([
-  "session-cancelled",
-  "session-rescheduled",
-  "venue-update",
-  "weather-alert",
-]);
-
-const ALLOWED_TEMPLATES = new Set([
-  "session-prep",
-  "session-arrival",
-  "check-in-open",
-  "session-thank-you",
-  "session-cancelled",
-  "session-rescheduled",
-  "venue-update",
-  "weather-alert",
-  "host-announcement",
-  "ramadan-adjustment",
-]);
+// Emergency/safety notices are sent by validated server-side session events.
+// The host composer does not get to mark a message critical by changing a
+// template name: that would bypass quotas, quiet hours and opt-outs.
 
 /**
  * Host-supplied template fields are plain message text only: links, markup,
@@ -110,10 +96,11 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
 
-    if (!ALLOWED_TEMPLATES.has(data.template_name) || !TEMPLATES[data.template_name]) {
+    if (!hostComposerMaySend(data.template_name) || !TEMPLATES[data.template_name]) {
       throw new Error("Template not allowed");
     }
-    const isCritical = CRITICAL_TEMPLATES.has(data.template_name);
+    // Every host-initiated message respects the normal quotas/preferences.
+    const isCritical = false;
 
     const { data: session, error: sErr } = await supabase
       .from("sessions")
@@ -133,6 +120,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
         .select("idempotency_key")
         .eq("session_id", data.session_id)
         .eq("source", "host")
+        .eq("window_key", "host") // exclude automatic event mail
         .gte("created_at", since);
       const batches = new Set<string>();
       for (const r of recent ?? []) {
@@ -295,6 +283,7 @@ export const getSessionEmailQuota = createServerFn({ method: "POST" })
       .select("idempotency_key")
       .eq("session_id", data.session_id)
       .eq("source", "host")
+      .eq("window_key", "host") // exclude automatic event mail
       .gte("created_at", since);
     const batches = new Set<string>();
     for (const r of recent ?? []) {
@@ -492,9 +481,10 @@ export const getSessionEmailHistory = createServerFn({ method: "POST" })
   });
 
 /**
- * Re-send a single failed/suppressed recipient from a previous batch. Bypasses
- * the daily cap (it's a retry of an already-counted send) but still respects
- * suppression unless the template is critical. Writes a fresh dispatch row.
+ * Re-send a single actually failed delivery from a previous host batch.
+ * The original provider key is reused, and the recipient's CURRENT membership,
+ * email identity, notification preferences and QA-only restriction are checked.
+ * Never retry event-critical notices or a delivered/opted-out recipient.
  */
 export const resendSessionEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -516,18 +506,76 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
       .single();
     if (!session || session.host_id !== userId) throw new Error("Host only");
 
+    const canonicalRecipient = data.recipient_email.trim().toLowerCase();
+    // Strict session/batch identity: no caller-supplied SQL LIKE wildcards.
+    const batchPattern = /^session:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[a-z-]+:[0-9]{7,15}$/i;
+    if (!batchPattern.test(data.batch_key) ||
+        !data.batch_key.startsWith("session:" + data.session_id + ":")) {
+      return { ok: false, reason: "batch_not_authorized" } as const;
+    }
     const { data: orig } = await supabaseAdmin
       .from("session_email_dispatches")
-      .select("template_name, recipient_user_id, recipient_email, status, idempotency_key")
+      .select("template_name, recipient_user_id, recipient_email, status, idempotency_key, message_id, is_test")
       .eq("session_id", data.session_id)
-      .like("idempotency_key", `${data.batch_key}:%`)
-      .ilike("recipient_email", data.recipient_email)
+      .eq("source", "host")
+      .like("idempotency_key", data.batch_key + ":%")
+      // Exact equality, not a wildcard matching user-controlled email.
+      .eq("recipient_email", canonicalRecipient)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (!orig) throw new Error("Original dispatch not found");
-    if (!ALLOWED_TEMPLATES.has(orig.template_name as string)) {
-      throw new Error("Template not allowed");
+    // Host-initiated retries cannot replay event-critical messages.
+    if (!hostComposerMaySend(orig.template_name as string)) {
+      return { ok: false, reason: "system_event_only" } as const;
+    }
+    let providerStatus: string | null = null;
+    if (orig.status === "sent" && orig.message_id) {
+      const { data: lastLog, error: logError } = await supabaseAdmin
+        .from("email_send_log")
+        .select("status")
+        .eq("message_id", orig.message_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (logError) return { ok: false, reason: "delivery_status_unavailable" } as const;
+      providerStatus = lastLog?.status ?? null;
+    }
+    if (!hostRetryMaySend(orig.template_name, orig.status, providerStatus)) {
+      return { ok: false, reason: "retry_not_permitted" } as const;
+    }
+
+    // A historical failed delivery does not license contact with former
+    // players or override their changed email address or notification opt-out.
+    const recipientId = orig.recipient_user_id;
+    if (!recipientId || !sameCanonicalRecipient(canonicalRecipient, orig.recipient_email)) {
+      return { ok: false, reason: "recipient_not_authorized" } as const;
+    }
+    const { data: member, error: memberError } = await supabaseAdmin
+      .from("session_participants")
+      .select("user_id,status,moderation_status")
+      .eq("session_id", data.session_id)
+      .eq("user_id", recipientId)
+      .maybeSingle();
+    if (memberError || !member ||
+        (member.status !== "joined" && member.status !== "attended") ||
+        (member.moderation_status && member.moderation_status !== "active")) {
+      return { ok: false, reason: "recipient_no_longer_active" } as const;
+    }
+    const { data: account, error: identityError } =
+      await supabaseAdmin.auth.admin.getUserById(recipientId);
+    if (identityError || !sameCanonicalRecipient(canonicalRecipient, account?.user?.email)) {
+      return { ok: false, reason: "recipient_email_changed" } as const;
+    }
+    const { data: pref, error: prefError } = await supabaseAdmin
+      .from("profiles_private")
+      .select("notif_minimal_mode,notif_session_emails,notif_sessions,notif_quiet_start,notif_quiet_end")
+      .eq("id", recipientId)
+      .maybeSingle();
+    if (prefError || !pref || pref.notif_minimal_mode ||
+        pref.notif_session_emails === false || pref.notif_sessions === false ||
+        isInQuietHours(pref.notif_quiet_start, pref.notif_quiet_end)) {
+      return { ok: false, reason: "recipient_notification_preferences" } as const;
     }
 
     // T034 — reuse the ORIGINAL idempotency key, never rotate it on retry.
@@ -541,7 +589,8 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
     );
     const res = await sendTransactionalEmailServer({
       templateName: orig.template_name as string,
-      recipientEmail: data.recipient_email,
+      recipientEmail: canonicalRecipient,
+      qaOnly: orig.is_test === true,
       templateData: {
         sessionTitle: (session as any).title,
         sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,
@@ -556,9 +605,9 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
       window_key: "host",
       source: "host",
       recipient_user_id: orig.recipient_user_id,
-      recipient_email: data.recipient_email.toLowerCase(),
+      recipient_email: canonicalRecipient,
       idempotency_key: idempotencyKey,
-      is_test: false,
+      is_test: orig.is_test === true,
     };
     if (res.sent) {
       base.status = "sent";
