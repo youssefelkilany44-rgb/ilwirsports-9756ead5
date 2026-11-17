@@ -1,3 +1,9 @@
+## 2026-11-17 UTC — SEO stored findings correction
+
+- Listed four failing findings; all relevant scans are stale. Changed only default title, og:title and twitter:title to describe sports community, sessions and clubs; descriptions, images and leaf titles preserved.
+- Missing-language finding is already addressed by RootShell; live `/futsal-kuala-lumpur` returned 200 with html lang=en. Existing document/RTL hydration suites passed 14/14; harness reports build OK. Local rendered-page request timed out, so updated rendered titles are not verified.
+- FutsaI-page growth opportunity remains awaiting owner approval; no article/content changes, customer writes or publication. Title changes require next publish. Skills loaded: SEO Review; ILWIR SEO, OpenGraph & AdSense Placement Engine.
+
 ## 2026-11-17 MYT — R181 A181 live friend request badge via safe notifications
 
 - R180 PR #99 merged at `50106db2b472cb8ef2a56c150824fb1fd7ee1872`; exact Lovable import and publish request `8f98218b-49ea-47d3-94b5-3056965d596b` still requires live header verification.
