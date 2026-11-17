@@ -80,8 +80,8 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
       .toContain("verified_discovery_links_missing");
   });
   it("keeps spending limited, new documents agent-owned, manual documents untouched and publish CAS-guarded", () => {
-    expect(server).toContain('if (value === undefined) return 3');
-    expect(server).toContain('return Math.max(0, Math.min(5, Number(value)))');
+    expect(server).toContain('if (value === undefined) return 5');
+    expect(server).toContain('return Math.max(0, Math.min(10, Number(value)))');
     expect(server).toContain('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
     expect(server).toContain('select("slug,title")');
     expect(server).toContain("pickEditorialTopic(");

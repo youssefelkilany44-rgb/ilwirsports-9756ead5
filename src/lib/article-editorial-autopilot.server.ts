@@ -1,7 +1,7 @@
 /**
  * Spec036 R186 — finite, quality-first sports-guide publisher.
  *
- * One attempt per hourly tick, max 3 per Malaysia day by default (0–5
+ * One attempt per hourly tick, max 5 per Malaysia day by default (0–10
  * configurable). The daily generation cap is NOT a guaranteed publication
  * quota. Only curated distinct intents and pre-verified in-app source links.
  *
@@ -31,9 +31,9 @@ const empty = (state: EditorialPublishingResult["state"]): EditorialPublishingRe
   ({ state, slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false });
 
 export function editorialDailyLimit(value: string | undefined): number {
-  if (value === undefined) return 3;
+  if (value === undefined) return 5;
   if (!/^[0-9]+$/.test(value.trim())) return 0; // invalid config fails closed
-  return Math.max(0, Math.min(5, Number(value)));
+  return Math.max(0, Math.min(10, Number(value)));
 }
 export function editorialPrompt(topic: EditorialTopic): { system: string; user: string } {
   const urls = topic.links.map(v => "- " + v).join("\n");

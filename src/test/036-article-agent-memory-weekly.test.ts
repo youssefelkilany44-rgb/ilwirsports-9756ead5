@@ -46,11 +46,12 @@ describe("Spec036 R20 autonomous editorial budgeting, memory and weekly digest",
   });
 
   it("never consumes more than ten unique slots even when workers race", async () => {
-    const occupied = new Map<number, string>();
+    const occupied = new Map<number, { status: string; detail: string | null }>();
     let next = 0;
     function chain() {
       let slot = 0;
       let status = "";
+      let detail: string | null = null;
       let query = "";
       return {
         insert(value: any) {
@@ -65,6 +66,7 @@ describe("Spec036 R20 autonomous editorial budgeting, memory and weekly digest",
         eq(field: string, value: any) {
           if (field === "slot") slot = value;
           if (field === "status") status = value;
+          if (field === "detail") detail = value;
           return this;
         },
         select() { return this; },
@@ -72,11 +74,12 @@ describe("Spec036 R20 autonomous editorial budgeting, memory and weekly digest",
           if (query === "insert") {
             if (occupied.has(slot)) return { data: null, error: { code: "23505" } };
             const id = `record-${++next}`;
-            occupied.set(slot, "claimed");
+            occupied.set(slot, { status: "claimed", detail: null });
             return { data: { id }, error: null };
           }
-          if (query === "update" && status === "skipped" && occupied.get(slot) === "skipped") {
-            occupied.set(slot, "claimed");
+          if (query === "update" && status === "skipped" && detail === "no_sourced_product_candidate" &&
+            occupied.get(slot)?.status === "skipped" && occupied.get(slot)?.detail === detail) {
+            occupied.set(slot, { status: "claimed", detail: null });
             return { data: { id: `reclaimed-${slot}` }, error: null };
           }
           return { data: null, error: null };
@@ -89,7 +92,12 @@ describe("Spec036 R20 autonomous editorial budgeting, memory and weekly digest",
     expect(claims.filter(Boolean)).toHaveLength(10);
     expect(new Set(claims.filter(Boolean).map((c) => c!.slot)).size).toBe(10);
     expect(claims.filter((c) => c === null)).toHaveLength(2);
-    occupied.set(3, "skipped");
+    // The provider already generated the guide, even though quality blocked
+    // publication. This attempt consumed budget and MUST NOT be recycled.
+    occupied.set(3, { status: "skipped", detail: '{"slug":"futsal-example","published":false,"blocked":["no_actionable_original_examples"]}' });
+    expect(await claimDailyArticleSlot(db, "product", "2026-11-10", 10)).toBeNull();
+    // Explicit legacy pre-provider source scan is the ONLY recoverable receipt.
+    occupied.set(3, { status: "skipped", detail: "no_sourced_product_candidate" });
     const reclaimed = await claimDailyArticleSlot(db, "product", "2026-11-10", 10);
     expect(reclaimed?.slot).toBe(3);
     expect(await claimDailyArticleSlot(db, "product", "2026-11-10", 10)).toBeNull();
