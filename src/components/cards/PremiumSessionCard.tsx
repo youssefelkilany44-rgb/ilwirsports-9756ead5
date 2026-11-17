@@ -743,9 +743,12 @@ function PremiumSessionCardImpl({
                 </span>
               )}
             </div>
-            <h3 className="mt-1 flex items-baseline gap-1 font-display text-[15px] font-bold leading-tight text-pearl">
-              <span aria-hidden>{emoji}</span>
-              <span className="min-w-0 flex-1 truncate">{s.title}</span>
+            {/* Preserve the complete host-authored event/team title on /sessions,
+                just as /join does. 1-line truncation hid the teams and match date
+                on mobile, making recurring events impossible to distinguish. */}
+            <h3 className="mt-1 flex items-start gap-1.5 font-display text-[17px] font-extrabold leading-snug tracking-tight text-pearl sm:text-lg" title={s.title}>
+              <span className="shrink-0" aria-hidden>{emoji}</span>
+              <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere]">{s.title}</span>
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
