@@ -40,6 +40,33 @@ const ALLOWED_TEMPLATES = new Set([
 ]);
 
 /**
+ * Host-supplied template fields are plain message text only: links, markup,
+ * link/URL/subject/sender keys and control characters are removed so a host
+ * cannot phish participants or impersonate ILWIR. Server-owned fields
+ * (session title, link) are applied after this and always win.
+ */
+const BLOCKED_HOST_KEY = /(url|link|href|src|subject|from|reply|email|html)/i;
+export function sanitizeHostTemplateData(
+  input: Record<string, unknown> | undefined,
+): Record<string, string | number | boolean | null> {
+  const out: Record<string, string | number | boolean | null> = {};
+  for (const [k, v] of Object.entries(input ?? {})) {
+    if (BLOCKED_HOST_KEY.test(k)) continue;
+    if (typeof v !== "string") {
+      out[k] = v as number | boolean | null;
+      continue;
+    }
+    out[k] = v
+      .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "")
+      .replace(/<[^>]*>/g, "")
+      .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[link removed]")
+      .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|my|co|xyz|link|ly|me|info|biz)\b\S*/gi, "[link removed]")
+      .slice(0, 500);
+  }
+  return out;
+}
+
+/**
  * T034 retry key policy (pure, unit-tested).
  * Retry reuses the original dispatch's idempotency key so a provider-timeout
  * that actually delivered cannot produce a second email. A rotated
@@ -216,7 +243,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
         templateName: data.template_name,
         recipientEmail: email,
         templateData: {
-          ...(data.template_data ?? {}),
+          ...sanitizeHostTemplateData(data.template_data),
           // Server-owned fields last so host input can never override the link.
           sessionTitle: session.title,
           sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,

@@ -30,7 +30,7 @@ describe("T090 entitlements — owner reads, definer-only writes, private bucket
 
   it("the download path checks ownership server-side, never from the client", () => {
     const delivery = read("src/lib/store/digital-delivery.server.ts");
-    expect(delivery).toContain("600");
+    expect(delivery).toContain("DOWNLOAD_URL_TTL_SECONDS = 60;");
     expect(delivery).toContain("410");
     expect(delivery).toContain("429");
     expect(delivery).toContain("audit");

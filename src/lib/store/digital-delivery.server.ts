@@ -33,7 +33,7 @@ import { notifyAdmins } from "@/lib/notify-admins.server";
 export const DIGITAL_BUCKET = "store-digital";
 
 /** Signed-URL lifetime. Short by design: a leaked URL expires in 10 minutes. */
-export const DOWNLOAD_URL_TTL_SECONDS = 600;
+export const DOWNLOAD_URL_TTL_SECONDS = 60; // short: revocation must take effect almost immediately
 
 export type DownloadDenyReason =
   | "unauthenticated"

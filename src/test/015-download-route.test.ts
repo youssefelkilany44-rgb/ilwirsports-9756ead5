@@ -269,7 +269,7 @@ describe("GET /api/store/download/$entitlementId", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(SIGNED_URL);
     expect(state.signedPath).toBe("digital/prod-1/v2.pdf");
-    expect(state.signedTtl).toBe(600);
+    expect(state.signedTtl).toBe(60);
     expect(state.events).toHaveLength(1);
     expect(state.events[0]).toMatchObject({ entitlement_id: ENT, user_id: "user-a", allowed: true, reason: "ok" });
     expect(state.entitlementUpdates.at(-1)).toMatchObject({
@@ -278,12 +278,12 @@ describe("GET /api/store/download/$entitlementId", () => {
     });
   });
 
-  it("signs the URL with a 600 s TTL", async () => {
+  it("signs the URL with a 60 s TTL", async () => {
     seedProduct();
     seedAsset();
     seedEntitlement();
     await invokeDownload({ bearer: "t-a" });
-    expect(state.signedTtl).toBe(600);
+    expect(state.signedTtl).toBe(60);
   });
 
   it("signs the URL as an attachment, so the file is saved and never rendered inline (022 C2-03)", async () => {
