@@ -438,6 +438,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     links: [
+      // R195: The root sees the ACTUAL active leaf, unlike a parent route's
+      // typed head matches. On a sport-only page emit the self canonical here;
+      // on a nested sport/city page ONLY the city leaf emits its canonical.
+      ...(String(last?.routeId ?? "") === "/sports/$sport"
+        ? [{ rel: "canonical", href: "https://ilwirsports.app" + raw }]
+        : []),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       /*

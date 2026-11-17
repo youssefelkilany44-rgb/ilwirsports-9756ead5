@@ -45,6 +45,8 @@ export const Route = createFileRoute("/sports/$sport")({
     return { ...data, rails, content };
   },
   head: ({ loaderData, params }) => {
+    // The root head owns the sport-only canonical conditional on the active
+    // leaf. This avoids a conflicting parent canonical on city subroutes.
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/sports/${params.sport}`;
     const title = `${loaderData.sport.name} Sessions, Clubs & Articles | ${APP_BRAND}`;
@@ -96,7 +98,6 @@ export const Route = createFileRoute("/sports/$sport")({
         { property: "og:image:height", content: String(OG_CARD_HEIGHT) },
         { name: "twitter:image", content: shareImage },
       ],
-      links: [{ rel: "canonical", href: url }],
       scripts,
     };
   },
