@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
 import { isWorshipContext } from "@/lib/worship-privacy";
+import { emitGa4SessionConversion } from "@/lib/ga4-session-conversions";
 
 /**
  * 021 FR-042 — names that can only describe worship behaviour. They are refused
@@ -146,6 +147,10 @@ export function track(name: string, props?: Record<string, unknown>) {
       }
     }
 
+    // Only confirmed join/host outcomes become privacy-minimal GA4 signals.
+    // This is downstream of worship exclusion and short-window dedupe, and
+    // does not include session, venue, user, phone or payment identifiers.
+    emitGa4SessionConversion(name, cleanProps);
     // Batched, fire-and-forget persistence. Never block the UI or surface errors.
     enqueuePersist(event);
   }

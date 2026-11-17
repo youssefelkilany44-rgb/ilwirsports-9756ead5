@@ -73,6 +73,7 @@ import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { verifyReusableSplitHalvesQr } from "@/lib/sessions/split-halves-qr";
 import { splitQrPreflightFeedback } from "@/lib/sessions/split-halves-qr-feedback";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
+import { track } from "@/lib/analytics";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
@@ -888,6 +889,8 @@ function NewSessionEditor() {
       clearRecoveryTimer();
       setCreateOutcome("succeeded");
       createSucceededRef.current = true;
+      // Only a persisted UUID from the server counts as a host conversion.
+      track("host_create_confirmed", { flow: (optimisticRow.fee_cents ?? 0) > 0 ? "paid" : "free", result: "created" });
       clearDraft();
 
       // FR-011: the lineup is saved after the session exists. A failure here is a soft
@@ -969,6 +972,9 @@ function NewSessionEditor() {
             setCompletion({ id: checked.id, title: form.title });
             setCreateOutcome("succeeded");
             createSucceededRef.current = true;
+            // Lost-response recovery found the original committed session; do
+            // not retry creation or count an unconfirmed pending attempt.
+            track("host_create_confirmed", { flow: (optimisticRow.fee_cents ?? 0) > 0 ? "paid" : "free", result: "reconciled" });
             clearDraft();
             void qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
             void qc.invalidateQueries({ queryKey: ["nearby-sessions"] });
