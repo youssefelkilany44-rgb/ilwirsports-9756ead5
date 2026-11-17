@@ -158,6 +158,10 @@ const Answers = {
     .describe("Join approval: open lets players join directly; private requires host approval."),
   description: z.string().trim().max(2000).optional(),
   club_id: z.string().uuid().optional(),
+  // Use the exact recurrence values offered in the web wizard. Never silently
+  // treat an absent choice as weekly: a single event is the safe default.
+  recurrence_rule: z.enum(["FREQ=DAILY", "FREQ=WEEKLY", "FREQ=WEEKLY;INTERVAL=2", "FREQ=MONTHLY"]).nullable().optional()
+    .describe("Optional repeat interval: daily, weekly, biweekly, monthly or one-off (null). A bounded future series requires available host slots."),
   // 023 FR-011 "Teams & lineup" (football and futsal only). Every field is optional: the defaults apply.
   lineup: z.boolean().optional().describe("Football/futsal only. Lineup on or off. Default on."),
   lineup_team_count: z
@@ -425,6 +429,7 @@ export default defineTool({
       payment_qr_verified: feeCents > 0,
       include_host: input.host_plays!,
       photographer: false,
+      recurrence_rule: input.recurrence_rule ?? null,
     };
     const fingerprint = fingerprintConfirmState({
       actor: userId,
@@ -462,6 +467,10 @@ export default defineTool({
             who_can_join: who[payload.gender],
             level: input.min_skill === "any" ? "All levels" : input.min_skill,
             style: payload.game_template,
+            recurrence: payload.recurrence_rule ?? "One-off",
+            recurrence_note: payload.recurrence_rule
+              ? "This creates up to 8 occurrences, subject to host-plan capacity. Only the saved occurrences are bookable; the result will confirm whether the series was created."
+              : undefined,
             visibility: payload.visibility,
             access: payload.access,
             lineup: lineupSummaryLine(lineup),
@@ -564,11 +573,27 @@ export default defineTool({
       }
     }
     const slug = row?.slug ?? null;
+    // The parent may have committed although child-series creation failed.
+    // Do not tell the host that a weekly or monthly booking series exists
+    // unless the database-confirmed series status says it was created.
+    const seriesRequested = !!payload.recurrence_rule;
+    const seriesReady = !seriesRequested || (row?.series_status === "created" && Number(row?.series_created) > 0);
     // Spec 023 FR-024: the session story article is written by createSessionCore; null until it exists.
     const article = await getSessionArticleSummary(sb, row.id);
     return jsonResult(
       {
-        status: hostPosition.status === "failed" ? "created_needs_host_position" : "created",
+        status: hostPosition.status === "failed"
+          ? "created_needs_host_position"
+          : seriesReady ? "created" : "created_series_needs_review",
+        series: {
+          requested: seriesRequested,
+          rule: payload.recurrence_rule,
+          status: row?.series_status ?? (seriesRequested ? "unknown" : "not_requested"),
+          created_children: Number(row?.series_created ?? 0),
+          note: seriesReady
+            ? (seriesRequested ? "The initial recurring series is saved; future occurrences are separate session records." : "One-off session.")
+            : "The original session EXISTS, but additional recurrence is not confirmed. Do not recreate it or promise weekly availability. Open Manage Session or contact support to resolve the host-plan limit and series generation.",
+        },
         session_id: row.id,
         article_url: article.article_url,
         start_at: row.start_at ?? start,
@@ -585,7 +610,9 @@ export default defineTool({
         host_checkin_link: `https://ilwirsports.app/sessions/${row.id}/scan`,
         next_step: hostPosition.status === "failed"
           ? "The session exists; DO NOT retry creation or claim it is ready. Tell the host the specific host_position.reason and help select an open spot via pick_my_lineup_spot. Do not circulate the link until lineup placement is repaired."
-          : "Confirm the host team + position were saved. Share the WhatsApp join link and explain individual check-in QR and host scan. Offer edits, payments and roster management.",
+          : !seriesReady
+            ? "Only the original session is confirmed. NEVER recreate it, or describe it as a working recurring series. Explain the hosting-limit/recurrence blocker; use a guarded host-management repair."
+            : "Confirm the host team + position were saved. Share the WhatsApp join link and explain individual check-in QR and host scan. Offer edits, payments and roster management.",
       },
       "session_created",
     );
