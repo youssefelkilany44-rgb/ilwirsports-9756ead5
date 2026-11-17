@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   adminGrantMembership,
+  adminGrantTimedMembership,
   adminListMemberships,
   adminListPendingIntents,
   adminMembershipKpis,
@@ -76,8 +77,11 @@ export default defineTool({
       .optional()
       .describe("Optional pagination offset when action='view' (default 0)."),
     cycle: CycleEnum.optional().describe(
-      "Billing cycle ('monthly' | 'yearly') when action='grant' (default 'monthly').",
+      "Legacy grant duration ('monthly' | 'yearly', default monthly). These are non-renewing gifts, NOT HitPay billing.",
     ),
+    grant_kind: z.enum(["gift", "trial"]).optional().describe("Optional non-renewing admin gift or free trial. A trial must be days, 1–30."),
+    grant_unit: z.enum(["days", "months"]).optional().describe("Exact duration unit for a timed grant; provide grant_quantity too."),
+    grant_quantity: z.number().int().min(1).max(366).optional().describe("1–366 days or 1–12 months; free trial is 1–30 days."),
     hard: z
       .boolean()
       .optional()
@@ -171,6 +175,21 @@ export default defineTool({
     }
 
     const paidTier = paidTierParsed?.success ? paidTierParsed.data : undefined;
+    if (input.action === "grant") {
+      const timed = input.grant_unit !== undefined || input.grant_quantity !== undefined || input.grant_kind !== undefined;
+      if (timed && (input.grant_unit === undefined || input.grant_quantity === undefined)) {
+        return errorResult("Timed grants need both grant_unit and grant_quantity.", "invalid_grant_duration");
+      }
+      if (timed && input.cycle !== undefined) {
+        return errorResult("Use either cycle or grant_unit/grant_quantity, not both.", "ambiguous_grant_duration");
+      }
+      if (input.grant_unit === "months" && (input.grant_quantity ?? 0) > 12) {
+        return errorResult("Maximum timed gift is 12 months.", "invalid_grant_duration");
+      }
+      if (input.grant_kind === "trial" && (input.grant_unit !== "days" || (input.grant_quantity ?? 0) > 30)) {
+        return errorResult("Free trial duration must be 1–30 days.", "invalid_trial_duration");
+      }
+    }
     const effectiveNote = input.note ?? input.reason;
     const targetId = `membership:${input.user_id}:${input.action}`;
 
@@ -178,7 +197,10 @@ export default defineTool({
       action: input.action,
       user_id: input.user_id,
       tier: paidTier ?? null,
-      cycle: input.action === "grant" ? (input.cycle ?? "monthly") : null,
+      cycle: input.action === "grant" && !input.grant_unit ? (input.cycle ?? "monthly") : null,
+      grant_kind: input.action === "grant" && input.grant_unit ? (input.grant_kind ?? "gift") : null,
+      grant_unit: input.action === "grant" ? (input.grant_unit ?? null) : null,
+      grant_quantity: input.action === "grant" ? (input.grant_quantity ?? null) : null,
       hard: input.action === "revoke" ? Boolean(input.hard) : null,
       note: effectiveNote,
       reason: input.reason,
@@ -225,14 +247,26 @@ export default defineTool({
     try {
 
       if (input.action === "grant") {
-        result = await adminGrantMembership({
-          data: {
-            user_id: input.user_id,
-            tier: paidTier!,
-            cycle: input.cycle ?? "monthly",
-            note: effectiveNote,
-          },
-        });
+        result = input.grant_unit && input.grant_quantity
+          ? await adminGrantTimedMembership({
+              data: {
+                user_id: input.user_id,
+                tier: paidTier!,
+                kind: input.grant_kind ?? "gift",
+                unit: input.grant_unit,
+                quantity: input.grant_quantity,
+                request_id: randomUUID(),
+                note: effectiveNote,
+              },
+            })
+          : await adminGrantMembership({
+              data: {
+                user_id: input.user_id,
+                tier: paidTier!,
+                cycle: input.cycle ?? "monthly",
+                note: effectiveNote,
+              },
+            });
       } else if (input.action === "revoke") {
         result = await adminRevokeMembership({
           data: {
