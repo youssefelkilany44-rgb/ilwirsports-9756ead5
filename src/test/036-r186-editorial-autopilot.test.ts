@@ -71,6 +71,15 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
     expect(editorialGuideGate(topic, { ...guide, body_md: guide.body_md + "\n\nBooking costs RM 89." }))
       .toContain("unverified_local_price_or_experience");
   });
+  it("blocks unsupported medical, rules and real-dimension claims without blocking clear hypotheticals", () => {
+    const topic = EDITORIAL_TOPICS[0], guide = goodGuide();
+    const audit = (claim: string) => editorialGuideGate(topic, { ...guide, body_md: guide.body_md + "\n\n" + claim });
+    expect(audit("A minimum of 1.5L is required for every player.")).toContain("unsupported_precise_factual_claim");
+    expect(audit("An injury-free match is guaranteed when you follow these steps.")).toContain("unsupported_precise_factual_claim");
+    expect(audit("FIFA futsal rules require every match to follow this format.")).toContain("unsupported_precise_factual_claim");
+    expect(audit("The pitch must be 50–60m long for a real 7v7 match.")).toContain("unsupported_precise_factual_claim");
+    expect(audit("Hypothetical example: a fictional pitch of 50m may be used for this illustration.")).not.toContain("unsupported_precise_factual_claim");
+  });
   it("rejects intentionally repeated paragraph padding and missing conversion path", () => {
     const topic = EDITORIAL_TOPICS[0], guide = goodGuide();
     const padded = Array.from({ length: 100 }, () =>

@@ -49,6 +49,8 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       urls,
       "Write 2100–2600 words, NEVER pad to the target. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
+      "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
+      "Mark any numerical court layouts as explicitly hypothetical examples in the same paragraph. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
       "For hypothetical game plans, identify exact figures as illustrative examples, not a real match or verified booking.",
       "Use actionable, distinct ## sections, a worked illustrative example or decision table, a practical checklist and 4–6 helpful FAQ entries.",
       "Directly answer the reader's question early. Avoid empty SEO filler, repetitive claims and artificial author experiences.",

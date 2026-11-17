@@ -120,6 +120,20 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   if (/\bRM\s*\d[\d,.]*\b|\b(?:we visited|we booked|i played there|our team inspected)\b/i.test(body)) {
     problems.push("unverified_local_price_or_experience");
   }
+  // Our verified source pack contains ILWIR discovery pages, not medical guidance
+  // or official sports laws. A high CMS score cannot prove these statements.
+  // Specific measurements are allowed ONLY inside explicitly illustrative examples.
+  const unsupportedClaims = [
+    /\b(?:injury[- ]free|guaranteed safe|guaranteed to prevent injuries|no risk of injury)\b/i,
+    /\b(?:minimum(?: of)?|at least|must drink|should drink|required|requires?)\s+\d+(?:\.\d+)?\s*(?:l(?:itres?|iters?)?|ml|oz|ounces?)\b/i,
+    /\b(?:fifa|bwf|official futsal rules?|laws of badminton)[^.!?\n]{0,100}\b(?:must|require(?:s|d)?|mandate(?:s|d)?|specif(?:y|ies)|prohibit(?:s|ed)?)\b/i,
+  ];
+  const unsupportedDimension = body.split(/\n\s*\n/).some(p =>
+    /\b(?:pitch|court|goals?)\b[^.!?\n]{0,70}\b\d+(?:\.\d+)?\s*(?:[-–]\s*\d+(?:\.\d+)?)?\s*(?:m\b|met(?:re|er)s?\b|ft\b|feet\b)/i.test(p)
+    && !/\b(?:hypothetical|illustrative|fictional|example|scenario)\b/i.test(p));
+  if (unsupportedClaims.some(rule => rule.test(body)) || unsupportedDimension) {
+    problems.push("unsupported_precise_factual_claim");
+  }
   if (!/\b(?:example|worked scenario|illustration)\b/i.test(body) || !/\b(?:checklist|decision|trade-off)\b/i.test(body)) {
     problems.push("no_actionable_original_examples");
   }
