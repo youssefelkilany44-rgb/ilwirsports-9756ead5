@@ -3,8 +3,10 @@
  *
  * Each day/kind has up to ten distinct slots. PostgreSQL UNIQUE(day,kind,slot)
  * rejects racing workers; the rejected worker advances to the next slot.
- * A failed/claimed/completed slot is NOT reusable. Only historical "skipped"
- * pre-provider reservations may be reclaimed atomically.
+ * A failed/claimed/completed slot is NOT reusable. An AI attempt marked
+ * "skipped" AFTER provider generation is also spent and MUST NOT be reclaimed.
+ * Only an explicitly documented, pre-provider source-scan reservation is
+ * eligible for recovery. Status alone never proves that an attempt was free.
  *
  * Must be paired with migration 20261110043500; before migration callers
  * fail closed rather than creating expensive parallel requests.
@@ -38,12 +40,15 @@ export async function claimDailyArticleSlot(
     if (error && error.code !== "23505") {
       throw new Error("Daily agent spending ledger unavailable or migration not applied");
     }
-    if (error?.code === "23505") {
-      // One old source-scan tick could have reserved the day's slot without
-      // charging AI. Reclaim this *only* if the persisted receipt is skipped.
+    if (kind === "product" && error?.code === "23505") {
+      // Legacy product scans sometimes reserved a slot and only THEN found
+      // no product candidate (without calling AI). Reclaim only that exact
+      // receipt; "skipped" quality-gated AI guides are already CHARGED.
+      // Never permit generic skipped status to bypass the daily spend cap.
       const prior = await db.from("article_agent_runs" as never)
         .update({ status: "claimed", claimed_at: new Date().toISOString(), finished_at: null, detail: null } as never)
         .eq("run_day", day).eq("kind", kind).eq("slot", slot).eq("status", "skipped")
+        .eq("detail", "no_sourced_product_candidate")
         .select("id").maybeSingle();
       if (prior.error) throw new Error("Unspent AI slot could not be safely reclaimed");
       if (prior.data) return { id: (prior.data as { id: string }).id, slot };
