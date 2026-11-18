@@ -17,6 +17,17 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
     }),
   };
 });
+// The real WhatsApp launcher starts a 1.6s OS-handoff watchdog. This suite
+// verifies the synchronous URL/copy behavior only; disabling the watchdog in
+// this test avoids a late browser callback after jsdom has torn down window.
+vi.mock("@/lib/external-open", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/external-open")>();
+  return {
+    ...actual,
+    openWhatsAppShare: (text: string, options?: Parameters<typeof actual.openWhatsAppShare>[1]) =>
+      actual.openWhatsAppShare(text, { ...options, detectSchemeDenial: false }),
+  };
+});
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import {
   YoureInSheet,

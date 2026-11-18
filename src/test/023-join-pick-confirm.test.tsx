@@ -1167,64 +1167,67 @@ function joinedPaidSession() {
   };
 }
 
-describe("023 FR-013 paid You're in sheet", () => {
-  it("paid, spot and receipt with a passed AI check: You're in shows Pending host approval once", async () => {
+describe("023 FR-013 / R204 paid confirmation and WhatsApp share order", () => {
+  it("pending host approval never auto-covers the payment stage with a success dialog", () => {
     joinedPaidSession();
     state.myPayment = passedReceipt;
     render(<SessionDetailPage />);
-
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-    expect(screen.getByText("Pending host approval")).toBeInTheDocument();
-    expect(screen.getAllByText("You're in")).toHaveLength(1);
+    expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("lineup-share-cta")).toHaveTextContent(
+      "payment is not yet approved",
+    );
   });
 
-  it("paid, host approved: You're in shows Paid", async () => {
+  it("approved payment allows manual sharing without stacking success dialogs", () => {
     joinedPaidSession();
     state.myPayment = { ...passedReceipt, status: "approved", manual_review_status: "reviewed" };
     render(<SessionDetailPage />);
-
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-    expect(screen.getByText("Paid")).toBeInTheDocument();
-    expect(screen.queryByText("Pending host approval")).toBeNull();
+    expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("lineup-share-cta")).not.toHaveTextContent(
+      "payment is not yet approved",
+    );
   });
 
-  it("paid, spot but no receipt yet: no You're in sheet", () => {
+  it("a reserved paid spot with no receipt never shows a false success", () => {
     joinedPaidSession();
     state.myPayment = { ...passedReceipt, receipt_path: null, receipt_ocr_status: "idle" };
     render(<SessionDetailPage />);
-
     expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
   });
 
-  it("paid, flagged receipt: sharing remains available while payment needs review", async () => {
+  it("flagged receipts remain under review with optional manual share only", () => {
     joinedPaidSession();
     state.myPayment = {
       ...passedReceipt,
       receipt_flags: { ...passedReceipt.receipt_flags, amount_mismatch: true, suspicious: true },
     };
     render(<SessionDetailPage />);
-
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-    expect(screen.getByText("Payment check needed")).toBeInTheDocument();
-    expect(screen.queryByText("Paid")).toBeNull();
+    expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toHaveTextContent(
+      "payment is not yet approved",
+    );
   });
 
-  it("paid, OCR failed after upload: sharing remains available without claiming payment", async () => {
+  it("failed receipt OCR cannot trigger a paid success overlay", () => {
     joinedPaidSession();
     state.myPayment = { ...passedReceipt, receipt_ocr_status: "failed", receipt_flags: null };
     render(<SessionDetailPage />);
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-    expect(screen.getByText("Payment check needed")).toBeInTheDocument();
-    expect(screen.queryByText("Paid")).toBeNull();
+    expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
   });
 
-  it("paid, pay at venue selected: sharing remains available while payment is pending", async () => {
+  it("pay at venue remains pending: no WhatsApp overlay over host DuitNow QR", () => {
     joinedPaidSession();
     state.myPayment = { ...passedReceipt, method: "venue", receipt_path: null, receipt_ocr_status: "idle" };
     render(<SessionDetailPage />);
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
-    expect(screen.queryByText("Paid")).toBeNull();
+    expect(screen.queryByText("You're in")).toBeNull();
+    expect(screen.getByTestId("lineup-share-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("lineup-share-cta")).toHaveTextContent(
+      "payment is not yet approved",
+    );
   });
 
   it("paid join with no receipt opens payment choices after the position is confirmed", async () => {
@@ -1246,21 +1249,13 @@ describe("023 FR-013 paid You're in sheet", () => {
     expect(screen.queryByText("You're in")).toBeNull();
   });
 
-  it("reopen guard: a rerender keeps it shown once, closing does not reopen it, and a fresh mount stays closed", async () => {
+  it("pending paid state never reopens an auto-popup on rerender or fresh mount", () => {
     joinedPaidSession();
     state.myPayment = passedReceipt;
     const { rerender } = render(<SessionDetailPage />);
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
-
-    rerender(<SessionDetailPage />);
-    expect(screen.getAllByText("You're in")).toHaveLength(1);
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByText("You're in")).toBeNull());
-
+    expect(screen.queryByText("You're in")).toBeNull();
     rerender(<SessionDetailPage />);
     expect(screen.queryByText("You're in")).toBeNull();
-
     cleanup();
     render(<SessionDetailPage />);
     expect(screen.queryByText("You're in")).toBeNull();
