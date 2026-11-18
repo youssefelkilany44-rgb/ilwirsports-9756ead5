@@ -7,6 +7,9 @@ const h = vi.hoisted(() => ({
   rpc: vi.fn(),
   inserts: [] as unknown[],
   participants: [{ user_id: "player-1", status: "joined", moderation_status: "active" }],
+  profiles: [] as Array<Record<string, unknown>>,
+  profileError: null as { message: string } | null,
+  quiet: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -27,16 +30,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       const q: any = {
         select: () => q,
         eq: () => q,
-        in: () => Promise.resolve({
-          data: [{
-            id: "player-1",
-            notif_minimal_mode: false,
-            notif_sessions: true,
-            notif_session_emails: true,
-            notif_quiet_start: null,
-            notif_quiet_end: null,
-          }], error: null,
-        }),
+        in: () => Promise.resolve({ data: h.profiles, error: h.profileError }),
         then: (resolve: (arg: any) => void) =>
           Promise.resolve({
             data: table === "session_participants" ? h.participants : [],
@@ -55,7 +49,7 @@ vi.mock("@/lib/email/send.server", () => ({
 vi.mock("@/lib/email-templates/registry", () => ({
   TEMPLATES: { "host-announcement": {}, "session-cancelled": {} },
 }));
-vi.mock("@/lib/quiet-hours", () => ({ isInQuietHours: () => false }));
+vi.mock("@/lib/quiet-hours", () => ({ isInQuietHours: h.quiet }));
 
 import { sendSessionEmail, getSessionEmailQuota } from "@/lib/email/session-email.functions";
 
@@ -86,6 +80,10 @@ beforeEach(() => {
   h.rpc.mockReset().mockResolvedValue({ data: { allowed: true, remaining: 1 }, error: null });
   h.inserts.length = 0;
   h.participants = [{ user_id: "player-1", status: "joined", moderation_status: "active" }];
+  h.profiles = [{ id: "player-1", notif_minimal_mode: false, notif_sessions: true,
+    notif_session_emails: true, notif_quiet_start: null, notif_quiet_end: null }];
+  h.profileError = null;
+  h.quiet.mockReset().mockReturnValue(false);
 });
 
 describe("Spec036 R199 sender must reserve before sending", () => {
@@ -159,5 +157,71 @@ describe("Spec036 R199 sender must reserve before sending", () => {
     expect(await readQuota()).toMatchObject({
       used: null, remaining: 0, cap: 2, unavailable: true,
     });
+  });
+});
+
+
+describe("Spec036 R200: unknown recipient preferences are never permission to email", () => {
+  it("database preference read failure blocks the whole send before reserving quota", async () => {
+    h.profileError = { message: "private_preferences_database_unavailable" };
+    const result = await send();
+    expect(result).toMatchObject({ ok: false, reason: "recipient_preferences_unavailable" });
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.provider).not.toHaveBeenCalled();
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it("non-array or empty private preference result blocks before quota reservation", async () => {
+    h.profiles = null as unknown as Array<Record<string, unknown>>;
+    expect(await send()).toMatchObject({ ok: false, reason: "recipient_preferences_unavailable" });
+    expect(h.rpc).not.toHaveBeenCalled();
+    h.profiles = [];
+    expect(await send()).toMatchObject({ ok: false, reason: "no_eligible_recipients" });
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.provider).not.toHaveBeenCalled();
+  });
+
+  it("one missing private profile is audited and skipped; eligible participant can still receive", async () => {
+    h.participants.push({ user_id: "player-2", status: "joined", moderation_status: "active" });
+    const result = await send();
+    expect(result).toMatchObject({ ok: true, sent: 1, skipped: 1, failed: 0 });
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.provider).toHaveBeenCalledTimes(1);
+    expect(h.inserts).toHaveLength(1);
+    const receipts = h.inserts[0] as Array<{ status: string; reason?: string; recipient_user_id: string }>;
+    expect(receipts).toContainEqual(expect.objectContaining({
+      recipient_user_id: "player-2", status: "skipped", reason: "preferences_unavailable",
+    }));
+    expect(receipts).toContainEqual(expect.objectContaining({
+      recipient_user_id: "player-1", status: "sent",
+    }));
+  });
+
+  it("missing required consent flag is not treated as true", async () => {
+    h.profiles[0] = { id: "player-1", notif_minimal_mode: false, notif_sessions: true };
+    const result = await send();
+    expect(result).toMatchObject({ ok: true, sent: 0, skipped: 1 });
+    expect(h.provider).not.toHaveBeenCalled();
+    const receipts = h.inserts[0] as Array<{ status: string; reason: string }>;
+    expect(receipts[0]).toMatchObject({ status: "skipped", reason: "preferences_unavailable" });
+  });
+
+  it("known opted-out, minimal-mode and quiet-hour settings still block delivery", async () => {
+    h.profiles[0].notif_session_emails = false;
+    expect(await send()).toMatchObject({ ok: true, sent: 0, skipped: 1 });
+    expect((h.inserts[0] as Array<{ reason: string }>)[0].reason).toBe("user_opt_out");
+    h.inserts.length = 0;
+
+    h.profiles[0].notif_session_emails = true;
+    h.profiles[0].notif_minimal_mode = true;
+    expect(await send()).toMatchObject({ ok: true, sent: 0, skipped: 1 });
+    expect((h.inserts[0] as Array<{ reason: string }>)[0].reason).toBe("minimal_mode");
+    h.inserts.length = 0;
+
+    h.profiles[0].notif_minimal_mode = false;
+    h.quiet.mockReturnValue(true);
+    expect(await send()).toMatchObject({ ok: true, sent: 0, skipped: 1 });
+    expect((h.inserts[0] as Array<{ reason: string }>)[0].reason).toBe("quiet_hours");
+    expect(h.provider).not.toHaveBeenCalled();
   });
 });
