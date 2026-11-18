@@ -6,12 +6,14 @@ import React from "react";
 const mocks = vi.hoisted(() => ({
   claimLineupSpot: vi.fn(),
   joinAndClaimLineupSpot: vi.fn(),
+  joinAndClaimSplitLineupSpot: vi.fn(),
   openWhatsAppShare: vi.fn(),
 }));
 
 vi.mock("@/lib/lineup/lineup.functions", () => ({
   claimLineupSpot: mocks.claimLineupSpot,
   joinAndClaimLineupSpot: mocks.joinAndClaimLineupSpot,
+  joinAndClaimSplitLineupSpot: mocks.joinAndClaimSplitLineupSpot,
 }));
 vi.mock("@/lib/external-open", () => ({ openWhatsAppShare: mocks.openWhatsAppShare }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), message: vi.fn() } }));
@@ -77,6 +79,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.claimLineupSpot.mockResolvedValue({ ok: true });
   mocks.joinAndClaimLineupSpot.mockResolvedValue({ ok: true, status: "joined" });
+  mocks.joinAndClaimSplitLineupSpot.mockResolvedValue({ ok: true, status: "joined" });
   mocks.openWhatsAppShare.mockReturnValue({ ok: true, method: "window_open" });
 });
 afterEach(() => cleanup());

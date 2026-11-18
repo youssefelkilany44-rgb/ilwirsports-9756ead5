@@ -3,6 +3,7 @@
  * drag-and-drop receipt upload and pay-at-venue option. Consumes the
  * existing payments-flow server functions.
  */
+import { shouldShowHostPaymentQr } from "@/lib/payment-qr-visibility";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
@@ -146,6 +147,14 @@ export function CinematicPaymentStage({
   const canChangePendingMethod = mayChangeUnsettledPayment(status);
   const showChoices = shouldOfferPaymentChoices(status, allowPendingRechoice || rechooseOpen);
   const showTimeline = !hostMode && !!status && !showChoices;
+  const paymentMethod: string | null = (myPay.data as any)?.method ?? null;
+  const hasSavedReceipt = Boolean((myPay.data as any)?.receipt_path || (myPay.data as any)?.receipt_url);
+  const showHostPaymentQr = shouldShowHostPaymentQr({
+    hostMode, status, method: paymentMethod, hasReceipt: hasSavedReceipt, showChoices,
+  });
+  const recordedUnsettledPayment = !hostMode &&
+    ["pending", "reupload_requested", "refund_requested"].includes(status ?? "") &&
+    (paymentMethod === "venue" || hasSavedReceipt) && !showChoices;
   // Only show the per-field re-upload checklist when a previous attempt
   // actually failed (rejected, host asked for re-upload, or OCR came back
   // low-confidence). Otherwise we keep the generic upload tips.
@@ -316,7 +325,16 @@ export function CinematicPaymentStage({
       {/* The pay-me code, for as long as the player still owes money. Sitting
           above the stage switch means it is on screen at "idle" too, not only
           after the player opens the upload flow. */}
-      {!hostMode && status !== "approved" && status !== "refunded" && (
+      {recordedUnsettledPayment && (
+        <p role="status" data-testid="recorded-payment-no-duplicate"
+          className="rounded-2xl border border-gold/35 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-pearl">
+          <strong>{paymentMethod === "venue" ? "Pay at venue selected" : "Payment proof already submitted"}.</strong>
+          {" "}Your booking is recorded, but payment is not yet approved. Do not transfer
+          money a second time while the host reviews your payment choice.
+          You can review its status below or choose Change payment method where permitted.
+        </p>
+      )}
+      {showHostPaymentQr && (
         <HostQrPanel url={paymentQrUrl ?? null} feeLabel={feeLabel} splitHalvesPackageLabel={splitHalvesPackageLabel} />
       )}
       {paymentRowId && <PaymentAttemptAudit paymentId={paymentRowId} />}

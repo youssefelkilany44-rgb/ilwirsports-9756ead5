@@ -893,40 +893,15 @@ function SessionDetailPageInner() {
     lastPaymentStatusRef.current = next;
   }, [myPayment?.status]);
 
-  // A joined player may share after submitting a receipt or selecting venue payment,
-  // even if OCR failed. The tick must still show the actual unpaid/review state.
-  // Open once per session and user; storage failures fall back to the ref.
-  const paidYoureInShownRef = useRef(false);
-  const paidSpot = me?.id ? (memberLineup?.spots.find((spot) => spot.userId === me.id) ?? null) : null;
-  const paidSpotTeam = paidSpot?.teamIndex ?? null;
-  const paidSpotSlot = paidSpot?.slot ?? null;
+  // R204: a paid position can be reserved while money is still due or under
+  // review. Never auto-open a "You're in / Share WhatsApp" dialog over the
+  // DuitNow QR or existing payment-choice modal. The independent Share lineup
+  // action remains available lower on this page, without implying approval.
   const paidTick = tickFor({
     sessionIsFree: (s?.fee_cents ?? 0) <= 0,
     participantStatus: myPart?.status ?? null,
     payment: (myPayment as TickPayment | null) ?? null,
   });
-  const paidYoureInReady =
-    (s?.fee_cents ?? 0) > 0 &&
-    paidSpotTeam !== null &&
-    paidSpotSlot !== null &&
-    (paidTick?.label === "Pending host approval" ||
-      paidTick?.label === "Paid" ||
-      paidTick?.label === "Payment check needed" ||
-      (myPayment?.method === "venue" && myPayment?.status === "pending"));
-  useEffect(() => {
-    if (!paidYoureInReady || paidSpotTeam === null || paidSpotSlot === null) return;
-    if (!me?.id || !sessionId) return;
-    if (paidYoureInShownRef.current || pickOpen || youreIn !== null) return;
-    const seenKey = `ilwir:youre-in-shown:${sessionId}:${me.id}`;
-    try {
-      if (window.sessionStorage.getItem(seenKey)) return;
-      window.sessionStorage.setItem(seenKey, "1");
-    } catch {
-      // Storage may be unavailable. The ref still keeps it to one open for this mount.
-    }
-    paidYoureInShownRef.current = true;
-    setYoureIn({ teamIndex: paidSpotTeam, slot: paidSpotSlot, mode: "join", free: false });
-  }, [paidYoureInReady, paidSpotTeam, paidSpotSlot, sessionId, me?.id, pickOpen, youreIn]);
 
   // Mirror payment realtime into the my-payment query so transitions fire.
   useEffect(() => {
@@ -1371,9 +1346,29 @@ function SessionDetailPageInner() {
     setPickOpen(false);
     await qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
     qc.invalidateQueries({ queryKey: ["session", sessionId] });
-    if (result.free || result.mode === "claim") {
+    if (result.free) {
+      // Only free confirmed joins get the automatic "You're in" share dialog.
       setYoureIn(result);
+    } else if (result.mode === "claim" &&
+      (myPayment?.status === "approved" ||
+        myPayment?.status === "pending" ||
+        myPayment?.status === "reupload_requested" ||
+        myPayment?.status === "refund_requested")) {
+      // A position claim is not a new payment. Keep the real paid/review
+      // status on the page instead of stacking a success or payment dialog.
+      toast.message(myPayment.status === "approved"
+        ? "Position saved — payment already approved"
+        : "Position saved — payment still pending", {
+        description: myPayment.status === "approved"
+          ? "Your lineup has been updated."
+          : "Review your existing payment below. Do not pay a second time.",
+      });
+      requestAnimationFrame(() => paymentSectionRef.current?.scrollIntoView({
+        behavior: "smooth", block: "center",
+      }));
     } else {
+      // New paid joins and claim-only players without a payment choice go to
+      // the real QR / receipt / pay-at-venue options — never a share overlay.
       setPaymentChoiceOpen(true);
     }
   }
@@ -2194,9 +2189,11 @@ function SessionDetailPageInner() {
               {splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"}
             </p>
             <p className="text-xs text-mist">
-              {splitConfig
-                ? "Share current package choices and team positions. The host confirms the playing order and substitutions."
-                : "Share the current lineup and invite your teammates to fill open spots."}
+              {(s.fee_cents ?? 0) > 0 && isJoinedPlayer && paidTick?.label !== "Paid"
+                ? "Your lineup can be shared now, but your payment is not yet approved. The shared list shows each player's actual status."
+                : splitConfig
+                  ? "Share current package choices and team positions. The host confirms the playing order and substitutions."
+                  : "Share the current lineup and invite your teammates to fill open spots."}
             </p>
             <ShareLineupButton shareText={lineupText} />
           </div>
@@ -2615,7 +2612,8 @@ function SessionDetailPageInner() {
         />
       )}
 
-      {youreIn && youreInTick && lineupText !== null && memberLineup && s && (
+      {youreIn && youreIn.free && !paymentChoiceOpen &&
+        youreInTick && lineupText !== null && memberLineup && s && (
         <YoureInSheet
           sessionTitle={String(s.title ?? "Session")}
           spotLabel={`${memberLineup.teams.find((team) => team.index === youreIn.teamIndex)?.name ?? t("sessions.lineup.teamFallback", { n: youreIn.teamIndex + 1 })} · ${youreIn.slot === "SUB" ? t("sessions.lineup.sub") : lineupSlotLabel(memberLineup.sport, memberLineup.format, memberLineup.formation, youreIn.slot)}`}
