@@ -10156,6 +10156,38 @@ export type Database = {
           },
         ]
       }
+      session_host_email_quota_slots: {
+        Row: {
+          batch_key: string
+          claimed_at: string
+          host_id: string
+          id: string
+          session_id: string
+        }
+        Insert: {
+          batch_key: string
+          claimed_at?: string
+          host_id: string
+          id?: string
+          session_id: string
+        }
+        Update: {
+          batch_key?: string
+          claimed_at?: string
+          host_id?: string
+          id?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_host_email_quota_slots_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_host_whatsapp_consents: {
         Row: {
           host_user_id: string
@@ -12220,6 +12252,41 @@ export type Database = {
             columns: ["active_version_id"]
             isOneToOne: false
             referencedRelation: "store_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_download_tickets: {
+        Row: {
+          created_at: string
+          entitlement_id: string
+          expires_at: string
+          id: string
+          redeemed_at: string | null
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          entitlement_id: string
+          expires_at: string
+          id?: string
+          redeemed_at?: string | null
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          entitlement_id?: string
+          expires_at?: string
+          id?: string
+          redeemed_at?: string | null
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_download_tickets_entitlement_id_fkey"
+            columns: ["entitlement_id"]
+            isOneToOne: false
+            referencedRelation: "product_entitlements"
             referencedColumns: ["id"]
           },
         ]
@@ -15937,6 +16004,10 @@ export type Database = {
         }
         Returns: Json
       }
+      count_session_host_email_batches: {
+        Args: { p_session_id: string; p_since: string }
+        Returns: number
+      }
       count_validated_public_sessions: {
         Args: { _qa_regex: string }
         Returns: number
@@ -16748,6 +16819,10 @@ export type Database = {
           nonce: string
         }[]
       }
+      issue_store_download_ticket: {
+        Args: { p_entitlement: string; p_ticket: string; p_user: string }
+        Returns: Json
+      }
       join_and_claim_lineup_spot: {
         Args: { p_session_id: string; p_slot_key: string; p_team_index: number }
         Returns: Json
@@ -17105,6 +17180,10 @@ export type Database = {
       purge_expired_albums: { Args: never; Returns: number }
       purge_flex_issuer_geo: { Args: never; Returns: number }
       react_to_article: { Args: { _article_id: string }; Returns: boolean }
+      read_session_host_email_quota: {
+        Args: { p_host_id: string; p_session_id: string }
+        Returns: Json
+      }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       recompute_league_standings: {
         Args: { _season_id: string }
@@ -17189,6 +17268,10 @@ export type Database = {
       }
       redeem_discount_code: { Args: { _code_id: string }; Returns: boolean }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
+      redeem_store_download_ticket: {
+        Args: { p_ticket: string }
+        Returns: Json
+      }
       refresh_achievement_rarity: { Args: never; Returns: undefined }
       refresh_leaderboards: { Args: never; Returns: undefined }
       refresh_store_best_sellers: {
@@ -17337,6 +17420,10 @@ export type Database = {
           reason: string
           user_id: string
         }[]
+      }
+      reserve_session_host_email_slot: {
+        Args: { p_batch_key: string; p_host_id: string; p_session_id: string }
+        Returns: Json
       }
       resolve_attendance_review: {
         Args: { _approve: boolean; _note: string; _proof_id: string }
