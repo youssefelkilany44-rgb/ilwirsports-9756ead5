@@ -17,14 +17,49 @@
 import { redirect } from "@tanstack/react-router";
 import { authBoot } from "@/lib/auth-boot";
 
+/**
+ * A boot watchdog makes the shell responsive after 900 ms, but it does NOT
+ * establish that an unanswered Supabase session is anonymous. Give its
+ * INITIAL_SESSION / SIGNED_IN event a bounded opportunity to settle before
+ * redirecting a player who followed a WhatsApp session invite.
+ */
+export const AUTH_CONFIRM_GRACE_MS = 3_500;
+
+async function awaitAuthConfirmation(): Promise<void> {
+  await authBoot.ready();
+  if (authBoot.getState().authConfirmed) return;
+
+  await new Promise<void>((resolve) => {
+    let finished = false;
+    let unsubscribe: (() => void) | undefined;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      unsubscribe?.();
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, AUTH_CONFIRM_GRACE_MS);
+    unsubscribe = authBoot.subscribe((state) => {
+      if (state.authConfirmed) finish();
+    });
+    // A late auth event may land between the first check and subscription.
+    if (authBoot.getState().authConfirmed) finish();
+    if (finished) unsubscribe();
+  });
+}
+
 export async function requireAuthClient(opts?: { to?: string; from?: string }) {
   if (typeof window === "undefined") return;
-  await authBoot.ready();
-  const user = authBoot.getState().user;
-  if (!user) {
+  await awaitAuthConfirmation();
+  const state = authBoot.getState();
+  if (!state.user) {
     throw redirect({
       to: (opts?.to ?? "/login") as "/login",
-      ...(opts?.from ? { search: { redirect: opts.from } } : {}),
+      search: {
+        ...(opts?.from ? { redirect: opts.from } : {}),
+        ...(!state.authConfirmed ? { oauth_error: "timeout" } : {}),
+      },
     });
   }
 }
