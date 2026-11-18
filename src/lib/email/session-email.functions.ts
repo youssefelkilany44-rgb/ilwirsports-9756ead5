@@ -110,31 +110,8 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
     if (sErr || !session) throw new Error("Session not found");
     if (session.host_id !== userId) throw new Error("Only the host can send session emails");
 
-    // Per-session cap (skipped for critical templates). We count distinct
-    // host-sourced dispatch *batches* by their minute-bucket idempotency
-    // prefix, so a multi-recipient send counts as 1.
-    if (!isCritical) {
-      const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-      const { data: recent } = await supabaseAdmin
-        .from("session_email_dispatches")
-        .select("idempotency_key")
-        .eq("session_id", data.session_id)
-        .eq("source", "host")
-        .eq("window_key", "host") // exclude automatic event mail
-        .gte("created_at", since);
-      const batches = new Set<string>();
-      for (const r of recent ?? []) {
-        const k = (r as any).idempotency_key as string | null;
-        if (k) batches.add(k.split(":").slice(0, 4).join(":"));
-      }
-      if (batches.size >= DAILY_CAP) {
-        return {
-          ok: false,
-          reason: "daily_cap_reached",
-          message: `This session already used its ${DAILY_CAP} emails for today. Critical alerts (cancellation, weather, venue) can still be sent.`,
-        } as const;
-      }
-    }
+    // R199: reserve quota atomically after finding recipients, before external
+    // provider side effects. A preflight read races against concurrent Workers.
 
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
@@ -172,8 +149,27 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
     let sent = 0;
     let skipped = 0;
     let failed = 0;
-    const minuteBucket = Math.floor(Date.now() / 60_000);
-    const idempotencyBase = `session:${data.session_id}:${data.template_name}:${minuteBucket}`;
+    // Random, server-owned batch key prevents minute-bucket collisions.
+    // Recipient suffixes keep provider idempotency per message.
+    const idempotencyBase =
+      "session:" + data.session_id + ":" + data.template_name + ":" + crypto.randomUUID();
+    const { data: quotaClaim, error: quotaError } = await supabaseAdmin.rpc(
+      "reserve_session_host_email_slot" as any,
+      { p_session_id: data.session_id, p_host_id: userId, p_batch_key: idempotencyBase },
+    );
+    const claim = quotaClaim as
+      | { allowed?: boolean; reason?: string; remaining?: number }
+      | null;
+    if (quotaError || claim?.allowed !== true) {
+      const exhausted = !quotaError && claim?.reason === "daily_cap_reached";
+      return {
+        ok: false,
+        reason: exhausted ? "daily_cap_reached" : "quota_unavailable",
+        message: exhausted
+          ? "This session already used its " + DAILY_CAP + " manual email batches in the rolling 24-hour window."
+          : "The secure host email quota could not be reserved; no emails were sent.",
+      } as const;
+    }
     const dispatchRows: any[] = [];
 
     for (const uid of ids) {
@@ -261,7 +257,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
     return { ok: true, sent, skipped, failed, batchKey: idempotencyBase } as const;
   });
 
-/** How many host emails remain today on this session. */
+/** Remaining host-manual email batches in the rolling 24h window (R199). */
 export const getSessionEmailQuota = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
@@ -277,21 +273,24 @@ export const getSessionEmailQuota = createServerFn({ method: "POST" })
     if (!session || session.host_id !== userId) {
       throw new Error("Host only");
     }
-    const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-    const { data: recent } = await supabaseAdmin
-      .from("session_email_dispatches")
-      .select("idempotency_key")
-      .eq("session_id", data.session_id)
-      .eq("source", "host")
-      .eq("window_key", "host") // exclude automatic event mail
-      .gte("created_at", since);
-    const batches = new Set<string>();
-    for (const r of recent ?? []) {
-      const k = (r as any).idempotency_key as string | null;
-      if (k) batches.add(k.split(":").slice(0, 4).join(":"));
+    // The authoritative read deduplicates legacy dispatches and new slots.
+    // Never silently fall back to the old non-atomic cap on RPC failure.
+    const { data: quota, error } = await supabaseAdmin.rpc(
+      "read_session_host_email_quota" as any,
+      { p_session_id: data.session_id, p_host_id: userId },
+    );
+    const result = quota as
+      | { allowed?: boolean; used?: number; cap?: number; remaining?: number }
+      | null;
+    if (error || result?.allowed !== true) {
+      return { used: null, cap: DAILY_CAP, remaining: 0, unavailable: true };
     }
-    const used = batches.size;
-    return { used, cap: DAILY_CAP, remaining: Math.max(0, DAILY_CAP - used) };
+    return {
+      used: result.used ?? null,
+      cap: DAILY_CAP,
+      remaining: Math.max(0, Math.min(DAILY_CAP, result.remaining ?? 0)),
+      unavailable: false,
+    };
   });
 
 /**
@@ -508,7 +507,9 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
 
     const canonicalRecipient = data.recipient_email.trim().toLowerCase();
     // Strict session/batch identity: no caller-supplied SQL LIKE wildcards.
-    const batchPattern = /^session:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[a-z-]+:[0-9]{7,15}$/i;
+    // R199: accept old minute-bucket OR new server UUID batch keys, never
+    // caller wildcards, cross-session prefixes or arbitrary suffixes.
+    const batchPattern = /^session:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[a-z-]+:(?:[0-9]{7,15}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
     if (!batchPattern.test(data.batch_key) ||
         !data.batch_key.startsWith("session:" + data.session_id + ":")) {
       return { ok: false, reason: "batch_not_authorized" } as const;
