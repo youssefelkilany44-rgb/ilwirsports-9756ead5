@@ -14,6 +14,7 @@ import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
+import { parseEditorialGatewayCompletion } from "@/lib/article-editorial-gateway-response";
 import {
   editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
 } from "@/lib/article-editorial-autopilot-policy";
@@ -48,12 +49,12 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Sport: " + topic.sport + "; local context: " + topic.city + ", Malaysia.",
       "VERIFIED PUBLIC ILWIR SOURCES (the only links you may reference):",
       urls,
-      "Write 2100–2600 words, NEVER pad to the target. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
+      "Write 1600–2000 original, useful words, NEVER pad to the target. Focus on specifics, not artificial length. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
       "Mark any numerical court layouts as explicitly hypothetical examples in the same paragraph. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
       "For hypothetical game plans, identify exact figures as illustrative examples, not a real match or verified booking.",
-      "Use actionable, distinct ## sections, a worked illustrative example or decision table, a practical checklist and 4–6 helpful FAQ entries.",
+      "Use at least SEVEN distinct, substantive ## sections, a worked illustrative example or decision table, a practical checklist and 4–6 helpful FAQ entries.",
       "Directly answer the reader's question early. Avoid empty SEO filler, repetitive claims and artificial author experiences.",
       "Include markdown links with EXACT relative hrefs [Find sessions](/sessions) and [Browse clubs](/clubs).",
       "If a verified sport/city hub is present in the source pack, link it exactly once with a descriptive label.",
@@ -121,12 +122,10 @@ export async function runEditorialPublishingTick(
       await finish("failed", result.blockers[0]);
       return result;
     }
-    const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-    const raw = payload.choices?.[0]?.message?.content;
-    if (!raw || raw.length > 135_000) throw new Error("Editorial response empty or oversized");
-    let generated: GeneratedGuide;
-    try { generated = JSON.parse(raw) as GeneratedGuide; }
-    catch { throw new Error("Editorial response invalid JSON"); }
+    // Validate provider finish reason, framing and schema before touching CMS.
+    // A truncated JSON response must NEVER become an agent-owned draft.
+    const payload: unknown = await response.json();
+    const generated: GeneratedGuide = parseEditorialGatewayCompletion(payload);
     const problems = editorialGuideGate(candidate, generated);
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.

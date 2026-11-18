@@ -89,10 +89,14 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   if (typeof draft.body_md !== "string") return ["missing_article_body"];
   const body = draft.body_md.trim();
   const words = guideWordCount(body);
-  if (words < 1800 || words > 3400) problems.push("guide_depth_outside_1800_3400");
+  // An arbitrary 1800+ word quota encouraged provider timeouts and padded
+  // prose; substantive worked examples, source links, section and FAQ checks
+  // remain mandatory. Helpful original pages need no SEO word-count target.
+  if (words < 1400 || words > 2800) problems.push("guide_depth_outside_1400_2800");
   if ((body.match(/^##\s+\S.+/gm) || []).length < 7) problems.push("too_few_useful_sections");
   if (!Array.isArray(draft.faq) || draft.faq.length < 4 || draft.faq.length > 8 ||
-      draft.faq.some(f => !f.q || !f.a || f.a.trim().length < 45)) problems.push("faq_not_useful");
+      draft.faq.some(f => !f || typeof f.q !== "string" || typeof f.a !== "string" ||
+        !f.q.trim() || !f.a.trim() || f.a.trim().length < 45)) problems.push("faq_not_useful");
   if (!draft.excerpt?.trim() || draft.excerpt.length > 280 ||
       !draft.seo_title?.trim() || draft.seo_title.length > 65 ||
       !draft.meta_description?.trim() || draft.meta_description.length > 165) problems.push("invalid_seo_metadata");
