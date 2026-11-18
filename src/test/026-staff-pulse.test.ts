@@ -256,6 +256,8 @@ describe("026 T040 staff pulse", () => {
     const pulse = await callPulse();
 
     expect(pulse.visitors).toEqual({ ok: false });
+    expect(pulse.authGate).toEqual({ ok: false });
+    expect(pulse.joinSpeed).toEqual({ ok: false });
     expect(pulse.signups.ok).toBe(true);
     expect(pulse.errors.ok).toBe(true);
     expect(pulse.needsAction.ok).toBe(true);
@@ -279,6 +281,39 @@ describe("026 T040 staff pulse", () => {
     expect(pulse.errors).toEqual({ ok: false });
     expect(pulse.visitors).toEqual({ ok: false });
     expect(pulse.needsAction).toEqual({ ok: false });
+    expect(pulse.authGate).toEqual({ ok: false });
+    expect(pulse.joinSpeed).toEqual({ ok: false });
+  });
+
+  it("does not report healthy auth or join latency when there are no measurements", async () => {
+    const pulse = await callPulse();
+    expect(pulse.authGate).toMatchObject({ ok: true, value: { tracked: false, callbackSuccess: 0 } });
+    expect(pulse.joinSpeed).toMatchObject({ ok: true, value: { tracked: false, measured: 0, p95Ms: null } });
+  });
+
+  it("reports anonymized callback failures and genuine ≤3s join-link sample rates", async () => {
+    fixture.rows.analytics_events.push(
+      { name: "auth.gate.result", props: { outcome: "confirmed" }, created_at: "2026-10-29T00:04:00Z" },
+      { name: "auth.callback.result", props: { outcome: "timeout" }, created_at: "2026-10-29T00:05:00Z" },
+      { name: "auth.callback.result", props: { outcome: "success" }, created_at: "2026-10-29T00:06:00Z" },
+      { name: "join.deeplink_load", props: { outcome: "ready", duration_ms: 250 }, created_at: "2026-10-29T00:07:00Z" },
+      { name: "join.deeplink_load", props: { outcome: "timeout", duration_ms: 3500 }, created_at: "2026-10-29T00:08:00Z" },
+      { name: "join_attempt", props: {}, created_at: "2026-10-29T00:09:00Z" },
+      { name: "join_failed", props: {}, created_at: "2026-10-29T00:10:00Z" },
+    );
+    fixture.rows.client_error_occurrences.push({
+      source: "oauth-callback", user_id: null, occurred_at: "2026-10-29T00:11:00Z",
+    });
+    const pulse = await callPulse();
+    expect(pulse.authGate).toMatchObject({ ok: true, value: {
+      tracked: true, confirmedBoots: 1, callbackSuccess: 1,
+      callbackTimeout: 1, oauthErrorOccurrences: 1,
+    } });
+    expect(pulse.joinSpeed).toMatchObject({ ok: true, value: {
+      tracked: true, attempts: 1, failed: 1, measured: 2,
+      fast: 1, slow: 1, unavailable: 1, p95Ms: 3500,
+    } });
+    expect(JSON.stringify(pulse)).not.toContain("user_id");
   });
 
   it("bounds every row read so one noisy table cannot stall the home tab", async () => {
@@ -287,6 +322,8 @@ describe("026 T040 staff pulse", () => {
     const rowReads = fixture.limits.filter((r) => !r.head);
     expect(rowReads.map((r) => r.table).sort()).toEqual([
       "analytics_events",
+      "analytics_events",
+      "client_error_occurrences",
       "client_error_occurrences",
     ]);
     for (const read of rowReads) {

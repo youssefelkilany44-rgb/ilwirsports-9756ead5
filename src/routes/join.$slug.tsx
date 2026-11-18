@@ -7,12 +7,13 @@
  * attribution flag for downstream analytics.
  */
 import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
 import { previewSessionBySlug } from "@/lib/slug.functions";
-import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { withDeadline } from "@/lib/ssr-deadline";
+import { withTimeout, TimeoutError } from "@/lib/timeout";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
@@ -61,18 +62,22 @@ export function buildJoinShareText(p: {
   };
 }
 
+export const JOIN_SSR_PREVIEW_MS = 2_500;
+export const JOIN_CLIENT_PREVIEW_MS = 3_500;
+
 export const Route = createFileRoute("/join/$slug")({
   loader: async ({ params }) => {
     try {
       const res = await withDeadline(
         previewSessionBySlug({ data: { slug: params.slug } }),
-        SSR_LOADER_DEADLINE_MS,
+        JOIN_SSR_PREVIEW_MS,
         null,
         "join.$slug preview",
       );
       if (!res?.found) return { preview: null };
       return {
         preview: {
+          id: res.id ?? null,
           title: res.title ?? null,
           startAt: res.startAt ?? null,
           venueName: res.venueName ?? null,
@@ -121,6 +126,7 @@ function JoinSlugPage() {
   const { slug } = Route.useParams();
   const { preview: initialPreview } = Route.useLoaderData();
   const { user, loading: authLoading } = useAuth();
+  const resolvedOnce = useRef<string | null>(null);
   const preview = useServerFn(previewSessionBySlug);
 
   useEffect(() => {
@@ -129,27 +135,55 @@ function JoinSlugPage() {
 
   const q = useQuery({
     queryKey: ["join-slug-preview", slug],
-    queryFn: () => preview({ data: { slug } }),
+    queryFn: async () => {
+      const started = Date.now();
+      try {
+        const result = await withTimeout(
+          preview({ data: { slug } }), JOIN_CLIENT_PREVIEW_MS, "join link preview",
+        );
+        track("join.deeplink_load", {
+          outcome: result?.found ? "ready" : "not_found",
+          duration_ms: Math.min(30_000, Date.now() - started),
+        });
+        return result;
+      } catch (error) {
+        track("join.deeplink_load", {
+          outcome: error instanceof TimeoutError ? "timeout" : "error",
+          duration_ms: Math.min(30_000, Date.now() - started),
+        });
+        throw error;
+      }
+    },
     staleTime: 60_000,
-    retry: 1,
+    refetchOnWindowFocus: false,
+    retry: false, // no hidden repeated server calls when a mobile radio is weak
   });
 
-  if (!authLoading && user && q.data?.found && q.data.id) {
-    track("deeplink.resolved", { surface: "join-slug", slug, sessionId: q.data.id });
+  // The public SSR preview already includes the public session ID. A
+  // signed-in player must not wait on a second server-function round trip to
+  // navigate to the real (server-authorized) participant/paid join route.
+  const sessionId = (q.data?.found && q.data.id) || initialPreview?.id || null;
+  useEffect(() => {
+    if (!authLoading && user && sessionId && resolvedOnce.current !== sessionId) {
+      resolvedOnce.current = sessionId;
+      track("deeplink.resolved", { surface: "join-slug", slug, sessionId });
+    }
+    if (!authLoading && !user && (q.data?.found || initialPreview?.id)) {
+      stashDeepLink({ kind: "join", slug, href: `/join/${slug}` });
+    }
+  }, [authLoading, user, sessionId, q.data, slug, initialPreview]);
+
+  if (!authLoading && user && sessionId) {
     return (
       <Navigate
         to="/sessions/$sessionId"
-        params={{ sessionId: q.data.id }}
+        params={{ sessionId }}
         search={{ source: "join", join: slug } as never}
       />
     );
   }
 
-  if (!authLoading && !user && q.data?.found) {
-    stashDeepLink({ kind: "join", slug, href: `/join/${slug}` });
-  }
-
-  if (!q.isLoading && q.data && !q.data.found) {
+  if (!initialPreview?.id && !q.isLoading && q.data && !q.data.found) {
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div>
@@ -174,11 +208,33 @@ function JoinSlugPage() {
     );
   }
 
+  if (!initialPreview?.id && q.isError) {
+    return (
+      <div role="alert" data-testid="join-preview-recovery"
+        className="grid min-h-[75vh] place-items-center bg-background px-6 text-center">
+        <div className="max-w-sm space-y-4">
+          <h1 className="text-xl font-semibold text-pearl">Session link is taking too long</h1>
+          <p className="text-sm text-mist">
+            Your invite is still safe. Please try loading it again; your place is
+            not booked until you confirm joining.
+          </p>
+          <button type="button" onClick={() => q.refetch()}
+            className="min-h-11 rounded-full border border-emerald-core px-6 text-sm font-semibold">
+            Retry session preview
+          </button>
+          <p><Link to="/sessions" className="text-sm text-emerald-glow underline">
+            Browse sessions
+          </Link></p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <PublicSessionPreview
       initialPreview={initialPreview}
       data={q.data?.found ? q.data : null}
-      loading={q.isLoading || authLoading}
+      loading={(q.isLoading && !initialPreview?.id) || authLoading}
       redirectPath={`/join/${slug}`}
       kind="join"
     />

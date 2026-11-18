@@ -1,0 +1,18 @@
+# Spec036 R202 — Mobile OAuth Callback, Fast Session Join, Auth Gate Health
+18 November 2026 MYT · owner screenshot at ~17:21 · P0
+
+## Owner and production evidence
+Android Chrome screenshot shows https://ilwirsports.app/auth/callback stuck on a loading spinner, with no visible recovery control. WhatsApp recipient shared that screenshot and said "Keeps on loading." A third marked Home screenshot requests Authentication Gate and Join Performance signals inside Today at a glance.
+
+Read-only production client_error_occurrences: OAuth callback no session after redirect occurred at 2026-11-18 09:20:47Z (17:20:47 MYT). Last 48h client analytics: 15 deeplink_login_landing, 14 join_attempt, 8 join_failed, 6 join_success events. Events do not equal unique players. The actual public scheduled RSX futsal session is ID abb1befa-56cc-45e1-8393-2f95e527784f, slug rsx-9pm-to-11-pm-amvh, start 21:00 MYT, RM5, capacity 30. No actual join, payment, session or XP was changed.
+
+## Root causes and R202 source changes
+1. auth.callback.tsx awaited Supabase setSession, exchangeCodeForSession and profiles.maybeSingle with no deadline, even though only the later session-wait helper had a bounded timer. R202 bounds broker/PKCE exchange at 5s, session restore at 3.5s (bare 1s), and profile lookup at 2.5s. At 4s it renders Retry sign in / Browse sessions; a 14s same-origin watchdog prevents a dead spinner after router/SDK hydration stalls. Error routing to /login preserves a strictly allowlisted /join deep link, never logs tokens, OAuth code or the full redirect. No auth or phone/gender/payment checks bypassed.
+2. AuthBoot had a SIGNED_IN-triggered hard redirect racing the callback. R202 gives the callback sole authority for destination selection and only consumes the stashed deep link after successful authentication. Other auth protections remain.
+3. /join/$slug SSR preview was missing its public session ID, forcing a second client server read before an authenticated redirect. R202 includes the public ID and redirects verified signed-in players immediately while client preview requests are capped at 3.5s and SSR loader at 2.5s. Slow queries stop retrying indefinitely; the visitor sees an explicit retry recovery UI.
+4. Staff-only Today at a glance now includes two independent measurements: auth.gate.result (actual boot confirmed/unconfirmed), auth.callback.result (success/failed/timeout plus existing production OAuth errors), and join.deeplink_load (observed ready within 3 seconds, slow/error, p95) alongside action attempts/results. Read-only staff role enforcement remains before service client import. Aggregate readings limited to 5000 recent events; shared last-day analytics query avoids extra waterfall. No measurements = explicitly NOT MEASURED, never invented green.
+
+## Tests, deployment and remaining gates
+Focused Vitest suites include bounded token/PKCE/profile recovery, allowlisted redirects, session SSR-ID fast navigation, guest non-bypass, server read timeout, two staff signals, role gates and OAuth regression. Full 8GB TypeScript/prepush/commit review, PR merge, Lovable exact source import and deployment fingerprint on BOTH public domains are separate gates. Confirm pending R201 deploy status before requesting a new release; never duplicate an old deployment.
+
+Production mobile E2E remains open: Android Chrome/Samsung/WhatsApp in-app browser, same-browser OAuth PKCE verifier, consented QA new account gender/phone onboarding, approved paid/free joining and QR/pay-at-venue. Unit tests or HTTP200 alone do not prove it. No real participant/payment/XP/WhatsApp/email record was mutated. GSC, article pipeline, Golden and other Spec036 annotations remain unchanged and tracked.
