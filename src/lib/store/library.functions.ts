@@ -100,15 +100,18 @@ export const listMyLibrary = createServerFn({ method: "GET" })
  * A browser navigation carries no `Authorization` header and this app keeps the
  * Supabase session in localStorage (not cookies), so every signed-in download
  * was refused 401 by the API route. This server fn runs behind the auth
- * middleware (the client attaches the bearer token to server-fn calls), applies
- * the SAME `authorizeDownload` decision (ownership, revocation, guarded consume,
- * audit), and returns the short-lived signed URL for the client to open.
+ * middleware (the client attaches the bearer token to server-fn calls), and
+ * calls an atomic service-only SQL function to check ownership, active status,
+ * current asset, download limit, consumption and audit in one transaction.
+ * It returns a 60s one-use app-domain ticket, never a storage signed URL.
+ * Redeeming that ticket re-checks CURRENT entitlement and asset status.
  *
  * Identity comes only from the middleware context — never from input.
  */
 export type LibraryDownloadResult =
   | { ok: true; url: string; expiresIn: number }
-  | { ok: false; reason: "not_found" | "revoked" | "limit_reached" | "asset_missing" | "unauthenticated" | "not_owner" };
+  | { ok: false; reason: "not_found" | "revoked" | "limit_reached" |
+      "asset_missing" | "unauthenticated" | "not_owner" | "delivery_unavailable" };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -121,16 +124,29 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<LibraryDownloadResult> => {
     const userId = (context as { userId?: string }).userId ?? null;
-    const { authorizeDownload } = await import("@/lib/store/digital-delivery.server");
-    const decision = await authorizeDownload({
-      entitlementId: data.entitlementId,
-      userId,
-      guestToken: null,
-    });
-    if (decision.allowed) return { ok: true, url: decision.url, expiresIn: decision.expiresIn };
-    // not_owner is reported as not_found to the client (anti-enumeration, T022).
-    const reason = decision.reason === "not_owner" ? "not_found" : decision.reason;
-    return { ok: false, reason };
+    if (!userId) return { ok: false, reason: "unauthenticated" };
+    // R201 atomic SQL transaction: owner check + download-limit consume +
+    // private ticket insert + audit. No signed URL is created or leaked, and
+    // a failed ticket insertion cannot accidentally consume a download.
+    const ticketId = crypto.randomUUID();
+    const { data: claimed, error } = await supabaseAdmin.rpc(
+      "issue_store_download_ticket" as any,
+      { p_ticket: ticketId, p_entitlement: data.entitlementId, p_user: userId },
+    );
+    const result = claimed as { allowed?: boolean; reason?: string; expires_in?: number } | null;
+    if (error || !result) return { ok: false, reason: "delivery_unavailable" };
+    if (result.allowed !== true) {
+      if (result.reason === "revoked" || result.reason === "limit_reached" ||
+          result.reason === "asset_missing") {
+        return { ok: false, reason: result.reason };
+      }
+      return { ok: false, reason: "not_found" };
+    }
+    return {
+      ok: true,
+      url: "https://ilwirsports.app/api/store/ticket/" + ticketId,
+      expiresIn: 60,
+    };
   });
 
 /**

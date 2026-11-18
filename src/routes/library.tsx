@@ -38,7 +38,7 @@ export function LibraryPage() {
 
   // Phase C (C3): a plain <a href> to the API route carries no bearer token
   // (the session lives in localStorage), so signed-in downloads were 401. The
-  // server fn runs behind the auth middleware and returns the signed URL.
+  // server fn runs behind auth and returns a one-use app-domain download ticket.
   const downloadFn = useServerFn(getLibraryDownloadUrl);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   // C2-03: a refused or failed tap stays on this page as a plain message with a
