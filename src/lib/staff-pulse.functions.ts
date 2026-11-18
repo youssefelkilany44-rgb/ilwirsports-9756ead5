@@ -57,11 +57,63 @@ export type NeedsActionPulse = {
   pendingPayments: number;
 };
 
+/** R202: per-event, privacy-minimal auth and join diagnostics, not user counts. */
+export type AuthGatePulse = {
+  confirmedBoots: number;
+  unconfirmedBoots: number;
+  callbackSuccess: number;
+  callbackFailed: number;
+  callbackTimeout: number;
+  oauthErrorOccurrences: number;
+  tracked: boolean;
+  truncated: boolean;
+};
+export type JoinSpeedPulse = {
+  attempts: number;
+  joined: number;
+  failed: number;
+  measured: number;
+  fast: number;
+  slow: number;
+  unavailable: number;
+  p95Ms: number | null;
+  tracked: boolean;
+  truncated: boolean;
+};
+
+export const JOIN_LINK_FAST_MS = 3_000;
+/** Pure helper: never confuse no samples with 100% healthy. */
+export function joinSpeedSummary(rows: Array<{ name: string; props?: Record<string, unknown> | null }>): JoinSpeedPulse {
+  const samples = rows.filter((r) => r.name === "join.deeplink_load");
+  const durations = samples
+    .map((r) => r.props?.duration_ms)
+    .filter((ms): ms is number => typeof ms === "number" && Number.isFinite(ms) && ms >= 0)
+    .sort((a,b) => a-b);
+  const fast = samples.filter((r) => r.props?.outcome === "ready" &&
+    typeof r.props?.duration_ms === "number" && r.props.duration_ms <= JOIN_LINK_FAST_MS).length;
+  const unavailable = samples.filter((r) => r.props?.outcome === "timeout" ||
+    r.props?.outcome === "error").length;
+  return {
+    attempts: rows.filter((r) => r.name === "join_attempt").length,
+    joined: rows.filter((r) => r.name === "join_success").length,
+    failed: rows.filter((r) => r.name === "join_failed").length,
+    measured: samples.length,
+    fast,
+    slow: samples.length - fast,
+    unavailable,
+    p95Ms: durations.length ? durations[Math.ceil(durations.length * .95)-1] : null,
+    tracked: samples.length > 0,
+    truncated: false,
+  };
+}
+
 export type StaffPulse = {
   signups: PulseSection<SignupPulse>;
   errors: PulseSection<ErrorPulse>;
   visitors: PulseSection<VisitorPulse>;
   needsAction: PulseSection<NeedsActionPulse>;
+  authGate: PulseSection<AuthGatePulse>;
+  joinSpeed: PulseSection<JoinSpeedPulse>;
   /** ISO instant of the MYT midnight the "today" bucket started at. */
   mytDayStart: string;
   generatedAt: string;
@@ -119,8 +171,17 @@ export const getStaffPulse = createServerFn({ method: "GET" })
     const dayStart = mytDayStart(now);
     const d2 = new Date(now - 2 * DAY_MS).toISOString();
     const d7 = new Date(now - 7 * DAY_MS).toISOString();
+    const d1 = new Date(now - DAY_MS).toISOString();
 
-    const [signups, errors, visitors, needsAction] = await Promise.all([
+    // Share one bounded 24h event read between the two new signals.
+    // Awaiting a PostgREST builder twice would issue two network requests;
+    // Promise.resolve ensures one request without delaying other tiles.
+    const journeyEvents = Promise.resolve(client.from("analytics_events")
+      .select("name, props, created_at")
+      .gte("created_at", d1).order("created_at", { ascending: false })
+      .limit(PULSE_ROW_CAP));
+
+    const [signups, errors, visitors, needsAction, authGate, joinSpeed] = await Promise.all([
       section<SignupPulse>(async () => {
         const [today, two, seven] = await Promise.all([
           countWhere(client, "profiles", (q) => q.gte("created_at", dayStart.toISOString())),
@@ -184,6 +245,35 @@ export const getStaffPulse = createServerFn({ method: "GET" })
         ]);
         return { pendingClubJoins, openReports, pendingPayments };
       }),
+      section<AuthGatePulse>(async () => {
+        const [events, incidents] = await Promise.all([
+          journeyEvents,
+          client.from("client_error_occurrences").select("source, occurred_at")
+            .gte("occurred_at", d1).order("occurred_at", { ascending: false }).limit(PULSE_ROW_CAP),
+        ]);
+        if (events.error) throw events.error;
+        if (incidents.error) throw incidents.error;
+        const rows = (events.data ?? []) as Array<{ name: string; props?: Record<string, unknown> }>;
+        const errRows = (incidents.data ?? []) as Array<{ source: string }>;
+        const outcomes = rows.filter((r) => r.name === "auth.callback.result");
+        const boots = rows.filter((r) => r.name === "auth.gate.result");
+        return {
+          confirmedBoots: boots.filter((r) => r.props?.outcome === "confirmed").length,
+          unconfirmedBoots: boots.filter((r) => r.props?.outcome === "unconfirmed").length,
+          callbackSuccess: outcomes.filter((r) => r.props?.outcome === "success").length,
+          callbackFailed: outcomes.filter((r) => r.props?.outcome === "failed").length,
+          callbackTimeout: outcomes.filter((r) => r.props?.outcome === "timeout").length,
+          oauthErrorOccurrences: errRows.filter((r) => r.source === "oauth-callback").length,
+          tracked: outcomes.length > 0 || boots.length > 0,
+          truncated: rows.length >= PULSE_ROW_CAP || errRows.length >= PULSE_ROW_CAP,
+        };
+      }),
+      section<JoinSpeedPulse>(async () => {
+        const { data, error } = await journeyEvents;
+        if (error) throw error;
+        const rows = (data ?? []) as Array<{ name: string; props?: Record<string, unknown> }>;
+        return { ...joinSpeedSummary(rows), truncated: rows.length >= PULSE_ROW_CAP };
+      }),
     ]);
 
     return {
@@ -191,6 +281,8 @@ export const getStaffPulse = createServerFn({ method: "GET" })
       errors,
       visitors,
       needsAction,
+      authGate,
+      joinSpeed,
       mytDayStart: dayStart.toISOString(),
       generatedAt: new Date(now).toISOString(),
     };

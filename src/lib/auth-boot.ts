@@ -30,6 +30,10 @@ import { resetQueryCacheForSignOut } from "@/lib/query-client-registry";
 function replayDeferredDeepLinkOnAuth(): void {
   if (typeof window === "undefined") return;
   const path = window.location.pathname;
+  // R202: the callback now owns its awaited exchange and destination. An
+  // eager SIGNED_IN hard navigation here races that exchange on mobile and
+  // can tear down the callback before profile/next resolution has settled.
+  if (path === "/auth/callback") return;
   if (!path.startsWith("/auth")) {
     navLog("deeplink", "replay skipped (not /auth/*)", { path, peek: peekDeepLink() });
     return;
@@ -219,10 +223,19 @@ function startBoot(): Promise<void> {
   readyPromise = new Promise<void>((resolve) => {
     let settled = false;
     let authEventRevision = 0;
+    const startedAt = Date.now();
     const finish = () => {
       if (settled) return;
       settled = true;
       if (!state.ready) setState({ ready: true });
+      // R202: privacy-minimal proof that the actual client auth guard
+      // answered, or that it only fell back after the 900ms watchdog.
+      // Import lazily to avoid a circular authBoot -> analytics -> user chain.
+      const outcome = state.authConfirmed ? "confirmed" : "unconfirmed";
+      const duration_ms = Math.min(30_000, Math.max(0, Date.now() - startedAt));
+      void import("@/lib/analytics")
+        .then(({ track }) => track("auth.gate.result", { outcome, duration_ms }))
+        .catch(() => {});
       resolve();
     };
 

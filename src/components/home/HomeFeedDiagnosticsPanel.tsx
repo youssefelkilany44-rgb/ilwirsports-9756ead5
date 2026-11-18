@@ -14,6 +14,8 @@ import {
   type PulseSection,
   type SignupPulse,
   type VisitorPulse,
+  type AuthGatePulse,
+  type JoinSpeedPulse,
 } from "@/lib/staff-pulse.functions";
 import { Button } from "@/components/ui/button";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
@@ -138,6 +140,8 @@ export function StaffPulsePanel() {
           <ErrorsTile section={q.data.errors} showAdminLink={isAdmin} />
           <VisitorsTile section={q.data.visitors} />
           <NeedsActionTile section={q.data.needsAction} />
+          <AuthGateTile section={q.data.authGate} />
+          <JoinSpeedTile section={q.data.joinSpeed} />
         </div>
       ) : null}
 
@@ -407,4 +411,75 @@ function toCheck(
     };
   }
   return { name, status: "ok", value: `${rowsText} · ${latency}`, threshold };
+}
+
+
+/**
+ * R202 — two truthful, staff-only production health signals.
+ * "No samples" must never appear as a green OK, and these are event
+ * counts rather than unique people or completed payment confirmations.
+ */
+function AuthGateTile({ section }: { section: PulseSection<AuthGatePulse> }) {
+  if (!section.ok) return (
+    <Tile testId="staff-pulse-auth-gate" label="Authentication gate · 24h"><SectionFailed /></Tile>
+  );
+  const v = section.value;
+  const issues = v.unconfirmedBoots + v.callbackFailed +
+    v.callbackTimeout + v.oauthErrorOccurrences;
+  const status = issues > 0
+    ? "Attention: auth failures observed"
+    : v.confirmedBoots > 0
+      ? "Auth gate responding"
+      : "Awaiting auth-boot measurements";
+  return (
+    <Tile testId="staff-pulse-auth-gate" label="Authentication gate · 24h">
+      <div className="space-y-2" data-testid="staff-auth-gate-signal">
+        <p className={issues > 0 ? "text-amber-400" : "text-muted-foreground"}>
+          {status}
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
+          <span>Boot confirmed <strong>{v.confirmedBoots}</strong></span>
+          <span>Boot unresolved <strong>{v.unconfirmedBoots}</strong></span>
+          <span>Callback success <strong>{v.callbackSuccess}</strong></span>
+          <span>Callback failed/slow <strong>{v.callbackFailed + v.callbackTimeout}</strong></span>
+        </div>
+        <p className="text-[10px] text-muted-foreground">
+          Callback error occurrences: {v.oauthErrorOccurrences}. This measures
+          client outcomes, not a bypass of server authorization.
+          {v.truncated ? " Sample capped; some events may be missing." : ""}
+        </p>
+      </div>
+    </Tile>
+  );
+}
+
+function JoinSpeedTile({ section }: { section: PulseSection<JoinSpeedPulse> }) {
+  if (!section.ok) return (
+    <Tile testId="staff-pulse-join-speed" label="Session join speed · 24h"><SectionFailed /></Tile>
+  );
+  const v = section.value;
+  const status = !v.tracked
+    ? "Awaiting join-link timings"
+    : v.unavailable > 0 || v.fast / Math.max(1, v.measured) < .8
+      ? "Slow or failed join previews detected"
+      : "Join link previews are responding quickly";
+  return (
+    <Tile testId="staff-pulse-join-speed" label="Session join speed · 24h">
+      <div className="space-y-2" data-testid="staff-join-speed-signal">
+        <p className={v.tracked && v.unavailable > 0 ? "text-amber-400" : "text-muted-foreground"}>
+          {status}
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
+          <span>Ready within 3s <strong>{v.fast}/{v.measured}</strong></span>
+          <span>Slow/failed <strong>{v.slow}</strong></span>
+          <span>p95 <strong>{v.p95Ms === null ? "Not measured" : `${v.p95Ms} ms`}</strong></span>
+        </div>
+        <p className="text-[10px] text-muted-foreground">
+          Separate join action events: {v.attempts} attempts, {v.joined} successes,
+          {v.failed} failures. Events are not unique players or proof of payment.
+          {v.truncated ? " Sample capped; some events may be missing." : ""}
+        </p>
+      </div>
+    </Tile>
+  );
 }

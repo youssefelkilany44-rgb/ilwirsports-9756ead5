@@ -1,158 +1,253 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { FullPageLoader } from "@/components/ui/loading";
 import { reportClientError } from "@/lib/error-reporter";
 import { waitForOAuthSession } from "@/lib/oauth-callback-session";
-import { safeRedirectOr } from "@/lib/redirect-allowlist";
+import { safeRedirectOr, isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { readCallbackTokens, scrubCallbackUrl } from "@/lib/oauth-callback-tokens";
+import { peekDeepLink, consumeDeepLink } from "@/lib/deferred-deeplink";
+import { withTimeout, TimeoutError } from "@/lib/timeout";
+import { track } from "@/lib/analytics";
+
+/**
+ * R202: No mobile OAuth callback step is allowed to hold the spinner forever.
+ * A timeout is a FAILED authentication attempt, never permission to skip the
+ * server's authentication, gender/phone or session payment gates.
+ */
+export const AUTH_CALLBACK_EXCHANGE_MS = 5_000;
+export const AUTH_CALLBACK_PROFILE_MS = 2_500;
+export const AUTH_CALLBACK_WATCHDOG_MS = 14_000;
+export const AUTH_CALLBACK_SLOW_NOTICE_MS = 4_000;
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
-    meta: [{ title: "Signing you in — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+    meta: [
+      { title: "Signing you in — ILWIR" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
   }),
   component: CallbackPage,
 });
 
+function savedJoinDestination(): string | null {
+  try {
+    const pending = peekDeepLink()?.href ?? null;
+    return isSafeInternalPath(pending) ? pending : null;
+  } catch {
+    return null;
+  }
+}
+
+function callbackDestination(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("next");
+  return raw === null ? savedJoinDestination() : safeRedirectOr(raw, "/");
+}
+
 function CallbackPage() {
   const navigate = useNavigate();
+  const [slow, setSlow] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
-    const go = async () => {
-      let next: string | null = null;
-      // Captured BEFORE replaceState scrubs the tokens out of the URL below.
-      // Re-reading window.location afterwards always saw a clean URL, so a
-      // real broker-token callback got the short 1.5s budget.
-      let hadCallbackPayload = false;
-      if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        // Surface OAuth provider errors (e.g. Apple user cancelled, access_denied)
-        // back to /login as an inline error instead of a silent bounce.
-        const oauthError = params.get("error") || params.get("error_code");
-        const oauthDesc = params.get("error_description");
-        if (oauthError) {
-          const search = new URLSearchParams();
-          search.set("oauth_error", oauthError);
-          if (oauthDesc) search.set("oauth_error_description", oauthDesc);
-          return navigate({
-            to: "/login",
-            search: Object.fromEntries(search),
-          });
-        }
-        // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
-        // When NO explicit `next` param exists, pass null (not "/") so
-        // resolveNextStep can correctly prioritize onboarding for new users.
-        // safeRedirectOr only substitutes the fallback when `next` is present
-        // but invalid — a missing param must not masquerade as an explicit "/".
-        const rawNext = params.get("next");
-        next = rawNext !== null ? safeRedirectOr(rawNext, "/") : null;
-        // Phase D v4 A-01: the Lovable OAuth broker returns the Supabase
-        // tokens in the URL (fragment or query) without expires_in/token_type,
-        // which supabase-js's auto-detection rejects. Install them ourselves.
-        const brokerTokens = readCallbackTokens(window.location.href);
-        hadCallbackPayload = Boolean(brokerTokens) || params.has("code");
-        if (brokerTokens) {
-          try {
-            window.history.replaceState(window.history.state, "", scrubCallbackUrl(window.location.href));
-          } catch {
-            /* ignore */
-          }
-          // setSession THROWS (not returns) on a malformed JWT ("Invalid UTF-8
-          // sequence" from decodeJWT) — catch it so the page never hangs.
-          let error: { message: string } | null = null;
-          try {
-            ({ error } = await supabase.auth.setSession(brokerTokens));
-          } catch (e) {
-            error = { message: String((e as Error)?.message ?? e).slice(0, 160) };
-          }
-          if (error) {
-            void reportClientError({
-              source: "oauth-callback",
-              message: "broker token setSession failed",
-              context: { provider_error: error.message },
-            });
-            return navigate({
-              to: "/login",
-              search: { oauth_error: "session_failed", oauth_error_description: error.message },
-            });
-          }
-        }
-        const code = params.get("code");
-        if (code && !brokerTokens) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) {
-            void reportClientError({
-              source: "oauth-callback",
-              message: "PKCE exchange failed",
-              context: { provider_error: error.message },
-            });
-            return navigate({
-              to: "/login",
-              search: {
-                oauth_error: "exchange_failed",
-                oauth_error_description: error.message,
-              },
-            });
-          }
-        }
-      }
-      // A fresh mobile OAuth redirect can take longer than the app shell's
-      // normal auth-boot budget. Wait here for Supabase's initial session or
-      // SIGNED_IN event before deciding that Google did not establish one.
-      //
-      // A BARE callback (no broker tokens, no `?code`, and no provider error —
-      // the error case already returned above) has nothing to wait for, so
-      // holding the full budget just made the page look stuck (D-056: was
-      // ~8-12s, target ≤5s). Only a callback that actually carried something
-      // gets the long wait.
-      const session = await waitForOAuthSession(
-        supabase.auth,
-        hadCallbackPayload ? 8_000 : 1_500,
-      );
-      if (cancelled) return;
-      if (!session) {
-        void reportClientError({
-          source: "oauth-callback",
-          message: "no session after OAuth redirect",
-          context: {
-            had_hash: typeof window !== "undefined" && window.location.hash.length > 1,
-            query_keys: typeof window !== "undefined" ? Array.from(new URLSearchParams(window.location.search).keys()).join(",") : "",
-          },
+    let navigated = false;
+    const began = Date.now();
+    const logResult = (outcome: "success" | "failed" | "timeout", stage: string) => {
+      // Do not include OAuth code, token, full redirect, path, email or user ID.
+      try {
+        track("auth.callback.result", {
+          outcome,
+          stage,
+          duration_ms: Math.max(0, Math.min(30_000, Date.now() - began)),
         });
-        return navigate({
-          to: "/login",
-          search: { oauth_error: "no_session" },
-        });
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarded")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      const dest = resolveNextStep({
-        redirect: next,
-        onboardingComplete: Boolean(profile?.onboarded),
-      });
-      // href (not to+search:true): drops the callback's scrubbed ?next= and
-      // keeps any query inside dest; replace removes /auth/callback from history.
-      navigate({ href: dest, replace: true });
+      } catch { /* telemetry cannot affect sign-in */ }
     };
-    // Any unexpected throw must end on /login, never an endless spinner.
-    go().catch((e) => {
-      if (cancelled) return;
+    let next = callbackDestination();
+
+    const login = (
+      reason: string,
+      stage: string,
+      detail?: string,
+    ) => {
+      if (cancelled || navigated) return;
+      navigated = true;
+      logResult(reason === "timeout" ? "timeout" : "failed", stage);
       void reportClientError({
         source: "oauth-callback",
-        message: "callback crashed",
-        context: { err: String((e as Error)?.message ?? e).slice(0, 120) },
+        message: reason === "timeout" ? "OAuth callback timed out" : "OAuth callback failed",
+        // Keep the context limited to bounded, non-identifying stage/reason.
+        context: { stage, reason },
       });
-      navigate({ to: "/login", search: { oauth_error: "callback_crashed" } });
-    });
+      navigate({
+        to: "/login",
+        search: {
+          oauth_error: reason,
+          ...(detail ? { oauth_error_description: detail.slice(0, 160) } : {}),
+          ...(next ? { redirect: next } : {}),
+        },
+        replace: true,
+      });
+    };
+
+    // Users must always see a recovery link even if a third-party SDK hangs.
+    const slowTimer = window.setTimeout(() => {
+      if (!cancelled && !navigated) setSlow(true);
+    }, AUTH_CALLBACK_SLOW_NOTICE_MS);
+    const watchdog = window.setTimeout(() => {
+      if (cancelled || navigated || window.location.pathname !== "/auth/callback") return;
+      // The router may itself be waiting on hydration. Navigate via a hard
+      // same-origin login URL rather than showing a dead spinner indefinitely.
+      logResult("timeout", "watchdog");
+      void reportClientError({
+        source: "oauth-callback",
+        message: "OAuth callback watchdog reached",
+        context: { stage: "watchdog" },
+      });
+      const retry = new URL("/login", window.location.origin);
+      retry.searchParams.set("oauth_error", "timeout");
+      if (next) retry.searchParams.set("redirect", next);
+      window.location.replace(retry.pathname + retry.search);
+    }, AUTH_CALLBACK_WATCHDOG_MS);
+
+    const go = async () => {
+      if (typeof window === "undefined") return;
+      const params = new URLSearchParams(window.location.search);
+      const oauthError = params.get("error") || params.get("error_code");
+      if (oauthError) {
+        login(oauthError, "provider", params.get("error_description") ?? undefined);
+        return;
+      }
+
+      // Capture the intended destination BEFORE scrubbing broker credentials.
+      const explicitNext = params.get("next");
+      next = explicitNext === null ? savedJoinDestination() : safeRedirectOr(explicitNext, "/");
+      const brokerTokens = readCallbackTokens(window.location.href);
+      // The trusted SDK may return a fully established session immediately.
+      // Re-reading it from browser storage can lag on mobile; do not wait on
+      // that second lookup when the exchange has already authenticated.
+      let establishedSession: Session | null = null;
+      const code = params.get("code");
+      const hadPayload = Boolean(brokerTokens || code);
+
+      if (brokerTokens) {
+        try {
+          window.history.replaceState(window.history.state, "", scrubCallbackUrl(window.location.href));
+        } catch { /* safe URL scrubbing is best effort */ }
+        try {
+          const { data, error } = await withTimeout(
+            supabase.auth.setSession(brokerTokens),
+            AUTH_CALLBACK_EXCHANGE_MS,
+            "oauth broker setSession",
+          );
+          if (cancelled || navigated) return;
+          if (error) {
+            login("session_failed", "broker");
+            return;
+          }
+          establishedSession = data?.session ?? null;
+        } catch (error) {
+          login(error instanceof TimeoutError ? "timeout" : "session_failed", "broker");
+          return;
+        }
+      } else if (code) {
+        try {
+          const { data, error } = await withTimeout(
+            supabase.auth.exchangeCodeForSession(code),
+            AUTH_CALLBACK_EXCHANGE_MS,
+            "oauth PKCE exchange",
+          );
+          if (cancelled || navigated) return;
+          if (error) {
+            login("exchange_failed", "pkce");
+            return;
+          }
+          establishedSession = data?.session ?? null;
+        } catch (error) {
+          login(error instanceof TimeoutError ? "timeout" : "exchange_failed", "pkce");
+          return;
+        }
+      }
+
+      const session = establishedSession ?? await waitForOAuthSession(
+        supabase.auth,
+        hadPayload ? 3_500 : 1_000,
+      );
+      if (cancelled || navigated) return;
+      if (!session) {
+        login("no_session", hadPayload ? "session_restore" : "bare_callback");
+        return;
+      }
+
+      // Only the onboarding hint may be degraded: never skip a server auth
+      // check, and let the actual onboarding route enforce its own gate.
+      let onboarded: boolean | null = null;
+      try {
+        const { data: profile, error } = await withTimeout(
+          Promise.resolve(
+            supabase.from("profiles")
+              .select("onboarded")
+              .eq("id", session.user.id)
+              .maybeSingle(),
+          ),
+          AUTH_CALLBACK_PROFILE_MS,
+          "oauth profile lookup",
+        );
+        if (!error) onboarded = Boolean(profile?.onboarded);
+      } catch {
+        // Preserve a valid session; the destination still enforces its auth.
+        logResult("timeout", "profile_lookup");
+      }
+      if (cancelled || navigated) return;
+      // Prioritize explicit ?next=, then the preserved WhatsApp session link.
+      const destination = resolveNextStep({
+        redirect: next,
+        onboardingComplete: onboarded ?? false,
+      });
+      if (isSafeInternalPath(savedJoinDestination())) {
+        // Consume only after auth succeeded. A login failure keeps the intent.
+        consumeDeepLink();
+      }
+      navigated = true;
+      logResult("success", "complete");
+      navigate({ href: destination, replace: true });
+    };
+
+    go().catch(() => login("callback_crashed", "unexpected"));
+
     return () => {
       cancelled = true;
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(watchdog);
     };
   }, [navigate]);
 
-  return <FullPageLoader />;
+  return (
+    <div data-testid="auth-callback-gate" className="min-h-[60vh]">
+      <FullPageLoader label={slow ? "Sign-in is taking longer than expected" : "Securing your sign-in"} />
+      {slow && (
+        <div role="status" className="mx-auto max-w-sm space-y-3 px-6 pb-10 text-center">
+          <p className="text-sm text-mist">
+            Your session link is saved. If sign-in is not finishing, retry safely below.
+          </p>
+          <a data-testid="auth-callback-retry"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-emerald-core px-6 text-sm font-semibold text-pearl"
+            href={(() => {
+              const url = new URL("/login", typeof window === "undefined" ?
+                "https://ilwirsports.app" : window.location.origin);
+              const redirect = callbackDestination();
+              if (redirect) url.searchParams.set("redirect", redirect);
+              return url.pathname + url.search;
+            })()}>
+            Retry sign in
+          </a>
+          <p><a className="text-xs text-emerald-glow underline" href="/sessions">
+            Browse sessions instead
+          </a></p>
+        </div>
+      )}
+    </div>
+  );
 }
