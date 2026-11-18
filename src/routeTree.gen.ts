@@ -416,6 +416,7 @@ import { Route as ApiPublicStoreFeedTiktokDotcsvRouteImport } from './routes/api
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 import { Route as ApiStoreDownloadEntitlementIdRouteImport } from './routes/api.store.download.$entitlementId'
+import { Route as ApiStoreTicketTicketIdRouteImport } from './routes/api.store.ticket.$ticketId'
 import { Route as ClubsClubIdAnnouncementsNewRouteImport } from './routes/clubs_.$clubId.announcements.new'
 import { Route as ClubsClubIdTeamsNewRouteImport } from './routes/clubs_.$clubId.teams.new'
 import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
@@ -2559,6 +2560,11 @@ const ApiStoreDownloadEntitlementIdRoute =
     path: '/api/store/download/$entitlementId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiStoreTicketTicketIdRoute = ApiStoreTicketTicketIdRouteImport.update({
+  id: '/api/store/ticket/$ticketId',
+  path: '/api/store/ticket/$ticketId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubsClubIdAnnouncementsNewRoute =
   ClubsClubIdAnnouncementsNewRouteImport.update({
     id: '/clubs_/$clubId/announcements/new',
@@ -3065,6 +3071,7 @@ export interface FileRoutesByFullPath {
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/store/download/$entitlementId': typeof ApiStoreDownloadEntitlementIdRoute
+  '/api/store/ticket/$ticketId': typeof ApiStoreTicketTicketIdRoute
   '/clubs/$clubId/announcements/new': typeof ClubsClubIdAnnouncementsNewRoute
   '/clubs/$clubId/teams/new': typeof ClubsClubIdTeamsNewRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -3486,6 +3493,7 @@ export interface FileRoutesByTo {
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/store/download/$entitlementId': typeof ApiStoreDownloadEntitlementIdRoute
+  '/api/store/ticket/$ticketId': typeof ApiStoreTicketTicketIdRoute
   '/clubs/$clubId/announcements/new': typeof ClubsClubIdAnnouncementsNewRoute
   '/clubs/$clubId/teams/new': typeof ClubsClubIdTeamsNewRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -3914,6 +3922,7 @@ export interface FileRoutesById {
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/store/download/$entitlementId': typeof ApiStoreDownloadEntitlementIdRoute
+  '/api/store/ticket/$ticketId': typeof ApiStoreTicketTicketIdRoute
   '/clubs_/$clubId/announcements/new': typeof ClubsClubIdAnnouncementsNewRoute
   '/clubs_/$clubId/teams/new': typeof ClubsClubIdTeamsNewRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -4341,6 +4350,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/hitpay'
     | '/api/public/whatsapp/webhook'
     | '/api/store/download/$entitlementId'
+    | '/api/store/ticket/$ticketId'
     | '/clubs/$clubId/announcements/new'
     | '/clubs/$clubId/teams/new'
     | '/leagues/$leagueId/register/$seasonId'
@@ -4762,6 +4772,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/hitpay'
     | '/api/public/whatsapp/webhook'
     | '/api/store/download/$entitlementId'
+    | '/api/store/ticket/$ticketId'
     | '/clubs/$clubId/announcements/new'
     | '/clubs/$clubId/teams/new'
     | '/leagues/$leagueId/register/$seasonId'
@@ -5189,6 +5200,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/hitpay'
     | '/api/public/whatsapp/webhook'
     | '/api/store/download/$entitlementId'
+    | '/api/store/ticket/$ticketId'
     | '/clubs_/$clubId/announcements/new'
     | '/clubs_/$clubId/teams/new'
     | '/leagues/$leagueId/register/$seasonId'
@@ -5423,6 +5435,7 @@ export interface RootRouteChildren {
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   ApiStoreDownloadEntitlementIdRoute: typeof ApiStoreDownloadEntitlementIdRoute
+  ApiStoreTicketTicketIdRoute: typeof ApiStoreTicketTicketIdRoute
   ClubsClubIdAnnouncementsNewRoute: typeof ClubsClubIdAnnouncementsNewRoute
   ClubsClubIdTeamsNewRoute: typeof ClubsClubIdTeamsNewRoute
   LeaguesLeagueIdTeamTeamIdRoute: typeof LeaguesLeagueIdTeamTeamIdRoute
@@ -8290,6 +8303,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStoreDownloadEntitlementIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/store/ticket/$ticketId': {
+      id: '/api/store/ticket/$ticketId'
+      path: '/api/store/ticket/$ticketId'
+      fullPath: '/api/store/ticket/$ticketId'
+      preLoaderRoute: typeof ApiStoreTicketTicketIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs_/$clubId/announcements/new': {
       id: '/clubs_/$clubId/announcements/new'
       path: '/clubs/$clubId/announcements/new'
@@ -9331,6 +9351,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   ApiStoreDownloadEntitlementIdRoute: ApiStoreDownloadEntitlementIdRoute,
+  ApiStoreTicketTicketIdRoute: ApiStoreTicketTicketIdRoute,
   ClubsClubIdAnnouncementsNewRoute: ClubsClubIdAnnouncementsNewRoute,
   ClubsClubIdTeamsNewRoute: ClubsClubIdTeamsNewRoute,
   LeaguesLeagueIdTeamTeamIdRoute: LeaguesLeagueIdTeamTeamIdRoute,
