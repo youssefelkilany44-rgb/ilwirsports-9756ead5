@@ -1624,6 +1624,21 @@ function SessionDetailPageInner() {
   }
 
   async function confirmJoinIntent() {
+    // R206: public ID-only links are rendered during SSR without a client
+    // beforeLoad redirect. After the Dua, verify the actor before either
+    // opening a position picker or calling the authoritative join RPC.
+    // R205's shared gate waits boundedly for a late authenticated session:
+    // auth still loading must NEVER be treated as confirmed anonymous.
+    if (!authUser) {
+      try {
+        await requireAuthClient({ from: signInRedirect });
+      } catch {
+        setPendingJoinPick(null);
+        setShowDua(false);
+        navigate({ to: "/login", search: { redirect: signInRedirect } as never });
+        return;
+      }
+    }
     const initial = pendingJoinPick;
     setPendingJoinPick(null);
     setShowDua(false);

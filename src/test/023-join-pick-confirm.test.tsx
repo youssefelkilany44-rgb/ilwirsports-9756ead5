@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   myPayment: null as any,
   refetchLineup: vi.fn(),
   invalidatedQueries: [] as any[],
+  navigate: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -31,7 +32,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => <a {...props}>{children}</a>,
   notFound: vi.fn(),
   redirect: vi.fn(),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => state.navigate,
 }));
 
 vi.mock("@tanstack/react-start", () => {
@@ -74,7 +75,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: { id: state.userId }, authConfirmed: true }),
+  useAuth: () => ({ user: state.userId ? { id: state.userId } : null, authConfirmed: true }),
 }));
 vi.mock("@/lib/i18n", async (importOriginal) => {
   // Spec 023 T20: components translate through useI18n. Give the mock the real English copy so
@@ -328,6 +329,7 @@ import {
   joinAndClaimLineupSpot,
 } from "@/lib/lineup/lineup.functions";
 import { joinSession } from "@/lib/sessions.functions";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { toast } from "sonner";
 
 const GUIDE_KEY_PREFIX = "ilwir:how-session-works";
@@ -1350,5 +1352,40 @@ describe("023 LINEUP-PREMIUM: my spot actions and the take-spot confirm", () => 
         data: { session_id: "session-023", team_index: 0, slot: "FIXO" },
       }),
     );
+  });
+});
+
+describe("R206 recurring public session ID-only guest join recovery", () => {
+  it("returns a guest to sign-in with the original session after the intention dialog, without creating a join", async () => {
+    // Reproduces the live /sessions/<uuid> fallback used by recurring sessions
+    // whose public slug is null. Guest must not reach the join RPC or a dead end.
+    state.userId = "";
+    state.lineupData = null;
+    setSession({ fee_cents: 500 });
+    vi.mocked(requireAuthClient).mockRejectedValue(new Error("authentication required"));
+
+    render(<SessionDetailPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Join session$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith({
+      to: "/login",
+      search: { redirect: "/sign-in" },
+    }));
+    expect(requireAuthClient).toHaveBeenCalledWith({ from: "/sign-in" });
+    expect(joinSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps an already authenticated player's standard join path unchanged", async () => {
+    state.userId = "player-023";
+    state.lineupData = null;
+    vi.mocked(joinSession).mockResolvedValue({ status: "joined" } as any);
+    render(<SessionDetailPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Join session$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+
+    await waitFor(() => expect(joinSession).toHaveBeenCalled());
+    expect(requireAuthClient).not.toHaveBeenCalled();
+    expect(state.navigate).not.toHaveBeenCalled();
   });
 });
