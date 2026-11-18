@@ -84,7 +84,7 @@ describe("requireAuthClient — cold start (P0 logged-out flash)", () => {
       expect(completed).toBe(false); // 900ms means UNKNOWN, not ANONYMOUS
 
       const lateSession = { user: { id: "user-late", email: "late@x.com" }, access_token: "t" };
-      onAuthEvent?.("SIGNED_IN", lateSession);
+      (onAuthEvent as unknown as (event: string, session: any) => void)("SIGNED_IN", lateSession);
       await expect(gatePromise).resolves.toBeUndefined();
     } finally {
       vi.useRealTimers();
@@ -108,7 +108,7 @@ describe("requireAuthClient — cold start (P0 logged-out flash)", () => {
       await vi.advanceTimersByTimeAsync(900 + AUTH_CONFIRM_GRACE_MS + 50);
       const result = await observed;
       expect(result.redirected).toBe(true);
-      expect(result.error).toMatchObject({
+      expect("error" in result ? result.error : null).toMatchObject({
         opts: { to: "/login", search: {
           redirect: "/join/rsx-9pm-to-11-pm-amvh",
           oauth_error: "timeout",
