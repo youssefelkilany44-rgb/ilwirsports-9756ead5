@@ -10,6 +10,10 @@ import { join } from "node:path";
 
 const REPO = join(__dirname, "..", "..");
 const cleanup: string[] = [];
+// One detached checkout is sufficient: all test cases mutate only generated
+// version metadata, never the Git branch or tracked runtime source. This avoids
+// five costly full worktree copies on the Windows CI/dev machine.
+let cachedDetachedDir: string | null = null;
 
 function git(args: string[], cwd: string) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -26,9 +30,11 @@ afterAll(() => {
 }, 120_000);
 
 function detachedWorktree(): string {
+  if (cachedDetachedDir) return cachedDetachedDir;
   const dir = join(mkdtempSync(join(tmpdir(), "version-branch-")), "wt");
   cleanup.push(dir);
   git(["worktree", "add", "--detach", dir, "HEAD"], REPO);
+  cachedDetachedDir = dir;
   return dir;
 }
 

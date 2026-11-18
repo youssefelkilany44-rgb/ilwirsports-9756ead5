@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { computeRuntimeSourceDigest } from "./lib/source-integrity.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
@@ -121,6 +122,11 @@ const version = {
   branch,
   repo_owner: owner,
   repo_name: name,
+  // Independent source-tree digest. NEVER represent it as a Git commit SHA:
+  // Lovable may lack git metadata, but a full runtime-source snapshot can be
+  // compared against the same scheme on a reviewed checkout. The provider's
+  // x-deployment-id and real browser behavior remain separate acceptance.
+  source_integrity: computeRuntimeSourceDigest(root),
 };
 
 mkdirSync(join(outRoot, "public"), { recursive: true });
