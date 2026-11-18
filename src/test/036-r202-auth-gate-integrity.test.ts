@@ -52,3 +52,24 @@ describe("Spec036 R202 auth gate and join redirect integrity", () => {
     expect(panel).toContain("Awaiting join-link timings");
   });
 });
+
+
+describe("R203 bot-generated authentication safety regressions", () => {
+  it("protects against A→B→A stale preview auth broker replies on account switch", () => {
+    const storage = source("src/integrations/supabase/previewAuthStorage.ts");
+    expect(storage).toContain("const revisions = new Map<string, number>()");
+    expect(storage).toContain("revision(key) !== startedAt || readLocal(key) !== local");
+    expect(storage).toContain("revision(key) === startedAt && readLocal(key) === value");
+    expect(storage).toContain("changed(key)");
+  });
+
+  it("does not mistake a requested /login soft navigation for a finished route", () => {
+    const callback = source("src/routes/auth.callback.tsx");
+    expect(callback).not.toContain('cancelled || navigated || window.location.pathname !== "/auth/callback"');
+    expect(callback).toContain("AUTH_CALLBACK_ROUTER_FALLBACK_MS = 1_500");
+    expect(callback).toContain("armHardNavigationFallback(retry.pathname + retry.search)");
+    expect(callback).toContain("armHardNavigationFallback(destination)");
+    expect(callback).toContain('window.location.pathname === "/auth/callback") setSlow(true)');
+    expect(callback).toContain('forceOAuthCallbackRedirect(window.location.pathname, target');
+  });
+});

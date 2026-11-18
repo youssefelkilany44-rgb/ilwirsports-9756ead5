@@ -37,7 +37,8 @@ vi.mock("@/components/ui/loading", () => ({
 }));
 
 import { Route, AUTH_CALLBACK_EXCHANGE_MS, AUTH_CALLBACK_PROFILE_MS,
-  AUTH_CALLBACK_SLOW_NOTICE_MS } from "@/routes/auth.callback";
+  AUTH_CALLBACK_SLOW_NOTICE_MS, AUTH_CALLBACK_ROUTER_FALLBACK_MS,
+  forceOAuthCallbackRedirect } from "@/routes/auth.callback";
 
 const Page = (Route.options as any).component;
 const NEVER: Promise<never> = new Promise(() => {});
@@ -145,5 +146,32 @@ describe("R202 bounded mobile OAuth callback", () => {
     mount("/auth/callback?next=%2F%2Fevil.example");
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     expect(h.navigate).toHaveBeenCalledWith({ href: "/", replace: true });
+  });
+});
+
+
+describe("R203 callback navigation fallback stays armed after router starts navigation", () => {
+  it("hard-redirects to login when the callback URL is still present, even if soft navigate was already called", () => {
+    const replace = vi.fn();
+    const href = "/login?oauth_error=no_session&redirect=%2Fjoin%2Frsx-9pm-to-11-pm-amvh";
+    expect(forceOAuthCallbackRedirect("/auth/callback", href, replace)).toBe(true);
+    expect(replace).toHaveBeenCalledExactlyOnceWith(href);
+    expect(AUTH_CALLBACK_ROUTER_FALLBACK_MS).toBeLessThanOrEqual(1_500);
+  });
+
+  it("does not double-navigate after route completion", () => {
+    const replace = vi.fn();
+    expect(forceOAuthCallbackRedirect("/login", "/login", replace)).toBe(false);
+    expect(forceOAuthCallbackRedirect("/join/rsx", "/login", replace)).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("refuses external and callback-loop destinations even when the original URL is stalled", () => {
+    const replace = vi.fn();
+    for (const target of ["//evil.example", "https://evil.example", "/auth/callback?next=%2Fjoin",
+      "/\\evil.example", null]) {
+      expect(forceOAuthCallbackRedirect("/auth/callback", target, replace)).toBe(false);
+    }
+    expect(replace).not.toHaveBeenCalled();
   });
 });
