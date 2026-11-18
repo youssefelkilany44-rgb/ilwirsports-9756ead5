@@ -46,10 +46,26 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
   });
   it("will not regenerate an already owned or manually written article slug/title", () => {
     const first = EDITORIAL_TOPICS[0];
-    expect(pickEditorialTopic([{ slug: first.slug, title: first.title }])?.slug).toBe(EDITORIAL_TOPICS[1].slug);
+    const nextFocus = EDITORIAL_TOPICS.find(t => (t.sport === "futsal" || t.sport === "football") && t.slug !== first.slug);
+    expect(pickEditorialTopic([{ slug: first.slug, title: first.title }])?.slug).toBe(nextFocus?.slug);
     expect(editorialTitleOverlap(first.title, first.title)).toBe(1);
     expect(editorialTitleOverlap("Generic game", first.title)).toBeLessThan(0.83);
     expect(pickEditorialTopic(EDITORIAL_TOPICS.map(x => ({ slug: x.slug, title: x.title })))).toBeNull();
+  });
+  it("R210 favors the finite football/futsal fallback before other sports, then rotates fairly", () => {
+    const focused = EDITORIAL_TOPICS.filter(t => t.sport === "futsal" || t.sport === "football");
+    const rest = EDITORIAL_TOPICS.filter(t => t.sport !== "futsal" && t.sport !== "football");
+    expect(focused).toHaveLength(6);
+    // No new topic generated: only six known, source-verified curated ideas.
+    // Owning each earlier guide must advance to a distinct remaining guide.
+    for (let i = 0; i < focused.length; i++) {
+      const owned = focused.slice(0, i).map(t => ({ slug: t.slug, title: t.title }));
+      expect(pickEditorialTopic(owned)?.slug).toBe(focused[i].slug);
+    }
+    expect(pickEditorialTopic(focused.map(t => ({slug:t.slug,title:t.title})))?.slug).toBe(rest[0].slug);
+    expect(pickEditorialTopic(EDITORIAL_TOPICS.map(t => ({slug:t.slug,title:t.title})))).toBeNull();
+    // Manual article with an identical title must block a nominally free slug.
+    expect(pickEditorialTopic([{slug:"manual-guide",title:focused[0].title}])?.slug).toBe(focused[1].slug);
   });
   it("accepts a substantively useful source-linked long guide while rejecting thin filler", () => {
     const topic = EDITORIAL_TOPICS[0];
