@@ -132,13 +132,23 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
     }
 
     const ids = Array.from(recipientIds);
-    const { data: profs } = await supabaseAdmin
+    const { data: profs, error: prefReadError } = await supabaseAdmin
       .from("profiles_private")
       .select(
         "id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions, notif_session_emails",
       )
       .in("id", ids);
-    const prefByUser = new Map<string, any>((profs ?? []).map((p: any) => [p.id, p]));
+    // R200: a provider query error or unreadable response is NOT consent.
+    // Fail before reserving a batch slot or contacting the email provider.
+    if (prefReadError || !Array.isArray(profs)) {
+      return { ok: false, reason: "recipient_preferences_unavailable",
+        message: "Player email preferences could not be verified. No emails were sent." } as const;
+    }
+    const prefByUser = new Map<string, any>(profs.map((p: any) => [p.id, p]));
+    if (prefByUser.size === 0) {
+      return { ok: false, reason: "no_eligible_recipients",
+        message: "No participants have verified email preferences yet." } as const;
+    }
     const emailByUser = new Map<string, string>();
     for (const uid of ids) {
       const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
@@ -200,7 +210,16 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
           continue;
         }
       }
-      const profile: any = prefByUser.get(uid) ?? {};
+      const profile: any = prefByUser.get(uid);
+      // Missing/corrupt private profile: skip THIS recipient with an auditable
+      // reason, never interpret absent preference flags as permission.
+      if (!profile || typeof profile.notif_minimal_mode !== "boolean" ||
+          typeof profile.notif_sessions !== "boolean" ||
+          typeof profile.notif_session_emails !== "boolean") {
+        skipped += 1;
+        dispatchRows.push({ ...base, status: "skipped", reason: "preferences_unavailable" });
+        continue;
+      }
       if (!isCritical) {
         if (profile.notif_minimal_mode) {
           skipped += 1;
