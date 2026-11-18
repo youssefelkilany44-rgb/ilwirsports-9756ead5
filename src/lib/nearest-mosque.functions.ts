@@ -13,6 +13,9 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  isOverpassCapacityExceeded, OVERPASS_CAPACITY_ERROR, overpassRateLimiter,
+} from "@/lib/overpass-rate-limiter";
 
 export type NearestMosqueHit = {
   found: true;
@@ -61,31 +64,21 @@ const OVERPASS_ENDPOINTS = [
 ] as const;
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
-// --- Rate limiting + backoff for Overpass ---------------------------------
-// Overpass is a shared free API; hammering it triggers 429/504. We use a
-// simple token bucket (max 1 concurrent request, 1 req / 1.5s sustained)
-// plus in-flight de-duplication so bursts of identical lookups collapse.
-const RATE_INTERVAL_MS = 1500;
+// --- Worker-safe request spacing for Overpass ------------------------------
+// Never retain I/O promises across Cloudflare Worker requests. Only a number
+// (next allowed start time) is kept per isolate; each fetch/timer belongs to
+// the request that created it. Burst overload becomes the existing honest
+// unavailable/stale-result fallback, not an ever-growing suspended queue.
 /** Per-mirror ceiling. A mirror slower than this is not worth waiting for. */
 const OVERPASS_TIMEOUT_MS = 6000;
 /** Breathing room before falling back to the last mirror. */
 const OVERPASS_GAP_MS = 2000;
-let lastOverpassAt = 0;
-let overpassChain: Promise<unknown> = Promise.resolve();
-const inflight = new Map<string, Promise<NearestMosqueResult>>();
 
-function scheduleOverpass<T>(fn: () => Promise<T>): Promise<T> {
-  const run = overpassChain.then(async () => {
-    const wait = Math.max(0, RATE_INTERVAL_MS - (Date.now() - lastOverpassAt));
-    if (wait) await new Promise((r) => setTimeout(r, wait));
-    try {
-      return await fn();
-    } finally {
-      lastOverpassAt = Date.now();
-    }
-  });
-  overpassChain = run.catch(() => undefined);
-  return run;
+async function scheduleOverpass<T>(fn: () => Promise<T>): Promise<T> {
+  const wait = overpassRateLimiter.reserve();
+  if (wait === null) throw new Error(OVERPASS_CAPACITY_ERROR);
+  if (wait) await delay(wait);
+  return fn();
 }
 
 function delay(ms: number): Promise<void> {
@@ -240,16 +233,8 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       if (mem && now - mem.at < mem.ttl) {
         return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
       }
-
-      // De-duplicate concurrent identical lookups.
-      const pending = inflight.get(key);
-      if (pending) return pending;
     }
-    const p = runLookup(data.lat, data.lng, radius, key, now, data.refresh === true).finally(() =>
-      inflight.delete(key),
-    );
-    inflight.set(key, p);
-    return p;
+    return runLookup(data.lat, data.lng, radius, key, now, data.refresh === true);
   });
 
 async function runLookup(
@@ -318,7 +303,7 @@ async function runLookup(
   try {
     json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"));
     latencyMs = Date.now() - startedAt;
-  } catch {
+  } catch (error) {
     latencyMs = Date.now() - startedAt;
     if (lastGood) {
       // Show the original OSM identity and timestamp, never as a live lookup.
@@ -340,7 +325,11 @@ async function runLookup(
     };
     // Failures are NOT persisted. A 60s in-memory TTL absorbs a blip; writing a
     // failure to the shared table would make every Retry serve the same failure.
-    cache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
+    // A busy isolate is not an upstream no-result. Another request may be
+    // fetching the same mosque; never turn this into a 60-second negative hit.
+    if (!isOverpassCapacityExceeded(error)) {
+      cache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
+    }
     return miss;
   }
 
@@ -457,7 +446,6 @@ export function normaliseNearbyMosques(
 }
 
 const listCache = new Map<string, { at: number; ttl: number; value: NearbyMosquesResult }>();
-const listInflight = new Map<string, Promise<NearbyMosquesResult>>();
 
 export const listNearbyMosques = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) =>
@@ -483,14 +471,8 @@ export const listNearbyMosques = createServerFn({ method: "GET" })
       if (mem && now - mem.at < mem.ttl) {
         return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
       }
-      const pending = listInflight.get(key);
-      if (pending) return pending;
     }
-    const p = runList(data.lat, data.lng, radius, limit, key, now, data.refresh === true).finally(
-      () => listInflight.delete(key),
-    );
-    listInflight.set(key, p);
-    return p;
+    return runList(data.lat, data.lng, radius, limit, key, now, data.refresh === true);
   });
 
 async function runList(
@@ -558,7 +540,7 @@ async function runList(
   try {
     json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque list)"));
     latencyMs = Date.now() - startedAt;
-  } catch {
+  } catch (error) {
     latencyMs = Date.now() - startedAt;
     if (lastGood) {
       const saved: NearbyMosquesResult = {
@@ -578,7 +560,10 @@ async function runList(
       overpass_latency_ms: latencyMs,
     };
     // Failures are NOT persisted (see runLookup).
-    listCache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
+    // Do not mask a parallel successful lookup with a transient busy miss.
+    if (!isOverpassCapacityExceeded(error)) {
+      listCache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
+    }
     return miss;
   }
 
