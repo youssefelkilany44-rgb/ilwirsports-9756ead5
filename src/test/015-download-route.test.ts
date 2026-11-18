@@ -7,9 +7,9 @@
  *
  * The authorization matrix under test (identity → ownership → status → limit
  * → asset):
- *   - signed-in owner            → 302 + signed URL + allowed=true event
+ *   - signed-in owner            → 200 private attachment + allowed=true event
  *   - a different signed-in user → 404 (never 403: no id enumeration) + allowed=false
- *   - guest with the order token → 302
+ *   - guest with the order token → 200 private attachment
  *   - no identity at all         → 401
  *   - revoked                    → 410
  *   - downloads_used >= limit    → 429
@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   alerts: [] as Array<Record<string, unknown>>,
   alertSeen: new Set<string>(),
   alertsDelivered: 0,
+  tickets: [] as Array<Record<string, unknown>>,
+  storageDownloads: [] as string[],
 }));
 
 const SIGNED_URL = "https://proj.supabase.co/storage/v1/object/sign/store-digital/digital/p1/v2.pdf?token=xyz";
@@ -67,6 +69,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     logQuery(b);
     if (b._op === "insert") {
       if (b._table === "product_download_events") state.events.push({ ...b._insert });
+      if (b._table === "store_download_tickets") state.tickets.push({ ...b._insert });
       return { data: null, error: null };
     }
     if (b._op === "update") {
@@ -130,8 +133,37 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: {
       from: (table: string) => builder(table),
+      rpc: async (name: string, args: any) => {
+        if (name !== "issue_store_download_ticket") {
+          return { data: null, error: { message: "unknown RPC" } };
+        }
+        const ent = state.entitlements.get(args.p_entitlement) as any;
+        if (!ent || ent.user_id !== args.p_user) {
+          return { data: { allowed: false, reason: "not_found" }, error: null };
+        }
+        if (ent.status !== "active") {
+          state.events.push({ entitlement_id: ent.id, user_id: args.p_user, allowed: false, reason: "revoked" });
+          return { data: { allowed: false, reason: "revoked" }, error: null };
+        }
+        const product = state.products.get(ent.product_id) as any;
+        if (!product || ent.downloads_used >= product.download_limit) {
+          return { data: { allowed: false, reason: "limit_reached" }, error: null };
+        }
+        const asset = state.assets.find((a) => a.product_id === ent.product_id && a.is_current) as any;
+        if (!asset || !asset.bytes) {
+          return { data: { allowed: false, reason: "asset_missing" }, error: null };
+        }
+        state.tickets.push({ id: args.p_ticket, entitlement_id: ent.id, storage_path: asset.storage_path });
+        ent.downloads_used += 1;
+        state.events.push({ entitlement_id: ent.id, user_id: args.p_user, allowed: true, reason: "ok" });
+        return { data: { allowed: true, expires_in: 60 }, error: null };
+      },
       storage: {
         from: () => ({
+          download: async (path: string) => {
+            state.storageDownloads.push(path);
+            return { data: new Blob(["sample-pdf-body"], { type: "application/pdf" }), error: null };
+          },
           createSignedUrl: async (path: string, ttl: number, options?: unknown) => {
             state.signedPath = path;
             if (state.revokeDuringSign) {
@@ -207,6 +239,9 @@ function seedAsset(over: Record<string, unknown> = {}) {
   state.assets.push({
     product_id: "prod-1",
     storage_path: "digital/prod-1/v2.pdf",
+    filename: "field-guide.pdf",
+    mime: "application/pdf",
+    bytes: 15,
     version: 2,
     is_current: true,
     ...over,
@@ -262,18 +297,24 @@ beforeEach(() => {
   state.alerts = [];
   state.alertSeen = new Set();
   state.alertsDelivered = 0;
+  state.tickets = [];
+  state.storageDownloads = [];
 });
 
 describe("GET /api/store/download/$entitlementId", () => {
-  it("owner gets a 302 to a signed URL and one allowed=true event", async () => {
+  it("owner receives private bytes and attachment headers, never a redirect to storage", async () => {
     seedProduct();
     seedAsset();
     seedEntitlement();
 
     const res = await invokeDownload({ bearer: "t-a" });
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(SIGNED_URL);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-disposition")).toContain("attachment");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.text()).toBe("sample-pdf-body");
+    expect(state.storageDownloads).toEqual(["digital/prod-1/v2.pdf"]);
     expect(state.signedPath).toBe("digital/prod-1/v2.pdf");
     expect(state.signedTtl).toBe(60);
     expect(state.events).toHaveLength(1);
@@ -377,6 +418,25 @@ describe("GET /api/store/download/$entitlementId", () => {
     expect(state.events.filter((e) => !e.allowed && e.reason === "limit_reached")).toHaveLength(1);
   });
 
+  it("rejects unknown or oversized private assets before consuming a download", async () => {
+    for (const invalidBytes of [0, null, 64 * 1024 * 1024 + 1]) {
+      state.entitlements.clear();
+      state.assets = [];
+      state.entitlementUpdates = [];
+      state.storageDownloads = [];
+      state.signedPath = null;
+      seedProduct();
+      seedAsset({ bytes: invalidBytes });
+      seedEntitlement();
+      const res = await invokeDownload({ bearer: "t-a" });
+      expect(res.status).toBe(404);
+      expect(state.entitlementUpdates).toHaveLength(0);
+      expect(state.storageDownloads).toHaveLength(0);
+      expect(state.signedPath).toBeNull();
+      expect(state.entitlements.get(ENT)?.downloads_used).toBe(0);
+    }
+  });
+
   it("a missing object → 404 and exactly ONE admin alert across two attempts", async () => {
     seedProduct();
     seedAsset(); // row exists …
@@ -410,10 +470,10 @@ describe("GET /api/store/download/$entitlementId", () => {
 
     // The real owner still succeeds even if a bogus user id is present.
     const owner = await invokeDownload({ bearer: "t-a", query: { user_id: "user-b" } });
-    expect(owner.status).toBe(302);
+    expect(owner.status).toBe(200);
   });
 
-  it("a guest with the owning order token gets a signed URL; a wrong token does not", async () => {
+  it("guest order token streams a private attachment; a wrong token does not", async () => {
     seedProduct();
     seedAsset();
     seedEntitlement({ user_id: null, order_id: "order-1" });
@@ -425,7 +485,9 @@ describe("GET /api/store/download/$entitlementId", () => {
     });
 
     const ok = await invokeDownload({ query: { token: "tok-xyz" } });
-    expect(ok.status).toBe(302);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("location")).toBeNull();
+    expect(await ok.text()).toBe("sample-pdf-body");
 
     const bad = await invokeDownload({ query: { token: "wrong-token" } });
     expect(bad.status).toBe(404);
@@ -438,6 +500,30 @@ describe("GET /api/store/download/$entitlementId", () => {
     const res = await invokeDownload({});
     expect(res.status).toBe(401);
     expect(state.events).toHaveLength(0);
+  });
+});
+
+describe("R201 signed-in library download ticket issuance", () => {
+  it("returns only a one-use app-domain ticket, never the raw Supabase signed URL", async () => {
+    seedProduct();
+    seedAsset();
+    seedEntitlement();
+    const { getLibraryDownloadUrl } = await import("@/lib/store/library.functions");
+    const result = await (getLibraryDownloadUrl as any).__handler({
+      data: { entitlementId: ENT },
+      context: { userId: "user-a", supabase: {} },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.url).toMatch(/^https:\/\/ilwirsports\.app\/api\/store\/ticket\/[a-f0-9-]{36}$/);
+    expect(result.url).not.toContain("supabase.co");
+    expect(result.url).not.toContain("storage/v1/object/sign");
+    expect(result.expiresIn).toBe(60);
+    expect(state.tickets).toHaveLength(1);
+    expect(state.tickets[0]).toMatchObject({
+      entitlement_id: ENT,
+      storage_path: "digital/prod-1/v2.pdf",
+    });
+    expect(state.entitlements.get(ENT)?.downloads_used).toBe(1);
   });
 });
 

@@ -10,13 +10,15 @@
  * or from the guest token that must match the entitlement's own order. Every
  * decision is audited server-side by `authorizeDownload`.
  *
- * Responses: 302 → signed URL (60 s) on success; 401 no identity; 404 missing
- * / not-owner (anti-enumeration) / missing object; 410 revoked; 429 over limit.
- * The service-role client never leaves this handler — only the signed URL does.
+ * Responses: 200 private attachment streamed by the server on success;
+ * 401 no identity; 404 missing/not-owner (anti-enumeration)/missing asset;
+ * 410 revoked; 429 over limit. No external signed URL is redirected to a browser.
+ * The server keeps its service-role identity and object access private.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { authorizeDownload } from "@/lib/store/digital-delivery.server";
+import { streamPrivateDigitalAsset } from "@/lib/store/digital-download-proxy.server";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, private",
@@ -61,9 +63,13 @@ export const Route = createFileRoute("/api/store/download/$entitlementId")({
         const decision = await authorizeDownload({ entitlementId, userId, guestToken });
 
         if (decision.allowed) {
-          return new Response(null, {
-            status: 302,
-            headers: { ...NO_STORE_HEADERS, Location: decision.url },
+          // R201: the guest/bearer route downloads privately on the server.
+          // No 302 to a shareable Supabase Storage signed URL.
+          return streamPrivateDigitalAsset({
+            storagePath: decision.storagePath,
+            filename: decision.filename,
+            mime: decision.mime,
+            bytes: decision.bytes,
           });
         }
         return deny(decision.status, decision.reason);

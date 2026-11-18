@@ -32,11 +32,14 @@ import { notifyAdmins } from "@/lib/notify-admins.server";
 /** Private bucket reached only through a server-minted signed URL. */
 export const DIGITAL_BUCKET = "store-digital";
 
-/** Already minted storage URLs remain valid until expiry, even after a revoke.
- * This bound is 60 seconds (not ten minutes), NOT instant revocation. A future
- * authenticated byte-stream proxy is required for strict immediate cutoff.
+/** Already-minted legacy Storage URLs remain valid until their old expiry.
+ * This 60s ceiling is not instant retroactive revocation. R201 replaces new
+ * public links with an app byte proxy and an entitlement-checked one-use ticket;
+ * already-open streams or copies cannot be withdrawn after delivery.
  */
 export const DOWNLOAD_URL_TTL_SECONDS = 60;
+/** R201 bounded server byte-delivery ceiling, shared with the private proxy. */
+export const DOWNLOAD_PROXY_MAX_BYTES = 64 * 1024 * 1024;
 
 export type DownloadDenyReason =
   | "unauthenticated"
@@ -47,7 +50,8 @@ export type DownloadDenyReason =
   | "asset_missing";
 
 export type DownloadDecision =
-  | { allowed: true; status: 200; url: string; expiresIn: number }
+  | { allowed: true; status: 200; url: string; expiresIn: number;
+      storagePath: string; filename: string; mime: string; bytes: number }
   | { allowed: false; status: 401 | 404 | 410 | 429; reason: DownloadDenyReason };
 
 export interface AuthorizeDownloadInput {
@@ -196,13 +200,21 @@ export async function authorizeDownload(
   //    is a fulfilment defect → 404 + ONE deduped admin alert.
   const { data: asset, error: assetError } = await db
     .from("product_digital_assets")
-    .select("storage_path, version")
+    .select("storage_path, filename, mime, bytes, version")
     .eq("product_id", entitlement.product_id)
     .eq("is_current", true)
     .maybeSingle();
   const storagePath = (asset as { storage_path?: string | null } | null)?.storage_path ?? null;
   if (assetError || !storagePath) {
     await alertMissingObject(entitlement.product_id);
+    await recordEvent({ entitlementId, userId, allowed: false, reason: "asset_missing" });
+    return { allowed: false, status: 404, reason: "asset_missing" };
+  }
+  // R201: the guest and direct bearer routes now proxy private bytes. Reject
+  // an unknown/oversize asset BEFORE consuming the paid download allowance.
+  const assetBytes = Number((asset as { bytes?: number | null } | null)?.bytes ?? NaN);
+  if (!Number.isSafeInteger(assetBytes) || assetBytes < 1 ||
+      assetBytes > DOWNLOAD_PROXY_MAX_BYTES) {
     await recordEvent({ entitlementId, userId, allowed: false, reason: "asset_missing" });
     return { allowed: false, status: 404, reason: "asset_missing" };
   }
@@ -246,5 +258,13 @@ export async function authorizeDownload(
   }
   await recordEvent({ entitlementId, userId, allowed: true, reason: "ok" });
 
-  return { allowed: true, status: 200, url, expiresIn: DOWNLOAD_URL_TTL_SECONDS };
+  // R201: additional server-only asset metadata. The browser-facing API and
+  // signed-in library fn never return storagePath or the Supabase signed URL.
+  return {
+    allowed: true, status: 200, url, expiresIn: DOWNLOAD_URL_TTL_SECONDS,
+    storagePath,
+    filename: String((asset as any).filename ?? "download"),
+    mime: String((asset as any).mime ?? "application/octet-stream"),
+    bytes: Number((asset as any).bytes ?? 0),
+  };
 }
