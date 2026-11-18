@@ -19,7 +19,7 @@ function deny(status: number, reason: string): Response {
 }
 type Args = { request: Request; params: { ticketId: string } };
 
-export const Route = createFileRoute("/api/store/ticket/$ticketId" as never)({
+export const Route = createFileRoute("/api/store/ticket/$ticketId")({
   server: {
     handlers: {
       GET: async ({ request, params }: Args) => {
