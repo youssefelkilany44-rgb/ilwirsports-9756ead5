@@ -21,6 +21,25 @@ export const AUTH_CALLBACK_EXCHANGE_MS = 5_000;
 export const AUTH_CALLBACK_PROFILE_MS = 2_500;
 export const AUTH_CALLBACK_WATCHDOG_MS = 14_000;
 export const AUTH_CALLBACK_SLOW_NOTICE_MS = 4_000;
+/** Even if TanStack's soft navigation promise stalls, leave the callback. */
+export const AUTH_CALLBACK_ROUTER_FALLBACK_MS = 1_500;
+
+/** R203: route change was REQUESTED is not route change COMPLETED. */
+export function shouldForceOAuthCallbackRedirect(pathname: string, target: string | null): boolean {
+  return pathname === "/auth/callback" && typeof target === "string" &&
+    isSafeInternalPath(target) && !target.startsWith("/auth/callback");
+}
+
+/** Injectable boundary for tests; does not use a router completion guess. */
+export function forceOAuthCallbackRedirect(
+  pathname: string,
+  target: string | null,
+  replace: (href: string) => void,
+): boolean {
+  if (!shouldForceOAuthCallbackRedirect(pathname, target)) return false;
+  replace(target!);
+  return true;
+}
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
@@ -54,6 +73,8 @@ function CallbackPage() {
   useEffect(() => {
     let cancelled = false;
     let navigated = false;
+    let fallbackHref: string | null = null;
+    let navigationFallbackTimer: number | undefined;
     const began = Date.now();
     const logResult = (outcome: "success" | "failed" | "timeout", stage: string) => {
       // Do not include OAuth code, token, full redirect, path, email or user ID.
@@ -66,6 +87,22 @@ function CallbackPage() {
       } catch { /* telemetry cannot affect sign-in */ }
     };
     let next = callbackDestination();
+
+    // A successful call to navigate() only means the router ACCEPTED work;
+    // it is not proof the destination rendered. Android Chrome can remain on
+    // the spinner if route hydration hangs. Recheck the real pathname and
+    // enforce a same-origin, allowlisted redirect after 1.5s.
+    const armHardNavigationFallback = (href: string) => {
+      if (!isSafeInternalPath(href) || href.startsWith("/auth/callback")) return;
+      fallbackHref = href;
+      if (navigationFallbackTimer) window.clearTimeout(navigationFallbackTimer);
+      navigationFallbackTimer = window.setTimeout(() => {
+        if (!cancelled) forceOAuthCallbackRedirect(
+          window.location.pathname, fallbackHref,
+          (href) => window.location.replace(href),
+        );
+      }, AUTH_CALLBACK_ROUTER_FALLBACK_MS);
+    };
 
     const login = (
       reason: string,
@@ -81,35 +118,39 @@ function CallbackPage() {
         // Keep the context limited to bounded, non-identifying stage/reason.
         context: { stage, reason },
       });
-      navigate({
-        to: "/login",
-        search: {
-          oauth_error: reason,
-          ...(detail ? { oauth_error_description: detail.slice(0, 160) } : {}),
-          ...(next ? { redirect: next } : {}),
-        },
-        replace: true,
-      });
+      const search = {
+        oauth_error: reason,
+        ...(detail ? { oauth_error_description: detail.slice(0, 160) } : {}),
+        ...(next ? { redirect: next } : {}),
+      };
+      const retry = new URL("/login", window.location.origin);
+      retry.searchParams.set("oauth_error", reason);
+      if (detail) retry.searchParams.set("oauth_error_description", detail.slice(0, 160));
+      if (next) retry.searchParams.set("redirect", next);
+      armHardNavigationFallback(retry.pathname + retry.search);
+      navigate({ to: "/login", search, replace: true });
     };
 
     // Users must always see a recovery link even if a third-party SDK hangs.
     const slowTimer = window.setTimeout(() => {
-      if (!cancelled && !navigated) setSlow(true);
+      if (!cancelled && window.location.pathname === "/auth/callback") setSlow(true);
     }, AUTH_CALLBACK_SLOW_NOTICE_MS);
     const watchdog = window.setTimeout(() => {
-      if (cancelled || navigated || window.location.pathname !== "/auth/callback") return;
+      if (cancelled || window.location.pathname !== "/auth/callback") return;
       // The router may itself be waiting on hydration. Navigate via a hard
       // same-origin login URL rather than showing a dead spinner indefinitely.
-      logResult("timeout", "watchdog");
+      logResult("timeout", navigated ? "router_navigation_stalled" : "watchdog");
       void reportClientError({
         source: "oauth-callback",
         message: "OAuth callback watchdog reached",
-        context: { stage: "watchdog" },
+        context: { stage: navigated ? "router_navigation_stalled" : "watchdog" },
       });
       const retry = new URL("/login", window.location.origin);
       retry.searchParams.set("oauth_error", "timeout");
       if (next) retry.searchParams.set("redirect", next);
-      window.location.replace(retry.pathname + retry.search);
+      const target = fallbackHref ?? retry.pathname + retry.search;
+      forceOAuthCallbackRedirect(window.location.pathname, target,
+        (href) => window.location.replace(href));
     }, AUTH_CALLBACK_WATCHDOG_MS);
 
     const go = async () => {
@@ -212,6 +253,7 @@ function CallbackPage() {
       }
       navigated = true;
       logResult("success", "complete");
+      armHardNavigationFallback(destination);
       navigate({ href: destination, replace: true });
     };
 
@@ -221,6 +263,7 @@ function CallbackPage() {
       cancelled = true;
       window.clearTimeout(slowTimer);
       window.clearTimeout(watchdog);
+      if (navigationFallbackTimer) window.clearTimeout(navigationFallbackTimer);
     };
   }, [navigate]);
 
