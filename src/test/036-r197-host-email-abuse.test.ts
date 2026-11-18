@@ -104,6 +104,20 @@ describe("Spec036 R197 host-composer critical notice abuse resistance", () => {
     expect(h.provider).not.toHaveBeenCalled();
   });
 
+  it("accepts the R199 UUID batch format for a real original row without weakening retry rules", async () => {
+    const uuidBatch = "session:" + SID + ":host-announcement:00000000-0000-4000-8000-000000000011";
+    h.original = {
+      template_name: "host-announcement", status: "sent",
+      idempotency_key: uuidBatch + ":u1", recipient_user_id: "u1",
+      recipient_email: "player@example.com", message_id: "msg1",
+    };
+    const result = await invoke(resendSessionEmail, {
+      session_id: SID, batch_key: uuidBatch, recipient_email: "player@example.com",
+    });
+    expect(result).toEqual({ ok: false, reason: "retry_not_permitted" });
+    expect(h.provider).not.toHaveBeenCalled();
+  });
+
   it("cannot replay old critical notice via host retry even if an old row exists", async () => {
     h.original = {
       template_name: "session-cancelled", status: "failed",
@@ -148,7 +162,9 @@ describe("Spec036 R197 host-composer critical notice abuse resistance", () => {
     for (const name of SYSTEM_EVENT_TEMPLATES) expect(ui).not.toContain('name: "' + name + '"');
     expect(source).toContain("hostComposerMaySend(data.template_name)");
     expect(source).toContain('eq("recipient_email", canonicalRecipient)');
-    expect(source).toContain('eq("window_key", "host")');
+    expect(source).toContain('"reserve_session_host_email_slot" as any');
+    expect(source).toContain('"read_session_host_email_quota" as any');
+    expect(source).not.toContain('const minuteBucket =');
     expect(source).toContain("qaOnly: orig.is_test === true");
     expect(source).toContain('from("session_participants")');
     expect(source).toContain('from("profiles_private")');

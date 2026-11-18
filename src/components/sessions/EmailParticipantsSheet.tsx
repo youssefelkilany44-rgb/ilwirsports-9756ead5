@@ -226,7 +226,8 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   });
 
   const pickedEntry = useMemo(() => ALLOWED.find((t) => t.name === picked), [picked]);
-  const remaining = quota.data?.remaining ?? 2;
+  // Fail closed while the authoritative SQL quota is loading or unavailable.
+  const remaining = quota.data?.remaining ?? 0;
 
   async function handleResend(recipient: string) {
     if (!batch) return;
@@ -300,7 +301,9 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 Daily quota
               </p>
               <p className="mt-1 text-sm font-semibold text-pearl">
-                {quota.isLoading ? "…" : `${remaining} of ${quota.data?.cap ?? 2} remaining`}
+                {quota.isLoading ? "Checking secure quota…" : quota.isError || quota.data?.unavailable
+                  ? "Quota temporarily unavailable — sending disabled"
+                  : `${remaining} of ${quota.data?.cap ?? 2} remaining`}
               </p>
             </div>
             <Mail className="h-5 w-5 text-emerald-300/80" />
