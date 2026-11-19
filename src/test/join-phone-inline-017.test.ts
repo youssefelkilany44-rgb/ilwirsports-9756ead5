@@ -23,7 +23,12 @@ describe("session page: PHONE_REQUIRED opens the inline sheet, not an error", ()
   });
   it("renders the sheet on the same page and joins from it", () => {
     expect(page).toContain("<AddPhoneToJoinSheet");
-    expect(page).toMatch(/onSavedJoin=\{async \(\) => \{\s*await doJoin\(\);/);
+    // R216: the resume handler now preserves the selected lineup position,
+    // handles paid/free joins separately and never blindly books twice.
+    expect(page).toContain("onSavedJoin={() => void resumeJoinAfterProfile()}");
+    expect(page).toContain("async function resumeJoinAfterProfile()");
+    expect(page).toContain("await doJoin();");
+    expect(page).toContain("await doJoin({ deferProfileSheet: true, deferPaymentChoice: true });");
   });
 });
 

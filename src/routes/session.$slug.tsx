@@ -136,6 +136,13 @@ export const Route = createFileRoute("/session/$slug")({
 
 function SessionSlugPage() {
   const { slug } = Route.useParams();
+  const incomingSearch = Route.useSearch() as { invite?: unknown };
+  const invite = typeof incomingSearch.invite === "string" &&
+    incomingSearch.invite.length >= 8 && incomingSearch.invite.length <= 120
+      ? incomingSearch.invite : undefined;
+  // Carry an actual invitation through the public slug screen and OAuth
+  // callback instead of silently dropping it when resolving a premium alias.
+  const returnPath = `/session/${slug}${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`;
   const { preview: initialPreview } = Route.useLoaderData();
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
@@ -154,12 +161,13 @@ function SessionSlugPage() {
   // Authenticated → jump to canonical session route.
   if (!authLoading && user && q.data?.found && q.data.id) {
     track("deeplink.resolved", { surface: "session-slug", slug, sessionId: q.data.id });
-    return <Navigate to="/sessions/$sessionId" params={{ sessionId: q.data.id }} />;
+    return <Navigate to="/sessions/$sessionId" params={{ sessionId: q.data.id }}
+      search={invite ? { invite } : {}} />;
   }
 
   // Park intent for OAuth flows that bounce off-origin.
   if (!authLoading && !user && q.data?.found) {
-    stashDeepLink({ kind: "session", slug, href: `/session/${slug}` });
+    stashDeepLink({ kind: "session", slug, href: returnPath });
   }
 
   // Resolved + not found → cinematic 404.
@@ -172,7 +180,7 @@ function SessionSlugPage() {
       initialPreview={initialPreview}
       data={q.data?.found ? q.data : null}
       loading={q.isLoading || authLoading}
-      redirectPath={`/session/${slug}`}
+      redirectPath={returnPath}
       kind="session"
     />
   );
