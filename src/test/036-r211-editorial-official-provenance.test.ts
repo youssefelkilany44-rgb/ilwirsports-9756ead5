@@ -107,7 +107,7 @@ describe("Spec036 R211 reviewed external editorial citations",()=>{
     expect(server).not.toContain('from("articles").upsert(');
     expect(policy).toContain("isReviewedEditorialCitation(link, topicData.sport)");
     expect(policy).toContain("official_authority_citation_missing");
-    expect(policy).toContain('if (words < 1400 || words > 2800)');
+    expect(policy).toContain('if (words < 1100 || words > 2400)');
   });
   it("leaves R196 verified GSC intent selection upstream of reference provenance",()=>{
     const selected=pickGscEditorialTopic([{

@@ -72,17 +72,18 @@ describe("Spec036 R209 safe structured editorial generation",()=>{
     expect(words).toBeLessThan(1800);
     expect(editorialGuideGate(EDITORIAL_TOPICS[0],candidate)).toEqual([]);
     expect(editorialGuideGate(EDITORIAL_TOPICS[0],{...candidate,body_md:"Generic filler."}))
-      .toContain("guide_depth_outside_1400_2800");
+      .toContain("guide_depth_outside_1100_2400");
   });
   it("worker preserves all original spending/manual-CAS controls and only parses a complete response",()=>{
     expect(server).toContain('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
     expect(server).toContain("parseEditorialGatewayCompletion(payload)");
     expect(server).toContain("Respond STRICT JSON");
-    expect(server).toContain("1600–2000");
+    expect(server).toContain("1150–1600");
+    expect(server).toContain("max_tokens: 8000");
     expect(server).toContain('response_format: { type: "json_object" }');
     expect(server).toContain('score < 80');
     expect(server).toContain('.eq("status", "draft").eq("updated_at", saved.updated_at)');
     expect(server).not.toContain('from("articles").upsert(');
-    expect(policy).toContain("guide_depth_outside_1400_2800");
+    expect(policy).toContain("guide_depth_outside_1100_2400");
   });
 });

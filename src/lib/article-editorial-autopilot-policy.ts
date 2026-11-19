@@ -57,6 +57,18 @@ export const EDITORIAL_TOPICS: readonly EditorialTopic[] = [
   topic("padel-after-work-game-scheduling-guide", "How to Plan a Padel Game After Work with New Players", "padel", "Time coordination, shared expectations and credible public session discovery; no made-up venues."),
   topic("pickleball-beginner-session-format-comparison", "Pickleball Beginner Sessions: Choosing a Friendly Game Format", "pickleball", "Compare doubles rotation, coaching versus free play and fair skill grouping without fake local availability."),
   topic("basketball-court-sharing-etiquette-guide", "Court-Sharing Etiquette for Social Basketball Games", "basketball", "Practical communication and fair turns in shared spaces, no claims about specific court rules."),
+  // R217: additional reviewed, differentiated reader questions. Not daily
+  // quotas, city clones, claims of live court availability or invented ratings.
+  topic("futsal-friendly-goalkeeper-rotation-plan", "Rotating Goalkeeper Duties in a Friendly Futsal Game", "futsal", "An explicitly hypothetical goalkeeper-sharing schedule with opt-in, rest periods and clear captain communication, not official mandates."),
+  topic("futsal-late-arrival-reserve-contingency", "When Futsal Players Arrive Late: A Fair Reserve Plan", "futsal", "An organizer's decision tree when confirmed participants are delayed; no pretend availability, refunds or guaranteed replacements."),
+  topic("badminton-one-court-six-player-rotation", "One Badminton Court, Six Players: A Social Rotation Example", "badminton", "An illustrated one-court queue, rest sequence and newcomer fairness, distinct from the eight-player two-court round-robin draft.", "Petaling Jaya"),
+  topic("badminton-meetup-level-description-template", "Describing the Skill Level of a Badminton Social Meetup", "badminton", "An honest host-facing skill description checklist that helps beginners choose; don't pretend there is a universal official ranking.", "Petaling Jaya"),
+  topic("football-mixed-ability-position-sharing", "Sharing Football Positions in a Mixed-Ability Team", "football", "A consensual position rotation and role preference worksheet, not a formation mandate or real roster report."),
+  topic("football-social-substitutions-clear-plan", "Planning Fair Substitutions for a Social 11v11 Match", "football", "A hypothetical timed roster plan that explains trade-offs and late arrivals without inventing match regulations."),
+  topic("padel-join-social-doubles-without-partner", "Joining Social Padel Doubles Without a Regular Partner", "padel", "Questions to ask organizers about pair allocation, new-player welcome and shared equipment; no fabricated courts or sessions."),
+  topic("padel-booking-change-group-message-plan", "Communicating a Padel Booking Change to Your Group", "padel", "A clear cancellation or rescheduling messaging decision tree based on the venue's confirmed terms, not fake refund policy."),
+  topic("pickleball-mixed-skill-social-hosting", "Hosting Pickleball for Players with Different Skill Levels", "pickleball", "Transparent skill matching and fair rotation without presenting unofficial house rules as governing-body law."),
+  topic("basketball-join-pickup-alone-checklist", "How to Join a Pickup Basketball Session Without a Team", "basketball", "A solo newcomer checklist for realistic group entry, verified session eligibility and respectful playing expectations."),
 ];
 
 const COMMON = new Set(["a", "an", "and", "for", "the", "to", "of", "how", "in", "with", "on", "your", "social", "game", "games", "guide", "malaysia"]);
@@ -94,7 +106,10 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   // An arbitrary 1800+ word quota encouraged provider timeouts and padded
   // prose; substantive worked examples, source links, section and FAQ checks
   // remain mandatory. Helpful original pages need no SEO word-count target.
-  if (words < 1400 || words > 2800) problems.push("guide_depth_outside_1400_2800");
+  // R217: length alone is not a Google ranking factor. Keep a substantive
+  // internal depth floor while enforcing original examples, sources, sections,
+  // FAQ usefulness, no padding and CMS readiness independently.
+  if (words < 1100 || words > 2400) problems.push("guide_depth_outside_1100_2400");
   if ((body.match(/^##\s+\S.+/gm) || []).length < 7) problems.push("too_few_useful_sections");
   if (!Array.isArray(draft.faq) || draft.faq.length < 4 || draft.faq.length > 8 ||
       draft.faq.some(f => !f || typeof f.q !== "string" || typeof f.a !== "string" ||
