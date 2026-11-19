@@ -132,13 +132,17 @@ export async function runEditorialPublishingTick(
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.
     const auditedAuthorities = reviewedEditorialAuthorities(candidate.sport);
+    // Distinguish available research from references ACTUALLY cited. Merely
+    // offering the model a FIFA link does not prove it used the source.
+    const citedAuthorities = auditedAuthorities.filter(a => generated.body_md.includes("](" + a.url + ")"));
     const proof = {
       auto: true, article_agent: "hub", generated_with_ai: true,
       manual_lock: false, intent_key: candidate.slug,
-      sources: [...candidate.links, ...auditedAuthorities.map(a => a.url)],
-      source_kind: auditedAuthorities.length ? "verified_public_platform_and_reviewed_official_guidance" : "verified_public_platform_pages",
-      source_reviewed_on: auditedAuthorities.length ? auditedAuthorities[0].reviewedOn : null,
-      reviewed_reference_ids: auditedAuthorities.map(a => a.id),
+      sources: [...candidate.links, ...citedAuthorities.map(a => a.url)],
+      approved_reference_ids: auditedAuthorities.map(a => a.id),
+      source_kind: citedAuthorities.length ? "verified_public_platform_and_cited_official_guidance" : "verified_public_platform_pages",
+      source_reviewed_on: citedAuthorities.length ? citedAuthorities[0].reviewedOn : null,
+      reviewed_reference_ids: citedAuthorities.map(a => a.id),
       review_method: "bounded_editorial_quality_and_cms_readiness",
       topic_source: candidate.sourceTrigger ?? "curated_evergreen",
       // Public metadata deliberately omits the raw GSC query.
