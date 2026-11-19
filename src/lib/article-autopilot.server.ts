@@ -5,7 +5,7 @@
  * retries on later dates. No staff click needed for a passing article.
  * Session articles have their existing automatic authoring + IndexNow pipeline.
  *
- * This service publishes source-verified, agent-owned drafts and may first adopt an eligible legacy product draft ONLY after a private version backup and source-grounded rewrite; explicit editor opt-outs remain untouched.
+ * This service publishes source-verified, agent-owned drafts. It must never adopt or rewrite a legacy/owner-written product draft merely because the editor did not set a lock; only agent-owned blocked drafts are eligible for bounded repair.
  * A failed gate leaves an auditable draft with reasons. Publishing a public
  * page does NOT assert that Google indexed it.
  */
@@ -31,6 +31,7 @@ import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.se
 import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-agent-weekly.server";
 import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
+import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
 type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
@@ -224,10 +225,23 @@ export async function runAutopilotTick(
     };
     console.error("[article-autopilot] hero maintenance failed", error instanceof Error ? error.name : "unknown");
   }
+  // R212 product-first lane uses existing authoritative catalog state, NOT
+  // raw GSC queries or an extra AI call. A readable manual/legacy product
+  // article always prevents re-generation for that source product.
+  let urgentProductId: string | null = null;
+  if (!policy.dryRun && policy.maxProductsPerTick > 0 &&
+      policy.maxAiGenerationsPerDay > 0 && !!env.LOVABLE_API_KEY &&
+      out.hero?.budget !== "completed" && out.hero?.budget !== "failed") {
+    try { urgentProductId = await eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay); }
+    catch { urgentProductId = null; }
+  }
   // Keep separate paid AI calls sequential across hourly ticks: do not add a
   // long-form guide request to a tick that already spent time generating a hero.
   if (out.hero?.budget === "completed" || out.hero?.budget === "failed") {
     out.editorial = { state: "deferred_for_hero", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
+  } else if (urgentProductId) {
+    out.editorial = { state: "deferred_for_product", slug: null, readiness: null,
+      blockers: [], sitemap: "not_requested", attempted: false };
   } else {
     try {
       out.editorial = await runEditorialPublishingTick(db, env, globalThis.fetch, searchSignals);
@@ -369,6 +383,13 @@ export async function runAutopilotTick(
     out.budget = "product_generation_deferred_for_editorial";
     return out;
   }
+  // Never spend a product AI call on the same request as a completed/failed
+  // hero generation attempt; this prevents overlapping provider timeouts
+  // exceeding the cron limit. Previously only the editorial lane deferred.
+  if (out.hero?.budget === "completed" || out.hero?.budget === "failed") {
+    out.budget = "product_generation_deferred_for_hero";
+    return out;
+  }
   // Source discovery is free. Do not claim or consume the daily AI budget
   // until an eligible, not-yet-written product actually exists.
   let finish: (status: "completed" | "skipped" | "failed", detail: string) => Promise<void> = async () => {};
@@ -396,6 +417,7 @@ export async function runAutopilotTick(
     let target: AutoProduct | null = null;
     let existingDraftId: string | null = null;
     const candidates = [...((products ?? []) as AutoProduct[])].sort((a, b) =>
+      (Number(b.id === urgentProductId) - Number(a.id === urgentProductId)) * 2_000_000 +
       (Number(priority.has(b.id)) - Number(priority.has(a.id))) * 1_000_000 +
       priorityForProduct(b.title, searchSignals) - priorityForProduct(a.title, searchSignals));
     for (const product of candidates) {
@@ -406,12 +428,13 @@ export async function runAutopilotTick(
       if (existing.data) {
         const m = existing.data.metadata && typeof existing.data.metadata === "object" &&
           !Array.isArray(existing.data.metadata) ? existing.data.metadata as Record<string, unknown> : {};
-        // The owner delegated safe correction of older drafts. Keep the
-        // article ID and canonical slug; first save a private revision of the
-        // author-written draft. Never touch an explicit editor lock/opt-out.
-        const needsSourceRewrite = existing.data.status === "draft" && m.manual_lock !== true &&
-          m.auto !== false && Number(m.agent_revision_count ?? 0) < 3 &&
-          (m.article_agent !== "product" || m.autopilot_status === "blocked");
+        // Only an already agent-authored, explicitly blocked product draft
+        // can be revised, after a version backup. NEVER adopt owner/manual
+        // draft content just because a manual_lock field was absent.
+        const needsSourceRewrite = existing.data.status === "draft" &&
+          m.auto === true && m.article_agent === "product" &&
+          m.manual_lock !== true && Number(m.agent_revision_count ?? 0) < 3 &&
+          m.autopilot_status === "blocked";
         if (!needsSourceRewrite) continue;
         existingDraftId = existing.data.id;
       }
