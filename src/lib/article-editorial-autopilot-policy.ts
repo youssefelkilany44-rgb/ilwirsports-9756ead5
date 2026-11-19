@@ -107,7 +107,9 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   if (sportHub && !body.includes(new URL(sportHub).pathname)) problems.push("verified_sport_hub_link_missing");
   const allowed = new Set(topicData.links.map(x => new URL(x).pathname));
   const authorities = reviewedEditorialAuthorities(topicData.sport);
-  const links = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1].split("#")[0]);
+  // Preserve fragments in the submitted string: stripping them would let a
+  // fake external source with an appended fragment masquerade as an exact match.
+  const links = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]);
   if (links.length < 2) problems.push("insufficient_source_links");
   for (const link of links) {
     try {
