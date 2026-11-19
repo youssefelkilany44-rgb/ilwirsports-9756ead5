@@ -20,6 +20,7 @@ const product = (id: string, patch: Partial<AutoProduct> = {}): AutoProduct => (
 });
 const engine = readFileSync("src/lib/article-autopilot.server.ts", "utf8");
 const preflight = readFileSync("src/lib/article-product-priority.server.ts", "utf8");
+const productPolicy = readFileSync("src/lib/article-autopilot-policy.ts", "utf8");
 
 describe("Spec036 R212 product-first SEO autopilot without editor adoption", () => {
   it("selects the newest real buyable item without any previously linked article", () => {
@@ -83,7 +84,9 @@ describe("Spec036 R212 product-first SEO autopilot without editor adoption", () 
     expect(engine).toContain("shouldAutoPublishProduct(article, product, score)");
     expect(engine).toContain('meta.manual_lock !== true');
     expect(engine).toContain('source.status === "published"');
-    expect(engine).toContain("verifiedProductHero(product)");
+    // The publisher uses the policy gate; source-bound hero verification lives
+    // in that shared gate rather than being duplicated in the worker.
+    expect(productPolicy).toContain("verifiedProductHero(product)");
     expect(engine).toContain("refreshProductDraft(db, created, policy.dryRun)");
     expect(engine).toContain("await submitArticleSitemap(env)");
     expect(engine).not.toContain(".upsert(");
