@@ -78,7 +78,7 @@ describe("Spec036 R209 safe structured editorial generation",()=>{
     expect(server).toContain('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
     expect(server).toContain("parseEditorialGatewayCompletion(payload)");
     expect(server).toContain("Respond STRICT JSON");
-    expect(server).toContain("1150–1600");
+    expect(server).toContain("1200–1450");
     expect(server).toContain("max_tokens: 8000");
     expect(server).toContain('response_format: { type: "json_object" }');
     expect(server).toContain('score < 80');

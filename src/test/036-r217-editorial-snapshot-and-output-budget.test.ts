@@ -74,7 +74,7 @@ describe("Spec036 R217 verifiable information gain and bounded provider output",
     expect(worker).not.toContain('from("articles").upsert(');
   });
   it("shortens the AI generation demand without raising spend, weakening sources, or bypassing truncated output checks", () => {
-    expect(worker).toContain("Write roughly 1150–1600");
+    expect(worker).toContain("Write roughly 1200–1450");
     expect(worker).toContain("max_tokens: 8000");
     expect(worker).toContain("AbortSignal.timeout(65_000)");
     expect(worker).toContain("editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT)");
