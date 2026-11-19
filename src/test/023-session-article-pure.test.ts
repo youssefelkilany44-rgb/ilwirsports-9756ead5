@@ -41,6 +41,8 @@ const REVIEWS = [
     stars: 5,
     status: "visible",
     consent_public: true,
+    verified_attendance: true,
+    reviewer_kind: "verified",
     reviewer_name: "Private Reviewer Name",
     guest_name: "Private Guest Name",
     phone: "+60111222333",
@@ -96,7 +98,7 @@ describe("session article template", () => {
       VENUE,
       { ...COUNTS, verified_check_ins: 3 },
       HISTORY,
-      [REVIEWS[0], { stars: 4, status: "visible", consent_public: true }, { stars: 5, status: "visible", consent_public: true }],
+      [REVIEWS[0], { stars: 4, status: "visible", consent_public: true, verified_attendance: true, reviewer_kind: "verified" }, { stars: 5, status: "visible", consent_public: true, verified_attendance: true, reviewer_kind: "verified" }],
       { mvp_recorded: true, host_write_up: "A host recap with verified details.", photo_count: 1 },
     );
     const endedTemplate = renderSessionArticleTemplate(endedFacts);
@@ -132,9 +134,9 @@ describe("session article gates", () => {
       { ...COUNTS, verified_check_ins: 3 },
       HISTORY,
       [
-        { stars: 5, status: "visible", consent_public: true },
-        { stars: 4, status: "visible", consent_public: true },
-        { stars: 5, status: "visible", consent_public: true },
+        { stars: 5, status: "visible", consent_public: true, verified_attendance: true, reviewer_kind: "verified" },
+        { stars: 4, status: "visible", consent_public: true, verified_attendance: true, reviewer_kind: "verified" },
+        { stars: 5, status: "visible", consent_public: true, verified_attendance: true, reviewer_kind: "verified" },
       ],
       { photo_count: 0 },
     );

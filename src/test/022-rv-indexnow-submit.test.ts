@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({
+  // Current production gallery helper is wrapped in createServerOnlyFn.
+  createServerOnlyFn: (fn: unknown) => fn,
   useServerFn: (fn: unknown) => fn,
   createServerFn: () => {
     const chain: any = {
@@ -41,6 +43,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         },
         eq: (col: string, val: unknown) => {
           rows = rows.filter((r) => r[col] === val);
+          return builder;
+        },
+        is: (col: string, val: unknown) => {
+          rows = rows.filter((r) => (r[col] ?? null) === val);
+          return builder;
+        },
+        limit: (n: number) => {
+          rows = rows.slice(0, n);
           return builder;
         },
         maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
