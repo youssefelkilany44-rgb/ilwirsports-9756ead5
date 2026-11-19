@@ -15,6 +15,7 @@ import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { parseEditorialGatewayCompletion } from "@/lib/article-editorial-gateway-response";
+import { editorialProviderShouldPause } from "@/lib/article-editorial-provider-backoff";
 import { editorialAuthorityPrompt, reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
 import {
   editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
@@ -91,6 +92,24 @@ export async function runEditorialPublishingTick(
     ? pickGscEditorialTopic(searchSignals.keywords, inventory) : null)
     ?? pickEditorialTopic(inventory);
   if (!candidate) return empty("no_new_topic");
+
+  // No paid retry storm: two consecutive recent provider failures pause only
+  // the hub generation lane. Successful or quality-skipped receipts reset the
+  // streak, while older failures expire automatically after three hours.
+  // This read never changes articles, claims budget or blocks product work.
+  const { data: recentProviderRuns, error: recentProviderError } = await db
+    .from("article_agent_runs" as never)
+    .select("status,detail,claimed_at").eq("kind", "hub")
+    .gte("claimed_at", new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString())
+    .order("claimed_at", { ascending: false }).limit(8);
+  if (recentProviderError) {
+    return { ...empty("provider_unavailable"), blockers: ["editorial_provider_health_unavailable"] };
+  }
+  if (editorialProviderShouldPause((recentProviderRuns ?? []) as Array<{
+    status: string | null; detail: string | null; claimed_at: string | null;
+  }>)) {
+    return { ...empty("provider_unavailable"), blockers: ["editorial_provider_recent_failure_backoff"] };
+  }
 
   const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit);
   if (!claim) return empty("daily_budget_full");
