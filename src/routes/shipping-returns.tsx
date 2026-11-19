@@ -7,6 +7,18 @@ import { getStoreTrustSettings } from "@/lib/store-trust.functions";
 import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/shipping-returns")({
+  // R223: the policy is public storefront information and must be in SSR HTML.
+  // A React Query-only client fetch previously delivered just "Loading..."
+  // to Google, no-JS customers and the public sitemap's indexed URL.
+  loader: async () => {
+    try {
+      return await getStoreTrustSettings();
+    } catch {
+      // The existing localized fallback policy remains readable on upstream
+      // errors; never infer a delivery promise or new returns eligibility.
+      return { delivery_window_text: null, returns_policy_text: null };
+    }
+  },
   head: () => ({
     meta: [
       { title: "Shipping & Returns — ILWIR SPORTS" },
@@ -25,10 +37,14 @@ export const Route = createFileRoute("/shipping-returns")({
 
 export function ShippingReturnsPage() {
   const { locale, t } = useI18n();
+  const initialPolicy = Route.useLoaderData();
   const getFn = useServerFn(getStoreTrustSettings);
-  const { data, isLoading } = useQuery({
+  const { data } = useQuery({
     queryKey: ["store-trust-settings"],
     queryFn: () => getFn(),
+    // In SSR and without JavaScript, the same server-verified public record
+    // renders immediately; the client may refresh it after hydration.
+    initialData: initialPolicy,
     staleTime: 60_000,
     retry: false,
   });
@@ -41,7 +57,7 @@ export function ShippingReturnsPage() {
     t("store.trust.returnsFallback");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
+    <main className="mx-auto max-w-2xl px-4 py-10">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">
         {t("store.shippingReturns.eyebrow")}
       </p>
@@ -49,12 +65,7 @@ export function ShippingReturnsPage() {
         {t("store.shippingReturns.title")}
       </h1>
 
-      {isLoading ? (
-        <p role="status" className="mt-6 text-sm text-foreground/60">
-          {t("common.loading")}
-        </p>
-      ) : (
-        <div className="mt-6 space-y-6">
+      <div className="mt-6 space-y-6">
           <section aria-labelledby="sr-delivery" className="rounded-2xl border border-border bg-card p-5">
             <h2 id="sr-delivery" className="font-display text-lg font-bold text-foreground">
               {t("store.shippingReturns.deliveryHeading")}
@@ -71,7 +82,6 @@ export function ShippingReturnsPage() {
 
           <p className="text-xs text-foreground/50">{t("store.shippingReturns.contactNote")}</p>
         </div>
-      )}
-    </div>
+    </main>
   );
 }
