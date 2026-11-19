@@ -13,7 +13,6 @@ export const Route = createFileRoute("/padel-subang")({
     buildDataDrivenCityLandingHead({
       path: PATH,
       title: "Padel in Subang | ILWIR SPORTS",
-      description: "Browse current public padel listings and fees in Subang.",
       sport: SPORT,
       city: CITY,
       data: loaderData,

@@ -73,7 +73,6 @@ describe("T103 city landing data", () => {
     const emptyHead = buildDataDrivenCityLandingHead({
       path: "/futsal-kuala-lumpur",
       title: "Futsal in Kuala Lumpur | ILWIR SPORTS",
-      description: "Browse current public futsal listings and fees in Kuala Lumpur.",
       sport: "Futsal",
       city: "Kuala Lumpur",
       data: { summary: { count: 0, priceRanges: [] }, sessions: [] },
@@ -83,7 +82,6 @@ describe("T103 city landing data", () => {
     const populatedHead = buildDataDrivenCityLandingHead({
       path: "/futsal-kuala-lumpur",
       title: "Futsal in Kuala Lumpur | ILWIR SPORTS",
-      description: "Browse current public futsal listings and fees in Kuala Lumpur.",
       sport: "Futsal",
       city: "Kuala Lumpur",
       data: { summary: citySummary, sessions },

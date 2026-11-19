@@ -13,7 +13,6 @@ export const Route = createFileRoute("/football-johor")({
     buildDataDrivenCityLandingHead({
       path: PATH,
       title: "Football in Johor | ILWIR SPORTS",
-      description: "Browse current public football listings and fees in Johor.",
       sport: SPORT,
       city: CITY,
       data: loaderData,
