@@ -5,6 +5,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
+import { classifySeoIndexRecovery, summarizeSeoIndexRecovery } from "@/lib/seo-index-recovery-policy";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   canonicalPublicSitemapUrls, dailyInspectionBatch, prioritizedInspectionBatch,
@@ -148,6 +149,11 @@ export const Route = createFileRoute("/api/public/hooks/gsc-index-monitor")({
           observed: successful.length,
           google_reported_pass: successful.filter((x) => x.verdict === "PASS").length,
           google_not_confirmed: successful.filter((x) => x.verdict !== "PASS").length,
+          // Deterministic remediation triage for the inspected PUBLIC sitemap
+          // URLs, not a Google indexing request, ranking claim or mutation.
+          recovery_summary: summarizeSeoIndexRecovery(successful),
+          recovery_actions: successful.map(classifySeoIndexRecovery)
+            .filter((entry) => entry.action !== "confirmed_indexed").slice(0, 8),
           issues,
           rate_limited: rateLimited,
           note: "Inspection is evidence, not a guarantee of inclusion or ranking.",

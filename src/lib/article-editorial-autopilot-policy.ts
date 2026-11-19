@@ -3,6 +3,8 @@
  * No generative SEO doorway variations, invented local venue sources or edits to
  * existing articles. A topic is a useful editorial question, not a quota.
  */
+import { isReviewedEditorialCitation, reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
+
 export type EditorialSport = "futsal" | "badminton" | "football" | "padel" | "pickleball" | "basketball";
 export type EditorialTopic = {
   slug: string;
@@ -104,17 +106,27 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   const sportHub = HUB[topicData.sport];
   if (sportHub && !body.includes(new URL(sportHub).pathname)) problems.push("verified_sport_hub_link_missing");
   const allowed = new Set(topicData.links.map(x => new URL(x).pathname));
-  const links = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1].split("#")[0]);
+  const authorities = reviewedEditorialAuthorities(topicData.sport);
+  // Preserve fragments in the submitted string: stripping them would let a
+  // fake external source with an appended fragment masquerade as an exact match.
+  const links = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]);
   if (links.length < 2) problems.push("insufficient_source_links");
   for (const link of links) {
     try {
       const u = new URL(link, "https://ilwirsports.app");
-      if (u.origin !== "https://ilwirsports.app" || !allowed.has(u.pathname) || u.search) {
+      const verifiedPlatform = u.origin === "https://ilwirsports.app" && allowed.has(u.pathname) && !u.search;
+      const verifiedAuthority = isReviewedEditorialCitation(link, topicData.sport);
+      if ((!verifiedPlatform && !verifiedAuthority) || u.username || u.password || u.port) {
         problems.push("unverified_link_in_body");
         break;
       }
     } catch { problems.push("invalid_link_in_body"); break; }
   }
+  // Naming FIFA/UEFA is not itself verification. A source-linked discussion is
+  // allowed only when the corresponding audited sports source remains fresh.
+  const officialClaims = /\b(?:FIFA|UEFA)\b/i.test(body);
+  const citedCurrentAuthority = links.some(link => authorities.some(source => source.url === link));
+  if (officialClaims && !citedCurrentAuthority) problems.push("official_authority_citation_missing");
   if (/\b(?:i visited|we personally tested|we surveyed|our field test|we inspected these courts)\b/i.test(body)) {
     problems.push("unverified_firsthand_claim");
   }
@@ -133,7 +145,7 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   const unsupportedClaims = [
     /\b(?:injury[- ]free|guaranteed safe|guaranteed to prevent injuries|no risk of injury)\b/i,
     /\b(?:minimum(?: of)?|at least|must drink|should drink|required|requires?)\s+\d+(?:\.\d+)?\s*(?:l(?:itres?|iters?)?|ml|oz|ounces?)\b/i,
-    /\b(?:fifa|bwf|official futsal rules?|laws of badminton)[^.!?\n]{0,100}\b(?:must|require(?:s|d)?|mandate(?:s|d)?|specif(?:y|ies)|prohibit(?:s|ed)?)\b/i,
+    /\b(?:fifa|bwf|uefa|official futsal rules?|laws of badminton)[^.!?\n]{0,200}\b(?:must|require(?:s|d)?|mandatory|mandate(?:s|d)?|specif(?:y|ies)|prohibit(?:s|ed)?|endors(?:e|es|ed)|certif(?:y|ies|ied)|approv(?:e|es|ed))\b/i,
   ];
   const unsupportedDimension = body.split(/\n\s*\n/).some(p =>
     /\b(?:pitch|court|goals?)\b[^.!?\n]{0,70}\b\d+(?:\.\d+)?\s*(?:[-–]\s*\d+(?:\.\d+)?)?\s*(?:m\b|met(?:re|er)s?\b|ft\b|feet\b)/i.test(p)
