@@ -16,6 +16,8 @@ import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilo
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { parseEditorialGatewayCompletion } from "@/lib/article-editorial-gateway-response";
 import { editorialProviderShouldPause } from "@/lib/article-editorial-provider-backoff";
+import { readEditorialPublicSessionEvidence } from "@/lib/article-editorial-snapshot.server";
+import { editorialSnapshotMarkdown } from "@/lib/article-editorial-snapshot";
 import { editorialAuthorityPrompt, reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
 import {
   editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
@@ -24,7 +26,7 @@ import {
 type Db = typeof supabaseAdmin;
 export type EditorialPublishingResult = {
   state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero" | "deferred_for_product"
-    | "generated_and_published" | "quality_blocked_draft" | "failed" | "provider_unavailable";
+    | "generated_and_published" | "quality_blocked_draft" | "failed" | "provider_unavailable" | "source_unavailable";
   slug: string | null;
   readiness: number | null;
   blockers: string[];
@@ -52,7 +54,7 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "VERIFIED PUBLIC ILWIR SOURCES (the only platform links you may reference):",
       urls,
       editorialAuthorityPrompt(topic.sport),
-      "Write 1600–2000 original, useful words, NEVER pad to the target. Focus on specifics, not artificial length. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
+      "Write roughly 1150–1600 original, genuinely useful words, NEVER pad to the target. More words do not make SEO better. Prioritize verified specifics and worked examples; if evidence is insufficient, return an empty body so the quality gate blocks publication.",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
       "Mark any numerical court layouts as explicitly hypothetical examples in the same paragraph. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
@@ -93,6 +95,14 @@ export async function runEditorialPublishingTick(
     ?? pickEditorialTopic(inventory);
   if (!candidate) return empty("no_new_topic");
 
+  // R217: cite a genuine, timestamped public sessions inventory rather than
+  // filling a large article with unverified city or venue claims. Preflight
+  // BEFORE claiming a paid AI slot; unavailable data cannot be invented.
+  const evidence = await readEditorialPublicSessionEvidence(db, candidate.sport);
+  if (!evidence) {
+    return { ...empty("source_unavailable"), blockers: ["editorial_public_session_evidence_unavailable"] };
+  }
+
   // No paid retry storm: two consecutive recent provider failures pause only
   // the hub generation lane. Successful or quality-skipped receipts reset the
   // streak, while older failures expire automatically after three hours.
@@ -127,7 +137,7 @@ export async function runEditorialPublishingTick(
       headers: { "Authorization": "Bearer " + env.LOVABLE_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
-        max_tokens: 12000,
+        max_tokens: 8000,
         temperature: 0.45,
         response_format: { type: "json_object" },
         messages: [
@@ -166,10 +176,21 @@ export async function runEditorialPublishingTick(
       topic_source: candidate.sourceTrigger ?? "curated_evergreen",
       // Public metadata deliberately omits the raw GSC query.
       gsc_observed_impressions: candidate.searchImpressions ?? null,
+      // Public, future-only session facts. Never expose private rows/players.
+      // Convert readonly evidence to an ordinary JSON tree for Supabase Json;
+      // no mutable reference to the proof or original DB rows escapes.
+      public_sessions_snapshot: {
+        sport: evidence.sport,
+        observed_at: evidence.observedAt,
+        public_upcoming: evidence.publicUpcoming,
+        cities: evidence.cities.map(({ city, count }) => ({ city, count })),
+      },
+      information_gain: "verified_public_session_count_by_city",
       generated_at: new Date().toISOString(),
     };
     const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
     if (!generated || typeof generated.body_md !== "string") throw new Error("Invalid generated article");
+    const enrichedBody = generated.body_md + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence);
     const heroUrl = "https://ilwirsports.app/og/cards/" + candidate.sport + ".png";
     // Always save as an agent-owned draft first; never mutate a manually owned
     // row or attempt to bypass the CMS readiness gate.
@@ -177,7 +198,7 @@ export async function runEditorialPublishingTick(
       slug: candidate.slug,
       title: candidate.title,
       excerpt: String(generated.excerpt ?? "").slice(0, 280),
-      body_md: generated.body_md + editorialNote,
+      body_md: enrichedBody,
       hero_url: heroUrl,
       author_name: "ILWIR Editorial",
       sport_slug: candidate.sport,
@@ -201,7 +222,7 @@ export async function runEditorialPublishingTick(
     try {
       const report = await buildReadinessReport({
         id: saved.id, slug: candidate.slug, title: candidate.title,
-        body_md: generated.body_md + editorialNote,
+        body_md: enrichedBody,
         hero_url: heroUrl, author_name: "ILWIR Editorial",
         faq: Array.isArray(generated.faq) ? generated.faq : [],
         sport_slug: candidate.sport, country_code: "MY", city: candidate.city,
