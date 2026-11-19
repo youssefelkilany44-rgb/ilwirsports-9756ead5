@@ -40,3 +40,12 @@ The inspected KL futsal courts article currently asserts Kuala Lumpur's futsal-c
 
 ## /speckit.implement and /speckit.converge
 R210 is a REVIEW PR only at this checkpoint. No production articles, live players, payments, sessions, admin data, Google Search Console data or editor-owned prose changed. Existing hourly cron, 5/day default (max10) paid attempts and publish gates remain intact. Do not conflate topical prioritization with full Article Brain architecture completion.
+
+
+## 19 Nov 2026 — R210 continued implementation and blocker diagnosis
+- [x] The Journal SSR route `src/routes/blog.index.tsx` now includes two crawlable, source-grounded discovery links to the **already indexed** `/futsal-kuala-lumpur` and `/en-my/football-kuala-lumpur` pages. It does not claim an available session, venue slot, price or player. The Journal's meta description/intro now names football alongside futsal and other supported sports. No API, DB, auth, social or payment changes.
+- [x] New `src/test/036-r210-football-futsal-discovery.test.ts` covers finite fallback bank/rotation, owner-title dedupe, SSR links and preserved session/club discovery. Existing R186 selector test covers six focused topics. **16/16 read-only source/invariant checks** passed against current draft GitHub branch. These are NOT compiled TypeScript or executed Vitest checks.
+- [x] Diagnosed hosted Actions infrastructure using **official GitHub account email notices**, dated Nov 4–5: included Actions compute `2,234 / 2,000` minutes and artifact storage `0.5 / 0.5 GB` exhausted, reset **Dec 1, 2026**. A zero-dollar Actions budget is a plausible explicit blocker; budget/payment setting itself is not readable through the available GitHub tools. See GitHub Issue #30.
+- [x] Latest R210 PR head `e518aabba6b83a8bd0c0a48f7d535ab792837653` had **20/20 hosted workflows failed** at 19 Nov, with prior jobs `steps=[]` and no accessible logs. Do not claim these workflows tested source code.
+- [ ] Owner must inspect https://github.com/settings/billing/budgets and choose whether to authorize overage or wait until allowance reset. Do NOT alter spending settings without explicit budget consent; do not bypass protected CI.
+- [ ] After runner restoration, run full 8GB guard + focused tests. Preserve draft PR #135 until success. No duplicate Lovable deployment or claims that R210 is live.
