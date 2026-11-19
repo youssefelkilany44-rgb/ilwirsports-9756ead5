@@ -159,13 +159,38 @@ function normalizeCollection(c: any): StorefrontCollection {
   };
 }
 
+export type StorefrontHomePayload = {
+  products: StorefrontProduct[];
+  collections: StorefrontCollection[];
+  sections: StorefrontSection[];
+};
+
+/** R224: one shared public projection for server-rendered catalog and client
+ * query. No parallel pricing, availability, badges or visibility logic. */
+export function normalizeLiveStorefrontHome(
+  rows: unknown, content: unknown,
+): StorefrontHomePayload {
+  const home = content && typeof content === "object" &&
+    !Array.isArray(content) ? content as {
+      collections?: unknown; sections?: unknown;
+    } : {};
+  const productRows = Array.isArray(rows) ? rows : [];
+  const collections = Array.isArray(home.collections) ? home.collections : [];
+  const sections = Array.isArray(home.sections) ? home.sections : [];
+  return {
+    products: productRows.map(normalizeProduct),
+    collections: collections.map(normalizeCollection),
+    sections: sections.map(normalizeSection),
+  };
+}
+
 /**
  * Combined storefront home payload: products + collections + sections.
  * Preview reads from getPreviewStorefront (draft/pinned). Live reads products
  * only — collections/sections come back empty until a public-facing fn ships,
  * so the shared <Storefront> renders gracefully in both modes.
  */
-export function useStorefrontHome(source: StorefrontSource) {
+export function useStorefrontHome(source: StorefrontSource, initialHome?: StorefrontHomePayload | null) {
   const live = useServerFn(listProducts);
   const liveContent = useServerFn(getLiveStorefrontContent);
   const preview = useServerFn(getPreviewStorefront);
@@ -188,12 +213,11 @@ export function useStorefrontHome(source: StorefrontSource) {
         live({ data: { sort: "new", limit: 40 } }) as Promise<any>,
         liveContent().catch(() => ({ sections: [], collections: [] })) as Promise<any>,
       ]);
-      return {
-        products: (rows ?? []).map(normalizeProduct),
-        collections: (content?.collections ?? []).map(normalizeCollection),
-        sections: (content?.sections ?? []).map(normalizeSection),
-      };
+      return normalizeLiveStorefrontHome(rows, content);
     },
+    // Only public LIVE data may seed the public store. Preview/draft views
+    // still use their own authenticated query and must never be mixed.
+    initialData: source === "live" ? (initialHome ?? undefined) : undefined,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).

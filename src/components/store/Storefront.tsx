@@ -21,6 +21,7 @@ import { trackViewItemList, trackSelectItem } from "@/lib/commerce-events";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
   useStorefrontHome,
+  type StorefrontHomePayload,
   type StorefrontCollection,
   type StorefrontSection,
 } from "./useStorefrontData";
@@ -45,6 +46,8 @@ export interface StorefrontProps {
   versionId?: string | null;
   initialCategory?: string;
   initialQuery?: string;
+  /** Safe server-rendered public products; never supplied to preview mode. */
+  initialHome?: StorefrontHomePayload | null;
 }
 
 // Forged-Ascension tier palette applied to each pillar for the trust strip.
@@ -86,10 +89,10 @@ const PILLARS = [
   },
 ] as const;
 
-export function Storefront({ source, mode, initialCategory, initialQuery }: StorefrontProps) {
+export function Storefront({ source, mode, initialCategory, initialQuery, initialHome }: StorefrontProps) {
   const { t } = useI18n();
   const { user } = useAuth();
-  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
+  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
 
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
   // Shared count hook — reads the SAME ["cart"]/["preview-cart"] cache the Cart
@@ -674,6 +677,7 @@ function Reveal({
   if (reduced) return <>{children}</>;
   return (
     <motion.div
+      data-ilwir-store-reveal=""
       initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
