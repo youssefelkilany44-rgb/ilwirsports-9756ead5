@@ -114,6 +114,7 @@ describe("Spec036 R211 reviewed external editorial citations",()=>{
     expect(selected?.links).toContain("https://ilwirsports.app/sessions");
     expect(selected?.links).not.toContain(reviewedEditorialAuthorities("football",now)[0].url);
     // Reviewed official links are independently selected by the editor, not by GSC.
-    expect(server.indexOf("pickGscEditorialTopic(")).toBeLessThan(server.indexOf("editorialAuthorityPrompt(topic.sport)"));
+    expect(server).toContain("pickGscEditorialTopic(searchSignals.keywords, inventory)");
+    expect(server).toContain("?? pickEditorialTopic(inventory)");
   });
 });
