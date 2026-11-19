@@ -15,6 +15,7 @@ import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { parseEditorialGatewayCompletion } from "@/lib/article-editorial-gateway-response";
+import { editorialAuthorityPrompt, reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
 import {
   editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
 } from "@/lib/article-editorial-autopilot-policy";
@@ -47,8 +48,9 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Exact title: " + topic.title,
       "Exact topic intent: " + topic.angle,
       "Sport: " + topic.sport + "; local context: " + topic.city + ", Malaysia.",
-      "VERIFIED PUBLIC ILWIR SOURCES (the only links you may reference):",
+      "VERIFIED PUBLIC ILWIR SOURCES (the only platform links you may reference):",
       urls,
+      editorialAuthorityPrompt(topic.sport),
       "Write 1600–2000 original, useful words, NEVER pad to the target. Focus on specifics, not artificial length. If there is insufficient factual material, return an empty body so the quality gate blocks publication.",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
@@ -58,7 +60,7 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Directly answer the reader's question early. Avoid empty SEO filler, repetitive claims and artificial author experiences.",
       "Include markdown links with EXACT relative hrefs [Find sessions](/sessions) and [Browse clubs](/clubs).",
       "If a verified sport/city hub is present in the source pack, link it exactly once with a descriptive label.",
-      "Other links, if used, must be to the exact verified source URLs above; do not invent external citations or link to an unverified sport/city landing page.",
+      "Other links, if used, must be to the exact verified ILWIR URLs above or an EXACT fresh FIFA/UEFA citation in the separately reviewed registry. Do not invent citations, redirect links, unsupported rule facts or unverified local sport/city pages.",
       "Include no names of individual players, no private events and no fabricated testimonials, credentials or quotations.",
       "Respond STRICT JSON with fields: excerpt (max 280 chars), seo_title (max 65), meta_description (max 165), body_md (Markdown), faq (array of 4–6 {q,a} objects).",
       "Do not return a slug, publication status, author, source list or database instructions.",
@@ -129,10 +131,14 @@ export async function runEditorialPublishingTick(
     const problems = editorialGuideGate(candidate, generated);
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.
+    const auditedAuthorities = reviewedEditorialAuthorities(candidate.sport);
     const proof = {
       auto: true, article_agent: "hub", generated_with_ai: true,
       manual_lock: false, intent_key: candidate.slug,
-      sources: [...candidate.links], source_kind: "verified_public_platform_pages",
+      sources: [...candidate.links, ...auditedAuthorities.map(a => a.url)],
+      source_kind: auditedAuthorities.length ? "verified_public_platform_and_reviewed_official_guidance" : "verified_public_platform_pages",
+      source_reviewed_on: auditedAuthorities.length ? auditedAuthorities[0].reviewedOn : null,
+      reviewed_reference_ids: auditedAuthorities.map(a => a.id),
       review_method: "bounded_editorial_quality_and_cms_readiness",
       topic_source: candidate.sourceTrigger ?? "curated_evergreen",
       // Public metadata deliberately omits the raw GSC query.
