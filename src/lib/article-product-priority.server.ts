@@ -14,6 +14,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { productEvidenceReady, type AutoProduct } from "@/lib/article-autopilot-policy";
+import { boundedDailyLimit, malaysiaDate } from "@/lib/article-agent-budget.server";
 
 type Db = typeof supabaseAdmin;
 
@@ -34,7 +35,18 @@ export function selectUnwrittenEligibleProduct(
  * Two bounded source reads; a past owner-written draft counts as authored, so
  * nothing here can give another agent permission to "adopt" that prose.
  */
-export async function eligibleUnwrittenProductId(db: Db = supabaseAdmin): Promise<string | null> {
+export async function eligibleUnwrittenProductId(
+  db: Db = supabaseAdmin,
+  dailyAiLimit = 10,
+): Promise<string | null> {
+  // A spent product ledger must NOT starve the next eligible public guide.
+  // Read the ledger; NEVER create or reclaim a slot during this preflight.
+  const limit = boundedDailyLimit(dailyAiLimit);
+  if (limit < 1) return null;
+  const { data: claimed, error: ledgerError } = await db.from("article_agent_runs" as never)
+    .select("slot").eq("kind", "product").eq("run_day", malaysiaDate())
+    .order("slot", { ascending: true }).limit(limit);
+  if (ledgerError || (claimed ?? []).length >= limit) return null;
   const { data: rawProducts, error: sourceError } = await db.from("products")
     .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
     .eq("status", "published").eq("is_active", true).eq("catalog_visible", true)
