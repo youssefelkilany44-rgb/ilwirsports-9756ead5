@@ -145,7 +145,7 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   const unsupportedClaims = [
     /\b(?:injury[- ]free|guaranteed safe|guaranteed to prevent injuries|no risk of injury)\b/i,
     /\b(?:minimum(?: of)?|at least|must drink|should drink|required|requires?)\s+\d+(?:\.\d+)?\s*(?:l(?:itres?|iters?)?|ml|oz|ounces?)\b/i,
-    /\b(?:fifa|bwf|official futsal rules?|laws of badminton)[^.!?\n]{0,100}\b(?:must|require(?:s|d)?|mandate(?:s|d)?|specif(?:y|ies)|prohibit(?:s|ed)?)\b/i,
+    /\b(?:fifa|bwf|uefa|official futsal rules?|laws of badminton)[^.!?\n]{0,200}\b(?:must|require(?:s|d)?|mandatory|mandate(?:s|d)?|specif(?:y|ies)|prohibit(?:s|ed)?|endors(?:e|es|ed)|certif(?:y|ies|ied)|approv(?:e|es|ed))\b/i,
   ];
   const unsupportedDimension = body.split(/\n\s*\n/).some(p =>
     /\b(?:pitch|court|goals?)\b[^.!?\n]{0,70}\b\d+(?:\.\d+)?\s*(?:[-–]\s*\d+(?:\.\d+)?)?\s*(?:m\b|met(?:re|er)s?\b|ft\b|feet\b)/i.test(p)
