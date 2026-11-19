@@ -69,6 +69,30 @@ export function hasCitySeoContent(data?: CitySeoContentLike | null) {
   );
 }
 
+/**
+ * R226: description must follow the actual, public sessions aggregate.
+ * Other public clubs/profiles can make a city page indexable while there
+ * are ZERO upcoming sessions; never advertise invented fees or courts.
+ * If the server degrades to an empty shell, "shown" remains truthful.
+ */
+export function describePublicCitySessions(
+  sport: string,
+  city: string,
+  summary?: CitySessionSummary | null,
+): string {
+  const rawCount = summary?.count;
+  const count = typeof rawCount === "number" && Number.isSafeInteger(rawCount) &&
+    rawCount > 0 ? rawCount : 0;
+  const noun = sport.toLowerCase();
+  if (count === 0) {
+    return `No upcoming public ${noun} sessions are shown in ${city} right now. Browse ILWIR SPORTS guides or host a game.`;
+  }
+  const plural = count === 1 ? "session is" : "sessions are";
+  const feeNote = (summary?.priceRanges?.length ?? 0) > 0
+    ? "listed fees" : "joining details";
+  return `${count} upcoming public ${noun} ${plural} listed in ${city}. Check each game's date, venue and ${feeNote} before joining.`;
+}
+
 export function noindexEmptyCityPage<T extends { meta?: unknown[] }>(head: T, hasContent: boolean): T {
   if (hasContent) return head;
   return {
@@ -80,7 +104,6 @@ export function noindexEmptyCityPage<T extends { meta?: unknown[] }>(head: T, ha
 export function buildDataDrivenCityLandingHead(input: {
   path: string;
   title: string;
-  description: string;
   sport: string;
   city: string;
   data?: CitySeoContentLike | null;
@@ -88,7 +111,7 @@ export function buildDataDrivenCityLandingHead(input: {
   const head = buildSeoLandingHead({
     path: input.path,
     title: input.title,
-    description: input.description,
+    description: describePublicCitySessions(input.sport, input.city, input.data?.summary),
     sport: input.sport,
     region: input.city,
     faqs: buildCitySeoFaqs(input.sport, input.city, input.data?.summary ?? { count: 0, priceRanges: [] }),

@@ -13,7 +13,6 @@ export const Route = createFileRoute("/badminton-petaling-jaya")({
     buildDataDrivenCityLandingHead({
       path: PATH,
       title: "Badminton in Petaling Jaya | ILWIR SPORTS",
-      description: "Browse current public badminton listings and fees in Petaling Jaya.",
       sport: SPORT,
       city: CITY,
       data: loaderData,

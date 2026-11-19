@@ -13,7 +13,6 @@ export const Route = createFileRoute("/futsal-kuala-lumpur")({
     buildDataDrivenCityLandingHead({
       path: PATH,
       title: "Futsal in Kuala Lumpur | ILWIR SPORTS",
-      description: "Browse current public futsal listings and fees in Kuala Lumpur.",
       sport: SPORT,
       city: CITY,
       data: loaderData,
