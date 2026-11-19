@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
@@ -50,7 +50,6 @@ export function PublicSessionPreview({
   /** Lineup view from the caller. Nothing renders when absent or disabled. */
   lineup?: LineupView | null;
 }) {
-  const navigate = useNavigate();
   const [lineupTeam, setLineupTeam] = useState<number>(lineup?.teams[0]?.index ?? 0);
   // Do not hide public SSR facts behind the second client-side preview request.
   const publicTitle = data?.title ?? initialPreview?.title ?? null;
@@ -196,12 +195,16 @@ export function PublicSessionPreview({
           <p className="text-center text-[11px] text-mist">
             Sign in to join. Your spot stays attached to this link.
           </p>
-          <button
-            onClick={() => navigate({ to: "/login", search: { redirect: redirectPath } as never })}
-            className="mt-3 block w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-3.5 font-display text-xs font-bold uppercase tracking-[0.25em] text-background shadow-emerald-soft"
+          {/* R218: real SSR link, never a hydration-dependent click handler.
+              A quick mobile tap before JavaScript boots must still reach login
+              with the exact deep link and optional invite intact. */}
+          <Link
+            to="/login"
+            search={{ redirect: redirectPath } as never}
+            className="mt-3 block w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-3.5 text-center font-display text-xs font-bold uppercase tracking-[0.25em] text-background shadow-emerald-soft"
           >
             {kind === "join" ? "Sign in to join" : "Sign in to open"}
-          </button>
+          </Link>
           <InstalledAppBanner
             href={redirectPath}
             source={kind === "join" ? "join-slug" : "session-slug"}
