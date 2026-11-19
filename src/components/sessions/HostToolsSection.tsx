@@ -7,16 +7,21 @@
  */
 import type { ReactNode } from "react";
 import { ShareLineupButton } from "@/components/lineup/YoureInSheet";
+import { HostRecapEditor } from "@/components/sessions/HostRecapEditor";
 import { useI18n } from "@/lib/i18n";
 
 export function HostToolsSection({
   isHost,
   children,
   shareLineupText = null,
+  recapSessionId,
+  recapEligible = false,
 }: {
   isHost: boolean;
   children: ReactNode;
   shareLineupText?: string | null;
+  recapSessionId?: string;
+  recapEligible?: boolean;
 }) {
   const { t } = useI18n();
   if (!isHost) return null;
@@ -26,6 +31,7 @@ export function HostToolsSection({
       aria-label={t("sessions.page.hostTools.label")}
       className="mt-6 space-y-4 px-5"
     >
+      {recapEligible && recapSessionId && <HostRecapEditor sessionId={recapSessionId} />}
       {children}
       {shareLineupText !== null && <ShareLineupButton shareText={shareLineupText} />}
     </section>
