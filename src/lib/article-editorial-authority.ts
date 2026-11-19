@@ -17,7 +17,7 @@ export type ReviewedEditorialAuthority = Readonly<{
   title: string;
   url: string;
   publisher: "FIFA" | "UEFA";
-  publishedOn: string;
+  publishedOn: string | null;
   reviewedOn: string;
   scope: string;
 }>;
@@ -52,7 +52,7 @@ const REGISTRY: readonly ReviewedEditorialAuthority[] = [
     publisher: "FIFA",
     title: "Grassroots and Youth Football — FIFA Training Centre",
     url: "https://www.fifatrainingcentre.com/en/practice/grassroots.php",
-    publishedOn: "2026-01-01", // Conservative catalog year, not a claim of exact page publication date.
+    publishedOn: null, // The page did not expose a verified exact publication date.
     reviewedOn: EDITORIAL_AUTHORITY_REVIEWED_ON,
     scope: "FIFA hosts grassroots and youth football coaching resources focused on player-centred development. These are coaching materials, not verified ILWIR match details, adult league regulations or a personal coaching credential.",
   },
