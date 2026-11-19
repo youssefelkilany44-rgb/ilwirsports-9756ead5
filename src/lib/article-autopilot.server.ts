@@ -5,7 +5,7 @@
  * retries on later dates. No staff click needed for a passing article.
  * Session articles have their existing automatic authoring + IndexNow pipeline.
  *
- * This service publishes source-verified, agent-owned drafts and may first adopt an eligible legacy product draft ONLY after a private version backup and source-grounded rewrite; explicit editor opt-outs remain untouched.
+ * This service publishes source-verified, agent-owned drafts. It must never adopt or rewrite a legacy/owner-written product draft merely because the editor did not set a lock; only agent-owned blocked drafts are eligible for bounded repair.
  * A failed gate leaves an auditable draft with reasons. Publishing a public
  * page does NOT assert that Google indexed it.
  */
@@ -428,12 +428,13 @@ export async function runAutopilotTick(
       if (existing.data) {
         const m = existing.data.metadata && typeof existing.data.metadata === "object" &&
           !Array.isArray(existing.data.metadata) ? existing.data.metadata as Record<string, unknown> : {};
-        // The owner delegated safe correction of older drafts. Keep the
-        // article ID and canonical slug; first save a private revision of the
-        // author-written draft. Never touch an explicit editor lock/opt-out.
-        const needsSourceRewrite = existing.data.status === "draft" && m.manual_lock !== true &&
-          m.auto !== false && Number(m.agent_revision_count ?? 0) < 3 &&
-          (m.article_agent !== "product" || m.autopilot_status === "blocked");
+        // Only an already agent-authored, explicitly blocked product draft
+        // can be revised, after a version backup. NEVER adopt owner/manual
+        // draft content just because a manual_lock field was absent.
+        const needsSourceRewrite = existing.data.status === "draft" &&
+          m.auto === true && m.article_agent === "product" &&
+          m.manual_lock !== true && Number(m.agent_revision_count ?? 0) < 3 &&
+          m.autopilot_status === "blocked";
         if (!needsSourceRewrite) continue;
         existingDraftId = existing.data.id;
       }
