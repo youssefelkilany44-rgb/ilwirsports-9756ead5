@@ -95,7 +95,9 @@ describe("Spec036 R211 reviewed external editorial citations",()=>{
   it("preserves the source integrity and publication boundaries of the existing worker",()=>{
     expect(server).toContain("editorialAuthorityPrompt(topic.sport)");
     expect(server).toContain("const auditedAuthorities = reviewedEditorialAuthorities(candidate.sport)");
-    expect(server).toContain("reviewed_reference_ids: auditedAuthorities.map(a => a.id)");
+    expect(server).toContain("const citedAuthorities = auditedAuthorities.filter");
+    expect(server).toContain("reviewed_reference_ids: citedAuthorities.map(a => a.id)");
+    expect(server).toContain("approved_reference_ids: auditedAuthorities.map(a => a.id)");
     expect(server).toContain('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
     expect(server).toContain('score < 80');
     expect(server).toContain('.eq("status", "draft").eq("updated_at", saved.updated_at)');
