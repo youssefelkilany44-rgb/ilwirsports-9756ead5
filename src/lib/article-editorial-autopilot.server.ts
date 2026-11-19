@@ -54,7 +54,7 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "VERIFIED PUBLIC ILWIR SOURCES (the only platform links you may reference):",
       urls,
       editorialAuthorityPrompt(topic.sport),
-      "Write roughly 1150–1600 original, genuinely useful words, NEVER pad to the target. More words do not make SEO better. Prioritize verified specifics and worked examples; if evidence is insufficient, return an empty body so the quality gate blocks publication.",
+      "Write roughly 1200–1450 original, genuinely useful words, NEVER pad to the target. More words do not make SEO better. Prioritize verified specifics and worked examples; if evidence is insufficient, return an empty body so the quality gate blocks publication.",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
       "Mark any numerical court layouts as explicitly hypothetical examples in the same paragraph. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
@@ -66,6 +66,8 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Other links, if used, must be to the exact verified ILWIR URLs above or an EXACT fresh FIFA/UEFA citation in the separately reviewed registry. Do not invent citations, redirect links, unsupported rule facts or unverified local sport/city pages.",
       "Include no names of individual players, no private events and no fabricated testimonials, credentials or quotations.",
       "Respond STRICT JSON with fields: excerpt (max 280 chars), seo_title (max 65), meta_description (max 165), body_md (Markdown), faq (array of 4–6 {q,a} objects).",
+      "Return exactly ONE valid JSON object: escape every interior quotation mark, backslash and newline INSIDE all JSON string values (including body_md). Do not put literal line breaks inside JSON strings, use trailing commas, code fences or commentary around the JSON object.",
+      "Produce the full Markdown article only inside the JSON body_md string; never shorten headings, the real worked example, practical checklist or FAQs just to satisfy a format.",
       "Do not return a slug, publication status, author, source list or database instructions.",
     ].join("\n\n"),
   };
@@ -138,7 +140,7 @@ export async function runEditorialPublishingTick(
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         max_tokens: 8000,
-        temperature: 0.45,
+        temperature: 0.25,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: instructions.system },
