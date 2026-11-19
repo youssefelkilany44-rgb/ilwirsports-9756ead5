@@ -3,6 +3,7 @@ import { sha256Hex } from "@/lib/sha256";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { isQaSessionRow } from "@/lib/session-qa";
 import { buildSessionArticleFacts, type SessionArticleFacts } from "@/lib/session-article/facts";
+import { countApprovedPublicSessionPhotos } from "@/lib/session-article/public-evidence.server";
 import { numbersAreGrounded, sessionArticleIndexable, slopLint } from "@/lib/session-article/gates";
 import { renderSessionArticleTemplate } from "@/lib/session-article/template";
 import { APP_ORIGIN } from "@/lib/routes";
@@ -52,7 +53,7 @@ function aiStatusReason(status: number): string {
   return "gateway_failed";
 }
 const SESSION_COLUMNS =
-  "id, host_id, sport_id, title, slug, start_at, end_at, status, visibility, access, venue_id, venue_name, venue_address, city, lat, lng, capacity, fee_cents, currency, play_format, min_skill, gender";
+  "id, host_id, sport_id, title, slug, start_at, end_at, status, visibility, access, venue_id, venue_name, venue_address, city, lat, lng, capacity, fee_cents, currency, play_format, min_skill, gender, recap_text";
 
 type SessionRow = Record<string, any>;
 type ArticleRow = Record<string, any>;
@@ -104,7 +105,9 @@ function initialFacts(session: SessionRow): SessionArticleFacts {
     },
     session.venue_history ?? {},
     [],
-    session.recap ?? {},
+    // recap_text is the existing host-authored public recap field. Only an
+    // aggregate word count enters the article facts, never the raw text.
+    { host_write_up: typeof session.recap_text === "string" && session.recap_text.trim() ? session.recap_text : null },
   );
 }
 
@@ -220,6 +223,7 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
     hostCountResult,
     venueCountResult,
     venueSessionsResult,
+    publicPhotoCount,
   ] = await Promise.all([
     session.venue_id
       ? safeQuery<any>(
@@ -268,10 +272,13 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
       () =>
         client
           .from("session_reviews")
-          .select("stars,status,consent_public")
+          .select("stars,status,consent_public,verified_attendance,reviewer_kind")
           .eq("session_id", session.id)
           .eq("status", "visible")
-          .eq("consent_public", true),
+          .eq("consent_public", true)
+          .eq("verified_attendance", true)
+          .eq("reviewer_kind", "verified")
+          .is("deleted_at", null),
       { data: [] },
     ),
     session.host_id
@@ -313,6 +320,9 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
           { data: [] },
         )
       : Promise.resolve({ data: [] }),
+    // Same public-gallery visibility rules as the public recap and sitemap.
+    // A failed lookup becomes unknown, not an invented photo-backed recap.
+    countApprovedPublicSessionPhotos(client, String(session.id ?? "")),
   ]);
 
   const venue = venueResult.data ?? {};
@@ -392,7 +402,14 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
       })),
     },
     reviewsResult.data ?? [],
-    session.recap ?? {},
+    {
+      host_write_up: typeof session.recap_text === "string" && session.recap_text.trim()
+        ? session.recap_text : null,
+      // Absence of photos was previously null. Keep the hash stable for
+      // unchanged stories, avoiding a global paid-AI regeneration on rollout.
+      photo_count: typeof publicPhotoCount === "number" && publicPhotoCount > 0
+        ? publicPhotoCount : null,
+    },
     lineup,
   );
   return facts;

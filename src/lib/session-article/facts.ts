@@ -182,8 +182,12 @@ export function buildSessionArticleFacts(
     : null;
   const verifiedCheckIns = nonNegativeCount(counts.verified_check_ins ?? recap.attendance_count);
   const reviews = Array.isArray(reviewsValue) ? reviewsValue.map(record) : [];
+  // Match the public recap/IndexNow evidence rule: unverified or non-consented
+  // reviews may be displayed through their own policy, but cannot make a
+  // session story eligible for search indexing or raise its aggregate rating.
   const publicReviews = reviews.filter(
-    (review) => review.status === "visible" && review.consent_public === true,
+    (review) => review.status === "visible" && review.consent_public === true
+      && review.verified_attendance === true && review.reviewer_kind === "verified",
   );
   const stars = publicReviews
     .map((review) => review.stars)
