@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,8 +41,22 @@ import type {
 } from "@/components/reviews/SessionReviewForm";
 import { reviewWindowFor } from "@/lib/session-review/window";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { sessionAliasKind } from "@/lib/session-premium-route-alias";
 
 export const Route = createFileRoute("/sessions_/$sessionId/review")({
+  // A premium-slug review URL must resolve through the public slug handler;
+  // passing that slug to a UUID-only review reader yields an empty 200 shell.
+  beforeLoad: ({ params, search }) => {
+    const kind = sessionAliasKind(params.sessionId);
+    if (kind === "uuid") return;
+    if (kind !== "premium_slug") throw notFound();
+    throw redirect({
+      to: "/session/$slug/review",
+      params: { slug: params.sessionId },
+      search: search as never,
+      replace: true,
+    });
+  },
   loader: async ({ params }) => {
     // Provide a real SSR reading surface to crawlers and non-JS clients.
     // Public-only server functions decide content visibility. Never SSR review form state.

@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
@@ -78,6 +78,7 @@ import {
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
 import { sessionSignInRedirect, shouldReturnSessionNotFound } from "@/lib/session-access-gate";
+import { sessionAliasKind } from "@/lib/session-premium-route-alias";
 import { evaluateSessionAccess } from "@/lib/session-access";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
@@ -238,8 +239,20 @@ export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
   beforeLoad: async ({ params, search }) => {
-    // D-340: a malformed id is a real 404, not a 200/redirect soft-404.
-    if (!UUID_RE.test(params.sessionId)) throw notFound();
+    // Spec036 R216: the plural /sessions/<premium-slug> is a legacy/share
+    // alias for the public /session/<premium-slug> landing. UUIDs retain the
+    // authenticated session authority and payment/onboarding gates.
+    if (!UUID_RE.test(params.sessionId)) {
+      if (sessionAliasKind(params.sessionId) !== "premium_slug") throw notFound();
+      throw redirect({
+        to: "/session/$slug",
+        params: { slug: params.sessionId },
+        search: (search as { invite?: string } | undefined)?.invite
+          ? { invite: (search as { invite: string }).invite }
+          : {},
+        replace: true,
+      });
+    }
     if (typeof window === "undefined") return;
     // T084 — the post-sign-in return target must carry the invite token,
     // otherwise an invited player signs in and lands on a session they are
