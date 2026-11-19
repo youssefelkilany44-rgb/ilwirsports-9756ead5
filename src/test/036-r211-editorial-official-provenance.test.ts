@@ -91,6 +91,8 @@ describe("Spec036 R211 reviewed external editorial citations",()=>{
     expect(editorialGuideGate(topic,{...base,body_md:fragment})).toContain("unverified_link_in_body");
     const unsupported=linked+"\n\nFIFA futsal rules require every local friendly to follow this format.";
     expect(editorialGuideGate(topic,{...base,body_md:unsupported})).toContain("unsupported_precise_factual_claim");
+    const falseEndorsement=linked+"\n\nUEFA has officially endorsed ILWIR as its preferred local sports partner.";
+    expect(editorialGuideGate(topic,{...base,body_md:falseEndorsement})).toContain("unsupported_precise_factual_claim");
   });
   it("preserves the source integrity and publication boundaries of the existing worker",()=>{
     expect(server).toContain("editorialAuthorityPrompt(topic.sport)");
