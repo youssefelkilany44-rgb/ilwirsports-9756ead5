@@ -232,7 +232,7 @@ export async function runAutopilotTick(
   if (!policy.dryRun && policy.maxProductsPerTick > 0 &&
       policy.maxAiGenerationsPerDay > 0 && !!env.LOVABLE_API_KEY &&
       out.hero?.budget !== "completed" && out.hero?.budget !== "failed") {
-    try { urgentProductId = await eligibleUnwrittenProductId(db); }
+    try { urgentProductId = await eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay); }
     catch { urgentProductId = null; }
   }
   // Keep separate paid AI calls sequential across hourly ticks: do not add a
