@@ -22,7 +22,7 @@ import {
 
 type Db = typeof supabaseAdmin;
 export type EditorialPublishingResult = {
-  state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero"
+  state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero" | "deferred_for_product"
     | "generated_and_published" | "quality_blocked_draft" | "failed" | "provider_unavailable";
   slug: string | null;
   readiness: number | null;
