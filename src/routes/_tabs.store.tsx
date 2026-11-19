@@ -8,8 +8,23 @@ import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
+import { listProducts } from "@/lib/store.functions";
+import { getLiveStorefrontContent } from "@/lib/store-public.functions";
+import { normalizeLiveStorefrontHome } from "@/components/store/useStorefrontData";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 
 export const Route = createFileRoute("/_tabs/store")({
+  // R224: same RELEASED public product projection + normalization as the
+  // browser storefront. No draft/import/supplier/private catalog rows.
+  // Bound SSR cold reads; failures degrade to the original client query.
+  loader: () => {
+    const read = Promise.all([
+      listProducts({ data: { sort: "new", limit: 40 } }),
+      getLiveStorefrontContent().catch(() => ({ sections: [], collections: [] })),
+    ]).then(([rows, content]) => normalizeLiveStorefrontHome(rows, content))
+      .catch(() => null);
+    return withDeadline(read, SSR_LOADER_DEADLINE_MS, null, "public-storefront");
+  },
   validateSearch: (s: Record<string, unknown>) =>
     z
       .object({
@@ -80,6 +95,7 @@ export const Route = createFileRoute("/_tabs/store")({
   component: function StoreRoute() {
     const { t } = useI18n();
     const search = Route.useSearch();
+    const publicCatalog = Route.useLoaderData();
     return (
       <FeatureGate feature="store">
         {/*
@@ -109,7 +125,16 @@ export const Route = createFileRoute("/_tabs/store")({
               />
             </ReportingErrorBoundary>
           </div>
-          <Storefront source="live" mode="real" initialCategory={search?.c} initialQuery={search?.q} />
+          {/* Keep motion-enhanced product cards visible without JavaScript.
+              Only this static no-JS CSS overrides the initial reveal opacity;
+              hydrated customers retain the normal animation. */}
+          <noscript>
+            <style>{`[data-ilwir-store-reveal] { opacity: 1 !important; transform: none !important; }`}</style>
+          </noscript>
+          <Storefront
+            source="live" mode="real" initialHome={publicCatalog}
+            initialCategory={search?.c} initialQuery={search?.q}
+          />
         </ReportingErrorBoundary>
       </FeatureGate>
     );
