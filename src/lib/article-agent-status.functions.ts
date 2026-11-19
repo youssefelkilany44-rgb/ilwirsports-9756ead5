@@ -4,12 +4,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib/gsc-snapshot-evidence";
+import { reconcileEditorialIndexEvidence, type ArticleEvidenceRow, type InspectionEvidenceRow } from "@/lib/seo-editorial-evidence-policy";
+import { malaysiaDate } from "@/lib/article-agent-budget.server";
+import { summarizeHubDayReceipts, editorialLimitForHealth, type HubRunReceipt } from "@/lib/article-run-evidence-policy";
 
 export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly, indexInspections] = await Promise.all([
+    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly, indexInspections, articleInventory, completeInspections, todayHubRuns] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -38,8 +41,38 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
       supabaseAdmin.from("seo_index_inspections" as never)
         .select("url,verdict,coverage_state,inspected_at,google_canonical,user_canonical")
         .order("inspected_at", { ascending: false }).limit(32),
+      // Separate COMPLETE article-only denominator from the mixed-site 32-row
+      // panel. An error or pagination cap means unavailable, never zero indexed.
+      supabaseAdmin.from("articles")
+        .select("slug,status,metadata", { count: "exact" })
+        .eq("status", "published").order("slug").limit(5000),
+      supabaseAdmin.from("seo_index_inspections" as never)
+        .select("url,verdict,coverage_state,inspected_at,google_canonical,user_canonical,robots_txt_state", { count: "exact" })
+        .order("inspected_at", { ascending: false }).limit(5000),
+      supabaseAdmin.from("article_agent_runs" as never)
+        .select("run_day,kind,status,detail", { count: "exact" })
+        .eq("kind", "hub").eq("run_day", malaysiaDate())
+        .order("claimed_at", { ascending: false }).limit(11),
     ]);
     const gscEvidence = summarizeGscSnapshotEvidence((signals.data ?? []) as GscSnapshotEvidenceRow[]);
+    const editorialCoverageAvailable = !articleInventory.error && !completeInspections.error
+      && typeof articleInventory.count === "number"
+      && typeof completeInspections.count === "number"
+      && articleInventory.count === (articleInventory.data ?? []).length
+      && completeInspections.count === (completeInspections.data ?? []).length;
+    const editorialIndexEvidence = editorialCoverageAvailable
+      ? reconcileEditorialIndexEvidence(
+          (articleInventory.data ?? []) as ArticleEvidenceRow[],
+          (completeInspections.data ?? []) as InspectionEvidenceRow[],
+        )
+      : null;
+    const hubDayLedgerAvailable = !todayHubRuns.error && typeof todayHubRuns.count === "number"
+      && todayHubRuns.count === (todayHubRuns.data ?? []).length;
+    const hubToday = hubDayLedgerAvailable
+      ? summarizeHubDayReceipts(malaysiaDate(),
+          (todayHubRuns.data ?? []) as HubRunReceipt[],
+          editorialLimitForHealth(process.env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT))
+      : null;
     return {
       ledgerAvailable: !runs.error,
       ledgerError: runs.error ? "Agent ledger is not installed or unavailable." : null,
@@ -101,6 +134,10 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         observationBasis: gscEvidence.observationBasis,
         readAvailable: !signals.error,
       },
+      editorialCoverageAvailable,
+      editorialIndexEvidence,
+      hubDayLedgerAvailable,
+      hubToday,
       indexMonitorAvailable: !indexInspections.error,
       indexObservations: (indexInspections.data ?? []) as Array<{
         url: string; verdict: string; coverage_state: string | null;

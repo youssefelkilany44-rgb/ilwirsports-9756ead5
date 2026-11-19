@@ -95,6 +95,106 @@ function ArticleAgentAdmin() {
             </section>
           </div>
 
+          <section className="space-y-3" aria-label="Today's editorial publication receipts">
+            <h2 className="font-display text-xl font-semibold text-pearl">Today's editorial publisher · Malaysia date</h2>
+            {!data.hubDayLedgerAvailable || !data.hubToday ? (
+              <p role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm text-amber-200">
+                Today's Article Brain receipts are unavailable or incomplete. Cron scheduling does not prove publication.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {data.hubToday.day} · {data.hubToday.reserved} of {data.hubToday.attemptBudget} daily
+                  generation slots reserved. These are paid-attempt protections, not a promise
+                  to publish the same number of pages.
+                </p>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  {[
+                    { label: "Verified published", value: data.hubToday.published },
+                    { label: "Failed attempts", value: data.hubToday.failed },
+                    { label: "Quality skips", value: data.hubToday.qualitySkipped },
+                    { label: "Remaining slots", value: data.hubToday.remainingSlots },
+                  ].map((metric) => (
+                    <div key={metric.label} className="rounded-xl border border-border bg-card/60 p-4">
+                      <p className="text-xs text-muted-foreground">{metric.label}</p>
+                      <p className="mt-2 text-2xl font-bold tabular-nums text-pearl">{metric.value}</p>
+                    </div>
+                  ))}
+                </div>
+                {(data.hubToday.inFlight > 0 || data.hubToday.unresolvedCompleted > 0) && (
+                  <p role="status" className="text-xs text-amber-200">
+                    {data.hubToday.inFlight} unfinished claim(s);
+                    {" "}{data.hubToday.unresolvedCompleted} completed record(s) without a confirmed publication receipt.
+                    Neither is counted as published.
+                  </p>
+                )}
+                <p className="text-xs leading-6 text-muted-foreground">{data.hubToday.caveat}</p>
+              </>
+            )}
+          </section>
+
+          <section className="space-y-4" aria-label="Published article SEO AEO GEO evidence">
+            <h2 className="font-display text-xl font-semibold text-pearl">Article SEO / AEO / GEO evidence</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              This is the complete current published, sitemap-eligible article inventory,
+              matched only to SAVED Google URL Inspection observations. It is deliberately
+              separate from the mixed-site inspection sample below. Search indexing does
+              not prove that ChatGPT, Gemini or Google AI features cited an article.
+            </p>
+            {!data.editorialCoverageAvailable || !data.editorialIndexEvidence ? (
+              <p role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm text-amber-200">
+                Article-index reconciliation unavailable: a database query failed or returned
+                only part of its expected inventory. No indexing success or failure is inferred.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  {[
+                    { label: "Eligible articles", value: data.editorialIndexEvidence.eligible },
+                    { label: "Google-confirmed", value: data.editorialIndexEvidence.indexedObserved },
+                    { label: "Not confirmed", value: data.editorialIndexEvidence.notConfirmed },
+                    { label: "Not inspected", value: data.editorialIndexEvidence.notInspected },
+                  ].map((metric) => (
+                    <div key={metric.label} className="rounded-xl border border-border bg-card/60 p-4">
+                      <p className="text-xs text-muted-foreground">{metric.label}</p>
+                      <p className="mt-2 text-2xl font-bold tabular-nums text-pearl">{metric.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {data.editorialIndexEvidence.published} published CMS articles;
+                  {" "}{data.editorialIndexEvidence.intentionallyExcluded} currently excluded
+                  from the article sitemap. {data.editorialIndexEvidence.inspected} of
+                  {" "}{data.editorialIndexEvidence.eligible} eligible URLs have inspection observations;
+                  {" "}{data.editorialIndexEvidence.staleInspections} saved observations are due
+                  for rechecking. No additional Google inspection was requested by viewing this page.
+                </p>
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-pearl">First investigation candidates</h3>
+                  {data.editorialIndexEvidence.candidates.filter((item) => item.state !== "indexed").map((item) => (
+                    <div key={item.url} className="rounded-lg border border-border bg-card/40 p-3">
+                      <a href={item.url} target="_blank" rel="noopener noreferrer"
+                        className="break-all text-xs font-semibold text-emerald-300 underline underline-offset-2">
+                        {item.url.replace("https://ilwirsports.app", "")}
+                      </a>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {item.coverage ?? "Not yet inspected"} · Recommended diagnostic:
+                        {" "}{item.recovery.replaceAll("_", " ")}
+                        {item.inspectedAt
+                          ? ` · Checked ${new Date(item.inspectedAt).toLocaleDateString("en-MY", {timeZone:"Asia/Kuala_Lumpur"})}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {data.editorialIndexEvidence.disclaimer} AEO/GEO citation coverage remains
+                  unmeasured without independently observed AI-answer results.
+                </p>
+              </>
+            )}
+          </section>
+
           <section className="space-y-3" aria-label="Google Search index monitoring">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
               <BookOpen className="h-5 w-5 text-gold" aria-hidden />
