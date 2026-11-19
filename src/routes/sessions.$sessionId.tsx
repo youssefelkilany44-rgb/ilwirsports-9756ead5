@@ -2406,7 +2406,9 @@ function SessionDetailPageInner() {
       </SessionSectionBoundary>
 
       <SessionSectionBoundary section="host-tools" label="Host controls">
-      <HostToolsSection isHost={isHost}>
+      <HostToolsSection isHost={isHost} recapSessionId={sessionId}
+        recapEligible={s.visibility === "public" && s.status !== "cancelled"
+          && Boolean(s.end_at && Number.isFinite(Date.parse(s.end_at)) && Date.parse(s.end_at) <= Date.now())}>
       {/* Sessions created before the paid-needs-a-QR rule existed can still be
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
