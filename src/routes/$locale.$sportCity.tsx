@@ -144,6 +144,7 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       tournaments: [],
       profiles: [],
       trendingSports: [],
+      editorialGuides: [],
     };
     const data = await withDeadline(
       getCitySeoData({ data: parsed }),

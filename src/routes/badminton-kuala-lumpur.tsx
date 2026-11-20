@@ -30,6 +30,7 @@ function BadmintonKualaLumpurPage() {
       title="Badminton in Kuala Lumpur"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }

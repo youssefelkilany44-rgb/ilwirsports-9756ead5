@@ -9,6 +9,7 @@
 
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
+import type { CityEditorialLink } from "@/lib/city-editorial-links";
 import type { CitySessionSummary } from "@/lib/city-seo-content";
 import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
 import {
@@ -36,6 +37,7 @@ export interface SportLandingProps {
   faqs: { q: string; a: string }[];
   cities: string[];
   cityData?: { summary: CitySessionSummary; sessions: PublicSessionLite[] };
+  editorialGuides?: CityEditorialLink[];
   primaryCta?: { label: string; to: string };
   secondaryCta?: { label: string; to: string };
 }
@@ -49,6 +51,7 @@ export function SportLanding(props: SportLandingProps) {
     faqs,
     cities,
     cityData,
+    editorialGuides = [],
     primaryCta = { label: "Find a session", to: "/discover" },
     secondaryCta = { label: "Host one", to: "/host" },
   } = props;
@@ -93,6 +96,27 @@ export function SportLanding(props: SportLandingProps) {
             summary={cityData.summary}
             sessions={cityData.sessions}
           />
+        )}
+
+        {editorialGuides.length > 0 && (
+          <section aria-label="Related public sports guides" className="mt-12">
+            <h2 className="font-display text-2xl font-bold">
+              Practical {sport.toLowerCase()} guides
+            </h2>
+            <p className="mt-2 text-sm text-mist">
+              Published ILWIR Editorial reading for players and organizers.
+            </p>
+            <ul className="mt-4 grid gap-3">
+              {editorialGuides.map((guide) => (
+                <li key={guide.slug}>
+                  <a href={`/blog/${guide.slug}`}
+                    className="block rounded-2xl border border-gold/20 bg-card/40 px-5 py-4 text-sm font-semibold text-pearl transition hover:border-gold/40 hover:text-gold">
+                    {guide.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {highlights.length > 0 && <section className="mt-14">

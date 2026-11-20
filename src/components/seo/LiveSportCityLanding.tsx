@@ -1,4 +1,5 @@
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
+import type { CityEditorialLink } from "@/lib/city-editorial-links";
 import type { CitySessionSummary } from "@/lib/city-seo-content";
 import { buildCitySeoFaqs } from "@/lib/city-seo-content";
 import { SportLanding } from "@/components/seo/SportLanding";
@@ -10,6 +11,7 @@ interface LiveSportCityLandingProps {
   title: string;
   summary: CitySessionSummary;
   sessions: PublicSessionLite[];
+  editorialGuides?: CityEditorialLink[];
 }
 
 export function LiveSportCityLanding({
@@ -19,6 +21,7 @@ export function LiveSportCityLanding({
   title,
   summary,
   sessions,
+  editorialGuides = [],
 }: LiveSportCityLandingProps) {
   return (
     <SportLanding
@@ -36,6 +39,7 @@ export function LiveSportCityLanding({
       cities={[]}
       faqs={buildCitySeoFaqs(sport, city, summary)}
       cityData={{ summary, sessions }}
+      editorialGuides={editorialGuides}
     />
   );
 }

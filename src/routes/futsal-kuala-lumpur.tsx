@@ -30,6 +30,7 @@ function FutsalKualaLumpurPage() {
       title="Futsal in Kuala Lumpur"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }

@@ -30,6 +30,7 @@ function FootballKualaLumpurPage() {
       title="Football in Kuala Lumpur"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }
