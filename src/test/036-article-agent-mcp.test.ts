@@ -56,7 +56,9 @@ describe("Spec036 Article Agent MCP read-only interface", () => {
     expect(mcp).toContain('last_action: "owner_priority"');
     expect(mcp).not.toContain("runAutopilotTick(");
     expect(mcp).not.toContain('status: "published",');
-    expect(publisher).toContain('eq("last_action", "owner_priority")');
+    // R227 also queues genuinely published products through the same quality-gated worker.
+    // Keep the owner-priority path AND the guarded product-publish event discoverable.
+    expect(publisher).toContain('in("last_action", ["owner_priority", "product_published"])');
     expect(manifest.mcp.tools.find((t: any) => t.name === "admin_article_agent_plan")?.annotations?.readOnlyHint).toBe(false);
   });
 

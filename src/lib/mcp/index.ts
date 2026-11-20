@@ -178,11 +178,15 @@ import hostGetPaymentReceiptTool from "./tools/host-get-payment-receipt";
 import getSessionLineupTool from "./tools/get-session-lineup";
 import pickMyLineupSpotTool from "./tools/pick-my-lineup-spot";
 
-// Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
-// a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
-// build time; the fallback keeps the issuer well-formed during the throwaway
-// manifest-extract eval where the literal may be absent.
+// OAuth issuer must match Supabase's actual JWT `iss`, never a hosting proxy.
+// The SDK's manifest extractor evaluates this module without deployment env, so
+// keep a public nonsecret fallback for extraction only; runtime CI verifies
+// the generated manifest references the actual project rather than fallback.
 const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+const oauthIssuer = `https://${projectRef}.supabase.co/auth/v1`;
+// Independent of redirects, Host headers, previews and Lovable deployment URLs.
+// MCP clients must bind refresh and re-authorization to ONE stable resource.
+const canonicalMcpResource = "https://ilwirsports.app/mcp";
 
 /**
  * Spec 017 FR-017-28 — the playbook every connected assistant (ChatGPT,
@@ -213,11 +217,18 @@ const ILWIR_MCP_INSTRUCTIONS = [
 export default defineMcp({
   name: "ilwir-mcp",
   title: "ILWIR Sports",
-  version: "0.1.0",
+  version: "0.1.1",
   instructions: ILWIR_MCP_INSTRUCTIONS,
   auth: auth.oauth.issuer({
-    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    issuer: oauthIssuer,
+    resource: canonicalMcpResource,
     acceptedAudiences: "authenticated",
+    // The official Supabase JWKS endpoint responds with ES256 signing keys.
+    // Pinning it skips a live issuer-discovery dependency in token verification
+    // while still fetching fresh signing keys on rotation. Never bypass JWKS.
+    jwksUri: `${oauthIssuer}/.well-known/jwks.json`,
+    // OAuth grant tokens carry client_id; reject copied web session JWTs.
+    requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
     echoTool,
