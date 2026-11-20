@@ -377,7 +377,7 @@ function BlogArticle() {
       {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} />}
       <div
         className="ilwir-reading-content mx-auto mt-12"
-        dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title)) }}
+        dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title), { documentHasTitleH1: true }) }}
       />
       {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} compact />}
       {visibleFaqs.length > 0 && (
