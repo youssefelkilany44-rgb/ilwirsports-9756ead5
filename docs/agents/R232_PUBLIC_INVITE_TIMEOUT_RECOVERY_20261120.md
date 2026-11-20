@@ -17,8 +17,8 @@
 
 ## Remaining acceptance
 - [x] 7/7 focused route tests PASS; no invalid network call or fabricated source.
-- [ ] Broader join/WhatsApp/pay/SSR regression suites and full committed 8GB TypeScript + security prepush guard.
-- [ ] Reviewed non-force GitHub PR, exact source SHA import, one Lovable publish, live x-deployment-id and prolonged real anonymous browser smoke on actual RSX and football invites (both 320/375/1280).
+- [x] 87/87 broader join/WhatsApp guest preview, phone/category, paid/free, SSR and lineup regressions PASS; full committed 8GB TypeScript/security prepush guard and static diff review PASS.
+- [x] Reviewed non-force PR #157 merged 334cc68766b465fea2b4581cc43ef7f6fa44e56e; exact Lovable source, one deployment 21a680e7-addf-4d20-b825-62d561eb8ffe, official x-deployment-id. 10/10 routes 200 on new release. 12/12 real anonymous Chrome opens (2 distinct real future slugs, 320/375/1280px, >8s after hydration) preserve correct title, sign-in redirect, no global error/overflow/uncaught JS.
 - [ ] Signed-in real mobile/WhatsApp OAuth callback, new profile phone/category, paid QR/pay-at-venue, waitlist and last-seat remains unverified without consented isolated QA. No production guest button click, payment/booking or email sent.
 - [ ] GitHub hosted CI pre-runner steps/null, GA4 key event admin writes, Google indexing, future Article Brain provider outputs and older Spec036 annotations remain separate.
 
