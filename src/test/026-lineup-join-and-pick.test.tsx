@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   lineupData: null as any,
+  queryClient: { invalidateQueries: vi.fn() },
 }));
 
 vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => state.queryClient,
   useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => ({
     data: queryKey[0] === "session-lineup" ? state.lineupData : null,
     isLoading: false,

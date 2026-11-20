@@ -1586,3 +1586,13 @@ Evidence: docs/agents/R229_MCP_OAUTH_RECONNECT_HARDENING_20261120.md.
 - [ ] [PHASE D] One Lovable publish, exact x-deployment-id and 200 smoke; next natural failed model completion diagnostic receipt without triggering a synthetic paid call.
 - [ ] [RELIABILITY] Determine actual JSON vs schema failure from future non-sensitive receipts before selecting schema-constrained provider request; Lovable gateway schema-mode capability remains unverified. Prior two failed outputs cannot be diagnosed retroactively.
 Evidence docs/agents/R230_EDITORIAL_SAFE_FAILURE_RECEIPTS_20261120.md.
+
+
+### R231 — first-time category race and safe retry (20 Nov 2026 MYT)
+- [x] [EVIDENCE] Public profile counts: 95 NULL gender, 91 male, 1 female; cannot equate incomplete profiles to join failures. Existing client read-then-write could race and let an unknown sensitive read reach write attempt.
+- [x] [SOURCE] New atomic auth.uid()-scoped, NULL-only category RPC, SECURITY DEFINER with explicit grants for authenticated only; server save uses function rather than direct UPDATE. Read errors/unknown profile fail closed, sheet shows translated 7-language retry, same-session join resume remains authoritative. No user/session/payment/roster edits.
+- [x] [TESTS] 80/80 focused route/lineup/phone/category checks and 7/7 executable PGlite exact-migration checks PASS. Test-only fix of obsolete queryClient mock for 026 lineup suite.
+- [ ] [PHASE C] Full protected 8GB TypeScript and review guard, clean GitHub feature branch PR and expected-head merge.
+- [ ] [PHASE D] Apply reviewed migration explicitly to live PG and verify grants/structure, then one Lovable source/publish, deployment fingerprint and public smoke. Do not claim authenticated join success without actual isolated QA consented account.
+- [ ] [E2E] Real first-time phone+category on men/women/free/paid/QR/pay-at-venue and waitlist; duplicate taps, OAuth callback and WhatsApp invite; no customer/payment writes for synthetic QA.
+Evidence: docs/agents/R231_ATOMIC_PLAYER_CATEGORY_JOIN_20261120.md.
