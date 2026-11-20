@@ -6,10 +6,10 @@
  * Instead of a dead-end toast, the session page reads the player's category
  * and, when it has never been set, lets them set it once and join.
  *
- * Set-once in this flow: the sheet only writes when no category exists, so it
- * never offers a one-tap flip past a men/women gate (join_session stays the
- * authority either way). Writes go through the caller's user-scoped client —
- * the `profiles update self` policy is the authority.
+ * Set-once in this flow: a caller-bound SECURITY DEFINER RPC performs the
+ * atomic UPDATE only when the existing category is NULL, so two overlapping
+ * first-time saves cannot overwrite one another. The RPC accepts no user ID;
+ * auth.uid() scopes the row. join_session remains the admission authority.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -35,7 +35,15 @@ async function readMyCategory(supabase: any): Promise<MyCategoryStatus> {
   const { data, error } = await supabase.rpc("get_my_profile_sensitive_fields");
   if (error) return { known: false, category: null };
   const row = Array.isArray(data) ? data[0] : data;
-  return { known: true, category: asCategory(row?.gender) };
+  // Missing profile or an unrecognized persisted value is NOT an unset
+  // category. Never allow a blind overwrite when this protected read failed.
+  if (!row || typeof row !== "object" || !Object.prototype.hasOwnProperty.call(row, "gender")) {
+    return { known: false, category: null };
+  }
+  if (row.gender != null && !asCategory(row.gender)) {
+    return { known: false, category: null };
+  }
+  return { known: true, category: asCategory(row.gender) };
 }
 
 export const getMyCategory = createServerFn({ method: "GET" })
@@ -54,25 +62,32 @@ export const saveMyCategory = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     if (!userId) return { ok: false, code: "unauthorized", message: "Please sign in again." };
 
-    // `authenticated` has no SELECT grant on profiles.gender, so the guard
-    // cannot live in a WHERE clause (42501) — read through the RPC first.
-    const before = await readMyCategory(supabase);
-    if (before.known && before.category) {
+    // The signed-in role has no SELECT grant on profiles.gender, so a
+    // client-side UPDATE ... WHERE gender IS NULL fails 42501. Instead call
+    // the reviewed SQL function: atomic, caller-owned and no arbitrary user
+    // ID; missing migration, RPC outage or ambiguous response must fail closed.
+    const { data: status, error } = await supabase.rpc("set_my_player_category_once", {
+      p_category: data.category,
+    });
+    if (error) {
+      console.error(JSON.stringify({
+        fn: "saveMyCategory", level: "error", code: error.code ?? "rpc_failed",
+      }));
+      return { ok: false, code: "save_failed", message: "Couldn't save your category. Please try again." };
+    }
+    if (status === "saved") return { ok: true, category: data.category };
+    if (status === "already_set") {
+      const before = await readMyCategory(supabase);
       return {
-        ok: false,
-        code: "already_set",
-        category: before.category,
+        ok: false, code: "already_set",
+        category: before.known ? before.category : null,
         message: "Your player category is already set on your profile.",
       };
     }
-
-    const { error } = await supabase.from("profiles").update({ gender: data.category }).eq("id", userId);
-    if (error) {
-      console.error(
-        JSON.stringify({ fn: "saveMyCategory", level: "error", userId, code: error.code, message: error.message }),
-      );
-      return { ok: false, code: "save_failed", message: "Couldn't save your category. Please try again." };
+    if (status === "unauthorized") {
+      return { ok: false, code: "unauthorized", message: "Please sign in again." };
     }
-
-    return { ok: true, category: data.category };
+    // invalid_category, profile_missing, unexpected enum or empty responses:
+    // never assert that a profile was updated or automatically resume joining.
+    return { ok: false, code: "save_failed", message: "Couldn't save your category. Please try again." };
   });

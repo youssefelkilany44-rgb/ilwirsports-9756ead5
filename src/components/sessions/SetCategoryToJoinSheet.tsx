@@ -14,7 +14,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/compone
 import { getMyCategory, saveMyCategory, type PlayerCategory } from "@/lib/my-category.functions";
 import { useI18n } from "@/lib/i18n";
 
-type Stage = "loading" | "pick" | "saving" | "mismatch" | "error";
+type Stage = "loading" | "pick" | "saving" | "mismatch" | "unavailable";
 
 export function SetCategoryToJoinSheet({
   open,
@@ -33,6 +33,7 @@ export function SetCategoryToJoinSheet({
   const save = useServerFn(saveMyCategory);
   const [stage, setStage] = useState<Stage>("loading");
   const [message, setMessage] = useState<string | null>(null);
+  const [checkAttempt, setCheckAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -42,20 +43,25 @@ export function SetCategoryToJoinSheet({
     read()
       .then((r) => {
         if (cancelled) return;
-        // Unknown (RPC failed) still lets the player pick — the server
-        // re-checks before writing.
-        setStage(r.known && r.category ? "mismatch" : "pick");
+        if (!r.known) {
+          setMessage(t("sessions.categorySheet.checkFailed"));
+          setStage("unavailable");
+          return;
+        }
+        setStage(r.category ? "mismatch" : "pick");
       })
       .catch(() => {
-        if (!cancelled) setStage("pick");
+        if (cancelled) return;
+        setMessage(t("sessions.categorySheet.checkFailed"));
+        setStage("unavailable");
       });
     return () => {
       cancelled = true;
     };
-  }, [open, read]);
+  }, [open, read, checkAttempt, t]);
 
   async function choose(category: PlayerCategory) {
-    if (stage !== "pick" && stage !== "error") return;
+    if (stage !== "pick") return;
     setStage("saving");
     setMessage(null);
     try {
@@ -74,10 +80,10 @@ export function SetCategoryToJoinSheet({
         return;
       }
       setMessage(r.message);
-      setStage("error");
+      setStage("unavailable");
     } catch {
       setMessage(t("sessions.categorySheet.saveFailed"));
-      setStage("error");
+      setStage("unavailable");
     }
   }
 
@@ -119,6 +125,19 @@ export function SetCategoryToJoinSheet({
             >
               {t("sessions.categorySheet.close")}
             </button>
+          ) : stage === "unavailable" ? (
+            <div role="alert" className="mt-5 space-y-4">
+              <p className="text-center text-sm text-rose-300">
+                {message ?? t("sessions.categorySheet.checkFailed")}
+              </p>
+              <button
+                type="button"
+                onClick={() => setCheckAttempt((attempt) => attempt + 1)}
+                className="tap-44 inline-flex h-14 w-full items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-sm font-bold uppercase tracking-[0.15em] text-pearl"
+              >
+                {t("sessions.categorySheet.retryCheck")}
+              </button>
+            </div>
           ) : (
             <>
               <div className="mt-5 grid grid-cols-2 gap-3">
