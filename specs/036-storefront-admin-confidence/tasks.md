@@ -1596,3 +1596,13 @@ Evidence docs/agents/R230_EDITORIAL_SAFE_FAILURE_RECEIPTS_20261120.md.
 - [ ] [PHASE D] Apply reviewed migration explicitly to live PG and verify grants/structure, then one Lovable source/publish, deployment fingerprint and public smoke. Do not claim authenticated join success without actual isolated QA consented account.
 - [ ] [E2E] Real first-time phone+category on men/women/free/paid/QR/pay-at-venue and waitlist; duplicate taps, OAuth callback and WhatsApp invite; no customer/payment writes for synthetic QA.
 Evidence: docs/agents/R231_ATOMIC_PLAYER_CATEGORY_JOIN_20261120.md.
+
+
+### R232 — prevent good guest invite from crashing after optional 3.5s preview timeout (20 Nov 2026 MYT)
+- [x] [LIVE REPRO] On exact R231 public release, a real RSX Nov25 slug invite rendered correct SSR session + sign-in, then after 7s showed global \`Something went wrong\`. Browser console reported \`TimeoutError: join link preview timed out after 3500ms\` and \`router.defaultErrorComponent\`; another load succeeded. HTTP200 alone missed this fault.
+- [x] [SOURCE] Keep SSR preview authoritative for guest, never throw a secondary public preview timeout into global router, return non-booking \`found:false,unavailable:true\` sentinel; SSR available retains sign-in CTA, SSR unavailable gets retry state (not expired), genuine not_found keeps expired state. Same auth/phone/category/pay/waitlist gates, no new fetch retries or budgets.
+- [x] [TEST] 7/7 focused route/timeout tests PASS, including deterministic 3500ms timeout, secondary HTTP failure, no false expiration, signed-in fastpath.
+- [ ] [PHASE C] Broader regression, full committed 8GB TypeScript, guarded review, nonforce PR/merge.
+- [ ] [PHASE D] One Lovable deploy with fingerprint, repeat actual anonymous Chrome (including delayed loads and sign-in route) and published source parity.
+- [ ] [E2E] Signed-in Android/WhatsApp OAuth/new profile paid/free/payment/moderation remains independent without isolated consented test accounts.
+Evidence: docs/agents/R232_PUBLIC_INVITE_TIMEOUT_RECOVERY_20261120.md.

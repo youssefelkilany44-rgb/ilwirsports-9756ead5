@@ -5,6 +5,10 @@ const h = vi.hoisted(() => ({
   user: { id: "signed-in" } as { id: string } | null,
   loading: false,
   useQuery: vi.fn(),
+  initialPreview: {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    title: "RSX Futsal", startAt: "2026-11-18T12:45:00Z",
+  } as { id: string; title: string; startAt: string } | null,
   preview: vi.fn(),
   track: vi.fn(),
   stash: vi.fn(),
@@ -13,12 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: any) => ({
     options,
     useParams: () => ({ slug: "rsx-9pm-to-11-pm-ampy" }),
-    useLoaderData: () => ({
-      preview: {
-        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-        title: "RSX Futsal", startAt: "2026-11-18T12:45:00Z",
-      },
-    }),
+    useLoaderData: () => ({ preview: h.initialPreview }),
   }),
   Navigate: ({ params }: any) =>
     <div data-testid="join-redirect">session={params.sessionId}</div>,
@@ -43,6 +42,10 @@ const JoinPage = Route.options.component as unknown as () => import("react").Rea
 beforeEach(() => {
   h.user = { id: "signed-in" };
   h.loading = false;
+  h.initialPreview = {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    title: "RSX Futsal", startAt: "2026-11-18T12:45:00Z",
+  };
   h.track.mockReset();
   h.stash.mockReset();
   h.preview.mockReset().mockResolvedValue({ found: true });
@@ -84,13 +87,64 @@ describe("Spec036 R202 signed-in WhatsApp session link fast path", () => {
     render(<JoinPage />);
     expect(opts.retry).toBe(false);
     const pending = opts.queryFn();
-    const assertion = expect(pending).rejects.toThrow(/timed out/i);
+    const assertion = expect(pending).resolves.toEqual({ found: false, unavailable: true });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(JOIN_CLIENT_PREVIEW_MS + 20);
     });
     await assertion;
     expect(h.track).toHaveBeenCalledWith("join.deeplink_load", expect.objectContaining({
       outcome: "timeout",
+    }));
+  });
+
+  it("preserves the SSR invite and sign-in flow on an optional client timeout", () => {
+    h.user = null;
+    h.useQuery.mockReturnValue({
+      data: { found: false, unavailable: true },
+      isLoading: false, isError: false,
+    });
+    render(<JoinPage />);
+    expect(screen.getByTestId("join-public-preview")).toBeTruthy();
+    expect(screen.queryByText("This invite has expired")).toBeNull();
+    expect(screen.queryByText("Session link is taking too long")).toBeNull();
+  });
+
+  it("shows retry rather than a fake expired invitation when SSR is unavailable", () => {
+    h.user = null;
+    h.initialPreview = null;
+    const retry = vi.fn();
+    h.useQuery.mockReturnValue({
+      data: { found: false, unavailable: true },
+      isLoading: false, isError: false, refetch: retry,
+    });
+    render(<JoinPage />);
+    expect(screen.getByTestId("join-preview-recovery")).toBeTruthy();
+    expect(screen.queryByText("This invite has expired")).toBeNull();
+  });
+
+  it("only shows expired for a completed, genuinely not-found lookup", () => {
+    h.user = null;
+    h.initialPreview = null;
+    h.useQuery.mockReturnValue({
+      data: { found: false },
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    render(<JoinPage />);
+    expect(screen.getByText("This invite has expired")).toBeTruthy();
+  });
+
+  it("never throws or adopts a malformed provider request as a session", async () => {
+    h.preview.mockRejectedValueOnce(new Error("backend unavailable"));
+    let options: any;
+    h.useQuery.mockImplementation((opts) => {
+      options = opts;
+      return { isLoading: true, isError: false, data: undefined };
+    });
+    h.user = null;
+    render(<JoinPage />);
+    await expect(options.queryFn()).resolves.toEqual({ found: false, unavailable: true });
+    expect(h.track).toHaveBeenCalledWith("join.deeplink_load", expect.objectContaining({
+      outcome: "error",
     }));
   });
 });
