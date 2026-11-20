@@ -53,8 +53,12 @@ const quoteRe = /^\s{0,3}>\s?(.*)$/;
 const dividerRe = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
 
 /** Render headings, paragraphs, semantic lists and quotations without raw HTML. */
-export function renderMd(md: string): string {
+export function renderMd(md: string, options: { documentHasTitleH1?: boolean } = {}): string {
   const lines = stripInternalComments(md).replace(/\r\n?/g, "\n").split("\n");
+  // The public article shell already renders its title as the document H1.
+  // Keep every author-owned heading, but demote heading levels ONLY when this
+  // body contains its own Markdown H1. A body starting at H2 stays untouched.
+  const headingOffset = options.documentHasTitleH1 && lines.some((line) => /^ {0,3}#\s+/.test(line)) ? 1 : 0;
   const out: string[] = [];
   let paragraph: string[] = [];
   let list: { tag: "ul" | "ol"; items: string[] } | null = null;
@@ -80,7 +84,7 @@ export function renderMd(md: string): string {
     const heading = raw.match(headingRe);
     if (heading) {
       flushAll();
-      const level = Math.min(6, heading[1].length);
+      const level = Math.min(6, heading[1].length + headingOffset);
       out.push(`<h${level}>${inlineMd(heading[2])}</h${level}>`);
       continue;
     }

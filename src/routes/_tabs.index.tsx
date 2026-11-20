@@ -35,6 +35,7 @@ import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 import { HomeIntro } from "@/components/home/HomeIntro";
+import { HomeGettingStarted } from "@/components/home/HomeGettingStarted";
 import { useI18n } from "@/lib/i18n";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 
@@ -487,6 +488,7 @@ function HomeSkeleton() {
       aria-label={t("home.loading")}
     >
       <HomeIntro />
+      <HomeGettingStarted />
       <div className="animate-pulse">
 
       {/* GlobalProofTiles — 3-col grid */}
@@ -1093,6 +1095,8 @@ function HomePage() {
           }}
         />
       </div>
+      {/* Make verified public guidance available after hydration as well as SSR. */}
+      {!isAuthenticated && <HomeGettingStarted />}
     </div>
   );
 }

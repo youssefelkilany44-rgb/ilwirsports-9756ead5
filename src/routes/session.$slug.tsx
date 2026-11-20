@@ -13,6 +13,7 @@ import { Compass } from "lucide-react";
 import { previewSessionBySlug } from "@/lib/slug.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
+import { buildSessionMetaDescription } from "@/lib/session-share-meta";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
@@ -72,10 +73,9 @@ export const Route = createFileRoute("/session/$slug")({
       ? [p.sportName, p.venueName, fmtDate(p.startAt)].filter(Boolean).join(" · ")
       : "Session";
     const title = `${titleCore} — ${APP_BRAND}`.slice(0, 60);
-    const descCore = p
-      ? (p.description?.slice(0, 155) ??
-        `Join ${p.sportName ?? "this session"}${p.venueName ? ` at ${p.venueName}` : ""}${p.hostName ? ` · hosted by ${p.hostName}` : ""}. No Ego. Just ILWIR.`)
-      : "Join this ILWIR session. Premium, prayer-aware, no ego.";
+    // The same RSX series can have six distinct weeks; a shared fallback
+    // description obscures the real event and creates duplicate metadata.
+    const descCore = buildSessionMetaDescription(p);
     // Indexing rule (T026): open + public + upcoming + not a QA fixture.
     const status = String((p as { status?: string } | null)?.status ?? "open").toLowerCase();
     const isQaFixture = /^\s*(\[qa\]|qa[-_ ]|test[-_ ])/i.test(p?.title ?? "");
