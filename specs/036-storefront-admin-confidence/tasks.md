@@ -1576,3 +1576,13 @@ Evidence: docs/agents/R228_CITY_EDITORIAL_LINK_DISCOVERY_20261120.md.
 - [ ] [AUTH ACCEPTANCE] Owner must reconnect the ChatGPT ILWIR SPORTS connector to obtain a fresh client-bound OAuth grant; only actual signed-in `echo`, admin read-only tool and new real `mcp_tool_calls` receipts close the connector issue. Existing failure may be stale OAuth refresh/client cache or upstream connector failure; SDK pinning alone is not proof. Do not reuse old browser JWT, loosen auth or request tokens in chat.
 - [ ] [SEPARATE] GitHub hosted Actions runner pre-step failures, GA4 key-event configuration, Article Brain next genuine run and product queue, GSC indexing/GEO/AdSense, guest/mobile paid/free E2E remain open.
 Evidence: docs/agents/R229_MCP_OAUTH_RECONNECT_HARDENING_20261120.md.
+
+
+### R230 — privacy-safe diagnostics for Article Brain JSON/schema failures (20 Nov 2026 MYT)
+- [x] [OBSERVED] MY Nov 20: 2 published, 2 provider response-invalid receipts, 1 quality skip. Old receipts did not save raw completion or safe structural details; no grounded specific corruption shape.
+- [x] [SOURCE] Pure categorical safe helper (envelope, finish, size buckets, fence/braces, only known invalid schema keys); worker stores code + safe diagnosis only for parser failure, no raw model text, query, URL, credentials, untrusted model keys. Existing fail-closed parser, original circuit breaker code, 1 paid-call/claim cap, private drafts, manual authorship, source/quality/readiness/publish CAS are preserved.
+- [x] [TEST] 30/30 R230 + editorial legacy regression PASS. No paid AI or customer/catalog changes.
+- [ ] [PHASE C] Full 8GB TypeScript protected guard, no-force reviewed PR, GitHub main and exact Lovable imported SHA.
+- [ ] [PHASE D] One Lovable publish, exact x-deployment-id and 200 smoke; next natural failed model completion diagnostic receipt without triggering a synthetic paid call.
+- [ ] [RELIABILITY] Determine actual JSON vs schema failure from future non-sensitive receipts before selecting schema-constrained provider request; Lovable gateway schema-mode capability remains unverified. Prior two failed outputs cannot be diagnosed retroactively.
+Evidence docs/agents/R230_EDITORIAL_SAFE_FAILURE_RECEIPTS_20261120.md.

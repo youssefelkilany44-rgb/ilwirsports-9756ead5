@@ -61,3 +61,57 @@ export function parseEditorialGatewayCompletion(payload: unknown): GeneratedGuid
     faq: output.faq.map((item: { q: string; a: string }) => ({ q: item.q, a: item.a })),
   };
 }
+
+
+/**
+ * R230 — categorical evidence for a genuine provider contract failure.
+ * Never return model output, a model-authored object key, snippets, URLs,
+ * user queries, JWTs, prompts or human article text to a run ledger.
+ * Output is assembled EXCLUSIVELY from fixed allow-listed labels and counts.
+ * An incomplete or malformed response remains rejected by the strict parser.
+ */
+export function editorialGatewayFailureDiagnostics(payload: unknown): string {
+  if (!record(payload) || !Array.isArray(payload.choices) || !payload.choices.length) {
+    return "shape=missing_choices";
+  }
+  const choice = payload.choices[0];
+  if (!record(choice)) return "shape=invalid_choice";
+  const rawReason = choice.finish_reason;
+  const finish = rawReason === "stop" || rawReason === "STOP" ? "stop"
+    : rawReason === "length" || rawReason === "MAX_TOKENS" ? "length"
+    : rawReason === null || rawReason === undefined ? "absent" : "other";
+  const message = choice.message;
+  if (!record(message)) return "shape=missing_message;finish=" + finish;
+  const raw = message.content;
+  if (typeof raw !== "string") return "shape=non_string_content;finish=" + finish;
+  if (!raw.trim()) return "shape=empty_content;finish=" + finish;
+
+  const n = raw.length;
+  const size = n <= 1024 ? "small"
+    : n <= 4096 ? "medium"
+    : n <= 16_384 ? "large"
+    : n <= 65_536 ? "very_large" : "oversized";
+  let json = raw.trim();
+  const fence = /^\x60\x60\x60(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60\x60\x60$/i.exec(json);
+  if (fence) json = fence[1].trim();
+  const prefix = json.startsWith("{") ? "object" : "other";
+  const suffix = json.endsWith("}") ? "object" : "other";
+  const info = "finish=" + finish + ";size=" + size +
+    ";fence=" + (fence ? "yes" : "no") +
+    ";open=" + prefix + ";close=" + suffix;
+  if (n > 135_000) return "shape=oversized;" + info;
+
+  let object: unknown;
+  try { object = JSON.parse(json); }
+  catch { return "shape=invalid_json;" + info; }
+  if (!record(object)) return "shape=non_object_json;" + info;
+  // Fixed names only; never enumerate or stringify arbitrary provider keys.
+  const invalid: string[] = (["body_md", "excerpt", "seo_title", "meta_description"] as const)
+    .filter(field => typeof object[field] !== "string");
+  if (!Array.isArray(object.faq) || !object.faq.every((item: unknown) =>
+    record(item) && typeof item.q === "string" && typeof item.a === "string")) {
+    invalid.push("faq");
+  }
+  return "shape=" + (invalid.length ? "schema_invalid" : "schema_valid") +
+    ";fields=" + (invalid.length ? invalid.join(",") : "none") + ";" + info;
+}
