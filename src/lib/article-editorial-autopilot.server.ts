@@ -14,7 +14,7 @@ import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
-import { parseEditorialGatewayCompletion } from "@/lib/article-editorial-gateway-response";
+import { parseEditorialGatewayCompletion, editorialGatewayFailureDiagnostics } from "@/lib/article-editorial-gateway-response";
 import { editorialProviderShouldPause } from "@/lib/article-editorial-provider-backoff";
 import { readEditorialPublicSessionEvidence } from "@/lib/article-editorial-snapshot.server";
 import { editorialSnapshotMarkdown } from "@/lib/article-editorial-snapshot";
@@ -158,7 +158,21 @@ export async function runEditorialPublishingTick(
     // Validate provider finish reason, framing and schema before touching CMS.
     // A truncated JSON response must NEVER become an agent-owned draft.
     const payload: unknown = await response.json();
-    const generated: GeneratedGuide = parseEditorialGatewayCompletion(payload);
+    let generated: GeneratedGuide;
+    try {
+      generated = parseEditorialGatewayCompletion(payload);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "editorial_response_empty";
+      // Non-PII, categorical evidence only. Never persist prompt/model text,
+      // raw content, URLs or arbitrary keys from a provider response. Maintain
+      // the original failure code so the existing backoff circuit still works.
+      if (!/^editorial_(?:response_|output_|finish_reason_)/.test(code)) throw error;
+      result.state = "failed";
+      result.blockers = [code];
+      const diagnosis = editorialGatewayFailureDiagnostics(payload);
+      await finish("failed", (code + ";" + diagnosis).slice(0, 400));
+      return result;
+    }
     const problems = editorialGuideGate(candidate, generated);
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.
