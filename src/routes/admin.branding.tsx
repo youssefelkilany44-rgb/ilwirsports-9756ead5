@@ -7,7 +7,12 @@ import { Upload, Loader2, CheckCircle2, ImageIcon, Smartphone, Globe } from "luc
 import { supabase } from "@/integrations/supabase/client";
 import { generateIconSet, hashBlob, ICON_SET } from "@/lib/icon-resize";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
-import { FALLBACK_PUBLIC_BRANDING, type PublishedBranding } from "@/lib/public-branding";
+import {
+  FALLBACK_PUBLIC_BRANDING,
+  socialForRoute,
+  type PublishedBranding,
+  type SocialSlot,
+} from "@/lib/public-branding";
 import { BrandingSocialUploadCard } from "@/components/admin/BrandingSocialUploadCard";
 
 export const Route = createFileRoute("/admin/branding")({
@@ -45,6 +50,7 @@ function BrandingPage() {
   const [socialHistory, setSocialHistory] = useState<HistoricalSocialAsset[]>([]);
   const [historyAvailable, setHistoryAvailable] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [clearingIcon, setClearingIcon] = useState(false);
   // The deployed PWA manifest is the source of truth for installed icons.
   // Branding storage may have zero active rows even when static icons are live.
   const [currentManifestIcon, setCurrentManifestIcon] = useState(FALLBACK_PUBLIC_BRANDING.icon192);
@@ -55,7 +61,7 @@ function BrandingPage() {
     try {
       const next = await getPublishedBranding();
       setPublished(next);
-      setPublishedStatus("confirmed");
+      setPublishedStatus(next.source === "database" ? "confirmed" : "fallback");
     } catch {
       setPublishedStatus("fallback");
     }
@@ -112,6 +118,28 @@ function BrandingPage() {
       toast.error(e instanceof Error ? e.message : "Could not restore previous asset.");
     } finally {
       setRestoring(null);
+    }
+  };
+
+  const clearActiveIcon = async () => {
+    if (!active || busy || clearingIcon) return;
+    if (
+      !window.confirm(
+        "Unpublish this master icon and revert to the built-in app icon? The uploaded files and history will be kept for restoration.",
+      )
+    )
+      return;
+    setClearingIcon(true);
+    try {
+      const { error } = await supabase.rpc("clear_branding_icon" as never);
+      if (error) throw error;
+      await Promise.all([loadActive(), afterPublished()]);
+      refreshManifest();
+      toast.success("Master icon unpublished. Earlier versions remain restorable.");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Unable to unpublish master icon.");
+    } finally {
+      setClearingIcon(false);
     }
   };
 
@@ -222,8 +250,13 @@ function BrandingPage() {
     [loadActive, refreshManifest, afterPublished],
   );
 
-  const globalWide = published.social.global_wide ?? FALLBACK_PUBLIC_BRANDING.social.global_wide!;
-  const playWide = published.social.play_wide ?? FALLBACK_PUBLIC_BRANDING.social.play_wide!;
+  const globalWide = socialForRoute(published, "global");
+  const playWide = socialForRoute(published, "play");
+  const servedSlots: Array<{ slot: SocialSlot; label: string }> = [
+    { slot: "global_portrait", label: "Global portrait · 1080×1920" },
+    { slot: "play_wide", label: "/play wide · 1200×630" },
+    { slot: "play_portrait", label: "/play portrait · 1080×1920" },
+  ];
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-6 pb-24">
@@ -278,12 +311,12 @@ function BrandingPage() {
           </div>
           <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
             <p className="mb-3 text-xs font-semibold text-gold">
-              Default WhatsApp / Open Graph image · 1200×630
+              Default WhatsApp / Open Graph image · {globalWide.width}×{globalWide.height}
             </p>
             <img
               src={globalWide.url}
               alt="Published ILWIR SPORTS default link-sharing preview graphic"
-              className="aspect-[40/21] w-full rounded-lg border border-border/60 object-cover"
+              className={`rounded-lg border border-border/60 ${globalWide.height > globalWide.width ? "mx-auto max-h-72 w-auto max-w-full object-contain" : "aspect-[40/21] w-full object-cover"}`}
               loading="lazy"
             />
             <a
@@ -301,6 +334,70 @@ function BrandingPage() {
             </p>
           </div>
         </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4">
+            <p className="mb-2 text-xs font-semibold text-gold">
+              /play effective visitor preview · {playWide.width}×{playWide.height}
+            </p>
+            <img
+              src={playWide.url}
+              alt="Current /play link-sharing image"
+              className={`rounded-lg border border-border/60 ${playWide.height > playWide.width ? "mx-auto max-h-72 w-auto max-w-full object-contain" : "aspect-[40/21] w-full object-contain"}`}
+              loading="lazy"
+            />
+            <a
+              href={playWide.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center break-all text-xs text-emerald-300 underline"
+            >
+              Open /play effective image
+            </a>
+            <p className="text-[11px] text-muted-foreground">
+              Actual crawler aspect ratio is chosen by the sharing service.
+            </p>
+          </div>
+          {servedSlots.map(({ slot, label }) => {
+            const asset = published.social[slot];
+            return (
+              <div
+                key={slot}
+                className="min-w-0 rounded-xl border border-border/70 bg-background/70 p-4"
+              >
+                <p className="mb-2 text-xs font-semibold text-gold">{label}</p>
+                {asset ? (
+                  <>
+                    <img
+                      src={asset.url}
+                      alt={label}
+                      className="max-h-48 w-full rounded-lg border border-border/60 object-contain"
+                      loading="lazy"
+                    />
+                    <a
+                      href={asset.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex min-h-11 items-center break-all text-xs text-emerald-300 underline"
+                    >
+                      Open visitor asset
+                    </a>
+                    <p className="text-[11px] text-muted-foreground">
+                      {/^[a-f0-9]{16}$/i.test(asset.version)
+                        ? "Published upload"
+                        : "Built-in fallback"}
+                      {" · "}
+                      {asset.version}
+                    </p>
+                  </>
+                ) : (
+                  <p role="status" className="text-xs text-muted-foreground">
+                    No active upload for this format
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section
@@ -310,10 +407,10 @@ function BrandingPage() {
         <header className="space-y-2">
           <h2 className="font-display text-xl font-bold text-pearl">Social & search appearance</h2>
           <p className="text-xs leading-6 text-muted-foreground">
-            Choose each image independently. Upload generates a versioned, correctly cropped JPEG,
-            then atomically publishes that slot. For 9:16 images, social networks decide whether to
-            show the portrait or wide candidate: uploading 9:16 cannot force a WhatsApp card to be
-            tall.
+            Upload a wide or portrait image for each destination. Publishing one format
+            automatically unpublishes the other format for that destination (global or /play),
+            without deleting saved files or version history. A portrait image cannot force WhatsApp
+            to display a tall card.
           </p>
           <p role="status" className="text-xs text-emerald-200">
             Published metadata:{" "}
@@ -487,11 +584,19 @@ function BrandingPage() {
             </div>
           )}
           {!busy && active && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground/80">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground/80">
               <CheckCircle2 className="h-4 w-4 text-emerald-300" />
               <span>
                 Active version <code className="font-mono text-xs">{active.version_hash}</code>
               </span>
+              <button
+                type="button"
+                onClick={() => void clearActiveIcon()}
+                disabled={clearingIcon || !!restoring}
+                className="min-h-11 rounded-xl border border-rose-400/40 px-3 text-sm font-semibold text-rose-200 hover:bg-rose-400/10 disabled:opacity-40"
+              >
+                {clearingIcon ? "Unpublishing…" : "Delete / unpublish master icon"}
+              </button>
             </div>
           )}
         </div>

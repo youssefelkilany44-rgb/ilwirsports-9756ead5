@@ -184,3 +184,46 @@ describe("Spec036 A50/A51 public routing and publication security", () => {
     expect(admin).toContain("router.invalidate()");
   });
 });
+
+describe("Spec036 R236 truthful branding projection and clear controls", () => {
+  it("uses portrait as the effective image only when no wide upload is active", () => {
+    const onlyPortrait = resolvePublicBranding(null, [social("play_portrait")], origin);
+    expect(onlyPortrait.social.play_wide).toBeUndefined();
+    expect(socialForRoute(onlyPortrait, "play").url).toContain("/social/play_portrait/");
+    const onlyGlobalPortrait = resolvePublicBranding(null, [social("global_portrait")], origin);
+    expect(onlyGlobalPortrait.social.global_wide).toBeUndefined();
+    expect(socialForRoute(onlyGlobalPortrait, "global").url).toContain("/social/global_portrait/");
+  });
+
+  it("still preserves built-in wide previews with no uploads", () => {
+    expect(socialForRoute(FALLBACK_PUBLIC_BRANDING, "global").url).toContain("og-default");
+    expect(socialForRoute(FALLBACK_PUBLIC_BRANDING, "play").url).toContain("social-images");
+  });
+
+  it("shows global and /play current visitor previews and reversible admin controls", () => {
+    const admin = code("src/routes/admin.branding.tsx");
+    const card = code("src/components/admin/BrandingSocialUploadCard.tsx");
+    expect(admin).toContain("/play effective visitor preview");
+    expect(admin).toContain("Global portrait");
+    expect(admin).toContain("Delete / unpublish master icon");
+    expect(admin).toContain("clear_branding_icon");
+    expect(admin).toContain('next.source === "database" ? "confirmed" : "fallback"');
+    expect(card).toContain("clear_branding_social_asset");
+    expect(card).toContain("Delete / unpublish image");
+  });
+
+  it("does not silently claim a failed service projection was checked", () => {
+    const server = code("src/lib/public-branding.server.ts");
+    expect(server).toContain("if (icons.error || social.error)");
+    expect(server).toContain('source: "database"');
+    const migration = code(
+      "supabase/migrations/20261121041500_spec036_r236_branding_publication_correctness.sql",
+    );
+    expect(migration).toContain(
+      "GRANT SELECT ON TABLE public.branding_social_assets TO service_role",
+    );
+    expect(migration).toContain("pg_advisory_xact_lock");
+    expect(migration).toContain("clear_branding_icon");
+    expect(migration).toContain("clear_branding_social_asset");
+  });
+});
