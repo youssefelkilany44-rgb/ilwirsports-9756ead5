@@ -5,14 +5,17 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1",
+    "resource": "https://ilwirsports.app/mcp",
+    "require_oauth_client_claim": true,
     "accepted_audiences": [
       "authenticated"
-    ]
+    ],
+    "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json"
   },
   "mcp": {
     "server": {
       "name": "ilwir-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "title": "ILWIR Sports"
     },
     "tools": [

@@ -1565,3 +1565,14 @@ Evidence: docs/agents/R227_PRODUCT_ARTICLE_HANDOFF_20261120.md.
 - [ ] [PHASE D] Compare actual x-deployment-id to publish request and inspect real SSR contextual links and noindex preservation on live public pages; monitor genuine Google URL Inspection later. Never assert Google indexing from a sitemap or link alone.
 - [ ] Existing Agent provider JSON/quality failures, future R227 real product event receipt, GA4 configuration, GEO/AEO monitoring and older Spec036 open tasks remain independent.
 Evidence: docs/agents/R228_CITY_EDITORIAL_LINK_DISCOVERY_20261120.md.
+
+
+### R229 — MCP OAuth reconnect readiness hardening (20 Nov 2026 MYT)
+- [x] [REPRO] `ilwirsports17.echo` and two read-only admin tools returned internal errors. Private live `mcp_tool_calls` shows last successful handler on 18 Nov and zero new calls; no evidence the current failures reached the handler. HTTP 401 challenge, protected-resource metadata, Supabase OAuth issuer/PKCE/refresh metadata and JWKS independently healthy.
+- [x] [SOURCE] SDK-supported canonical resource URI `https://ilwirsports.app/mcp`, direct refreshable JWKS URL and explicit required OAuth client claim; retain signed JWT, issuer, project audience, expiration, user and RLS guards. Regenerated Lovable manifest (165 unique tools; version 0.1.1), no disabled auth.
+- [x] [QA] Read-only zero-credential live connection-readiness probe 11/11 PASS; focused MCP/manifest/security/Article Agent 21/21 PASS. Updated a pre-existing stale R227 product-published priority test expectation, with no source change to editorial worker.
+- [ ] [PHASE C] Full committed 8GB protected pre-push guard, code/security review, non-force GitHub PR merge and exact Lovable source import.
+- [ ] [PHASE D] One Lovable publish and fingerprint verification, plus post-release 11/11 real unauthenticated challenge/OAuth/JWKS checks.
+- [ ] [AUTH ACCEPTANCE] Owner must reconnect the ChatGPT ILWIR SPORTS connector to obtain a fresh client-bound OAuth grant; only actual signed-in `echo`, admin read-only tool and new real `mcp_tool_calls` receipts close the connector issue. Existing failure may be stale OAuth refresh/client cache or upstream connector failure; SDK pinning alone is not proof. Do not reuse old browser JWT, loosen auth or request tokens in chat.
+- [ ] [SEPARATE] GitHub hosted Actions runner pre-step failures, GA4 key-event configuration, Article Brain next genuine run and product queue, GSC indexing/GEO/AdSense, guest/mobile paid/free E2E remain open.
+Evidence: docs/agents/R229_MCP_OAUTH_RECONNECT_HARDENING_20261120.md.
