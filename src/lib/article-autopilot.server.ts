@@ -409,7 +409,7 @@ export async function runAutopilotTick(
     // source, quality, cost or CMS publish gates.
     const { data: plannedSources, error: planError } = await db.from("article_agent_memory" as never)
       .select("topic_key").eq("kind", "product").eq("state", "research")
-      .eq("last_action", "owner_priority")
+      .in("last_action", ["owner_priority", "product_published"])
       .order("checked_at", { ascending: false }).limit(20);
     if (planError) out.memory.unavailable++;
     const priority = new Set(((plannedSources ?? []) as Array<{ topic_key: string }>)

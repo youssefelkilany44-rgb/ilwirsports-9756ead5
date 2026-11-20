@@ -8,14 +8,14 @@
  * Steps use idempotency guards; launch delivery is at-most-once and reports
  * no-retry outcomes after its durable claim:
  *   - SEO fills only empty, unlocked fields.
- *   - The article upserts on `product_id`; an owner-edited article (auto=false)
- *     is never touched.
+ *   - Product publication queues source-backed editorial research; it never
+ *     directly publishes a templated article or overwrites a linked draft.
  *   - The launch announcement is guarded by `products.metadata.launched_at` and
  *     carries dedupeKey `store_launch:<id>`, so it can fire at most once.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fillProductSeo, type ProductSeoProduct } from "@/lib/store/product-seo";
-import { buildProductArticle } from "@/lib/store/product-article-template";
+import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.server";
 
 const AUDIT_ENTITY = "products";
 
@@ -49,7 +49,7 @@ async function readProductForEffects(productId: string): Promise<Record<string, 
   const { data, error } = await supabaseAdmin
     .from("products")
     .select(
-      "id, slug, title, description, product_kind, billing_model, price_cents, compare_at_price_cents, currency, external_url, delivery_method, fulfillment_type, download_limit, inventory_policy, metadata, faq, pillars, status, is_active",
+      "id, slug, title, description, product_kind, billing_model, price_cents, compare_at_price_cents, currency, external_url, delivery_method, fulfillment_type, download_limit, inventory_policy, metadata, faq, pillars, status, is_active, catalog_visible, archived_at",
     )
     .eq("id", productId)
     .maybeSingle();
@@ -80,59 +80,42 @@ async function applySeo(product: Record<string, unknown>): Promise<string[]> {
   return applied;
 }
 
-/** Step (b): upsert the auto article on `product_id`. */
-async function upsertProductArticle(
+/** Step (b): safely queue a product source for the existing Article Brain.
+ * A templated article must NEVER become public merely because a catalog
+ * product was published: the autonomous publisher owns source verification,
+ * author locks, quality scoring, deduplication and the paid AI lease.
+ * This is a durable, free planning signal, not a new AI request or publisher.
+ */
+async function queueProductArticle(
   product: Record<string, unknown>,
-): Promise<"created" | "updated" | "skipped_manual" | "unchanged"> {
+): Promise<"queued" | "existing_article_preserved" | "planning_unavailable" | "not_public"> {
   const productId = String(product.id);
-
+  if (product.status !== "published" || product.is_active !== true ||
+      product.catalog_visible !== true || product.archived_at) return "not_public";
   const { data: existing, error: readError } = await supabaseAdmin
     .from("articles")
-    .select("id, metadata, status")
+    .select("id,status,metadata")
     .eq("product_id", productId)
+    .limit(1)
     .maybeSingle();
   if (readError) throw new Error(readError.message);
+  // Preserve ALL linked articles, including manual and locked drafts. An
+  // already published agent-owned page will be maintained by the cron lane.
+  if (existing) return "existing_article_preserved";
 
-  const existingMeta = asRecord(existing?.metadata);
-  // A hand-edited article is never auto-published or overwritten.
-  if (existing && existingMeta.auto === false) return "skipped_manual";
-
-  const draft = buildProductArticle(product as never);
-  const nowIso = new Date().toISOString();
-  const metadata = { ...existingMeta, auto: true, product_slug: draft.slug };
-
-  if (existing) {
-    if (existing.status === "published") return "unchanged";
-    const { error } = await supabaseAdmin
-      .from("articles")
-      .update({ status: "published", published_at: nowIso, metadata } as never)
-      .eq("id", existing.id);
-    if (error) throw new Error(error.message);
-    await audit("store.article_published", productId, null, { article_id: existing.id });
-    return "updated";
-  }
-
-  const { data: created, error } = await supabaseAdmin
-    .from("articles")
-    .insert({
-      product_id: productId,
-      sport_slug: "store",
-      title: draft.title,
-      slug: draft.slug,
-      body_md: draft.body_md,
-      excerpt: draft.excerpt,
-      seo_title: draft.seo_title,
-      meta_description: draft.meta_description,
-      faq: draft.faq as never,
-      status: "published",
-      published_at: nowIso,
-      metadata,
-    } as never)
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  await audit("store.article_published", productId, null, { article_id: created?.id, created: true });
-  return "created";
+  const memory = await rememberArticleDecision({
+    key: topicKey("product", productId),
+    kind: "product",
+    state: "research",
+    sourceIds: [productId],
+    action: "product_published",
+    reason: "New public product awaiting source-backed Article Brain review",
+  });
+  if (memory !== "stored") return "planning_unavailable";
+  await audit("store.article_research_queued", productId, null, {
+    scheduler: "hourly_article_autopilot", paid_generation: false,
+  });
+  return "queued";
 }
 
 type LaunchAnnouncementOutcome = {
@@ -412,7 +395,14 @@ export async function onProductPublished(
   }
 
   try {
-    steps.article = await upsertProductArticle(product);
+    const decision = await queueProductArticle(product);
+    steps.article = decision;
+    if (decision === "planning_unavailable") {
+      failed.push("article");
+      await audit("store.publish_effects_failed", productId, null, {
+        step: "article_queue", error: "planning_unavailable",
+      });
+    }
   } catch (e) {
     failed.push("article");
     await audit("store.publish_effects_failed", productId, null, {
@@ -463,15 +453,35 @@ export async function onProductUnpublished(
   const failed: string[] = [];
 
   try {
-    const { data, error } = await supabaseAdmin
+    // Only explicitly agent-owned, unlocked articles follow catalog
+    // visibility. A manual or ambiguous legacy article is independent
+    // editorial content and must NEVER be silently unpublished.
+    const { data: candidates, error: readError } = await supabaseAdmin
       .from("articles")
-      .update({ status: "draft" } as never)
+      .select("id,metadata,updated_at")
       .eq("product_id", productId)
-      .eq("status", "published")
-      .select("id");
-    if (error) throw new Error(error.message);
-    steps.article = { drafted: (data ?? []).length };
-    await audit("store.article_drafted", productId, null, { drafted: (data ?? []).length });
+      .eq("status", "published");
+    if (readError) throw new Error(readError.message);
+    let drafted = 0;
+    for (const row of candidates ?? []) {
+      const meta = asRecord(row.metadata);
+      if (meta.auto !== true || meta.manual_lock === true) continue;
+      if (!row.updated_at) continue; // cannot safely CAS an unversioned row
+      const { data: changed, error: updateError } = await supabaseAdmin
+        .from("articles")
+        .update({ status: "draft", published_at: null } as never)
+        .eq("id", row.id)
+        .eq("product_id", productId)
+        .eq("status", "published")
+        .eq("updated_at", row.updated_at)
+        .select("id");
+      if (updateError) throw new Error(updateError.message);
+      drafted += (changed ?? []).length;
+    }
+    steps.article = { drafted, preserved: (candidates ?? []).length - drafted };
+    await audit("store.article_drafted", productId, null, {
+      drafted, preserved: (candidates ?? []).length - drafted,
+    });
   } catch (e) {
     failed.push("article");
     await audit("store.publish_effects_failed", productId, null, {
@@ -508,9 +518,10 @@ export async function onProductUnpublished(
 }
 
 /**
- * Back-compat wrapper. Previously matched the article by an ILIKE on the PDP
- * path (fragile across slug renames); it now matches on `product_id`, and it
- * only ever touches auto-generated articles.
+ * Back-compat for legacy admin product updates.
+ * Reuses the existing, source-backed Article Brain queue on publish, and
+ * the ONLY owner-guarded product article withdrawal on unpublish.
+ * Never republishes templates, manually authored pages or locked drafts.
  */
 export async function syncProductArticleVisibility(
   productSlug: string,
@@ -522,35 +533,24 @@ export async function syncProductArticleVisibility(
       .select("id")
       .eq("slug", productSlug)
       .maybeSingle();
-    if (pErr) return { changed: 0, reason: pErr.message };
+    if (pErr) return { changed: 0, reason: "source_unavailable" };
     if (!product?.id) return { changed: 0, reason: "product_not_found" };
 
-    const nextStatus = purchasable ? "published" : "draft";
-    const previousStatus = purchasable ? "draft" : "published";
+    if (purchasable) {
+      const source = await readProductForEffects(product.id);
+      if (!source) return { changed: 0, reason: "source_unavailable" };
+      const decision = await queueProductArticle(source);
+      return { changed: 0, reason: decision };
+    }
 
-    const { data: rows, error } = await supabaseAdmin
-      .from("articles")
-      .select("id, metadata")
-      .eq("product_id", product.id)
-      .eq("status", previousStatus);
-    if (error) return { changed: 0, reason: error.message };
-
-    const ids = (rows ?? [])
-      .filter((r) => asRecord((r as { metadata?: unknown }).metadata).auto !== false)
-      .map((r) => (r as { id: string }).id);
-    if (!ids.length) return { changed: 0, reason: "no_matching_articles" };
-
-    const patch = purchasable
-      ? { status: nextStatus, published_at: new Date().toISOString() }
-      : { status: nextStatus };
-
-    const { error: upErr } = await supabaseAdmin
-      .from("articles")
-      .update(patch as never)
-      .in("id", ids);
-    if (upErr) return { changed: 0, reason: upErr.message };
-    return { changed: ids.length };
-  } catch (e) {
-    return { changed: 0, reason: (e as Error)?.message ?? "unknown_error" };
+    const outcome = await onProductUnpublished(product.id);
+    const detail = outcome.steps.article as { drafted?: number } | undefined;
+    return {
+      changed: detail?.drafted ?? 0,
+      reason: outcome.failed.includes("article") ? "visibility_sync_unavailable" : undefined,
+    };
+  } catch {
+    // Never leak a database or provider exception into a public product page.
+    return { changed: 0, reason: "visibility_sync_unavailable" };
   }
 }

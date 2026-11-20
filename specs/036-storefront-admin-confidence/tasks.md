@@ -1543,3 +1543,15 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [RELEASE] 8GB protected TypeScript/security guard, reviewed PR/merge, Lovable exact import/build/publish fingerprint on BOTH domains (R201–R203 public rollout previously blocked by route-tree error) and no duplicate deploy.
 - [ ] [REAL MOBILE ACCEPTANCE] Consenting isolated account paid join + QR receipt OCR / pay-at-venue / host approval, free instant join, manual WhatsApp sharing, paid-status transitions and no overlapping modals; don't transact real customer funds. Retain all earlier Spec036 acceptance gaps.
 - [x] [EVIDENCE] docs/agents/R204_PAID_QR_WHATSAPP_ORDER_20261118.md
+
+
+### R227 — Store product publish event → quality-gated Article Brain (20 Nov 2026)
+- [x] [DISCOVERY] Confirmed Store publish effects could immediately publish a short deterministic product template, which then occupied the product_id and prevented Article Brain from generating a better source-backed guide; broad product unpublish also threatened linked manual/locked articles.
+- [x] [SOURCE] Store product publish queues private, verified product research through existing article_agent_memory; no immediate template article or AI spend. Existing hourly Article Brain recognizes product_published prioritization, and retains its source, manual-content, budget, duplicate, CAS and quality guards.
+- [x] [SOURCE] Product unpublish/archive and legacy admin visibility sync only change explicitly auto-owned, unlocked, versioned articles. No owner/manual/unknown article adoption, no direct legacy republish, no migration or direct product/customer mutation.
+- [x] [FOCUSED] Four product categories, Store publishing/unpublishing, manual/locked preservation, legacy visibility wrapper, metadata concurrency and Article Brain priority regressions exercised; exact passing count in R227 release report.
+- [x] [FOCUSED/TYPE] R227 source 91/91 focused PASS; 8GB TypeScript --noEmit exit 0. No production data writes.
+- [ ] [RELEASE] Complete full protected prepush review/guard, reviewed non-force PR merge, exact Lovable source sync and production publish ID on both hostnames.
+- [ ] [PHASE D] One genuine newly published verified source product must show product_published planning memory followed by normal AI budget/quality/CMS publication receipt; never mutate a real catalog entry to manufacture the test. Existing GSC indexing/GEO AEO outcomes, GA4 confirmed join/host key-event and older owner annotations remain open.
+- [ ] [MANUAL QA] Verify a published product-linked manual article remains unchanged when visibility changes; no customer catalogs, payments, orders or articles altered during this source test.
+Evidence: docs/agents/R227_PRODUCT_ARTICLE_HANDOFF_20261120.md.

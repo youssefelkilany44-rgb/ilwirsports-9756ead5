@@ -29,6 +29,7 @@ import { resolveCommerceQuote } from "@/lib/commerce-quote.server";
 const h = vi.hoisted(() => ({
   product: {} as Record<string, any>,
   articles: [] as Array<Record<string, any>>,
+  articlePlans: [] as Array<Record<string, any>>,
   publicQueries: [] as Array<Record<string, unknown>>,
   auditRows: [] as Array<Record<string, unknown>>,
   updateProductDraft: vi.fn(),
@@ -243,6 +244,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         limit: () => query,
         update: (value: unknown) => (operation = "update", payload = value, query),
         insert: (value: unknown) => (operation = "insert", payload = value, query),
+        upsert: async (value: unknown) => {
+          if (table === "article_agent_memory") h.articlePlans.push(value as Record<string, any>);
+          return { error: null };
+        },
         maybeSingle: async () => ({ data: execute()[0] ?? null, error: null }),
         single: async () => ({ data: execute()[0] ?? null, error: null }),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
@@ -350,6 +355,7 @@ function product(kind: string, overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   h.product = product("physical");
   h.articles = [];
+  h.articlePlans = [];
   h.publicQueries = [];
   h.auditRows = [];
   h.adminAudit.mockClear();
@@ -565,44 +571,83 @@ describe("022 T160 store handler propagation matrix", () => {
   });
 
   it.each(["physical", "power_up", "digital_download", "external_link"])(
-    "publishing and unpublishing a %s auto article changes its public-read and sitemap projections",
+    "publishing a %s product queues Article Brain without a low-value public template",
     async (kind) => {
-    h.product = {
-      ...product(kind),
-      metadata: {
-        launched_at: "2026-10-01T00:00:00.000Z",
-        seo_title: "ILWIR Match Jersey",
-        seo_description: "Verified match jersey details.",
-        seo_keywords: ["ILWIR"],
-      },
-      faq: [{ q: "Sizes?", a: "See the in-stock sizes on this page." }],
-      pillars: ["Respect"],
-    };
-    const { onProductPublished, onProductUnpublished } = await import("@/lib/store/publish-effects.server");
-    const published = await onProductPublished(PRODUCT);
-    expect(published.steps.article).toBe("created");
-    expect(h.articles).toHaveLength(1);
-    expect(h.articles[0].status).toBe("published");
-
-    const articleSitemap = (await import("@/routes/sitemap-articles[.]xml")).Route as any;
-    const before = await articleSitemap.options.server.handlers.GET();
-    expect(await before.text()).toContain("/blog/" + h.articles[0].slug);
-
-    const unpublished = await onProductUnpublished(PRODUCT);
-    expect(unpublished.steps.article).toEqual({ drafted: 1 });
-    expect(h.articles[0].status).toBe("draft");
-    const after = await articleSitemap.options.server.handlers.GET();
-    expect(await after.text()).not.toContain("/blog/" + h.articles[0].slug);
-
-    const { getPublicArticle } = await import("@/lib/admin-articles.functions");
-    const publicRead = await (getPublicArticle as any).__handler({ data: { slug: h.articles[0].slug } });
-    expect(publicRead).toBeNull();
-    const blogRoute = (await import("@/routes/blog.$slug")).Route as any;
-    await expect(blogRoute.options.loader({ params: { slug: h.articles[0].slug } })).rejects.toMatchObject({
-      isNotFound: true,
-    });
+      h.product = { ...product(kind), metadata: { launched_at: "2026-10-01T00:00:00.000Z" } };
+      const { onProductPublished, onProductUnpublished } = await import("@/lib/store/publish-effects.server");
+      const published = await onProductPublished(PRODUCT);
+      expect(published.steps.article).toBe("queued");
+      expect(h.articles).toHaveLength(0);
+      expect(h.articlePlans).toHaveLength(1);
+      expect(h.articlePlans[0]).toMatchObject({
+        topic_key: `product:${PRODUCT}`,
+        kind: "product",
+        state: "research",
+        last_action: "product_published",
+      });
+      const articleSitemap = (await import("@/routes/sitemap-articles[.]xml")).Route as any;
+      const before = await articleSitemap.options.server.handlers.GET();
+      expect(await before.text()).not.toContain("/blog/" + h.product.slug);
+      const unpublished = await onProductUnpublished(PRODUCT);
+      expect(unpublished.steps.article).toEqual({ drafted: 0, preserved: 0 });
+      expect(h.articles).toHaveLength(0);
     },
   );
+
+  it("never unpublishes or silently replaces manual or locked product articles", async () => {
+    h.product = { ...product("physical"), metadata: { launched_at: "2026-10-01T00:00:00.000Z" } };
+    const stamp = "2026-11-20T00:00:00.000Z";
+    h.articles = [
+      { id: "auto-1", product_id: PRODUCT, slug: "auto-kit", status: "published",
+        metadata: { auto: true, article_agent: "product" }, updated_at: stamp },
+      { id: "manual-1", product_id: PRODUCT, slug: "manual-kit", status: "published",
+        metadata: { auto: false }, updated_at: stamp },
+      { id: "locked-1", product_id: PRODUCT, slug: "locked-kit", status: "published",
+        metadata: { auto: true, manual_lock: true }, updated_at: stamp },
+      { id: "unknown-1", product_id: PRODUCT, slug: "unknown-kit", status: "published",
+        metadata: {}, updated_at: stamp },
+    ];
+    const { onProductUnpublished } = await import("@/lib/store/publish-effects.server");
+    const removed = await onProductUnpublished(PRODUCT);
+    expect(removed.steps.article).toEqual({ drafted: 1, preserved: 3 });
+    expect(h.articles.map((a) => [a.id, a.status])).toEqual([
+      ["auto-1", "draft"], ["manual-1", "published"],
+      ["locked-1", "published"], ["unknown-1", "published"],
+    ]);
+  });
+
+  it("leaves an existing locked draft unchanged during product publication", async () => {
+    h.product = { ...product("physical"), metadata: { launched_at: "2026-10-01T00:00:00.000Z" } };
+    h.articles = [{ id: "owner-article", product_id: PRODUCT, slug: "owner-article",
+      status: "draft", metadata: { manual_lock: true, auto: false },
+      updated_at: "2026-11-20T00:00:00.000Z" }];
+    const { onProductPublished } = await import("@/lib/store/publish-effects.server");
+    const result = await onProductPublished(PRODUCT);
+    expect(result.steps.article).toBe("existing_article_preserved");
+    expect(h.articles[0].status).toBe("draft");
+    expect(h.articlePlans).toHaveLength(0);
+  });
+
+  it("legacy admin visibility sync queues publication and only withdraws unlocked auto articles", async () => {
+    h.product = { ...product("physical"), metadata: { launched_at: "2026-10-01T00:00:00.000Z" } };
+    const { syncProductArticleVisibility } = await import("@/lib/store/publish-effects.server");
+    const queued = await syncProductArticleVisibility(h.product.slug, true);
+    expect(queued).toMatchObject({ changed: 0, reason: "queued" });
+    expect(h.articles).toHaveLength(0);
+    expect(h.articlePlans).toHaveLength(1);
+
+    const stamp = "2026-11-20T00:00:00.000Z";
+    h.articles = [
+      { id: "auto-2", product_id: PRODUCT, status: "published", slug: "auto-2",
+        metadata: { auto: true, article_agent: "product" }, updated_at: stamp },
+      { id: "manual-2", product_id: PRODUCT, status: "published", slug: "manual-2",
+        metadata: { auto: false }, updated_at: stamp },
+    ];
+    const withdrawn = await syncProductArticleVisibility(h.product.slug, false);
+    expect(withdrawn).toMatchObject({ changed: 1 });
+    expect(h.articles[0].status).toBe("draft");
+    expect(h.articles[1].status).toBe("published");
+  });
 
   it.each(["physical", "power_up", "digital_download", "external_link"])(
     "MCP media add/remove/reorder/primary/alt actions update the %s PDP, JSON-LD, and physical feed projection",
@@ -744,6 +789,7 @@ describe("022 T160 store handler propagation matrix", () => {
         title: "ILWIR Match Jersey",
         status: "published",
         published_at: "2026-10-01T00:00:00.000Z",
+        updated_at: "2026-10-01T00:00:00.000Z",
         metadata: { auto: true },
       }];
       const preview = await setProductActive.handler(
@@ -802,6 +848,7 @@ describe("022 T160 store handler propagation matrix", () => {
         title: "ILWIR Match Jersey",
         status: "published",
         published_at: "2026-10-01T00:00:00.000Z",
+        updated_at: "2026-10-01T00:00:00.000Z",
         metadata: { auto: true },
       }];
       const preview = await setProductActive.handler(
@@ -912,7 +959,7 @@ describe("022 T160 store handler propagation matrix", () => {
   );
 
   it.each(["physical", "power_up", "digital_download", "external_link"])(
-    "confirmed MCP publication makes a %s PDP/article public with one product audit",
+    "confirmed MCP publication makes a %s PDP public and queues gated Article Brain research",
     async (kind) => {
       h.product = product(kind, {
         is_active: false,
@@ -949,8 +996,9 @@ describe("022 T160 store handler propagation matrix", () => {
         expect.anything(),
       );
       expect(h.product).toMatchObject({ is_active: true, status: "published", catalog_visible: true });
-      expect(h.articles).toHaveLength(1);
-      expect(h.articles[0].status).toBe("published");
+      expect(h.articles).toHaveLength(0);
+      expect(h.articlePlans).toHaveLength(1);
+      expect(h.articlePlans[0]).toMatchObject({ state: "research", last_action: "product_published" });
       expect(h.auditRows.filter((row) => row.source === "authority" && row.action === "store.product_publish")).toHaveLength(1);
       const { listProducts, getProduct } = await import("@/lib/store.functions");
       const { getProductSeo } = await import("@/lib/store-public.functions");
@@ -977,7 +1025,8 @@ describe("022 T160 store handler propagation matrix", () => {
       const productSitemap = (await import("@/routes/sitemap-products[.]xml")).Route as any;
       const articleSitemap = (await import("@/routes/sitemap-articles[.]xml")).Route as any;
       expect(await (await productSitemap.options.server.handlers.GET()).text()).toContain(`/product/${h.product.slug}`);
-      expect(await (await articleSitemap.options.server.handlers.GET()).text()).toContain("/blog/ilwir-match-jersey");
+      // A catalog publish is not an editorial quality verdict: no blog until Article Brain passes.
+      expect(await (await articleSitemap.options.server.handlers.GET()).text()).not.toContain("/blog/ilwir-match-jersey");
     },
   );
 
