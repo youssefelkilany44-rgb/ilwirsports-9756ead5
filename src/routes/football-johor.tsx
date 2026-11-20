@@ -30,6 +30,7 @@ function FootballJohorPage() {
       title="Football in Johor"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }

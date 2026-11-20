@@ -13,6 +13,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pickCanonicalClubs } from "@/lib/club-canonical";
+import { selectCityEditorialLinks, type CityEditorialCandidate } from "@/lib/city-editorial-links";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 
 // ---------- shared shapes ----------
@@ -128,6 +129,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       tournaments: [],
       profiles: [],
       trendingSports: [],
+      editorialGuides: [] as ReturnType<typeof selectCityEditorialLinks>,
       summary: { count: 0, priceRanges: [] } as CitySessionSummary,
     };
     try {
@@ -139,6 +141,21 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       .maybeSingle();
     const sportId = sportRow?.id ?? null;
     if (sportError || !sportId) return degraded;
+
+    // Google can discover a new eligible guide through a crawlable HTML link
+    // on a related city hub, not only through its sitemap. Run this bounded
+    // public CMS read in parallel with the existing city queries; a failed or
+    // slow editorial lookup must not turn the city page into an SSR failure.
+    const editorialGuidesPromise = supabaseAdmin.from("articles")
+      .select("slug,title,city,country_code,status,session_id,product_id,metadata")
+      .eq("status", "published").eq("sport_slug", data.sportSlug)
+      .eq("country_code", "MY").is("session_id", null).is("product_id", null)
+      .contains("metadata", { indexable: true })
+      .order("published_at", { ascending: false }).limit(12)
+      .abortSignal(AbortSignal.timeout(1_500))
+      .then(({ data: rows, error }) => error ? [] :
+        selectCityEditorialLinks((rows ?? []) as CityEditorialCandidate[], cityHuman),
+        () => [] as ReturnType<typeof selectCityEditorialLinks>);
 
     // Public clubs in this city + sport
     const clubsQ = supabaseAdmin
@@ -212,6 +229,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       otherSports?.map((r) => r.sport_id as string) ?? [],
       sportId,
     );
+    const editorialGuides = await editorialGuidesPromise;
 
     return {
       sport: sportHuman,
@@ -260,6 +278,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         }),
       ),
       trendingSports: trending,
+      editorialGuides,
     };
     } catch (err) {
       console.error("[getCitySeoData] degraded fallback", err);

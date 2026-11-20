@@ -30,6 +30,7 @@ function PadelSubangPage() {
       title="Padel in Subang"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }

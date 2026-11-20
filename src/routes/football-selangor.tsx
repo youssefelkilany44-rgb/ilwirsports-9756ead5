@@ -30,6 +30,7 @@ function FootballSelangorPage() {
       title="Football in Selangor"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }

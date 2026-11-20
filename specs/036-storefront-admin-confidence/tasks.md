@@ -1555,3 +1555,13 @@ Evidence: `owner-87-mvp-vote-arena-20261112.md`; do not mark the entire Spec036 
 - [ ] [PHASE D] One genuine newly published verified source product must show product_published planning memory followed by normal AI budget/quality/CMS publication receipt; never mutate a real catalog entry to manufacture the test. Existing GSC indexing/GEO AEO outcomes, GA4 confirmed join/host key-event and older owner annotations remain open.
 - [ ] [MANUAL QA] Verify a published product-linked manual article remains unchanged when visibility changes; no customer catalogs, payments, orders or articles altered during this source test.
 Evidence: docs/agents/R227_PRODUCT_ARTICLE_HANDOFF_20261120.md.
+
+
+### R228 — City → editorial crawlable links from actual public CMS (20 Nov 2026)
+- [x] [PRODUCTION GAP] Live public futsal-kuala-lumpur SSR had no direct links to current real futsal guides. GSC private URL Inspection receipts show new guides unknown/discovered-not-indexed, not a Google guarantee.
+- [x] [SOURCE] Best-effort 1.5s parallel published/indexable/same-sport Malaysia guide read, excludes all session and product articles; pure sanitization, dedupe, same-city preference, max three links. All seven explicit sport/city routes feed crawlable SSR anchors to the reusable landing component. No CMS/booking/editorial mutation or new AI call.
+- [x] [TEST] R228 selector + R226 truthful city and GSC monitor: 20/20 PASS; prior R195 target name did not exist in test inventory and not counted.
+- [ ] [PHASE C] Full 8GB TypeScript, protected pre-push review/guard, GitHub non-force PR/merge with expected SHA, exact Lovable import and one publish.
+- [ ] [PHASE D] Compare actual x-deployment-id to publish request and inspect real SSR contextual links and noindex preservation on live public pages; monitor genuine Google URL Inspection later. Never assert Google indexing from a sitemap or link alone.
+- [ ] Existing Agent provider JSON/quality failures, future R227 real product event receipt, GA4 configuration, GEO/AEO monitoring and older Spec036 open tasks remain independent.
+Evidence: docs/agents/R228_CITY_EDITORIAL_LINK_DISCOVERY_20261120.md.

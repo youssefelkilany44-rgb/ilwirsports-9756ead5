@@ -30,6 +30,7 @@ function BadmintonPetalingJayaPage() {
       title="Badminton in Petaling Jaya"
       summary={data.summary}
       sessions={data.sessions}
+      editorialGuides={data.editorialGuides}
     />
   );
 }
