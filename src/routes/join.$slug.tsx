@@ -151,13 +151,23 @@ function JoinSlugPage() {
           outcome: error instanceof TimeoutError ? "timeout" : "error",
           duration_ms: Math.min(30_000, Date.now() - started),
         });
-        throw error;
+        // Spec036 R232: the server already supplied a real public invitation.
+        // An optional second browser request timing out must NOT propagate into
+        // React Query/router global error handling and replace its sign-in CTA.
+        // Also distinguish unavailable from genuinely 'not_found' when SSR
+        // had no preview: a connectivity outage is NOT an expired invitation.
+        // Never fabricate a found result or join; signed-in redirect still
+        // requires a real public session ID from SSR or a successful response.
+        return { found: false as const, unavailable: true as const };
+
       }
     },
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     retry: false, // no hidden repeated server calls when a mobile radio is weak
   });
+
+  const previewUnavailable = q.data && "unavailable" in q.data && q.data.unavailable === true;
 
   // The public SSR preview already includes the public session ID. A
   // signed-in player must not wait on a second server-function round trip to
@@ -183,7 +193,7 @@ function JoinSlugPage() {
     );
   }
 
-  if (!initialPreview?.id && !q.isLoading && q.data && !q.data.found) {
+  if (!initialPreview?.id && !q.isLoading && q.data && !q.data.found && !previewUnavailable) {
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div>
@@ -208,7 +218,7 @@ function JoinSlugPage() {
     );
   }
 
-  if (!initialPreview?.id && q.isError) {
+  if (!initialPreview?.id && (q.isError || previewUnavailable)) {
     return (
       <div role="alert" data-testid="join-preview-recovery"
         className="grid min-h-[75vh] place-items-center bg-background px-6 text-center">
