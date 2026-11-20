@@ -16,11 +16,11 @@
 ## Acceptance evidence
 - [x] 80/80 focused join, phone, category, lineup and payment-flow regression checks PASS across five suites.
 - [x] Additional seven **executed PostgreSQL PGlite** tests PASS against exact migration (role EXECUTE grants, own-row update, duplicate denial, missing/invalid actor, missing profile, serialized overlapping first-time choices). This is local PG execution, not a signed-in production test or a separate-connection concurrency stress test.
-- [ ] Full 8GB TypeScript / code review / committed prepush guard, non-force PR and merge.
-- [ ] Apply exact reviewed migration to production (before publishing code), verify function signature, SECURITY DEFINER, role privileges and no existing player record changed; never perform test mutations against real users.
-- [ ] Lovable import exact SHA, one publish, official x-deployment-id and guest/public smoke.
+- [x] Full committed 8GB TypeScript / diff review / protected prepush guard PASS; non-force PR #156 merged (4b6860d1d31b22401dcf235c6008a80952dd9a36).
+- [x] Exact migration applied and recorded on production BEFORE code: SECURITY DEFINER + auth.uid() NULL-only UPDATE, authenticated EXECUTE true, anon false, no profile row altered (187 total; 95 still unset).
+- [x] Lovable exact main SHA import, one deployed release 51e89a92-4e3d-4ead-8042-da5f1bef9019, official x-deployment-id matched and 9/9 public routes; future real session pages hydrated to correct fees, titles, Join buttons and no page errors.
 - [ ] Authenticated isolated QA account with genuine first-time gender+phone join, men/women mismatch, free/paid QR/pay-at-venue, waitlist, failed lookup and duplicate tap, **without real customer payments**. Without a safe QA account, explicitly leave signed-in E2E open.
-- [ ] Other Spec036 tasks: MCP refreshed ChatGPT OAuth grant, GitHub hosted CI account-level startup, GA4 Admin key events, Article Brain outcome reliability, Google index/AdSense and older owner annotations stay independent.
+- [ ] Other Spec036 tasks: current v18 ChatGPT MCP echo + privileged status accepted with real production receipts; older v17 registration still stale. GitHub hosted CI account-level runner startup, GA4 Admin key events, Article Brain provider outcome reliability, Google index/AdSense and older owner annotations remain independent.
 
 ## Safety
 No data backfills, account impersonation, fake joins/receipts, migrations that widen profiles.gender SELECT or changes to existing gender values. Security function is deliberately limited to initial NULL state and the authenticated actor. The normal profile edit flow is separate and remains governed by its existing permissions.
