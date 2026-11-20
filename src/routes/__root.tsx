@@ -421,7 +421,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image:height", content: String(selectedSocial.height) },
       { property: "og:image:alt", content: "ILWIR SPORTS link preview image" },
       { name: "twitter:card", content: "summary_large_image" },
-      ...(portraitSocial ? [
+      ...(portraitSocial && portraitSocial.url !== selectedSocial.url ? [
         { property: "og:image", content: portraitSocial.url },
         { property: "og:image:secure_url", content: portraitSocial.url },
         { property: "og:image:type", content: portraitSocial.type },

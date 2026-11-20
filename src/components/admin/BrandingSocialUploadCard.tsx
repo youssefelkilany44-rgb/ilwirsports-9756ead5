@@ -40,6 +40,31 @@ export function BrandingSocialUploadCard({
   const { title, note } = descriptions[slot];
   const size = SOCIAL_SIZES[slot];
   const asset = published.social[slot];
+  const isUploaded = Boolean(asset && /^[a-f0-9]{16}$/i.test(asset.version));
+  const [clearing, setClearing] = useState(false);
+
+  const clearPublished = async () => {
+    if (
+      !window.confirm(
+        `Unpublish ${title}? The stored file and version history will remain available for restoration.`,
+      )
+    )
+      return;
+    setClearing(true);
+    try {
+      const { error } = await supabase.rpc(
+        "clear_branding_social_asset" as never,
+        { p_slot: slot } as never,
+      );
+      if (error) throw error;
+      await onPublished();
+      toast.success(`${title} unpublished. Its saved version remains restorable.`);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Unable to unpublish image.");
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const publish = async (file: File) => {
     setBusy(true);
@@ -116,8 +141,21 @@ export function BrandingSocialUploadCard({
             Open currently published image
           </a>
           <p className="text-[11px] text-muted-foreground">
-            {asset.width}×{asset.height} · {asset.version}
+            {asset.width}×{asset.height} ·{" "}
+            {isUploaded
+              ? `Published version ${asset.version}`
+              : "Built-in fallback · no active upload"}
           </p>
+          {isUploaded && (
+            <button
+              type="button"
+              onClick={() => void clearPublished()}
+              disabled={busy || clearing}
+              className="min-h-11 w-full rounded-xl border border-rose-400/40 px-3 text-sm font-semibold text-rose-200 hover:bg-rose-400/10 disabled:opacity-40"
+            >
+              {clearing ? "Unpublishing…" : "Delete / unpublish image"}
+            </button>
+          )}
         </>
       ) : (
         <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-white/15">

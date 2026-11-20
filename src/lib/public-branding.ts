@@ -13,6 +13,7 @@ export type SocialImage = {
 };
 
 export type PublishedBranding = {
+  source?: "database" | "fallback";
   iconVersion: string;
   icon192: string;
   icon512: string;
@@ -25,6 +26,7 @@ export type PublishedBranding = {
 };
 
 export const FALLBACK_PUBLIC_BRANDING: PublishedBranding = {
+  source: "fallback",
   iconVersion: "1780500000",
   icon192: "/android-chrome-192x192.png?v=1780500000",
   icon512: "/android-chrome-512x512.png?v=1780500000",
@@ -99,6 +101,7 @@ export function resolvePublicBranding(
     result.apple180 = iconPath("apple-touch-180.png", result.apple180);
     result.iconVersion = v;
   }
+  const acceptedSlots = new Set<SocialSlot>();
   for (const row of socials) {
     if (typeof row.slot !== "string" || !Object.hasOwn(SOCIAL_SIZES, row.slot)) continue;
     const slot = row.slot as SocialSlot;
@@ -120,13 +123,24 @@ export function resolvePublicBranding(
       type: "image/jpeg",
       version: hash,
     };
+    acceptedSlots.add(slot);
+  }
+  // Portrait-only publication must not leave a legacy wide image looking active.
+  // A crawler can use the selected portrait as the primary card image, even
+  // though the platform still determines the rendered aspect ratio.
+  for (const prefix of ["global", "play"] as const) {
+    if (acceptedSlots.has(`${prefix}_portrait`) && !acceptedSlots.has(`${prefix}_wide`)) {
+      delete result.social[`${prefix}_wide`];
+    }
   }
   return result;
 }
 
 export function socialForRoute(branding: PublishedBranding, route: "global" | "play") {
+  const prefix = route === "play" ? "play" : "global";
   return (
-    branding.social[route === "play" ? "play_wide" : "global_wide"] ??
+    branding.social[`${prefix}_wide`] ??
+    branding.social[`${prefix}_portrait`] ??
     FALLBACK_PUBLIC_BRANDING.social.global_wide!
   );
 }

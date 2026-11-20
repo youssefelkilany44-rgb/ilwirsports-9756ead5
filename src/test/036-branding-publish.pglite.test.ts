@@ -10,6 +10,10 @@ const migration = readFileSync(
   "supabase/migrations/20261111100000_spec036_dynamic_branding_publication.sql",
   "utf8",
 );
+const r236Migration = readFileSync(
+  "supabase/migrations/20261121041500_spec036_r236_branding_publication_correctness.sql",
+  "utf8",
+);
 let db: PGlite;
 
 const iconPaths = (hash: string) =>
@@ -87,6 +91,7 @@ beforeAll(async () => {
     GRANT EXECUTE ON FUNCTION auth.uid() TO anon,authenticated;
   `);
   await db.exec(migration);
+  await db.exec(r236Migration);
 });
 afterAll(async () => {
   await db?.close();
@@ -114,6 +119,8 @@ describe("Spec036 A50/A51 guarded branding publication — disposable PostgreSQL
     await iconPublish(HASH_A);
     await db.exec("RESET ROLE");
     await db.exec(migration);
+    // In a later release the R236 forward-only fix is the final installed RPC.
+    await db.exec(r236Migration);
     const active = await db.query<{ version_hash: string }>(
       "SELECT version_hash FROM public.branding_assets WHERE active",
     );
@@ -122,7 +129,8 @@ describe("Spec036 A50/A51 guarded branding publication — disposable PostgreSQL
     );
     expect(active.rows).toEqual([{ version_hash: HASH_A }]);
     expect(policies.rows.map((row) => row.policyname)).toEqual([
-      "branding_audit_read_admin", "branding_social_read_admin",
+      "branding_audit_read_admin",
+      "branding_social_read_admin",
     ]);
   });
 
@@ -276,5 +284,110 @@ describe("Spec036 A50/A51 guarded branding publication — disposable PostgreSQL
       "SELECT version_hash FROM public.branding_social_assets WHERE slot='play_wide' AND active",
     );
     expect(current.rows).toEqual([{ version_hash: HASH_A }]);
+  });
+});
+
+describe("Spec036 R236 reversible image selection and publication-read permissions", () => {
+  it("allows trusted metadata projection but denies anonymous table SELECT", async () => {
+    const granted = await db.query<{ allowed: boolean }>(
+      "SELECT has_table_privilege('service_role','public.branding_social_assets','SELECT') AS allowed",
+    );
+    expect(granted.rows[0]?.allowed).toBe(true);
+    const anonymous = await db.query<{ allowed: boolean }>(
+      "SELECT has_table_privilege('anon','public.branding_social_assets','SELECT') AS allowed",
+    );
+    expect(anonymous.rows[0]?.allowed).toBe(false);
+  });
+
+  it("switching /play wide and portrait atomically keeps only the newest selected format", async () => {
+    await asActor(ADMIN);
+    await socialPublish("global_wide", HASH_A);
+    await socialPublish("play_portrait", HASH_A);
+    await socialPublish("play_wide", HASH_B);
+    await db.exec("RESET ROLE");
+    let rows = await db.query<{ slot: string }>(
+      "SELECT slot FROM public.branding_social_assets WHERE active ORDER BY slot",
+    );
+    expect(rows.rows.map(({ slot }) => slot)).toEqual(["global_wide", "play_wide"]);
+    await asActor(ADMIN);
+    await socialPublish("play_portrait", HASH_B);
+    await db.exec("RESET ROLE");
+    rows = await db.query<{ slot: string }>(
+      "SELECT slot FROM public.branding_social_assets WHERE active ORDER BY slot",
+    );
+    expect(rows.rows.map(({ slot }) => slot)).toEqual(["global_wide", "play_portrait"]);
+  });
+
+  it("unpublishes only the selected format and preserves restore history", async () => {
+    await asActor(ADMIN);
+    const created = await socialPublish("play_wide", HASH_A);
+    const iconCreated = await iconPublish(HASH_A);
+    const cleared = await db.query<{ id: string }>(
+      "SELECT public.clear_branding_social_asset('play_wide') AS id",
+    );
+    expect(cleared.rows[0]?.id).toBe(created.rows[0]?.id);
+    await db.query("SELECT public.clear_branding_icon()");
+    await db.exec("RESET ROLE");
+    const active = await db.query<{ slot: string }>(
+      "SELECT slot FROM public.branding_social_assets WHERE active",
+    );
+    expect(active.rows).toHaveLength(0);
+    const historic = await db.query<{ id: string }>(
+      "SELECT id FROM public.branding_social_assets WHERE slot='play_wide'",
+    );
+    expect(historic.rows.map(({ id }) => id)).toEqual([created.rows[0].id]);
+    const icons = await db.query<{ id: string; active: boolean }>(
+      "SELECT id,active FROM public.branding_assets",
+    );
+    expect(icons.rows).toEqual([{ id: iconCreated.rows[0].id, active: false }]);
+    await asActor(ADMIN);
+    await db.query("SELECT public.restore_branding_social_asset($1::uuid)", [created.rows[0].id]);
+    await db.query("SELECT public.restore_branding_icon($1::uuid)", [iconCreated.rows[0].id]);
+    await db.exec("RESET ROLE");
+    const restored = await db.query<{ slot: string }>(
+      "SELECT slot FROM public.branding_social_assets WHERE active",
+    );
+    expect(restored.rows.map(({ slot }) => slot)).toEqual(["play_wide"]);
+  });
+
+  it("denies non-admin unpublishing and never damages active publication", async () => {
+    await asActor(ADMIN);
+    await socialPublish("global_wide", HASH_A);
+    await asActor(MEMBER);
+    await expect(
+      db.query("SELECT public.clear_branding_social_asset('global_wide')"),
+    ).rejects.toThrow();
+    await expect(db.query("SELECT public.clear_branding_icon()")).rejects.toThrow();
+    await db.exec("RESET ROLE");
+    const rows = await db.query<{ version_hash: string }>(
+      "SELECT version_hash FROM public.branding_social_assets WHERE slot='global_wide' AND active",
+    );
+    expect(rows.rows).toEqual([{ version_hash: HASH_A }]);
+  });
+});
+
+describe("Spec036 R236 migration of earlier dual-format publications", () => {
+  it("keeps the latest /play format and retains earlier portrait in restorable history", async () => {
+    await db.exec(`
+      INSERT INTO public.branding_social_assets
+        (slot,version_hash,storage_path,mime_type,width,height,created_by,active,created_at)
+      VALUES
+        ('play_portrait','${HASH_A}','social/play_portrait/${HASH_A}.jpg','image/jpeg',
+         1080,1920,'${ADMIN}',true,'2026-11-20T18:55:57Z'),
+        ('play_wide','${HASH_B}','social/play_wide/${HASH_B}.jpg','image/jpeg',
+         1200,630,'${ADMIN}',true,'2026-11-20T18:59:13Z');
+    `);
+    await db.exec(r236Migration);
+    const active = await db.query<{ slot: string }>(
+      "SELECT slot FROM public.branding_social_assets WHERE active",
+    );
+    expect(active.rows).toEqual([{ slot: "play_wide" }]);
+    const saved = await db.query<{ slot: string; active: boolean }>(
+      "SELECT slot,active FROM public.branding_social_assets ORDER BY slot",
+    );
+    expect(saved.rows).toEqual([
+      { slot: "play_portrait", active: false },
+      { slot: "play_wide", active: true },
+    ]);
   });
 });
