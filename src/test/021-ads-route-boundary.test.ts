@@ -29,13 +29,15 @@ describe("021 T016 ad route boundary", () => {
     const injectionCall = src.indexOf("const run = () => injectOnce();");
     expect(gate).toBeGreaterThan(-1);
     expect(injectionCall).toBeGreaterThan(gate);
-    expect(src).toContain("}, [pathname, allowPublicReviewArticle]);");
+    expect(src).toContain("}, [pathname, allowPublicReviewArticle, provider]);");
     expect(src).toContain("isAdForbiddenRoute(currentPath) && !eligibleReviewReader");
   });
 
   it("the root passes the live pathname and never mounts the pixel on a forbidden route", () => {
     const src = readFileSync(join(ROOT, "src/routes/__root.tsx"), "utf8");
-    expect(src).toContain("<AdSenseLoader pathname={pathname} allowPublicReviewArticle={allowPublicReviewArticleAd} />");
+    expect(src).toContain("<AdSenseLoader pathname={pathname} provider={adNetwork.provider} allowPublicReviewArticle={allowPublicReviewArticleAd} />");
+    expect(src).toContain("getPublicAdProviderSettings()");
+    expect(src).toContain("adProvider={data?.adNetwork?.provider");
     expect(src).toMatch(/\{adsAllowedOnRoute\(pathname\) \? <MetaPixelLoader \/> : null\}/);
   });
 
