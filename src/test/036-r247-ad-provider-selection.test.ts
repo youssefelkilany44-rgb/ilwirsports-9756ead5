@@ -59,7 +59,7 @@ describe("R247 - one advertising provider and separate connection vs serve state
     const head = read("src/components/root/RootShell.tsx");
     const root = read("src/routes/__root.tsx");
     expect(head).toContain('activeNetworks.includes("adsense")');
-    expect(head).toContain('activeNetworks.includes("ezoic")');
+    expect(head).toContain("const loadEzoicConnection =");
     expect(head).toContain("cmp.gatekeeperconsent.com/min.js");
     expect(head).toContain("the.gatekeeperconsent.com/cmp.min.js");
     expect(head).toContain("www.ezojs.com/ezoic/sa.min.js");

@@ -71,12 +71,16 @@ export function RootShell({
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
-  // Ezoic consent scripts are needed to detect the integration, even when
-  // ADS_ENABLED=false. Eligibility is restricted to public reading routes.
+  // R251: Official Ezoic Setup Assistant requires these scripts to exist in
+  // initial server-rendered HTML. A database/admin toggle prevented its crawler
+  // from seeing them, so connect on all eligible public reading pages whether
+  // or not this provider has been selected to serve actual ad units.
+  // This connection-only bootstrap does not call showAds().
   const loadEzoicConnection =
-    activeNetworks.includes("ezoic") &&
     ezoicConnectionAllowed(pathname) &&
     !isAdForbiddenRoute(pathname);
+  const showInfolinksPublisherIdentity =
+    pathname === "/play" && !isAdForbiddenRoute(pathname);
   const loadInfolinks =
     infolinksMayServe({
       enabledProviders: [...activeNetworks],
@@ -91,6 +95,35 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>
+        {loadEzoicConnection ? (
+          <>
+            {/* Ezoic official Step 2 connection. Gatekeeper FIRST and static in
+                server-rendered <head>. Do not gate these tags on DB/React
+                state, client effects, or ad approval: Ezoic crawler must see
+                the original HTML. No display placements are requested here. */}
+            <script data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js" />
+            <script data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js" />
+            {/* React 19 otherwise hoists async scripts ahead of the CMP in SSR.
+                No-op onLoad opts these scripts out of resource hoisting without
+                changing async browser loading; R251 SSR test enforces order. */}
+            <script async onLoad={() => {}} src="https://www.ezojs.com/ezoic/sa.min.js" />
+            <script
+              dangerouslySetInnerHTML={{
+                __html:
+                  "window.ezstandalone=window.ezstandalone||{};" +
+                  "window.ezstandalone.cmd=window.ezstandalone.cmd||[];" +
+                  // Keep automatic intrusive formats off during account
+                  // onboarding. Other formats also need dashboard controls.
+                  "window.ezstandalone.cmd.push(function(){" +
+                  "if(typeof window.ezstandalone.config==='function'){" +
+                  "window.ezstandalone.config({disableInterstitial:true," +
+                  "disableVideo:true,disableLeftSideRail:true," +
+                  "disableRightSideRail:true});}});",
+              }}
+            />
+            <script async onLoad={() => {}} src="https://ezoicanalytics.com/analytics.js" />
+          </>
+        ) : null}
         {/* HilltopAds publisher website ownership token, source: owner's
             official site verification panel. This is NOT an ad script. */}
         <meta name="80fd0a9a9927e69911b159f1816a3cb29b10a4cf"
@@ -142,25 +175,25 @@ export function RootShell({
                 : "})();"),
           }}
         />
-        {loadEzoicConnection ? (
-          <>
-            {/* Ezoic JavaScript integration: publisher's consent manager comes
-                before the ads runtime. These tags do not request ad units. */}
-            <script data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js" />
-            <script data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js" />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: "window.ezstandalone=window.ezstandalone||{};window.ezstandalone.cmd=window.ezstandalone.cmd||[];",
-              }}
-            />
-            <script defer src="https://www.ezojs.com/ezoic/sa.min.js" />
-          </>
-        ) : null}
         {headContent === undefined ? <HeadContent /> : headContent}
       </head>
       <body suppressHydrationWarning>
         {children}
         {scripts === undefined ? <Scripts /> : scripts}
+        {showInfolinksPublisherIdentity ? (
+          // Infolinks supplied publisher identity: keep it in the static
+          // public /play HTML for the onboarding reviewer. Infolinks does not
+          // authorize ad serving until approval, explicit admin enablement,
+          // global ads release gate, and visitor consent are satisfied.
+          <script
+            type="text/javascript"
+            data-ilwir-ad-network="infolinks-publisher-identity"
+            dangerouslySetInnerHTML={{
+              __html: "var infolinks_pid = " + JSON.stringify(infolinksPid || 3449806) +
+                "; var infolinks_wsid = 0;",
+            }}
+          />
+        ) : null}
         {loadInfolinks ? (
           // Infolinks requires its supplied code before closing </body>.
           // Its generic integration auto-selects ad formats; a fixed-size
