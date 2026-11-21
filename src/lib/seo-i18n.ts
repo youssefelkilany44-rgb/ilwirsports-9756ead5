@@ -8,6 +8,7 @@
  * widen the dictionary in follow-up slices market by market.
  */
 import type { Lang, Locale, Country } from "./locales";
+import { COUNTRIES, localesForCountry } from "./locales";
 
 // ---------- Sport slug localization ----------
 
@@ -328,6 +329,38 @@ export const localizedPath = {
 import { parseSportCitySlug } from "./seo-public.functions";
 
 /**
+ * The legacy sport-city slug parser contains only Malaysia and UK cities.
+ * Do not let a locale prefix relabel Kuala Lumpur as Japan/Kuwait or
+ * London as Malaysia; those cross-market duplicates confuse crawlers.
+ * A few smaller legacy UK cities are not in the country picker registry.
+ */
+const LEGACY_UK_CITIES = new Set([
+  "london",
+  "manchester",
+  "birmingham",
+  "liverpool",
+  "leeds",
+  "glasgow",
+  "edinburgh",
+  "bristol",
+  "nottingham",
+  "sheffield",
+  "cardiff",
+  "newcastle",
+  "southampton",
+  "coventry",
+  "leicester",
+]);
+
+export function countryForLegacyCitySlug(citySlug: string): Country {
+  if (LEGACY_UK_CITIES.has(citySlug)) return "GB";
+  // All remaining recognized legacy city slugs belong to Malaysia. Keep
+  // the registry as the authority for Malaysia's primary advertised cities.
+  const known = COUNTRIES.find((market) => market.cities.includes(citySlug));
+  return known?.country === "GB" ? "GB" : "MY";
+}
+
+/**
  * True when `/en-my{path}` and `/ms-my{path}` resolve to a real 200 page.
  * Only the market home, public session / club / tournament pages and valid
  * sport-city landings have locale twins; every other `/{locale}/x` falls
@@ -395,7 +428,15 @@ export function buildHreflangAlternates(
   const path = stripLocalePrefix(canonicalPath);
   if (!hasLocaleTwin(path)) return [];
   const suffix = path === "/" ? "" : path;
-  const alternates = HREFLANG_LOCALES.map((code) => ({
+  // City pages are not interchangeable across countries. Advertise only
+  // actual same-country translations; global 7-language hreflang remains
+  // appropriate for country-independent public club/session pages.
+  const singleSlug = path.match(/^\/([^/]+)$/)?.[1];
+  const city = singleSlug ? parseSportCitySlug(singleSlug) : null;
+  const localeCodes = city
+    ? localesForCountry(countryForLegacyCitySlug(city.citySlug)).map((l) => l.code)
+    : HREFLANG_LOCALES;
+  const alternates = localeCodes.map((code) => ({
     rel: "alternate" as const,
     hrefLang: code,
     href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
