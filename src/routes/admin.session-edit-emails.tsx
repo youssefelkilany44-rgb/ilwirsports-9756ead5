@@ -1,3 +1,4 @@
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -91,7 +92,7 @@ function toCsv(events: SessionEditEvent[]): string {
       ]);
     }
   }
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const esc = (v: string) => csvSpreadsheetCell(v);
   return rows.map((r) => r.map(esc).join(",")).join("\n");
 }
 

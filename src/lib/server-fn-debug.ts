@@ -182,7 +182,8 @@ export function recordServerFnFailure(input: {
     pathname: record.pathname,
     routeName: record.routeName,
     routeKey: record.routeKey,
-    payloadPreview: record.payloadPreview,
+    // Payload contents are user-submitted (emails, phones…); log only size.
+    payloadBytes: record.payload ? record.payload.length : 0,
     supabaseQuery: record.supabaseQuery,
     message: record.message,
     stack: record.stack,

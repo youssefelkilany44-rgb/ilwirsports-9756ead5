@@ -653,8 +653,26 @@ export const completeMission = createServerFn({ method: "POST" })
       };
     }
 
+    // Completions are server-written only (no client INSERT policy). Cap at
+    // six missions per week so an edited plan cannot mint unbounded XP.
+    const { supabaseAdmin: completionWriter } = await import("@/integrations/supabase/client.server");
+    const { count: weekCount } = await completionWriter
+      .from("plan_item_completions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("week_start", ws);
+    if ((weekCount ?? 0) >= 6) {
+      return {
+        ok: false,
+        alreadyDone: false,
+        xpAwarded: 0,
+        milestoneUnlocked: false,
+        error: "Weekly mission limit reached.",
+      };
+    }
+
     // Insert completion; if it already exists, do NOT re-award XP.
-    const { data: inserted, error: insErr } = await supabase
+    const { data: inserted, error: insErr } = await completionWriter
       .from("plan_item_completions")
       .insert({ user_id: userId, week_start: ws, category: data.category, title: data.title })
       .select("id")

@@ -814,7 +814,7 @@ function ChatPage() {
 
     const { data: signed, error: signErr } = await supabase.storage
       .from("chat-media")
-      .createSignedUrl(path, 60 * 60) // short-lived; viewers re-sign at render time;
+      .createSignedUrl(path, 60) // path carrier only; viewers re-sign at render time under storage RLS
     if (signErr || !signed) return fail(signErr?.message ?? "Could not sign media URL");
 
     const currentReplyTo = replyTo?.id ?? null;
@@ -846,7 +846,7 @@ function ChatPage() {
     }
     const { data: signed, error: signErr } = await supabase.storage
       .from("chat-media")
-      .createSignedUrl(path, 60 * 60) // short-lived; viewers re-sign at render time;
+      .createSignedUrl(path, 60) // path carrier only; viewers re-sign at render time under storage RLS
     if (signErr || !signed) {
       toast.error(signErr?.message ?? "Could not sign media URL");
       return;

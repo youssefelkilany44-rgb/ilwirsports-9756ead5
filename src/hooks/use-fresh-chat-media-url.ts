@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const SIGN_MARKER = "/storage/v1/object/sign/chat-media/";
-const VIEW_TTL_SECONDS = 60 * 60; // 1 hour
+const VIEW_TTL_SECONDS = 10 * 60; // 10 minutes: limits link reuse after access is withdrawn
 
 /** Extracts the object path from a stored chat-media signed URL, or null. */
 export function chatMediaPathFromUrl(url: string | null | undefined): string | null {

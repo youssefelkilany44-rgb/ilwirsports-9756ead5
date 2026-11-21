@@ -43,6 +43,13 @@
       "when": 1794833648080,
       "tag": "0005_propagate_invite_revocation",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795249378428,
+      "tag": "0006_harden_xp_tournament_and_definer_reads",
+      "breakpoints": true
     }
   ]
 }

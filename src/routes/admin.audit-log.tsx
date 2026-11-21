@@ -1,3 +1,4 @@
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +33,7 @@ const COMMON_TZS = [
 
 function csvEscape(v: unknown): string {
   const s = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return csvSpreadsheetCell(s);
 }
 
 function downloadCsv(filename: string, rows: any[]) {

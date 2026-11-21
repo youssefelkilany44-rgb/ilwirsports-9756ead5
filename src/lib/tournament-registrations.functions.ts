@@ -112,7 +112,7 @@ export const registerForTournament = createServerFn({ method: "POST" })
       .single();
     if (teamErr || !team) throw new Error(teamErr?.message ?? "Team create failed");
 
-    const isFree = amount === 0 || data.payment_method === "free";
+    const isFree = amount === 0; // never trust a client "free" label on a paid entry
     const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
 
     const { data: reg, error: regErr } = await supabase
