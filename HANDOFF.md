@@ -8061,3 +8061,9 @@ SKILLS TABLE: SpecKit docs (owner-a161-a166, r164-seven-annotations, derived r16
 
 ### 2026-11-22 — R248 concurrent ad publishers source checkpoint
 Previous R247 main dad6ce285. Isolated worktree D:/app/ilwirsports2/_codex_work/spec036-r248-multi-ad-providers-20261122. Owner screenshot confirms Ezoic integration pending and Infolinks PID 3449806 / wsid 0 body script. Implement independent ad_networks_enabled toggle array: AdSense, Ezoic, Infolinks. Preserve Google AdSense pending review metadata; do not invent approval, serving, MCM or fill. Ezoic public head connection is eligible when enabled. Infolinks script selects formats; a guaranteed fixed banner is unsupported by owner's snippet. Continue guarded release only with evidence.
+
+### 2026-11-22 Spec036 R249: HilltopAds verified-owner file and publisher toggle
+- Branch fix/036-r249-hilltop-verification-20261122 based on clean GitHub origin/main SHA 9f7345b30e5a7a2bc10523397ec57107c144d2a6.
+- Owner uploaded file 80fd0a9a9927e69911b1.txt, exactly 20 ASCII bytes 59f1816a3cb29b10a4cf. Screenshot HilltopAds /publisher/sites site ID 931448 Mainstream; alternative meta verification token 80fd0a9a9927e69911b159f1816a3cb29b10a4cf.
+- Add exact /public file and alternative SSR meta, HilltopAds fourth admin provider toggle. Never load HilltopAds advertising script until vendor-generated safe banner zone exists and separate moderation/consent checks have passed. Hilltop MultiTag Banner official docs say popups included by default.
+- On receipt of production deploy, independently verify https://ilwirsports.app/80fd0a9a9927e69911b1.txt HTTP 200 text/plain and exact body; only then advise owner to click Verify Website on HilltopAds. Ownership verification does not imply moderation approval or ad display.

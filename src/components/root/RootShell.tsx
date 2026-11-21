@@ -87,6 +87,10 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>
+        {/* HilltopAds publisher website ownership token, source: owner's
+            official site verification panel. This is NOT an ad script. */}
+        <meta name="80fd0a9a9927e69911b159f1816a3cb29b10a4cf"
+              content="80fd0a9a9927e69911b159f1816a3cb29b10a4cf" />
         {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
             Sets consent defaults, THEN appends gtag.js and (only while ads are
             enabled) adsbygoogle.js.

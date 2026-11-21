@@ -3,9 +3,9 @@
  * Keep the R247 single-provider key for backward compatibility only.
  * Public state contains no credentials or arbitrary injected snippets.
  */
-export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks";
+export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks" | "hilltopads";
 export type AdNetwork = Exclude<AdProvider, "off">;
-export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks"];
+export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks", "hilltopads"];
 export const DEFAULT_INFOLINKS_PID = 3449806; // Provided by the site owner (Infolinks welcome page).
 
 export type PublicAdProviderSettings = {
@@ -32,7 +32,7 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
 };
 
 export function resolveAdProvider(value: unknown): AdProvider {
-  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks"
+  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks" || value === "hilltopads"
     ? value : "adsense";
 }
 

@@ -47,6 +47,10 @@ export function AdNetworkStack({
           ezoicServingEnabled={settings.ezoicServingEnabled}
         />
       ) : null}
+      {/* HilltopAds zone deliberately absent: site verification only.
+          The uploaded verification file is not an ad unit or script.
+          HilltopAds must supply a site-approved, non-pop-up banner zone
+          before an actual creative can be safely mounted here. */}
       {infolinksActive ? (
         <div
           data-ad-provider="infolinks"

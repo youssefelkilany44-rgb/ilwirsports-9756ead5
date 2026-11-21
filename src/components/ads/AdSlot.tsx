@@ -199,7 +199,7 @@ export function AdSlot(props: AdSlotProps) {
     fromRoot.enabledProviders.includes("adsense") ? "adsense" :
     fromRoot.enabledProviders.includes("ezoic") ? "ezoic" : "off"
   );
-  if (provider === "off" || provider === "infolinks") return null;
+  if (provider === "off" || provider === "infolinks" || provider === "hilltopads") return null;
   if (provider === "ezoic") {
     return (
       <EzoicPlacement

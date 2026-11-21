@@ -1531,7 +1531,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           {NETWORK_ORDER.map((network: AdNetwork) => (
             <label key={network} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-background p-3 text-sm">
               <span className="font-medium text-foreground">
-                {network === "adsense" ? "Google AdSense" : network === "ezoic" ? "Ezoic" : "Infolinks"}
+                {network === "adsense" ? "Google AdSense" :
+                  network === "ezoic" ? "Ezoic" :
+                  network === "infolinks" ? "Infolinks" : "HilltopAds"}
               </span>
               <input
                 data-testid={`ad-network-toggle-${network}`}
@@ -1669,6 +1671,41 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 </span>
               </span>
             </label>
+          </div>
+        ) : null}
+        {adProviderSettings.enabledProviders.includes("hilltopads") ? (
+          <div className="space-y-3 rounded-xl border border-sky-400/20 bg-sky-500/5 p-3"
+            data-testid="hilltopads-settings">
+            <p className="text-xs font-semibold text-foreground">
+              HilltopAds — website ownership verification
+            </p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              The original ownership text file and verification meta tag have been
+              added for ilwirsports.app, HilltopAds site ID 931448 (Mainstream).
+              This checkbox does not claim the site is approved. Check that the
+              verification file loads as plain text, then press Verify Website
+              in the HilltopAds dashboard. Its crawler and moderators decide status.
+            </p>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <a href="https://ilwirsports.app/80fd0a9a9927e69911b1.txt"
+                target="_blank" rel="noopener noreferrer"
+                className="font-medium text-emerald-300 underline">
+                Check live verification file
+              </a>
+              <a href="https://user.hilltopads.com/publisher/sites"
+                target="_blank" rel="noopener noreferrer"
+                className="font-medium text-emerald-300 underline">
+                HilltopAds — Verify Website
+              </a>
+            </div>
+            <p className="text-xs leading-5 text-amber-300">
+              HilltopAds advertising is NOT serving: it has not supplied a
+              dashboard-issued zone code. Once ownership and moderation pass,
+              create a 300×250 banner zone and confirm with your manager that
+              popups/popunders are disabled before installing it. Their
+              default MultiTag Banner can include popups, so it is not yet
+              appropriate for the family's existing ad blocks.
+            </p>
           </div>
         ) : null}
         {adProviderSettings.enabledProviders.includes("adsense") ? (
