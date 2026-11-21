@@ -4,6 +4,7 @@ import {
   FALLBACK_PUBLIC_BRANDING,
   resolvePublicBranding,
   socialForRoute,
+  versionedSocialShareUrl,
   SOCIAL_SIZES,
   type SocialAssetRow,
 } from "@/lib/public-branding";
@@ -181,7 +182,7 @@ describe("Spec036 A50/A51 public routing and publication security", () => {
     expect(admin).toContain('slot="global_portrait"');
     expect(admin).toContain('slot="play_wide"');
     expect(admin).toContain('slot="play_portrait"');
-    expect(admin).toContain("router.invalidate()");
+    expect(admin).toContain("router.invalidate({ sync: true })");
   });
 });
 
@@ -207,7 +208,8 @@ describe("Spec036 R236 truthful branding projection and clear controls", () => {
     expect(admin).toContain("Global portrait");
     expect(admin).toContain("Delete / unpublish master icon");
     expect(admin).toContain("clear_branding_icon");
-    expect(admin).toContain('next.source === "database" ? "confirmed" : "fallback"');
+    expect(admin).toContain('next.source !== "database"');
+    expect(admin).toContain('setPublishedStatus("confirmed")');
     expect(card).toContain("clear_branding_social_asset");
     expect(card).toContain("Delete / unpublish image");
   });
@@ -293,5 +295,50 @@ describe("Spec036 R238 four-to-five portrait upgrade with legacy compatibility",
     expect(card).toContain("await publish(new File");
     expect(admin).toContain("preferred 1080×1350 (4:5)");
     expect(admin).toContain("aspect-[40/21] w-full object-contain");
+  });
+});
+
+describe("Spec036 R239 live publication and WhatsApp cache separation", () => {
+  it("creates a canonical-safe, image-versioned link for new shares only", () => {
+    const branding = resolvePublicBranding(
+      null,
+      [social("global_wide"), social("play_portrait")],
+      origin,
+    );
+    expect(versionedSocialShareUrl("global", socialForRoute(branding, "global"))).toBe(
+      "https://ilwirsports.app/?preview=ab0123456789cdef",
+    );
+    expect(versionedSocialShareUrl("play", socialForRoute(branding, "play"))).toBe(
+      "https://ilwirsports.app/play?preview=ab0123456789cdef",
+    );
+    expect(versionedSocialShareUrl("global", FALLBACK_PUBLIC_BRANDING.social.global_wide!)).toBe(
+      "https://ilwirsports.app/",
+    );
+    expect(versionedSocialShareUrl("play", FALLBACK_PUBLIC_BRANDING.social.play_wide!)).toBe(
+      "https://ilwirsports.app/play",
+    );
+  });
+
+  it("uses an uncached POST admin projection and synchronized head invalidation", () => {
+    const functions = code("src/lib/public-branding.functions.ts");
+    const page = code("src/routes/admin.branding.tsx");
+    const card = code("src/components/admin/BrandingSocialUploadCard.tsx");
+    expect(functions).toContain('getPublishedBranding = createServerFn({ method: "GET" })');
+    expect(functions).toContain('refreshPublishedBranding = createServerFn({ method: "POST" })');
+    expect(page).toContain("const next = await refreshPublishedBranding()");
+    expect(page).toContain("request === refreshSequence.current");
+    expect(page).toContain("setPublished(confirmed)");
+    expect(page).toContain("await router.invalidate({ sync: true })");
+    expect(page).toContain('new BroadcastChannel("ilwir-branding-updated")');
+    expect(page).toContain("window.setInterval(refreshVisible, 12_000)");
+    expect(page).toContain("document.visibilityState");
+    expect(page).toContain("versionedSocialShareUrl(route, asset)");
+    expect(page).toContain("Copy versioned /play sharing link");
+    expect(page).toContain("Copy versioned global sharing link");
+    expect(card).toContain("await onPublished({ slot, version })");
+    expect(card).toContain("let savedToDatabase = false");
+    expect(card).toContain("This page will refresh automatically.");
+    expect(card).toContain("WhatsApp may retain old cards");
+    expect(page).not.toContain("void router.invalidate().catch");
   });
 });

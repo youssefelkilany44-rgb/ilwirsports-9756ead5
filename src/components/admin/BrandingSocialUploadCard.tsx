@@ -32,7 +32,7 @@ export function BrandingSocialUploadCard({
 }: {
   slot: SocialSlot;
   published: PublishedBranding;
-  onPublished: () => Promise<void>;
+  onPublished: (expected?: { slot: SocialSlot; version: string }) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -71,6 +71,7 @@ export function BrandingSocialUploadCard({
 
   const publish = async (file: File) => {
     setBusy(true);
+    let savedToDatabase = false;
     try {
       setProgress("Preparing exact-size preview…");
       const output = await prepareSocialImage(file, slot);
@@ -101,16 +102,22 @@ export function BrandingSocialUploadCard({
         } as never,
       );
       if (publishError) throw publishError;
-      await onPublished();
-      toast.success(
-        `${title} published. Check the public URL and refresh the social preview cache if needed.`,
-      );
+      savedToDatabase = true;
+      setProgress("Confirming fresh public preview…");
+      await onPublished({ slot, version });
+      toast.success(`${title} published and refreshed in ILWIR. WhatsApp may retain old cards.`);
     } catch (e: unknown) {
-      toast.error(
-        e instanceof Error
-          ? e.message
-          : "Image publication failed; the current public image was kept.",
-      );
+      if (savedToDatabase) {
+        toast.warning(
+          "Upload saved, but live preview confirmation is delayed. This page will refresh automatically.",
+        );
+      } else {
+        toast.error(
+          e instanceof Error
+            ? e.message
+            : "Image publication failed; the current public image was kept.",
+        );
+      }
     } finally {
       setBusy(false);
       setProgress("");
