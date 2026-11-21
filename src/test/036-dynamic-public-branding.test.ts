@@ -7,7 +7,7 @@ import {
   SOCIAL_SIZES,
   type SocialAssetRow,
 } from "@/lib/public-branding";
-import { socialCropBox } from "@/lib/social-image-resize";
+import { socialCropBox, socialFitBox } from "@/lib/social-image-resize";
 import { hasPngMagic } from "@/lib/icon-resize";
 
 const code = (relativePath: string) => readFileSync(relativePath, "utf8");
@@ -92,7 +92,7 @@ describe("Spec036 A50/A51 public branding single source", () => {
     );
     expect(socialForRoute(all, "global").url).toContain("social/global_wide/");
     expect(socialForRoute(all, "play").url).toContain("social/play_wide/");
-    expect(all.social.global_portrait).toMatchObject({ width: 1080, height: 1920 });
+    expect(all.social.global_portrait).toMatchObject({ width: 1080, height: 1350 });
     expect(all.social.play_portrait?.url).toContain("social/play_portrait/");
     expect(all.social.play_wide).toMatchObject({ width: 1200, height: 630 });
   });
@@ -113,7 +113,7 @@ describe("Spec036 A50/A51 public branding single source", () => {
     expect(socialCropBox(1920, 1080, "global_wide").sw).toBeCloseTo(1920);
     const portrait = socialCropBox(1920, 1080, "play_portrait");
     expect(portrait.sh).toBe(1080);
-    expect(portrait.sw).toBeCloseTo(607.5);
+    expect(portrait.sw).toBeCloseTo(864);
     expect(() => socialCropBox(0, 0, "global_wide")).toThrow("Invalid image dimensions");
   });
 });
@@ -249,5 +249,49 @@ describe("Spec036 R237 homepage published global image precedence", () => {
     expect(root).toContain(
       '{ property: "og:image:height", content: String(selectedSocial.height) }',
     );
+  });
+});
+
+describe("Spec036 R238 four-to-five portrait upgrade with legacy compatibility", () => {
+  it("prefers 1080×1350 while preserving previously published 1080×1920 originals", () => {
+    expect(SOCIAL_SIZES.global_portrait).toEqual({ width: 1080, height: 1350 });
+    expect(SOCIAL_SIZES.play_portrait).toEqual({ width: 1080, height: 1350 });
+    const legacy = { ...social("play_portrait"), height: 1920 };
+    const current = resolvePublicBranding(null, [legacy], origin);
+    expect(socialForRoute(current, "play")).toMatchObject({ width: 1080, height: 1920 });
+    expect(current.social.play_wide).toBeUndefined();
+    const next = resolvePublicBranding(null, [social("play_portrait")], origin);
+    expect(socialForRoute(next, "play")).toMatchObject({ width: 1080, height: 1350 });
+    expect(
+      resolvePublicBranding(null, [{ ...legacy, height: 1400 }], origin).social.play_portrait,
+    ).toBeUndefined();
+  });
+
+  it("fits the full legacy poster and full wide artwork into final images without cropping", () => {
+    const portrait = socialFitBox(1080, 1920, "play_portrait");
+    expect(portrait.dh).toBeCloseTo(1350);
+    expect(portrait.dw).toBeCloseTo(759.375);
+    expect(portrait.dx).toBeCloseTo(160.3125);
+    expect(portrait.dy).toBe(0);
+    const landscape = socialFitBox(1200, 630, "global_wide");
+    expect(landscape).toEqual({ dx: 0, dy: 0, dw: 1200, dh: 630 });
+    expect(() => socialFitBox(0, 2000, "play_portrait")).toThrow("Invalid image dimensions");
+    const source = code("src/lib/social-image-resize.ts");
+    expect(source).toContain("socialFitBox(image.naturalWidth, image.naturalHeight, slot)");
+    expect(source).toContain('context.fillStyle = "#0a0f0d"');
+    expect(source).toContain("blob.size < 600_000");
+    expect(source).not.toContain("context.drawImage(image, sx, sy, sw, sh");
+  });
+
+  it("has explicit voluntary conversion and a non-destructive legacy notice", () => {
+    const card = code("src/components/admin/BrandingSocialUploadCard.tsx");
+    const admin = code("src/routes/admin.branding.tsx");
+    expect(card).toContain("1080×1350 (4:5)");
+    expect(card).toContain("isLegacyPortrait");
+    expect(card).toContain("Convert existing image to 4:5");
+    expect(card).toContain("window.confirm");
+    expect(card).toContain("await publish(new File");
+    expect(admin).toContain("preferred 1080×1350 (4:5)");
+    expect(admin).toContain("aspect-[40/21] w-full object-contain");
   });
 });

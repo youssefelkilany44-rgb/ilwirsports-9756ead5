@@ -253,9 +253,9 @@ function BrandingPage() {
   const globalWide = socialForRoute(published, "global");
   const playWide = socialForRoute(published, "play");
   const servedSlots: Array<{ slot: SocialSlot; label: string }> = [
-    { slot: "global_portrait", label: "Global portrait · 1080×1920" },
+    { slot: "global_portrait", label: "Global portrait · preferred 1080×1350 (4:5)" },
     { slot: "play_wide", label: "/play wide · 1200×630" },
-    { slot: "play_portrait", label: "/play portrait · 1080×1920" },
+    { slot: "play_portrait", label: "/play portrait · preferred 1080×1350 (4:5)" },
   ];
 
   return (
@@ -316,7 +316,7 @@ function BrandingPage() {
             <img
               src={globalWide.url}
               alt="Published ILWIR SPORTS default link-sharing preview graphic"
-              className={`rounded-lg border border-border/60 ${globalWide.height > globalWide.width ? "mx-auto max-h-72 w-auto max-w-full object-contain" : "aspect-[40/21] w-full object-cover"}`}
+              className={`rounded-lg border border-border/60 ${globalWide.height > globalWide.width ? "mx-auto max-h-72 w-auto max-w-full object-contain" : "aspect-[40/21] w-full object-contain"}`}
               loading="lazy"
             />
             <a
