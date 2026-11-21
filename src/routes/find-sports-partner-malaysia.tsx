@@ -6,19 +6,19 @@ const PATH = "/find-sports-partner-malaysia";
 const FAQS = [
   {
     q: "How do I find sports partners in Malaysia?",
-    a: "Open ILWIR SPORTS, browse public sessions near you, and tap join. Meet players in your area at your skill level instantly — no group chat chaos.",
+    a: "Open ILWIR SPORTS and check the current public listings for your sport and area. Review the time, fee, eligibility and host details before joining; availability changes by date.",
   },
   {
     q: "How do I find futsal kakis in KL?",
-    a: "Use the ILWIR discover map, filter by futsal, and see every public session this week in KL and PJ. Most sessions welcome new players.",
+    a: "Use the ILWIR discovery filters for futsal and your preferred area. If no open game is listed, try another date or create a session for your community.",
   },
   {
     q: "Can I start my own sports group?",
-    a: "Yes — host your own session in 2 taps. Set the sport, venue, time and fee. ILWIR handles RSVPs, check-in QR and payment splitting.",
+    a: "Yes. Create a session with its sport, venue, time, capacity and any fee. The host can manage joining requests and the available payment and check-in options.",
   },
   {
     q: "Is ILWIR SPORTS safe?",
-    a: "All hosts are verified. Sessions have ratings and reviews. The community is moderated with strict respect guidelines — no ego, just sport.",
+    a: "Check the organizer, venue, fees and session rules before committing. Verification and reviews vary between hosts; report concerning listings to ILWIR support.",
   },
 ];
 
@@ -41,24 +41,24 @@ export const Route = createFileRoute("/find-sports-partner-malaysia")({
         eyebrow: "SPORTS PARTNERS · MALAYSIA",
         title: "Stop waiting for kakis. Find your game now.",
         subtitle:
-          "Browse open futsal, badminton, padel and pickleball sessions near you. Join, pay, play — no group chat chaos, no wasted weekends.",
+          "Browse sports sessions created by local hosts. Check the details and current availability before joining, or organize a game when none is listed.",
       }}
       highlights={[
         {
-          title: "Find kakis instantly",
-          body: "Every public session on ILWIR is open to join. Find futsal, badminton, padel and more near you this week.",
+          title: "Discover local games",
+          body: "Search published public games by sport, area and date. Joining depends on capacity, host rules and any eligibility requirements.",
         },
         {
           title: "No more group chat chaos",
-          body: "RSVPs, check-ins, payments handled automatically. You just show up and play.",
+          body: "See the session information and host's joining, check-in and payment options in one place before confirming.",
         },
         {
-          title: "Verified hosts",
-          body: "Every session host is verified. Ratings, reviews and community trust built in.",
+          title: "Check the organizer",
+          body: "Read the host and venue information before joining. Verification status and community reviews may differ by organizer.",
         },
         {
           title: "All skill levels",
-          body: "Sessions are labelled beginner, intermediate or competitive. Find your exact level.",
+          body: "Read any skill-level notes provided by the host. Ask the organizer when the listing does not specify a level.",
         },
       ]}
       cities={[

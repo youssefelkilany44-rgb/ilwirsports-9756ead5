@@ -109,8 +109,10 @@ export function SportLanding(props: SportLandingProps) {
             <ul className="mt-4 grid gap-3">
               {editorialGuides.map((guide) => (
                 <li key={guide.slug}>
-                  <a href={`/blog/${guide.slug}`}
-                    className="block rounded-2xl border border-gold/20 bg-card/40 px-5 py-4 text-sm font-semibold text-pearl transition hover:border-gold/40 hover:text-gold">
+                  <a
+                    href={`/blog/${guide.slug}`}
+                    className="block rounded-2xl border border-gold/20 bg-card/40 px-5 py-4 text-sm font-semibold text-pearl transition hover:border-gold/40 hover:text-gold"
+                  >
                     {guide.title}
                   </a>
                 </li>
@@ -119,56 +121,65 @@ export function SportLanding(props: SportLandingProps) {
           </section>
         )}
 
-        {highlights.length > 0 && <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold">
-            {sport} in {region}, made simple
-          </h2>
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
-            {highlights.map((h) => (
-              <div
-                key={h.title}
-                className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
-              >
-                <h3 className="text-sm font-semibold text-pearl">{h.title}</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-mist">{h.body}</p>
-              </div>
-            ))}
-          </div>
-        </section>}
+        {highlights.length > 0 && (
+          <section className="mt-14">
+            <h2 className="font-display text-2xl font-bold">
+              {sport} in {region}, made simple
+            </h2>
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {highlights.map((h) => (
+                <div
+                  key={h.title}
+                  className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
+                >
+                  <h3 className="text-sm font-semibold text-pearl">{h.title}</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-mist">{h.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-        {cities.length > 0 && <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold">
-            Play {sport.toLowerCase()} across {region}
-          </h2>
-          <p className="mt-2 text-sm text-mist">
-            Active {sport.toLowerCase()} hosts and clubs on {APP_BRAND} in:
-          </p>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {cities.map((c) => (
-              <li
-                key={c}
-                className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md"
-              >
-                {c}
-              </li>
-            ))}
-          </ul>
-        </section>}
+        {cities.length > 0 && (
+          <section className="mt-14">
+            <h2 className="font-display text-2xl font-bold">
+              Play {sport.toLowerCase()} across {region}
+            </h2>
+            <p className="mt-2 text-sm text-mist">
+              Explore these areas for {sport.toLowerCase()} sessions. Listings depend on hosts and
+              may not be available in every city or on every date:
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {cities.map((c) => (
+                <li
+                  key={c}
+                  className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md"
+                >
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-        {faqs.length > 0 && <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold">Questions</h2>
-          <div className="mt-5 space-y-3">
-            {faqs.map((f) => (
-              <details
-                key={f.q}
-                className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
-              >
-                <summary className="cursor-pointer text-sm font-semibold text-pearl">{f.q}</summary>
-                <p className="mt-2 text-[13px] leading-relaxed text-mist">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>}
+        {faqs.length > 0 && (
+          <section className="mt-14">
+            <h2 className="font-display text-2xl font-bold">Questions</h2>
+            <div className="mt-5 space-y-3">
+              {faqs.map((f) => (
+                <details
+                  key={f.q}
+                  className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
+                >
+                  <summary className="cursor-pointer text-sm font-semibold text-pearl">
+                    {f.q}
+                  </summary>
+                  <p className="mt-2 text-[13px] leading-relaxed text-mist">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
 
         <InternalLinkGraph
           title={`Explore ${sport.toLowerCase()} across the network`}
