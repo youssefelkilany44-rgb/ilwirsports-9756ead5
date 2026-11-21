@@ -960,7 +960,8 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            {adsEnabled() && adNetwork.enabledProviders.includes("adsense") && <ConsentBanner />}
+            {adsEnabled() && (adNetwork.enabledProviders.includes("adsense") ||
+              (adNetwork.enabledProviders.includes("infolinks") && adNetwork.infolinksApproved && adNetwork.infolinksServingEnabled)) && <ConsentBanner />}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />
