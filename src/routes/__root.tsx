@@ -552,6 +552,8 @@ function RootDocumentShell({ children }: { children: import("react").ReactNode }
       infolinksPid={data?.adNetwork?.infolinksPid}
       infolinksApproved={data?.adNetwork?.infolinksApproved}
       infolinksServingEnabled={data?.adNetwork?.infolinksServingEnabled}
+      monetagVerificationName={data?.adNetwork?.monetagVerificationName}
+      monetagVerificationContent={data?.adNetwork?.monetagVerificationContent}
     >
       {children}
     </RootShell>

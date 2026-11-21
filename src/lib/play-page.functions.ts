@@ -7,6 +7,7 @@ import {
   DEFAULT_AD_PROVIDER_SETTINGS,
   parseEzoicPlaceholderId,
   parseInfolinksPid,
+  parseMonetagMetaValue,
   NETWORK_ORDER,
   resolvePublicAdSettings,
   type PublicAdProviderSettings,
@@ -110,6 +111,7 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
         "ad_network_provider", "ad_networks_enabled",
         "ezoic_placeholder_id", "ezoic_account_approved", "ezoic_ads_enabled",
         "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
+        "monetag_verification_name", "monetag_verification_content",
       ];
       const { data, error } = await supabaseAdmin
         .from("play_page_config")
@@ -186,6 +188,17 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
         throw new Error("Select only unique, supported advertising networks.");
       }
       data = { ...data, value: NETWORK_ORDER.filter((name) => (data.value as unknown[]).includes(name)) };
+    }
+    if (data.key === "monetag_verification_name" || data.key === "monetag_verification_content") {
+      if (typeof data.value !== "string") {
+        throw new Error("Monetag verification metadata must be a string.");
+      }
+      const raw = data.value.trim();
+      const attribute = data.key === "monetag_verification_name" ? "name" : "content";
+      if (raw.length && parseMonetagMetaValue(raw, attribute) === null) {
+        throw new Error("Invalid Monetag verification metadata. Paste only the dashboard meta tag value, not HTML or JavaScript.");
+      }
+      data = { ...data, value: raw };
     }
     if (data.key === "infolinks_pid") {
       const pid = parseInfolinksPid(data.value);

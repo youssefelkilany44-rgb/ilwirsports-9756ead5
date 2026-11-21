@@ -44,6 +44,8 @@ export function RootShell({
   infolinksPid = null,
   infolinksApproved = false,
   infolinksServingEnabled = false,
+  monetagVerificationName = null,
+  monetagVerificationContent = null,
   headContent,
   scripts,
 }: {
@@ -54,6 +56,8 @@ export function RootShell({
   infolinksPid?: number | null;
   infolinksApproved?: boolean;
   infolinksServingEnabled?: boolean;
+  monetagVerificationName?: string | null;
+  monetagVerificationContent?: string | null;
   headContent?: ReactNode;
   scripts?: ReactNode;
 }) {
@@ -91,6 +95,12 @@ export function RootShell({
             official site verification panel. This is NOT an ad script. */}
         <meta name="80fd0a9a9927e69911b159f1816a3cb29b10a4cf"
               content="80fd0a9a9927e69911b159f1816a3cb29b10a4cf" />
+        {/* Monetag publisher verification, using only a dashboard-supplied safe
+            meta name/content pair, and only on the canonical homepage.
+            No push/multitag worker is installed or registered. */}
+        {pathname === "/" && monetagVerificationName && monetagVerificationContent ? (
+          <meta name={monetagVerificationName} content={monetagVerificationContent} />
+        ) : null}
         {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
             Sets consent defaults, THEN appends gtag.js and (only while ads are
             enabled) adsbygoogle.js.

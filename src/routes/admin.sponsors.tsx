@@ -1302,6 +1302,14 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const adProviderSettings = resolvePublicAdSettings(config);
   const [ezoicIdDraft, setEzoicIdDraft] = useState("");
   const [infolinksIdDraft, setInfolinksIdDraft] = useState("");
+  const [monetagNameDraft, setMonetagNameDraft] = useState("");
+  const [monetagContentDraft, setMonetagContentDraft] = useState("");
+  useEffect(() => {
+    setMonetagNameDraft(adProviderSettings.monetagVerificationName ?? "");
+  }, [adProviderSettings.monetagVerificationName]);
+  useEffect(() => {
+    setMonetagContentDraft(adProviderSettings.monetagVerificationContent ?? "");
+  }, [adProviderSettings.monetagVerificationContent]);
   useEffect(() => {
     setInfolinksIdDraft(adProviderSettings.infolinksPid === null ? "" : String(adProviderSettings.infolinksPid));
   }, [adProviderSettings.infolinksPid]);
@@ -1533,7 +1541,8 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               <span className="font-medium text-foreground">
                 {network === "adsense" ? "Google AdSense" :
                   network === "ezoic" ? "Ezoic" :
-                  network === "infolinks" ? "Infolinks" : "HilltopAds"}
+                  network === "infolinks" ? "Infolinks" :
+                  network === "hilltopads" ? "HilltopAds" : "Monetag"}
               </span>
               <input
                 data-testid={`ad-network-toggle-${network}`}
@@ -1671,6 +1680,82 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 </span>
               </span>
             </label>
+          </div>
+        ) : null}
+        {adProviderSettings.enabledProviders.includes("monetag") ? (
+          <div className="space-y-3 rounded-xl border border-amber-400/25 bg-amber-500/5 p-3"
+               data-testid="monetag-settings">
+            <p className="text-xs font-semibold text-foreground">Monetag — website verification (site 3587918)</p>
+            <p className="text-xs text-muted-foreground leading-5">
+              Your uploaded sw.js imports third-party push ad code from 3nbf4.com
+              (zone 12317982). ILWIR already has a root-scope Firebase Messaging
+              service worker. The downloaded Monetag worker is intentionally NOT
+              installed or registered because it could replace notification handling
+              or start intrusive advertising. This provider is currently verification-only.
+            </p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Open Monetag Websites, select your site, click Other options,
+              then Insert code. Copy ONLY the exact meta name and content values
+              from the verification tag, not an entire script. Save both fields.
+              After this release is published, check the homepage source for the
+              exact tag and use Monetag's Verify button.
+            </p>
+            <a href="https://publishers.monetag.com/sites/3587918" target="_blank"
+               rel="noopener noreferrer"
+               className="text-xs font-medium text-emerald-300 underline">
+              Open Monetag site verification
+            </a>
+            <label htmlFor="monetag-meta-name" className="block text-xs font-medium text-foreground">
+              Verification meta name (from Monetag Other options)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="monetag-meta-name" value={monetagNameDraft}
+                onChange={(e) => setMonetagNameDraft(e.target.value)}
+                placeholder="Exact name attribute"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              />
+              <button type="button"
+                disabled={configMutation.isPending ||
+                  monetagNameDraft.trim() === (adProviderSettings.monetagVerificationName ?? "")}
+                onClick={() => saveKey("monetag_verification_name", monetagNameDraft.trim())}
+                className="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white disabled:opacity-40">
+                Save name
+              </button>
+            </div>
+            <label htmlFor="monetag-meta-content" className="block text-xs font-medium text-foreground">
+              Verification meta content (from Monetag Other options)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="monetag-meta-content" value={monetagContentDraft}
+                onChange={(e) => setMonetagContentDraft(e.target.value)}
+                placeholder="Exact content attribute"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              />
+              <button type="button"
+                disabled={configMutation.isPending ||
+                  monetagContentDraft.trim() === (adProviderSettings.monetagVerificationContent ?? "")}
+                onClick={() => saveKey("monetag_verification_content", monetagContentDraft.trim())}
+                className="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white disabled:opacity-40">
+                Save content
+              </button>
+            </div>
+            {adProviderSettings.monetagVerificationName && adProviderSettings.monetagVerificationContent ? (
+              <p className="text-xs text-emerald-300">
+                Verification values saved. The public homepage will include the
+                safe meta tag when this release is deployed; verify its presence
+                before clicking Monetag's Verify button.
+              </p>
+            ) : (
+              <p className="text-xs text-amber-300">
+                Verification pending: no actual Monetag meta token has been supplied.
+                Neither site approval nor ad serving is confirmed.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              We will add a suitable display ad zone only after verification and
+              review of its actual creative format. No popunder, notification-push,
+              redirect or intrusive multi-tag is authorized.
+            </p>
           </div>
         ) : null}
         {adProviderSettings.enabledProviders.includes("hilltopads") ? (

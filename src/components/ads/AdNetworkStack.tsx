@@ -51,6 +51,9 @@ export function AdNetworkStack({
           The uploaded verification file is not an ad unit or script.
           HilltopAds must supply a site-approved, non-pop-up banner zone
           before an actual creative can be safely mounted here. */}
+      {/* Monetag remains verification-only until official approval and a
+          family-friendly display zone are supplied. Never register the uploaded
+          root-scope push / sw.js or inject its 3nbf4.com code here. */}
       {infolinksActive ? (
         <div
           data-ad-provider="infolinks"

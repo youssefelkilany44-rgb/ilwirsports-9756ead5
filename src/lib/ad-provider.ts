@@ -3,9 +3,9 @@
  * Keep the R247 single-provider key for backward compatibility only.
  * Public state contains no credentials or arbitrary injected snippets.
  */
-export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks" | "hilltopads";
+export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks" | "hilltopads" | "monetag";
 export type AdNetwork = Exclude<AdProvider, "off">;
-export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks", "hilltopads"];
+export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks", "hilltopads", "monetag"];
 export const DEFAULT_INFOLINKS_PID = 3449806; // Provided by the site owner (Infolinks welcome page).
 
 export type PublicAdProviderSettings = {
@@ -18,6 +18,8 @@ export type PublicAdProviderSettings = {
   infolinksPid: number | null;
   infolinksApproved: boolean;
   infolinksServingEnabled: boolean;
+  monetagVerificationName: string | null;
+  monetagVerificationContent: string | null;
 };
 
 export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
@@ -29,10 +31,12 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
   infolinksPid: DEFAULT_INFOLINKS_PID,
   infolinksApproved: false,
   infolinksServingEnabled: false,
+  monetagVerificationName: null,
+  monetagVerificationContent: null,
 };
 
 export function resolveAdProvider(value: unknown): AdProvider {
-  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks" || value === "hilltopads"
+  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks" || value === "hilltopads" || value === "monetag"
     ? value : "adsense";
 }
 
@@ -60,6 +64,21 @@ export function parseInfolinksPid(value: unknown): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/**
+ * Monetag "Other options -> Insert code" publishes only a safe <meta> name/content
+ * pair. The owner must supply the exact dashboard token. Never accept an ad
+ * script, service worker, HTML fragment, or untrusted tag attributes here.
+ */
+export function parseMonetagMetaValue(value: unknown, attribute: "name" | "content"): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const valid = attribute === "name"
+    ? /^[a-zA-Z0-9_.:-]{1,128}$/.test(trimmed)
+    : /^[a-zA-Z0-9_.:+=/-]{1,256}$/.test(trimmed);
+  return valid ? trimmed : null;
+}
+
 export function resolvePublicAdSettings(
   raw: Record<string, unknown> | null | undefined,
 ): PublicAdProviderSettings {
@@ -76,6 +95,8 @@ export function resolvePublicAdSettings(
       : parseInfolinksPid(raw.infolinks_pid),
     infolinksApproved: raw.infolinks_account_approved === true,
     infolinksServingEnabled: raw.infolinks_ads_enabled === true,
+    monetagVerificationName: parseMonetagMetaValue(raw.monetag_verification_name, "name"),
+    monetagVerificationContent: parseMonetagMetaValue(raw.monetag_verification_content, "content"),
   };
 }
 
