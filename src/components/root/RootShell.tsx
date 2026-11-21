@@ -71,12 +71,14 @@ export function RootShell({
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
-  // Ezoic consent scripts are needed to detect the integration, even when
-  // ADS_ENABLED=false. Eligibility is restricted to public reading routes.
+  // R251: Ezoic Setup requires these scripts in initial public SSR HTML.
+  // DB-toggle or hydration gating prevented the account crawler from seeing them.
+  // This connection bootstrap does not invoke showAds().
   const loadEzoicConnection =
-    activeNetworks.includes("ezoic") &&
     ezoicConnectionAllowed(pathname) &&
     !isAdForbiddenRoute(pathname);
+  const showInfolinksPublisherIdentity =
+    pathname === "/play" && !isAdForbiddenRoute(pathname);
   const loadInfolinks =
     infolinksMayServe({
       enabledProviders: [...activeNetworks],
@@ -91,6 +93,30 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>
+        {loadEzoicConnection ? (
+          <>
+            {/* Ezoic official static Step 2 connection. Gatekeeper first,
+                SSR <head> independent of the selected ad-serving networks. */}
+            <script data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js" />
+            <script data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js" />
+            {/* React 19 hoists async scripts ahead of CMP unless the onLoad
+                handler opts out of hoisting; SSR source order is tested. */}
+            <script async onLoad={() => {}} src="https://www.ezojs.com/ezoic/sa.min.js" />
+            <script
+              dangerouslySetInnerHTML={{
+                __html:
+                  "window.ezstandalone=window.ezstandalone||{};" +
+                  "window.ezstandalone.cmd=window.ezstandalone.cmd||[];" +
+                  "window.ezstandalone.cmd.push(function(){" +
+                  "if(typeof window.ezstandalone.config==='function'){" +
+                  "window.ezstandalone.config({disableInterstitial:true," +
+                  "disableVideo:true,disableLeftSideRail:true," +
+                  "disableRightSideRail:true});}});",
+              }}
+            />
+            <script async onLoad={() => {}} src="https://ezoicanalytics.com/analytics.js" />
+          </>
+        ) : null}
         {/* HilltopAds publisher website ownership token, source: owner's
             official site verification panel. This is NOT an ad script. */}
         <meta name="80fd0a9a9927e69911b159f1816a3cb29b10a4cf"
@@ -142,25 +168,21 @@ export function RootShell({
                 : "})();"),
           }}
         />
-        {loadEzoicConnection ? (
-          <>
-            {/* Ezoic JavaScript integration: publisher's consent manager comes
-                before the ads runtime. These tags do not request ad units. */}
-            <script data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js" />
-            <script data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js" />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: "window.ezstandalone=window.ezstandalone||{};window.ezstandalone.cmd=window.ezstandalone.cmd||[];",
-              }}
-            />
-            <script defer src="https://www.ezojs.com/ezoic/sa.min.js" />
-          </>
-        ) : null}
         {headContent === undefined ? <HeadContent /> : headContent}
       </head>
       <body suppressHydrationWarning>
         {children}
         {scripts === undefined ? <Scripts /> : scripts}
+        {showInfolinksPublisherIdentity ? (
+          <script
+            type="text/javascript"
+            data-ilwir-ad-network="infolinks-publisher-identity"
+            dangerouslySetInnerHTML={{
+              __html: "var infolinks_pid = " + JSON.stringify(infolinksPid || 3449806) +
+                "; var infolinks_wsid = 0;",
+            }}
+          />
+        ) : null}
         {loadInfolinks ? (
           // Infolinks requires its supplied code before closing </body>.
           // Its generic integration auto-selects ad formats; a fixed-size
