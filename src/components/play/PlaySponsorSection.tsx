@@ -1,8 +1,7 @@
 /**
- * PlaySponsorSection — /play-specific triple stack:
+ * PlaySponsorSection — /play sponsor wall and ONE owner-selected ad slot:
  *   1) Sponsor showcase via PartnerWall ("Powered by")
- *   2) Google AdSense slot (AdSlot)
- *   3) Adsterra Native Banner (AdsterraNativeBanner) — real snippet paste flow
+ *   2) AdSlot: AdSense, Ezoic or Off (mutually exclusive)
  *
  * Reads sponsors filtered by `show_on_play_page` / `play_page_order` and the
  * `play_page_config` JSON map. Malformed config falls back to safe defaults;
@@ -14,7 +13,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PartnerWall } from "@/components/sponsors/SponsorDock";
 import type { SponsorDTO } from "@/lib/sponsors.functions";
 import { AdSlot } from "@/components/ads/AdSlot";
-import { AdsterraNativeBanner } from "@/components/ads/AdsterraNativeBanner";
+import { resolvePublicAdSettings } from "@/lib/ad-provider";
 import { Shimmer } from "@/components/ui/Shimmer";
 
 import {
@@ -22,7 +21,7 @@ import {
   getPlayPageConfig,
   type PlayPageSponsor,
 } from "@/lib/play-page.functions";
-import { parsePlayPageConfig, filterAndSortPlaySponsors } from "@/lib/play-page-helpers";
+import { filterAndSortPlaySponsors } from "@/lib/play-page-helpers";
 
 /** Swallow render errors from a sponsor block so /play never blanks out. */
 class SafeBlock extends Component<{ children: ReactNode; name: string }, { failed: boolean }> {
@@ -129,7 +128,8 @@ export function PlaySponsorSection() {
   });
 
   const sponsors = filterAndSortPlaySponsors(Array.isArray(sponsorsQ.data) ? sponsorsQ.data : []);
-  const cfg = parsePlayPageConfig(configQ.data ?? undefined);
+  // R247 provider ownership is independent of legacy Adsterra snippet flags.
+  const selectedAdNetwork = resolvePublicAdSettings(configQ.data ?? undefined);
 
   const rawConfig = (configQ.data ?? {}) as Record<string, unknown>;
   const googleAdEnabled = rawConfig.google_ad_enabled === true;
@@ -168,23 +168,19 @@ export function PlaySponsorSection() {
         <AdBlockSkeleton />
       ) : (
         <SafeBlock name="adsense">
-          <AdSlot paddingX={24} slotId={googleAdSlot} />
-        </SafeBlock>
-      )}
-
-      {/* BLOCK 3 — Adsterra Native Banner (always mounted; placeholder until real ad loads) */}
-      {configLoading ? (
-        <AdBlockSkeleton />
-      ) : (
-        <SafeBlock name="adsterra">
-          <AdsterraNativeBanner
-            enabled={cfg.adEnabled}
-            scriptUrl={cfg.adsterraScriptUrl}
-            containerId={cfg.adsterraContainerId}
+          <AdSlot
             paddingX={24}
+            slotId={googleAdSlot}
+            provider={selectedAdNetwork.provider}
+            ezoicPlaceholderId={selectedAdNetwork.ezoicPlaceholderId}
+            ezoicApproved={selectedAdNetwork.ezoicApproved}
+            ezoicServingEnabled={selectedAdNetwork.ezoicServingEnabled}
           />
         </SafeBlock>
       )}
+
+      {/* Legacy Adsterra configuration stays saved for audit, but its scripts
+          are never injected into the shared advertisement placement. */}
     </>
   );
 }

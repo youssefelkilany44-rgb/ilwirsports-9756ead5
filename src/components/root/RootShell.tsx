@@ -8,6 +8,7 @@ import {
 } from "@/lib/root-document-attrs";
 import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
 import { isAdSenseVerificationRoute, isAdForbiddenRoute } from "@/lib/worship-privacy";
+import { ezoicConnectionAllowed, type AdProvider } from "@/lib/ad-provider";
 
 const getRootDocumentRequestHints = createIsomorphicFn()
   .server(() => {
@@ -34,11 +35,13 @@ function getInitialRootDocumentAttributes(): RootDocumentAttributes {
 export function RootShell({
   children,
   documentAttributes = getInitialRootDocumentAttributes(),
+  adProvider = "adsense",
   headContent,
   scripts,
 }: {
   children: ReactNode;
   documentAttributes?: RootDocumentAttributes;
+  adProvider?: AdProvider;
   headContent?: ReactNode;
   scripts?: ReactNode;
 }) {
@@ -46,9 +49,17 @@ export function RootShell({
   // Site-verification code in production review mode, no ad units until
   // Google explicitly approves the site. Never bootstrap on private/transactional paths.
   const loadAdSenseCode =
+    adProvider === "adsense" &&
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
+  // Ezoic's connection scripts may appear on public, substantial reading
+  // pages even when ad serving is globally disabled. Never run them on
+  // transactional/private/worship routes or alongside Google ad tags.
+  const loadEzoicConnection =
+    adProvider === "ezoic" &&
+    ezoicConnectionAllowed(pathname) &&
+    !isAdForbiddenRoute(pathname);
   return (
     <html
       lang={documentAttributes.lang}
@@ -99,6 +110,20 @@ export function RootShell({
                 : "})();"),
           }}
         />
+        {loadEzoicConnection ? (
+          <>
+            {/* Ezoic JavaScript integration: publisher's consent manager comes
+                before the ads runtime. These tags do not request ad units. */}
+            <script data-cfasync="false" src="https://cmp.gatekeeperconsent.com/min.js" />
+            <script data-cfasync="false" src="https://the.gatekeeperconsent.com/cmp.min.js" />
+            <script
+              dangerouslySetInnerHTML={{
+                __html: "window.ezstandalone=window.ezstandalone||{};window.ezstandalone.cmd=window.ezstandalone.cmd||[];",
+              }}
+            />
+            <script defer src="https://www.ezojs.com/ezoic/sa.min.js" />
+          </>
+        ) : null}
         {headContent === undefined ? <HeadContent /> : headContent}
       </head>
       <body suppressHydrationWarning>

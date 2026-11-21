@@ -42,6 +42,7 @@ import {
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
+import { parseEzoicPlaceholderId, resolvePublicAdSettings, type AdProvider } from "@/lib/ad-provider";
 
 type UploadKind = "logo" | "banner";
 type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
@@ -1295,6 +1296,15 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   });
 
   const config = (cfg.data ?? {}) as Record<string, unknown>;
+  const adProviderSettings = resolvePublicAdSettings(config);
+  const [ezoicIdDraft, setEzoicIdDraft] = useState("");
+  useEffect(() => {
+    setEzoicIdDraft(
+      adProviderSettings.ezoicPlaceholderId === null
+        ? ""
+        : String(adProviderSettings.ezoicPlaceholderId),
+    );
+  }, [adProviderSettings.ezoicPlaceholderId]);
   const adEnabled = config.ad_enabled === true;
   const adsterraScriptUrl =
     typeof config.adsterra_script_url === "string" ? (config.adsterra_script_url as string) : "";
@@ -1494,6 +1504,102 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </div>
       </div>
 
+      {/* R247 — mutually exclusive publishing network, reusing existing ad slots. */}
+      <section
+        data-testid="ad-provider-selection"
+        className="space-y-4 rounded-2xl border border-emerald-500/25 bg-card p-4"
+      >
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">Advertising network — shared placements</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Choose one provider for the existing ad locations. Saved provider IDs are retained
+            when you switch. This selection does not prove an account is approved or that an ad filled.
+          </p>
+        </div>
+        <label htmlFor="ad-network-provider" className="block text-xs font-medium text-foreground">
+          Active advertising provider
+        </label>
+        <select
+          id="ad-network-provider"
+          data-testid="ad-network-provider"
+          value={adProviderSettings.provider}
+          disabled={cfg.isLoading || configMutation.isPending}
+          onChange={(e) => saveKey("ad_network_provider", e.target.value as AdProvider)}
+          className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+        >
+          <option value="off">Off — no advertising</option>
+          <option value="adsense">Google AdSense — verification / approved ads</option>
+          <option value="ezoic">Ezoic — connection and controlled serving</option>
+        </select>
+        <p className="text-xs text-muted-foreground">
+          More trusted networks can be added later after their own compliance and QA checks.
+          Legacy Adsterra is suspended from the shared ad placements.
+        </p>
+        {adProviderSettings.provider === "ezoic" ? (
+          <div className="space-y-3 rounded-xl border border-sky-400/20 bg-sky-500/5 p-3">
+            <p className="text-xs font-semibold text-foreground">Ezoic JavaScript connection</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Publishing with Ezoic selected puts its JavaScript and consent-manager
+              scripts into eligible public page headers so Ezoic can check integration.
+              This does not activate ad units or verify Incubator or MCM approval.
+              Once the release is live, open Ezoic Setup and click Check Connection.
+            </p>
+            <a href="https://pubdash.ezoic.com/setup" target="_blank"
+              rel="noopener noreferrer" className="text-xs font-medium text-emerald-300 underline">
+              Ezoic integration dashboard
+            </a>
+            <label htmlFor="ezoic-placement-id" className="block text-xs font-medium text-foreground">
+              Ezoic placeholder ID (from your Ezoic dashboard only)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="ezoic-placement-id" inputMode="numeric" value={ezoicIdDraft}
+                onChange={(e) => setEzoicIdDraft(e.target.value)}
+                placeholder="Leave empty during connection testing"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              />
+              <button type="button"
+                disabled={configMutation.isPending ||
+                  (ezoicIdDraft.trim() !== "" && parseEzoicPlaceholderId(ezoicIdDraft) === null) ||
+                  ezoicIdDraft.trim() === (adProviderSettings.ezoicPlaceholderId === null ? "" : String(adProviderSettings.ezoicPlaceholderId))}
+                onClick={() => saveKey("ezoic_placeholder_id", ezoicIdDraft.trim())}
+                className="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white disabled:opacity-40">
+                Save ID
+              </button>
+            </div>
+            {ezoicIdDraft.trim() && parseEzoicPlaceholderId(ezoicIdDraft) === null ? (
+              <p role="alert" className="text-xs text-amber-300">
+                Use a dashboard-issued positive numeric placeholder ID, excluding 900–999.
+              </p>
+            ) : null}
+            <label className="flex items-start gap-3 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                checked={adProviderSettings.ezoicApproved}
+                disabled={configMutation.isPending}
+                onChange={(e) => saveKey("ezoic_account_approved", e.target.checked)} />
+              <span>I confirm Ezoic has approved this website and my publisher account
+                <span className="block text-muted-foreground">Manual declaration; connection detection is not approval.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                checked={adProviderSettings.ezoicServingEnabled}
+                disabled={!adProviderSettings.ezoicApproved ||
+                  adProviderSettings.ezoicPlaceholderId === null || configMutation.isPending}
+                onChange={(e) => saveKey("ezoic_ads_enabled", e.target.checked)} />
+              <span>Permit Ezoic ad requests after approval
+                <span className="block text-muted-foreground">Also requires ADS_ENABLED=true at deployment. No ad requests in connection-only mode.</span>
+              </span>
+            </label>
+          </div>
+        ) : null}
+        {adProviderSettings.provider === "adsense" ? (
+          <p className="text-xs text-muted-foreground">
+            Google AdSense's verification metadata and existing review behavior are preserved.
+            Ad units stay disabled until the owner finishes Google approval and enables monetization.
+          </p>
+        ) : null}
+      </section>
+
       {/* GUIDE — Google AdSense */}
       <AdminTabGuide
         title="Google AdSense — how to get a slot ID"
@@ -1509,13 +1615,13 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         ]}
       />
 
-      {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
+      {/* SECTION — Google AdSense (selected provider only) */}
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">Google AdSense</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Renders directly above the Adsterra sponsor block on /play. If left disabled or without
+            Uses the shared /play placement when Google AdSense is the selected provider. If left disabled or without
             a slot ID, a premium placeholder card is shown instead.
           </p>
         </div>
@@ -1877,14 +1983,14 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
       {/* GUIDE — Adsterra */}
       <AdminTabGuide
         title="Adsterra Native Banner — paste the full snippet"
-        summary="Adsterra is a self-serve ad network we run alongside AdSense. Ads typically start serving quickly once configured, but Adsterra may take some time to approve a brand-new site or placement (often ~10 minutes, sometimes longer) — so don't be alarmed by a short delay after saving."
+        summary="Legacy Adsterra settings are retained for historical reference, but its ad scripts are suspended from ILWIR's shared placements to avoid overlapping or unsuitable ad content."
         storageKey="play-adsterra-guide"
         bullets={[
           "Sign in to your Adsterra publisher dashboard.",
           "Open your site → find the existing 'Native Banner' ad unit (or create one).",
           'Click "Get code" — Adsterra shows a <script src="//…/invoke.js"> tag PLUS a matching <div id="container-…">.',
           "Copy the ENTIRE snippet (both the <script> tag and the <div>) and paste it into the textarea below. Do not trim it down to just an ID.",
-          "Save. The script URL and container id are parsed and stored separately, then the /play slot renders using Adsterra's exact vendor code.",
+          "Save. The script URL and container id are parsed and stored separately, but no Adsterra script is executed while shared placements are suspended.",
           "Verify on the published site — https://ilwirsports.app/play, in an Incognito window with ad blockers OFF. The Lovable editor preview and this admin panel intentionally do NOT render the real ad (that would count as an invalid impression).",
         ]}
       />
@@ -1895,7 +2001,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">Adsterra Native Banner</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Appears as a sponsor card — non-intrusive
+            Legacy network suspended: its saved snippet does not render on the public site.
           </p>
         </div>
 
@@ -1906,9 +2012,10 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           <input
             id="ad-enabled-toggle"
             type="checkbox"
-            checked={adEnabled}
-            disabled={cfg.isLoading}
-            onChange={(e) => saveKey("ad_enabled", e.target.checked)}
+            checked={false}
+            disabled
+            title="Legacy Adsterra is suspended and cannot serve while using a single trusted provider."
+            onChange={() => {}}
             className="h-5 w-5 rounded border-border bg-card accent-emerald-500"
           />
         </div>

@@ -17,6 +17,7 @@
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
+import type { AdProvider } from "@/lib/ad-provider";
 import { isAdForbiddenRoute, isAdSenseVerificationRoute } from "@/lib/worship-privacy";
 import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
@@ -200,8 +201,15 @@ function injectOnce() {
   document.head.appendChild(s);
 }
 
-export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { pathname?: string; allowPublicReviewArticle?: boolean } = {}) {
+export function AdSenseLoader({ pathname, allowPublicReviewArticle = false, provider = "adsense" }: { pathname?: string; allowPublicReviewArticle?: boolean; provider?: AdProvider } = {}) {
   useEffect(() => {
+    // R247: a site can detect Ezoic without running the AdSense loader too.
+    if (provider !== "adsense") {
+      // A client-side admin/provider switch must not leave an existing
+      // Google ad SDK running while Ezoic owns the next page.
+      removeAdSenseScript();
+      return;
+    }
     // 021 FR-041 — a forbidden route (worship, private messaging, checkout,
     // orders, library, settings, admin) must never load the SDK, whatever the
     // global flag says. This runs before any injection or consent work.
@@ -299,7 +307,7 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false }: { 
       tcfHandle.active = false;
       window.removeEventListener("ilwir:ads-consent", onConsent);
     };
-  }, [pathname, allowPublicReviewArticle]);
+  }, [pathname, allowPublicReviewArticle, provider]);
 
   return null;
 }

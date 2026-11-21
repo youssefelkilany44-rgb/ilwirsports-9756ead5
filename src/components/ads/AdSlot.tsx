@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { AdProviderContext } from "./AdProviderContext";
 import { useRouter } from "@tanstack/react-router";
 import { getAdsConsent } from "./AdSenseLoader";
 import { adsEnabled } from "@/lib/ads-config";
+import { ezoicMayServe, type AdProvider } from "@/lib/ad-provider";
 import { isAdForbiddenRoute } from "@/lib/worship-privacy";
 import { isPublicReviewReaderPath } from "@/lib/article-review-ads";
 
@@ -13,6 +15,10 @@ type AdSlotProps = {
   slotId?: string;
   /** Only for an SSR-approved full public article on a review reading page. */
   allowPublicReviewArticle?: boolean;
+  provider?: AdProvider;
+  ezoicPlaceholderId?: number | null;
+  ezoicApproved?: boolean;
+  ezoicServingEnabled?: boolean;
 };
 
 const DEFAULT_AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
@@ -182,7 +188,72 @@ export function isWorshipSurface(pathname?: string): boolean {
 
 type BlockReason = "no-slot" | "blocked" | null;
 
-export function AdSlot({ paddingX, className, slotId, allowPublicReviewArticle = false }: AdSlotProps) {
+/**
+ * Only one network owns each existing ad placement at a time.
+ * Ezoic connect-only mode renders NOTHING; the page's Ezoic header scripts can
+ * still be detected by its onboarding scanner without requesting an auction.
+ */
+export function AdSlot(props: AdSlotProps) {
+  const fromRoot = useContext(AdProviderContext);
+  const provider = props.provider ?? fromRoot.provider;
+  if (provider === "off") return null;
+  if (provider === "ezoic") {
+    return (
+      <EzoicPlacement
+        {...props}
+        ezoicPlaceholderId={props.ezoicPlaceholderId ?? fromRoot.ezoicPlaceholderId}
+        ezoicApproved={props.ezoicApproved ?? fromRoot.ezoicApproved}
+        ezoicServingEnabled={props.ezoicServingEnabled ?? fromRoot.ezoicServingEnabled}
+      />
+    );
+  }
+  return <AdSensePlacement {...props} />;
+}
+
+function EzoicPlacement({
+  className, paddingX, ezoicPlaceholderId, ezoicApproved = false,
+  ezoicServingEnabled = false,
+}: AdSlotProps) {
+  const router = useRouter({ warn: false });
+  const suppressed = isNoindexSessionStoryMatch(router?.state?.matches ?? []);
+  const pathname = typeof window !== "undefined" ? window.location.pathname : "/";
+  const id = typeof ezoicPlaceholderId === "number" ? ezoicPlaceholderId : null;
+  const mayServe = !suppressed && !isAdForbiddenRoute(pathname) && ezoicMayServe({
+    provider: "ezoic", ezoicPlaceholderId: id,
+    ezoicApproved, ezoicServingEnabled,
+  }, adsEnabled(), pathname);
+
+  useEffect(() => {
+    if (!mayServe || id === null || typeof window === "undefined") return;
+    const w = window as typeof window & {
+      ezstandalone?: { cmd?: Array<() => void>; showAds?: (id: number) => void };
+    };
+    const standalone = w.ezstandalone;
+    if (!standalone) return;
+    standalone.cmd = standalone.cmd || [];
+    standalone.cmd.push(() => {
+      // Ezoic's own consent manager must authorize the auction.
+      // No impression/filled status is invented or reported here.
+      standalone.showAds?.(id);
+    });
+  }, [mayServe, id]);
+
+  if (!mayServe || id === null) return null;
+  return (
+    <div
+      className={className}
+      style={{ width: "100%", boxSizing: "border-box", padding: `20px ${paddingX ?? 24}px`, display: "flex", justifyContent: "center" }}
+      data-ad-provider="ezoic"
+      aria-label="Advertisement"
+    >
+      <div style={{ width: "100%", maxWidth: 480 }}>
+        <div id={`ezoic-pub-ad-placeholder-${id}`} />
+      </div>
+    </div>
+  );
+}
+
+function AdSensePlacement({ paddingX, className, slotId, allowPublicReviewArticle = false }: AdSlotProps) {
   // ADS_ENABLED=false (owner decision 2026-09-19): no ad slot renders anywhere
   // even if a mount site forgets to check the flag. Belt-and-braces with the
   // `adsEnabled() &&` guards at every mount site.

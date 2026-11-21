@@ -117,6 +117,9 @@ import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentC
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 import { AdSenseLoader, getAdsConsent } from "@/components/ads/AdSenseLoader";
+import { getPublicAdProviderSettings } from "@/lib/play-page.functions";
+import { AdProviderContext } from "@/components/ads/AdProviderContext";
+import { DEFAULT_AD_PROVIDER_SETTINGS } from "@/lib/ad-provider";
 
 type MetaPixelFunction = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void;
@@ -358,11 +361,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // offline reload. Its game, voice and goals use local persisted state.
     if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/arena" &&
       navigator.onLine === false) {
-      return { ...locale, branding: FALLBACK_PUBLIC_BRANDING };
+      return { ...locale, branding: FALLBACK_PUBLIC_BRANDING, adNetwork: DEFAULT_AD_PROVIDER_SETTINGS };
     }
     return {
       ...locale,
       branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
+      adNetwork: await getPublicAdProviderSettings().catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
     };
   },
   head: ({ matches, loaderData }) => {
@@ -540,11 +544,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootDocumentShell({ children }: { children: import("react").ReactNode }) {
   const data = Route.useLoaderData();
-  return <RootShell documentAttributes={data?.documentAttributes}>{children}</RootShell>;
+  return (
+    <RootShell
+      documentAttributes={data?.documentAttributes}
+      adProvider={data?.adNetwork?.provider ?? "adsense"}
+    >
+      {children}
+    </RootShell>
+  );
 }
 
 function RootComponent() {
-  const { requestLocale } = Route.useLoaderData();
+  const { requestLocale, adNetwork = DEFAULT_AD_PROVIDER_SETTINGS } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -832,6 +843,7 @@ function RootComponent() {
   });
 
   return (
+    <AdProviderContext.Provider value={adNetwork}>
     <LocaleStoreProvider initial={requestLocale.locale}>
     <QueryClientProvider client={queryClient}>
       {/* One place, app-wide: honour the OS "reduce motion" preference for
@@ -842,7 +854,7 @@ function RootComponent() {
           <PlayerIdentityProvider>
             <MembershipHydrator />
             <StaffLensBanner />
-            <AdSenseLoader pathname={pathname} allowPublicReviewArticle={allowPublicReviewArticleAd} />
+            <AdSenseLoader pathname={pathname} provider={adNetwork.provider} allowPublicReviewArticle={allowPublicReviewArticleAd} />
             {adsAllowedOnRoute(pathname) ? <MetaPixelLoader /> : null}
 
             <MembershipBanner />
@@ -912,7 +924,14 @@ function RootComponent() {
                 <main id="main-content" className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
-                {!hideAdSlot && adsEnabled() && <AdSlot />}
+                {!hideAdSlot && adsEnabled() && (
+                  <AdSlot
+                    provider={adNetwork.provider}
+                    ezoicPlaceholderId={adNetwork.ezoicPlaceholderId}
+                    ezoicApproved={adNetwork.ezoicApproved}
+                    ezoicServingEnabled={adNetwork.ezoicServingEnabled}
+                  />
+                )}
                 {!isChatSurface(pathname) && <SiteFooterLinks />}
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
@@ -926,7 +945,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            {adsEnabled() && <ConsentBanner />}
+            {adsEnabled() && adNetwork.provider === "adsense" && <ConsentBanner />}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />
@@ -950,6 +969,7 @@ function RootComponent() {
       </MotionConfig>
     </QueryClientProvider>
     </LocaleStoreProvider>
+    </AdProviderContext.Provider>
   );
 }
 

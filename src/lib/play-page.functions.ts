@@ -3,6 +3,12 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recordAdminAudit } from "@/lib/admin-audit.server";
 import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
+import {
+  DEFAULT_AD_PROVIDER_SETTINGS,
+  parseEzoicPlaceholderId,
+  resolvePublicAdSettings,
+  type PublicAdProviderSettings,
+} from "@/lib/ad-provider";
 
 /** Throws "Forbidden: admin only" if user lacks admin role. */
 async function assertPlayPageAdmin(supabase: any, userId: string) {
@@ -89,6 +95,34 @@ export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(async
   }
 });
 
+/**
+ * R247: public, MINIMAL advertising provider configuration for the root SSR head.
+ * Never expose arbitrary play_page_config rows to the app shell. This function
+ * fails closed to the established AdSense review behavior on service outage.
+ */
+export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PublicAdProviderSettings> => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const allowedKeys = [
+        "ad_network_provider", "ezoic_placeholder_id",
+        "ezoic_account_approved", "ezoic_ads_enabled",
+      ];
+      const { data, error } = await supabaseAdmin
+        .from("play_page_config")
+        .select("key,value")
+        .in("key", allowedKeys);
+      if (error) throw error;
+      const raw: Record<string, unknown> = {};
+      for (const item of data ?? []) raw[item.key] = item.value;
+      return resolvePublicAdSettings(raw);
+    } catch (err) {
+      console.warn("[ad-provider] settings unavailable; preserving AdSense review defaults", err);
+      return { ...DEFAULT_AD_PROVIDER_SETTINGS };
+    }
+  },
+);
+
 export type PlayPageSponsor = {
   id: string;
   name: string;
@@ -138,6 +172,25 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPlayPageAdmin(supabase, userId);
+
+    // R247: strict provider allowlist; one active advertising network.
+    if (data.key === "ad_network_provider") {
+      if (data.value !== "off" && data.value !== "adsense" && data.value !== "ezoic") {
+        throw new Error("Invalid advertising provider. Choose Off, Google AdSense, or Ezoic.");
+      }
+    }
+    if (data.key === "ezoic_placeholder_id") {
+      const raw = typeof data.value === "string" ? data.value.trim() : "";
+      if (raw && parseEzoicPlaceholderId(raw) === null) {
+        throw new Error("Enter a dashboard-issued numeric Ezoic placeholder ID (not 900–999).");
+      }
+      data = { ...data, value: raw };
+    }
+    if (data.key === "ezoic_account_approved" || data.key === "ezoic_ads_enabled") {
+      if (typeof data.value !== "boolean") {
+        throw new Error("Ezoic approval and ad serving controls must be true or false.");
+      }
+    }
 
     // Server-side validation for AdSense slot ID — reject placeholders / bad formats
     // even if the client is bypassed. Empty string is allowed (clears the value).
