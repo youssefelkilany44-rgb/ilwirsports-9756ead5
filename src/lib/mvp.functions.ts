@@ -63,8 +63,16 @@ export const getMvpSuggestions = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase } = context as any;
-    const { data: rows, error } = await supabase.rpc("suggest_mvp_candidates", {
+    const { supabase, userId } = context as any;
+    const { data: sess, error: sessErr } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (sessErr) throw sessErr;
+    if (!sess || sess.host_id !== userId) throw new Error("Host only");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await (supabaseAdmin as any).rpc("suggest_mvp_candidates", {
       _session_id: data.session_id,
     });
     if (error) throw error;

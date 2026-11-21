@@ -50,6 +50,13 @@
       "when": 1795249378428,
       "tag": "0006_harden_xp_tournament_and_definer_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795255588117,
+      "tag": "0007_restrict_follows_and_mvp_suggestions",
+      "breakpoints": true
     }
   ]
 }
