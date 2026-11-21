@@ -15916,6 +15916,8 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      clear_branding_icon: { Args: never; Returns: string }
+      clear_branding_social_asset: { Args: { p_slot: string }; Returns: string }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       club_allows_direct_join: { Args: { _club_id: string }; Returns: boolean }
       complete_store_payment_attempt: {
@@ -17583,6 +17585,10 @@ export type Database = {
       set_my_marketing_email_consent: {
         Args: { p_opt_in: boolean }
         Returns: undefined
+      }
+      set_my_player_category_once: {
+        Args: { p_category: string }
+        Returns: string
       }
       set_payout_bank_account: {
         Args: {
