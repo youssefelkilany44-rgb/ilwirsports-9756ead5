@@ -148,6 +148,17 @@ export function resolvePublicBranding(
   return result;
 }
 
+/** New-share URL for a published image. A different URL may prompt an external
+ * crawler to re-fetch, but cannot change an old WhatsApp message or guarantee
+ * WhatsApp's choice of card layout. Canonical metadata remains on the base path. */
+export function versionedSocialShareUrl(route: "global" | "play", image: SocialImage): string {
+  const url = new URL(route === "play" ? "/play" : "/", "https://ilwirsports.app");
+  if (/^[0-9a-f]{16}$/i.test(image.version)) {
+    url.searchParams.set("preview", image.version);
+  }
+  return url.toString();
+}
+
 export function socialForRoute(branding: PublishedBranding, route: "global" | "play") {
   const prefix = route === "play" ? "play" : "global";
   return (

@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import { Upload, Loader2, CheckCircle2, ImageIcon, Smartphone, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { generateIconSet, hashBlob, ICON_SET } from "@/lib/icon-resize";
-import { getPublishedBranding } from "@/lib/public-branding.functions";
+import { refreshPublishedBranding } from "@/lib/public-branding.functions";
 import {
   FALLBACK_PUBLIC_BRANDING,
   socialForRoute,
+  versionedSocialShareUrl,
   type PublishedBranding,
   type SocialSlot,
 } from "@/lib/public-branding";
@@ -56,19 +57,30 @@ function BrandingPage() {
   const [currentManifestIcon, setCurrentManifestIcon] = useState(FALLBACK_PUBLIC_BRANDING.icon192);
   const [manifestState, setManifestState] = useState<"loading" | "live" | "unavailable">("loading");
   const fileRef = useRef<HTMLInputElement>(null);
+  const refreshSequence = useRef(0);
 
-  const refreshPublished = useCallback(async () => {
+  // Use the uncached POST projection so the admin screen never needs a hard
+  // browser reload to see a committed image. Ignore out-of-order older reads.
+  const refreshPublished = useCallback(async (): Promise<PublishedBranding> => {
+    const request = ++refreshSequence.current;
     try {
-      const next = await getPublishedBranding();
-      setPublished(next);
-      setPublishedStatus(next.source === "database" ? "confirmed" : "fallback");
-    } catch {
-      setPublishedStatus("fallback");
+      const next = await refreshPublishedBranding();
+      if (next.source !== "database") {
+        throw new Error("The latest published branding record could not be confirmed.");
+      }
+      if (request === refreshSequence.current) {
+        setPublished(next);
+        setPublishedStatus("confirmed");
+      }
+      return next;
+    } catch (error) {
+      if (request === refreshSequence.current) setPublishedStatus("fallback");
+      throw error;
     }
   }, []);
 
   useEffect(() => {
-    void refreshPublished();
+    void refreshPublished().catch(() => {});
   }, [refreshPublished]);
 
   const loadHistory = useCallback(async () => {
@@ -93,11 +105,54 @@ function BrandingPage() {
     void loadHistory();
   }, [loadHistory]);
 
-  const afterPublished = useCallback(async () => {
-    await Promise.all([refreshPublished(), loadHistory()]);
-    // Refresh the root route's live favicon / OG head without full navigation.
-    void router.invalidate().catch(() => {});
-  }, [refreshPublished, loadHistory, router]);
+  // The current tab refreshes directly after the database confirms a write.
+  // Other open admin tabs get a same-origin event; visible pages also poll as
+  // a fallback when a different device publishes new imagery.
+  useEffect(() => {
+    const refreshVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshPublished().catch(() => {});
+      void loadHistory().catch(() => {});
+    };
+    const interval = window.setInterval(refreshVisible, 12_000);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("ilwir-branding-updated")
+        : null;
+    channel?.addEventListener("message", refreshVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      channel?.removeEventListener("message", refreshVisible);
+      channel?.close();
+    };
+  }, [refreshPublished, loadHistory]);
+
+  const afterPublished = useCallback(
+    async (expected?: { slot: SocialSlot; version: string }) => {
+      const [confirmed] = await Promise.all([refreshPublished(), loadHistory()]);
+      if (expected && confirmed.social[expected.slot]?.version !== expected.version) {
+        throw new Error("Upload saved, but the updated live preview is not confirmed yet.");
+      }
+      // Commit's confirmed response wins over a concurrently running poll.
+      refreshSequence.current += 1;
+      setPublished(confirmed);
+      setPublishedStatus("confirmed");
+      // TanStack documents sync invalidation to await new root/head loader data.
+      await router.invalidate({ sync: true }).catch(() => {});
+      try {
+        const channel = new BroadcastChannel("ilwir-branding-updated");
+        channel.postMessage({ type: "refresh" });
+        channel.close();
+      } catch {
+        // Poll/focus refresh stays available when BroadcastChannel is blocked.
+      }
+    },
+    [refreshPublished, loadHistory, router],
+  );
 
   const restoreAsset = async (kind: "icon" | "social", row: HistoricalAsset) => {
     if (
@@ -250,6 +305,18 @@ function BrandingPage() {
     [loadActive, refreshManifest, afterPublished],
   );
 
+  const copyNewShareLink = async (route: "global" | "play") => {
+    const asset = socialForRoute(published, route);
+    try {
+      await navigator.clipboard.writeText(versionedSocialShareUrl(route, asset));
+      toast.success(
+        "Versioned link copied. It may prompt a fresh preview; old WhatsApp cards do not change.",
+      );
+    } catch {
+      toast.error("Could not copy the link. Allow clipboard access or open the public page.");
+    }
+  };
+
   const globalWide = socialForRoute(published, "global");
   const playWide = socialForRoute(published, "play");
   const servedSlots: Array<{ slot: SocialSlot; label: string }> = [
@@ -327,6 +394,13 @@ function BrandingPage() {
             >
               Open default OG image file
             </a>
+            <button
+              type="button"
+              onClick={() => void copyNewShareLink("global")}
+              className="mt-3 min-h-11 w-full rounded-xl border border-emerald-400/40 px-3 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/10"
+            >
+              Copy versioned global sharing link
+            </button>
             <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
               Articles, clubs and sessions may supply more specific images. The general and /play
               previews have separate controls below. New published URLs reach SSR metadata on the
@@ -353,6 +427,13 @@ function BrandingPage() {
             >
               Open /play effective image
             </a>
+            <button
+              type="button"
+              onClick={() => void copyNewShareLink("play")}
+              className="mt-3 min-h-11 w-full rounded-xl border border-emerald-400/40 px-3 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/10"
+            >
+              Copy versioned /play sharing link
+            </button>
             <p className="text-[11px] text-muted-foreground">
               Actual crawler aspect ratio is chosen by the sharing service.
             </p>
@@ -410,7 +491,8 @@ function BrandingPage() {
             Upload a wide or portrait image for each destination. Publishing one format
             automatically unpublishes the other format for that destination (global or /play),
             without deleting saved files or version history. A portrait image cannot force WhatsApp
-            to display a tall card.
+            to display a tall card. ILWIR refreshes this admin screen after every publication;
+            WhatsApp can continue displaying cached previews of older messages.
           </p>
           <p role="status" className="text-xs text-emerald-200">
             Published metadata:{" "}
