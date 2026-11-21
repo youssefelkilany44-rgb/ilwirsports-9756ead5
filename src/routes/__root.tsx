@@ -548,6 +548,10 @@ function RootDocumentShell({ children }: { children: import("react").ReactNode }
     <RootShell
       documentAttributes={data?.documentAttributes}
       adProvider={data?.adNetwork?.provider ?? "adsense"}
+      enabledProviders={data?.adNetwork?.enabledProviders}
+      infolinksPid={data?.adNetwork?.infolinksPid}
+      infolinksApproved={data?.adNetwork?.infolinksApproved}
+      infolinksServingEnabled={data?.adNetwork?.infolinksServingEnabled}
     >
       {children}
     </RootShell>
@@ -559,6 +563,15 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    // Infolinks dynamically injects third-party formats and does not expose a
+    // trusted teardown API. A full reload on leaving /play prevents its ads
+    // persisting into protected SPA routes such as checkout or prayer.
+    if (pathname !== "/play" && typeof window !== "undefined" &&
+        (window as typeof window & { __ilwirInfolinksLoaded?: boolean }).__ilwirInfolinksLoaded) {
+      window.location.replace(window.location.href);
+    }
+  }, [pathname]);
   useTabSwitchTti();
 
   useEffect(() => installDynamicImportRecovery(), []);
@@ -832,7 +845,8 @@ function RootComponent() {
     pathname.startsWith("/product") ||
     pathname.startsWith("/auth");
   const hideAdSlot =
-    hideBottomNav || isArena || isWorshipSurface(pathname) || isTransactionalOrPrivate;
+    pathname === "/play" || hideBottomNav || isArena ||
+    isWorshipSurface(pathname) || isTransactionalOrPrivate;
   // One narrow exception to the review-form ad ban: a substantial public,
   // indexed session article with an explicitly approved AdSense slot. This
   // comes from server loader evidence; never infer approval from a URL or the DOM.
@@ -926,7 +940,8 @@ function RootComponent() {
                 </main>
                 {!hideAdSlot && adsEnabled() && (
                   <AdSlot
-                    provider={adNetwork.provider}
+                    provider={adNetwork.enabledProviders.includes("adsense") ? "adsense" :
+                      adNetwork.enabledProviders.includes("ezoic") ? "ezoic" : "off"}
                     ezoicPlaceholderId={adNetwork.ezoicPlaceholderId}
                     ezoicApproved={adNetwork.ezoicApproved}
                     ezoicServingEnabled={adNetwork.ezoicServingEnabled}
@@ -945,7 +960,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            {adsEnabled() && adNetwork.provider === "adsense" && <ConsentBanner />}
+            {adsEnabled() && adNetwork.enabledProviders.includes("adsense") && <ConsentBanner />}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />

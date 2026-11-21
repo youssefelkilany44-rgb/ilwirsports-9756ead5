@@ -8,7 +8,11 @@ import {
 } from "@/lib/root-document-attrs";
 import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
 import { isAdSenseVerificationRoute, isAdForbiddenRoute } from "@/lib/worship-privacy";
-import { ezoicConnectionAllowed, type AdProvider } from "@/lib/ad-provider";
+import {
+  ezoicConnectionAllowed, infolinksMayServe,
+  type AdNetwork, type AdProvider,
+} from "@/lib/ad-provider";
+import { adsEnabled } from "@/lib/ads-config";
 
 const getRootDocumentRequestHints = createIsomorphicFn()
   .server(() => {
@@ -36,30 +40,44 @@ export function RootShell({
   children,
   documentAttributes = getInitialRootDocumentAttributes(),
   adProvider = "adsense",
+  enabledProviders,
+  infolinksPid = null,
+  infolinksApproved = false,
+  infolinksServingEnabled = false,
   headContent,
   scripts,
 }: {
   children: ReactNode;
   documentAttributes?: RootDocumentAttributes;
   adProvider?: AdProvider;
+  enabledProviders?: AdNetwork[];
+  infolinksPid?: number | null;
+  infolinksApproved?: boolean;
+  infolinksServingEnabled?: boolean;
   headContent?: ReactNode;
   scripts?: ReactNode;
 }) {
   const pathname = getRootDocumentRequestHints().pathname;
-  // Site-verification code in production review mode, no ad units until
-  // Google explicitly approves the site. Never bootstrap on private/transactional paths.
+  // Independent provider selection: Google verification can stay while Ezoic
+  // integrates. Neither network's presence is evidence of approved ads.
+  const activeNetworks: readonly AdNetwork[] = enabledProviders ??
+    (adProvider === "off" ? [] : [adProvider]);
   const loadAdSenseCode =
-    adProvider === "adsense" &&
+    activeNetworks.includes("adsense") &&
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
-  // Ezoic's connection scripts may appear on public, substantial reading
-  // pages even when ad serving is globally disabled. Never run them on
-  // transactional/private/worship routes or alongside Google ad tags.
+  // Ezoic consent scripts are needed to detect the integration, even when
+  // ADS_ENABLED=false. Eligibility is restricted to public reading routes.
   const loadEzoicConnection =
-    adProvider === "ezoic" &&
+    activeNetworks.includes("ezoic") &&
     ezoicConnectionAllowed(pathname) &&
     !isAdForbiddenRoute(pathname);
+  const loadInfolinks =
+    infolinksMayServe({
+      enabledProviders: [...activeNetworks],
+      infolinksPid, infolinksApproved, infolinksServingEnabled,
+    }, adsEnabled(), pathname) && !isAdForbiddenRoute(pathname);
   return (
     <html
       lang={documentAttributes.lang}
@@ -129,6 +147,28 @@ export function RootShell({
       <body suppressHydrationWarning>
         {children}
         {scripts === undefined ? <Scripts /> : scripts}
+        {loadInfolinks ? (
+          // Infolinks requires its supplied code before closing </body>.
+          // Its generic integration auto-selects ad formats; a fixed-size
+          // banner is NOT guaranteed without a separately issued unit.
+          <script
+            data-ilwir-ad-network="infolinks"
+            dangerouslySetInnerHTML={{
+              __html:
+                "window.infolinks_pid=" + JSON.stringify(infolinksPid) + ";" +
+                "window.infolinks_wsid=0;" +
+                "(function(){var loaded=false;" +
+                "function ok(){try{return window.localStorage.getItem('ilwir.ads_consent')==='granted';}catch(_){return false;}}" +
+                "function start(){if(loaded||!ok()||location.pathname!='/play')return;" +
+                "loaded=true;window.__ilwirInfolinksLoaded=true;" +
+                "var s=document.createElement('script');" +
+                "s.src='https://resources.infolinks.com/js/infolinks_main.js';" +
+                "s.async=true;document.body.appendChild(s);}" +
+                "window.addEventListener('ilwir:ads-consent',function(e){" +
+                "if(e.detail==='granted')start();else if(loaded)location.reload();});start();})();",
+            }}
+          />
+        ) : null}
       </body>
     </html>
   );

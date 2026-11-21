@@ -195,8 +195,11 @@ type BlockReason = "no-slot" | "blocked" | null;
  */
 export function AdSlot(props: AdSlotProps) {
   const fromRoot = useContext(AdProviderContext);
-  const provider = props.provider ?? fromRoot.provider;
-  if (provider === "off") return null;
+  const provider = props.provider ?? (
+    fromRoot.enabledProviders.includes("adsense") ? "adsense" :
+    fromRoot.enabledProviders.includes("ezoic") ? "ezoic" : "off"
+  );
+  if (provider === "off" || provider === "infolinks") return null;
   if (provider === "ezoic") {
     return (
       <EzoicPlacement

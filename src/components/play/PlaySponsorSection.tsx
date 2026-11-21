@@ -1,7 +1,7 @@
 /**
- * PlaySponsorSection — /play sponsor wall and ONE owner-selected ad slot:
+ * PlaySponsorSection — /play sponsor wall and R248 multi-network banner stack:
  *   1) Sponsor showcase via PartnerWall ("Powered by")
- *   2) AdSlot: AdSense, Ezoic or Off (mutually exclusive)
+ *   2) One independent stacked area per enabled network, with no fake fills
  *
  * Reads sponsors filtered by `show_on_play_page` / `play_page_order` and the
  * `play_page_config` JSON map. Malformed config falls back to safe defaults;
@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PartnerWall } from "@/components/sponsors/SponsorDock";
 import type { SponsorDTO } from "@/lib/sponsors.functions";
-import { AdSlot } from "@/components/ads/AdSlot";
+import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
 import { resolvePublicAdSettings } from "@/lib/ad-provider";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -168,13 +168,11 @@ export function PlaySponsorSection() {
         <AdBlockSkeleton />
       ) : (
         <SafeBlock name="adsense">
-          <AdSlot
+          <AdNetworkStack
+            placement="play"
             paddingX={24}
-            slotId={googleAdSlot}
-            provider={selectedAdNetwork.provider}
-            ezoicPlaceholderId={selectedAdNetwork.ezoicPlaceholderId}
-            ezoicApproved={selectedAdNetwork.ezoicApproved}
-            ezoicServingEnabled={selectedAdNetwork.ezoicServingEnabled}
+            settings={selectedAdNetwork}
+            googleSlotId={googleAdSlot}
           />
         </SafeBlock>
       )}

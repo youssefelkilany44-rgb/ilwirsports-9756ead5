@@ -6,6 +6,8 @@ import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
 import {
   DEFAULT_AD_PROVIDER_SETTINGS,
   parseEzoicPlaceholderId,
+  parseInfolinksPid,
+  NETWORK_ORDER,
   resolvePublicAdSettings,
   type PublicAdProviderSettings,
 } from "@/lib/ad-provider";
@@ -105,8 +107,9 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const allowedKeys = [
-        "ad_network_provider", "ezoic_placeholder_id",
-        "ezoic_account_approved", "ezoic_ads_enabled",
+        "ad_network_provider", "ad_networks_enabled",
+        "ezoic_placeholder_id", "ezoic_account_approved", "ezoic_ads_enabled",
+        "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
       ];
       const { data, error } = await supabaseAdmin
         .from("play_page_config")
@@ -173,7 +176,29 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     await assertPlayPageAdmin(supabase, userId);
 
-    // R247: strict provider allowlist; one active advertising network.
+    // R248: independent network toggles. Deterministic order and strict
+    // allowlist prevent arbitrary vendor snippets being saved via this key.
+    if (data.key === "ad_networks_enabled") {
+      if (!Array.isArray(data.value) ||
+          data.value.some((name) => !NETWORK_ORDER.includes(name)) ||
+          new Set(data.value).size !== data.value.length ||
+          data.value.length > NETWORK_ORDER.length) {
+        throw new Error("Select only unique, supported advertising networks.");
+      }
+      data = { ...data, value: NETWORK_ORDER.filter((name) => (data.value as unknown[]).includes(name)) };
+    }
+    if (data.key === "infolinks_pid") {
+      const pid = parseInfolinksPid(data.value);
+      if (pid === null) throw new Error("Infolinks publisher ID must be a positive numeric ID.");
+      data = { ...data, value: String(pid) };
+    }
+    if (data.key === "infolinks_account_approved" || data.key === "infolinks_ads_enabled") {
+      if (typeof data.value !== "boolean") {
+        throw new Error("Infolinks approval and serving controls must be true or false.");
+      }
+    }
+
+    // R247 legacy provider selector stays valid for older clients.
     if (data.key === "ad_network_provider") {
       if (data.value !== "off" && data.value !== "adsense" && data.value !== "ezoic") {
         throw new Error("Invalid advertising provider. Choose Off, Google AdSense, or Ezoic.");

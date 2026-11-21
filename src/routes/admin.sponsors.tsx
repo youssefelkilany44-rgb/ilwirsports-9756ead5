@@ -42,7 +42,10 @@ import {
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
-import { parseEzoicPlaceholderId, resolvePublicAdSettings, type AdProvider } from "@/lib/ad-provider";
+import {
+  NETWORK_ORDER, parseEzoicPlaceholderId, parseInfolinksPid,
+  resolvePublicAdSettings, type AdNetwork,
+} from "@/lib/ad-provider";
 
 type UploadKind = "logo" | "banner";
 type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
@@ -1298,6 +1301,10 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const config = (cfg.data ?? {}) as Record<string, unknown>;
   const adProviderSettings = resolvePublicAdSettings(config);
   const [ezoicIdDraft, setEzoicIdDraft] = useState("");
+  const [infolinksIdDraft, setInfolinksIdDraft] = useState("");
+  useEffect(() => {
+    setInfolinksIdDraft(adProviderSettings.infolinksPid === null ? "" : String(adProviderSettings.infolinksPid));
+  }, [adProviderSettings.infolinksPid]);
   useEffect(() => {
     setEzoicIdDraft(
       adProviderSettings.ezoicPlaceholderId === null
@@ -1512,35 +1519,49 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         <div>
           <h2 className="font-display text-lg font-bold text-foreground">Advertising network — shared placements</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Choose one provider for the existing ad locations. Saved provider IDs are retained
-            when you switch. This selection does not prove an account is approved or that an ad filled.
+            Turn on any combination of publishers. Their eligible placements stack vertically
+            within the existing /play advertising area. Saved IDs are retained when toggled off;
+            selection never claims that an account is approved or an ad has filled.
           </p>
         </div>
-        <label htmlFor="ad-network-provider" className="block text-xs font-medium text-foreground">
-          Active advertising provider
-        </label>
-        <select
-          id="ad-network-provider"
-          data-testid="ad-network-provider"
-          value={adProviderSettings.provider}
-          disabled={cfg.isLoading || configMutation.isPending}
-          onChange={(e) => saveKey("ad_network_provider", e.target.value as AdProvider)}
-          className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-        >
-          <option value="off">Off — no advertising</option>
-          <option value="adsense">Google AdSense — verification / approved ads</option>
-          <option value="ezoic">Ezoic — connection and controlled serving</option>
-        </select>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-foreground">
+            Enabled publishers — multiple are allowed
+          </legend>
+          {NETWORK_ORDER.map((network: AdNetwork) => (
+            <label key={network} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-background p-3 text-sm">
+              <span className="font-medium text-foreground">
+                {network === "adsense" ? "Google AdSense" : network === "ezoic" ? "Ezoic" : "Infolinks"}
+              </span>
+              <input
+                data-testid={`ad-network-toggle-${network}`}
+                type="checkbox"
+                className="h-5 w-5 accent-emerald-500"
+                checked={adProviderSettings.enabledProviders.includes(network)}
+                disabled={cfg.isLoading || configMutation.isPending}
+                onChange={(e) => {
+                  const next = new Set(adProviderSettings.enabledProviders);
+                  if (e.target.checked) next.add(network); else next.delete(network);
+                  saveKey("ad_networks_enabled", NETWORK_ORDER.filter((n) => next.has(n)));
+                }}
+              />
+            </label>
+          ))}
+        </fieldset>
         <p className="text-xs text-muted-foreground">
-          More trusted networks can be added later after their own compliance and QA checks.
-          Legacy Adsterra is suspended from the shared ad placements.
+          Slots use the existing responsive banner footprint (maximum 480 px on /play).
+          The provider controls real creative fill. Legacy Adsterra stays suspended.
+          Ezoic cautions that independently run third-party tags can interfere with optimization
+          and ad-density compliance; use Ezoic mediation or carefully test combined serving
+          after each provider approves the site.
         </p>
-        {adProviderSettings.provider === "ezoic" ? (
+        {adProviderSettings.enabledProviders.includes("ezoic") ? (
           <div className="space-y-3 rounded-xl border border-sky-400/20 bg-sky-500/5 p-3">
             <p className="text-xs font-semibold text-foreground">Ezoic JavaScript connection</p>
             <p className="text-xs leading-5 text-muted-foreground">
-              Publishing with Ezoic selected puts its JavaScript and consent-manager
-              scripts into eligible public page headers so Ezoic can check integration.
+              Enabling Ezoic adds its consent-manager and connection scripts to eligible
+              public page headers, even while ad serving is disabled. You can keep AdSense
+              selected simultaneously; no ad unit starts until explicitly activated.
               This does not activate ad units or verify Incubator or MCM approval.
               Once the release is live, open Ezoic Setup and click Check Connection.
             </p>
@@ -1592,7 +1613,65 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </label>
           </div>
         ) : null}
-        {adProviderSettings.provider === "adsense" ? (
+        {adProviderSettings.enabledProviders.includes("infolinks") ? (
+          <div className="space-y-3 rounded-xl border border-sky-400/20 bg-sky-500/5 p-3" data-testid="infolinks-settings">
+            <p className="text-xs font-semibold text-foreground">Infolinks — verified publisher code</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Publisher ID 3449806 and website slot 0 come from the Infolinks Welcome integration
+              screenshot. The Infolinks JavaScript belongs before the closing body tag.
+              Its generic script automatically chooses ad formats and does not guarantee a
+              fixed 480 px banner. It is limited to /play until independently checked.
+            </p>
+            <a href="https://www.infolinks.com/welcome/" target="_blank" rel="noopener noreferrer"
+              className="text-xs font-medium text-emerald-300 underline">Open Infolinks setup</a>
+            <label htmlFor="infolinks-pid" className="block text-xs font-medium text-foreground">
+              Infolinks publisher ID (from your publisher dashboard)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="infolinks-pid" inputMode="numeric" value={infolinksIdDraft}
+                onChange={(e) => setInfolinksIdDraft(e.target.value)}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              />
+              <button type="button"
+                disabled={configMutation.isPending || parseInfolinksPid(infolinksIdDraft) === null ||
+                  infolinksIdDraft.trim() === String(adProviderSettings.infolinksPid ?? "")}
+                onClick={() => saveKey("infolinks_pid", infolinksIdDraft.trim())}
+                className="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white disabled:opacity-40">
+                Save ID
+              </button>
+            </div>
+            {infolinksIdDraft.trim() && parseInfolinksPid(infolinksIdDraft) === null ? (
+              <p role="alert" className="text-xs text-amber-300">Enter a valid numeric publisher ID.</p>
+            ) : null}
+            <label className="flex items-start gap-3 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                checked={adProviderSettings.infolinksApproved}
+                disabled={configMutation.isPending}
+                onChange={(e) => saveKey("infolinks_account_approved", e.target.checked)}
+              />
+              <span>I confirm Infolinks approved the site and account
+                <span className="block text-muted-foreground">
+                  A screenshot showing an integration code is not an approval receipt.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                checked={adProviderSettings.infolinksServingEnabled}
+                disabled={!adProviderSettings.infolinksApproved ||
+                  adProviderSettings.infolinksPid === null || configMutation.isPending}
+                onChange={(e) => saveKey("infolinks_ads_enabled", e.target.checked)}
+              />
+              <span>Permit Infolinks script and automatic ad formats on /play after approval
+                <span className="block text-muted-foreground">
+                  ADS_ENABLED must also be enabled. Script may create InText/InFold formats outside
+                  the banner anchor. Verify actual creatives and privacy before activation.
+                </span>
+              </span>
+            </label>
+          </div>
+        ) : null}
+        {adProviderSettings.enabledProviders.includes("adsense") ? (
           <p className="text-xs text-muted-foreground">
             Google AdSense's verification metadata and existing review behavior are preserved.
             Ad units stay disabled until the owner finishes Google approval and enables monetization.
