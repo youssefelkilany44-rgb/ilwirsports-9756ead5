@@ -61,13 +61,13 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@capacitor/android": "^8.3.4",
+    "@capacitor/android": "8.3.5",
     "@capacitor/app": "^8.1.0",
     "@capacitor/cli": "^8.3.4",
     "@capacitor/core": "^8.3.4",
     "@capacitor/filesystem": "^8.1.2",
     "@capacitor/haptics": "^8.0.2",
-    "@capacitor/ios": "^8.3.4",
+    "@capacitor/ios": "8.3.5",
     "@capacitor/keyboard": "^8",
     "@capacitor/network": "^8",
     "@capacitor/push-notifications": "^8",
