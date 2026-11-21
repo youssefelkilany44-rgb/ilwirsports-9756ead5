@@ -89,7 +89,7 @@ export const Route = createFileRoute("/_tabs/")({
         content:
           "Malaysia's premium Muslim sports community. Find brotherhood sessions, join clubs, and compete in leagues. Prayer-first. Respect always.",
       },
-      { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
+      // The root head supplies the live published global image and dimensions.
       { property: "og:url", content: "https://ilwirsports.app/" },
       // Spec 016 FR-016-30: own twitter card + locale (the root's generic copy
       // otherwise wins, because meta dedupes by name child-first).
@@ -102,7 +102,7 @@ export const Route = createFileRoute("/_tabs/")({
         content:
           "Malaysia's premium Muslim sports community. Find sessions, join clubs, compete in leagues. Prayer-first. Respect always.",
       },
-      { name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
+      // Do not override the root Twitter image with a stale hard-coded default.
       {
         name: "keywords",
         content:

@@ -227,3 +227,27 @@ describe("Spec036 R236 truthful branding projection and clear controls", () => {
     expect(migration).toContain("clear_branding_social_asset");
   });
 });
+
+describe("Spec036 R237 homepage published global image precedence", () => {
+  it("does not shadow the root published OG/Twitter image with a hard-coded homepage default", () => {
+    const home = code("src/routes/_tabs.index.tsx");
+    const root = code("src/routes/__root.tsx");
+    expect(home).not.toContain(
+      '{ property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" }',
+    );
+    expect(home).not.toContain(
+      '{ name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" }',
+    );
+    expect(home).toContain(
+      '{ property: "og:title", content: "ILWIR Sports — Play with the Ummah" }',
+    );
+    expect(home).toContain('rel: "canonical", href: "https://ilwirsports.app/"');
+    expect(root).toContain('socialForRoute(branding, raw === "/play" ? "play" : "global")');
+    expect(root).toContain('{ property: "og:image", content: selectedSocial.url }');
+    expect(root).toContain('{ name: "twitter:image", content: selectedSocial.url }');
+    expect(root).toContain('{ property: "og:image:width", content: String(selectedSocial.width) }');
+    expect(root).toContain(
+      '{ property: "og:image:height", content: String(selectedSocial.height) }',
+    );
+  });
+});
