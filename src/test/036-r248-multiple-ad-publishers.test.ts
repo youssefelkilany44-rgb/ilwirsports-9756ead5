@@ -63,7 +63,7 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
   it("preserves independent AdSense and Ezoic head integrations", () => {
     const root = source("src/components/root/RootShell.tsx");
     expect(root).toContain('activeNetworks.includes("adsense")');
-    expect(root).toContain('activeNetworks.includes("ezoic")');
+    expect(root).toContain("const loadEzoicConnection =");
     expect(root).toContain("cmp.gatekeeperconsent.com/min.js");
     expect(root).toContain("www.ezojs.com/ezoic/sa.min.js");
     expect(root).toContain("resources.infolinks.com/js/infolinks_main.js");
