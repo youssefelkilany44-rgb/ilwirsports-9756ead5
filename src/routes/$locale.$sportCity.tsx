@@ -23,13 +23,11 @@ import {
   countryDisplayName,
   localizedPath,
   buildHreflangAlternates,
+  countryForLegacyCitySlug,
 } from "@/lib/seo-i18n";
+import { localesForCountry } from "@/lib/locales";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-import {
-  buildCitySeoFaqs,
-  hasCitySeoContent,
-  noindexEmptyCityPage,
-} from "@/lib/city-seo-content";
+import { buildCitySeoFaqs, hasCitySeoContent, noindexEmptyCityPage } from "@/lib/city-seo-content";
 
 function buildLocalizedHead(opts: {
   locale: Locale;
@@ -133,6 +131,22 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       });
     const parsed = parseSportCitySlug(params.sportCity);
     if (!parsed) throw notFound();
+    // A Kuala Lumpur page must not pretend to be in Japan/Kuwait just
+    // because an arbitrary valid locale prefix was put in the URL.
+    const market = countryForLegacyCitySlug(parsed.citySlug);
+    if (locale.country !== market) {
+      const locales = localesForCountry(market);
+      const destination =
+        locales.find((l) => l.lang === locale.lang) ??
+        locales.find((l) => l.lang === "en") ??
+        locales[0];
+      if (!destination) throw notFound();
+      throw redirect({
+        to: "/$locale/$sportCity",
+        params: { locale: destination.code.toLowerCase(), sportCity: params.sportCity },
+        statusCode: 301,
+      });
+    }
     // Same empty shell the server fn returns on a DB failure.
     const degraded = {
       sport: slugToSportName(parsed.sportSlug),
