@@ -14,6 +14,10 @@ const r236Migration = readFileSync(
   "supabase/migrations/20261121041500_spec036_r236_branding_publication_correctness.sql",
   "utf8",
 );
+const r238Migration = readFileSync(
+  "supabase/migrations/20261121145000_spec036_r238_portrait_four_five.sql",
+  "utf8",
+);
 let db: PGlite;
 
 const iconPaths = (hash: string) =>
@@ -41,7 +45,7 @@ async function iconPublish(hash: string, paths = iconPaths(hash)) {
   );
 }
 
-async function socialPublish(slot: string, hash: string, path?: string) {
+async function socialPublish(slot: string, hash: string, path?: string, heightOverride?: number) {
   const portrait = slot.endsWith("_portrait");
   return db.query<{ id: string }>(
     "SELECT public.publish_branding_social_asset($1::text,$2::text,$3::text,$4::integer,$5::integer,$6::text) AS id",
@@ -50,7 +54,7 @@ async function socialPublish(slot: string, hash: string, path?: string) {
       hash,
       path ?? `social/${slot}/${hash}.jpg`,
       portrait ? 1080 : 1200,
-      portrait ? 1920 : 630,
+      portrait ? (heightOverride ?? 1350) : 630,
       "image/jpeg",
     ],
   );
@@ -92,6 +96,7 @@ beforeAll(async () => {
   `);
   await db.exec(migration);
   await db.exec(r236Migration);
+  await db.exec(r238Migration);
 });
 afterAll(async () => {
   await db?.close();
@@ -119,8 +124,9 @@ describe("Spec036 A50/A51 guarded branding publication — disposable PostgreSQL
     await iconPublish(HASH_A);
     await db.exec("RESET ROLE");
     await db.exec(migration);
-    // In a later release the R236 forward-only fix is the final installed RPC.
+    // An old migration replay must be followed by both forward-only fixes.
     await db.exec(r236Migration);
+    await db.exec(r238Migration);
     const active = await db.query<{ version_hash: string }>(
       "SELECT version_hash FROM public.branding_assets WHERE active",
     );
@@ -378,6 +384,7 @@ describe("Spec036 R236 migration of earlier dual-format publications", () => {
          1200,630,'${ADMIN}',true,'2026-11-20T18:59:13Z');
     `);
     await db.exec(r236Migration);
+    await db.exec(r238Migration);
     const active = await db.query<{ slot: string }>(
       "SELECT slot FROM public.branding_social_assets WHERE active",
     );
@@ -389,5 +396,63 @@ describe("Spec036 R236 migration of earlier dual-format publications", () => {
       { slot: "play_portrait", active: false },
       { slot: "play_wide", active: true },
     ]);
+  });
+});
+
+describe("Spec036 R238 legacy-safe four-to-five publication", () => {
+  it("publishes 1080×1350 to portrait, keeps unrelated global wide active and supports legacy restoration", async () => {
+    await asActor(ADMIN);
+    await socialPublish("global_wide", HASH_A);
+    await socialPublish("play_portrait", HASH_A, undefined, 1920);
+    await socialPublish("play_portrait", HASH_B);
+    await db.exec("RESET ROLE");
+    let rows = await db.query<{ slot: string; height: number; active: boolean }>(
+      "SELECT slot,height,active FROM public.branding_social_assets ORDER BY slot,height DESC",
+    );
+    expect(rows.rows).toEqual([
+      { slot: "global_wide", height: 630, active: true },
+      { slot: "play_portrait", height: 1920, active: false },
+      { slot: "play_portrait", height: 1350, active: true },
+    ]);
+    await asActor(ADMIN);
+    const prior = await db.query<{ id: string }>(
+      "SELECT id FROM public.branding_social_assets WHERE slot='play_portrait' AND height=1920",
+    );
+    await db.query("SELECT public.restore_branding_social_asset($1::uuid)", [prior.rows[0].id]);
+    await db.exec("RESET ROLE");
+    rows = await db.query<{ slot: string; height: number; active: boolean }>(
+      "SELECT slot,height,active FROM public.branding_social_assets ORDER BY slot,height DESC",
+    );
+    expect(rows.rows[1]).toEqual({ slot: "play_portrait", height: 1920, active: true });
+    expect(rows.rows[2]).toEqual({ slot: "play_portrait", height: 1350, active: false });
+  });
+
+  it("rejects malformed null or wrong-sized publications while preserving current selection", async () => {
+    await asActor(ADMIN);
+    await socialPublish("play_portrait", HASH_A);
+    await expect(socialPublish("play_portrait", HASH_B, undefined, 1400)).rejects.toThrow();
+    await expect(
+      db.query(
+        "SELECT public.publish_branding_social_asset(NULL,$1::text,$2::text,1080,1350,'image/jpeg')",
+        [HASH_B, `social/play_portrait/${HASH_B}.jpg`],
+      ),
+    ).rejects.toThrow();
+    await db.exec("RESET ROLE");
+    const rows = await db.query<{ version_hash: string }>(
+      "SELECT version_hash FROM public.branding_social_assets WHERE slot='play_portrait' AND active",
+    );
+    expect(rows.rows).toEqual([{ version_hash: HASH_A }]);
+  });
+
+  it("keeps the new SQL admin-only, audited, content-addressed, transactional", () => {
+    expect(r238Migration).toContain("p_height IN (1350,1920)");
+    expect(r238Migration).toContain("public.has_role(auth.uid(),'admin'::public.app_role)");
+    expect(r238Migration).toContain("pg_advisory_xact_lock");
+    expect(r238Migration).toContain("ON CONFLICT (slot,version_hash) DO UPDATE SET active=true");
+    expect(r238Migration).toContain("branding_publication_audit");
+    expect(r238Migration).toContain("REVOKE ALL ON FUNCTION public.publish_branding_social_asset");
+    expect(r238Migration).toContain("FROM PUBLIC, anon");
+    expect(r238Migration).toContain("TO authenticated");
+    expect(r238Migration).not.toContain("TRUNCATE");
   });
 });

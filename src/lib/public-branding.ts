@@ -69,10 +69,24 @@ export type SocialAssetRow = {
 
 export const SOCIAL_SIZES = {
   global_wide: { width: 1200, height: 630 },
-  global_portrait: { width: 1080, height: 1920 },
+  global_portrait: { width: 1080, height: 1350 },
   play_wide: { width: 1200, height: 630 },
-  play_portrait: { width: 1080, height: 1920 },
+  play_portrait: { width: 1080, height: 1350 },
 } as const;
+
+/** Newly uploaded portraits use 4:5, but historic 9:16 publications remain public
+ * and accurately reported until the owner explicitly converts/replaces them. */
+export function isSupportedSocialSize(
+  slot: SocialSlot,
+  width: number | null | undefined,
+  height: number | null | undefined,
+): boolean {
+  const current = SOCIAL_SIZES[slot];
+  return (
+    width === current.width &&
+    (height === current.height || (slot.endsWith("_portrait") && height === 1920))
+  );
+}
 
 export function resolvePublicBranding(
   icon: IconAssetRow | null,
@@ -105,21 +119,19 @@ export function resolvePublicBranding(
   for (const row of socials) {
     if (typeof row.slot !== "string" || !Object.hasOwn(SOCIAL_SIZES, row.slot)) continue;
     const slot = row.slot as SocialSlot;
-    const size = SOCIAL_SIZES[slot];
     const hash = row.version_hash ?? "";
     const expected = `social/${slot}/${hash}.jpg`;
     if (
       !/^[a-f0-9]{16}$/i.test(hash) ||
       row.storage_path !== expected ||
       row.mime_type !== "image/jpeg" ||
-      row.width !== size.width ||
-      row.height !== size.height
+      !isSupportedSocialSize(slot, row.width, row.height)
     )
       continue;
     result.social[slot] = {
       url: getPublicUrl(expected),
-      width: size.width,
-      height: size.height,
+      width: row.width!,
+      height: row.height!,
       type: "image/jpeg",
       version: hash,
     };

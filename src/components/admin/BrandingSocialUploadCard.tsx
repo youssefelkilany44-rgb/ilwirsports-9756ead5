@@ -12,16 +12,16 @@ const descriptions: Record<SocialSlot, { title: string; note: string }> = {
     note: "Used by the home page and general links unless the page has its own image.",
   },
   global_portrait: {
-    title: "Additional portrait · 1080×1920",
-    note: "A second candidate for portrait-friendly platforms. Share apps choose their own crop.",
+    title: "Additional portrait · 1080×1350 (4:5)",
+    note: "4:5 social portrait. Upload keeps the full artwork with dark padding, not a destructive crop. WhatsApp controls card layout.",
   },
   play_wide: {
     title: "/play link preview · 1200×630",
     note: "Only the /play landing page. Independent of the general site image.",
   },
   play_portrait: {
-    title: "/play portrait · 1080×1920",
-    note: "Optional vertical candidate for /play sharing. Not a guarantee of a full-height preview.",
+    title: "/play portrait · 1080×1350 (4:5)",
+    note: "Preferred 4:5 portrait candidate for /play; WhatsApp may still crop or use a thumbnail. Previously published 9:16 assets stay live until converted.",
   },
 };
 
@@ -41,6 +41,9 @@ export function BrandingSocialUploadCard({
   const size = SOCIAL_SIZES[slot];
   const asset = published.social[slot];
   const isUploaded = Boolean(asset && /^[a-f0-9]{16}$/i.test(asset.version));
+  const isLegacyPortrait = Boolean(
+    slot.endsWith("_portrait") && isUploaded && asset?.width === 1080 && asset?.height === 1920,
+  );
   const [clearing, setClearing] = useState(false);
 
   const clearPublished = async () => {
@@ -115,6 +118,25 @@ export function BrandingSocialUploadCard({
     }
   };
 
+  const convertLegacy = async () => {
+    if (!asset || !isLegacyPortrait || busy || clearing) return;
+    if (
+      !window.confirm(
+        "Convert the existing 1080×1920 portrait to 1080×1350 (4:5)? The full artwork will be fitted on a dark background. The original stays in version history for restoration.",
+      )
+    )
+      return;
+    try {
+      const response = await fetch(asset.url, { mode: "cors", cache: "no-store" });
+      if (!response.ok) throw new Error("Could not retrieve the existing published image.");
+      const blob = await response.blob();
+      if (blob.type !== "image/jpeg") throw new Error("Existing image must be a JPEG.");
+      await publish(new File([blob], `${slot}-legacy.jpg`, { type: "image/jpeg" }));
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Legacy image conversion failed.");
+    }
+  };
+
   return (
     <section
       className="min-w-0 space-y-3 rounded-xl border border-border/70 bg-background/70 p-4"
@@ -146,6 +168,22 @@ export function BrandingSocialUploadCard({
               ? `Published version ${asset.version}`
               : "Built-in fallback · no active upload"}
           </p>
+          {isLegacyPortrait && (
+            <>
+              <p className="text-xs text-amber-200">
+                Legacy 9:16 image currently live (1080×1920). New portrait standard is 4:5
+                (1080×1350).
+              </p>
+              <button
+                type="button"
+                onClick={() => void convertLegacy()}
+                disabled={busy || clearing}
+                className="min-h-11 w-full rounded-xl border border-amber-300/50 px-3 text-sm font-semibold text-amber-100 hover:bg-amber-300/10 disabled:opacity-40"
+              >
+                Convert existing image to 4:5 — keep full artwork
+              </button>
+            </>
+          )}
           {isUploaded && (
             <button
               type="button"
@@ -160,9 +198,7 @@ export function BrandingSocialUploadCard({
       ) : (
         <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-white/15">
           <ImageIcon className="h-7 w-7 text-white/40" aria-hidden />
-          <span className="text-xs text-muted-foreground">
-            No optional portrait asset published
-          </span>
+          <span className="text-xs text-muted-foreground">No active upload for this format</span>
         </div>
       )}
       <label className="relative inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 p-3 text-center text-sm font-semibold text-emerald-200 hover:bg-emerald-400/20 focus-within:ring-2 focus-within:ring-emerald-300">
