@@ -1711,3 +1711,13 @@ Evidence: docs/agents/R234_ADSENSE_PUBLIC_CONTENT_REMEDIATION_20261121.md.
 - [ ] [RELEASE GUARD] Full existing ad/privacy/security regression suites, TypeScript --noEmit, mandatory pre-push guard and non-force main push. Do not mark until pass.
 - [ ] [LOVABLE LIVE] Exact GitHub SHA imported by Lovable, published custom domain x-deployment-id updated, HTTP 200 static SSR homepage/play script ordering and Infolinks publisher identity proven, private routes no Ezoic/other ad scripts, mobile Chrome error-free.
 - [ ] [EXTERNAL ACCEPTANCE] Ezoic dashboard Check Connection (external crawler) and ads.txt/MCM approval remain separate; no guarantee of detection/approval. Infolinks application received 21 Nov and under review; integration SDK activated only after official approval. Avoid guessing Ezoic adstxtmanager publisher ID and damaging the pending AdSense ads.txt.
+
+### R252 — HilltopAds zone 7648581 firstbox approved; controlled /play preview (22 Nov 2026)
+- [x] [OWNER] Ezoic Incubator review in progress; HilltopAds site 931448 verified and zone 7648581 firstbox MULTITAG BANNER approved; Infolinks PID 3449806 is pending; Monetag verification failed.
+- [x] [OWNER FILE] Uploaded Hilltop code loads massivesalad.com dynamically. Uploaded Monetag sw(1).js imports 3nbf4.com root push worker; do not install.
+- [x] [VENDOR RESEARCH] Official HilltopAds MultiTag Banner docs say it includes Banner AND Popup by default. Loading raw code into the public document risks popups outside the requested ad placement. For production, manager must disable the popup component or supply a true no-popup banner-only zone.
+- [x] [SOURCE] Added consent-gated, manually clicked, isolated QA preview at /play?hilltop_test=1 within existing AdNetworkStack location for enabled hilltopads selection. Uses exactly approved vendor source inside 300x250 iframe sandbox allow-scripts only; no allow-popups, top navigation, forms, same-origin or downloads. Ordinary /play and global routes do not load it. Admin page includes preview link and approval/safety explanation.
+- [x] [TEST] 36 of 36 targeted R252 and publisher/AdSense safety tests passed.
+- [ ] [RELEASE] Full pre-push guard, non-force GitHub main push, exact Lovable import and production deploy; live browser QA. Do not mark early.
+- [ ] [QA] Before/after clicking the test button with consent, verify only QA route sends vendor requests, sandbox blocks popups, no top navigation, responsive 300x250 region. HTTP 200 alone is not creative fill.
+- [ ] [OWNER] Get HilltopAds manager confirmation that popups can be disabled for zone 7648581, then authorize normal serving after AdSense/consent policy review. Ezoic remains under review, Infolinks pending, Monetag requires alternate meta verification.

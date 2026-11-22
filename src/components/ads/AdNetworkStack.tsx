@@ -4,6 +4,7 @@
  * Never fabricate ad creatives, fill or partner approval.
  */
 import { AdSlot } from "./AdSlot";
+import { HilltopAdsSandboxPreview } from "./HilltopAdsSandboxPreview";
 import { adsEnabled } from "@/lib/ads-config";
 import {
   infolinksMayServe,
@@ -47,10 +48,15 @@ export function AdNetworkStack({
           ezoicServingEnabled={settings.ezoicServingEnabled}
         />
       ) : null}
-      {/* HilltopAds zone deliberately absent: site verification only.
-          The uploaded verification file is not an ad unit or script.
-          HilltopAds must supply a site-approved, non-pop-up banner zone
-          before an actual creative can be safely mounted here. */}
+      {/* Owner-provided HilltopAds zone #7648581 is APPROVED but is a
+          MultiTag Banner that also opens a popup by default (vendor docs).
+          Explicit /play?hilltop_test=1 + user click + consent opens a
+          popup-blocking sandbox QA frame at the existing placement only.
+          The normal /play view never loads this zone or any popup script. */}
+      <HilltopAdsSandboxPreview
+        enabled={enabled.includes("hilltopads")}
+        paddingX={paddingX}
+      />
       {/* Monetag remains verification-only until official approval and a
           family-friendly display zone are supplied. Never register the uploaded
           root-scope push / sw.js or inject its 3nbf4.com code here. */}

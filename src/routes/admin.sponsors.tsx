@@ -1767,9 +1767,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             <p className="text-xs leading-5 text-muted-foreground">
               The original ownership text file and verification meta tag have been
               added for ilwirsports.app, HilltopAds site ID 931448 (Mainstream).
-              This checkbox does not claim the site is approved. Check that the
-              verification file loads as plain text, then press Verify Website
-              in the HilltopAds dashboard. Its crawler and moderators decide status.
+              The owner supplied screenshot evidence of verified domain and
+              approved zone #7648581. Approval is separate from ad-serving
+              safety, creative content, visitor consent and actual fill.
             </p>
             <div className="flex flex-wrap gap-3 text-xs">
               <a href="https://ilwirsports.app/80fd0a9a9927e69911b1.txt"
@@ -1784,12 +1784,25 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </a>
             </div>
             <p className="text-xs leading-5 text-amber-300">
-              HilltopAds advertising is NOT serving: it has not supplied a
-              dashboard-issued zone code. Once ownership and moderation pass,
-              create a 300×250 banner zone and confirm with your manager that
-              popups/popunders are disabled before installing it. Their
-              default MultiTag Banner can include popups, so it is not yet
-              appropriate for the family's existing ad blocks.
+              Verified HilltopAds site 931448 and APPROVED ad zone #7648581
+              (firstbox, MultiTag Banner). The official vendor documentation
+              confirms this format also opens popups. The uploaded zone tag
+              is therefore NOT auto-loaded into the public app.
+              Use the isolated manual test below, with ILWIR advertising consent,
+              to inspect the 300x250 region. The iframe blocks popups, navigation
+              and same-origin access; actual ad fill is not guaranteed.
+            </p>
+            <a href="/play?hilltop_test=1"
+              target="_blank" rel="noopener noreferrer"
+              className="inline-block text-xs font-semibold text-emerald-300 underline"
+              data-testid="hilltopads-qa-link">
+              Preview approved HilltopAds zone safely on /play
+            </a>
+            <p className="text-xs leading-5 text-muted-foreground">
+              For permanent banners inside ILWIR's existing AdSense-size blocks,
+              ask your HilltopAds publisher manager to disable ALL popup/popunder
+              behavior for zone #7648581 and confirm compliant in-page banner
+              settings. The provider toggle is not a permission to load popup ads.
             </p>
           </div>
         ) : null}
