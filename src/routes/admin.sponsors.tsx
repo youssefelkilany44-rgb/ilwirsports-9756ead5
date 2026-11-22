@@ -13,7 +13,6 @@ import {
   getPlayPageConfig,
   updatePlayPageConfig,
   updateSponsorPlayPage,
-  saveAdsterraSnippet,
 } from "@/lib/play-page.functions";
 import { compressImage } from "@/lib/image-compress";
 import {
@@ -41,7 +40,6 @@ import {
 } from "lucide-react";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
-import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
 import {
   NETWORK_ORDER, parseEzoicPlaceholderId, parseInfolinksPid,
   resolvePublicAdSettings, type AdNetwork,
@@ -1123,7 +1121,7 @@ function ImageUploader({
 }
 
 // ============================================================================
-// PlayPageTab — admin controls for /play sponsor visibility + Adsterra ad slot
+// PlayPageTab — admin controls for /play sponsor visibility + publisher slots
 // ============================================================================
 type PlaySponsor = {
   id: string;
@@ -1292,7 +1290,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
     [sponsors],
   );
 
-  // --- Adsterra config -----------------------------------------------------
+  // --- Publisher configuration --------------------------------------------
   const cfg = useQuery({
     queryKey: ["play-page-config"],
     queryFn: () => getConfig(),
@@ -1320,17 +1318,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         : String(adProviderSettings.ezoicPlaceholderId),
     );
   }, [adProviderSettings.ezoicPlaceholderId]);
-  const adEnabled = config.ad_enabled === true;
-  const adsterraScriptUrl =
-    typeof config.adsterra_script_url === "string" ? (config.adsterra_script_url as string) : "";
-  const adsterraContainerId =
-    typeof config.adsterra_container_id === "string"
-      ? (config.adsterra_container_id as string)
-      : "";
-  const legacyAdScriptId =
-    typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
-
-  // Google AdSense (rendered above Adsterra on /play)
+  // Google AdSense (existing /play banner slot)
   const gAdEnabled = config.google_ad_enabled === true;
   const gAdApproved = config.google_ad_account_approved === true;
   const gAdSlotId =
@@ -1376,27 +1364,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
     }
     return Array.from(byId.values()).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   }, [config.play_links]);
-
-  // Snippet paste flow: single textarea, parsed client-side for live feedback,
-  // then re-parsed + persisted atomically server-side via `saveAdsterraSnippet`.
-  const [snippetDraft, setSnippetDraft] = useState<string>("");
-  const [snippetError, setSnippetError] = useState<string>("");
-  const snippetParsed = useMemo(() => parseAdsterraSnippet(snippetDraft), [snippetDraft]);
-  const runSaveSnippet = useServerFn(saveAdsterraSnippet);
-  const snippetMutation = useMutation({
-    mutationFn: (snippet: string) => runSaveSnippet({ data: { snippet } }),
-    onSuccess: () => {
-      toast.success("Adsterra snippet saved");
-      setSnippetError("");
-      setSnippetDraft("");
-      qc.invalidateQueries({ queryKey: ["play-page-config"] });
-    },
-    onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Couldn't save snippet.";
-      setSnippetError(msg);
-      toast.error(msg);
-    },
-  });
 
   const configMutation = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
@@ -1561,7 +1528,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </fieldset>
         <p className="text-xs text-muted-foreground">
           Slots use the existing responsive banner footprint (maximum 480 px on /play).
-          The provider controls real creative fill. Legacy Adsterra stays suspended.
+          The publisher controls real creative fill; inactive or unapproved networks never request ads.
           Ezoic cautions that independently run third-party tags can interfere with optimization
           and ad-density compliance; use Ezoic mediation or carefully test combined serving
           after each provider approves the site.
@@ -2192,210 +2159,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </>
           );
         })()}
-      </div>
-
-      {/* GUIDE — Adsterra */}
-      <AdminTabGuide
-        title="Adsterra Native Banner — paste the full snippet"
-        summary="Legacy Adsterra settings are retained for historical reference, but its ad scripts are suspended from ILWIR's shared placements to avoid overlapping or unsuitable ad content."
-        storageKey="play-adsterra-guide"
-        bullets={[
-          "Sign in to your Adsterra publisher dashboard.",
-          "Open your site → find the existing 'Native Banner' ad unit (or create one).",
-          'Click "Get code" — Adsterra shows a <script src="//…/invoke.js"> tag PLUS a matching <div id="container-…">.',
-          "Copy the ENTIRE snippet (both the <script> tag and the <div>) and paste it into the textarea below. Do not trim it down to just an ID.",
-          "Save. The script URL and container id are parsed and stored separately, but no Adsterra script is executed while shared placements are suspended.",
-          "Verify on the published site — https://ilwirsports.app/play, in an Incognito window with ad blockers OFF. The Lovable editor preview and this admin panel intentionally do NOT render the real ad (that would count as an invalid impression).",
-        ]}
-      />
-
-      {/* SECTION B — Adsterra Ad Slot */}
-
-      <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
-        <div>
-          <h2 className="font-display text-lg font-bold text-foreground">Adsterra Native Banner</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Legacy network suspended: its saved snippet does not render on the public site.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="ad-enabled-toggle" className="text-sm text-foreground">
-            Enable Ad Slot
-          </label>
-          <input
-            id="ad-enabled-toggle"
-            type="checkbox"
-            checked={false}
-            disabled
-            title="Legacy Adsterra is suspended and cannot serve while using a single trusted provider."
-            onChange={() => {}}
-            className="h-5 w-5 rounded border-border bg-card accent-emerald-500"
-          />
-        </div>
-
-        {adEnabled && (
-          <div className="space-y-2">
-            <label
-              htmlFor="ad-snippet-input"
-              className="block text-[11px] uppercase tracking-wider text-muted-foreground"
-            >
-              Full Adsterra Native Banner code
-            </label>
-            <textarea
-              id="ad-snippet-input"
-              value={snippetDraft}
-              placeholder={
-                '<script type="text/javascript">atOptions = {…};</script>\n<script async data-cfasync="false" src="//pl…effectivecpmnetwork.com/…/invoke.js"></script>\n<div id="container-…"></div>'
-              }
-              rows={6}
-              aria-invalid={snippetDraft.trim().length > 0 && !snippetParsed}
-              onChange={(e) => setSnippetDraft(e.target.value)}
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-emerald-400/40 focus:outline-none aria-invalid:border-amber-400/60"
-            />
-            {/* LEGACY MIGRATION BANNER — old numeric ad_script_id present, but
-                new script_url + container_id pair missing. Prompt the operator
-                to paste the full Adsterra snippet so we can populate both. */}
-            {legacyAdScriptId && (!adsterraScriptUrl || !adsterraContainerId) && (
-              <div
-                role="alert"
-                data-testid="ad-legacy-migration-banner"
-                className="rounded-md border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
-              >
-                <div className="font-semibold uppercase tracking-wider text-[10px] text-amber-200">
-                  Legacy Adsterra config detected
-                </div>
-                <div className="mt-1">
-                  We found a legacy numeric script id (<code>{legacyAdScriptId}</code>) but no full
-                  snippet on file. The new /play renderer needs both a script URL AND a matching
-                  container id. Paste the FULL Adsterra Native Banner snippet below (both the
-                  <code>&lt;script src="…"&gt;</code> tag and the{" "}
-                  <code>&lt;div id="container-…"&gt;</code>) to migrate.
-                </div>
-              </div>
-            )}
-
-            {/* PARSED VALUES PREVIEW — extracted from the pasted snippet BEFORE save.
-                Save is blocked unless the script URL suffix matches the container id
-                (parseAdsterraSnippet enforces this pair). */}
-            {snippetDraft.trim().length > 0 && (
-              <div
-                data-testid="ad-snippet-parsed-preview"
-                className={`rounded-md border px-3 py-2 text-[11px] ${
-                  snippetParsed
-                    ? "border-emerald-400/40 bg-emerald-500/[0.06] text-foreground"
-                    : "border-amber-400/50 bg-amber-500/10 text-amber-100"
-                }`}
-              >
-                <div className="mb-1 uppercase tracking-wider text-[10px] opacity-70">
-                  Parsed values (preview)
-                </div>
-                {snippetParsed ? (
-                  <>
-                    <div className="break-all">
-                      <span className="opacity-60">script_url:</span> {snippetParsed.scriptUrl}
-                    </div>
-                    <div className="break-all">
-                      <span className="opacity-60">container_id:</span> {snippetParsed.containerId}
-                    </div>
-                    <div className="mt-1 text-emerald-300/80">
-                      ✓ Script URL contains the container id suffix — pair matches, safe to save.
-                    </div>
-                  </>
-                ) : (
-                  <div>
-                    ⚠️ Could not extract a matching pair. The snippet must include BOTH a
-                    <code> &lt;script src="…invoke.js"&gt;</code> tag AND a
-                    <code> &lt;div id="container-…"&gt;</code>, and the container id suffix must
-                    appear in the script URL. Save is blocked until this matches.
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => snippetMutation.mutate(snippetDraft)}
-                disabled={!snippetParsed || snippetMutation.isPending}
-                aria-disabled={!snippetParsed || snippetMutation.isPending}
-                title={
-                  !snippetParsed
-                    ? "Paste a valid Adsterra snippet — parsed pair must match"
-                    : "Save snippet"
-                }
-                className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {snippetMutation.isPending ? "Saving…" : "Save snippet"}
-              </button>
-            </div>
-            {snippetError && (
-              <p
-                role="alert"
-                data-testid="ad-snippet-error"
-                className="rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
-              >
-                {snippetError}
-              </p>
-            )}
-            <div className="rounded-md border border-border bg-card px-3 py-2 text-[11px] text-foreground/80">
-              <div className="mb-1 uppercase tracking-wider text-muted-foreground text-[10px]">
-                Currently saved
-              </div>
-              <div className="break-all">
-                <span className="text-muted-foreground">script_url:</span>{" "}
-                {adsterraScriptUrl || <em className="opacity-60">— none —</em>}
-              </div>
-              <div className="break-all">
-                <span className="text-muted-foreground">container_id:</span>{" "}
-                {adsterraContainerId || <em className="opacity-60">— none —</em>}
-              </div>
-              {legacyAdScriptId && (
-                <div className="mt-1 break-all text-amber-200/70">
-                  legacy ad_script_id (ignored by new renderer): {legacyAdScriptId}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Static Test Slot — never injects the real Adsterra script here.
-             Ad networks refuse to render inside admin/dashboard/iframe contexts
-             and doing so would count as an invalid impression. Verify on the
-             live published /play instead. */}
-        <details className="rounded-xl border border-border bg-card p-3">
-          <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-muted-foreground">
-            Test Slot (static mock — does NOT load real ad)
-          </summary>
-          <div className="mt-3 space-y-2">
-            <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
-              <AdSlot paddingX={12} />
-            </div>
-            <div className="rounded-md bg-card px-3 py-2 font-mono text-[10px] leading-relaxed text-foreground/70">
-              <div>
-                state:{" "}
-                {adEnabled && adsterraScriptUrl && adsterraContainerId
-                  ? "configured"
-                  : "not-configured"}
-              </div>
-              <div className="break-all">script_url: {adsterraScriptUrl || "—"}</div>
-              <div className="break-all">container_id: {adsterraContainerId || "—"}</div>
-            </div>
-            <p className="text-[10px] text-amber-200/70">
-              ⚠️ Verify the real ad on the published site (https://ilwirsports.app/play), in an
-              Incognito window with ad blockers OFF — not the Lovable editor, not localhost, and not
-              this admin panel.
-            </p>
-          </div>
-        </details>
-
-        <button
-          type="button"
-          onClick={() => window.open("/play", "_blank")}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20"
-        >
-          <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
-        </button>
       </div>
 
       {/* SECTION — /play Links (admin-editable action grid) */}

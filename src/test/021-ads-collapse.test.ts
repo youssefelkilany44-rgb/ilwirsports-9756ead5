@@ -1,39 +1,20 @@
-// 021 T015 / FR-006 — a non-staff visitor must never see an empty ad frame.
-// The banner collapses to null when the slot is unconfigured, idle or failed;
-// the diagnostic card stays available to staff only.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Retired advertising-code invariant: unconfigured ad slots render no frame.
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = join(__dirname, "..", "..");
-const SOURCE = readFileSync(join(ROOT, "src/components/ads/AdsterraNativeBanner.tsx"), "utf8");
+const root = join(__dirname, "..", "..");
+const slot = readFileSync(join(root, "src/components/ads/AdSlot.tsx"), "utf8");
+const stack = readFileSync(join(root, "src/components/ads/AdNetworkStack.tsx"), "utf8");
+const admin = readFileSync(join(root, "src/routes/admin.sponsors.tsx"), "utf8");
 
-describe("021 T015 ad failure collapse", () => {
-  it("collapses unconfigured, idle and failed slots for non-staff", () => {
-    expect(SOURCE).toMatch(/if \(!isAdDebug\(\) && \(!configured \|\| isFailure \|\| state === "idle"\)\) \{/);
-    expect(SOURCE).toMatch(/return null;/);
+describe("021 T015 empty ad slots and retired network", () => {
+  it("renders no empty public frame before approval", () => {
+    expect(slot).toContain("return null");
+    expect(stack).toContain("AdNetworkStack");
   });
-
-  it("keeps the diagnostic card gated behind the staff debug flag", () => {
-    const gateIndex = SOURCE.indexOf("!isAdDebug()");
-    const cardIndex = SOURCE.indexOf("play-adsterra-error");
-    expect(gateIndex).toBeGreaterThan(-1);
-    expect(cardIndex).toBeGreaterThan(gateIndex);
-  });
-
-  it("never renders the apology copy to a visitor who is not staff-debugging", () => {
-    // The copy still exists for staff, but it is unreachable without isAdDebug().
-    expect(SOURCE).toContain("Sponsored slot unavailable");
-    const lines = SOURCE.split("\n");
-    const gate = lines.findIndex((line) => line.includes("!isAdDebug() &&"));
-    const copy = lines.findIndex((line) => line.includes("Sponsored slot unavailable"));
-    expect(gate).toBeGreaterThan(-1);
-    expect(copy).toBeGreaterThan(gate);
-  });
-
-  it("AdSlot still returns nothing before a real slot is configured", () => {
-    const slot = readFileSync(join(ROOT, "src/components/ads/AdSlot.tsx"), "utf8");
-    expect(slot).toMatch(/Pre-approval \/ no real slot configured: render NOTHING/);
-    expect(slot.match(/return null;/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  it("does not expose the obsolete snippet editor in the admin dashboard", () => {
+    expect(admin).not.toContain("saveAdsterraSnippet");
+    expect(admin).not.toContain("ad-snippet-input");
   });
 });

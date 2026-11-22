@@ -9,7 +9,7 @@
  * top-page navigation, forms, same-origin, or downloads.
  */
 import { useEffect, useState } from "react";
-import { getAdsConsent } from "./AdSenseLoader";
+import { getAdsConsent, setAdsConsent } from "./AdSenseLoader";
 
 export const HILLTOP_ZONE_ID = "7648581";
 export const HILLTOP_ZONE_NAME = "firstbox";
@@ -100,10 +100,29 @@ export function HilltopAdsSandboxPreview({
         </button>
       )}
       {requiresConsent ? (
-        <p role="alert" className="max-w-sm text-center text-xs text-amber-300">
-          Advertising consent is required before contacting HilltopAds.
-          Enable consent in ILWIR first, then try again.
-        </p>
+        <div role="group" aria-label="Ad test privacy choice" className="flex max-w-sm flex-col items-center gap-2 text-center">
+          <p role="alert" className="text-xs text-amber-300">
+            This third-party advertising test can load external scripts and use
+            device information or cookies. Choose whether to allow it on this browser.
+          </p>
+          <button
+            type="button"
+            data-testid="hilltopads-qa-consent"
+            onClick={() => {
+              setAdsConsent("granted");
+              if (getAdsConsent() === "granted") {
+                setRequiresConsent(false);
+                setLoaded(true);
+              }
+            }}
+            className="min-h-11 rounded-lg border border-emerald-400/40 bg-emerald-900/40 px-4 text-sm font-semibold text-foreground"
+          >
+            Allow third-party ads and load this test
+          </button>
+          <a href="/settings/ads-debug" className="text-xs underline text-muted-foreground">
+            Manage or withdraw advertising consent
+          </a>
+        </div>
       ) : null}
       <p className="max-w-sm text-center text-[11px] text-muted-foreground">
         Popup permissions and top-page navigation are blocked. A network request

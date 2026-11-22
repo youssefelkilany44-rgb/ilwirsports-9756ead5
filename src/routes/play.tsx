@@ -1161,7 +1161,7 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7 — SPONSORS → GOOGLE ADSENSE → ADSTERRA (three stacked blocks) */}
+      {/* SECTION 7 — SPONSORS + SELECTED PUBLISHER BANNERS (shared placement) */}
       <PlaySponsorSection />
 
       {/* SECTION 8 — FOOTER */}

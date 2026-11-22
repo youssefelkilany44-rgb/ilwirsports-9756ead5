@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recordAdminAudit } from "@/lib/admin-audit.server";
-import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
 import {
   DEFAULT_AD_PROVIDER_SETTINGS,
   parseEzoicPlaceholderId,
@@ -246,47 +245,10 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       data = { ...data, value: raw };
     }
 
-    // Server-side validation for Adsterra fields. Snippet paste flow writes
-    // BOTH `adsterra_script_url` and `adsterra_container_id` atomically via
-    // `saveAdsterraSnippet` below; direct writes to those keys are gated to
-    // the exact vendor shape (or empty to clear).
-    if (data.key === "adsterra_script_url") {
-      const raw = typeof data.value === "string" ? data.value.trim() : "";
-      if (raw.length > 0) {
-        try {
-          const u = new URL(raw);
-          if (!/^https?:$/.test(u.protocol)) throw new Error("bad-proto");
-        } catch {
-          throw new Error(
-            "Invalid Adsterra script URL — must be a full https:// URL from Adsterra's snippet.",
-          );
-        }
-      }
-      data = { ...data, value: raw };
-    }
-    if (data.key === "adsterra_container_id") {
-      const raw = typeof data.value === "string" ? data.value.trim() : "";
-      if (raw.length > 0 && !/^container-[A-Za-z0-9_-]{4,}$/.test(raw)) {
-        throw new Error(
-          "Invalid Adsterra container id — expected `container-<hash>` from Adsterra's snippet.",
-        );
-      }
-      data = { ...data, value: raw };
-    }
-    // Legacy: bare `ad_script_id` — kept for back-compat with previously-saved
-    // configs. New saves should use the snippet flow (`saveAdsterraSnippet`).
-    if (data.key === "ad_script_id") {
-      const raw = typeof data.value === "string" ? data.value.trim() : "";
-      if (raw.length > 0) {
-        const isPlaceholder = raw.startsWith("REPLACE_") || /^(your|paste|xxx+|abc123)/i.test(raw);
-        const isFormatOk = /^[A-Za-z0-9_-]{4,64}$/.test(raw);
-        if (isPlaceholder || !isFormatOk) {
-          throw new Error(
-            "Invalid Adsterra Script ID — expected 4–64 chars of A–Z, a–z, 0–9, '-' or '_' and not a placeholder.",
-          );
-        }
-      }
-      data = { ...data, value: raw };
+    // Retired network: reject old publisher-configuration writes instead of
+    // accepting scripts that might be resurrected by stale clients.
+    if (["adsterra_script_url", "adsterra_container_id", "ad_script_id"].includes(data.key)) {
+      throw new Error("This legacy advertising provider was removed.");
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -305,42 +267,6 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       metadata: { value: data.value },
     }).catch(() => {});
     return { ok: true as const };
-  });
-
-/**
- * Admin: parse a pasted Adsterra Native Banner snippet and atomically upsert
- * BOTH `adsterra_script_url` and `adsterra_container_id`. Rejects the write
- * with a clear error if the snippet doesn't contain a recognizable
- * `<script src="…">` and matching `<div id="container-…">`.
- */
-export const saveAdsterraSnippet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ snippet: z.string().max(4000) }).parse(input))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPlayPageAdmin(supabase, userId);
-    const parsed = parseAdsterraSnippet(data.snippet);
-    if (!parsed) {
-      throw new Error(
-        'Invalid Adsterra snippet — paste the FULL code from your Adsterra dashboard (a <script src="…invoke.js"> tag AND a matching <div id="container-…">).',
-      );
-    }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const now = new Date().toISOString();
-    const { error } = await supabaseAdmin.from("play_page_config").upsert([
-      { key: "adsterra_script_url", value: parsed.scriptUrl as never, updated_at: now },
-      { key: "adsterra_container_id", value: parsed.containerId as never, updated_at: now },
-    ]);
-    if (error) throw new Error(error.message);
-    await recordAdminAudit({
-      actorId: userId,
-      actorEmail: null,
-      action: "play_page.adsterra.snippet",
-      resourceType: "play_page_config",
-      resourceId: "adsterra",
-      metadata: parsed,
-    }).catch(() => {});
-    return { ok: true as const, ...parsed };
   });
 
 /** Admin: update a sponsor's /play-page visibility and order. */

@@ -1518,14 +1518,14 @@ const SURFACE_GUIDES_BATCH_4: Record<string, SurfaceGuide> = {
 
   sponsors: {
     founderPurpose:
-      "Manage the sponsors and ad placements that render on /play, including AdSense and Adsterra banners and the /play link grid.",
+      "Manage the sponsors and ad placements that render on /play, including AdSense, Ezoic, Infolinks, HilltopAds, Monetag and the /play link grid.",
     sourceCategory: "manually_entered",
     exactInputSources: ["sponsors", "play_page_config", "admin.functions", "play-page.functions"],
     outputs: ["Sponsor list", "Ad placement configuration", "Enabled /play links"],
     actions: [
       "Add a sponsor",
       "Upload a creative",
-      "Save an AdSense or Adsterra snippet",
+      "Configure verified publisher IDs, safe ad placements and review status",
       "Edit /play links",
     ],
     actionTrace: "traced",
@@ -1534,7 +1534,7 @@ const SURFACE_GUIDES_BATCH_4: Record<string, SurfaceGuide> = {
     emptyMeaning:
       "'No enabled links — /play grid would be empty' is the one empty state that blocks launch; the others are filter or first-use states.",
     warningMeaning:
-      "'Simulated Mode' means ads do not render for real, and 'Legacy Adsterra config detected' means the stored snippet predates the current format and may not render.",
+      "'Simulated Mode' shows a non-paying preview; verified publisher status, consent and live ad fill must be checked separately.",
     failureMeaning: "'AdSense save failed' reports the error and keeps the previous snippet.",
     firstFounderAction:
       "Confirm at least one enabled /play link and one live sponsor before treating the play page as sellable inventory.",

@@ -52,7 +52,7 @@ function toSponsorDTO(s: PlayPageSponsor): SponsorDTO {
   };
 }
 
-/** Skeleton matching the AdSlot / AdsterraNativeBanner premium card footprint. */
+/** Skeleton matching the AdSlot premium card footprint. */
 function AdBlockSkeleton() {
   return (
     <div
@@ -128,7 +128,7 @@ export function PlaySponsorSection() {
   });
 
   const sponsors = filterAndSortPlaySponsors(Array.isArray(sponsorsQ.data) ? sponsorsQ.data : []);
-  // R247 provider ownership is independent of legacy Adsterra snippet flags.
+  // Publisher controls are independent of retired legacy flags.
   const selectedAdNetwork = resolvePublicAdSettings(configQ.data ?? undefined);
 
   const rawConfig = (configQ.data ?? {}) as Record<string, unknown>;
@@ -177,8 +177,6 @@ export function PlaySponsorSection() {
         </SafeBlock>
       )}
 
-      {/* Legacy Adsterra configuration stays saved for audit, but its scripts
-          are never injected into the shared advertisement placement. */}
     </>
   );
 }

@@ -34,6 +34,8 @@ describe("Spec036 R252 approved Hilltop MultiTag — safe manual preview only", 
     expect(component).toContain('get("hilltop_test") === "1"');
     expect(component).toContain('window.location.pathname === "/play"');
     expect(component).toContain('getAdsConsent() !== "granted"');
+    expect(component).toContain('setAdsConsent("granted")');
+    expect(component).toContain('data-testid="hilltopads-qa-consent"');
     expect(component).toContain('onClick={startPreview}');
     expect(component).toContain('if (!enabled || !qaRequested) return null');
     expect(component).toContain('data-testid="hilltopads-qa-load"');
