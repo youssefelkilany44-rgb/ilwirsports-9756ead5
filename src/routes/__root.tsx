@@ -79,6 +79,23 @@ const getRequestLocale = createIsomorphicFn()
   .client(() => rootLocaleData(document.cookie, window.location.pathname,
     document.documentElement.lang || navigator.language));
 
+// Never use the visitor's locale, timezone or manually selected sports city
+// as a proxy for legal advertising jurisdiction.
+const getTrustedAdCountry = createIsomorphicFn()
+  .server(() => {
+    const headers = getRequest()?.headers;
+    return parseTrustedAdCountry(
+      headers?.get("cf-ipcountry") ?? headers?.get("x-vercel-ip-country"),
+    );
+  })
+  .client(() => {
+    // Revalidating the root loader on client navigation must not erase the
+    // country that SSR observed (never infer it from device locale).
+    return parseTrustedAdCountry(
+      document.querySelector('meta[name="ilwir-edge-ad-country"]')?.getAttribute("content"),
+    );
+  });
+
 function readCookie(header: string | null, name: string): string | null {
   if (!header) return null;
   for (const part of header.split(";")) {
@@ -122,6 +139,8 @@ import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 import { AdSenseLoader, getAdsConsent } from "@/components/ads/AdSenseLoader";
 import { getPublicAdProviderSettings } from "@/lib/play-page.functions";
 import { AdProviderContext } from "@/components/ads/AdProviderContext";
+import { AdRegionContext } from "@/components/ads/AdRegionContext";
+import { parseTrustedAdCountry } from "@/lib/publisher-display-policy";
 import { DEFAULT_AD_PROVIDER_SETTINGS } from "@/lib/ad-provider";
 
 type MetaPixelFunction = ((...args: unknown[]) => void) & {
@@ -360,14 +379,16 @@ function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
     const locale = getRequestLocale();
+    const adCountry = getTrustedAdCountry();
     // The standalone Arena must never depend on a server round-trip during
     // offline reload. Its game, voice and goals use local persisted state.
     if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/arena" &&
       navigator.onLine === false) {
-      return { ...locale, branding: FALLBACK_PUBLIC_BRANDING, adNetwork: DEFAULT_AD_PROVIDER_SETTINGS };
+      return { ...locale, adCountry: null, branding: FALLBACK_PUBLIC_BRANDING, adNetwork: DEFAULT_AD_PROVIDER_SETTINGS };
     }
     return {
       ...locale,
+      adCountry,
       branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
       adNetwork: await getPublicAdProviderSettings().catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
     };
@@ -399,6 +420,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
       { name: "theme-color", content: "#0A0A0A" },
+      ...(loaderData?.adCountry ? [{ name: "ilwir-edge-ad-country", content: loaderData.adCountry }] : []),
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "ILWIR SPORTS" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -565,7 +587,7 @@ function RootDocumentShell({ children }: { children: import("react").ReactNode }
 }
 
 function RootComponent() {
-  const { requestLocale, adNetwork = DEFAULT_AD_PROVIDER_SETTINGS } = Route.useLoaderData();
+  const { requestLocale, adCountry = null, adNetwork = DEFAULT_AD_PROVIDER_SETTINGS } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -890,6 +912,7 @@ function RootComponent() {
   });
 
   return (
+    <AdRegionContext.Provider value={adCountry}>
     <AdProviderContext.Provider value={adNetwork}>
     <LocaleStoreProvider initial={requestLocale.locale}>
     <QueryClientProvider client={queryClient}>
@@ -1037,6 +1060,7 @@ function RootComponent() {
     </QueryClientProvider>
     </LocaleStoreProvider>
     </AdProviderContext.Provider>
+    </AdRegionContext.Provider>
   );
 }
 

@@ -4,10 +4,14 @@
  * in-page push, and slider; cannot serve owner Display 12481058.
  * Adcash officially documents aclib.runBanner({ zoneId, renderIn }).
  * Run only after account/site approval, admin serving toggle,
- * exact dedicated Display zone ID, and explicit visitor consent.
+ * exact dedicated Display zone ID, and visitor preference/policy gate.
+ * MY-only approved inline display may be offered by default without treating
+ * the absence of a choice as a consent grant for tracking or other publishers.
  */
-import { useEffect, useId, useRef, useState } from "react";
-import { getAdsConsent } from "./AdSenseLoader";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { getStoredAdsChoice } from "./AdSenseLoader";
+import { AdRegionContext } from "./AdRegionContext";
+import { mayServeApprovedInlineDisplay } from "@/lib/publisher-display-policy";
 import { parseAdcashDisplayZoneId } from "@/lib/ad-provider";
 
 export const ADCASH_OWNER_DISPLAY_ZONE = "12481058";
@@ -28,7 +32,8 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
   zoneId: string | null | undefined;
   placement?: "footer" | "review";
 }) {
-  const [consented, setConsented] = useState(false);
+  const edgeCountry = useContext(AdRegionContext);
+  const [displayPermitted, setDisplayPermitted] = useState(false);
   const [hasCreative, setHasCreative] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [scale, setScale] = useState(1);
@@ -44,7 +49,7 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
     return () => window.removeEventListener("resize", update);
   }, []);
   useEffect(() => {
-    const update = () => setConsented(getAdsConsent() === "granted");
+    const update = () => setDisplayPermitted(mayServeApprovedInlineDisplay(getStoredAdsChoice(), edgeCountry));
     update();
     window.addEventListener("ilwir:ads-consent", update);
     window.addEventListener("storage", update);
@@ -52,10 +57,10 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
       window.removeEventListener("ilwir:ads-consent", update);
       window.removeEventListener("storage", update);
     };
-  }, []);
+  }, [edgeCountry]);
   useEffect(() => {
     const target = frameRef.current;
-    if (!enabled || !consented || !actualZone || !target) {
+    if (!enabled || !displayPermitted || !actualZone || !target) {
       setHasCreative(false);
       setIsLoading(false);
       return;
@@ -123,9 +128,9 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
       // component removes its creative. Vendor does not expose teardown API.
       target.replaceChildren();
     };
-  }, [enabled, consented, actualZone]);
+  }, [enabled, displayPermitted, actualZone]);
 
-  if (!enabled || !consented || !actualZone) return null;
+  if (!enabled || !displayPermitted || !actualZone) return null;
   return (
     <aside data-testid="adcash-display-slot" data-placement={placement}
       aria-label="Sponsored display advertisement"

@@ -30,7 +30,7 @@ describe("Spec036 R265 Adcash visible first paint / bounded no-fill", () => {
     const slot=src("src/components/ads/AdcashDisplaySlot.tsx");
     const root=src("src/routes/__root.tsx");
     const review=src("src/routes/sessions_.$sessionId.review.tsx");
-    expect(slot).toContain('getAdsConsent() === "granted"');
+    expect(slot).toContain('mayServeApprovedInlineDisplay(getStoredAdsChoice(), edgeCountry)');
     expect(root).toContain('adNetwork.adcashAccountApproved === true');
     expect(root).toContain('adNetwork.adcashServingEnabled === true');
     expect(review).toContain('adcashAccountApproved === true');

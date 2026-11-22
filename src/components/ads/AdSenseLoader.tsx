@@ -82,14 +82,18 @@ export function getAdSenseLastFailure() {
   return lastFailure;
 }
 
-export function getAdsConsent(): AdsConsent {
-  if (typeof window === "undefined") return "denied";
+/** Explicit user choice only. Null MUST NOT be interpreted as opt-in for pixels. */
+export function getStoredAdsChoice(): AdsConsent | null {
+  if (typeof window === "undefined") return null;
   try {
-    const v = window.localStorage.getItem(CONSENT_KEY);
-    return v === "granted" ? "granted" : "denied";
+    const value = window.localStorage.getItem(CONSENT_KEY);
+    return value === "granted" || value === "denied" ? value : null;
   } catch {
-    return "denied";
+    return null;
   }
+}
+export function getAdsConsent(): AdsConsent {
+  return getStoredAdsChoice() === "granted" ? "granted" : "denied";
 }
 
 /**

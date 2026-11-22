@@ -19,7 +19,7 @@ describe("Spec036 R263 owner Adcash Display and review ad placement", () => {
     expect(slot).toContain("renderIn:");
     expect(slot).toContain('data-ad-size="336x280"');
     expect(slot).not.toContain("runAutoTag(");
-    expect(slot).toContain('getAdsConsent() === "granted"');
+    expect(slot).toContain('mayServeApprovedInlineDisplay(getStoredAdsChoice(), edgeCountry)');
   });
   it("puts all visible review ad placements AFTER MVP and BEFORE guest review", () => {
     const review = src("src/routes/sessions_.$sessionId.review.tsx");

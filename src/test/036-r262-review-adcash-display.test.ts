@@ -38,7 +38,7 @@ describe("Spec036 R262 public review banner and Adcash dedicated Display", () =>
     expect(slot).toContain("https://acscdn.com/script/aclib.js");
     expect(slot).toContain("aclib?.runBanner?.");
     expect(slot).toContain("renderIn:");
-    expect(slot).toContain("getAdsConsent() === \"granted\"");
+    expect(slot).toContain("mayServeApprovedInlineDisplay(getStoredAdsChoice(), edgeCountry)");
     expect(slot).not.toContain("runAutoTag(");
     expect(slot).not.toContain("runPop(");
     expect(slot).not.toContain("window.open(");
