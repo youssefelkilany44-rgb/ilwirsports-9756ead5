@@ -18,7 +18,7 @@ describe("Spec036 R253 — obsolete vendor removed without disrupting approved p
     expect(server).toContain('["adsterra_script_url", "adsterra_container_id", "ad_script_id"]');
     const stack = read("src/components/ads/AdNetworkStack.tsx");
     expect(read("src/lib/ad-provider.ts")).toContain("NETWORK_ORDER");
-    expect(stack).toContain("<HilltopAdsLiveBanner");
+    expect(stack).not.toContain("<HilltopAdsLiveBanner");
   });
   it("preserves the safe Monetag ownership metadata in the public root HTML", () => {
     const root = read("src/components/root/RootShell.tsx");

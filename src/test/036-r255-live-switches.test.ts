@@ -22,13 +22,13 @@ describe("Spec036 R255 toggle-driven and consent-aware live advertising", () => 
     expect(loader).toContain('return v === "granted" ? "granted" : "denied"');
     expect(read("src/routes/settings.ads-debug.tsx")).toContain("setAdsConsent(next)");
   });
-  it("uses labelled frames and reserves automatic Monetag overlay for the play surface", () => {
+  it("serves only approved advertising and never shows fake public frames", () => {
     const stack = read("src/components/ads/AdNetworkStack.tsx");
     const root = read("src/components/root/RootShell.tsx");
-    expect(stack).toContain('onPlay ? <MonetagVignetteLive enabled /> : null');
-    expect(root).toContain('(pathname === "/" || pathname === "/play") && activeNetworks.includes("monetag")');
-    expect(stack).toContain('PremiumPublisherFrame');
-    expect(stack).toContain("<HilltopAdsLiveBanner");
-    expect(stack).toContain("placement");
+    expect(stack).toContain('settings.monetagAccountApproved === true');
+    expect(root).toContain('activeNetworks.includes("monetag") && monetagAccountApproved');
+    expect(stack).not.toContain('PremiumPublisherFrame');
+    expect(stack).not.toContain('<HilltopAdsLiveBanner');
+    expect(stack).toContain('aria-label="Sponsored links"');
   });
 });

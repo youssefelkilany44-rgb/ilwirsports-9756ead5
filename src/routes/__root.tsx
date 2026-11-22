@@ -554,6 +554,7 @@ function RootDocumentShell({ children }: { children: import("react").ReactNode }
       infolinksServingEnabled={data?.adNetwork?.infolinksServingEnabled}
       monetagVerificationName={data?.adNetwork?.monetagVerificationName}
       monetagVerificationContent={data?.adNetwork?.monetagVerificationContent}
+        monetagAccountApproved={data?.adNetwork?.monetagAccountApproved}
     >
       {children}
     </RootShell>
@@ -959,7 +960,7 @@ function RootComponent() {
                 <main id="main-content" className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
-                {pathname === "/" && <MonetagVignetteLive enabled={adNetwork.enabledProviders.includes("monetag")} />}
+                {pathname === "/" && <MonetagVignetteLive enabled={adNetwork.enabledProviders.includes("monetag") && adNetwork.monetagAccountApproved === true} />}
                 {!hideAdSlot && adsEnabled() && (
                   <AdSlot
                     provider={adNetwork.enabledProviders.includes("adsense") ? "adsense" :

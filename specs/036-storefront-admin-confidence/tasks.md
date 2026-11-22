@@ -1762,3 +1762,19 @@ Evidence: docs/agents/R234_ADSENSE_PUBLIC_CONTENT_REMEDIATION_20261121.md.
 - [x] 36/36 focused R256 tests and full TypeScript --noEmit passed.
 - [ ] Protected GitHub push, Lovable exact-SHA deployment, production Chrome test.
 - [ ] Monetag dashboard installation check green, Hilltop real creative fill, AdSense/Ezoic/Infolinks provider approvals still externally controlled.
+
+
+### R258 — Six owner ad annotations, publisher moderation and filled-only public placements (22 Nov 2026)
+- [x] Preserve R257 dirty worktree; implement in separate `fix/036-r258-ad-fill-policy` branch based on GitHub main `a9da8452` without resetting concurrent files.
+- [x] Public /play: remove unfilled status/publisher cards. A selected network is not equivalent to approved/filled inventory; AdSense, Ezoic and Infolinks remain subject to approval and serving guards. Actual ads keep accessible sponsored identification.
+- [x] Stop requesting the unreviewed HilltopAds MultiTag zone 7648581 whose owner-observed creative resembled a deceptive download CTA; retain script sandbox in dormant component. A vetted non-popup banner replacement requires publisher-issued code.
+- [x] Monetag site 3587918 rejected and Vignette zone 12322236 deactivated (publisher dashboard and email). Preserve site ownership verification meta; explicitly gate any Vignette SDK on separately recorded site-and-zone approval, and on visitor consent. Do not reclassify an overlay as an inline 300x250 banner or generate artificial traffic.
+- [x] Review reader: allow the optional ad location before MVP only for a source-backed indexable substantial public article, an approved AdSense account and real configured ad slot. No empty review wrapper or advertising on bare forms.
+- [x] Admin copy now distinguishes site ownership meta from serving approval, acknowledges Monetag rejection and Hilltop creative hold. Boolean moderation guard added to public-config allowlist and admin setting.
+- [x] Expanded R244–R256/review/AdSense/geo policy regression suites passed **74/74 across 14 files**, including corrected R249 and R253 obsolete assertions.
+- [x] Full TypeScript check exited 0 on the Windows worktree; source diff reviewer reports zero findings.
+- [ ] Protected pre-push guard / non-force GitHub fast-forward release.
+- [ ] Lovable import + deployment ID/live SHA verification, Chrome 320/375/493/desktop guest and consent-granted/no-consent acceptance.
+- [ ] Independent provider account reversal (Monetag) and actual creative fill; owner/provider controlled. No revenue or valid-click claim from code-only tests.
+- [ ] HilltopAds supplier confirms a mainstream banner-only non-popup replacement and creative quality. Do not restore current MultiTag automatically.
+- [ ] Ezoic and Infolinks actual approval, AdSense review and compliant real unit IDs; keep disabled when absent.

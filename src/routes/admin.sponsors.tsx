@@ -1664,12 +1664,11 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                data-testid="monetag-settings">
             <p className="text-xs font-semibold text-foreground">Monetag — website verification (site 3587918)</p>
             <p className="text-xs text-muted-foreground leading-5">
-              Monetag verified ilwirsports.app and issued Vignette Banner zone
-              12322236 (owner screenshot). This is a centered overlay with a close
-              button, not a fixed 480px AdSense-style banner. The exact n6wxm.com
-              vendor snippet is staged in the /play HTML head; loading it requires
-              an explicit test click and the viewer's advertising consent.
-              No push worker, popup, or automatic vignette is enabled.
+              Monetag rejected site 3587918 on 22 Nov 2026 and deactivated
+              Vignette zone 12322236. Its generic rejection email did not name
+              a specific offending page. Until Monetag confirms re-approval,
+              neither the network toggle nor saved verification meta can load
+              its ad SDK. Vignettes are overlays, not 300x250 display banners.
             </p>
             <p className="text-xs leading-5 text-muted-foreground">
               Open Monetag Websites, select your site, click Other options,
@@ -1726,9 +1725,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </div>
             {adProviderSettings.monetagVerificationName && adProviderSettings.monetagVerificationContent ? (
               <p className="text-xs text-emerald-300">
-                Monetag ownership meta values saved on the public homepage.
-                The owner confirmed site Verified; Vignette zone 12322236 is
-                configured to request ads on /play when enabled and consented.
+                Monetag ownership meta is saved. This verifies ownership
+                only; it does not override the provider's rejection or restore
+                deactivated zone 12322236.
               </p>
             ) : (
               <p className="text-xs text-amber-300">
@@ -1737,15 +1736,24 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              Website verified; Vignette zone 12322236 is installed high in the
-              HTML head on the homepage and /play when the network is ON and
-              the visitor has already allowed advertising. Monetag's checker
-              can still report an installation error when its crawler has no
-              stored permission. An HTTP 200 download is not a filled creative.
-              Vignettes are overlays, not rectangular banners. If Monetag's
-              scanner cannot detect this consent-gated installation, request
-              a manual check from its publisher support team.
+              The head installation check and account moderation are separate.
+              The Vignette SDK is paused while the site/zone is rejected.
+              Request Monetag's exact rejection reason and manual re-review.
+              After receiving written site AND zone reapproval, record it below.
+              No test clicks or fabricated impressions are permitted.
             </p>
+            <label className="flex items-start gap-3 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                checked={adProviderSettings.monetagAccountApproved === true}
+                disabled={configMutation.isPending}
+                onChange={(e) => saveKey("monetag_account_approved", e.target.checked)} />
+              <span>Monetag has explicitly re-approved BOTH the site and zone.
+                <span className="block text-muted-foreground">
+                  Only set this after written publisher confirmation. A site verification
+                  meta tag, HTTP 200 script download or green toggle is not approval.
+                </span>
+              </span>
+            </label>
           </div>
         ) : null}
         {adProviderSettings.enabledProviders.includes("hilltopads") ? (
@@ -1774,14 +1782,11 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </a>
             </div>
             <p className="text-xs leading-5 text-amber-300">
-              Verified HilltopAds site 931448 and APPROVED ad zone #7648581
-              (firstbox, MultiTag Banner). Official vendor documentation says
-              this format can also open popups. When HilltopAds is enabled and
-              the visitor has allowed ads, ILWIR auto-requests the real zone
-              inside a popup-blocking sandbox and only shows a filled in-page
-              creative. No test button or permitted popups. Each selected
-              publisher now has a labeled premium placement frame, but an
-              empty frame must never be counted as paid ad fill.
+              Existing HilltopAds MultiTag zone #7648581 displayed an
+              unreviewed READ FULL / DOWNLOAD creative. Its live loader is
+              paused, even if the owner network toggle remains selected.
+              Do not test by clicking live ads. Request a trustworthy,
+              mainstream, popup-free banner integration before reinstating it.
             </p>
             <a href="/play"
               target="_blank" rel="noopener noreferrer"
@@ -1790,10 +1795,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               View automatically selected HilltopAds zone on /play
             </a>
             <p className="text-xs leading-5 text-muted-foreground">
-              For permanent banners inside ILWIR's existing AdSense-size blocks,
-              ask your HilltopAds publisher manager to disable ALL popup/popunder
-              behavior for zone #7648581 and confirm compliant in-page banner
-              settings. The provider toggle is not a permission to load popup ads.
+              A new provider-issued banner code and creative-category assurance
+              are required before this placement can be re-enabled. Site verification
+              and an approved zone are not proof that an arbitrary creative is safe.
             </p>
           </div>
         ) : null}
@@ -1808,7 +1812,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
       {/* GUIDE — Google AdSense */}
       <AdminTabGuide
         title="Google AdSense — how to get a slot ID"
-        summary="Google AdSense is Google's publisher ad network. Once your AdSense account is approved and a slot is created here, real ads render on /play; until then a premium ILWIR placeholder is shown."
+        summary="Google AdSense is Google's publisher ad network. Real ads require account approval and a valid unit; unfilled slots and public approval-status placeholders are hidden."
         storageKey="play-adsense-guide"
         bullets={[
           "Sign in to your Google AdSense dashboard (adsense.google.com).",

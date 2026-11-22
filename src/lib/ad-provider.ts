@@ -14,6 +14,9 @@ export type PublicAdProviderSettings = {
   enabledProviders: AdNetwork[];
   ezoicPlaceholderId: number | null;
   ezoicApproved: boolean;
+  adsenseAccountApproved?: boolean;
+  adsenseServingEnabled?: boolean;
+  monetagAccountApproved?: boolean;
   ezoicServingEnabled: boolean;
   infolinksPid: number | null;
   infolinksApproved: boolean;
@@ -27,6 +30,9 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
   enabledProviders: ["adsense"],
   ezoicPlaceholderId: null,
   ezoicApproved: false,
+  adsenseAccountApproved: false,
+  adsenseServingEnabled: false,
+  monetagAccountApproved: false,
   ezoicServingEnabled: false,
   infolinksPid: DEFAULT_INFOLINKS_PID,
   infolinksApproved: false,
@@ -89,6 +95,9 @@ export function resolvePublicAdSettings(
     enabledProviders,
     ezoicPlaceholderId: parseEzoicPlaceholderId(raw.ezoic_placeholder_id),
     ezoicApproved: raw.ezoic_account_approved === true,
+    adsenseAccountApproved: raw.google_ad_account_approved === true,
+    adsenseServingEnabled: raw.google_ad_enabled === true,
+    monetagAccountApproved: raw.monetag_account_approved === true,
     ezoicServingEnabled: raw.ezoic_ads_enabled === true,
     infolinksPid: raw.infolinks_pid == null || raw.infolinks_pid === ""
       ? DEFAULT_INFOLINKS_PID

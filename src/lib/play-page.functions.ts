@@ -108,9 +108,11 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const allowedKeys = [
         "ad_network_provider", "ad_networks_enabled",
+        "google_ad_account_approved", "google_ad_enabled",
         "ezoic_placeholder_id", "ezoic_account_approved", "ezoic_ads_enabled",
         "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
         "monetag_verification_name", "monetag_verification_content",
+        "monetag_account_approved",
       ];
       const { data, error } = await supabaseAdmin
         .from("play_page_config")
@@ -223,9 +225,10 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       }
       data = { ...data, value: raw };
     }
-    if (data.key === "ezoic_account_approved" || data.key === "ezoic_ads_enabled") {
+    if (data.key === "ezoic_account_approved" || data.key === "ezoic_ads_enabled" ||
+        data.key === "monetag_account_approved") {
       if (typeof data.value !== "boolean") {
-        throw new Error("Ezoic approval and ad serving controls must be true or false.");
+        throw new Error("Publisher approval and ad serving controls must be true or false.");
       }
     }
 

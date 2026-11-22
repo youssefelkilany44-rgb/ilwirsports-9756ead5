@@ -79,8 +79,9 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
     expect(stack).toContain('enabled.includes("adsense")');
     expect(stack).toContain('enabled.includes("ezoic")');
     expect(stack).toContain('infolinksMayServe');
-    expect(stack).toContain('PremiumPublisherFrame');
-    expect(source("src/components/ads/PremiumPublisherFrame.tsx")).toContain('max-w-[540px]');
+    expect(stack).not.toContain('PremiumPublisherFrame');
+    expect(stack).toContain('settings.adsenseAccountApproved === true');
+    expect(stack).toContain('settings.monetagAccountApproved === true');
     expect(play).not.toContain('<AdsterraNativeBanner');
   });
   it("prevents an extra root ad placement on /play", () => {

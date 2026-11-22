@@ -257,7 +257,7 @@ function EzoicPlacement({
   return (
     <div
       className={className}
-      style={{ width: "100%", boxSizing: "border-box", padding: `20px ${paddingX ?? 24}px`, display: "flex", justifyContent: "center" }}
+      style={{ width: "100%", boxSizing: "border-box", padding: `0 ${paddingX ?? 24}px`, display: "flex", justifyContent: "center" }}
       data-ad-provider="ezoic"
       aria-label="Advertisement"
     >

@@ -46,6 +46,7 @@ export function RootShell({
   infolinksServingEnabled = false,
   monetagVerificationName = null,
   monetagVerificationContent = null,
+  monetagAccountApproved = false,
   headContent,
   scripts,
 }: {
@@ -58,6 +59,7 @@ export function RootShell({
   infolinksServingEnabled?: boolean;
   monetagVerificationName?: string | null;
   monetagVerificationContent?: string | null;
+  monetagAccountApproved?: boolean;
   headContent?: ReactNode;
   scripts?: ReactNode;
 }) {
@@ -137,7 +139,7 @@ export function RootShell({
         {/* Monetag verified Vignette zone #12322236. Exact vendor source is
             represented in SSR head; automatically executes for an enabled /play
             provider when previously-granted consent exists. No QA button. */}
-        {(pathname === "/" || pathname === "/play") && activeNetworks.includes("monetag") ? (
+        {(pathname === "/" || pathname === "/play") && activeNetworks.includes("monetag") && monetagAccountApproved ? (
           <script
             data-testid="monetag-vignette-head-bootstrap"
             dangerouslySetInnerHTML={{

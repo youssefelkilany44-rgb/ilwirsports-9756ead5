@@ -543,16 +543,18 @@ export function SessionReviewRouteComponent({
           )}
         </p>
       ) : null}
-      {initialPublicAdSettings && adSettingsQ.data && (
-        <section data-testid="review-premium-publisher-placements"
-          aria-label="Public matchday advertising"
-          className="mb-6 space-y-3 rounded-[26px] border border-gold/15 bg-gradient-to-b from-card/30 to-background/70 p-3 sm:p-5">
-          <p className="px-2 text-[10px] font-bold uppercase tracking-[0.24em] text-amber-200/80">
-            Sponsored placements
-          </p>
-          <AdNetworkStack placement="article" settings={adSettingsQ.data} paddingX={0} />
-        </section>
-      )}
+      {initialPublicAdSettings && adSettingsQ.data &&
+        session?.visibility === "public" && Boolean(recapQ.data?.session) &&
+        isEligiblePublicReviewPublisherArticle({
+          article: articleQ.data ?? null, story: recapQ.data?.story,
+        }) && adSettingsQ.data.adsenseAccountApproved === true &&
+        Boolean(initialAdSlotId) && (
+          <section data-testid="review-premium-publisher-placements"
+            aria-label="Sponsored links" className="mb-6">
+            <AdNetworkStack placement="article" settings={adSettingsQ.data}
+              googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
+          </section>
+        )}
       {session && windowState.state === "open" && (
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
           className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">
