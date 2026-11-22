@@ -30,6 +30,7 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
 }) {
   const [consented, setConsented] = useState(false);
   const [hasCreative, setHasCreative] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [scale, setScale] = useState(1);
   const frameRef = useRef<HTMLDivElement>(null);
   const uniqueId = useId().replace(/:/g, "");
@@ -56,8 +57,14 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
     const target = frameRef.current;
     if (!enabled || !consented || !actualZone || !target) {
       setHasCreative(false);
+      setIsLoading(false);
       return;
     }
+    // Adcash may skip a 0px/hidden target. Reserve a native-size display
+    // footprint only while the script is attempting its first real fill.
+    // Collapse after a bounded no-fill timeout, never manufacture an ad.
+    setIsLoading(true);
+    setHasCreative(false);
     const detect = () => {
       const creative = Array.from(target.querySelectorAll("iframe,img,video,object")).some((element) => {
         const box = element.getBoundingClientRect();
@@ -66,9 +73,14 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
           style.display !== "none" && style.visibility !== "hidden";
       });
       setHasCreative(creative);
+      if (creative) setIsLoading(false);
     };
     const observer = new MutationObserver(() => requestAnimationFrame(detect));
     observer.observe(target, { childList: true, subtree: true });
+    const timeoutId = window.setTimeout(() => {
+      detect();
+      setIsLoading(false);
+    }, 12000);
     const id = target.id;
     let active = true;
     const run = () => {
@@ -76,26 +88,37 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
       try {
         (window as AdcashWindow).aclib?.runBanner?.({ zoneId: actualZone, renderIn: `#${id}` });
       } catch (err) {
+        setIsLoading(false);
         console.warn("[adcash] display render failed", err);
       }
+    };
+    const onLibraryError = () => {
+      setIsLoading(false);
+      console.warn("[adcash] Display library unavailable; check browser blocking, CSP, or zone review");
     };
     const existing = document.getElementById("aclib") as HTMLScriptElement | null;
     if ((window as AdcashWindow).aclib?.runBanner) {
       run();
     } else if (existing) {
       existing.addEventListener("load", run, { once: true });
+      existing.addEventListener("error", onLibraryError, { once: true });
     } else {
       const script = document.createElement("script");
       script.id = "aclib";
       script.async = true;
       script.src = ADCASH_LIBRARY_URL;
       script.addEventListener("load", run, { once: true });
+      script.addEventListener("error", onLibraryError, { once: true });
       document.head.appendChild(script);
     }
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
+      existing?.removeEventListener("load", run);
+      existing?.removeEventListener("error", onLibraryError);
       observer.disconnect();
       setHasCreative(false);
+      setIsLoading(false);
       // A dedicated Display zone is rendered within target; removing the
       // component removes its creative. Vendor does not expose teardown API.
       target.replaceChildren();
@@ -111,8 +134,13 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
           ? "rounded-[24px] border border-[#a98b4f]/50 bg-[radial-gradient(ellipse_at_50%_0%,rgba(42,123,94,0.24),rgba(4,12,11,0.98)_75%)] shadow-[0_18px_45px_-25px_rgba(7,122,88,0.5),inset_0_1px_0_rgba(237,202,121,0.28)]"
           : "border-transparent bg-transparent"}`}
       data-ad-size="336x280" data-zone-id={actualZone}
-      style={{ height: hasCreative ? ADCASH_DISPLAY_SIZE.height * scale + 24 : 0,
-        overflow: "hidden" }}>
+      data-ad-status={hasCreative ? "filled" : isLoading ? "loading" : "empty"}
+      style={{
+        // Keep the vendor's native creative measurable during its first request;
+        // an actual no-fill automatically collapses the box after 12 seconds.
+        height: hasCreative || isLoading ? ADCASH_DISPLAY_SIZE.height * scale + 24 : 0,
+        overflow: "hidden",
+      }}>
       <div ref={frameRef}
         id={`ilwir-adcash-${placement}-${uniqueId}`}
         className="absolute left-1/2 top-3 flex min-h-[280px] w-[336px] items-center justify-center overflow-hidden rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)]"

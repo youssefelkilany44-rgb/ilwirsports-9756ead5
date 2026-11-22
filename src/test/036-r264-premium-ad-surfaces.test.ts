@@ -32,7 +32,7 @@ describe("Spec036 R264 premium real-creative surfaces and vignette format", () =
     const adcash=code("src/components/ads/AdcashDisplaySlot.tsx");
     expect(adcash).toContain("adcash-display-slot");
     expect(adcash).toContain("getAdsConsent() === \"granted\"");
-    expect(adcash).toContain('ADCASH_DISPLAY_SIZE.height * scale + 24 : 0');
+    expect(adcash).toContain('hasCreative || isLoading ? ADCASH_DISPLAY_SIZE.height * scale + 24 : 0');
     expect(adcash).toContain('(window.innerWidth - 48) / ADCASH_DISPLAY_SIZE.width');
     expect(adcash).toContain('hasCreative');
     expect(adcash).toContain('radial-gradient');
