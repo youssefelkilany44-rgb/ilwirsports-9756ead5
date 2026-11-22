@@ -12,7 +12,7 @@ const source = (p: string) => readFileSync(p, "utf8");
 
 describe("R250 Monetag verification staging without root service-worker replacement", () => {
   it("supports independent fifth publisher selection in stable order", () => {
-    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag"]);
+    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag", "adcash"]);
     expect(parseAdNetworks(["monetag", "ezoic", "adsense", "monetag"])).toEqual([
       "adsense", "ezoic", "monetag",
     ]);

@@ -20,7 +20,7 @@ describe("Spec036 R249 HilltopAds ownership and non-serving provider", () => {
   });
 
   it("supports the new provider independently without losing other providers", () => {
-    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag"]);
+    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag", "adcash"]);
     const all = parseAdNetworks(["hilltopads", "infolinks", "adsense", "ezoic"]);
     expect(all).toEqual(["adsense", "ezoic", "infolinks", "hilltopads"]);
     expect(resolvePublicAdSettings({ad_networks_enabled:["hilltopads"]}).enabledProviders).toEqual(["hilltopads"]);

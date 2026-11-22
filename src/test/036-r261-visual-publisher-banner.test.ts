@@ -54,7 +54,8 @@ describe("Spec036 R261 actual graphical banner instead of text-only ad card", ()
     const mvp=review.indexOf('data-testid="review-mvp-spotlight"');
     expect(start).toBeGreaterThan(0);
     expect(mvp).toBeGreaterThan(start);
-    expect(review).toContain('session?.visibility === "public" && windowState.state === "open"');
+    expect(review).toContain('session?.visibility === "public" &&');
+    expect(review).toContain('windowState.state === "open" || windowState.state === "closed"');
     expect(review.slice(start,mvp)).toContain('<MonetagDirectLinkCard');
     expect(review.slice(start,mvp)).toContain('<HilltopAdsLiveBanner');
     expect(review.slice(start,mvp)).not.toContain('recapQ.data?.session');

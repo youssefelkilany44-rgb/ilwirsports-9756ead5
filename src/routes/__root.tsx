@@ -15,6 +15,7 @@ import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
 import { MonetagDirectLinkCard, isMonetagPublicFooterRoute } from "@/components/ads/MonetagDirectLinkCard";
 import { HilltopAdsLiveBanner } from "@/components/ads/HilltopAdsSandboxPreview";
+import { AdcashDisplaySlot, isAdcashDisplayEligibleRoute } from "@/components/ads/AdcashDisplaySlot";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 // A genuinely offline Arena keeps the full local timer, players, scores and
@@ -987,6 +988,14 @@ function RootComponent() {
                     {!isChatSurface(pathname) && pathname !== "/profile" && (
                       <HilltopAdsLiveBanner enabled={adNetwork.enabledProviders.includes("hilltopads") &&
                         adNetwork.hilltopBannerOnlyApproved === true} />
+                    )}
+                    {isAdcashDisplayEligibleRoute(pathname) && (
+                      <AdcashDisplaySlot
+                        enabled={adNetwork.enabledProviders.includes("adcash") &&
+                          adNetwork.adcashAccountApproved === true &&
+                          adNetwork.adcashServingEnabled === true}
+                        zoneId={adNetwork.adcashDisplayZoneId}
+                      />
                     )}
                   </>
                 )}

@@ -22,7 +22,7 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
     expect(resolvePublicAdSettings({ad_network_provider:"off"}).enabledProviders).toEqual([]);
   });
   it("allows any combination, removes duplicates, and always keeps fixed stack order", () => {
-    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag"]);
+    expect(NETWORK_ORDER).toEqual(["adsense", "ezoic", "infolinks", "hilltopads", "monetag", "adcash"]);
     expect(all.enabledProviders).toEqual(["adsense", "ezoic", "infolinks"]);
     expect(parseAdNetworks(["infolinks", "unknown"])).toEqual(["infolinks"]);
     expect(parseAdNetworks(["hilltopads", "ezoic"])).toEqual(["ezoic", "hilltopads"]);

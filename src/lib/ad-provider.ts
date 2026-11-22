@@ -3,9 +3,9 @@
  * Keep the R247 single-provider key for backward compatibility only.
  * Public state contains no credentials or arbitrary injected snippets.
  */
-export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks" | "hilltopads" | "monetag";
+export type AdProvider = "off" | "adsense" | "ezoic" | "infolinks" | "hilltopads" | "monetag" | "adcash";
 export type AdNetwork = Exclude<AdProvider, "off">;
-export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks", "hilltopads", "monetag"];
+export const NETWORK_ORDER: readonly AdNetwork[] = ["adsense", "ezoic", "infolinks", "hilltopads", "monetag", "adcash"];
 export const DEFAULT_INFOLINKS_PID = 3449806; // Provided by the site owner (Infolinks welcome page).
 
 export type PublicAdProviderSettings = {
@@ -19,6 +19,9 @@ export type PublicAdProviderSettings = {
   adsenseSlotId?: string | null;
   monetagAccountApproved?: boolean;
   hilltopBannerOnlyApproved?: boolean;
+  adcashAccountApproved?: boolean;
+  adcashServingEnabled?: boolean;
+  adcashDisplayZoneId?: string | null;
   ezoicServingEnabled: boolean;
   infolinksPid: number | null;
   infolinksApproved: boolean;
@@ -37,6 +40,9 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
   adsenseSlotId: null,
   monetagAccountApproved: false,
   hilltopBannerOnlyApproved: false,
+  adcashAccountApproved: false,
+  adcashServingEnabled: false,
+  adcashDisplayZoneId: null,
   ezoicServingEnabled: false,
   infolinksPid: DEFAULT_INFOLINKS_PID,
   infolinksApproved: false,
@@ -46,7 +52,7 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
 };
 
 export function resolveAdProvider(value: unknown): AdProvider {
-  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks" || value === "hilltopads" || value === "monetag"
+  return value === "off" || value === "adsense" || value === "ezoic" || value === "infolinks" || value === "hilltopads" || value === "monetag" || value === "adcash"
     ? value : "adsense";
 }
 
@@ -66,6 +72,17 @@ export function parseEzoicPlaceholderId(value: unknown): number | null {
   const id = Number(raw);
   if (!Number.isSafeInteger(id) || (id >= 900 && id <= 999)) return null;
   return id;
+}
+/**
+ * Adcash Display has a different zone ID from AutoTag czvp8ttfqo.
+ * Never enable their 4-in-1 AutoTag (pop-under, interstitial, IPP,
+ * slider) as if it were a fixed banner.
+ */
+export function parseAdcashDisplayZoneId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const zoneId = value.trim();
+  if (!/^[a-zA-Z0-9_-]{6,32}$/.test(zoneId)) return null;
+  return zoneId === "czvp8ttfqo" ? null : zoneId;
 }
 export function parseInfolinksPid(value: unknown): number | null {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
@@ -105,6 +122,9 @@ export function resolvePublicAdSettings(
       ? raw.google_ad_slot_id.trim() : null,
     monetagAccountApproved: raw.monetag_account_approved === true,
     hilltopBannerOnlyApproved: raw.hilltopads_banner_only_approved === true,
+    adcashAccountApproved: raw.adcash_account_approved === true,
+    adcashServingEnabled: raw.adcash_ads_enabled === true,
+    adcashDisplayZoneId: parseAdcashDisplayZoneId(raw.adcash_display_zone_id),
     ezoicServingEnabled: raw.ezoic_ads_enabled === true,
     infolinksPid: raw.infolinks_pid == null || raw.infolinks_pid === ""
       ? DEFAULT_INFOLINKS_PID

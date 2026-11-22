@@ -5,6 +5,7 @@ import { recordAdminAudit } from "@/lib/admin-audit.server";
 import {
   DEFAULT_AD_PROVIDER_SETTINGS,
   parseEzoicPlaceholderId,
+  parseAdcashDisplayZoneId,
   parseInfolinksPid,
   parseMonetagMetaValue,
   NETWORK_ORDER,
@@ -113,6 +114,7 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
         "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
         "monetag_verification_name", "monetag_verification_content",
         "monetag_account_approved", "hilltopads_banner_only_approved",
+        "adcash_account_approved", "adcash_ads_enabled", "adcash_display_zone_id",
       ];
       const { data, error } = await supabaseAdmin
         .from("play_page_config")
@@ -200,6 +202,18 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
         throw new Error("Invalid Monetag verification metadata. Paste only the dashboard meta tag value, not HTML or JavaScript.");
       }
       data = { ...data, value: raw };
+    }
+    if (data.key === "adcash_display_zone_id") {
+      const zone = typeof data.value === "string" ? data.value.trim() : "";
+      if (zone && parseAdcashDisplayZoneId(zone) === null) {
+        throw new Error("Enter an Adcash Display zone ID, not the AutoTag zone or HTML code.");
+      }
+      data = { ...data, value: zone };
+    }
+    if (data.key === "adcash_account_approved" || data.key === "adcash_ads_enabled") {
+      if (typeof data.value !== "boolean") {
+        throw new Error("Adcash account and serving flags must be true or false.");
+      }
     }
     if (data.key === "infolinks_pid") {
       const pid = parseInfolinksPid(data.value);

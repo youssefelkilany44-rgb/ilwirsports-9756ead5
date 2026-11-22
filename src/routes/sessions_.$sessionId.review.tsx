@@ -16,6 +16,7 @@ import { isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads
 import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
 import { MonetagDirectLinkCard } from "@/components/ads/MonetagDirectLinkCard";
 import { HilltopAdsLiveBanner } from "@/components/ads/HilltopAdsSandboxPreview";
+import { AdcashDisplaySlot } from "@/components/ads/AdcashDisplaySlot";
 import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
   SessionReviewSection,
@@ -88,9 +89,15 @@ export const Route = createFileRoute("/sessions_/$sessionId/review")({
       getReviewStoreHighlights().catch(() => [] as ReviewStoreHighlight[]),
       SSR_LOADER_DEADLINE_MS, [] as ReviewStoreHighlight[], "review store spotlight",
     );
-    const publicAdSettings = isEligiblePublicReviewPublisherArticle({
-      article, story: recap?.story,
-    }) ? resolvePublicAdSettings(adConfig) : null;
+    // R262: public review display placements must NOT depend on an optional
+    // indexable article. Keep minimal public publisher state separate from
+    // the stricter article-only AdSense eligibility above.
+    const publicAdSettings = await withDeadline(
+      getPublicAdProviderSettings().catch(() => null),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "review public publisher settings",
+    );
     return { recap, article, storySlug, adSlotId, publicAdSettings, storeProducts };
   },
   head: ({ loaderData }) => ({
@@ -416,7 +423,7 @@ export function SessionReviewRouteComponent({
   const fetchPublicAdSettings = useServerFn(getPublicAdProviderSettings);
   const adSettingsQ = useQuery({
     queryKey: ["review-public-ad-provider-settings"],
-    enabled: Boolean(initialPublicAdSettings),
+    enabled: true,
     initialData: initialPublicAdSettings ?? undefined,
     queryFn: () => fetchPublicAdSettings(),
     staleTime: 15_000,
@@ -558,7 +565,8 @@ export function SessionReviewRouteComponent({
               googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
           </section>
         )}
-      {session?.visibility === "public" && windowState.state === "open" && (
+      {session?.visibility === "public" &&
+        (windowState.state === "open" || windowState.state === "closed") && (
         <section data-testid="review-visual-banner-placements" aria-label="Sponsored advertising"
           className="flex w-full flex-col items-center gap-3 empty:hidden">
           <MonetagDirectLinkCard
@@ -569,6 +577,12 @@ export function SessionReviewRouteComponent({
             enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("hilltopads") &&
               (adSettingsQ.data ?? initialPublicAdSettings)?.hilltopBannerOnlyApproved === true)}
             paddingX={0} />
+          <AdcashDisplaySlot
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("adcash") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashAccountApproved === true &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashServingEnabled === true)}
+            zoneId={(adSettingsQ.data ?? initialPublicAdSettings)?.adcashDisplayZoneId}
+            placement="review" />
         </section>
       )}
       {session && windowState.state === "open" && (

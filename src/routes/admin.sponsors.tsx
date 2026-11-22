@@ -41,7 +41,7 @@ import {
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import {
-  NETWORK_ORDER, parseEzoicPlaceholderId, parseInfolinksPid,
+  NETWORK_ORDER, parseEzoicPlaceholderId, parseInfolinksPid, parseAdcashDisplayZoneId,
   resolvePublicAdSettings, type AdNetwork,
 } from "@/lib/ad-provider";
 
@@ -1300,6 +1300,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const adProviderSettings = resolvePublicAdSettings(config);
   const [ezoicIdDraft, setEzoicIdDraft] = useState("");
   const [infolinksIdDraft, setInfolinksIdDraft] = useState("");
+  const [adcashIdDraft, setAdcashIdDraft] = useState("");
   const [monetagNameDraft, setMonetagNameDraft] = useState("");
   const [monetagContentDraft, setMonetagContentDraft] = useState("");
   useEffect(() => {
@@ -1308,6 +1309,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   useEffect(() => {
     setMonetagContentDraft(adProviderSettings.monetagVerificationContent ?? "");
   }, [adProviderSettings.monetagVerificationContent]);
+  useEffect(() => {
+    setAdcashIdDraft(adProviderSettings.adcashDisplayZoneId ?? "");
+  }, [adProviderSettings.adcashDisplayZoneId]);
   useEffect(() => {
     setInfolinksIdDraft(adProviderSettings.infolinksPid === null ? "" : String(adProviderSettings.infolinksPid));
   }, [adProviderSettings.infolinksPid]);
@@ -1519,7 +1523,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 {network === "adsense" ? "Google AdSense" :
                   network === "ezoic" ? "Ezoic" :
                   network === "infolinks" ? "Infolinks" :
-                  network === "hilltopads" ? "HilltopAds" : "Monetag"}
+                  network === "hilltopads" ? "HilltopAds" : network === "monetag" ? "Monetag" : "Adcash"}
               </span>
               <input
                 data-testid={`ad-network-toggle-${network}`}
@@ -1847,6 +1851,59 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               are required before this placement can be re-enabled. Site verification
               and an approved zone are not proof that an arbitrary creative is safe.
             </p>
+          </div>
+        ) : null}
+        {adProviderSettings.enabledProviders.includes("adcash") ? (
+          <div className="space-y-3 rounded-xl border border-emerald-300/25 bg-emerald-300/5 p-4"
+            data-testid="adcash-display-settings">
+            <p className="text-xs font-semibold text-foreground">Adcash — genuine inline Display banner</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Owner's new AutoTag zone <code>czvp8ttfqo</code> includes Pop-Under,
+              Interstitial, In-Page Push and Video Slider. It is NOT a Display
+              banner; it is deliberately not injected into a fixed box or run
+              as a background popup. Create a separate Display zone in Adcash
+              and paste ONLY that Display zone ID below. The official
+              <code> aclib.runBanner</code> integration renders into a controlled
+              container on eligible public pages and before session MVP.
+            </p>
+            <a href="https://support.adcash.com/en/articles/383-wordpress-zone-script-integration-interstitial-in-page-push-and-display-ads"
+              target="_blank" rel="noopener noreferrer"
+              className="text-xs text-emerald-300 underline">
+              Adcash Display integration instructions
+            </a>
+            <label htmlFor="adcash-display-zone" className="block text-xs font-medium text-foreground">
+              Dedicated Adcash Display zone ID (NOT AutoTag czvp8ttfqo)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="adcash-display-zone" value={adcashIdDraft}
+                onChange={(e) => setAdcashIdDraft(e.target.value)}
+                placeholder="Paste your approved Display zone ID"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+              <button type="button"
+                disabled={configMutation.isPending ||
+                  (adcashIdDraft.trim() !== "" && !parseAdcashDisplayZoneId(adcashIdDraft)) ||
+                  adcashIdDraft.trim() === (adProviderSettings.adcashDisplayZoneId ?? "")}
+                onClick={() => saveKey("adcash_display_zone_id", adcashIdDraft.trim())}
+                className="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white disabled:opacity-40">
+                Save Display ID
+              </button>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                data-testid="adcash-account-approval"
+                checked={adProviderSettings.adcashAccountApproved === true}
+                disabled={configMutation.isPending}
+                onChange={(e) => saveKey("adcash_account_approved", e.target.checked)} />
+              <span>I confirm Adcash has validated this website and approved this Display zone.</span>
+            </label>
+            <label className="flex items-start gap-2 text-xs text-foreground">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
+                data-testid="adcash-serving-toggle"
+                checked={adProviderSettings.adcashServingEnabled === true}
+                disabled={configMutation.isPending}
+                onChange={(e) => saveKey("adcash_ads_enabled", e.target.checked)} />
+              <span>Enable the approved Adcash Display zone (ads consent required; no AutoTag).</span>
+            </label>
           </div>
         ) : null}
         {adProviderSettings.enabledProviders.includes("adsense") ? (

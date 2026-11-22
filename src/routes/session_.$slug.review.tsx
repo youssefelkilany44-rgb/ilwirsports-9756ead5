@@ -8,7 +8,7 @@ import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
 import { publicReviewArticleAdSlot, isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads";
 import { resolvePublicAdSettings } from "@/lib/ad-provider";
-import { getPlayPageConfig } from "@/lib/play-page.functions";
+import { getPlayPageConfig, getPublicAdProviderSettings } from "@/lib/play-page.functions";
 
 export const Route = createFileRoute("/session_/$slug/review")({
   loader: async ({ params }) => {
@@ -38,13 +38,22 @@ export const Route = createFileRoute("/session_/$slug/review")({
       getPublicArticle({ data: { slug: storySlug } }).catch(() => null),
       SSR_LOADER_DEADLINE_MS, null, "slug review full published article",
     ) : null;
-    const config = article && !article.is_session_article_noindex
+    const eligibleArticle = isEligiblePublicReviewPublisherArticle({
+      article, story: recap?.story,
+    });
+    const config = eligibleArticle && article && !article.is_session_article_noindex
       ? await withDeadline(getPlayPageConfig().catch(() => ({})), SSR_LOADER_DEADLINE_MS, {}, "review public ad config")
       : {};
     const adSlotId = publicReviewArticleAdSlot({ article, story: recap?.story, config });
-    const publicAdSettings = isEligiblePublicReviewPublisherArticle({
-      article, story: recap?.story,
-    }) ? resolvePublicAdSettings(config) : null;
+    // R262: the public premium-slug review must receive the same independent
+    // banner settings as the UUID route. Article/noindex status is still
+    // enforced separately for AdSense, not Monetag display-link inventory.
+    const publicAdSettings = await withDeadline(
+      getPublicAdProviderSettings().catch(() => null),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "slug review banner provider settings",
+    );
     return { sessionId: preview.id, title: preview.title, recap, article, storySlug, adSlotId, publicAdSettings };
   },
   head: ({ loaderData }) => ({
