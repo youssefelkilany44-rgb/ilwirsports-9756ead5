@@ -1371,6 +1371,16 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
       if (vars.key === "google_ad_slot_id") setGAdServerError("");
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["play-page-config"] });
+      if (vars.key.startsWith("ad_") || vars.key.startsWith("monetag_") ||
+          vars.key.startsWith("ezoic_") || vars.key.startsWith("infolinks_") ||
+          vars.key.startsWith("google_ad_")) {
+        window.dispatchEvent(new Event("ilwir:ad-network-config-changed"));
+        if (typeof BroadcastChannel !== "undefined") {
+          const channel = new BroadcastChannel("ilwir-ad-network-config");
+          channel.postMessage("updated");
+          channel.close();
+        }
+      }
     },
     onError: (err: unknown, vars) => {
       const msg = err instanceof Error ? err.message : "Couldn't save. Please try again.";
@@ -1586,7 +1596,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                   adProviderSettings.ezoicPlaceholderId === null || configMutation.isPending}
                 onChange={(e) => saveKey("ezoic_ads_enabled", e.target.checked)} />
               <span>Permit Ezoic ad requests after approval
-                <span className="block text-muted-foreground">Also requires ADS_ENABLED=true at deployment. No ad requests in connection-only mode.</span>
+                <span className="block text-muted-foreground">Independent network toggle; still requires approval, a real placeholder and Ezoic consent. No requests in connection-only mode.</span>
               </span>
             </label>
           </div>
@@ -1642,7 +1652,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               />
               <span>Permit Infolinks script and automatic ad formats on /play after approval
                 <span className="block text-muted-foreground">
-                  ADS_ENABLED must also be enabled. Script may create InText/InFold formats outside
+                  Requires actual account approval and visitor consent. Script may create InText/InFold formats outside
                   the banner anchor. Verify actual creatives and privacy before activation.
                 </span>
               </span>
@@ -1654,11 +1664,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                data-testid="monetag-settings">
             <p className="text-xs font-semibold text-foreground">Monetag — website verification (site 3587918)</p>
             <p className="text-xs text-muted-foreground leading-5">
-              Your uploaded sw.js imports third-party push ad code from 3nbf4.com
-              (zone 12317982). ILWIR already has a root-scope Firebase Messaging
-              service worker. The downloaded Monetag worker is intentionally NOT
-              installed or registered because it could replace notification handling
-              or start intrusive advertising. This provider is currently verification-only.
+              Monetag verified ilwirsports.app and issued Vignette Banner zone
+              12322236 (owner screenshot). This is a centered overlay with a close
+              button, not a fixed 480px AdSense-style banner. The exact n6wxm.com
+              vendor snippet is staged in the /play HTML head; loading it requires
+              an explicit test click and the viewer's advertising consent.
+              No push worker, popup, or automatic vignette is enabled.
             </p>
             <p className="text-xs leading-5 text-muted-foreground">
               Open Monetag Websites, select your site, click Other options,
@@ -1667,11 +1678,18 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               After this release is published, check the homepage source for the
               exact tag and use Monetag's Verify button.
             </p>
-            <a href="https://publishers.monetag.com/sites/3587918" target="_blank"
-               rel="noopener noreferrer"
-               className="text-xs font-medium text-emerald-300 underline">
-              Open Monetag site verification
-            </a>
+            <div className="flex flex-wrap gap-3">
+              <a href="https://publishers.monetag.com/sites/3587918/zone/12322236"
+                 target="_blank" rel="noopener noreferrer"
+                 className="text-xs font-medium text-emerald-300 underline">
+                Monetag Vignette installation check
+              </a>
+              <a href="/play" target="_blank" rel="noopener noreferrer"
+                 data-testid="monetag-live-link"
+                 className="text-xs font-medium text-emerald-300 underline">
+                View live Monetag integration on /play
+              </a>
+            </div>
             <label htmlFor="monetag-meta-name" className="block text-xs font-medium text-foreground">
               Verification meta name (from Monetag Other options)
             </label>
@@ -1708,9 +1726,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </div>
             {adProviderSettings.monetagVerificationName && adProviderSettings.monetagVerificationContent ? (
               <p className="text-xs text-emerald-300">
-                Verification values saved. The public homepage will include the
-                safe meta tag when this release is deployed; verify its presence
-                before clicking Monetag's Verify button.
+                Monetag ownership meta values saved on the public homepage.
+                The owner confirmed site Verified; Vignette zone 12322236 is
+                configured to request ads on /play when enabled and consented.
               </p>
             ) : (
               <p className="text-xs text-amber-300">
@@ -1719,9 +1737,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              We will add a suitable display ad zone only after verification and
-              review of its actual creative format. No popunder, notification-push,
-              redirect or intrusive multi-tag is authorized.
+              Website verified; Vignette zone 12322236 supplied, but installation
+              detection and real creative fill remain to be checked in Monetag.
+              On /play the enabled Vignette requests a real creative automatically
+              after the visitor has allowed advertising. This is not a
+              stackable AdSense-sized banner. Actual fill and installation
+              detection are decided by Monetag, not by this toggle.
             </p>
           </div>
         ) : null}
@@ -1752,18 +1773,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </div>
             <p className="text-xs leading-5 text-amber-300">
               Verified HilltopAds site 931448 and APPROVED ad zone #7648581
-              (firstbox, MultiTag Banner). The official vendor documentation
-              confirms this format also opens popups. The uploaded zone tag
-              is therefore NOT auto-loaded into the public app.
-              Use the isolated manual test below, with ILWIR advertising consent,
-              to inspect the 300x250 region. The iframe blocks popups, navigation
-              and same-origin access; actual ad fill is not guaranteed.
+              (firstbox, MultiTag Banner). Official vendor documentation says
+              this format can also open popups. When HilltopAds is enabled and
+              the visitor has allowed ads, ILWIR auto-requests the real zone
+              inside a popup-blocking sandbox and only shows a filled in-page
+              creative. No test button, popups or forced empty banner card.
             </p>
-            <a href="/play?hilltop_test=1"
+            <a href="/play"
               target="_blank" rel="noopener noreferrer"
               className="inline-block text-xs font-semibold text-emerald-300 underline"
-              data-testid="hilltopads-qa-link">
-              Preview approved HilltopAds zone safely on /play
+              data-testid="hilltopads-live-link">
+              View automatically selected HilltopAds zone on /play
             </a>
             <p className="text-xs leading-5 text-muted-foreground">
               For permanent banners inside ILWIR's existing AdSense-size blocks,

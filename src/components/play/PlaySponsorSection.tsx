@@ -13,6 +13,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PartnerWall } from "@/components/sponsors/SponsorDock";
 import type { SponsorDTO } from "@/lib/sponsors.functions";
 import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
+import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { resolvePublicAdSettings } from "@/lib/ad-provider";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -123,7 +124,8 @@ export function PlaySponsorSection() {
         return {} as Record<string, unknown>;
       }
     },
-    staleTime: 60_000,
+    staleTime: 15_000,
+    refetchInterval: 45_000,
     retry: 1,
   });
 
@@ -148,6 +150,14 @@ export function PlaySponsorSection() {
 
   return (
     <>
+      {/* One prior browser permission choice, not a test button for each network.
+          In-session settings changes and 45-second polling alter the real ads
+          without reloading /play. Consent remains independently revocable. */}
+      <ConsentBanner enabled={!configLoading && selectedAdNetwork.enabledProviders.some(
+        (name) => name === "monetag" || name === "hilltopads" ||
+          (name === "infolinks" && selectedAdNetwork.infolinksApproved &&
+           selectedAdNetwork.infolinksServingEnabled),
+      )} />
       {/* BLOCK 1 — Sponsor showcase ("Powered by") via PartnerWall */}
       {sponsorsLoading ? (
         <PartnerWallSkeleton />

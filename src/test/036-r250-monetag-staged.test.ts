@@ -61,7 +61,7 @@ describe("R250 Monetag verification staging without root service-worker replacem
     const slot = source("src/components/ads/AdSlot.tsx");
     const stack = source("src/components/ads/AdNetworkStack.tsx");
     expect(slot).toContain('provider === "monetag"');
-    expect(stack).toContain("Monetag remains verification-only");
+    expect(stack).toContain("<MonetagVignetteLive");
     expect(stack).not.toContain('importScripts(');
     expect(stack).not.toContain("serviceWorker.register");
   });
@@ -70,7 +70,7 @@ describe("R250 Monetag verification staging without root service-worker replacem
     const admin = source("src/routes/admin.sponsors.tsx");
     expect(admin).toContain('data-testid="monetag-settings"');
     expect(admin).toContain("sites/3587918");
-    expect(admin).toContain("zone 12317982");
+    expect(admin).toContain("zone 12322236");
     expect(admin).toContain('saveKey("monetag_verification_name"');
     expect(admin).toContain('saveKey("monetag_verification_content"');
     expect(admin).toContain("Other options");

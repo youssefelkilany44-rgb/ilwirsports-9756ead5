@@ -18,7 +18,7 @@ describe("Spec036 R253 — obsolete vendor removed without disrupting approved p
     expect(server).toContain('["adsterra_script_url", "adsterra_container_id", "ad_script_id"]');
     const stack = read("src/components/ads/AdNetworkStack.tsx");
     expect(read("src/lib/ad-provider.ts")).toContain("NETWORK_ORDER");
-    expect(stack).toContain("<HilltopAdsSandboxPreview");
+    expect(stack).toContain("<HilltopAdsLiveBanner");
   });
   it("preserves the safe Monetag ownership metadata in the public root HTML", () => {
     const root = read("src/components/root/RootShell.tsx");
@@ -27,10 +27,9 @@ describe("Spec036 R253 — obsolete vendor removed without disrupting approved p
   });
   it("offers an explicit, reversible Hilltop test consent step without automatically granting", () => {
     const source = read("src/components/ads/HilltopAdsSandboxPreview.tsx");
-    expect(source).toContain('if (getAdsConsent() !== "granted")');
-    expect(source).toContain('data-testid="hilltopads-qa-consent"');
-    expect(source).toContain('setAdsConsent("granted")');
-    expect(source).toContain('href="/settings/ads-debug"');
+    expect(source).toContain('getAdsConsent() === "granted"');
+    expect(source).toContain('window.addEventListener("ilwir:ads-consent"');
+    expect(source).toContain('data-testid="hilltopads-live-frame"');
     expect(source).toContain('sandbox="allow-scripts"');
   });
 });

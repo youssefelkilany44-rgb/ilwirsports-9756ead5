@@ -30,8 +30,8 @@ describe("Spec036 R249 HilltopAds ownership and non-serving provider", () => {
   it("requires real zone-code review before rendering any HilltopAds unit", () => {
     const stack = readFileSync("src/components/ads/AdNetworkStack.tsx", "utf8");
     const slot = readFileSync("src/components/ads/AdSlot.tsx", "utf8");
-    expect(stack).toContain("<HilltopAdsSandboxPreview");
-    expect(stack).toContain("The normal /play view never loads this zone");
+    expect(stack).toContain("<HilltopAdsLiveBanner");
+    expect(stack).toContain("sandbox blocks its default popup");
     expect(slot).toContain('provider === "hilltopads"');
     expect(stack).not.toContain("hilltopads.com");
   });

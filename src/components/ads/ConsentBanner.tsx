@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { setAdsConsent } from "@/components/ads/AdSenseLoader";
-import { adsEnabled } from "@/lib/ads-config";
 
 const SEEN_KEY = "ilwir.ads_consent_seen";
 
@@ -15,15 +14,11 @@ const SEEN_KEY = "ilwir.ads_consent_seen";
  * event), and never reappears. Worship/transactional surfaces are already
  * ad-free by route guards, so the banner itself carries no ad.
  */
-export function ConsentBanner() {
-  // ADS_ENABLED=false (owner decision 2026-09-19): no consent banner is shown
-  // anywhere, because no ad is ever served to ask consent for. Guarded at the
-  // mount site too, so this is belt-and-braces against a stray mount.
-  if (!adsEnabled()) return null;
-
+export function ConsentBanner({ enabled = true }: { enabled?: boolean }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (!enabled) { setVisible(false); return; }
     try {
       if (window.localStorage.getItem(SEEN_KEY)) return;
       // Only prompt where ads can actually serve — never on worship,
@@ -48,9 +43,9 @@ export function ConsentBanner() {
     } catch {
       /* storage unavailable — stay silent, consent stays denied */
     }
-  }, []);
+  }, [enabled]);
 
-  if (!visible) return null;
+  if (!enabled || !visible) return null;
 
   const choose = (next: "granted" | "denied") => {
     try {
@@ -71,7 +66,7 @@ export function ConsentBanner() {
     >
       <p className="text-sm font-semibold text-pearl">Ads help keep ILWIR free</p>
       <p className="mt-1 text-[12px] leading-relaxed text-mist">
-        Allow personalised ads, or continue with non-personalised ads only. You can change
+        Allow third-party advertising from enabled publishers, or continue without third-party ads. You can change
         this anytime in Settings.
       </p>
       <div className="mt-3 flex gap-2">
@@ -80,14 +75,14 @@ export function ConsentBanner() {
           onClick={() => choose("denied")}
           className="flex-1 rounded-full border border-border bg-background px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl"
         >
-          Essential only
+          Without third-party ads
         </button>
         <button
           type="button"
           onClick={() => choose("granted")}
           className="flex-1 rounded-full bg-pearl px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx"
         >
-          Allow all
+          Allow ads
         </button>
       </div>
     </div>

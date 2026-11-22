@@ -13,11 +13,11 @@ const documentAttributes = {
 };
 
 describe("Spec036 R251: Ezoic SSR connection and Infolinks identity", () => {
-  it("loads Ezoic public connection independently of selected ad providers", () => {
+  it("includes connection bootstrap when Ezoic is enabled, but not when turned off", () => {
     const root = source("src/components/root/RootShell.tsx");
     expect(root).toContain('const loadEzoicConnection =');
     expect(root).toContain('ezoicConnectionAllowed(pathname) &&');
-    expect(root).not.toContain('activeNetworks.includes("ezoic") &&');
+    expect(root).toContain('activeNetworks.includes("ezoic") &&');
     expect(root).toContain("ezoicanalytics.com/analytics.js");
     expect(root).toContain("disableInterstitial:true");
     expect(root).toContain('window.ezstandalone.cmd.push(function()');
@@ -28,7 +28,7 @@ describe("Spec036 R251: Ezoic SSR connection and Infolinks identity", () => {
       <RootShell
         documentAttributes={documentAttributes}
         adProvider="off"
-        enabledProviders={[]}
+        enabledProviders={["ezoic"]}
         headContent={null}
         scripts={null}
       >

@@ -565,6 +565,25 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // A publisher toggle is applied without a hard page refresh. Changes
+  // broadcast to other same-origin tabs, while public /play also polls every
+  // 45s to pick up edits from a different visitor/device.
+  useEffect(() => {
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ["play-page-config"] });
+      void router.invalidate();
+    };
+    window.addEventListener("ilwir:ad-network-config-changed", refresh);
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel("ilwir-ad-network-config");
+      channel.onmessage = (e) => { if (e.data === "updated") refresh(); };
+    }
+    return () => {
+      window.removeEventListener("ilwir:ad-network-config-changed", refresh);
+      channel?.close();
+    };
+  }, [queryClient, router]);
   useEffect(() => {
     // Infolinks dynamically injects third-party formats and does not expose a
     // trusted teardown API. A full reload on leaving /play prevents its ads
@@ -962,8 +981,8 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            {adsEnabled() && (adNetwork.enabledProviders.includes("adsense") ||
-              (adNetwork.enabledProviders.includes("infolinks") && adNetwork.infolinksApproved && adNetwork.infolinksServingEnabled)) && <ConsentBanner />}
+            {pathname !== "/play" && adsEnabled() &&
+              adNetwork.enabledProviders.includes("adsense") && <ConsentBanner enabled />}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />

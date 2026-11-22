@@ -87,7 +87,8 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
     expect(root).toContain('pathname === "/play" || hideBottomNav');
     expect(root).toContain("window.location.replace(window.location.href)");
     expect(root).toContain("__ilwirInfolinksLoaded");
-    expect(root).toContain('adNetwork.enabledProviders.includes("infolinks") && adNetwork.infolinksApproved && adNetwork.infolinksServingEnabled');
+    expect(root).toContain('pathname !== "/play" && adsEnabled()');
+    expect(source("src/components/play/PlaySponsorSection.tsx")).toContain('refetchInterval: 45_000');
   });
   it("validates admin writes with an allowlist and exposes three independent toggles", () => {
     const admin = source("src/routes/admin.sponsors.tsx");

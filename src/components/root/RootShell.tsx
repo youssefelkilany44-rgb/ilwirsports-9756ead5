@@ -71,21 +71,21 @@ export function RootShell({
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));
-  // R251: Official Ezoic Setup Assistant requires these scripts to exist in
-  // initial server-rendered HTML. A database/admin toggle prevented its crawler
-  // from seeing them, so connect on all eligible public reading pages whether
-  // or not this provider has been selected to serve actual ad units.
-  // This connection-only bootstrap does not call showAds().
+  // After connection succeeded, the owner's toggle must control whether the
+  // Ezoic connection is present. No vendor request when Ezoic is OFF.
+  // Infolinks publisher identity is likewise scoped to its own selection.
   const loadEzoicConnection =
+    activeNetworks.includes("ezoic") &&
     ezoicConnectionAllowed(pathname) &&
     !isAdForbiddenRoute(pathname);
   const showInfolinksPublisherIdentity =
+    activeNetworks.includes("infolinks") &&
     pathname === "/play" && !isAdForbiddenRoute(pathname);
   const loadInfolinks =
     infolinksMayServe({
       enabledProviders: [...activeNetworks],
       infolinksPid, infolinksApproved, infolinksServingEnabled,
-    }, adsEnabled(), pathname) && !isAdForbiddenRoute(pathname);
+    }, true, pathname) && !isAdForbiddenRoute(pathname);
   return (
     <html
       lang={documentAttributes.lang}
@@ -133,6 +133,29 @@ export function RootShell({
             No push/multitag worker is installed or registered. */}
         {pathname === "/" && monetagVerificationName && monetagVerificationContent ? (
           <meta name={monetagVerificationName} content={monetagVerificationContent} />
+        ) : null}
+        {/* Monetag verified Vignette zone #12322236. Exact vendor source is
+            represented in SSR head; automatically executes for an enabled /play
+            provider when previously-granted consent exists. No QA button. */}
+        {pathname === "/play" && activeNetworks.includes("monetag") ? (
+          <script
+            data-testid="monetag-vignette-head-bootstrap"
+            dangerouslySetInnerHTML={{
+              __html:
+                "window.__ilwirLoadMonetagVignette=function(){" +
+                "try{" +
+                "if(location.pathname!=='/play')return false;" +
+                "if(localStorage.getItem('ilwir.ads_consent')!=='granted')return false;" +
+                "if(document.querySelector('script[data-zone=12322236]'))return true;" +
+                "(function(s){s.dataset.zone='12322236',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));" +
+                "return true;}catch(e){return false;}};" +
+                "window.__ilwirLoadMonetagVignette();" +
+                "window.addEventListener('ilwir:ads-consent',function(e){" +
+                "if(e.detail==='granted')window.__ilwirLoadMonetagVignette();" +
+                "else document.querySelectorAll('script[data-zone=12322236]').forEach(function(s){s.remove()});" +
+                "});",
+            }}
+          />
         ) : null}
         {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
             Sets consent defaults, THEN appends gtag.js and (only while ads are

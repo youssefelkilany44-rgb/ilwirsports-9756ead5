@@ -4,8 +4,9 @@
  * Never fabricate ad creatives, fill or partner approval.
  */
 import { AdSlot } from "./AdSlot";
-import { HilltopAdsSandboxPreview } from "./HilltopAdsSandboxPreview";
-import { adsEnabled } from "@/lib/ads-config";
+import { HilltopAdsLiveBanner } from "./HilltopAdsSandboxPreview";
+import { MonetagVignetteLive } from "./MonetagVignetteLive";
+import { InfolinksLiveLoader } from "./InfolinksLiveLoader";
 import {
   infolinksMayServe,
   type PublicAdProviderSettings,
@@ -26,7 +27,9 @@ export function AdNetworkStack({
 
   const enabled = settings.enabledProviders;
   if (enabled.length === 0) return null;
-  const infolinksActive = infolinksMayServe(settings, adsEnabled(), "/play");
+  // Ezoic and Infolinks serving flags/approval are their own administrator
+  // switches. ADS_ENABLED controls legacy AdSense, not these network toggles.
+  const infolinksActive = infolinksMayServe(settings, true, "/play");
 
   return (
     <section
@@ -48,18 +51,18 @@ export function AdNetworkStack({
           ezoicServingEnabled={settings.ezoicServingEnabled}
         />
       ) : null}
-      {/* Owner-provided HilltopAds zone #7648581 is APPROVED but is a
-          MultiTag Banner that also opens a popup by default (vendor docs).
-          Explicit /play?hilltop_test=1 + user click + consent opens a
-          popup-blocking sandbox QA frame at the existing placement only.
-          The normal /play view never loads this zone or any popup script. */}
-      <HilltopAdsSandboxPreview
+      {/* Real Hilltop zone requested automatically when consent and toggle
+          allow it; sandbox blocks its default popup and top navigation.
+          No-fill units collapse instead of displaying a fake placeholder. */}
+      <HilltopAdsLiveBanner
         enabled={enabled.includes("hilltopads")}
         paddingX={paddingX}
       />
-      {/* Monetag remains verification-only until official approval and a
-          family-friendly display zone are supplied. Never register the uploaded
-          root-scope push / sw.js or inject its 3nbf4.com code here. */}
+      {/* Monetag's confirmed Vignette is an overlay, not a banner card.
+          It loads automatically whenever the admin toggle and visitor consent
+          allow it on /play. No extra QA click or push worker. */}
+      <MonetagVignetteLive enabled={enabled.includes("monetag")} />
+      <InfolinksLiveLoader active={infolinksActive} pid={settings.infolinksPid} />
       {infolinksActive ? (
         <div
           data-ad-provider="infolinks"

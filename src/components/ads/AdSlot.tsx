@@ -225,7 +225,7 @@ function EzoicPlacement({
   const mayServe = !suppressed && !isAdForbiddenRoute(pathname) && ezoicMayServe({
     provider: "ezoic", ezoicPlaceholderId: id,
     ezoicApproved, ezoicServingEnabled,
-  }, adsEnabled(), pathname);
+  }, true, pathname);
 
   useEffect(() => {
     if (!mayServe || id === null || typeof window === "undefined") return;
@@ -240,6 +240,17 @@ function EzoicPlacement({
       // No impression/filled status is invented or reported here.
       standalone.showAds?.(id);
     });
+    // Official Ezoic SPA API: remove the previous placeholder without a
+    // browser refresh when its network toggle turns off.
+    return () => {
+      const current = (window as typeof window & {
+        ezstandalone?: { cmd?: Array<() => void>;
+          destroyPlaceholders?: (id: number) => void };
+      }).ezstandalone;
+      if (!current) return;
+      current.cmd = current.cmd || [];
+      current.cmd.push(() => current.destroyPlaceholders?.(id));
+    };
   }, [mayServe, id]);
 
   if (!mayServe || id === null) return null;
