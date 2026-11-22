@@ -69,9 +69,12 @@ export function HilltopAdsLiveBanner({ enabled, paddingX = 24 }: {
   return (
     <div data-testid="hilltopads-live-slot" data-provider="hilltopads"
       data-fill={filled ? "detected" : "pending"}
-      className="relative mx-auto w-full max-w-[480px]"
-      style={{ boxSizing: "border-box", paddingInline: paddingX,
-        height: filled ? 258 : 0, marginBottom: filled ? 24 : 0, overflow: "hidden" }}>
+      className={`relative isolate mx-auto w-full max-w-[336px] transition-[height,opacity,box-shadow] duration-200
+        ${filled
+          ? "rounded-[24px] border border-[#a98b4f]/50 bg-[radial-gradient(ellipse_at_50%_0%,rgba(42,123,94,0.24),rgba(4,12,11,0.98)_75%)] shadow-[0_18px_45px_-25px_rgba(7,122,88,0.5),inset_0_1px_0_rgba(237,202,121,0.28)]"
+          : "border-transparent bg-transparent"}`}
+      style={{ boxSizing: "border-box", paddingInline: Math.min(paddingX, 12),
+        height: filled ? 276 : 0, marginBottom: filled ? 20 : 0, overflow: "hidden" }}>
       <iframe
         ref={frameRef}
         title="HilltopAds advertisement"
@@ -82,7 +85,7 @@ export function HilltopAdsLiveBanner({ enabled, paddingX = 24 }: {
         srcDoc={HILLTOP_SANDBOX_DOCUMENT}
         width={300}
         height={250}
-        className="absolute left-1/2 top-1 -translate-x-1/2 border-0"
+        className="absolute left-1/2 top-3 -translate-x-1/2 overflow-hidden rounded-xl border-0 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
       />
     </div>
   );

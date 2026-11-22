@@ -44,7 +44,7 @@ export function MonetagDirectLinkCard({
         target="_blank" rel="sponsored noopener noreferrer"
         data-monetag-zone="12323822"
         aria-label="Sponsored advertisement: discover offers on a separate website"
-        className="group relative mx-auto block w-full max-w-[480px] overflow-hidden rounded-[20px] border border-gold/35 bg-[#061913] shadow-[0_14px_44px_-25px_rgba(50,177,129,0.32)] transition duration-200 hover:-translate-y-0.5 hover:border-gold/75 hover:shadow-[0_16px_45px_-24px_rgba(218,177,96,0.48)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
+        className="group relative isolate mx-auto block w-full max-w-[480px] overflow-hidden rounded-[22px] border border-gold/50 bg-[#061913] shadow-[0_22px_54px_-27px_rgba(18,144,97,0.48),inset_0_1px_0_rgba(237,202,121,0.3)] ring-1 ring-emerald-400/10 transition duration-200 hover:-translate-y-0.5 hover:border-gold/75 hover:shadow-[0_25px_60px_-24px_rgba(218,177,96,0.38)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
         <img
           src="/ads/monetag-discover-banner.svg"
           alt="Sponsored: Discover more. Explore offers from our advertising partner."

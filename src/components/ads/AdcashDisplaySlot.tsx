@@ -30,9 +30,18 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
 }) {
   const [consented, setConsented] = useState(false);
   const [hasCreative, setHasCreative] = useState(false);
+  const [scale, setScale] = useState(1);
   const frameRef = useRef<HTMLDivElement>(null);
   const uniqueId = useId().replace(/:/g, "");
   const actualZone = parseAdcashDisplayZoneId(zoneId);
+  useEffect(() => {
+    // Preserve the provider's native 336x280 creative at every viewport size.
+    // Scale the rendered unit on narrow phones instead of clipping its CTA.
+    const update = () => setScale(Math.min(1, Math.max(0.65, (window.innerWidth - 48) / ADCASH_DISPLAY_SIZE.width)));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
   useEffect(() => {
     const update = () => setConsented(getAdsConsent() === "granted");
     update();
@@ -97,12 +106,17 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
   return (
     <aside data-testid="adcash-display-slot" data-placement={placement}
       aria-label="Sponsored display advertisement"
-      className="mx-auto w-full max-w-[336px]"
+      className={`relative isolate mx-auto w-full max-w-[360px] transition-[height,opacity,box-shadow] duration-200
+        ${hasCreative
+          ? "rounded-[24px] border border-[#a98b4f]/50 bg-[radial-gradient(ellipse_at_50%_0%,rgba(42,123,94,0.24),rgba(4,12,11,0.98)_75%)] shadow-[0_18px_45px_-25px_rgba(7,122,88,0.5),inset_0_1px_0_rgba(237,202,121,0.28)]"
+          : "border-transparent bg-transparent"}`}
       data-ad-size="336x280" data-zone-id={actualZone}
-      style={{ height: hasCreative ? "auto" : 0, overflow: "hidden" }}>
+      style={{ height: hasCreative ? ADCASH_DISPLAY_SIZE.height * scale + 24 : 0,
+        overflow: "hidden" }}>
       <div ref={frameRef}
         id={`ilwir-adcash-${placement}-${uniqueId}`}
-        className="mx-auto flex min-h-0 w-full max-w-[336px] items-center justify-center" />
+        className="absolute left-1/2 top-3 flex min-h-[280px] w-[336px] items-center justify-center overflow-hidden rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        style={{ transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }} />
     </aside>
   );
 }

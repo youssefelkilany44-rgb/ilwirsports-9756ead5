@@ -39,7 +39,7 @@ describe("Spec036 R255 Hilltop popup-blocking live slot", () => {
   it("collapses non-filled space and mounts only in existing play stack", () => {
     const source = read("src/components/ads/HilltopAdsSandboxPreview.tsx");
     const stack = read("src/components/ads/AdNetworkStack.tsx");
-    expect(source).toContain('height: filled ? 258 : 0');
+    expect(source).toContain('height: filled ? 276 : 0');
     expect(source).toContain('e.source !== frameRef.current?.contentWindow');
     expect(stack).not.toContain("<HilltopAdsLiveBanner");
     expect(read("src/routes/__root.tsx")).toContain("<HilltopAdsLiveBanner");
