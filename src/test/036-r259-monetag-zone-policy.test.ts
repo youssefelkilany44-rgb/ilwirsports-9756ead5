@@ -33,7 +33,7 @@ describe("Spec036 R259 new Monetag zone evidence and public layout safeguards", 
     expect(route).toContain('adSettingsQ.data.adsenseServingEnabled === true');
     expect(route).toContain('className="mb-6 empty:hidden"');
     expect(route.indexOf("review-premium-publisher-placements"))
-      .toBeLessThan(route.indexOf("review-mvp-spotlight"));
+      .toBeGreaterThan(route.indexOf("review-mvp-spotlight"));
   });
   it("reduces footer dead space while protecting bottom navigation controls", () => {
     const root = read("src/routes/__root.tsx");

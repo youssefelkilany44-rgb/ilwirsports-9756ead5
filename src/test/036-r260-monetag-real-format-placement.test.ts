@@ -42,6 +42,6 @@ describe("Spec036 R260 real Monetag formats with exact placement", () => {
     expect(review).toContain('<MonetagDirectLinkCard');
     expect(review).toContain('placement="review"');
     expect(review.indexOf('<MonetagDirectLinkCard'))
-      .toBeLessThan(review.indexOf('data-testid="review-mvp-spotlight"'));
+      .toBeGreaterThan(review.indexOf('data-testid="review-mvp-spotlight"'));
   });
 });

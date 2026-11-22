@@ -1824,3 +1824,14 @@ Evidence: docs/agents/R234_ADSENSE_PUBLIC_CONTENT_REMEDIATION_20261121.md.
 - [x] Expanded 90/90 tests across 18 suites + diff reviewer zero findings + diff whitespace check clean.
 - [ ] Protected GitHub push with TypeScript/guard; exact Lovable deployment; guest mobile Chrome verify SVG before MVP; verify toggles and denied consent; inspect no layout gaps/overflow/errors or inadvertent third-party requests.
 - [ ] Adcash dedicated Display zone still needs publisher validation and real zone ID; Hilltop safety confirmation; AdSense/Ezoic/Infolinks approvals external. No artificial ad impressions/clicks.
+
+### R263 — 23 Nov 2026 MYT: owner Adcash Display 336×280 and post-MVP placement
+- [x] Owner screenshot proves Display **336×280 zone 12481058** is created in Adcash dashboard for ilwirsports.app; it uses exact `aclib.runBanner({ zoneId: '12481058' })`. Its separate AutoTag `czvp8ttfqo` remains prohibited (Pop-Under, Interstitial, IPP, Video Slider).
+- [x] Adcash official docs https://support.adcash.com/en/articles/383-wordpress-zone-script-integration-interstitial-in-page-push-and-display-ads explicitly document `renderIn` as a CSS querySelector, matching R262 component. R263 records exact owner zone/dimensions and uses max-width 336px, keeps consent and real-creative detection. Responsive, no fake prefilled creative.
+- [x] Owner's review annotations reverse placement from before MVP to **AFTER the MVP section and BEFORE the session-review form**; moved publisher AdSense article-only placement and grouped visual Monetag SVG + independently approved Hilltop + Adcash Display after MVP for public ended sessions. No same-zone duplicate and no removal of existing homepage SVG.
+- [x] Production config saved owner Adcash numeric zone ID 12481058; added Adcash to the existing multi-publisher list, preserving Hilltop and Monetag. **Approval/serving gates remain OFF** because publisher dashboard displayed generated code but NO site compliance approval confirmation; Adcash says creating zone does not itself imply site validation.
+- [x] Sent Adcash support a reply in existing thread (publisher account 55) identifying new Display zone and asking site validation/safe mainstream creative category filtering (Gmail id 1a204422e1a67fe9). No fabricated approval.
+- [x] R263 expanded **93/93 tests across 19 files**; diff reviewer zero findings; local change whitespace checks clean.
+- [ ] Protected main push and Lovable publish with exact new source.
+- [ ] Read-only mobile browser acceptance after new deployment: screenshot exact post-MVP placement, no overflow and no AutoTag, verify homepage intact.
+- [ ] Adcash site/zone approval receipt and genuine fill; Hilltop manager banner-only/no pop-up confirmation remain external.

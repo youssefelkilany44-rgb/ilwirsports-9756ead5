@@ -552,39 +552,6 @@ export function SessionReviewRouteComponent({
           )}
         </p>
       ) : null}
-      {initialPublicAdSettings && adSettingsQ.data &&
-        session?.visibility === "public" && Boolean(recapQ.data?.session) &&
-        isEligiblePublicReviewPublisherArticle({
-          article: articleQ.data ?? null, story: recapQ.data?.story,
-        }) && adSettingsQ.data.enabledProviders.includes("adsense") &&
-        adSettingsQ.data.adsenseAccountApproved === true &&
-        adSettingsQ.data.adsenseServingEnabled === true && Boolean(initialAdSlotId) && (
-          <section data-testid="review-premium-publisher-placements"
-            aria-label="Sponsored links" className="mb-6 empty:hidden">
-            <AdNetworkStack placement="article" settings={adSettingsQ.data}
-              googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
-          </section>
-        )}
-      {session?.visibility === "public" &&
-        (windowState.state === "open" || windowState.state === "closed") && (
-        <section data-testid="review-visual-banner-placements" aria-label="Sponsored advertising"
-          className="flex w-full flex-col items-center gap-3 empty:hidden">
-          <MonetagDirectLinkCard
-            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("monetag") &&
-              (adSettingsQ.data ?? initialPublicAdSettings)?.monetagAccountApproved === true)}
-            placement="review" />
-          <HilltopAdsLiveBanner
-            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("hilltopads") &&
-              (adSettingsQ.data ?? initialPublicAdSettings)?.hilltopBannerOnlyApproved === true)}
-            paddingX={0} />
-          <AdcashDisplaySlot
-            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("adcash") &&
-              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashAccountApproved === true &&
-              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashServingEnabled === true)}
-            zoneId={(adSettingsQ.data ?? initialPublicAdSettings)?.adcashDisplayZoneId}
-            placement="review" />
-        </section>
-      )}
       {session && windowState.state === "open" && (
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
           className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">
@@ -601,6 +568,39 @@ export function SessionReviewRouteComponent({
               To vote next time, join an ILWIR SPORTS session as a player. Private player profiles remain hidden; reviewing and confirming attendance are separate.
             </p>
           )}
+        </section>
+      )}
+      {initialPublicAdSettings && adSettingsQ.data &&
+        session?.visibility === "public" && Boolean(recapQ.data?.session) &&
+        isEligiblePublicReviewPublisherArticle({
+          article: articleQ.data ?? null, story: recapQ.data?.story,
+        }) && adSettingsQ.data.enabledProviders.includes("adsense") &&
+        adSettingsQ.data.adsenseAccountApproved === true &&
+        adSettingsQ.data.adsenseServingEnabled === true && Boolean(initialAdSlotId) && (
+          <section data-testid="review-premium-publisher-placements"
+            aria-label="Sponsored links" className="mb-6 empty:hidden">
+            <AdNetworkStack placement="article" settings={adSettingsQ.data}
+              googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
+          </section>
+        )}
+      {session?.visibility === "public" &&
+        (windowState.state === "open" || windowState.state === "closed") && (
+        <section data-testid="review-visual-banner-placements" aria-label="Sponsored advertising"
+          className="mb-6 flex w-full flex-col items-center gap-4 empty:hidden">
+          <MonetagDirectLinkCard
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("monetag") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.monetagAccountApproved === true)}
+            placement="review" />
+          <HilltopAdsLiveBanner
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("hilltopads") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.hilltopBannerOnlyApproved === true)}
+            paddingX={0} />
+          <AdcashDisplaySlot
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("adcash") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashAccountApproved === true &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.adcashServingEnabled === true)}
+            zoneId={(adSettingsQ.data ?? initialPublicAdSettings)?.adcashDisplayZoneId}
+            placement="review" />
         </section>
       )}
       {detailQ.isPending ? (

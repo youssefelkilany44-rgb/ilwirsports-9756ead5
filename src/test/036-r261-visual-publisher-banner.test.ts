@@ -48,17 +48,19 @@ describe("Spec036 R261 actual graphical banner instead of text-only ad card", ()
     expect(hilltop).not.toContain("allow-popups");
     expect(hilltop).toContain("r.width>=250&&r.height>=90");
   });
-  it("renders a real visual ad before open public MVP without relying on optional recap data", () => {
+  it("renders the real visual ad AFTER the open public MVP without relying on optional recap data", () => {
     const review=read("src/routes/sessions_.$sessionId.review.tsx");
     const start=review.indexOf('data-testid="review-visual-banner-placements"');
     const mvp=review.indexOf('data-testid="review-mvp-spotlight"');
+    const end=review.indexOf("      {detailQ.isPending ? (",start);
+    const banner=review.slice(start,end);
     expect(start).toBeGreaterThan(0);
-    expect(mvp).toBeGreaterThan(start);
+    expect(start).toBeGreaterThan(mvp);
     expect(review).toContain('session?.visibility === "public" &&');
     expect(review).toContain('windowState.state === "open" || windowState.state === "closed"');
-    expect(review.slice(start,mvp)).toContain('<MonetagDirectLinkCard');
-    expect(review.slice(start,mvp)).toContain('<HilltopAdsLiveBanner');
-    expect(review.slice(start,mvp)).not.toContain('recapQ.data?.session');
-    expect(review.slice(start,mvp)).toContain('className="flex w-full flex-col items-center gap-3 empty:hidden"');
+    expect(banner).toContain('<MonetagDirectLinkCard');
+    expect(banner).toContain('<HilltopAdsLiveBanner');
+    expect(banner).not.toContain('recapQ.data?.session');
+    expect(banner).toContain('className="mb-6 flex w-full flex-col items-center gap-4 empty:hidden"');
   });
 });

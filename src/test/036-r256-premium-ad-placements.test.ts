@@ -88,7 +88,7 @@ describe("Spec036 R258 filled-only publisher placements and provider safety", ()
     expect(route).toContain("isEligiblePublicReviewPublisherArticle");
     expect(slug).toContain("isEligiblePublicReviewPublisherArticle");
     expect(route.indexOf('data-testid="review-premium-publisher-placements"'))
-      .toBeLessThan(route.indexOf('data-testid="review-mvp-spotlight"'));
+      .toBeGreaterThan(route.indexOf('data-testid="review-mvp-spotlight"'));
     expect(route).toContain('session?.visibility === "public"');
     expect(route).toContain("Boolean(recapQ.data?.session)");
     expect(route).toContain("adSettingsQ.data.adsenseAccountApproved === true");

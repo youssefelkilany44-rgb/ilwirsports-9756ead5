@@ -16,7 +16,7 @@ describe("Spec036 R262 public review banner and Adcash dedicated Display", () =>
     expect(uuid).toContain("enabled: true,");
     expect(uuid).toContain('windowState.state === "open" || windowState.state === "closed"');
     expect(uuid.indexOf('data-testid="review-visual-banner-placements"'))
-      .toBeLessThan(uuid.indexOf('data-testid="review-mvp-spotlight"'));
+      .toBeGreaterThan(uuid.indexOf('data-testid="review-mvp-spotlight"'));
     expect(uuid).toContain("<MonetagDirectLinkCard");
   });
 
@@ -62,7 +62,7 @@ describe("Spec036 R262 public review banner and Adcash dedicated Display", () =>
     expect(root).toContain("<AdcashDisplaySlot");
     expect(review).toContain('<AdcashDisplaySlot');
     expect(review).toContain('placement="review"');
-    expect(review.indexOf("<AdcashDisplaySlot")).toBeLessThan(review.indexOf('data-testid="review-mvp-spotlight"'));
+    expect(review.indexOf("<AdcashDisplaySlot")).toBeGreaterThan(review.indexOf('data-testid="review-mvp-spotlight"'));
     expect(server).toContain('"adcash_account_approved", "adcash_ads_enabled", "adcash_display_zone_id"');
   });
 });

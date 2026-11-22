@@ -1861,11 +1861,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               Owner's new AutoTag zone <code>czvp8ttfqo</code> includes Pop-Under,
               Interstitial, In-Page Push and Video Slider. It is NOT a Display
               banner; it is deliberately not injected into a fixed box or run
-              as a background popup. Create a separate Display zone in Adcash
-              and paste ONLY that Display zone ID below. The official
+              as a background popup. Use your dedicated 336×280 Display zone from Adcash
+              and save its zone ID 12481058 below. The official
               <code> aclib.runBanner</code> integration renders into a controlled
-              container on eligible public pages and before session MVP.
+              container on eligible public pages and AFTER session MVP.
             </p>
+            <p className="text-xs leading-5 text-muted-foreground">Owner screenshot: Display 336×280, zone <code>12481058</code>. Adcash must still confirm site validation before serving is authorized.</p>
             <a href="https://support.adcash.com/en/articles/383-wordpress-zone-script-integration-interstitial-in-page-push-and-display-ads"
               target="_blank" rel="noopener noreferrer"
               className="text-xs text-emerald-300 underline">
@@ -1877,7 +1878,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             <div className="flex flex-wrap gap-2">
               <input id="adcash-display-zone" value={adcashIdDraft}
                 onChange={(e) => setAdcashIdDraft(e.target.value)}
-                placeholder="Paste your approved Display zone ID"
+                placeholder="12481058 — your 336×280 Display zone"
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
               <button type="button"
                 disabled={configMutation.isPending ||

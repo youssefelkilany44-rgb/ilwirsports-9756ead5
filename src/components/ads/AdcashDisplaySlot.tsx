@@ -1,7 +1,7 @@
 /**
- * Spec036 R262 — Adcash Display placement. NOT AutoTag.
+ * Spec036 R263 — owner's dedicated Adcash Display 336×280 placement. NOT AutoTag.
  * AutoTag zone czvp8ttfqo rotates pop-under, interstitial,
- * in-page push, and slider; cannot serve a 300x250 container.
+ * in-page push, and slider; cannot serve owner Display 12481058.
  * Adcash officially documents aclib.runBanner({ zoneId, renderIn }).
  * Run only after account/site approval, admin serving toggle,
  * exact dedicated Display zone ID, and explicit visitor consent.
@@ -10,6 +10,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { getAdsConsent } from "./AdSenseLoader";
 import { parseAdcashDisplayZoneId } from "@/lib/ad-provider";
 
+export const ADCASH_OWNER_DISPLAY_ZONE = "12481058";
+export const ADCASH_DISPLAY_SIZE = { width: 336, height: 280 } as const;
 const ADCASH_LIBRARY_URL = "https://acscdn.com/script/aclib.js";
 export function isAdcashDisplayEligibleRoute(pathname: string) {
   const path = pathname.replace(/\/+$/, "") || "/";
@@ -95,11 +97,12 @@ export function AdcashDisplaySlot({ enabled, zoneId, placement = "footer" }: {
   return (
     <aside data-testid="adcash-display-slot" data-placement={placement}
       aria-label="Sponsored display advertisement"
-      className={placement === "review" ? "mx-auto w-full max-w-[480px]" : "mx-auto w-full max-w-[480px] px-3"}
+      className="mx-auto w-full max-w-[336px]"
+      data-ad-size="336x280" data-zone-id={actualZone}
       style={{ height: hasCreative ? "auto" : 0, overflow: "hidden" }}>
       <div ref={frameRef}
         id={`ilwir-adcash-${placement}-${uniqueId}`}
-        className="mx-auto flex min-h-0 w-full items-center justify-center" />
+        className="mx-auto flex min-h-0 w-full max-w-[336px] items-center justify-center" />
     </aside>
   );
 }
