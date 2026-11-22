@@ -681,7 +681,8 @@ const INVENTORY_CARDS: {
   { key: "activeProducts", label: "Active Drops", tone: "text-foreground" },
   { key: "physicalStock", label: "Physical Stock", tone: "text-foreground" },
   { key: "reservedHeld", label: "Reserved (held)", tone: "text-amber-200" },
-  { key: "netAvailable", label: "Net Available", tone: "text-muted-foreground" },
+  { key: "netAvailable", label: "On Hand Less Holds", tone: "text-muted-foreground" },
+  { key: "liveAvailable", label: "Sellable Now", tone: "text-emerald-200" },
   { key: "lowStockProducts", label: "Low-Stock Alerts", tone: "text-red-300" },
 ];
 

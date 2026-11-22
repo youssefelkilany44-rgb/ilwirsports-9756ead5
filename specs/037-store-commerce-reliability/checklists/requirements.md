@@ -1,0 +1,27 @@
+# Spec 037 — Requirements & release checklist
+
+## Specification quality
+- [x] User pain points mapped to explicit FR-037-01…18 and task IDs.
+- [x] Existing Spec 035/036 and evidence preserved; historical annotation counts not presumed current.
+- [x] Read-only R0 source/DB/tool/version audit recorded.
+- [x] Real and synthetic/sandbox inventory/order distinctions stated explicitly.
+- [x] Every P0 has a testable acceptance criterion.
+- [ ] Independent finance/security reviewer signs off order-classification and HitPay changes before implementation.
+- [ ] Confirm a real-world physical stock receipt before approved 30-SKU quantity update.
+- [ ] Confirm exact checkout promo/combine/return rules against existing backend.
+- [ ] Confirm release UX preserves draft privacy and rollback when removing top button.
+
+## Implementation/release
+- [x] 037-01 inventory source fix implemented in isolated branch and 8/8 focused tests passing.
+- [x] 037-01 diff review `scripts/review-diff.cjs` reported zero findings (before docs staging).
+- [x] Standalone full TypeScript `tsc --noEmit` passed exit 0; 8/8 focused tests; 0 diff review findings.
+- [ ] Protected pre-push guard OK (separate from standalone checks).
+- [ ] Reviewed fast-forward push or PR, no force or hook bypass.
+- [ ] Lovable imports exact SHA, production build succeeds and new deployment ID appears.
+- [ ] Admin 037-01 KPI vs live SQL: expected physical on-hand 190, live sellable 0 until inventory is corrected; mobile 320/375/493 + desktop.
+- [ ] End-to-end order 62128B1B must show entitlement rather than packing, without mutating sandbox receipt.
+- [ ] Promo/checkout/shipping provider tests use disposable sandbox only.
+- [ ] Merchant API/feed change receipts and MCP read role claims independently verified.
+- [ ] All 18 tasks have explicit status and unambiguous next action in tasks.md.
+
+No task is `LIVE_ACCEPTED` until both source/release identity and relevant live behavior are proven.

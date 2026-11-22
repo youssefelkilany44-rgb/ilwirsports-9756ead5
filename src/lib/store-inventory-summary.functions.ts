@@ -13,7 +13,12 @@ import { LOW_STOCK_THRESHOLD } from "@/lib/store-badges";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 export type InventoryVariant = { stock?: number | null; reserved?: number | null };
-export type InventoryProduct = { is_active?: boolean | null; product_variants?: InventoryVariant[] | null };
+export type InventoryProduct = {
+  is_active?: boolean | null;
+  status?: string | null;
+  product_kind?: string | null;
+  product_variants?: InventoryVariant[] | null;
+};
 
 export type InventorySummary = {
   totalProducts: number;
@@ -21,6 +26,7 @@ export type InventorySummary = {
   physicalStock: number;
   reservedHeld: number;
   netAvailable: number;
+  liveAvailable: number;
   lowStockProducts: number;
 };
 
@@ -30,24 +36,35 @@ export function summarizeInventory(products: InventoryProduct[]): InventorySumma
   let activeProducts = 0;
   let physicalStock = 0;
   let reservedHeld = 0;
+  let liveAvailable = 0;
   let lowStockProducts = 0;
 
   for (const p of products ?? []) {
     totalProducts += 1;
     const active = p.is_active === true;
     if (active) activeProducts += 1;
+    // Virtual/digital stock counters (some intentionally set to 1,000,000)
+    // must never be represented as units of physical merchandise.
+    const physical = p.product_kind === "physical";
+    const livePhysical = physical && active && p.status === "published";
     const variants = p.product_variants ?? [];
     let productStock = 0;
-    for (const v of variants) {
-      const stock = Math.max(0, v.stock ?? 0);
-      const reserved = Math.max(0, v.reserved ?? 0);
-      physicalStock += stock;
-      reservedHeld += reserved;
-      productStock += stock;
+    let productReserved = 0;
+    if (physical) {
+      for (const v of variants) {
+        const stock = Math.max(0, Number.isFinite(v.stock) ? v.stock ?? 0 : 0);
+        const reserved = Math.max(0, Number.isFinite(v.reserved) ? v.reserved ?? 0 : 0);
+        physicalStock += stock;
+        reservedHeld += reserved;
+        productStock += stock;
+        productReserved += reserved;
+      }
     }
-    // Low stock mirrors the storefront badge rule: active product whose total
-    // real stock is under the shared threshold (0 counts as low, i.e. urgent).
-    if (active && productStock < LOW_STOCK_THRESHOLD) lowStockProducts += 1;
+    // Draft/archived physical stock is on hand, but is not sellable publicly.
+    if (livePhysical) {
+      liveAvailable += Math.max(0, productStock - productReserved);
+      if (productStock < LOW_STOCK_THRESHOLD) lowStockProducts += 1;
+    }
   }
 
   return {
@@ -56,6 +73,7 @@ export function summarizeInventory(products: InventoryProduct[]): InventorySumma
     physicalStock,
     reservedHeld,
     netAvailable: Math.max(0, physicalStock - reservedHeld),
+    liveAvailable,
     lowStockProducts,
   };
 }
@@ -73,7 +91,7 @@ export const getStoreInventorySummary = createServerFn({ method: "GET" })
     await assertStaff((context as any).userId);
     const { data, error } = await supabaseAdmin
       .from("products")
-      .select("is_active, product_variants(stock, reserved)");
+      .select("is_active, status, product_kind, product_variants(stock, reserved)");
     if (error) throw new Error(error.message);
     return summarizeInventory((data ?? []) as InventoryProduct[]);
   });
