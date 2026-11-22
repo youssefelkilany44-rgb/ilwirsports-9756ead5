@@ -867,8 +867,16 @@ function RootComponent() {
     pathname.startsWith("/product") ||
     pathname.startsWith("/auth");
   const hideAdSlot =
-    pathname === "/play" || hideBottomNav || isArena ||
+    pathname === "/play" || hideBottomNav || isArena || isStoreSurface ||
     isWorshipSurface(pathname) || isTransactionalOrPrivate;
+  // The root footer can only serve a real ID after network approval; a
+  // selected admin toggle without an approved slot must never make a fake box.
+  const rootAdSenseReady = adNetwork.enabledProviders.includes("adsense") &&
+    adNetwork.adsenseAccountApproved === true &&
+    adNetwork.adsenseServingEnabled === true && Boolean(adNetwork.adsenseSlotId);
+  const rootEzoicReady = adNetwork.enabledProviders.includes("ezoic") &&
+    adNetwork.ezoicApproved && adNetwork.ezoicServingEnabled &&
+    adNetwork.ezoicPlaceholderId !== null;
   // One narrow exception to the review-form ad ban: a substantial public,
   // indexed session article with an explicitly approved AdSense slot. This
   // comes from server loader evidence; never infer approval from a URL or the DOM.
@@ -961,16 +969,16 @@ function RootComponent() {
                   <Outlet />
                 </main>
                 {pathname === "/" && <MonetagVignetteLive enabled={adNetwork.enabledProviders.includes("monetag") && adNetwork.monetagAccountApproved === true} />}
-                {!hideAdSlot && adsEnabled() && (
+                {!hideAdSlot && adsEnabled() && (rootAdSenseReady || rootEzoicReady) && (
                   <AdSlot
-                    provider={adNetwork.enabledProviders.includes("adsense") ? "adsense" :
-                      adNetwork.enabledProviders.includes("ezoic") ? "ezoic" : "off"}
+                    slotId={rootAdSenseReady ? adNetwork.adsenseSlotId ?? undefined : undefined}
+                    provider={rootAdSenseReady ? "adsense" : "ezoic"}
                     ezoicPlaceholderId={adNetwork.ezoicPlaceholderId}
                     ezoicApproved={adNetwork.ezoicApproved}
                     ezoicServingEnabled={adNetwork.ezoicServingEnabled}
                   />
                 )}
-                {!isChatSurface(pathname) && <SiteFooterLinks />}
+                {!isChatSurface(pathname) && <SiteFooterLinks hasBottomNav={!hideBottomNav} />}
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
             {!hideBottomNav && <BottomNav />}
@@ -1017,7 +1025,7 @@ function RootComponent() {
  * internal links in SSR HTML (validateHtmlJsonLd → InternalLinkGraph
  * detector). Static markup only — no motion, no client-only data.
  */
-function SiteFooterLinks() {
+function SiteFooterLinks({ hasBottomNav }: { hasBottomNav: boolean }) {
   const hubs = [
     { label: "Discover sessions", href: "/discover" },
     { label: "All clubs", href: "/clubs" },
@@ -1044,7 +1052,7 @@ function SiteFooterLinks() {
   return (
     <footer
       aria-label="Explore the network"
-      className="mx-auto mt-12 max-w-5xl px-4 pb-28 pt-8 text-pearl"
+      className={`mx-auto mt-6 max-w-5xl px-4 pt-5 text-pearl ${hasBottomNav ? "pb-24" : "pb-8"}`}
     >
       <h2 className="text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
         Explore the network

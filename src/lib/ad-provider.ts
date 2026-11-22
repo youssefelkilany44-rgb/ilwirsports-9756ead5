@@ -16,6 +16,7 @@ export type PublicAdProviderSettings = {
   ezoicApproved: boolean;
   adsenseAccountApproved?: boolean;
   adsenseServingEnabled?: boolean;
+  adsenseSlotId?: string | null;
   monetagAccountApproved?: boolean;
   ezoicServingEnabled: boolean;
   infolinksPid: number | null;
@@ -32,6 +33,7 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
   ezoicApproved: false,
   adsenseAccountApproved: false,
   adsenseServingEnabled: false,
+  adsenseSlotId: null,
   monetagAccountApproved: false,
   ezoicServingEnabled: false,
   infolinksPid: DEFAULT_INFOLINKS_PID,
@@ -97,6 +99,8 @@ export function resolvePublicAdSettings(
     ezoicApproved: raw.ezoic_account_approved === true,
     adsenseAccountApproved: raw.google_ad_account_approved === true,
     adsenseServingEnabled: raw.google_ad_enabled === true,
+    adsenseSlotId: typeof raw.google_ad_slot_id === "string" && /^\d{9,11}$/.test(raw.google_ad_slot_id.trim())
+      ? raw.google_ad_slot_id.trim() : null,
     monetagAccountApproved: raw.monetag_account_approved === true,
     ezoicServingEnabled: raw.ezoic_ads_enabled === true,
     infolinksPid: raw.infolinks_pid == null || raw.infolinks_pid === ""

@@ -108,7 +108,7 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const allowedKeys = [
         "ad_network_provider", "ad_networks_enabled",
-        "google_ad_account_approved", "google_ad_enabled",
+        "google_ad_account_approved", "google_ad_enabled", "google_ad_slot_id",
         "ezoic_placeholder_id", "ezoic_account_approved", "ezoic_ads_enabled",
         "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
         "monetag_verification_name", "monetag_verification_content",

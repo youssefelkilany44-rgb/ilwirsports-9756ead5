@@ -547,10 +547,11 @@ export function SessionReviewRouteComponent({
         session?.visibility === "public" && Boolean(recapQ.data?.session) &&
         isEligiblePublicReviewPublisherArticle({
           article: articleQ.data ?? null, story: recapQ.data?.story,
-        }) && adSettingsQ.data.adsenseAccountApproved === true &&
-        Boolean(initialAdSlotId) && (
+        }) && adSettingsQ.data.enabledProviders.includes("adsense") &&
+        adSettingsQ.data.adsenseAccountApproved === true &&
+        adSettingsQ.data.adsenseServingEnabled === true && Boolean(initialAdSlotId) && (
           <section data-testid="review-premium-publisher-placements"
-            aria-label="Sponsored links" className="mb-6">
+            aria-label="Sponsored links" className="mb-6 empty:hidden">
             <AdNetworkStack placement="article" settings={adSettingsQ.data}
               googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
           </section>

@@ -1664,11 +1664,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                data-testid="monetag-settings">
             <p className="text-xs font-semibold text-foreground">Monetag — website verification (site 3587918)</p>
             <p className="text-xs text-muted-foreground leading-5">
-              Monetag rejected site 3587918 on 22 Nov 2026 and deactivated
-              Vignette zone 12322236. Its generic rejection email did not name
-              a specific offending page. Until Monetag confirms re-approval,
-              neither the network toggle nor saved verification meta can load
-              its ad SDK. Vignettes are overlays, not 300x250 display banners.
+              The owner's 22 Nov dashboard now shows site 3587918 Verified,
+              following an earlier rejected status and deactivation notice for
+              Vignette zone 12322236. Ownership verification does not prove
+              that every zone is active or filled. A Vignette is an overlay,
+              In-Page Push is provider-positioned, and a Direct Link is an
+              outbound promotion; none is a fixed 300x250 banner slot.
             </p>
             <p className="text-xs leading-5 text-muted-foreground">
               Open Monetag Websites, select your site, click Other options,
@@ -1725,9 +1726,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             </div>
             {adProviderSettings.monetagVerificationName && adProviderSettings.monetagVerificationContent ? (
               <p className="text-xs text-emerald-300">
-                Monetag ownership meta is saved. This verifies ownership
-                only; it does not override the provider's rejection or restore
-                deactivated zone 12322236.
+                Monetag ownership meta is saved. The owner's latest dashboard
+                showed Verified, but each zone's serving status and ad quality
+                require separate confirmation.
               </p>
             ) : (
               <p className="text-xs text-amber-300">
@@ -1736,24 +1737,47 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              The head installation check and account moderation are separate.
-              The Vignette SDK is paused while the site/zone is rejected.
-              Request Monetag's exact rejection reason and manual re-review.
-              After receiving written site AND zone reapproval, record it below.
-              No test clicks or fabricated impressions are permitted.
+              Monetag's installation check, site verification, zone activation
+              and actual advertiser fill are separate. The Vignette code loads
+              only when the provider is selected, this serving confirmation
+              is checked, and the visitor has granted advertising consent.
+              Older zone deactivation emails may remain in your inbox after
+              status changes. Do not self-click or fabricate impressions.
             </p>
             <label className="flex items-start gap-3 text-xs text-foreground">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500"
                 checked={adProviderSettings.monetagAccountApproved === true}
                 disabled={configMutation.isPending}
                 onChange={(e) => saveKey("monetag_account_approved", e.target.checked)} />
-              <span>Monetag has explicitly re-approved BOTH the site and zone.
+              <span>Monetag site AND configured Vignette zone have explicit serving approval.
                 <span className="block text-muted-foreground">
-                  Only set this after written publisher confirmation. A site verification
-                  meta tag, HTTP 200 script download or green toggle is not approval.
+                  Check only after verifying this zone is active with Monetag;
+                  a green website verification badge or a downloaded script
+                  does not prove that zone 12322236 is reactivated.
                 </span>
               </span>
             </label>
+            <div data-testid="monetag-five-zones" className="rounded-lg border border-gold/20 bg-card/40 p-3">
+              <p className="text-xs font-semibold text-foreground">
+                Monetag zone inventory · owner dashboard, 22 November 2026
+              </p>
+              <ul className="mt-2 space-y-1 text-xs leading-relaxed text-muted-foreground">
+                <li><code>12322236</code> — Vignette overlay; earlier deactivation notice,
+                  dashboard reports 4 impressions and $0.019 estimated profit for 21 Nov</li>
+                <li><code>12323815</code> — In-Page Push (banner-like native format);
+                  tag in HTML head; its position is provider controlled, not a fixed box</li>
+                <li><code>12323822</code> — Direct Link; must be an explicitly identified
+                  outbound sponsored link, never an invisible redirect or page-wide click trap</li>
+                <li><code>12323823</code> / <code>12323845</code> — formats unconfirmed;
+                  obtain their actual dashboard labels and status before installation</li>
+              </ul>
+              <p className="mt-2 text-xs text-amber-200">
+                Only Vignette 12322236 is wired in the app. The new In-Page Push
+                script and Direct Link are deliberately not auto-injected:
+                neither can be turned into a 300x250 inline banner by styling
+                an empty slot. Seek confirmed serving, consent and quality controls.
+              </p>
+            </div>
           </div>
         ) : null}
         {adProviderSettings.enabledProviders.includes("hilltopads") ? (
@@ -1792,7 +1816,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               target="_blank" rel="noopener noreferrer"
               className="inline-block text-xs font-semibold text-emerald-300 underline"
               data-testid="hilltopads-live-link">
-              View automatically selected HilltopAds zone on /play
+              View /play (HilltopAds creative serving currently paused)
             </a>
             <p className="text-xs leading-5 text-muted-foreground">
               A new provider-issued banner code and creative-category assurance
