@@ -112,7 +112,7 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
         "ezoic_placeholder_id", "ezoic_account_approved", "ezoic_ads_enabled",
         "infolinks_pid", "infolinks_account_approved", "infolinks_ads_enabled",
         "monetag_verification_name", "monetag_verification_content",
-        "monetag_account_approved",
+        "monetag_account_approved", "hilltopads_banner_only_approved",
       ];
       const { data, error } = await supabaseAdmin
         .from("play_page_config")

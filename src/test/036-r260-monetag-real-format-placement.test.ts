@@ -8,10 +8,10 @@ const read = (name: string) => readFileSync(name, "utf8");
 describe("Spec036 R260 real Monetag formats with exact placement", () => {
   it("allows single user-initiated Direct Link on public discovery routes, not private routes", () => {
     expect(MONETAG_DIRECT_LINK).toBe("https://uplcm.com/4/12323822");
-    for (const path of ["/", "/play", "/sessions", "/clubs", "/discover", "/tournaments", "/blog"]) {
+    for (const path of ["/", "/play", "/sessions", "/clubs", "/discover", "/tournaments", "/blog", "/chats", "/profile"]) {
       expect(isMonetagPublicFooterRoute(path)).toBe(true);
     }
-    for (const path of ["/deen", "/store", "/checkout", "/profile", "/chats", "/dm/123", "/admin", "/settings", "/session/test/review", "/sessions/123/chat"]) {
+    for (const path of ["/deen", "/store", "/checkout", "/dm/123", "/admin", "/settings", "/session/test/review", "/sessions/123/chat"]) {
       expect(isMonetagPublicFooterRoute(path)).toBe(false);
     }
     const component = read("src/components/ads/MonetagDirectLinkCard.tsx");
@@ -39,8 +39,9 @@ describe("Spec036 R260 real Monetag formats with exact placement", () => {
     expect(root.indexOf('<MonetagDirectLinkCard enabled={adNetwork.enabledProviders'))
       .toBeLessThan(root.indexOf('<SiteFooterLinks hasBottomNav'));
     expect(review).toContain('session?.visibility === "public"');
-    expect(review).toContain('<MonetagDirectLinkCard enabled placement="review" />');
-    expect(review.indexOf('<MonetagDirectLinkCard enabled placement="review" />'))
+    expect(review).toContain('<MonetagDirectLinkCard');
+    expect(review).toContain('placement="review"');
+    expect(review.indexOf('<MonetagDirectLinkCard'))
       .toBeLessThan(review.indexOf('data-testid="review-mvp-spotlight"'));
   });
 });

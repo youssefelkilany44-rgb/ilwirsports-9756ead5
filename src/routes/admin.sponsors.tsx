@@ -1774,11 +1774,13 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               <p className="mt-2 text-xs text-amber-200">
                 R260: Vignette 12322236 is the original overlay. In-Page Push
                 12323815 uses the owner's exact tag on /play only after ad consent.
-                Direct Link 12323822 appears in eligible public footer areas
-                and before public review MVP as a clearly identified sponsored
-                offer clicked by the visitor, never an automatic redirect.
-                A Direct Link is not a banner impression or vendor image creative.
-                Request a genuine dedicated 300x250 display zone for image ads.
+                Direct Link 12323822 now displays a responsive, full-bleed
+                custom SVG graphic banner (per Monetag's documented image-link
+                format), including before public review MVP. An interested
+                visitor opens its rotating advertiser feed by clicking the image.
+                It is not a vendor-filled CPM image ad or an auto-redirect.
+                For advertiser-supplied display creatives request a dedicated
+                approved display zone from your account manager.
               </p>
             </div>
           </div>
@@ -1815,11 +1817,30 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               Do not test by clicking live ads. Request a trustworthy,
               mainstream, popup-free banner integration before reinstating it.
             </p>
+            <label className="flex items-start gap-3 rounded-lg border border-amber-400/30 bg-background/60 p-3 text-xs leading-5 text-foreground">
+              <input
+                data-testid="hilltop-banner-only-approval"
+                type="checkbox"
+                checked={adProviderSettings.hilltopBannerOnlyApproved === true}
+                disabled={cfg.isLoading || configMutation.isPending}
+                onChange={(e) => saveKey("hilltopads_banner_only_approved", e.target.checked)}
+                className="mt-1 h-5 w-5 accent-emerald-500"
+              />
+              <span>
+                <strong>Provider-confirmed banner-only creative</strong>
+                <span className="mt-1 block text-muted-foreground">
+                  Leave OFF until Natali or HilltopAds confirms the MultiTag
+                  default popup is disabled and this approved 300x250 zone may
+                  be served inside a popup-restricted container. This is
+                  separate from enabling the HilltopAds publisher toggle.
+                </span>
+              </span>
+            </label>
             <a href="/play"
               target="_blank" rel="noopener noreferrer"
               className="inline-block text-xs font-semibold text-emerald-300 underline"
               data-testid="hilltopads-live-link">
-              View /play (HilltopAds creative serving currently paused)
+              View /play — screened banner only when confirmed and consented
             </a>
             <p className="text-xs leading-5 text-muted-foreground">
               A new provider-issued banner code and creative-category assurance

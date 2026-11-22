@@ -14,6 +14,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
 import { MonetagDirectLinkCard, isMonetagPublicFooterRoute } from "@/components/ads/MonetagDirectLinkCard";
+import { HilltopAdsLiveBanner } from "@/components/ads/HilltopAdsSandboxPreview";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 // A genuinely offline Arena keeps the full local timer, players, scores and
@@ -980,8 +981,14 @@ function RootComponent() {
                   />
                 )}
                 {isMonetagPublicFooterRoute(pathname) && (
-                  <MonetagDirectLinkCard enabled={adNetwork.enabledProviders.includes("monetag") &&
-                    adNetwork.monetagAccountApproved === true} />
+                  <>
+                    <MonetagDirectLinkCard enabled={adNetwork.enabledProviders.includes("monetag") &&
+                      adNetwork.monetagAccountApproved === true} />
+                    {!isChatSurface(pathname) && pathname !== "/profile" && (
+                      <HilltopAdsLiveBanner enabled={adNetwork.enabledProviders.includes("hilltopads") &&
+                        adNetwork.hilltopBannerOnlyApproved === true} />
+                    )}
+                  </>
                 )}
                 {!isChatSurface(pathname) && <SiteFooterLinks hasBottomNav={!hideBottomNav} />}
               </QueryErrorBoundary>

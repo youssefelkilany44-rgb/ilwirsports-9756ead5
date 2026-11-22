@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" role="img" aria-labelledby="adtitle addesc">
+<title id="adtitle">Discover new offers — sponsored promotion</title><desc id="addesc">A premium emerald and gold visual advertising banner</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#041913"/><stop offset=".56" stop-color="#0a2019"/><stop offset="1" stop-color="#241b0c"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f9e7a2"/><stop offset=".5" stop-color="#d6b160"/><stop offset="1" stop-color="#987232"/></linearGradient>
+<radialGradient id="shine"><stop stop-color="#31d99f" stop-opacity=".33"/><stop offset="1" stop-color="#31d99f" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0V23" fill="none" stroke="#ffffff" stroke-opacity=".035"/></pattern>
+</defs>
+<rect width="480" height="260" rx="20" fill="url(#bg)"/><rect width="480" height="260" rx="20" fill="url(#grid)"/>
+<circle cx="380" cy="115" r="170" fill="url(#shine)"/>
+<circle cx="386" cy="124" r="101" fill="none" stroke="#d8b16a" stroke-opacity=".17"/><circle cx="386" cy="124" r="77" fill="none" stroke="#d8b16a" stroke-opacity=".12"/>
+<g transform="translate(331 40) rotate(13 52 77)">
+<rect x="8" y="16" width="120" height="146" rx="18" fill="#102e25" stroke="#56d69c" stroke-opacity=".58" stroke-width="1.2"/>
+<rect x="23" y="32" width="90" height="111" rx="12" fill="#1a4235" stroke="#d7b16b" stroke-opacity=".35"/>
+<path d="M39 86L67 52L94 78L75 104Z" fill="none" stroke="#dfc38b" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M55 93L72 108L99 82" fill="none" stroke="#64e5b0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="70" cy="120" r="4.5" fill="#e0ba78"/>
+</g>
+<g transform="translate(297 81) rotate(-14 30 44)">
+<rect width="66" height="93" rx="12" fill="#153f32" stroke="#5ce5ac" stroke-opacity=".7"/>
+<path d="M20 24h26M20 40h26M20 55h16" stroke="#d4c494" stroke-width="3" stroke-linecap="round"/>
+<circle cx="49" cy="72" r="8" fill="#caab68"/>
+</g>
+<g transform="translate(393 175) rotate(20 23 25)"><rect width="46" height="50" rx="11" fill="#b99550"/><path d="M23 12v25M11 24h24" stroke="#142b22" stroke-width="4" stroke-linecap="round"/></g>
+<rect x=".75" y=".75" width="478.5" height="258.5" rx="19.25" fill="none" stroke="#d8b16a" stroke-opacity=".55" stroke-width="1.5"/>
+<text x="30" y="31" fill="#c9e2d6" font-size="10" font-family="Arial,sans-serif" font-weight="700" letter-spacing="2">SPONSORED</text><path d="M30 42h65" stroke="#d8b16a" stroke-width="2"/>
+<text x="28" y="92" fill="#f8f6ec" font-size="32" font-family="Arial,sans-serif" font-weight="800">DISCOVER</text>
+<text x="28" y="127" fill="#efd498" font-size="31" font-family="Arial,sans-serif" font-weight="800">MORE.</text>
+<text x="30" y="154" fill="#c8dbd1" font-size="12" font-family="Arial,sans-serif">New offers. One simple destination.</text>
+<rect x="29" y="180" width="191" height="47" rx="23.5" fill="url(#gold)"/>
+<text x="47" y="209" fill="#173128" font-size="12.5" font-family="Arial,sans-serif" font-weight="800">EXPLORE OFFERS</text>
+<path d="M184 205h15m-6-6 6 6-6 6" fill="none" stroke="#173128" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="246" fill="#a7bab1" font-size="9.5" font-family="Arial,sans-serif">Advertising partner · Opens an external website</text>
+</svg>

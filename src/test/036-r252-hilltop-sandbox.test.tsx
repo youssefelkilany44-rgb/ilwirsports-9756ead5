@@ -34,7 +34,7 @@ describe("Spec036 R255 Hilltop popup-blocking live slot", () => {
     expect(source).not.toContain('sandbox="allow-scripts allow-popups"');
     expect(source).not.toContain("allow-top-navigation-by-user-activation");
     expect(source).not.toContain('sandbox="allow-scripts allow-same-origin"');
-    expect(source).toContain('referrerPolicy="no-referrer"');
+    expect(source).toContain('referrerPolicy="strict-origin-when-cross-origin"');
   });
   it("collapses non-filled space and mounts only in existing play stack", () => {
     const source = read("src/components/ads/HilltopAdsSandboxPreview.tsx");
@@ -42,6 +42,7 @@ describe("Spec036 R255 Hilltop popup-blocking live slot", () => {
     expect(source).toContain('height: filled ? 258 : 0');
     expect(source).toContain('e.source !== frameRef.current?.contentWindow');
     expect(stack).not.toContain("<HilltopAdsLiveBanner");
+    expect(read("src/routes/__root.tsx")).toContain("<HilltopAdsLiveBanner");
     expect(stack).toContain('unreviewed download-looking');
     expect(stack).toContain('const onPlay = placement === "play"');
     expect(read("src/components/root/RootShell.tsx")).not.toContain("massivesalad.com");

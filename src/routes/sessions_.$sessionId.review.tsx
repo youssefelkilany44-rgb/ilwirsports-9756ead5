@@ -15,6 +15,7 @@ import { resolvePublicAdSettings, type PublicAdProviderSettings } from "@/lib/ad
 import { isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads";
 import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
 import { MonetagDirectLinkCard } from "@/components/ads/MonetagDirectLinkCard";
+import { HilltopAdsLiveBanner } from "@/components/ads/HilltopAdsSandboxPreview";
 import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
   SessionReviewSection,
@@ -557,11 +558,19 @@ export function SessionReviewRouteComponent({
               googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
           </section>
         )}
-      {session?.visibility === "public" && Boolean(recapQ.data?.session) &&
-        (adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("monetag") &&
-        (adSettingsQ.data ?? initialPublicAdSettings)?.monetagAccountApproved === true && (
-          <MonetagDirectLinkCard enabled placement="review" />
-        )}
+      {session?.visibility === "public" && windowState.state === "open" && (
+        <section data-testid="review-visual-banner-placements" aria-label="Sponsored advertising"
+          className="flex w-full flex-col items-center gap-3 empty:hidden">
+          <MonetagDirectLinkCard
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("monetag") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.monetagAccountApproved === true)}
+            placement="review" />
+          <HilltopAdsLiveBanner
+            enabled={Boolean((adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("hilltopads") &&
+              (adSettingsQ.data ?? initialPublicAdSettings)?.hilltopBannerOnlyApproved === true)}
+            paddingX={0} />
+        </section>
+      )}
       {session && windowState.state === "open" && (
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
           className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">

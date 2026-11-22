@@ -18,6 +18,7 @@ export type PublicAdProviderSettings = {
   adsenseServingEnabled?: boolean;
   adsenseSlotId?: string | null;
   monetagAccountApproved?: boolean;
+  hilltopBannerOnlyApproved?: boolean;
   ezoicServingEnabled: boolean;
   infolinksPid: number | null;
   infolinksApproved: boolean;
@@ -35,6 +36,7 @@ export const DEFAULT_AD_PROVIDER_SETTINGS: PublicAdProviderSettings = {
   adsenseServingEnabled: false,
   adsenseSlotId: null,
   monetagAccountApproved: false,
+  hilltopBannerOnlyApproved: false,
   ezoicServingEnabled: false,
   infolinksPid: DEFAULT_INFOLINKS_PID,
   infolinksApproved: false,
@@ -102,6 +104,7 @@ export function resolvePublicAdSettings(
     adsenseSlotId: typeof raw.google_ad_slot_id === "string" && /^\d{9,11}$/.test(raw.google_ad_slot_id.trim())
       ? raw.google_ad_slot_id.trim() : null,
     monetagAccountApproved: raw.monetag_account_approved === true,
+    hilltopBannerOnlyApproved: raw.hilltopads_banner_only_approved === true,
     ezoicServingEnabled: raw.ezoic_ads_enabled === true,
     infolinksPid: raw.infolinks_pid == null || raw.infolinks_pid === ""
       ? DEFAULT_INFOLINKS_PID

@@ -10,7 +10,7 @@ import { getAdsConsent } from "./AdSenseLoader";
 export const HILLTOP_ZONE_ID = "7648581";
 export const HILLTOP_ZONE_NAME = "firstbox";
 export const HILLTOP_ZONE_URL =
-  "https://massivesalad.com/bmX.VcsOdiGilZ0/YeWCcV/-e/ma9luxZDUElSk/PUTCc/2NN/DZgD1ROgDIEytSNozuY-0/OMDnUj4zNSQZ";
+  "https://massivesalad.com/bkXMV.sHd-Gwle0BY/WHcU/Qe/mG9EuqZSULlFkYPCTxcG2qNTDZg-1JOODzEMtNNGzIYs0sO/DTUJ4gNqQz";
 
 /** Exact owner-supplied dynamic loader, isolated in a sandbox document. */
 export const HILLTOP_SANDBOX_DOCUMENT = [
@@ -20,7 +20,7 @@ export const HILLTOP_SANDBOX_DOCUMENT = [
   '<script>(function(aot){',
   'var d=document,s=d.createElement("script"),l=d.currentScript||d.scripts[d.scripts.length-1];',
   's.settings=aot||{};',
-  's.src="https://massivesalad.com/bmX.VcsOdiGilZ0/YeWCcV/-e/ma9luxZDUElSk/PUTCc/2NN/DZgD1ROgDIEytSNozuY-0/OMDnUj4zNSQZ";',
+  's.src="https://massivesalad.com/bkXMV.sHd-Gwle0BY/WHcU/Qe/mG9EuqZSULlFkYPCTxcG2qNTDZg-1JOODzEMtNNGzIYs0sO/DTUJ4gNqQz";',
   's.async=true;',
   's.referrerPolicy="no-referrer-when-downgrade";',
   'l.parentNode.insertBefore(s,l);',
@@ -28,7 +28,10 @@ export const HILLTOP_SANDBOX_DOCUMENT = [
   // Only public ad elements, not internal scripts, trigger visible placement.
   '<script>(function(){',
   'var obs=new MutationObserver(function(){',
-  'if(document.body.querySelector("iframe,img,video,object,a[href]"))',
+  'if(Array.from(document.body.querySelectorAll("iframe,img,video,object")).some(function(el){',
+  'var r=el.getBoundingClientRect(),s=getComputedStyle(el);',
+  'return r.width>=250&&r.height>=90&&s.visibility!=="hidden"&&s.display!=="none";',
+  '}))',
   'parent.postMessage({ilwirHilltopBanner:"7648581"},"*");',
   '});obs.observe(document.body,{childList:true,subtree:true});',
   '})();</script></body></html>',
@@ -46,6 +49,7 @@ export function HilltopAdsLiveBanner({ enabled, paddingX = 24 }: {
 }) {
   const [consented, setConsented] = useState(false);
   const [filled, setFilled] = useState(false);
+  useEffect(() => { if (!enabled) setFilled(false); }, [enabled]);
   const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     setConsented(getAdsConsent() === "granted");
@@ -67,13 +71,13 @@ export function HilltopAdsLiveBanner({ enabled, paddingX = 24 }: {
       data-fill={filled ? "detected" : "pending"}
       className="relative mx-auto w-full max-w-[480px]"
       style={{ boxSizing: "border-box", paddingInline: paddingX,
-        height: filled ? 258 : 0, overflow: "hidden" }}>
+        height: filled ? 258 : 0, marginBottom: filled ? 24 : 0, overflow: "hidden" }}>
       <iframe
         ref={frameRef}
         title="HilltopAds advertisement"
         data-testid="hilltopads-live-frame"
         sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
+        referrerPolicy="strict-origin-when-cross-origin"
         loading="eager"
         srcDoc={HILLTOP_SANDBOX_DOCUMENT}
         width={300}
