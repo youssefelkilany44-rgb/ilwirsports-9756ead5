@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
+import { MonetagDirectLinkCard, isMonetagPublicFooterRoute } from "@/components/ads/MonetagDirectLinkCard";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 // A genuinely offline Arena keeps the full local timer, players, scores and
@@ -977,6 +978,10 @@ function RootComponent() {
                     ezoicApproved={adNetwork.ezoicApproved}
                     ezoicServingEnabled={adNetwork.ezoicServingEnabled}
                   />
+                )}
+                {isMonetagPublicFooterRoute(pathname) && (
+                  <MonetagDirectLinkCard enabled={adNetwork.enabledProviders.includes("monetag") &&
+                    adNetwork.monetagAccountApproved === true} />
                 )}
                 {!isChatSurface(pathname) && <SiteFooterLinks hasBottomNav={!hideBottomNav} />}
               </QueryErrorBoundary>

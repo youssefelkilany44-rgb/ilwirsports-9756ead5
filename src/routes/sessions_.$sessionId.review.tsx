@@ -14,6 +14,7 @@ import { getPlayPageConfig, getPublicAdProviderSettings } from "@/lib/play-page.
 import { resolvePublicAdSettings, type PublicAdProviderSettings } from "@/lib/ad-provider";
 import { isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads";
 import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
+import { MonetagDirectLinkCard } from "@/components/ads/MonetagDirectLinkCard";
 import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
   SessionReviewSection,
@@ -555,6 +556,11 @@ export function SessionReviewRouteComponent({
             <AdNetworkStack placement="article" settings={adSettingsQ.data}
               googleSlotId={initialAdSlotId ?? undefined} paddingX={0} allowLiveAds />
           </section>
+        )}
+      {session?.visibility === "public" && Boolean(recapQ.data?.session) &&
+        (adSettingsQ.data ?? initialPublicAdSettings)?.enabledProviders.includes("monetag") &&
+        (adSettingsQ.data ?? initialPublicAdSettings)?.monetagAccountApproved === true && (
+          <MonetagDirectLinkCard enabled placement="review" />
         )}
       {session && windowState.state === "open" && (
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"

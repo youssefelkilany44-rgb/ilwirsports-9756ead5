@@ -1772,10 +1772,13 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                   obtain their actual dashboard labels and status before installation</li>
               </ul>
               <p className="mt-2 text-xs text-amber-200">
-                Only Vignette 12322236 is wired in the app. The new In-Page Push
-                script and Direct Link are deliberately not auto-injected:
-                neither can be turned into a 300x250 inline banner by styling
-                an empty slot. Seek confirmed serving, consent and quality controls.
+                R260: Vignette 12322236 is the original overlay. In-Page Push
+                12323815 uses the owner's exact tag on /play only after ad consent.
+                Direct Link 12323822 appears in eligible public footer areas
+                and before public review MVP as a clearly identified sponsored
+                offer clicked by the visitor, never an automatic redirect.
+                A Direct Link is not a banner impression or vendor image creative.
+                Request a genuine dedicated 300x250 display zone for image ads.
               </p>
             </div>
           </div>

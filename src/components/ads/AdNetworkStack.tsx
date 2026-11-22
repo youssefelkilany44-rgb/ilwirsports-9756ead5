@@ -6,6 +6,7 @@
  */
 import { AdSlot } from "./AdSlot";
 import { MonetagVignetteLive } from "./MonetagVignetteLive";
+import { MonetagInPagePushLive } from "./MonetagInPagePushLive";
 import { InfolinksLiveLoader } from "./InfolinksLiveLoader";
 import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
 import { infolinksMayServe, type PublicAdProviderSettings } from "@/lib/ad-provider";
@@ -58,6 +59,7 @@ export function AdNetworkStack({
         <InfolinksLiveLoader active pid={settings.infolinksPid} />
       )}
       {monetagReady && <MonetagVignetteLive enabled />}
+      {monetagReady && <MonetagInPagePushLive enabled />}
     </section>
   );
 }
