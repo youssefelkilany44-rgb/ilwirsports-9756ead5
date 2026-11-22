@@ -6,7 +6,8 @@ import { SessionReviewRouteComponent } from "./sessions_.$sessionId.review";
 import { getRecapPublicData } from "@/lib/session-reviews.functions";
 import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
-import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
+import { publicReviewArticleAdSlot, isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads";
+import { resolvePublicAdSettings } from "@/lib/ad-provider";
 import { getPlayPageConfig } from "@/lib/play-page.functions";
 
 export const Route = createFileRoute("/session_/$slug/review")({
@@ -41,7 +42,10 @@ export const Route = createFileRoute("/session_/$slug/review")({
       ? await withDeadline(getPlayPageConfig().catch(() => ({})), SSR_LOADER_DEADLINE_MS, {}, "review public ad config")
       : {};
     const adSlotId = publicReviewArticleAdSlot({ article, story: recap?.story, config });
-    return { sessionId: preview.id, title: preview.title, recap, article, storySlug, adSlotId };
+    const publicAdSettings = isEligiblePublicReviewPublisherArticle({
+      article, story: recap?.story,
+    }) ? resolvePublicAdSettings(config) : null;
+    return { sessionId: preview.id, title: preview.title, recap, article, storySlug, adSlotId, publicAdSettings };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -64,7 +68,7 @@ export const Route = createFileRoute("/session_/$slug/review")({
 });
 
 function SessionSlugReviewPage() {
-  const { sessionId, recap, article, adSlotId } = Route.useLoaderData();
+  const { sessionId, recap, article, adSlotId, publicAdSettings } = Route.useLoaderData();
   const router = useRouter();
   if (!sessionId) {
     return (
@@ -84,19 +88,22 @@ function SessionSlugReviewPage() {
       </div>
     );
   }
-  return <SessionSlugReviewContent sessionId={sessionId} initialRecap={recap} initialArticle={article} initialAdSlotId={adSlotId} />;
+  return <SessionSlugReviewContent sessionId={sessionId} initialRecap={recap} initialArticle={article}
+    initialAdSlotId={adSlotId} initialPublicAdSettings={publicAdSettings ?? null} />;
 }
 
 export function SessionSlugReviewContent({
-  sessionId, initialRecap, initialArticle, initialAdSlotId,
+  sessionId, initialRecap, initialArticle, initialAdSlotId, initialPublicAdSettings,
 }: {
   sessionId: string;
   initialRecap?: Awaited<ReturnType<typeof getRecapPublicData>> | null;
   initialArticle?: Awaited<ReturnType<typeof getPublicArticle>> | null;
   initialAdSlotId?: string | null;
+  initialPublicAdSettings?: ReturnType<typeof resolvePublicAdSettings> | null;
 }) {
   return <SessionReviewRouteComponent sessionId={sessionId}
-    initialRecap={initialRecap} initialArticle={initialArticle} initialAdSlotId={initialAdSlotId} />;
+    initialRecap={initialRecap} initialArticle={initialArticle} initialAdSlotId={initialAdSlotId}
+    initialPublicAdSettings={initialPublicAdSettings} />;
 }
 
 export function SessionSlugReviewNotFound() {

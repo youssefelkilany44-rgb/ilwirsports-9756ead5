@@ -12,7 +12,7 @@ import {
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
-import { ConsentBanner } from "@/components/ads/ConsentBanner";
+import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 // A genuinely offline Arena keeps the full local timer, players, scores and
@@ -959,6 +959,7 @@ function RootComponent() {
                 <main id="main-content" className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
+                {pathname === "/" && <MonetagVignetteLive enabled={adNetwork.enabledProviders.includes("monetag")} />}
                 {!hideAdSlot && adsEnabled() && (
                   <AdSlot
                     provider={adNetwork.enabledProviders.includes("adsense") ? "adsense" :
@@ -981,8 +982,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            {pathname !== "/play" && adsEnabled() &&
-              adNetwork.enabledProviders.includes("adsense") && <ConsentBanner enabled />}
+            {/* R256: no intrusive consent prompt; existing Settings and CMP choices remain authoritative. */}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />
@@ -1028,6 +1028,7 @@ function SiteFooterLinks() {
     { label: "Privacy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
     { label: "Cookies", href: "/cookies" },
+    { label: "Advertising choices", href: "/cookies#advertising-choices" },
     { label: "Disclaimer", href: "/disclaimer" },
     { label: "Editorial policy", href: "/editorial-policy" },
     { label: "FAQ", href: "/faq" },

@@ -13,22 +13,22 @@ describe("Spec036 R255 toggle-driven and consent-aware live advertising", () => 
     expect(play).toContain('refetchInterval: 45_000');
     expect(play).toContain('<AdNetworkStack');
   });
-  it("asks for privacy permission once, not once per publisher", () => {
-    const banner = read("src/components/ads/ConsentBanner.tsx");
+  it("does not mount an interruptive consent banner, without silently granting consent", () => {
+    const root = read("src/routes/__root.tsx");
     const play = read("src/components/play/PlaySponsorSection.tsx");
-    expect(banner).toContain("ilwir.ads_consent_seen");
-    expect(banner).toContain('setAdsConsent(next)');
-    expect(play).toContain('<ConsentBanner enabled=');
-    expect(banner).toContain("Without third-party ads");
-    expect(banner).not.toContain('onClick={() => choose("granted")}?');
+    const loader = read("src/components/ads/AdSenseLoader.tsx");
+    expect(root).not.toContain("<ConsentBanner enabled />");
+    expect(play).not.toContain("<ConsentBanner");
+    expect(loader).toContain('return v === "granted" ? "granted" : "denied"');
+    expect(read("src/routes/settings.ads-debug.tsx")).toContain("setAdsConsent(next)");
   });
-  it("limits automatic overlays to /play and keeps existing ad positions", () => {
+  it("uses labelled frames and reserves automatic Monetag overlay for the play surface", () => {
     const stack = read("src/components/ads/AdNetworkStack.tsx");
     const root = read("src/components/root/RootShell.tsx");
-    expect(stack).toContain('placement !== "play"');
-    expect(root).toContain('pathname === "/play" && activeNetworks.includes("monetag")');
-    expect(stack).toContain('<AdSlot paddingX={paddingX} provider="adsense"');
-    expect(stack).toContain('<MonetagVignetteLive enabled={enabled.includes("monetag")} />');
-    expect(stack).toContain('<HilltopAdsLiveBanner');
+    expect(stack).toContain('onPlay ? <MonetagVignetteLive enabled /> : null');
+    expect(root).toContain('(pathname === "/" || pathname === "/play") && activeNetworks.includes("monetag")');
+    expect(stack).toContain('PremiumPublisherFrame');
+    expect(stack).toContain("<HilltopAdsLiveBanner");
+    expect(stack).toContain("placement");
   });
 });

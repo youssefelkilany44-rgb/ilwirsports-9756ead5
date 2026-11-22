@@ -1,16 +1,17 @@
 /**
- * R248 reusable vertical publisher stack. /play owns the initial placement;
- * later eligible surfaces can reuse this component when the owner chooses.
- * Never fabricate ad creatives, fill or partner approval.
+ * R256 premium independent publisher frames on /play and approved public
+ * editorial review reading surfaces. Frame != paid creative; vendor fill is
+ * not simulated. No popup permissions are granted.
  */
+import { useEffect, useState } from "react";
 import { AdSlot } from "./AdSlot";
 import { HilltopAdsLiveBanner } from "./HilltopAdsSandboxPreview";
 import { MonetagVignetteLive } from "./MonetagVignetteLive";
 import { InfolinksLiveLoader } from "./InfolinksLiveLoader";
-import {
-  infolinksMayServe,
-  type PublicAdProviderSettings,
-} from "@/lib/ad-provider";
+import { PremiumPublisherFrame } from "./PremiumPublisherFrame";
+import { getAdsConsent } from "./AdSenseLoader";
+import { adsEnabled, adsReviewMode } from "@/lib/ads-config";
+import { infolinksMayServe, type PublicAdProviderSettings } from "@/lib/ad-provider";
 
 type Props = {
   placement: "play" | "article";
@@ -19,64 +20,73 @@ type Props = {
   paddingX?: number;
 };
 
-export function AdNetworkStack({
-  placement, settings, googleSlotId, paddingX = 24,
-}: Props) {
-  // Never place units on routes that have not been explicitly approved for ads.
-  if (placement !== "play") return null;
-
+export function AdNetworkStack({ placement, settings, googleSlotId, paddingX = 24 }: Props) {
   const enabled = settings.enabledProviders;
-  if (enabled.length === 0) return null;
-  // Ezoic and Infolinks serving flags/approval are their own administrator
-  // switches. ADS_ENABLED controls legacy AdSense, not these network toggles.
-  const infolinksActive = infolinksMayServe(settings, true, "/play");
+  const onPlay = placement === "play";
+  const [consented, setConsented] = useState(false);
+  useEffect(() => {
+    const sync = () => setConsented(getAdsConsent() === "granted");
+    sync();
+    window.addEventListener("ilwir:ads-consent", sync);
+    return () => window.removeEventListener("ilwir:ads-consent", sync);
+  }, []);
 
+  if (!enabled.length) return null;
+  const infolinksActive = onPlay && infolinksMayServe(settings, true, "/play");
+  const adsenseReady = onPlay && adsEnabled() && !adsReviewMode() && Boolean(googleSlotId);
+  const ezoicReady = onPlay && settings.ezoicApproved &&
+    settings.ezoicServingEnabled && settings.ezoicPlaceholderId !== null;
   return (
-    <section
-      data-testid="ad-network-stack"
-      data-placement={placement}
-      aria-label="Advertising"
-      className="flex w-full flex-col items-center gap-3"
-    >
-      {/* Keep the original AdSense location and card width. */}
-      {enabled.includes("adsense") ? (
-        <AdSlot paddingX={paddingX} provider="adsense" slotId={googleSlotId} />
-      ) : null}
-      {enabled.includes("ezoic") ? (
-        <AdSlot
-          paddingX={paddingX}
-          provider="ezoic"
-          ezoicPlaceholderId={settings.ezoicPlaceholderId}
-          ezoicApproved={settings.ezoicApproved}
-          ezoicServingEnabled={settings.ezoicServingEnabled}
-        />
-      ) : null}
-      {/* Real Hilltop zone requested automatically when consent and toggle
-          allow it; sandbox blocks its default popup and top navigation.
-          No-fill units collapse instead of displaying a fake placeholder. */}
-      <HilltopAdsLiveBanner
-        enabled={enabled.includes("hilltopads")}
-        paddingX={paddingX}
-      />
-      {/* Monetag's confirmed Vignette is an overlay, not a banner card.
-          It loads automatically whenever the admin toggle and visitor consent
-          allow it on /play. No extra QA click or push worker. */}
-      <MonetagVignetteLive enabled={enabled.includes("monetag")} />
-      <InfolinksLiveLoader active={infolinksActive} pid={settings.infolinksPid} />
-      {infolinksActive ? (
-        <div
-          data-ad-provider="infolinks"
-          data-testid="infolinks-placement-anchor"
-          aria-label="Infolinks advertising area"
-          className="w-full"
-          style={{ boxSizing: "border-box", maxWidth: 480, padding: `0 ${paddingX}px` }}
-        >
-          {/* Infolinks generic script is NOT a fixed-container banner API.
-              No fake ad or reserved blank card is shown until its approved
-              integration inserts a real format. */}
-          <div id="ilwir-infolinks-play-anchor" />
-        </div>
-      ) : null}
+    <section data-testid="ad-network-stack" data-placement={placement}
+      aria-label="Advertising placements"
+      className="mx-auto flex w-full max-w-[760px] flex-col gap-4 py-3"
+      style={{ paddingInline: paddingX }}>
+      {enabled.includes("adsense") && (
+        <PremiumPublisherFrame provider="adsense" title="Google AdSense">
+          {adsenseReady
+            ? <AdSlot paddingX={0} provider="adsense" slotId={googleSlotId} />
+            : <p className="py-3 text-center text-xs text-white/55">Display inventory awaiting Google approval</p>}
+        </PremiumPublisherFrame>
+      )}
+      {enabled.includes("ezoic") && (
+        <PremiumPublisherFrame provider="ezoic" title="Ezoic">
+          {ezoicReady
+            ? <AdSlot paddingX={0} provider="ezoic"
+                ezoicPlaceholderId={settings.ezoicPlaceholderId}
+                ezoicApproved={settings.ezoicApproved}
+                ezoicServingEnabled={settings.ezoicServingEnabled} />
+            : <p className="py-3 text-center text-xs text-white/55">Awaiting an approved Ezoic display placement</p>}
+        </PremiumPublisherFrame>
+      )}
+      {enabled.includes("hilltopads") && (
+        <PremiumPublisherFrame provider="hilltopads" title="HilltopAds">
+          <HilltopAdsLiveBanner enabled={consented} paddingX={0} />
+          <p className="px-3 py-2 text-center text-[11px] leading-5 text-white/50">
+            {consented ? "Banner request enabled; creative appears when supplied" : "Requires prior visitor advertising permission"}
+          </p>
+        </PremiumPublisherFrame>
+      )}
+      {enabled.includes("monetag") && (
+        <PremiumPublisherFrame provider="monetag" title="Monetag Vignette">
+          {onPlay ? <MonetagVignetteLive enabled /> : null}
+          <p className="px-3 py-3 text-center text-xs leading-5 text-white/55">
+            {onPlay && consented
+              ? "Vignette connected; overlay display depends on Monetag inventory"
+              : "Vignette is an overlay, not a rectangular banner"}
+          </p>
+        </PremiumPublisherFrame>
+      )}
+      {enabled.includes("infolinks") && (
+        <PremiumPublisherFrame provider="infolinks" title="Infolinks">
+          {onPlay ? <InfolinksLiveLoader active={infolinksActive} pid={settings.infolinksPid} /> : null}
+          {infolinksActive
+            ? <div data-ad-provider="infolinks" data-testid="infolinks-placement-anchor" className="w-full">
+                <div id="ilwir-infolinks-play-anchor" />
+                <p className="py-3 text-center text-xs text-white/55">Automatic ad formats enabled; fill is publisher-controlled</p>
+              </div>
+            : <p className="py-3 text-center text-xs text-white/55">Awaiting Infolinks serving approval</p>}
+        </PremiumPublisherFrame>
+      )}
     </section>
   );
 }

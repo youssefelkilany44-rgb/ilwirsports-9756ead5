@@ -9,6 +9,25 @@ export function isPublicReviewReaderPath(pathname: string): boolean {
   return /^\/(?:session|sessions)\/[^/]+\/review\/?$/.test(pathname);
 }
 
+/**
+ * Third-party review placements are permitted only alongside a substantial,
+ * canonical, indexed public matchday article—not on guest forms, unpublished
+ * recaps, private member data, or a bare review URL.
+ */
+export function isEligiblePublicReviewPublisherArticle(input: {
+  article?: { body_md?: string | null; is_session_article_noindex?: boolean } | null;
+  story?: { article_status?: string; article_url?: string | null } | null;
+}): boolean {
+  const { article, story } = input;
+  return Boolean(
+    article?.body_md &&
+    article.is_session_article_noindex === false &&
+    article.body_md.split(/\s+/).filter(Boolean).length >= 600 &&
+    story?.article_status === "live_indexed" &&
+    story.article_url?.startsWith("https://ilwirsports.app/blog/")
+  );
+}
+
 export function publicReviewArticleAdSlot(input: {
   article?: {
     body_md?: string | null;

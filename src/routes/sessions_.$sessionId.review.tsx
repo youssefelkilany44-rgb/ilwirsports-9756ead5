@@ -10,7 +10,10 @@ import { getPublicArticle } from "@/lib/admin-articles.functions";
 import { publicSessionArticleSlug } from "@/lib/session-review/public-article";
 import { getReviewStoreHighlights } from "@/lib/review-store-products.functions";
 import type { ReviewStoreHighlight } from "@/lib/review-store-products";
-import { getPlayPageConfig } from "@/lib/play-page.functions";
+import { getPlayPageConfig, getPublicAdProviderSettings } from "@/lib/play-page.functions";
+import { resolvePublicAdSettings, type PublicAdProviderSettings } from "@/lib/ad-provider";
+import { isEligiblePublicReviewPublisherArticle } from "@/lib/article-review-ads";
+import { AdNetworkStack } from "@/components/ads/AdNetworkStack";
 import { publicReviewArticleAdSlot } from "@/lib/article-review-ads";
 import {
   SessionReviewSection,
@@ -83,7 +86,10 @@ export const Route = createFileRoute("/sessions_/$sessionId/review")({
       getReviewStoreHighlights().catch(() => [] as ReviewStoreHighlight[]),
       SSR_LOADER_DEADLINE_MS, [] as ReviewStoreHighlight[], "review store spotlight",
     );
-    return { recap, article, storySlug, adSlotId, storeProducts };
+    const publicAdSettings = isEligiblePublicReviewPublisherArticle({
+      article, story: recap?.story,
+    }) ? resolvePublicAdSettings(adConfig) : null;
+    return { recap, article, storySlug, adSlotId, publicAdSettings, storeProducts };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -379,6 +385,7 @@ function SessionReviewRoutePage() {
     initialRecap={reading?.recap ?? null}
     initialArticle={reading?.article ?? null}
     initialAdSlotId={reading?.adSlotId ?? null}
+    initialPublicAdSettings={reading?.publicAdSettings ?? null}
     initialStoreProducts={reading?.storeProducts ?? []} />;
 }
 
@@ -387,12 +394,14 @@ export function SessionReviewRouteComponent({
   initialRecap,
   initialArticle,
   initialAdSlotId,
+  initialPublicAdSettings,
   initialStoreProducts,
 }: {
   sessionId: string;
   initialRecap?: Awaited<ReturnType<typeof getRecapPublicData>> | null;
   initialArticle?: Awaited<ReturnType<typeof getPublicArticle>> | null;
   initialAdSlotId?: string | null;
+  initialPublicAdSettings?: PublicAdProviderSettings | null;
   initialStoreProducts?: ReviewStoreHighlight[];
 }) {
   const { user, loading: authLoading } = useAuth();
@@ -402,6 +411,15 @@ export function SessionReviewRouteComponent({
   const fetchRecap = useServerFn(getRecapPublicData);
   const fetchPublicArticle = useServerFn(getPublicArticle);
   const fetchStoreHighlights = useServerFn(getReviewStoreHighlights);
+  const fetchPublicAdSettings = useServerFn(getPublicAdProviderSettings);
+  const adSettingsQ = useQuery({
+    queryKey: ["review-public-ad-provider-settings"],
+    enabled: Boolean(initialPublicAdSettings),
+    initialData: initialPublicAdSettings ?? undefined,
+    queryFn: () => fetchPublicAdSettings(),
+    staleTime: 15_000,
+    refetchInterval: 45_000,
+  });
   const submitReview = useServerFn(submitSessionReview);
   const submitGuestReview = useServerFn(submitGuestSessionReview);
   const claimReview = useServerFn(claimGuestReview);
@@ -525,6 +543,16 @@ export function SessionReviewRouteComponent({
           )}
         </p>
       ) : null}
+      {initialPublicAdSettings && adSettingsQ.data && (
+        <section data-testid="review-premium-publisher-placements"
+          aria-label="Public matchday advertising"
+          className="mb-6 space-y-3 rounded-[26px] border border-gold/15 bg-gradient-to-b from-card/30 to-background/70 p-3 sm:p-5">
+          <p className="px-2 text-[10px] font-bold uppercase tracking-[0.24em] text-amber-200/80">
+            Sponsored placements
+          </p>
+          <AdNetworkStack placement="article" settings={adSettingsQ.data} paddingX={0} />
+        </section>
+      )}
       {session && windowState.state === "open" && (
         <section data-testid="review-mvp-spotlight" aria-label="Session MVP voting"
           className="mb-6 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-card/80 to-emerald-glow/5 p-4 shadow-[0_14px_40px_-28px_rgba(245,158,11,0.5)] sm:p-5">

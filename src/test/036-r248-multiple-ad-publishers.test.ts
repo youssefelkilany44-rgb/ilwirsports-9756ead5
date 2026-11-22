@@ -79,7 +79,8 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
     expect(stack).toContain('enabled.includes("adsense")');
     expect(stack).toContain('enabled.includes("ezoic")');
     expect(stack).toContain('infolinksMayServe');
-    expect(stack).toContain('maxWidth: 480');
+    expect(stack).toContain('PremiumPublisherFrame');
+    expect(source("src/components/ads/PremiumPublisherFrame.tsx")).toContain('max-w-[540px]');
     expect(play).not.toContain('<AdsterraNativeBanner');
   });
   it("prevents an extra root ad placement on /play", () => {
@@ -87,7 +88,7 @@ describe("R248 independent publisher selection and consent-safety gates", () => 
     expect(root).toContain('pathname === "/play" || hideBottomNav');
     expect(root).toContain("window.location.replace(window.location.href)");
     expect(root).toContain("__ilwirInfolinksLoaded");
-    expect(root).toContain('pathname !== "/play" && adsEnabled()');
+    expect(root).not.toContain("<ConsentBanner enabled />");
     expect(source("src/components/play/PlaySponsorSection.tsx")).toContain('refetchInterval: 45_000');
   });
   it("validates admin writes with an allowlist and exposes three independent toggles", () => {

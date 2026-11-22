@@ -42,8 +42,8 @@ describe("Spec036 R255 Hilltop popup-blocking live slot", () => {
     expect(source).toContain('height: filled ? 258 : 0');
     expect(source).toContain('e.source !== frameRef.current?.contentWindow');
     expect(stack).toContain("<HilltopAdsLiveBanner");
-    expect(stack).toContain('enabled={enabled.includes("hilltopads")}');
-    expect(stack).toContain('placement !== "play"');
+    expect(stack).toContain('enabled={consented}');
+    expect(stack).toContain('const onPlay = placement === "play"');
     expect(read("src/components/root/RootShell.tsx")).not.toContain("massivesalad.com");
   });
   it("admin shows live link and admits compatibility limits", () => {

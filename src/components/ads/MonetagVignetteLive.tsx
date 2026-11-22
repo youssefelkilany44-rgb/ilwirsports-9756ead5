@@ -11,16 +11,17 @@ import { getAdsConsent } from "./AdSenseLoader";
 export const MONETAG_ZONE = "12322236";
 export const MONETAG_VIGNETTE_SRC = "https://n6wxm.com/vignette.min.js";
 
-type MonetagWindow = Window & { __ilwirLoadMonetagVignette?: () => boolean };
+type MonetagWindow = Window & { __ilwirLoadMonetagVignette?: () => boolean; __ilwirMonetagEnabled?: boolean };
 
 function removeInjectedTag() {
   document.querySelectorAll('script[data-zone="12322236"]').forEach((tag) => tag.remove());
 }
 export function MonetagVignetteLive({ enabled }: { enabled: boolean }) {
   useEffect(() => {
-    if (!enabled) return;
+    (window as MonetagWindow).__ilwirMonetagEnabled = enabled;
+    if (!enabled) { removeInjectedTag(); return; }
     const install = () => {
-      if (window.location.pathname !== "/play" || getAdsConsent() !== "granted") {
+      if (!["/", "/play"].includes(window.location.pathname) || getAdsConsent() !== "granted") {
         removeInjectedTag();
         return;
       }
@@ -31,9 +32,7 @@ export function MonetagVignetteLive({ enabled }: { enabled: boolean }) {
       (function (s: HTMLScriptElement) {
         s.dataset.zone = MONETAG_ZONE;
         s.src = MONETAG_VIGNETTE_SRC;
-      })([document.documentElement, document.body].filter(Boolean).pop()!.appendChild(
-        document.createElement("script"),
-      ));
+      })(document.head.appendChild(document.createElement("script")));
     };
     install();
     const consentChanged = () => install();
@@ -41,6 +40,7 @@ export function MonetagVignetteLive({ enabled }: { enabled: boolean }) {
     return () => {
       window.removeEventListener("ilwir:ads-consent", consentChanged);
       removeInjectedTag();
+      (window as MonetagWindow).__ilwirMonetagEnabled = false;
     };
   }, [enabled]);
   return null;

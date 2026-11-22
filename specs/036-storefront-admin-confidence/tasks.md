@@ -1752,3 +1752,13 @@ Evidence: docs/agents/R234_ADSENSE_PUBLIC_CONTENT_REMEDIATION_20261121.md.
 - [x] Regression: 11 publisher/policy suites, 57/57 targeted tests passed (after updating obsolete manual-QA expectations). Pending final doc-copy tweak checks.
 - [ ] R255 protected GitHub main push and exact Lovable deploy, confirm x-deployment-id and Chrome acceptance; do not mark without proof.
 - [ ] Real creative fill and placement moderation from each publisher, Monetag installation check, Ezoic Incubator decision, Infolinks approval, AdSense review and non-popup Hilltop manager configuration still externally controlled. Do not claim income from a script HTTP response.
+
+### R256 — Monetag HEAD verification and premium publisher placement (22 Nov 2026 MYT)
+- [x] Official Monetag docs require Vignette tag high in HTML HEAD. Previous R255 vendor tag was added to BODY only on /play after consent; this likely explains installer scanner failing site-root. R256 now loads exact n6wxm.com/vignette.min.js zone 12322236 in document.head on canonical homepage and /play when publisher toggle and stored visitor permission allow. This improves compliance with installation placement but does NOT guarantee a no-consent scanner marks green. Support manual verification may be needed.
+- [x] Owner explicitly requested removal of interruptive ad consent dialog. Unmounted from root and /play; never silently grant consent. Added quiet advertising choice on Cookies page and footer link; default denied until visitor opts in, which may reduce first-visit fill. Preserve Consent Mode and settings.
+- [x] Responsive premium emerald/gold 3D style, separate clearly labeled Advertisement frame for each selected provider. No invented paid creatives. Monetag is an overlay format and cannot be a rectangular banner, so the frame states that.
+- [x] Substantial canonical public indexed full article (600+ words) gated review publisher section placed BEFORE MVP voting. Both UUID and slug review routes pass SSR provider config; public config rechecks every 45sec. Private forms/unpublished/noindex remain protected from general third-party root ad SDKs.
+- [x] HilltopAds MultiTag zone 7648581 remains sandboxed with script-only privilege, popups/nav/origin blocked. No visible creative fill observed previously, provider banner-only changes required. Ezoic/Infolinks account approvals and AdSense review remain independent; Adsterra remains removed.
+- [x] 36/36 focused R256 tests and full TypeScript --noEmit passed.
+- [ ] Protected GitHub push, Lovable exact-SHA deployment, production Chrome test.
+- [ ] Monetag dashboard installation check green, Hilltop real creative fill, AdSense/Ezoic/Infolinks provider approvals still externally controlled.

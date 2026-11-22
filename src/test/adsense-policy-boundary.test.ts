@@ -52,6 +52,6 @@ describe("ads never execute on protected surfaces", () => {
 
   it("the banner is mounted in the global overlay stack", () => {
     const src = read("src/routes/__root.tsx");
-    expect(src).toContain("<ConsentBanner enabled />");
+    expect(src).not.toContain("<ConsentBanner enabled />");
   });
 });

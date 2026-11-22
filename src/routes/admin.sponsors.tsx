@@ -1737,12 +1737,14 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              Website verified; Vignette zone 12322236 supplied, but installation
-              detection and real creative fill remain to be checked in Monetag.
-              On /play the enabled Vignette requests a real creative automatically
-              after the visitor has allowed advertising. This is not a
-              stackable AdSense-sized banner. Actual fill and installation
-              detection are decided by Monetag, not by this toggle.
+              Website verified; Vignette zone 12322236 is installed high in the
+              HTML head on the homepage and /play when the network is ON and
+              the visitor has already allowed advertising. Monetag's checker
+              can still report an installation error when its crawler has no
+              stored permission. An HTTP 200 download is not a filled creative.
+              Vignettes are overlays, not rectangular banners. If Monetag's
+              scanner cannot detect this consent-gated installation, request
+              a manual check from its publisher support team.
             </p>
           </div>
         ) : null}
@@ -1777,7 +1779,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               this format can also open popups. When HilltopAds is enabled and
               the visitor has allowed ads, ILWIR auto-requests the real zone
               inside a popup-blocking sandbox and only shows a filled in-page
-              creative. No test button, popups or forced empty banner card.
+              creative. No test button or permitted popups. Each selected
+              publisher now has a labeled premium placement frame, but an
+              empty frame must never be counted as paid ad fill.
             </p>
             <a href="/play"
               target="_blank" rel="noopener noreferrer"

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_PRIVACY_VERSION } from "@/lib/legal-versions";
 import { brandedUrl } from "@/lib/routes";
+import { AdvertisingChoices } from "@/components/ads/AdvertisingChoices";
 
 /**
  * T101 — `/cookies`.
@@ -102,6 +103,11 @@ function CookiesPage() {
           “Your Rights” in the Privacy Policy.
         </p>
       ),
+    },
+    {
+      id: "advertising-choices",
+      title: "Advertising choices",
+      body: <AdvertisingChoices />,
     },
     {
       id: "contact",

@@ -31,7 +31,7 @@ describe("Spec036 R249 HilltopAds ownership and non-serving provider", () => {
     const stack = readFileSync("src/components/ads/AdNetworkStack.tsx", "utf8");
     const slot = readFileSync("src/components/ads/AdSlot.tsx", "utf8");
     expect(stack).toContain("<HilltopAdsLiveBanner");
-    expect(stack).toContain("sandbox blocks its default popup");
+    expect(stack).toContain("No popup permissions");
     expect(slot).toContain('provider === "hilltopads"');
     expect(stack).not.toContain("hilltopads.com");
   });

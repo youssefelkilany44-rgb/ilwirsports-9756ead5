@@ -137,17 +137,19 @@ export function RootShell({
         {/* Monetag verified Vignette zone #12322236. Exact vendor source is
             represented in SSR head; automatically executes for an enabled /play
             provider when previously-granted consent exists. No QA button. */}
-        {pathname === "/play" && activeNetworks.includes("monetag") ? (
+        {(pathname === "/" || pathname === "/play") && activeNetworks.includes("monetag") ? (
           <script
             data-testid="monetag-vignette-head-bootstrap"
             dangerouslySetInnerHTML={{
               __html:
+                "window.__ilwirMonetagEnabled=true;" +
                 "window.__ilwirLoadMonetagVignette=function(){" +
                 "try{" +
-                "if(location.pathname!=='/play')return false;" +
+                "if(location.pathname!=='/play'&&location.pathname!=='/')return false;" +
+                "if(window.__ilwirMonetagEnabled===false)return false;" +
                 "if(localStorage.getItem('ilwir.ads_consent')!=='granted')return false;" +
                 "if(document.querySelector('script[data-zone=12322236]'))return true;" +
-                "(function(s){s.dataset.zone='12322236',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));" +
+                "(function(s){s.dataset.zone='12322236',s.src='https://n6wxm.com/vignette.min.js'})(document.head.appendChild(document.createElement('script')));" +
                 "return true;}catch(e){return false;}};" +
                 "window.__ilwirLoadMonetagVignette();" +
                 "window.addEventListener('ilwir:ads-consent',function(e){" +
