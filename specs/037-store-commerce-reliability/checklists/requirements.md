@@ -17,7 +17,8 @@
 - [x] Standalone full TypeScript `tsc --noEmit` passed exit 0; 8/8 focused tests; 0 diff review findings.
 - [ ] Protected pre-push guard OK (separate from standalone checks).
 - [ ] Reviewed fast-forward push or PR, no force or hook bypass.
-- [ ] Lovable imports exact SHA, production build succeeds and new deployment ID appears.
+- [x] 037-01 GitHub main/Lovable source SHA 2aa7bc1de matching; production deployment x-deployment-id f336b451-5a64-4542-8eb5-42e7b1947997 is live; 4-width public Chrome smoke HTTP 200 no pageerrors/overflow.
+- [ ] Authenticated admin stock KPI live assertion; 037-06 is still local and not deployed.
 - [ ] Admin 037-01 KPI vs live SQL: expected physical on-hand 190, live sellable 0 until inventory is corrected; mobile 320/375/493 + desktop.
 - [ ] End-to-end order 62128B1B must show entitlement rather than packing, without mutating sandbox receipt.
 - [ ] Promo/checkout/shipping provider tests use disposable sandbox only.

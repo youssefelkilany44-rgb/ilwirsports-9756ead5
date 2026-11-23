@@ -32,3 +32,12 @@
 - Full `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` with `NODE_OPTIONS=--max-old-space-size=8192`: `TS_EXIT 0`, runtime 331.09 seconds.
 - `git diff --cached --check` passed; `node scripts/review-diff.cjs`: 11 scoped files, 0 blocking, 0 non-blocking findings. This is not an independent context reviewer or production acceptance.
 - Pending: full protected pre-push guard, GitHub merge/push, Lovable source and deployment proofs, live admin KPI acceptance. No business-data writes.
+
+## 2026-11-23 08:10–08:14 MYT release and continuation
+- `git push origin HEAD:main` returned exit 0 and advanced main `7c029872a..2aa7bc1de` with built-in guard `PRE-PUSH GUARD: OK`. GitHub commit fetch and Lovable latest source both equal `2aa7bc1de561f9568795a7e8e531f25dd5e49b55`.
+- Lovable deployment request `f336b451-5a64-4542-8eb5-42e7b1947997`; the **custom domain** `https://ilwirsports.app/` later returned HTTP 200 and `x-deployment-id: psr2.f336b451-...`. This proves exact R037-01 source live, not authenticated admin KPI content.
+- Headless real Chrome smoke of **new** deployment at widths 320, 375, 493, 1280: `/store` HTTP 200, document element scroll width equals viewport, no pageerror events; storefront content at 375 includes Obsidian drop, digital XP cards and product links. No real cart or charge performed.
+- Production read-only SQL after deploy: `physical_on_hand=190, physical_reserved=0, live_physical_available=0`; 30 active published Obsidian size/package variants remain 0 stock each. Product is `preorder=true`: distinguish accepting preorder from on-hand stock. Authenticated admin visual acceptance remains BLOCKED (no browser auth connection available in this session).
+- 037-06 local UX: persistent `Deploy live` CTA removed, version publishing still explicitly reachable only for deploy-authorized staff from `/admin/store/versions` when drafts exist, old server `deploy_store_live` and rollback untouched; new modal explains all drafts. 5/5 focused tests pass, plus 8/8 prior inventory tests (13/13 combined). **Not merged/deployed**.
+- Source taxonomy SQL: `order_items` 89 lines across 82 orders: 68 physical lines, 18 power_up, 3 digital_download; none missing variant_id. There are 30 entitlement-only orders (no merchandise line), including 12 with paid/shipped/delivered statuses. Existing packing UI driven by order status rather than physical line presence. 037-02 P0 requires server-side guard review.
+- Spec Kit managed integration status missing 7 and modified 9 files; no automatic upgrade performed.

@@ -21,7 +21,6 @@ import {
   Home,
   History,
   Eye,
-  Rocket,
   Undo2,
   CircleDot,
   X,
@@ -237,11 +236,11 @@ const SUB_TAB_NOTE: Record<string, string> = {
   "/admin/store/products":
     "Saving an ACTIVE product updates the live store straight away (shoppers see it within a minute). New or inactive products stay hidden until you tick Active and publish — they need a public title, image and price. Only the FAQ/pillars wait for \"Save & publish content\".",
   "/admin/store/collections":
-    "Collection changes are DRAFT-only until Deploy live. Customers keep seeing the current live version meanwhile.",
+    "Collection changes remain private until a catalog version is published. Shoppers still see the last published version.",
   "/admin/store/homepage":
-    "Homepage edits sit in DRAFT. Use Preview to see what shoppers will see, then Deploy live to publish.",
+    "Homepage edits stay private as drafts. Use Preview, then publish a catalog version from Versions.",
   "/admin/store/preview":
-    "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. Carts/orders are sandboxed. No real charges.",
+    "Preview shows unpublished drafts before the next catalog version. Preview carts and orders stay sandboxed.",
   "/admin/store/offers":
     "Offers apply at checkout on the live store immediately. Test each code in Preview before sharing — no drafts here.",
   "/admin/store/analytics":
@@ -291,6 +290,8 @@ function SubTabGuidance({ pathname }: { pathname: string }) {
 }
 
 function StagingBar() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isCatalogReleaseScreen = pathname === "/admin/store/versions";
   const fetchState = useServerFn(getStagingState);
   const fetchPerms = useServerFn(getMyStorePerms);
   const fetchSchedule = useServerFn(getScheduleInfo);
@@ -399,7 +400,7 @@ function StagingBar() {
             className={`h-3.5 w-3.5 ${hasDrafts ? "text-amber-400 animate-pulse" : "text-emerald-400"}`}
           />
           <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
-            {hasDrafts ? "Staging · changes ready" : "Live · in sync"}
+            {hasDrafts ? `${draftCount} catalog draft${draftCount === 1 ? "" : "s"} awaiting review` : "Catalog in sync"}
           </span>
         </div>
 
@@ -483,14 +484,23 @@ function StagingBar() {
               <Undo2 className="h-3.5 w-3.5" /> Rollback
             </button>
           )}
-          {perms.deploy ? (
+          {perms.deploy && hasDrafts && (isCatalogReleaseScreen ? (
             <button
+              type="button"
               onClick={() => setShowDeploy(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.4)] hover:bg-emerald-400"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
             >
-              <Rocket className="h-3.5 w-3.5" /> Deploy live
+              <Package className="h-3.5 w-3.5" /> Publish catalog version
             </button>
           ) : (
+            <Link
+              to="/admin/store/versions"
+              className="inline-flex min-h-11 items-center rounded-full border border-border px-3 py-2 text-xs text-foreground hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+            >
+              Review {draftCount} draft{draftCount === 1 ? "" : "s"}
+            </Link>
+          ))}
+          {!perms.deploy && (
             <span className="rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground">
               Read-only
             </span>
@@ -499,7 +509,7 @@ function StagingBar() {
       </div>
 
       {showDeploy && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4" role="dialog" aria-modal="true" aria-labelledby="catalog-release-heading">
           <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6">
             <button
               onClick={() => setShowDeploy(false)}
@@ -507,10 +517,10 @@ function StagingBar() {
             >
               <X className="h-4 w-4" />
             </button>
-            <h2 className="font-display text-xl font-bold text-foreground">Deploy live</h2>
+            <h2 id="catalog-release-heading" className="font-display text-xl font-bold text-foreground">Publish catalog version</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              This snapshots all draft content, promotes it to published, and points the active
-              deployment to the new version.
+              This will publish ALL currently staged catalog drafts as one version.
+              Review prices, images, availability and metadata first. Existing releases can be rolled back.
             </p>
             <label className="mt-4 block">
               <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -549,7 +559,7 @@ function StagingBar() {
                 disabled={!label || deployMut.isPending}
                 className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
-                {deployMut.isPending ? "Deploying…" : "Deploy"}
+                {deployMut.isPending ? "Publishing..." : "Publish catalog"}
               </button>
             </div>
           </div>

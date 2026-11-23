@@ -7,12 +7,12 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 
 | Task | Priority | Status | Owning path(s) and next proof | Owner annotation |
 |---|---|---|---|---|
-| 037-01 Physical stock classification | P0 | FOCUSED_TESTED | `src/lib/store-inventory-summary.functions.ts`, focused test; show only true physical variants, distinguish live sellable from archived/draft | Physical Stock 5,000,190; zero alerts |
+| 037-01 Physical stock classification | P0 | DEPLOY_VERIFIED | `src/lib/store-inventory-summary.functions.ts`, focused test; show only true physical variants, distinguish live sellable from archived/draft | Physical Stock 5,000,190; zero alerts |
 | 037-02 Competition order classification | P0 | REPRODUCED | `src/lib/admin.functions.ts`, `src/routes/admin.orders*`, entitlement checks; order #62128B1B must not have packing/production CTA | Flex League sandbox order in Store |
 | 037-03 HitPay gateway and webhook mode parity | P0 | UNSTARTED | `src/components/admin/payments/SecretCards.tsx`, `DomainMatrix.tsx`, payment server paths; sandbox-only signed fixtures | Live/sandbox vault & domain matrix |
 | 037-04 Promo code redeem/quote parity | P0 | UNSTARTED | `src/routes/admin.promo-codes.tsx`, quote/discount core; 10% code quote-and-receipt tests | Promo codes |
 | 037-05 Shipping quote and rates | P0 | UNSTARTED | `src/lib/*shipping*`, checkout; MY 0 per Spec035, foreign configured, digital no ship | Shipping rates |
-| 037-06 Safe catalog publishing UX | P1 | UNSTARTED | `src/routes/admin.store.tsx`, `admin.store.versions.tsx`; remove persistent Deploy live button after relocating release action, preserve drafts/rollback | Deploy live + staging changes ready |
+| 037-06 Safe catalog publishing UX | P1 | FOCUSED_TESTED | `src/routes/admin.store.tsx`, `admin.store.versions.tsx`; remove persistent Deploy live button after relocating release action, preserve drafts/rollback | Deploy live + staging changes ready |
 | 037-07 Admin store navigation/a11y | P1 | UNSTARTED | Store tab structure, 320px/375px/desktop and keyboard E2E | Today/Products/Collections/Bundles/Power-Ups/Import |
 | 037-08 Checkout-to-success journey matrix | P0 | UNSTARTED | guest/member digital/physical/free/paid/league, duplicate/webhook/retry and dedicated success pages | Full customer journey |
 | 037-09 Product bundles and optional gifts | P1 | UNSTARTED | `product_bundles`, quote/fulfillment; select gift, inventory cap, shipping compatibility | Complete the Kit / free gifts |
@@ -42,4 +42,4 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 - E: monitor immutable receipts after real acceptance.
 
 ## Counts at creation
-18 tracked rows: **0 LIVE_ACCEPTED; 1 FOCUSED_TESTED; 2 REPRODUCED (competition order + MCP read issue); 1 BLOCKED; 14 UNSTARTED**. Inventory source fix needs full typecheck, guarded release and live QA. R0 COMPLETE is a separate phase event, not an implemented feature.
+18 tracked rows: **0 LIVE_ACCEPTED; 1 DEPLOY_VERIFIED (037-01 source/HTTP identity), 1 FOCUSED_TESTED (037-06), 2 REPRODUCED (037-02 and MCP read issue), 1 BLOCKED (037-17 stock write), 13 UNSTARTED**. 037-01 requires authenticated admin KPI acceptance; 037-06 is local only and requires code review/guard/release. R0 COMPLETE is a separate phase event, not an implemented feature.
