@@ -40,13 +40,14 @@ describe("037 catalog release — private QA fixtures never become public accide
     expect(server).not.toContain("splitCatalogDrafts(staged)");
   });
 
-  it("hides the urgent publish banner and button for QA-only drafts, preserves genuine drafts", () => {
+  it("keeps QA drafts private while allowing a snapshot of already-published products", () => {
     expect(admin).toContain("const draftCount = data?.counts?.merchantDraft ?? 0;");
     expect(admin).toContain("const qaDraftCount = data?.counts?.qaDraft ?? 0;");
     expect(admin).toContain("const hasDrafts = draftCount > 0");
     expect(admin).toContain("private QA draft(s), not live");
-    expect(admin).toContain("const canBulkPublish = hasDrafts && qaDraftCount === 0;");
-    expect(admin).toContain("perms.deploy && canBulkPublish");
+    expect(admin).toContain("const canSnapshot = stagingQ.isSuccess");
+    expect(admin).toContain("perms.deploy && canSnapshot");
+    expect(admin).toContain("QA draft(s) excluded");
     expect(admin).toContain("View store");
   });
 });

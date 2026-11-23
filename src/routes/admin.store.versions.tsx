@@ -40,7 +40,7 @@ function VersionsPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Version history</h1>
           <p className="text-xs text-muted-foreground">
-            Every catalog publication creates a versioned snapshot. Rollback restores a previous published version.
+            A version captures approved public products, collections and homepage sections. Draft products remain private.
           </p>
         </div>
       </div>
@@ -53,7 +53,7 @@ function VersionsPage() {
           error={error}
           isEmpty={versions.length === 0}
           emptyTitle="No deployments yet"
-          emptyMessage="When catalog drafts are ready, review and publish them from this Versions screen."
+          emptyMessage="Publish ready products through the product editor, then create your first catalog version from the store toolbar."
           emptyIcon={<History className="mx-auto h-8 w-8 text-emerald-300/50" />}
           onRetry={() => refetch()}
         >
