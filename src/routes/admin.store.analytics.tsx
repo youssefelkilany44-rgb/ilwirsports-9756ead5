@@ -114,6 +114,7 @@ function AnalyticsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/admin/store/analytics" });
   const range = (search.range ?? "30d") as AnalyticsRange;
+  const rangeLabel = ({ "24h": "past 24 hours", "7d": "past 7 days", "30d": "past 30 days", all: "all recorded time" } as const)[range];
   const mode = search.mode as Mode;
   const versionId = search.version_id ?? "";
   const [exporting, setExporting] = useState(false);
@@ -233,7 +234,7 @@ function AnalyticsPage() {
           <div>
             <h1 className="font-display text-2xl font-bold text-foreground">Store analytics</h1>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Live SQL analytics &amp; funnel</span>
+              <span>Live map · historical totals below</span>
               <span className="text-muted-foreground/40">·</span>
               <span className="inline-flex items-center gap-1 font-mono text-[11px]">
                 <Clock className="h-3 w-3 text-muted-foreground/70" />
@@ -543,7 +544,7 @@ function AnalyticsPage() {
           <>
             <div className="grid gap-4 md:grid-cols-1">
               <FunnelCard
-                title={mode === "live" ? "Live store events and order outcomes" : "Preview sandbox events"}
+                title={mode === "live" ? `Store activity · ${rangeLabel}` : `Sandbox activity · ${rangeLabel}`}
                 tone={mode === "live" ? "emerald" : "amber"}
                 funnel={funnel}
                 orders={orders}

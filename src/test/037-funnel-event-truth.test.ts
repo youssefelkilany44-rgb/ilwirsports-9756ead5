@@ -5,12 +5,22 @@ const page = readFileSync("src/routes/admin.store.analytics.tsx", "utf8");
 
 describe("Spec 037-11: event-count semantics, not invented unique conversions", () => {
   it("labels live view and cart data as recorded events", () => {
-    expect(page).toContain("Live store events and order outcomes");
+    expect(page).toContain("Store activity · ${rangeLabel}");
+    expect(page).toContain("Sandbox activity · ${rangeLabel}");
     expect(page).toContain("Store-view events");
     expect(page).toContain("Cart-add events");
     expect(page).toContain("Payment-success events");
     expect(page).toContain("store-view events");
     expect(page).not.toContain("Live Conversion Funnel");
+  });
+
+  it("shows historical date-window labels separately from 20s live map", () => {
+    expect(page).toContain('"24h": "past 24 hours"');
+    expect(page).toContain('"7d": "past 7 days"');
+    expect(page).toContain('"30d": "past 30 days"');
+    expect(page).toContain('all: "all recorded time"');
+    expect(page).toContain("refetchInterval: 60_000");
+    expect(page).toContain("Live map · historical totals below");
   });
 
   it("discloses that events are not unique visitors or customer conversion rates", () => {
