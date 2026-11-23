@@ -18,6 +18,7 @@ const db: { tables: Record<string, Row[]>; roles: Record<string, string[]>; writ
   embeddedItemsCap: null,
 };
 let seq = 0;
+let snapshotFault: "error" | "invalid" | null = null;
 
 function builder(table: string) {
   const filters: Array<(r: Row) => boolean> = [];
@@ -99,6 +100,31 @@ function fakeClient() {
       if (fn === "has_role") {
         return Promise.resolve({ data: (db.roles[params._user_id] ?? []).includes(params._role), error: null });
       }
+      if (fn === "store_merchandise_sales_snapshot_v1") {
+        if (snapshotFault === "error") return Promise.resolve({ data: null, error: { message: "simulated database outage" } });
+        if (snapshotFault === "invalid") return Promise.resolve({ data: { version: 1, complete: true, rows: null }, error: null });
+        // The fixture emulates ONE PostgreSQL statement, not multiple REST
+        // parent/child reads. Its rows must not be subject to REST embed caps.
+        const filtered = (db.tables.orders ?? [])
+          .filter((o) => ["paid", "packed", "shipped", "delivered"].includes(o.status))
+          .filter((o) => String(o.created_at) >= params.p_from && String(o.created_at) <= params.p_to)
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+        return Promise.resolve({
+          data: {
+            version: 1, statement_at: "2026-11-23T00:00:00Z",
+            complete: filtered.length <= 5000,
+            rows: filtered.slice(0, 5001).map((o) => ({
+              ...o,
+              entitlement_count: Array.isArray(o.order_entitlements) ? o.order_entitlements.length : null,
+              order_items: Array.isArray(o.order_items) ? o.order_items.map((i: Row) => ({
+                product_title: i.product_title, quantity: i.quantity, unit_price_cents: i.unit_price_cents,
+              })) : null,
+              order_entitlements: undefined,
+            })),
+          },
+          error: null,
+        });
+      }
       return Promise.resolve({ data: null, error: null });
     },
     storage: { from: () => ({ remove: () => Promise.resolve({}) }) },
@@ -146,6 +172,7 @@ const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString(
 
 beforeEach(() => {
   seq = 0;
+  snapshotFault = null;
   vi.clearAllMocks();
   process.env.SUPABASE_URL = "https://proj.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
@@ -467,9 +494,9 @@ describe("store orders", () => {
     const complete = await call("store-sales-report", input, STAFF);
     expect(body(complete).totals).toEqual([{ currency: "MYR", orders: 5000, revenue_cents: 12500000 }]);
     db.serverRowCap = 1000;
-    const clipped = await call("store-sales-report", input, STAFF);
-    expect(code(clipped)).toBe("report_incomplete");
-    expect(JSON.stringify(clipped)).not.toContain("revenue_cents");
+    // PostgREST REST list cap does not clip an atomic jsonb RPC payload.
+    const notClipped = await call("store-sales-report", input, STAFF);
+    expect(body(notClipped).totals).toEqual([{ currency: "MYR", orders: 5000, revenue_cents: 12500000 }]);
   });
 
   it("detects PostgREST truncation of nested order_items despite a complete parent order count", async () => {
@@ -485,9 +512,23 @@ describe("store orders", () => {
     const complete = await call("store-sales-report", input, STAFF);
     expect(body(complete).groups).toHaveLength(2);
     db.embeddedItemsCap = 1;
-    const clipped = await call("store-sales-report", input, STAFF);
-    expect(code(clipped)).toBe("report_incomplete");
-    expect(JSON.stringify(clipped)).not.toContain("revenue_cents");
+    // Unlike a PostgREST embed, the SQL jsonb_agg is computed in the same
+    // PostgreSQL statement and is not truncated by a REST child-row cap.
+    const stillComplete = await call("store-sales-report", input, STAFF);
+    expect(body(stillComplete).groups).toHaveLength(2);
+  });
+
+  it("fails closed when atomic snapshot RPC errors or returns malformed data", async () => {
+    const input = { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "day" as const };
+    snapshotFault = "error";
+    expect(code(await call("store-sales-report", input, STAFF))).toBe("read_failed");
+    snapshotFault = "invalid";
+    expect(code(await call("store-sales-report", input, STAFF))).toBe("report_incomplete");
+    snapshotFault = null;
+    // No live rows in this fixture: an empty verified snapshot is a legitimate
+    // empty report, distinct from a missing/failed snapshot.
+    expect(body(await call("store-sales-report", input, STAFF)).message).toMatch(/no live merchandise/i);
+    expect(db.writes).toEqual([]);
   });
 
   it("treats invalid live merchandise amounts and quantities as incomplete, never as zero revenue", async () => {

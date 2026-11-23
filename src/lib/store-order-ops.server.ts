@@ -515,36 +515,6 @@ function mytDay(iso: string) {
   return new Date(new Date(iso).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
-/** A parent count cannot detect PostgREST clipping nested order_items.
- * Count the real line rows directly in bounded batches; fail closed on any
- * error, missing count, or mismatch before displaying units/product sales.
- */
-async function hasCompleteMerchandiseLines(sb: any, orders: Array<Record<string, any>>): Promise<boolean> {
-  const expected = orders.reduce((sum, order) => sum + order.order_items.length, 0);
-  let counted = 0;
-  const batchSize = 100;
-  for (let start = 0; start < orders.length; start += batchSize * 5) {
-    const batch: string[][] = [];
-    for (let offset = start; offset < Math.min(start + batchSize * 5, orders.length); offset += batchSize) {
-      batch.push(orders.slice(offset, offset + batchSize).map((order) => String(order.id)));
-    }
-    let results: any[];
-    try {
-      results = await Promise.all(batch.map((ids) => sb
-        .from("order_items")
-        .select("id", { count: "exact", head: true })
-        .in("order_id", ids)));
-    } catch {
-      return false;
-    }
-    for (const result of results) {
-      if (result.error || !Number.isSafeInteger(result.count) || result.count < 0) return false;
-      counted += result.count;
-    }
-  }
-  return counted === expected;
-}
-
 export async function storeSalesReport(
   ctx: ToolContext,
   input: { from?: string; to?: string; group_by: "day" | "product" },
@@ -554,22 +524,24 @@ export async function storeSalesReport(
   const { sb } = g;
   const to = input.to ?? new Date().toISOString();
   const from = input.from ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const CAP = 5000;
-  const { data, error, count } = await sb
-    .from("orders")
-    .select("id, created_at, status, total_cents, currency, payment_mode, order_items(product_title, quantity, unit_price_cents), order_entitlements(id)", { count: "exact" })
-    .in("status", [...PAID_ORDER_STATES])
-    .gte("created_at", from)
-    .lte("created_at", to)
-    .order("created_at", { ascending: true })
-    .limit(CAP);
-  if (error || !Array.isArray(data)) return fail("read_failed", "Could not read a complete orders result for the report.");
-  // PostgREST can impose a lower row cap than the requested limit.
-  // Only an exact count equal to returned rows establishes completeness;
-  // exactly CAP rows is valid if count equals CAP.
-  if (!Number.isSafeInteger(count) || count !== data.length) {
-    return fail("report_incomplete", "Sales report result is incomplete. Narrow the date range; no partial revenue total was returned.");
+  // One STABLE PostgreSQL SELECT captures orders, merchandise lines and
+  // competition entitlements under the SAME MVCC statement snapshot. Do not
+  // reintroduce multi-query parent/child counts: concurrent changes would
+  // make their combined financial report internally inconsistent.
+  const { data: snapshot, error } = await sb.rpc("store_merchandise_sales_snapshot_v1", {
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return fail("read_failed", "Could not read the atomic Store sales snapshot.");
+  if (!snapshot || snapshot.version !== 1 ||
+      typeof snapshot.complete !== "boolean" || !Array.isArray(snapshot.rows) ||
+      typeof snapshot.statement_at !== "string") {
+    return fail("report_incomplete", "Atomic Store sales snapshot was invalid; no totals returned.");
   }
+  if (!snapshot.complete || snapshot.rows.length > 5000) {
+    return fail("report_incomplete", "Sales report exceeds the safe row limit. Narrow the date range; no partial totals returned.");
+  }
+  const data = snapshot.rows as Array<Record<string, any>>;
   // Reuse the same live-vs-sandbox/free authority as Admin Store Analytics.
   // A payment for a Flex League entitlement alone is NOT a Store merchandise
   // sale: require at least one positive-quantity order_items line.
@@ -577,16 +549,17 @@ export async function storeSalesReport(
   let heldMixedOrders = 0;
   const rows = (data as Array<Record<string, any>>).filter((o) => {
     if (!isLiveOrder(o as any)) return false;
-    // The report uses the service-role connection, which bypasses RLS; the
-    // order_entitlements(order_id) FK makes the collection relation explicit.
-    // Missing embedded arrays must never be mistaken for an empty collection.
-    if (!Array.isArray(o.order_items) || !Array.isArray(o.order_entitlements)) {
+    // The atomic SQL snapshot computes both the item aggregation and the
+    // entitlement count directly. Do not infer "no entitlements" from a
+    // clipped or RLS-filtered nested REST array.
+    if (!Array.isArray(o.order_items) ||
+        !Number.isSafeInteger(o.entitlement_count) || o.entitlement_count < 0) {
       classificationUnavailable = true;
       return false;
     }
     // The full total of a mixed merchandise/competition order cannot be
-    // attributed to the Store. Hold it out for line-level reconciliation.
-    if (o.order_entitlements.length > 0) {
+    // attributed to Store. Hold it out for line-level reconciliation.
+    if (o.entitlement_count > 0) {
       if (o.order_items.length > 0) heldMixedOrders++;
       return false;
     }
@@ -605,9 +578,6 @@ export async function storeSalesReport(
   }
   if (!rows.length) {
     return ok({ from, to, group_by: input.group_by, orders: 0, excluded_mixed_orders: heldMixedOrders, message: "No live merchandise revenue orders in range.", groups: [] });
-  }
-  if (!(await hasCompleteMerchandiseLines(sb, rows))) {
-    return fail("report_incomplete", "Merchandise line coverage could not be verified; no partial units or revenue total was returned.");
   }
   const groups = new Map<string, { key: string; currency: string; orders: Set<string>; units: number; revenue_cents: number }>();
   const totals = new Map<string, { orders: number; revenue_cents: number }>();
@@ -638,6 +608,7 @@ export async function storeSalesReport(
     from,
     to,
     group_by: input.group_by,
+    statement_at: snapshot.statement_at,
     basis:
       input.group_by === "day"
         ? "Non-sandbox/non-free merchandise order totals (including legacy unclassified payment modes, shipping and discounts) in Malaysia time. Excludes entitlement-only/mixed orders and refunded states; not independently provider-capture reconciled."

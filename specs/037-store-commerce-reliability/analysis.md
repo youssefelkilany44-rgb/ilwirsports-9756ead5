@@ -27,3 +27,11 @@
 - Stock 30 per variant is a proposed business inventory input, not supported by current DB or warehouse receipt; do not mutate until confirmation.
 - A visible green Publish button must not trigger an entire staged release without preview of affected items.
 - CI, new commit, release request and live acceptance for **Spec 037** have not happened as of this R0 document.
+
+## 2026-11-23 A17 atomic sales-report snapshot source slice (stacked on PR #176)
+
+Independent review of #176 documented a P1 read-race: the REST parent `orders/order_entitlements` result and subsequent `order_items` HEAD counts use separate PostgreSQL MVCC statements. Equal counts do not prove order/line/entitlement consistency if concurrent writes occur. This branch proposes `public.store_merchandise_sales_snapshot_v1(p_from,p_to)`, a **single STABLE SQL SELECT**: ordered bounded orders, correlated merchandise `jsonb_agg`, and count of entitlements computed with the **same statement snapshot**. The service role alone may execute (SECURITY INVOKER and default function execute revoked from PUBLIC/anon/authenticated); staff roles still checked at the existing MCP server guard.
+
+Local disposable PGlite tests execute the proposed SQL verbatim, check 4 mixed/sandbox/live cases, role ACL, before/after committed changes, and 5001 cap. This is **not** a two-session concurrent target PostgreSQL test, migration installation, real provider settlement, or remote MCP acceptance. PostgreSQL 17 docs `xfunc-volatility.html` confirm STABLE functions use calling statement MVCC; Supabase official functions docs recommend explicit EXECUTE revocations. Owner must approve any production migration after lock plan and authenticated sandbox acceptance.
+
+Current source report remains **order-status value**, not provider-captured revenue. Does not repair Admin Analytics vs MCP projection parity or legacy null modes; further A17 work remains.
