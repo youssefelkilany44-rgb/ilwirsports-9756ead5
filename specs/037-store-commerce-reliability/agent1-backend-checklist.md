@@ -89,3 +89,12 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 - [ ] Real two-session PostgreSQL accepted (3 guarded fixture tests currently skipped) and explicit role-negative/target SQL ACL proven.
 - [ ] External signed HitPay sandbox paid/failed/refund provider truth, reconciliation, approved migration/deployment/browser accepted.
 - [ ] Every LIVE_ACCEPTED stage; only Coordinator Agent5 can check this with post-deployment evidence.
+
+## R4 strict status — NOT live-accepted
+- [x] P1 RLS refund-visibility risk reproduced RED in disposable PGlite and addressed in proposed source with `SET row_security=off`; GREEN negative fixture.
+- [x] Actual production service_role SELECT/BYPASSRLS verified via read-only query; proposed function absent. **Not the same as testing the function installed.**
+- [x] Earlier committed HEAD `57bdc345` full protected guard `PRE-PUSH GUARD: OK`; R4 changes require fresh same gate after commit.
+- [ ] Real two-session disposable PostgreSQL concurrency acceptance (three tests skipped, target unavailable).
+- [ ] External signed HitPay sandbox lifecycle, actual provider refund and payout reconciliation.
+- [ ] Production migration target plan, approval, install and verification.
+- [ ] Coordinator-reviewed merge, Lovable imported SHA, buyer/admin browser and live acceptance.

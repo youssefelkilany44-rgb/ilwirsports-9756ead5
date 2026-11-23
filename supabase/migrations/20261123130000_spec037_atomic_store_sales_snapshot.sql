@@ -14,6 +14,10 @@ LANGUAGE sql
 STABLE
 SECURITY INVOKER
 SET search_path = ''
+-- If a future caller is not BYPASSRLS, do NOT silently hide refund or
+-- capture ledger rows and report overstated net revenue as complete.
+-- PostgreSQL raises "query would be affected by row-level security" instead.
+SET row_security = off
 AS $$
   WITH params AS (
     SELECT p_from IS NOT NULL AND p_to IS NOT NULL AND p_from < p_to AS valid

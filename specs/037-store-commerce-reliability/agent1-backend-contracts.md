@@ -39,3 +39,7 @@ Date: 2026-11-23 MYT. Branch: `fix/037-agent1-money-foundation-20261123` (draft/
 
 ## R3 refinement — money fail-closed contract for Agent2/Agent4
 The atomic SQL includes `refund_cross_order_conflict:boolean` from a full-ledger **payment_id-to-order_id mismatch** detection within the SAME snapshot; `false` is required, missing/true means `report_incomplete`. Confirmed refunds on entitlement-only or mixed orders require a real capture binding before exclusion. Never display partial sales if source data violate payment→refund→order ownership, and never infer zero from unsupported data. Product grouping still uses current catalog product_id and pre-discount `line_value_cents`; historical catalog reassignment and true per-product captured revenue remain separate reconciliation requirements. PR #184 is source-only DRAFT.
+
+### R4 amendment — RLS integrity of staff financial reports
+- The single-statement `SECURITY INVOKER` RPC must run under a service role with full `orders`, `order_items`, `order_entitlements`, `payments`, `refund_requests`, `product_variants` visibility. `SET row_security = off` is intentional **fail-closed** protection, not an escalation: an RLS-limited role errors instead of silently clipping refund receipts. MCP adapters must not mask RPC failures or display partial totals.
+- The proposed RPC is still absent from production. Only the Coordinator may authorize/install the forward-only SQL after target PostgreSQL concurrency, role/security and rollback acceptance.

@@ -262,6 +262,23 @@ describe("Spec037 immutable within-statement Store sales snapshot", () => {
     );
     expect(reversed.rows[0].snap).toMatchObject({version:1,complete:false,rows:[]});
   });
+  it("refuses silent RLS-clipped refund receipts instead of a complete but overstated net", async () => {
+    // Negative authorization: service_role has SELECT yet is NOT BYPASSRLS in
+    // this disposable PGlite fixture. Without row_security=off, the RPC
+    // silently returns [] refund_rows and can overstate captured net.
+    await pg.exec("ALTER TABLE public.refund_requests ENABLE ROW LEVEL SECURITY");
+    try {
+      await pg.exec("SET ROLE service_role");
+      try {
+        await expect(snapshot()).rejects.toThrow(/row-level security|row_security|query would be affected/i);
+      } finally {
+        await pg.exec("RESET ROLE");
+      }
+    } finally {
+      await pg.exec("ALTER TABLE public.refund_requests DISABLE ROW LEVEL SECURITY");
+    }
+  });
+
   it("holds entire payload out when a child relation has more than 100 rows", async () => {
     await pg.query(`
       INSERT INTO public.payments(id,order_id,status,amount_cents,currency,provider,provider_ref)
