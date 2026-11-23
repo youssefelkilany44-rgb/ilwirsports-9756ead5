@@ -15,7 +15,7 @@ const skill = [
 "Shop spend-request cards and autonomous payment tools are not supported.",
 "Current UCP schema conformance and production acceptance are pending.",
 ].join("\n");
-export const Route=createFileRoute("/ucp-skill.txt" as any)({
+export const Route=createFileRoute("/ucp-skill.txt")({
   server:{handlers:{GET:async()=>new Response(skill,{
     headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=120"},
   })}},

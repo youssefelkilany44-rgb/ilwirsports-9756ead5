@@ -84,12 +84,14 @@ import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malay
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as UcpSkillDottxtRouteImport } from './routes/ucp-skill[.]txt'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as DotwellKnownUcpRouteImport } from './routes/[.]well-known.ucp'
 import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
@@ -329,6 +331,7 @@ import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/se
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSignedActionRouteImport } from './routes/api.public.signed-action'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
+import { Route as ApiUcpMcpRouteImport } from './routes/api.ucp.mcp'
 import { Route as ClubsClubIdChatRouteImport } from './routes/clubs_.$clubId.chat'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
@@ -811,6 +814,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UcpSkillDottxtRoute = UcpSkillDottxtRouteImport.update({
+  id: '/ucp-skill.txt',
+  path: '/ucp-skill.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LocaleIndexRoute = LocaleIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -845,6 +853,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DotwellKnownUcpRoute = DotwellKnownUcpRouteImport.update({
+  id: '/.well-known/ucp',
+  path: '/.well-known/ucp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBecomeOrganizerRoute =
   AuthenticatedBecomeOrganizerRouteImport.update({
     id: '/become-organizer',
@@ -2076,6 +2089,11 @@ const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
   path: '/api/public/sw-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUcpMcpRoute = ApiUcpMcpRouteImport.update({
+  id: '/api/ucp/mcp',
+  path: '/api/ucp/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
   id: '/clubs_/$clubId/chat',
   path: '/clubs/$clubId/chat',
@@ -2748,11 +2766,13 @@ export interface FileRoutesByFullPath {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
@@ -2990,6 +3010,7 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/api/ucp/mcp': typeof ApiUcpMcpRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -3173,11 +3194,13 @@ export interface FileRoutesByTo {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
@@ -3413,6 +3436,7 @@ export interface FileRoutesByTo {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/api/ucp/mcp': typeof ApiUcpMcpRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -3600,11 +3624,13 @@ export interface FileRoutesById {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/_tabs/chats': typeof TabsChatsRoute
@@ -3843,6 +3869,7 @@ export interface FileRoutesById {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/api/ucp/mcp': typeof ApiUcpMcpRoute
   '/clubs_/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -4030,11 +4057,13 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/support'
     | '/terms'
+    | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
+    | '/.well-known/ucp'
     | '/become-organizer'
     | '/wishlist'
     | '/chats'
@@ -4272,6 +4301,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
+    | '/api/ucp/mcp'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
@@ -4455,11 +4485,13 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/support'
     | '/terms'
+    | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
+    | '/.well-known/ucp'
     | '/become-organizer'
     | '/wishlist'
     | '/chats'
@@ -4695,6 +4727,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
+    | '/api/ucp/mcp'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
@@ -4881,11 +4914,13 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/support'
     | '/terms'
+    | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
+    | '/.well-known/ucp'
     | '/_authenticated/become-organizer'
     | '/_authenticated/wishlist'
     | '/_tabs/chats'
@@ -5124,6 +5159,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
+    | '/api/ucp/mcp'
     | '/clubs_/$clubId/chat'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
@@ -5311,10 +5347,12 @@ export interface RootRouteChildren {
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  UcpSkillDottxtRoute: typeof UcpSkillDottxtRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  DotwellKnownUcpRoute: typeof DotwellKnownUcpRoute
   ApiCrawlerHealthRoute: typeof ApiCrawlerHealthRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthorsSlugRoute: typeof AuthorsSlugRoute
@@ -5390,6 +5428,7 @@ export interface RootRouteChildren {
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ApiPublicSignedActionRoute: typeof ApiPublicSignedActionRoute
   ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
+  ApiUcpMcpRoute: typeof ApiUcpMcpRoute
   ClubsClubIdChatRoute: typeof ClubsClubIdChatRoute
   ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
@@ -5993,6 +6032,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ucp-skill.txt': {
+      id: '/ucp-skill.txt'
+      path: '/ucp-skill.txt'
+      fullPath: '/ucp-skill.txt'
+      preLoaderRoute: typeof UcpSkillDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$locale/': {
       id: '/$locale/'
       path: '/'
@@ -6033,6 +6079,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/oauth-protected-resource'
       fullPath: '/.well-known/oauth-protected-resource'
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/ucp': {
+      id: '/.well-known/ucp'
+      path: '/.well-known/ucp'
+      fullPath: '/.well-known/ucp'
+      preLoaderRoute: typeof DotwellKnownUcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/become-organizer': {
@@ -7708,6 +7761,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSwErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ucp/mcp': {
+      id: '/api/ucp/mcp'
+      path: '/api/ucp/mcp'
+      fullPath: '/api/ucp/mcp'
+      preLoaderRoute: typeof ApiUcpMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs_/$clubId/chat': {
       id: '/clubs_/$clubId/chat'
       path: '/clubs/$clubId/chat'
@@ -9225,12 +9285,14 @@ const rootRouteChildren: RootRouteChildren = {
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  UcpSkillDottxtRoute: UcpSkillDottxtRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  DotwellKnownUcpRoute: DotwellKnownUcpRoute,
   ApiCrawlerHealthRoute: ApiCrawlerHealthRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthorsSlugRoute: AuthorsSlugRoute,
@@ -9307,6 +9369,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ApiPublicSignedActionRoute: ApiPublicSignedActionRoute,
   ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
+  ApiUcpMcpRoute: ApiUcpMcpRoute,
   ClubsClubIdChatRoute: ClubsClubIdChatRoute,
   ClubsClubIdManageRoute: ClubsClubIdManageRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,

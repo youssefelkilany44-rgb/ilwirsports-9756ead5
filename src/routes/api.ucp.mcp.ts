@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
  * Buyer-only stateless MCP transport; cannot call a merchant /mcp handler.
  * No card data or user directory; all checkout completion happens in HitPay UI.
  */
-export const Route = createFileRoute("/api/ucp/mcp" as any)({
+export const Route = createFileRoute("/api/ucp/mcp")({
   server:{handlers:{
     POST:async({request})=>{
       if(Number(request.headers.get("content-length")??0)>32768) {
