@@ -17,16 +17,26 @@ describe("Spec 037 order classification contract", () => {
   it("shows a competition-specific receipt and prevents parcel stepper on its detail", () => {
     expect(detail).toContain('data-testid="competition-entitlement-only"');
     expect(detail).toContain("competitionReview && (");
-    expect(detail).toContain("!competitionReview && (() => {");
-    expect(detail).toContain("!competitionReview && (");
+    // The current detail route fails closed unless the persisted quote-line
+    // identity classifies every merchandise item as physical. Competition and
+    // mixed orders never see the parcel stepper or OrderActions controls.
+    expect(detail).toContain('const physicalFulfilment = presentationKind === "physical"');
+    expect(detail).toContain("physicalFulfilment && (() => {");
+    expect(detail).toContain("competitionReview ? (");
+    expect(detail).toContain(") : !physicalFulfilment ? (");
+    expect(detail).toContain('<OrderActions');
     expect(detail).toContain('to="/admin/competitions"');
   });
 
   it("leaves the league in the list for audit but excludes fulfillment quick actions", () => {
     expect(list).toContain('data-testid="competition-entitlement-badge"');
-    expect(list).toContain("requiresCompetitionReview(o) ? null : nextOrderAction(o.status)");
-    expect(list).toContain("!requiresCompetitionReview(o) && canCancelOrder(o.status)");
+    // New list pages explicitly derive physical-only actions from line identity;
+    // the old literal requiresCompetitionReview ternary has been retired.
+    expect(list).toContain('const physicalOrder = merchantOrderPresentationKind(o) === "physical"');
+    expect(list).toContain("const action = physicalOrder ? nextOrderAction(o.status) : null");
+    expect(list).toContain("physicalOrder && canCancelOrder(o.status)");
     expect(list).toContain("lateCount(merchandiseRows)");
+    expect(list).toContain("if (requiresCompetitionReview(o)) {");
   });
 
   it("guards admin, production lock, status transitions and MCP preview server-side", () => {

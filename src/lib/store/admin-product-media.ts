@@ -22,7 +22,19 @@ export function safeProductMediaUrl(value: unknown): string | null {
     [...url].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
   )
     return null;
-  return /^https?:\/\/[^\s]+$/i.test(url) || /^\/(?!\/)[^\s]*$/.test(url) ? url : null;
+  // URL parsers treat backslashes in special-scheme URLs as slashes. Reject
+  // them before accepting an app-relative path to avoid external redirects.
+  if (url.includes("\\") || /\s/.test(url)) return null;
+  if (url.startsWith("/")) return url.startsWith("//") ? null : url;
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) return null;
+    // Product media never requires embedding HTTP Basic credentials in a URL.
+    if (parsed.username || parsed.password) return null;
+    return url;
+  } catch {
+    return null;
+  }
 }
 
 export function resolveAdminProductMedia(product: AdminMediaProduct) {

@@ -43,6 +43,7 @@ import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { MarketplacePreflightPanel } from "@/components/store/MarketplacePreflightPanel";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { AdminProductThumbnail } from "@/components/store/AdminProductThumbnail";
+import { AdminProductMediaViewer } from "@/components/store/AdminProductMediaViewer";
 import { resolveAdminProductMedia } from "@/lib/store/admin-product-media";
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
@@ -802,7 +803,7 @@ function ProductsPage() {
                         aria-expanded={expanded === p.id}
                         aria-controls={`product-details-${p.id}`}
                         onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-                        className="flex w-full min-w-0 items-center gap-3 text-left"
+                        className="flex w-full min-w-0 items-center gap-3 text-start"
                       >
                         <AdminProductThumbnail product={p} />
                         {expanded === p.id ? (
@@ -841,19 +842,35 @@ function ProductsPage() {
                           })()}
                         </span>
                       </button>
-                      {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
-                        <button type="button" onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
-                          className="inline-flex min-h-11 items-center self-start rounded-full border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
-                          aria-label={`Preview product media for ${p.title}`}>
-                          Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
-                        </button>
-                      )}
+                      <div role="group" aria-label="Primary product actions" className="flex flex-wrap items-center gap-2">
+                        {canEdit && (
+                          <button type="button" onClick={() => setEditing(p)}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-4 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                            Edit
+                          </button>
+                        )}
+                        {p.slug && (
+                          <Link to="/admin/store/preview/product/$slug"
+                            params={{ slug: p.slug }}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-foreground/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                            Preview
+                          </Link>
+                        )}
+                        {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
+                          <button type="button"
+                            onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+                            aria-label={`Preview product media for ${p.title}`}>
+                            Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                          </button>
+                        )}
+                      </div>
                       {canEdit && (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                        <div role="group" aria-label="Secondary product actions" className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                           <button
                             type="button"
                             onClick={() => setAuditFor({ id: p.id, title: p.title })}
-                            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            className="inline-flex min-h-11 items-center rounded-full bg-sky-500/15 px-3 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
                             title="Audit SEO fields, FAQ, pillars, images"
                           >
                             Audit SEO
@@ -862,19 +879,12 @@ function ProductsPage() {
                             <button
                               type="button"
                               onClick={() => setDiffFor({ id: p.id, title: p.title })}
-                              className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                              className="inline-flex min-h-11 items-center rounded-full bg-amber-500/15 px-3 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
                               title="Review draft vs live before publishing"
                             >
                               Review &amp; publish
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setEditing(p)}
-                            className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                          >
-                            Edit
-                          </button>
                           {p.status === "published" && p.is_active && p.slug && (
                             <Link
                               to="/admin/notifications/campaigns"
@@ -882,15 +892,6 @@ function ProductsPage() {
                               className="inline-flex min-h-10 items-center rounded-full bg-emerald-500/15 px-3 text-xs font-medium text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                             >
                               Create promo campaign
-                            </Link>
-                          )}
-                          {p.slug && (
-                            <Link
-                              to="/admin/store/preview/product/$slug"
-                              params={{ slug: p.slug }}
-                              className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
-                            >
-                              Preview
                             </Link>
                           )}
                           <GenerateArticleButton productId={p.id} />
@@ -970,15 +971,14 @@ function ProductsPage() {
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
           <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>
           <DialogDescription>Preview the currently attached product photo or video. No media changes are made here.</DialogDescription>
-          {mediaFor?.videoUrl ? (
-            <video key={mediaFor.videoUrl} src={mediaFor.videoUrl} poster={mediaFor.thumbnailUrl ?? undefined}
-              controls playsInline preload="none" className="max-h-[65dvh] w-full rounded-xl bg-black object-contain">
-              Your browser cannot play this video.
-            </video>
-          ) : mediaFor?.thumbnailUrl ? (
-            <img src={mediaFor.thumbnailUrl} alt={`Product media for ${mediaFor.title}`}
-              className="max-h-[65dvh] w-full rounded-xl object-contain" />
-          ) : null}
+          {mediaFor && (
+            <AdminProductMediaViewer
+              key={`${mediaFor.videoUrl ?? ""}:${mediaFor.thumbnailUrl ?? ""}`}
+              title={mediaFor.title}
+              videoUrl={mediaFor.videoUrl}
+              thumbnailUrl={mediaFor.thumbnailUrl}
+            />
+          )}
         </DialogContent>
       </Dialog>
       {auditFor && (
