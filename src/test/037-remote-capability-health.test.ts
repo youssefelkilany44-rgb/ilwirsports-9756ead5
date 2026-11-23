@@ -43,8 +43,8 @@ describe("Spec 037 remote merchant capability discovery", () => {
 
   it("does not invent collection CRUD tool registrations", () => {
     const collection = REMOTE_MERCHANT_FAMILIES.find((row) => row.family === "collections");
-    expect(collection?.sourceTools).toHaveLength(0);
-    expect(collection?.gap).toMatch(/CRUD/);
+    expect(collection?.sourceTools).toContain("store_collection_drafts");
+    expect(collection?.gap).toMatch(/remote acceptance unverified/);
   });
 
   it("registers the tool within the actual MCP registry", () => {

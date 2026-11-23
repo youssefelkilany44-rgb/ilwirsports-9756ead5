@@ -1,3 +1,9 @@
+## 2026-11-23 MYT — Spec 037 Agent 4 continuation: remote receipts, failed imports, private collections
+
+- Draft PR #182 stacked on #177 only; Agent 1/3/5 source branches (#184/#183/#180) remain isolated. Added scoped MCP read-only `store_remote_product_receipts`, `store_remote_import_failures`, and safeguarded `store_collection_drafts` adapter to existing UI admin server functions. No direct unrestricted SQL write, publish or secret changes. New tools source-only until deploy.
+- Actual authenticated `ilwir` private QA product variant zero-stock/zero-price preview→confirm→readback passed; audit ID `715797e4-d121-482e-a169-f6adec53096e` and replay gave `changed:false` with same audit ID. Duplicate `ilwirsports` Echo still fails internally with no matching handler telemetry record in short probe window. Exact alias cause and laptop-off remote acceptance OPEN.
+- Local focused tests 23/23 passed in three new suites. Agent 4 detailed evidence and 16-family unchecked checklist: `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`. Need final guard/PR review check before integration. Agent 5 controls canonical 19-owner ledger; do not merge or deploy automatically.
+
 ## 2026-11-23 MYT — Spec 037 Agent 4 remote MCP diagnostic lane (review only)
 
 - Independent clone/worktree `D:/app/ilwir-spec037-agent4`, branch `feat/037-agent4-hosted-mcp-20261123` based on draft PR #177 `e651c8c`; original dirty `D:/app/ilwirsports2` master untouched. Agent 5 owns the canonical Spec 037 acceptance ledger; Agent 4 evidence is exclusively in `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`.

@@ -9,7 +9,7 @@
 export const REMOTE_MERCHANT_FAMILIES = [
   { family: "catalog", sourceTools: ["admin_list_products", "store_create_product_draft", "store_update_product_draft", "store_publish_product_with_confirmation"], gap: "authorized full-product write and publication QA" },
   { family: "inventory", sourceTools: ["store_operations_health", "store_set_variants"], gap: "reconciled stock proposals, reservations and concurrent-write acceptance" },
-  { family: "collections", sourceTools: [], gap: "typed collection CRUD adapter to catalog authority" },
+  { family: "collections", sourceTools: ["store_collection_drafts"], gap: "source-only private collection creation; published version/rollback and remote acceptance unverified" },
   { family: "bundles_gifts", sourceTools: ["store_manage_marketing"], gap: "gift-with-purchase create/approval and quote/inventory acceptance" },
   { family: "imports", sourceTools: ["import_product_url_as_draft", "store_create_product_from_json", "store_get_import_status", "store_retry_import"], gap: "proven hosted jobs, licensed media and safe retries" },
   { family: "pricing_discounts", sourceTools: ["store_manage_kit_prices", "store_manage_promo_code"], gap: "approved quote parity and financial reconciliation" },
