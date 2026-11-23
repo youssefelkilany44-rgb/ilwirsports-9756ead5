@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { safeStoreToolError } from "./_safe-store-error";
+import { productReadinessSignals } from "./_product-readiness";
 
 export default defineTool({
   name: "admin_get_product_detail",
@@ -27,6 +28,19 @@ export default defineTool({
       const p: any = prod;
       const stock = (p.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
       const meta = p.metadata ?? {};
+      let hasCurrentDigitalAsset = false;
+      if (p.product_kind === "digital_download") {
+        const { data: asset, error: assetError } = await sb
+          .from("product_digital_assets")
+          .select("id")
+          .eq("product_id", product_id)
+          .eq("is_current", true)
+          .limit(1)
+          .maybeSingle();
+        if (assetError) return safeStoreToolError("admin_get_product_detail", "verify digital asset", assetError, "asset_check_failed");
+        hasCurrentDigitalAsset = Boolean(asset);
+      }
+      const signals = productReadinessSignals(p, stock, hasCurrentDigitalAsset);
       return jsonResult(
         {
           product: p,
@@ -34,13 +48,15 @@ export default defineTool({
             has_title: !!p.title,
             has_slug: !!p.slug,
             has_image: (p.product_images ?? []).length > 0,
-            has_price: (p.price_cents ?? 0) > 0,
+            has_price: signals.validPrice,
             stock_total: stock,
-            in_stock: stock > 0,
+            in_stock: signals.available,
+            has_digital_asset: hasCurrentDigitalAsset,
+            availability_note: signals.availabilityNote ?? null,
             seo_title: !!meta.seo_title,
             seo_description: !!meta.seo_description,
             faq_authored: Array.isArray(p.faq) && p.faq.length > 0,
-            jsonld_eligible: !!p.title && !!p.slug && (p.price_cents ?? 0) > 0,
+            jsonld_eligible: !!p.title && !!p.slug && signals.validPrice,
           },
         },
         "detail",
