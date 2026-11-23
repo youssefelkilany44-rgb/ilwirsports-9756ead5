@@ -14,6 +14,7 @@ import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { StoreHeaderShortcuts } from "@/components/store/StoreHeaderShortcuts";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
@@ -362,7 +363,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       {/* Top bar */}
       <section className="relative z-10 px-5 pt-5">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
               {t("store.eyebrow")}
@@ -372,71 +373,14 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             </h1>
             <p className="mt-1 text-sm text-mist">{t("store.tagline")}</p>
           </div>
-          <div className="flex shrink-0 gap-1.5">
-            <Link
-              to="/orders"
-              aria-label="My orders"
-              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <Package className="h-4 w-4" />
-              <span className="sr-only">My orders</span>
-            </Link>
-            {/*
-              Phase E Task 2 — the library had NO entry point from the store.
-              `/library` existed and /orders linked to it from the very bottom
-              of the page, under every order, so a customer who had bought a
-              PDF had to scroll past their whole order history to find the
-              file. Guests have no library, so the control only exists once a
-              session is signed in — an empty gated page is worse than no link.
-            */}
-            {user && (
-              <Link
-                to="/library"
-                aria-label="My library"
-                className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-              >
-                <Library className="h-4 w-4" />
-                <span className="sr-only">My library</span>
-              </Link>
-            )}
-            {/*
-              This was a <button> with NO onClick — a dead control sitting
-              between two working links. `/wishlist` exists
-              (src/routes/_authenticated/wishlist.tsx) but had NO inbound link
-              anywhere in the app, so the route was unreachable and the saved
-              items page could only be found by typing the URL.
-
-              It is a <Link> now, matching the "My orders" link above. The
-              `_authenticated` layout handles the sign-in gate, so a guest
-              tapping it is sent to auth rather than to a broken page.
-            */}
-            <Link
-              to="/wishlist"
-              aria-label={t("store.openWishlist")}
-              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <Heart className="h-4 w-4" />
-              <span className="sr-only">{t("store.wishlist")}</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
-              aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
-              className="relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span className="sr-only">{t("store.cart")}</span>
-              {cartCount > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-gold px-1 font-mono text-[9px] font-bold tabular-nums text-onyx shadow-sm"
-                  aria-label={t("store.cartCount", { count: cartCount })}
-                >
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          </div>
+          <StoreHeaderShortcuts
+            userSignedIn={Boolean(user)}
+            cartCount={cartCount}
+            cartOpen={cartOpen}
+            onOpenCart={() => setCartOpen(true)}
+            preview={isPreviewOrSandbox}
+            showFlyTarget={!showFloatingCart}
+          />
         </div>
 
         <PersonalMotivation surface="store" className="mt-4" />

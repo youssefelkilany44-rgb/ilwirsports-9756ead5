@@ -127,3 +127,89 @@ Read-only production MCP response for `62128b1b-fbcf-4083-9519-fd67af6777f2` rep
 | 037-A19 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
 
 **Coordinator dependencies:** PR #184 Agent1 order/finance draft, PR #183 Agent3 product/import draft, PR #182 Agent4 MCP draft and Agent5 #180 review/deploy. Agent5 must not mark any of these IDs closed from local UI evidence. When remote desktop memory is stable, rerun full TypeScript and all role browser paths on the reviewed integrated SHA, then update the owner ledger with actual receipts.
+
+## R3 — Spec037 Agent2 customer experience, 24 Nov 2026 MYT
+
+This extends R0/R2 in the same isolated branch and PR #181. Source evidence only; not production acceptance. Agent3 notified in PR #183 comment #7108833180 before touching shared Storefront header. A20 changes are confined to a new shortcut component and a minimal header-only import/placement; Agent3 retains product taxonomy/filter/card logic. No unapproved Lovable, main push, SQL DDL, order charge, refund, catalog rollback, stock write, QA fixture publication or checkout mutation.
+
+### Implementation map
+
+- **A20 / `Storefront.tsx` + new `StoreHeaderShortcuts.tsx`:** four 48px+ visible named Orders/Library/Wishlist/Cart shortcuts, native links, focus styles, hover-independent captions, real cart query count, server-owned wishlist query and badge only after a verified list, no preview mode badge from signed-in account. Guests still reach the existing signed-in route gate; Cart button opens the same drawer. No independent cart data store.
+- **A21 / `library.tsx`, `library.functions.ts`, `library-presentation.ts`:** responsive artwork/version/ownership-aware product cards. `download_limit - downloads_used` displayed as full descriptive copy, not “5 left”. Unknown/NULL/unavailable limits fail closed; they are **not unlimited** because current transactional SQL download RPC rejects NULL/zero. Current-asset presence and product-read errors refuse fake success. Existing 60-second one-use signed ticket, ownership, issue-time atomic allowance consumption and private download URL unchanged. Revoked/expired state presentation supports future authoritative fields, but active-only server query means revoked entries are not yet listed; Agent1 owns extended backend contract. Test-only products remain visible only through the owner's legitimate active entitlement—not promoted to the public catalog.
+- **A22/A23 / `orders.tsx`, `customer-order-presentation.ts`, `orders.functions.ts`, `OrderStatusTrack`, `OrderTimeline`:** customer status explanations distinguish merely created/pending/review/abandoned/paid-marked/sandbox/free/failed/cancelled/refunded. Backend `payment_mode` included in caller-owned order projection, no local capture arithmetic. Realized member-savings banner only for server-labelled live settled orders with actual positive member discount; existing pricing calculator still owns amount. Virtual list preserved, summary header improved, timeline collapsed behind focusable native details, timeline failure supports retry. Digital/XP steps stop at Paid rather than invent file delivered or XP granted; zero-merchandise competition rows have no parcel journey/tracking. Removed the always-empty “View passport & QR” panel; real entitlements are opened from authorized Library, not fabricated in order list. No “Resume checkout” without a verified server-backed resumable path.
+- **A24 / `_authenticated/wishlist.tsx`:** premium responsive error/empty/populated/removed-product states, live public-product boundary from `listWishlist`, original publication price with validated currency, actual variant availability or explicit unknown, image/title and variant-selection PDP link. Avoided unsafe direct add-to-cart without variant/customization. Server `toggleWishlist` authoritative, mutation result observed before toast; unsupported discounts are not invented.
+- **A25 / `CartDrawer.tsx` and `Cart.tsx`:** single drawer heading and default Radix close, embedded mode removes repeated Back/Your bag while standalone cart remains unchanged, 100dvh capped scroll region, safe-area padding and reduced-motion class. Cart still reads existing canonical auth/preview queries; no separate quote/promotion/money logic.
+
+### Test and release evidence
+
+- 24 Nov targeted **11-suite run: 109/109 PASS**, after correcting a stale test expecting “Parcel items” while actual current English translation reads “Parcel”. New tests for A20/A25 header/drawer, A21 status/allowance, A22 payment/savings. Existing secure download-route/ticket, signed link, wishlist failure/retry, order states/tracking, digital/XP guards all green.
+- Earlier **six-suite new-feature run 25/25 PASS**, nine-suite customer run 94/94 PASS; these suites overlap, do not sum them as unique.
+- Full `tsc --noEmit -p tsconfig.json` with `NODE_OPTIONS=--max-old-space-size=8192` returned **exit 0 in 310s** before the final order/timeline cosmetic updates; rerun after final source changes is required for a final typing receipt.
+- No local production build, no backend or paid checkout action. Local development browser probes and final complete CI/cross-lane review **not yet accepted**. The old source-based 25-route admin checks are not authenticated browser acceptance.
+- Existing A03 P0 remains: legacy `rollback_store_version` SQL still replaces historical product variant inventory; React control locked but direct RPC unsafe until Agent1/3/5 supply database-atomic protection and disposable tests.
+- A16 backend-global filtering, typed provider/date/customer facet counts, and A15/A18/A19 server-authoritative order/MCP permission parity remain Agent1/4 dependencies (PR #184 and PR #182); Agent3 typed product summary/category contract PR #183; Agent5 coordinator PR #180. All remain draft/unmerged at this checkpoint.
+
+### Seven independent acceptance gates (local Agent2 evidence, not canonical)
+
+`[x]` means demonstrated; `[~]` means partial/source slice only; `[ ]` means not verified. **No annotation is LIVE_ACCEPTED.**
+
+| Owner ID | Source | API interaction | Keyboard/mobile | Security/roles | Independent review | Merged/deployed | Authenticated live |
+|---|---|---|---|---|---|---|---|
+| A01 | [~] nav | [~] roles | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A02 | [~] counts | [~] server | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A03 | [~] locked unsafe rollback | [ ] backend unsafe | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A07 | [~] variants/index | [~] stock contract | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A15 presentation | [~] display | [~] classification | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A16 | [~] local filters | [ ] backend-wide facets | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A18 | [~] admin orders | [~] action contract | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A19 | [~] domain panels | [~] secure entitlement | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A20 | [x] header component | [~] existing counts | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A21 | [x] library UI | [~] active-only access | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A22 | [~] order status | [~] payment mode | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A23 | [~] history/savings | [~] live-eligible discount | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A24 | [x] wishlist UI | [~] public product | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A25 | [x] cart presentation | [~] shared cart | [ ] | [ ] | [ ] | [ ] | [ ] |
+
+**R3 correction after locating Agent 5's 28-row owner register:** The nine new annotations are A20–A28. Agent 2 owns A20–A25 (six). Agent 3 owns A26–A28 (product personalization, taxonomy and localization). The authoritative register is `specs/037-store-commerce-reliability/owner-annotations-09-customer.md` in Agent 5's isolated integration worktree; no unsupported Agent2 acceptance is assigned to the other three.
+
+**Release gates:** final typecheck after latest edits; reviewer; branch hook; protected CI; resolve Agent1/3/4 contract conflicts; Agent5 exact SHA/approved Lovable deployment; signed-in purchaser/admin/store-manager role matrix at 320, 375, 493, 768, 1280 with keyboard, touch and screenshots; secure ticket issuance/download/refund/checkout sandbox fixture; owner ledger. Never mark a live gate from dev-server rendering.
+
+### R3 browser attempt — NOT ACCEPTED
+
+Isolated Vite development server reached ready at `http://127.0.0.1:4175` after 42.6s. A read-only Chrome/Playwright sweep then attempted guest `/store` and `/product/ilwir-obsidian-energy`. Both `page.goto(..., waitUntil: "domcontentloaded")` calls timed out after 27s, before meaningful UI or safe screenshots could be captured. The process was stopped; authenticated QA buyer and the 320/375/493/768/1280 functional matrix were **not performed**. No account mutations or purchase attempts. Never interpret those timeouts as a successful rendering or infer the cause without separate server/network profiling. Repeat with approved QA account after Agent5's reviewed deployment, using Ego Lite or the authorized browser harness.
+
+### R4 — Agent 2 source freeze, safety review and release hold (24 Nov 2026 MYT)
+
+**Scope:** A01/A02/A03/A07/A15/A16/A18/A19 React UI maintained; A20–A25 React customer sources changed. Agent3 owns A26–A28 per Agent5's canonical nine-new-annotation register. Never close A20–A25 from this isolated lane; integration lead owns the canonical 28-row acceptance ledger.
+
+**A03 P0 safe-write correction (latest local patch):** `src/routes/admin.store.versions.tsx` now defines `ROLLBACK_EXECUTION_APPROVED = false`, applies that gate to `isSafeSnapshot`, keeps the confirmation disabled, adds an event-handler guard against execution, and shows only a read-only server version/diff preview with locked messaging. A future preview returning `inventory_safe=true` cannot by itself enable the dangerous legacy rollback. The underlying SQL RPC remains unsafe for direct callers and must be changed and verified by Agent1/5; this is a UI guard, **not database protection**. Added regression test `037-agent2-rollback-release-lock.test.ts`.
+
+**Focused quality receipts:** 12 directly relevant Vitest suites **112/112 PASS** after A03 code changes (legacy email test emits an HTML nesting warning but its assertions pass); `node scripts/review-diff.cjs` after changes reports **0 blocking / 0 nonblocking findings** across 43 files vs origin/main; `git diff --check` passes. Earlier full TypeScript with 8 GB heap passed; final post-A03 TypeScript run recorded separately on completion. The direct style lint returned 893 issues (851 Prettier, 38 existing/new explicit-any, 4 Fast Refresh warnings); do not call that lint a pass. Prettier normalized the newly authored customer components and small touched route surfaces; a narrow ESLint run with the three named rules deliberately disabled returned 0, which is **not a full lint clearance**. This repo has existing static any/fast-refresh debt in touched older components.
+
+**Standards review axis:** Reviewed source against `AGENTS.md`, `.claude/skills/frontend-a11y/SKILL.md` and `.claude/skills/accessibility/SKILL.md`. Real native links/buttons, visible text/accessible names, focus-visible classes, Radix dialog focus trap and safe-area cart scroll are present; pixel targets, actual screen reader and keyboard traversal are still unverified. Found and closed the A03 unsafe enablement-by-preview risk at the React control level. Tooling code review reports zero findings, but independent human/subagent reviewer signoff is not claimed.
+
+**Spec review axis:** A20/A21/A22/A23/A24/A25 source slices exist and focused tests pass, but no authenticated production acceptance, real QA ticket download, cross-device wishlist synchronization, in-app add-to-cart quote/checkout acceptance, five-viewpoint screenshots or Agent5 actual merged/deployed-SHA proof exists. A16 server-wide facets and A18/A19 backend financial/provider permission parity require Agent1. A21 status display supports future revoked/expired/unlimited fields but the current active-only endpoint does **not** expose revoked access or an unlimited entitlement contract; unknown limits remain locked. A23 real-savings presentation still requires Agent1's authoritative capture/partial-refund accounting; no receipt is inferred from `paid` alone. A03 rollback RPC itself is **not safe** until database changes.
+
+**GitHub release hold:** Agent5's `specs/037-store-commerce-reliability/free-release-process-20261124.md` explicitly states “hold new feature-branch pushes while GitHub Actions is billing-blocked.” Direct GitHub checks at PR #181 prior remote head `02550b7e64fa858294715e7a8478f0cc95d52b0a` found **24/24 workflow runs failed**; Agent5 PR #180 head `3833bc8925f9ff344f385dcc46da0088f64d4265` found **22/22 failed**, including a job with no started steps. Agent5 cites a GitHub billing/spending-limit failure message; a push would re-trigger broken workflows. Therefore **do not push**, merge or publish until the release controller/owner clears that documented hold; do not use `[skip ci]`, disable protections, force-push main or generate fake green checks. Stage and commit on the isolated local branch only, and report the exact local SHA separately. PR #181 remains at its older remote head until the hold clears.
+
+**Skills usage table — verified loaded vs not run:**
+
+| Skill | Invocation/evidence | Actual contribution |
+|---|---|---|
+| spec-implement | Read local `.claude/skills/spec-implement/SKILL.md` in R0; manual V4 chain documented earlier | Guided limited source-and-tests implementation, not proof of command invocation |
+| spec-converge | Read local `.claude/skills/spec-converge/SKILL.md` | Compared remaining source gaps against owner requirements; did not run official append-only tasks command |
+| code-review | Read local `.claude/skills/code-review/SKILL.md` | Manual standards/spec two-axis review; parallel sub-agents not run, so no independent signoff |
+| frontend-a11y + accessibility | Read both `SKILL.md` files in R4 | Native semantic controls, accessible names, error states and focus review |
+| browser-qa | Read `SKILL.md`; read-only Playwright R3 dev sweep attempted | Two navigations timed out; **no live/browser QA acceptance** |
+| UI/UX Pro Max / Ego Lite after release | Not invoked by this lane | Cannot claim proof; Agent5 handles deployment and live release identity |
+
+**Risk verdict:** Source candidate reviewable; production release **DO NOT SHIP** until CI policy, backend finance/catalog/rollback and real authenticated browser gates are resolved.
+
+### R4 final local check receipts (post safety lock and source formatting)
+
+- `NODE_OPTIONS=--max-old-space-size=8192 node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`: **exit 0**, 175.04s on final source.
+- Focused Vitest after latest changes: **19 suites / 145 tests passed**, exit 0. Includes all 12 R3 customer/A03 suites plus the prior Agent2 merchant navigation, product, orders, catalog and storefront tests.
+- `node scripts/review-diff.cjs`: **0 blocking / 0 nonblocking** across 43 changed files relative to origin/main. `git diff --check` and `git diff --cached --check`: no whitespace findings at R4 check.
+- Standalone strict lint **not green** due 851 Prettier, 38 explicit-any and 4 Fast Refresh findings prior to targeted formatting, many in older touched routes; a later nonformat lint pass with those exact three rules deliberately suppressed exited 0. Do not confuse suppression with full lint clearance.
+- Read-only browser QA **still blocked** (two local navigation timeouts). No deployed identity or screenshot acceptance.
+- PR #181 remote tip **02550b7e64fa858294715e7a8478f0cc95d52b0a** confirmed unchanged from owner's last known head. Feature-branch push remains held under Agent5's 24 Nov free-release runbook until GitHub Actions billing/required checks are addressed, not just to avoid failing checks.

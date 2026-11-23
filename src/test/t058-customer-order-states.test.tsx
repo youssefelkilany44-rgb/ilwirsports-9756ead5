@@ -83,7 +83,7 @@ vi.mock("@/components/orders/OrderListSkeleton", () => ({
   OrderListSkeleton: () => React.createElement("div", { "data-testid": "orders-loading" }, "Loading"),
 }));
 vi.mock("@/hooks/use-membership", () => ({
-  useMembership: () => ({ tier: "gold", isResolved: true }),
+  useMembership: () => ({ tier: "pro", isResolved: true }),
 }));
 vi.mock("@/lib/store-pricing", () => ({
   computeCumulativeOrderSavings: () => ({ label: "You have saved", formattedAmount: "RM 42.00" }),
@@ -110,6 +110,8 @@ function paidOrder(overrides: Record<string, unknown> = {}) {
   return {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     status: "shipped",
+    payment_mode: "live",
+    member_discount_cents: 125,
     currency: "MYR",
     total_cents: 15900,
     tracking_number: "TRK-9",

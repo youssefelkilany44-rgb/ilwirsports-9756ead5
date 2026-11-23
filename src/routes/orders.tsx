@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LifeBuoy, Truck, ExternalLink, Crown, Download, QrCode } from "lucide-react";
+import { LifeBuoy, Truck, ExternalLink, Crown, Download } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -30,8 +30,9 @@ import {
 import { formatOrderRef } from "@/lib/store/order-contact";
 import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
 import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
-import { DigitalDeliveryCard, type DigitalItemDelivery } from "@/components/store/DigitalDeliveryCard";
+
 import { filterCustomerOrderHistory, type CustomerOrderView } from "@/lib/store/customer-order-views";
+import { customerPaymentExplanation, memberSavingsEligibleOrders } from "@/lib/store/customer-order-presentation";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -195,20 +196,29 @@ function OrdersPage() {
 
   const orders = (data ?? []) as any[];
   const visibleOrders = filterCustomerOrderHistory(orders, historyView);
+  // A22/A23: only server-labelled live, settled rows with a real recorded
+  // member discount may contribute. The existing pricing utility owns the
+  // arithmetic; do not count abandoned, sandbox or unverified payment modes.
+  const savingsOrders = memberSavingsEligibleOrders(orders);
   const cumulativeSavings =
-    orders.length > 0 && isResolved && tier ? computeCumulativeOrderSavings(orders, tier) : null;
+    savingsOrders.length > 0 && isResolved && (tier === "pro" || tier === "elite")
+      ? computeCumulativeOrderSavings(savingsOrders, tier)
+      : null;
 
   return (
     <div
       data-testid={orders.length === 0 ? "orders-empty" : "orders-success"}
-      className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]"
+      className="mx-auto max-w-4xl pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px)+3rem)]"
     >
-      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+      <div className="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
-        <h1 className="font-display text-sm font-bold text-pearl">{t("orders.title")}</h1>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">Your ILWIR purchases</p>
+          <h1 className="font-display text-lg font-bold text-pearl">{t("orders.title")}</h1>
+        </div>
         <Link
           to="/settings/support/contact"
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-mist transition hover:text-gold"
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card/60 px-3 text-[11px] font-semibold text-pearl transition hover:border-gold/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
         >
           <LifeBuoy className="h-3.5 w-3.5" />
           {t("orders.messageSupport")}
@@ -389,7 +399,13 @@ function OrdersVirtualList({
         // for carriage, so a parcel journey would promise a delivery the
         // customer never paid for. That order gets the `unknown` track, which
         // claims only the payment states it can prove.
-        const orderTrack = ships
+        // A15/A23: a competition-only or historical entitlement ledger row
+        // with zero merchandise lines is not a parcel. Fail closed even when
+        // legacy quote data is missing (the old fallback assumed shipping).
+        const hasMerchandiseItems = (o.order_items ?? []).length > 0;
+        const orderTrack = !hasMerchandiseItems
+          ? "unknown"
+          : ships
           ? "shipping"
           : hasDownload
             ? "download"
@@ -402,7 +418,7 @@ function OrdersVirtualList({
         // C2-02: each line's own delivery (set by the server from its quote line).
         // A line with no delivery read is neither parcel nor digital, so it makes
         // no shipping or download claim.
-        const parcelPossible = mayMentionShipping(quoteLines);
+        const parcelPossible = hasMerchandiseItems && mayMentionShipping(quoteLines);
         const items: any[] = o.order_items ?? [];
         const parcelItems = items.filter((it) => it.fulfilment === "shipping");
         const otherItems = items.filter((it) => it.fulfilment !== "shipping");
@@ -437,6 +453,9 @@ function OrdersVirtualList({
                 )}
               </div>
               <OrderStatusTrack status={o.status} track={orderTrack} orderRef={orderRef} />
+              <p data-testid="order-payment-explanation" className="mt-2 text-xs leading-relaxed text-mist">
+                {customerPaymentExplanation(o)}
+              </p>
               {o.status === "pending_review" || o.status === "pending" ? (
                 <div className="mt-3">
                   <ReceiptStatusIndicator orderId={o.id} />
@@ -448,7 +467,8 @@ function OrdersVirtualList({
               {(() => {
                 // C2-02: a courier card needs a physical line AND a tracking
                 // number. A digital-only order never shows one.
-                if (!parcelTrackingVisible({ quoteLines, trackingNumber: o.tracking_number })) return null;
+                if (!hasMerchandiseItems ||
+                    !parcelTrackingVisible({ quoteLines, trackingNumber: o.tracking_number })) return null;
                 const shipment = summariseShipment(o as any);
                 // The TRACK link only for a valid https courier page. Otherwise the
                 // number is shown with a copy control, never a dead or unsafe link.
@@ -503,16 +523,9 @@ function OrdersVirtualList({
                 <span className="text-xs text-mist">{t("orders.total")}</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
-              {hasDownload && (
-                <DigitalOrderPassport
-                  orderId={o.id}
-                  status={o.status}
-                  whatsappNumber={whatsappNumber}
-                  // The order list holds order items, not entitlements. Real
-                  // files are opened from /library by OrderActions.
-                  items={[]}
-                />
-              )}
+              {/* Do not advertise a QR/passcode that does not exist in
+                  this order list. The authorized Library owns actual digital
+                  entitlements and one-use download tickets. */}
               {storeContactSettled ? (
                 <OrderActions
                   orderId={o.id}
@@ -532,57 +545,17 @@ function OrdersVirtualList({
                   whatsappConfigured={whatsappNumber != null}
                 />
               )}
-              <OrderTimeline orderId={o.id} parcel={parcelPossible} />
+              <details className="mt-3 rounded-lg border border-border/80 bg-background/30 px-3 py-2">
+                <summary className="min-h-11 cursor-pointer text-xs font-semibold leading-[44px] text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
+                  Payment and delivery history
+                </summary>
+                <OrderTimeline orderId={o.id} parcel={parcelPossible} />
+              </details>
               <StaffOrderChip orderId={o.id} />
             </div>
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function DigitalOrderPassport({
-  orderId,
-  status,
-  items,
-  whatsappNumber,
-}: {
-  orderId: string;
-  status: string;
-  /** Real entitlement rows only. An order item is not an entitlement. */
-  items: DigitalItemDelivery[];
-  whatsappNumber?: string | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const isPaid = status === "paid" || status === "packed" || status === "shipped" || status === "delivered";
-  return (
-    <div className="mt-2.5 rounded-xl border border-border/80 bg-background/50 p-2.5">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-pearl">
-          <QrCode className="h-3.5 w-3.5 text-gold" />
-          Digital Delivery & Passcode
-        </span>
-        <button
-          type="button"
-          onClick={() => setOpen((prev) => !prev)}
-          aria-expanded={open}
-          className="min-h-11 text-xs font-medium text-gold underline underline-offset-2 hover:text-gold-soft"
-        >
-          {open ? "Hide passport" : "View passport & QR"}
-        </button>
-      </div>
-      {open && (
-        <div className="mt-3">
-          <DigitalDeliveryCard
-            orderId={orderId}
-            isPaid={isPaid}
-            status={status}
-            whatsappNumber={whatsappNumber}
-            items={items}
-          />
-        </div>
-      )}
     </div>
   );
 }
