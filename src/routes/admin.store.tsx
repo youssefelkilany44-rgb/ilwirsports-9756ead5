@@ -1,5 +1,4 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -15,31 +14,7 @@ import {
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
 import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
-import {
-  ShoppingBag,
-  LayoutGrid,
-  Home,
-  History,
-  Eye,
-  Undo2,
-  CircleDot,
-  X,
-  ScrollText,
-  LineChart,
-  CalendarClock,
-  Zap,
-  Settings,
-  Brain,
-  Package,
-  Download,
-  Receipt,
-  Bot,
-  Activity,
-  Heart,
-  ClipboardList,
-  FileText,
-  AlertTriangle,
-} from "lucide-react";
+import { Eye, Undo2, CircleDot, X, CalendarClock, Zap, Package, AlertTriangle } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
@@ -49,6 +24,7 @@ import {
 } from "@/components/admin/AdminAccessDeniedNotice";
 import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
 import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHealthCard";
+import { StoreMerchantNav, STORE_NAV_GROUPS } from "@/components/admin/StoreMerchantNav";
 import { storeStagingLabel } from "@/lib/store-staging-state";
 
 export const Route = createFileRoute("/admin/store")({
@@ -103,71 +79,7 @@ function StoreSurfaceError({ error: rawError, reset }: { error: unknown; reset?:
   );
 }
 
-// Operating-console IA: an operator opening the shop asks, in order —
-// what happened today, what are we selling, what do customers wait on,
-// how do we grow, what runs itself, and is anything broken. Six sections,
-// in that order. Every admin.store.* surface is reachable from exactly one
-// of them; the root (TODAY) is the morning briefing, not a menu.
-const TAB_GROUPS: {
-  group: string;
-  items: { to: string; label: string; icon: any; exact?: boolean }[];
-}[] = [
-  {
-    group: "Today",
-    items: [{ to: "/admin/store", label: "Today", icon: Home, exact: true }],
-  },
-  {
-    group: "Catalog",
-    items: [
-      { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
-      { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
-      { to: "/admin/store/bundles", label: "Bundles", icon: Package },
-      { to: "/admin/store/boosts", label: "Power-Ups", icon: Zap },
-      { to: "/admin/store/import", label: "Import", icon: Download },
-    ],
-  },
-  {
-    group: "Orders",
-    items: [
-      { to: "/admin/orders", label: "Orders hub", icon: Receipt },
-      { to: "/admin/store/audit-trail", label: "Audit trail", icon: ScrollText },
-    ],
-  },
-  {
-    group: "Growth",
-    items: [
-      { to: "/admin/store/offers", label: "Offers", icon: Zap },
-      { to: "/admin/store/homepage", label: "Homepage", icon: Home },
-      { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
-      { to: "/admin/store/brain", label: "Brain", icon: Brain },
-      { to: "/admin/store/wishlist", label: "Wishlist", icon: Heart },
-      { to: "/admin/store/feed-diff", label: "Feed diff", icon: FileText },
-    ],
-  },
-  {
-    group: "Automate",
-    items: [
-      { to: "/admin/store/automation", label: "Automation", icon: Bot },
-      // Spec 016 FR-016-11: Preview hidden from nav (route kept; Storefront links to it).
-      { to: "/admin/store/versions", label: "Versions", icon: History },
-      { to: "/admin/store/mcp-control", label: "MCP control", icon: ClipboardList },
-      { to: "/admin/store/mcp-audit", label: "MCP audit", icon: ClipboardList },
-    ],
-  },
-  {
-    group: "Health",
-    items: [
-      { to: "/admin/store/health", label: "Health", icon: Activity },
-      { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
-      { to: "/admin/store/pdp-check", label: "PDP check", icon: Eye },
-      { to: "/admin/store/jsonld-check", label: "JSON-LD", icon: FileText },
-      { to: "/admin/store/settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
-
-/** Flattened tab list for the overview grid. */
-const TABS = TAB_GROUPS.flatMap((g) => g.items);
+const TABS = STORE_NAV_GROUPS.flatMap((g) => g.items);
 
 function StoreShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -177,46 +89,7 @@ function StoreShell() {
     <div className="flex min-h-dvh flex-col">
       <StagingBar />
 
-      <div className="border-b border-border bg-card px-4 md:px-10">
-        <div className="pt-4">
-          <TabGuide tab="store" />
-        </div>
-        <div className="flex items-stretch gap-1 overflow-x-auto pt-4">
-          <Link
-            to="/admin/store"
-            className="mr-3 flex shrink-0 items-center gap-2 pb-3"
-            activeOptions={{ exact: true }}
-          >
-            <ShoppingBag className="h-5 w-5 text-emerald-300" />
-            <span className="font-display text-lg font-bold text-foreground">Store</span>
-          </Link>
-          {TAB_GROUPS.map((grp) => (
-            <div
-              key={grp.group}
-              className="relative flex shrink-0 items-end gap-1 border-l border-border pl-2"
-            >
-              <span className="pointer-events-none absolute left-2 top-0 select-none text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-300/40">
-                {grp.group}
-              </span>
-              {grp.items.map((t) => (
-                <Link
-                  key={t.to}
-                  to={t.to as any}
-                  activeOptions={t.exact ? { exact: true } : undefined}
-                  className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-foreground/50 transition hover:text-foreground"
-                  activeProps={{
-                    className:
-                      "text-foreground after:absolute after:bottom-0 after:left-2 after:right-2 after:h-[2px] after:rounded-full after:bg-emerald-400 after:shadow-[0_0_12px_rgba(52,211,153,0.7)]",
-                  }}
-                >
-                  <t.icon className="h-4 w-4" />
-                  {t.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+      <StoreMerchantNav pathname={pathname} />
 
       <div className="flex-1">
         {isRoot ? (
@@ -402,16 +275,20 @@ function StagingBar() {
     activeLabel: active?.label ?? null,
     publicProductCount: data?.counts?.publicProductCount ?? 0,
   });
+  const statusText = stagingQ.isLoading ? "Checking catalog status"
+    : stagingQ.isError ? "Catalog state unavailable"
+    : hasDrafts ? `${draftCount} merchant draft${draftCount === 1 ? "" : "s"} to review`
+    : `${data?.counts?.publicProductCount ?? 0} public products · no merchant drafts`;
 
   return (
     <>
-      <div className="sticky top-14 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-gradient-to-r from-emerald-950/60 via-black/60 to-emerald-950/60 px-4 py-2.5 backdrop-blur-xl md:px-10">
+      <div className="relative z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 md:px-10">
         <div className="flex items-center gap-2">
           <CircleDot
-            className={`h-3.5 w-3.5 ${hasDrafts ? "text-amber-400 animate-pulse" : "text-emerald-400"}`}
+            className={`h-3.5 w-3.5 ${stagingQ.isError ? "text-rose-400" : hasDrafts ? "text-amber-400" : "text-emerald-400"}`}
           />
           <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
-            {hasDrafts ? `${draftCount} catalog draft${draftCount === 1 ? "" : "s"} awaiting review` : "Catalog in sync"}
+            {statusText}
           </span>
         </div>
 
@@ -517,7 +394,7 @@ function StagingBar() {
               Publish a ready product first; drafts remain private
             </span>
           )}
-          {qaDraftCount > 0 && canSnapshot && (
+          {isCatalogReleaseScreen && qaDraftCount > 0 && canSnapshot && (
             <span role="status" className="text-xs text-muted-foreground">
               {qaDraftCount} QA draft(s) excluded
             </span>

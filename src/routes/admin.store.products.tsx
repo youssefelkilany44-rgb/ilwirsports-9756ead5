@@ -45,6 +45,8 @@ import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceStat
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
+import { filterMerchantProducts } from "@/lib/store/merchant-product-index";
+import type { MerchantProductStatus } from "@/lib/store/merchant-product-index";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -124,6 +126,8 @@ function ProductsPage() {
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
+  const [productSearch, setProductSearch] = useState("");
+  const [productStatus, setProductStatus] = useState<MerchantProductStatus>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRailsOpen, setBulkRailsOpen] = useState(false);
   const [bulkRails, setBulkRails] = useState({
@@ -285,8 +289,11 @@ function ProductsPage() {
   });
 
   const rawProducts = (data ?? []) as any[];
-  const filtered =
-    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
+  const filtered = filterMerchantProducts(
+    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts,
+    productSearch,
+    productStatus,
+  );
 
   function toggleSelected(id: string) {
     setSelected((prev) => {
@@ -398,7 +405,7 @@ function ProductsPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Products</h1>
           <p className="text-xs text-muted-foreground">
-            Drafts stay private until you deploy live.
+            Products publish only through readiness checks. Drafts, scheduled releases and QA fixtures remain private until approved.
           </p>
         </div>
         {canEdit && (
@@ -430,6 +437,36 @@ function ProductsPage() {
         />
       )}
 
+      <section aria-label="Product index filters" className="mt-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-end sm:p-4">
+        <label className="min-w-0 flex-1 text-xs font-semibold text-muted-foreground">
+          Search products or SKUs
+          <input
+            type="search"
+            value={productSearch}
+            onChange={(event) => setProductSearch(event.target.value)}
+            placeholder="Product name, slug or SKU"
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          />
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Publication state
+          <select
+            value={productStatus}
+            onChange={(event) => setProductStatus(event.target.value as MerchantProductStatus)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-52"
+          >
+            <option value="all">All states</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="archived">Archived</option>
+          </select>
+        </label>
+        <span role="status" className="pb-3 text-xs text-muted-foreground">
+          {filtered.length} of {rawProducts.length} products
+        </span>
+      </section>
+
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["all", "pending"] as const).map((f) => (
           <button
@@ -440,8 +477,8 @@ function ProductsPage() {
             {f === "all"
               ? `All (${rawProducts.length})`
               : draftsError
-                ? "Pending drafts (unavailable)"
-                : `Pending drafts (${draftSet.size})`}
+                ? "Content drafts (unavailable)"
+                : `Content drafts (${draftSet.size})`}
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -541,10 +578,14 @@ function ProductsPage() {
                 Retry
               </button>
             </div>
-          ) : filter === "pending" && filtered.length === 0 ? (
+          ) : filter === "pending" && !productSearch.trim() && productStatus === "all" && filtered.length === 0 ? (
             <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
               You're all caught up — every product's SEO draft is already live. Nothing to review
               here.
+            </p>
+          ) : filtered.length === 0 ? (
+            <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+              No products match these filters. Clear the search or choose another publication state.
             </p>
           ) : (
             <div className="space-y-3">
@@ -555,7 +596,8 @@ function ProductsPage() {
                       type="checkbox"
                       checked={selected.has(p.id)}
                       onChange={() => toggleSelected(p.id)}
-                      className="mt-1.5 accent-sky-500"
+                      className="mt-1.5 h-5 w-5 accent-emerald-500"
+                      aria-label={`Select ${p.title} for bulk actions`}
                       title="Select for audit export"
                     />
                     <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
@@ -566,6 +608,16 @@ function ProductsPage() {
                         onClick={() => setExpanded(expanded === p.id ? null : p.id)}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
+                        {typeof (p.product_images?.[0]?.url ?? p.product_images?.[0]?.image_url) === "string" ? (
+                          <img
+                            src={p.product_images[0].url ?? p.product_images[0].image_url}
+                            alt=""
+                            loading="lazy"
+                            className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
+                          />
+                        ) : (
+                          <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-[10px] text-muted-foreground">No image</span>
+                        )}
                         {expanded === p.id ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
@@ -573,6 +625,7 @@ function ProductsPage() {
                         )}
                         <span>
                           <span className="block font-display text-base text-foreground">{p.title}</span>
+                          <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
                             {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
                             {p.product_variants?.length ?? 0} variants ·{" "}
@@ -637,6 +690,15 @@ function ProductsPage() {
                               Create promo campaign
                             </Link>
                           )}
+                          {p.slug && (
+                            <Link
+                              to="/admin/store/preview/product/$slug"
+                              params={{ slug: p.slug }}
+                              className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+                            >
+                              Preview
+                            </Link>
+                          )}
                           <GenerateArticleButton productId={p.id} />
                           <button
                             type="button"
@@ -649,7 +711,8 @@ function ProductsPage() {
                                 archiveMut.mutate(p.id);
                               }
                             }}
-                            className={`rounded-full p-1.5 ring-1 ${
+                            aria-label={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 ring-1 ${
                               p.is_active
                                 ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
                                 : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
@@ -669,8 +732,9 @@ function ProductsPage() {
                                 duplicateMut.mutate(p.id);
                               }
                             }}
-                            className="rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
                             title={`Duplicate ${p.title}`}
+                            aria-label={`Duplicate ${p.title}`}
                           >
                             <Copy className="h-4 w-4" />
                           </button>
@@ -685,8 +749,9 @@ function ProductsPage() {
                                 remove.mutate(p.id);
                               }
                             }}
-                            className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
                             title={`Delete ${p.title} (refused if it has orders)`}
+                            aria-label={`Delete ${p.title}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

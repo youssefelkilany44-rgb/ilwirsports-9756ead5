@@ -8,8 +8,10 @@ const server = readFileSync("src/lib/store-admin.functions.ts", "utf8");
 describe("Spec 037-06 catalog publishing contextual UX", () => {
   it("removes the omnipresent Deploy live button and old wording", () => {
     expect(root).not.toContain("Deploy live");
-    expect(root).toContain("catalog draft${draftCount === 1");
-    expect(root).toContain("Catalog in sync");
+    expect(root).toContain("merchant draft${draftCount === 1");
+    expect(root).toContain("public products · no merchant drafts");
+    expect(root).toContain("Checking catalog status");
+    expect(root).not.toContain("Catalog in sync");
   });
 
   it("offers a version snapshot only to deploy-permitted staff when published products exist", () => {
