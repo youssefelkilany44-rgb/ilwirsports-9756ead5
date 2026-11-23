@@ -141,3 +141,16 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 
 - [x] Independent follow-up reviewer P2 quoted `"PUBLIC"` role collides with grantee pseudo-OID 0; reproduced RED named_public_stale:true, fixed ACL iteration to test actual OID, and verified PGlite13/13 + native PostgreSQL7/7 (includes delegated roles).
 - [ ] Full independent final review and owner authorized source/main merge; recent scoped findings repaired with native regression, not a blanket security approval.
+
+## R8 evidence checklist (Agent5 alone edits canonical tasks.md)
+- [x] Resumed clean PR184 head 34ee37c5, read actual repository/V4/SpecKit/install payment/security/db/testing skills.
+- [x] Implemented A03 forward-only variant stock/reservation protection; PGlite migration 8/8, genuine native PostgreSQL17.6 two-session 6/6, both disposable and stopped.
+- [x] Scoped independent reviewer found P1 global lock, NULL staff, missing snapshot arrays, audit predecessor race and P2 duplicate UUID, ACL grant drift. Fixed with negative tests; also reproduced RED historical required product_kind and repaired UPDATE-only.
+- [x] Added 12 exact Free/Plus/Pro/Elite canonical quote examples, tested commerce-quote.test.ts 29/29; prior nine-file focused matrix 99/99 PASS.
+- [x] HitPay/refund focused 70 PASS, 7 Docker tests SKIP, correctly NOT called signed provider acceptance.
+- [x] Agent3 A09 original P0 enum/paid gift cap and P1 physical stock bypass independently found and escalated. New PR183 d3f28924 source fixes those branches and Agent3 reports native PG15/15; source-only recognition, A09 integration/staging remains unaccepted.
+- [ ] Independent follow-up reviewer approval of final A03, protected guard, clean commit/push receipt.
+- [ ] Agent2 secure staff rollback RPC, Agent3 gift migration/cap test, Agent4 MCP parity, Agent5 migration/merge/Lovable deployment, real signed sandbox HitPay 3DS/cancel/refund and browser acceptance.
+- [ ] A13/A14/A15/A17 production LIVE_ACCEPTED. Remains NO-GO.
+
+- [x] Independent R8 follow-up reviewer P2 ACL grant-race: added post-replacement ACL assertion in same transaction; genuine native PG17 client A precheck / client B grant / client A replacement explicitly revokes the racing grant, then its postcheck confirms no customer EXECUTE at commit. Final PG17 6/6, PGlite 8/8. All known scoped review findings now have source/test resolutions, not blanket production security approval.
