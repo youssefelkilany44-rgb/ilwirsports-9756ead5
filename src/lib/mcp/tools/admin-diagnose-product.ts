@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { safeStoreToolError } from "./_safe-store-error";
+import { productReadinessSignals } from "./_product-readiness";
 
 type Check = { key: string; status: "pass" | "warn" | "fail"; note?: string };
 
@@ -32,6 +33,19 @@ export default defineTool({
         0,
       );
       const meta = prod.metadata ?? {};
+      let hasCurrentDigitalAsset = false;
+      if (prod.product_kind === "digital_download") {
+        const { data: asset, error: assetError } = await sb
+          .from("product_digital_assets")
+          .select("id")
+          .eq("product_id", product_id)
+          .eq("is_current", true)
+          .limit(1)
+          .maybeSingle();
+        if (assetError) return safeStoreToolError("admin_diagnose_product", "verify digital asset", assetError, "asset_check_failed");
+        hasCurrentDigitalAsset = Boolean(asset);
+      }
+      const signals = productReadinessSignals(prod, stock, hasCurrentDigitalAsset);
       const checks: Check[] = [
         { key: "public_title", status: prod.title ? "pass" : "fail" },
         { key: "slug", status: prod.slug ? "pass" : "fail" },
@@ -45,16 +59,14 @@ export default defineTool({
         { key: "image_link", status: (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
         {
           key: "price_myr",
-          status:
-            (prod.price_cents ?? 0) > 0 && (prod.currency ?? "").toUpperCase() === "MYR"
-              ? "pass"
-              : "warn",
+          status: signals.validPrice ? "pass" : "warn",
         },
         {
           key: "availability",
-          // A pre-order is sold before stock lands; the feed publishes it as `preorder`.
-          status: stock > 0 || prod.preorder === true ? "pass" : "warn",
-          note: stock > 0 || prod.preorder === true ? undefined : "Out of stock",
+          // Digital stock is not a physical quantity. A current private file
+          // is required before claiming a downloadable product is available.
+          status: signals.available ? "pass" : "warn",
+          note: signals.availabilityNote,
         },
         { key: "seo_title", status: meta.seo_title ? "pass" : "warn" },
         { key: "seo_meta", status: meta.seo_description ? "pass" : "warn" },
@@ -65,7 +77,7 @@ export default defineTool({
         },
         {
           key: "jsonld_eligible",
-          status: prod.title && prod.slug && (prod.price_cents ?? 0) > 0 ? "pass" : "fail",
+          status: prod.title && prod.slug && signals.validPrice ? "pass" : "fail",
         },
       ];
       let feed_included = false;
