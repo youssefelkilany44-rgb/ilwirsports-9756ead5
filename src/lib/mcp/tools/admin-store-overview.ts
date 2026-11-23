@@ -47,6 +47,21 @@ export function labelFeedCounts(feed: { items?: unknown[]; skipped?: unknown[] }
   } as const;
 }
 
+/** This legacy aggregate intentionally includes all order statuses, including
+ * sandbox, unpaid and abandoned. Label its basis in the API contract so no
+ * merchant/agent can mistake gross_cents for provider-confirmed sales.
+ * Keep gross_cents as a backward-compatible alias; do not fabricate GMV.
+ */
+export function labelOverviewOrders(orders: { count: number; gross_cents: number }) {
+  return {
+    total: orders.count,
+    gross_cents: orders.gross_cents,
+    order_value_all_statuses_cents: orders.gross_cents,
+    financial_basis: "all_order_statuses_including_sandbox_pending_abandoned_not_captured_revenue",
+    captured_revenue_verified: false,
+  } as const;
+}
+
 /** A partial KPI response is more dangerous than an explicit tool failure. */
 export function overviewReadFailed(
   reads: Array<{ error?: unknown | null }>,
@@ -59,7 +74,7 @@ export default defineTool({
   name: "admin_store_overview",
   title: "Admin: store overview",
   description:
-    "Staff/Admin. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+    "Staff/Admin. Catalog/feed counts, ALL-STATUS order-value totals (gross_cents includes sandbox, abandoned and unpaid orders; NOT captured revenue), active offers and boosts. Use admin_get_store_analytics for verified live revenue.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
@@ -93,10 +108,7 @@ export default defineTool({
         {
           products: totals.products,
           feed: labelFeedCounts(feed),
-          orders: {
-            total: totals.orders.count,
-            gross_cents: totals.orders.gross_cents,
-          },
+          orders: labelOverviewOrders(totals.orders),
           offers_active: offers.count ?? 0,
           boosts_active: boosts.count ?? 0,
         },
