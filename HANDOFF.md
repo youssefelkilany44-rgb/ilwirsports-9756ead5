@@ -8267,3 +8267,8 @@ R4 final check, 24 Nov MYT: final post-change TypeScript with 8 GB exit 0 (175.0
 - New `.123456Z` page-tie continuation and `+00:00` roundtrip plus invalid-calendar/injection negative controls added in `src/test/037-mcp-remote-receipts-and-import-failures.test.ts`.
 - Post-fix focused tests **20/20 PASS** across 3 suites, owner-ledger test **8/8 PASS**. Full exact-commit TS/guard and independent final re-review on corrective latest are still required before claiming reviewed/release-ready.
 - **STORE NOT READY**: source fixes do not prove hosted PostgREST pagination, branch protection replacement, target PG migrations, GitHub main merge, Lovable build, or owner live acceptance.
+
+### Spec037 Agent5 R9 — recovered microsecond cursor and owner A29–A31
+- Recovered clean local release candidate 3234cc44dba3027f68e8e70f9a3ba6d84d360cb3; microsecond cursor fix and source tests already present. Re-ran 20/20 focused and 8/8 previous owner-ledger tests; separate Codex review of 3234cc44d... versus 23c0421be... launched, result not yet accepted.
+- New owner source A29 photo/video, A30 product action layout, A31 admin-controlled early-access marketing OFF/ON grounded in Agent2 PR181 latest 219a142aa and its source dossier. Added 31-row canonical file while retaining old 28-row snapshot and original A01–A19/A20–A28 detail registries. 31-row structural guard plus **11/11 negative controls PASS**.
+- Spec 037 remains **NO-GO**, no production migration/merge/desktop-dependent hosted service or Lovable deploy. No independent GitHub APPROVED review yet; hosted Actions billing still blocks jobs. A29–A31 source/test stages will only be ticked on separately verified integration candidate.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Spec 037 owner-annotation guard. Read-only; no database, network or deployment.
- * Usage: node scripts/verify-spec037-owner-ledger.cjs [original-19.md] [mcp-matrix.md] [new-09.md] [canonical-28.md] [tasks.md]
+ * Usage: node scripts/verify-spec037-owner-ledger.cjs [original-19.md] [mcp-matrix.md] [new-09.md] [canonical-31.md] [tasks.md] [new-03.md]
  *
  * Intentionally validates structure and completeness, NOT implementation or
  * release acceptance. A passing guard never marks an annotation LIVE_ACCEPTED.
@@ -20,11 +20,15 @@ function read(file) {
 const owner = read(ownerFile);
 const matrix = read(mcpFile);
 const addedFile = path.resolve(process.argv[4] || path.join(repo, "specs/037-store-commerce-reliability/owner-annotations-09-customer.md"));
-const canonicalFile = path.resolve(process.argv[5] || path.join(repo, "specs/037-store-commerce-reliability/owner-annotations-28.md"));
+const canonicalFile = path.resolve(process.argv[5] || path.join(repo, "specs/037-store-commerce-reliability/owner-annotations-31.md"));
 const taskFile = path.resolve(process.argv[6] || path.join(repo, "specs/037-store-commerce-reliability/tasks.md"));
 const added = read(addedFile);
 const canonical = read(canonicalFile);
 const tasks = read(taskFile);
+// Add three owner-selected media/promo requirements without changing A01-A28.
+const latestFile = path.resolve(process.argv[7] || path.join(repo, "specs/037-store-commerce-reliability/owner-annotations-03-media-and-promo.md"));
+const latest = read(latestFile);
+const legacy28 = read(path.join(repo, "specs/037-store-commerce-reliability/owner-annotations-28.md"));
 const sections = [...owner.matchAll(/^## 037-A(\d\d) — ([^\r\n]+)/gm)];
 const ids = sections.map((m) => m[1]);
 const expected = Array.from({ length: 19 }, (_, i) => String(i + 1).padStart(2, "0"));
@@ -81,13 +85,42 @@ for (let i = 0; i < addedSections.length; i++) {
     problems.push(`A${addedIds[i]} has missing/invalid state`);
   }
 }
-// Exactly 28 stage rows and exactly seven independently provable checkboxes
+// A29-A31 are additive. Protect the old 19 + 9 exactness independently.
+const latestSections = [...latest.matchAll(/^## 037-A(\d\d) — ([^\r\n]+)/gm)];
+const latestIds = latestSections.map((m) => m[1]);
+if (latestIds.length !== 3 || latestIds.join(",") !== "29,30,31") {
+  problems.push("Expected ordered unique A29-A31; found [" + latestIds.join(",") + "]");
+}
+for (let i = 0; i < latestSections.length; i++) {
+  const from = latestSections[i].index;
+  const end = latestSections[i + 1]?.index ?? latest.indexOf("## Crosswalk", from);
+  const body = latest.slice(from, end < 0 ? undefined : end);
+  for (const field of fields) {
+    if (!body.includes(field)) problems.push("A" + latestIds[i] + " missing field: " + field);
+  }
+  for (const stage of ["implementation", "focused tests", "independent review", "merged", "deployed identity", "authenticated live accepted", "final owner accepted"]) {
+    if (!body.includes("[ ] " + stage)) problems.push("A" + latestIds[i] + " missing stage " + stage);
+  }
+  if (!body.includes("**Status:**") || !body.includes("**remaining blocker:**")) {
+    problems.push("A" + latestIds[i] + " missing state/blocker");
+  }
+}
+const legacyRows = legacy28.split(/\r?\n/).filter((line) => /^\| A\d\d \|/.test(line));
+// Exactly 31 stage rows and exactly seven independently provable checkboxes
 // per ID. Even when source/tests pass, no human/production gate is inferred.
 const canonicalRows = canonical.split(/\r?\n/).filter((line) => /^\| A\d\d \|/.test(line));
 const canonicalIds = canonicalRows.map((row) => /^\| A(\d\d) \|/.exec(row)?.[1]);
-const expected28 = Array.from({ length: 28 }, (_, i) => String(i + 1).padStart(2, "0"));
-if (canonicalIds.length !== 28 || canonicalIds.some((id, i) => id !== expected28[i])) {
-  problems.push(`Expected canonical 28 stage rows A01–A28 once; found [${canonicalIds.join(",")}]`);
+const expected31 = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+if (canonicalIds.length !== 31 || canonicalIds.some((id, i) => id !== expected31[i])) {
+  problems.push(`Expected canonical 31 stage rows A01–A31 once; found [${canonicalIds.join(",")}]`);
+}
+if (legacyRows.length !== 28 || legacyRows.some((old, i) => {
+  const previous = old.split("|");
+  const next = canonicalRows[i]?.split("|") ?? [];
+  return previous[1]?.trim() !== next[1]?.trim() ||
+         previous[2]?.trim() !== next[2]?.trim();
+})) {
+  problems.push("Original A01-A28 labels/IDs changed or deleted in 31-row ledger");
 }
 for (const row of canonicalRows) {
   const id = /^\| A(\d\d) \|/.exec(row)?.[1] ?? "??";
@@ -115,5 +148,5 @@ if (problems.length) {
   for (const issue of problems) console.error(" - " + issue);
   process.exitCode = 1;
 } else {
-  console.log("SPEC 037 OWNER LEDGER: OK — 19 original + 9 new = 28 owner rows / 16 MCP families / 18 original workstreams; no live-acceptance claim.");
+  console.log("SPEC 037 OWNER LEDGER: OK — 19 original + 9 new + 3 latest = 31 owner rows / 16 MCP families / 18 original workstreams; no live-acceptance claim.");
 }
