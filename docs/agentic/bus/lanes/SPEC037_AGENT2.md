@@ -213,3 +213,75 @@ Isolated Vite development server reached ready at `http://127.0.0.1:4175` after 
 - Standalone strict lint **not green** due 851 Prettier, 38 explicit-any and 4 Fast Refresh findings prior to targeted formatting, many in older touched routes; a later nonformat lint pass with those exact three rules deliberately suppressed exited 0. Do not confuse suppression with full lint clearance.
 - Read-only browser QA **still blocked** (two local navigation timeouts). No deployed identity or screenshot acceptance.
 - PR #181 remote tip **02550b7e64fa858294715e7a8478f0cc95d52b0a** confirmed unchanged from owner's last known head. Feature-branch push remains held under Agent5's 24 Nov free-release runbook until GitHub Actions billing/required checks are addressed, not just to avoid failing checks.
+
+## R5 — 24 Nov 2026 MYT: Server-wide A16 + merchant Settings & shipping fixes (Agent2)
+
+**Recovered and preserved source:** worktree `D:/app/ilwirsports2/_codex_work/037-agent2-commerce-ux`, branch `feat/037-agent2-commerce-ux`, initial HEAD `8397d64b8dc589b737cc5e1c8a93f07d37b252d2`. This session does not reset, amend or discard the R3/R4 commit. Remote PR181 remains `02550b7e64fa858294715e7a8478f0cc95d52b0a` under Agent5's billing-related Actions hold; no push or deploy authorized.
+
+### A16 server-wide Orders filtering — concrete new source
+
+- New authenticated POST server endpoint `src/lib/store/merchant-orders-query.functions.ts::listMerchantOrdersFiltered` uses `requireSupabaseAuth`, server-verified `admin/store_manager` permission, Zod validated status/category/payment_mode/action/search/date/offset/limit. POST keeps order search terms out of the URL.
+- Default/no secondary facet uses exact PostgREST count, stable `created_at + id` sorting and server pagination (existing 021 contract). Faceted data uses a full bounded *server-side* candidate scan including embedded order item/entitlement identity, applies ALL active facets **before** pagination, returns exact scoped status counts, and rehydrates only the chosen rows with private staff data. It throws instead of returning fabricated results if the 25,000-row limit is reached, a matching row disappears during hydration, or source query fails. A 25k-row bound is a protective limit, NOT an unlimited/performance-tested indexed global query.
+- The server-wide filter scans are not one PostgreSQL snapshot transaction: concurrent writes after a candidate scan can change status/identity. A missing detail row is detected, but other concurrent updates are not guaranteed snapshot-consistent; Agent1 should replace this with an indexed/transactional SQL/RPC contract before financial-critical export/automation.
+- Pure `src/lib/store/merchant-order-page.ts` returns exact totals and deterministic paginated IDs, with cross-page search, status counts and fail-closed tests.
+- `src/routes/admin.orders.tsx` now consumes the server contract in React Query; category, payment mode, required review, MYT date range, status, and debounced text all contribute to the server request and pagination reset. Saved merchant views include the date range, persist **on this device only** (no backend preference table or cross-device promise). The previous `Current 50 rows` text was removed. Displayed listed totals are grouped by currency and explicitly NOT captured revenue.
+- Cross-domain parcel review now demands verified physical merchandise identity and status, rather than including all store products. `merchantOrderPresentationKind` reads a persisted quote line matched by variant ID when the `order_items` table has no `product_kind`; absent/conflicting quote evidence remains unclassified. No product name guess or financial side effect.
+- Provider-specific exact facets, index-backed global urgency sorting, agent-confirmed cross-device saved views, complete-set user profile name search, and a true one-transaction snapshot remain open.
+
+### A01/A18/A19 shipping and Settings improvements
+
+- New `src/components/admin/StoreSettingsOperations.tsx` lists real destinations for region shipping rates, products and inventory, offers, version preview, payment health, notifications, campaigns and store health. Roles are verified by server `getStaffRole`; admin-only links are hidden for store manager. It never asserts readiness or a production HitPay credential; no verified standalone tax editor is fabricated. Existing WhatsApp, PaymentCommandCenter, trusted delivery/returns text, badges and feed controls remain.
+- Orders shipping dialog migrated from a manually labelled `<div role=dialog>` to Radix Dialog with keyboard focus containment, Escape, explicit input labels, 44px controls, responsive scroll and disabled pending state. Shipping form is closed **only in mutation.onSuccess after backend confirms**, not immediately after starting the request. Failed requests preserve the form for recovery. Generic refund actions remain server-controlled.
+- Direct `orderIsFree` classification extracted into `src/lib/store/order-free.ts` to keep the React route's Fast Refresh exports component-only, updating its existing test import. Real free orders never counted as paid live financial revenue.
+
+### Agent3 coordination (no file overlap)
+
+Agent3 PR183 head at the point observed: `41b190b60f6e1b6a92c4d0892525c329b26f9cd4`. Its owned edits include `src/components/store/Storefront.tsx`, `src/lib/store-category.ts`, `src/lib/i18n/domains/store.ts`, `ProductDetail.tsx`, Product summaries and gift/checkout contracts. Agent2 did **not** overwrite, cherry-pick or merge Agent3 shared files. The exact integration interface from Agent3's `agent3-product-merchandising-continuation-20261124.md`: `getStorefrontFilterOptions`, `matchesStorefrontFilter`, `STOREFRONT_FILTER_GROUPS`, stable `StorefrontFilterId`, and seven distinct en/ms/ar/id/tr/ur/fr labels; `listMerchantProductSummaries` supplies kind/category/availability and media readiness. Agent5 must make one reviewed integration commit and verify existing A20 header shortcuts remain, rather than letting either agent overwrite the other's changes.
+
+### Settings and role QA gaps (do not mark live)
+
+Read-only source audit found concrete routes for Shipping `/admin/shipping`, payment health `/admin/payments-health`, notifications `/admin/notifications`, campaign center `/admin/notifications/campaigns`, Store health `/admin/store/health`, products, offers and version previews. No demonstrated standalone authoritative tax editor or complete provider publication receipt. There are no authenticated admin read/write acceptance receipts. Guest/Free/Plus/Pro/Elite, preorder, digital/XP/mixed, checkout quote, refunds, tracking, subscriptions, error recovery, RTL and 320/375/493/768/1280 screenreader/touch/keyboard tests remain pending live integration and approved QA accounts. Admin route/source reachability does NOT prove backend permission or mutation success.
+
+### Test and lint evidence (update with latest command results at release checkpoint)
+
+- A16 pure server selection tests `037-agent2-server-order-filter.test.ts`: 8/8 PASS on 125 simulated orders, 3 pages, search beyond first 50, status+facets and incomplete-scan refusal.
+- Following quote-identity, saved-view and Store operations changes: 6 focused suites/34 tests PASS (source fixtures, not real production database or provider).
+- Focused strict ESLint after removing explicit any and Fast Refresh problem: 7 new/touched A16/Settings files, **0 errors/0 warnings**; no wholesale formatting of unrelated files. This does not clear pre-existing lint in the 8397d64b R3 surfaces.
+- Existing R3 acceptance: 19 suites/145 tests, TypeScript 8GB 0 exit before these changes. Final compiler, post-shipping full regression and review receipts must be recorded separately.
+- `git diff --check` source changes passed at the initial checkpoint. Production build prohibited by AGENTS.md absent explicit owner build action. Browser source preview previously timed out on two guest routes; no live/role acceptance.
+
+### Release law and blockers
+
+Agent5's `specs/037-store-commerce-reliability/free-release-process-20261124.md` explicitly says **hold new feature branch pushes while GitHub Actions is billing-blocked**. Remote PR181 still has 24/24 failed workflows; never bypass required protected checks or publish through Lovable. The local branch is a source candidate only. A03 server-side rollback still unsafe despite explicit React release lock. Agent1 financial/settlement/refund/capture and order provider facet contract, Agent3 catalog/gift migrations and taxonomy, Agent4 hosted MCP permission, Agent5 integration/protected CI/production identity and authenticated browser acceptance are separate gates. No annotations `LIVE_ACCEPTED` from source-only unit tests.
+
+### Actual skill usage
+
+| Skill | Source read | Contribution |
+|---|---|---|
+| Spec Kit implement | `.claude/skills/spec-implement/SKILL.md` and AGENTS/HANDOFF | Existing R0/R5 recovery and scoped task implementation; official standalone `/spec-implement` command not invoked |
+| React patterns | `.claude/skills/react-patterns/SKILL.md` | Single TanStack Query server-state source, stable input state, server/client separation |
+| UI/UX Pro Max | `C:/Users/joo/.claude/skills/wb-plugin-ui-ux-pro-max-skill/SKILL.md` + actual bundle `.../skills/ui-ux-pro-max/SKILL.md` | Accessible 44px controls, avoid hover-only, error feedback; design-system generator not invoked |
+| Accessibility/front-end | prior loaded `.claude/skills/accessibility` and `frontend-a11y` | Radix focus trap, labels, status and error recovery |
+| Code review | `.claude/skills/code-review/SKILL.md` | Manual standards-vs-spec diff examination + repository `review-diff.cjs`; no claimed independent subagent signoff |
+| Browser/Ego Lite | prior loaded browser-qa | No deployed browser acceptance; local source Vite navigation timed out previously |
+
+**Seven gates:** A01/A02/A03/A07/A15/A16/A18/A19, A20–A25 source work remains not accepted; only the integration lead can mark canonical seven-gate receipts after full live role proof. A26–A28 are Agent3-owned.
+
+### R5 release-candidate checkpoint (final local change set)
+
+- Standalone strict ESLint for `src/lib/store/merchant-order-page.ts`, `merchant-orders-query.functions.ts`, `merchant-order-views.ts`, `merchant-order-presentation.ts`, `src/routes/admin.orders.tsx`, `src/routes/admin.store.settings.tsx` and `src/components/admin/StoreSettingsOperations.tsx` returned **0 errors / 0 warnings**. Prior R3 customer/versions files were not all brought to zero by this scoped continuation; do not mark entire PR lint green.
+- 20-suite focused pre-correction regression yielded 156/158 pass: two **stale source-string assertions** in `src/test/015-free-claim-admin.test.ts` expected obsolete analytics aggregation and inline `!orderIsFree(o)`. Those assertions were updated to check the existing `calculateStoreAnalyticsRevenue` boundary, the current `currentOrders`/live-revenue split and typed `if(orderIsFree(o)) continue` logic, without editing Agent1 finance code. Subsequent five-suite focused rerun **29/29 PASS** including all seven free-claim assertions and A16 tests. A clean post-correction *all-20-suite* run is still needed for one unambiguous 158/158 receipt.
+- V4 reviewer `node scripts/review-diff.cjs`: **zero blocking / zero nonblocking** on **46 files relative to origin/main**. `git diff --check`: clean.
+- Compiler prior iteration reported 2 React Realtime callback typing failures after explicit-any elimination (`newOrderId: string|undefined` captured in delayed closure). That was corrected by narrowing `newOrderId` to a local, stable string before callback; final 8 GB TypeScript rerun was invoked and remains **pending until an actual exit receipt**. Do not infer PASS.
+- UI/UX Pro Max installed script was actually invoked with `--design-system` (UTF8 retry succeeded). It suggested generic app-store/light-liquid-glass, user review ratings, blue/orange scheme; **rejected unsupported ratings and a high-glow design conflicting with existing ILWIR brand**. Used its concrete touch/focus/reduced-motion principles instead.
+- No production or provider checkout/refund/shipping status mutated. No local build, no new GitHub branch push, no main merge, no Lovable deployment. GitHub Actions billing hold remains.
+
+### R5 final verified receipts, 24 Nov 2026 MYT
+
+- `NODE_OPTIONS=--max-old-space-size=8192 node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`: **exit code 0**, runtime 127.37 seconds AFTER all A16, Settings, shipping dialog, types and free-order test changes.
+- Focused **20 Vitest suites, 158/158 PASS**, exit code 0, runtime 10.27 seconds. Existing email receipt test emits a nested HTML/React Email warning but no failed assertions. Those suites are not the complete production/role/provider acceptance.
+- A16 and Store Settings new/touched focused ESLint 7 files: 0 errors, 0 warnings; untouched R3 source previously had other lint debt, do not call entire PR fully lint clean.
+- `node scripts/review-diff.cjs` across 46 files relative to `origin/main`: 0 blocking / 0 nonblocking. `git diff --check`: clean; no local build (per AGENTS.md).
+- UI/UX Pro Max `search.py --design-system -p "ILWIR SPORTS"` ran successfully after UTF8 retry. Rejected unsupported ratings, ungrounded store-app CTA and proposed conflicting light/glow palette; preserved ILWIR design conventions.
+- **Remaining failed journeys:** server-wide faceted orders has zero production database integration receipts, 25k bound, nontransactional scan; no operator authenticated/permissions test; no five-width screenshots or keyboard/AT audit; no real shipping update or refund receipt; no checkout/discount/provider capture/refund/save/sync proof; no actual digital download ticket consumed under approved QA account; no A26–A28 integrated/live language acceptance; no proven A03 transactional inventory safe rollback; no tax editor proven. Agent1/3/4/5 responsibilities still open.
+- **Release restriction:** remote PR181 at `02550b7e64fa858294715e7a8478f0cc95d52b0a`, local source continuation after `8397d64b8dc589b737cc5e1c8a93f07d37b252d2`, feature branch push explicitly held by Agent5 under GitHub Actions billing incident. No status/branch/protection bypass, main merge, Lovable release or production mutation.

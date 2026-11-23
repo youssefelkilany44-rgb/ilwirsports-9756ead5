@@ -59,7 +59,8 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/store-feed.server", () => ({ loadFeedItems: vi.fn() }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-import { OrderFreeChip, orderIsFree } from "@/routes/admin.orders";
+import { OrderFreeChip } from "@/routes/admin.orders";
+import { orderIsFree } from "@/lib/store/order-free";
 import { summariseStoreToday } from "@/lib/store-today";
 import { aggregateProductLines } from "@/lib/store-brain.functions";
 
@@ -130,13 +131,14 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
     expect(line.revenueCents).toBe(17800); // free line contributes nothing
   });
 
-  it("admin analytics: revenue_cents excludes free while orders/paid still include them", () => {
+  it("admin analytics counts free orders as orders, not captured live-money revenue", () => {
     const admin = readFileSync("src/lib/store-admin.functions.ts", "utf8");
+    expect(admin).toContain("calculateStoreAnalyticsRevenue(");
     const live = admin.slice(admin.indexOf("const live = {"));
-    expect(live.slice(0, 500)).toContain('o.status === "paid" && o.payment_mode !== "free"');
-    // The orders count and paid count keep counting free orders.
-    expect(live.slice(0, 500)).toContain("liveOrders.data?.length");
-    expect(live.slice(0, 500)).toContain('filter((o: any) => o.status === "paid").length');
+    expect(live.slice(0, 500)).toContain("orders: currentOrders.length");
+    expect(live.slice(0, 500)).toContain("paid: currentRevenueOrders.length");
+    expect(live.slice(0, 500)).toContain("revenue_cents: currentGmv");
+    expect(admin).toContain('order.payment_mode !== "free" && order.payment_mode !== "sandbox"');
   });
 
   it("store-brain query carries payment_mode so the exclusion is possible", () => {
@@ -151,6 +153,6 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
     const src = readFileSync("src/routes/admin.orders.tsx", "utf8");
     expect(src).toContain("<OrderFreeChip order={o} />");
     // Revenue shown excludes free; the row itself still renders.
-    expect(src).toContain("!orderIsFree(o)");
+    expect(src).toContain("if (orderIsFree(o)) continue;");
   });
 });
