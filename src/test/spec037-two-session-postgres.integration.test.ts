@@ -100,7 +100,7 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
     const migration = readFileSync(
       resolve(process.cwd(), "supabase/migrations/20261123130000_spec037_atomic_store_sales_snapshot.sql"), "utf8",
     );
-    const marker = "-- Default PUBLIC execute";
+    const marker = "-- PostgreSQL CREATE OR REPLACE preserves an existing function's proacl.";
     const markerAt = migration.indexOf(marker);
     if (markerAt < 0) throw new Error("Migration ACL marker absent: refusing substituted DDL");
     const isolatedMigration = migration.replaceAll("public.", SCHEMA + ".");
@@ -120,6 +120,29 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
     }
     await admin.unsafe("GRANT USAGE ON SCHEMA " + SCHEMA + " TO anon, authenticated, service_role");
     await admin.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA " + SCHEMA + " TO service_role");
+    // Negative control: a prior implementation can have an arbitrary
+    // nonstandard EXECUTE grantee. CREATE OR REPLACE retains ACLs by default.
+    // The canonical migration must remove this grant, not just PUBLIC/anon.
+    const staleExecutor = "spec037_a1_stale_executor";
+    const delegatedExecutor = "spec037_a1_delegated_executor";
+    for (const role of [staleExecutor, delegatedExecutor, '"PUBLIC"']) {
+      await admin.unsafe("CREATE ROLE " + role + " NOLOGIN");
+      createdRoles.push(role);
+    }
+    const fn = SCHEMA + ".store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)";
+    await admin.unsafe(
+      "CREATE FUNCTION " + fn +
+      " RETURNS jsonb LANGUAGE sql AS $old$ SELECT '{}'::jsonb $old$",
+    );
+    await admin.unsafe("GRANT USAGE ON SCHEMA " + SCHEMA + " TO " + staleExecutor);
+    await admin.unsafe("GRANT EXECUTE ON FUNCTION " + fn + " TO " + staleExecutor + " WITH GRANT OPTION");
+    await admin.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE " + staleExecutor);
+      await tx.unsafe("GRANT EXECUTE ON FUNCTION " + fn + " TO " + delegatedExecutor);
+    });
+    // Real quoted role "PUBLIC" is a different OID from the pseudo-grantee
+    // PUBLIC. Name-based ACL cleanup must never confuse the two.
+    await admin.unsafe('GRANT EXECUTE ON FUNCTION ' + fn + ' TO "PUBLIC"');
     // Exercise the same source function and its exact REVOKE/GRANT ACL,
     // substituting only the isolated schema for public.
     await admin.unsafe(isolatedMigration);
@@ -247,10 +270,16 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
     const acl = await admin.unsafe(
       "SELECT has_function_privilege('anon',$1,'EXECUTE') AS anonymous, " +
       "has_function_privilege('authenticated',$1,'EXECUTE') AS signed_in, " +
+      "has_function_privilege('spec037_a1_stale_executor',$1,'EXECUTE') AS stale, " +
+      "has_function_privilege('spec037_a1_delegated_executor',$1,'EXECUTE') AS delegated, " +
+      "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc f " +
+        "CROSS JOIN LATERAL pg_catalog.aclexplode(f.proacl) a " +
+        "WHERE f.oid=$1::regprocedure AND a.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='PUBLIC') " +
+        "AND a.privilege_type='EXECUTE') AS named_public_removed, " +
       "has_function_privilege('service_role',$1,'EXECUTE') AS privileged",
       [fn],
     );
-    expect(acl[0]).toMatchObject({ anonymous:false, signed_in:false, privileged:true });
+    expect(acl[0]).toMatchObject({ anonymous:false, signed_in:false, stale:false, delegated:false, named_public_removed:true, privileged:true });
     const staffSnapshot = await reader.begin(async (tx) => {
       await tx.unsafe("SET LOCAL ROLE service_role");
       const result = await tx.unsafe(

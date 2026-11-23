@@ -63,6 +63,23 @@ beforeAll(async () => {
     GRANT SELECT ON public.orders,public.product_variants,public.order_items,public.order_entitlements,
       public.payments,public.refund_requests TO service_role;
   `);
+  // Simulate the earlier PR #178 function already deployed with an extra
+  // executor. CREATE OR REPLACE retains that ACL unless migration revokes it.
+  await pg.exec(`
+    CREATE ROLE spec037_extra_executor NOLOGIN;
+    CREATE ROLE spec037_downstream_executor NOLOGIN;
+    CREATE ROLE "PUBLIC" NOLOGIN;
+    CREATE FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
+      RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+    GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
+      TO spec037_extra_executor WITH GRANT OPTION;
+    SET ROLE spec037_extra_executor;
+    GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
+      TO spec037_downstream_executor;
+    RESET ROLE;
+    GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
+      TO "PUBLIC";
+  `);
   await pg.exec(readFileSync(file, "utf8"));
   await pg.query(`
     INSERT INTO public.orders (id,created_at,status,total_cents,currency,payment_mode)
@@ -131,6 +148,25 @@ describe("Spec037 immutable within-statement Store sales snapshot", () => {
     await pg.exec("SET ROLE service_role");
     try { expect((await snapshot()).rows).toHaveLength(4); }
     finally { await pg.exec("RESET ROLE"); }
+  });
+  it("revokes stale EXECUTE grants from a prior migration before granting only service_role", async () => {
+    const acl = await pg.query<{stale:boolean;delegated:boolean;named_public_stale:boolean;admin:boolean}>(`
+      SELECT
+        has_function_privilege('spec037_extra_executor',
+          'public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)','EXECUTE') AS stale,
+        has_function_privilege('spec037_downstream_executor',
+          'public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)','EXECUTE') AS delegated,
+        EXISTS(
+          SELECT 1 FROM pg_catalog.pg_proc fn
+          CROSS JOIN LATERAL pg_catalog.aclexplode(fn.proacl) acl
+          WHERE fn.oid='public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)'::regprocedure
+            AND acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='PUBLIC')
+            AND acl.privilege_type='EXECUTE'
+        ) AS named_public_stale,
+        has_function_privilege('service_role',
+          'public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)','EXECUTE') AS admin
+    `);
+    expect(acl.rows[0]).toEqual({ stale: false, delegated: false, named_public_stale: false, admin: true });
   });
   it("reads provider capture and confirmed refund as one consistent financial statement", async () => {
     const before = await snapshot();

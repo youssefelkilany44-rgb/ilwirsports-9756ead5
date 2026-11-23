@@ -112,7 +112,7 @@ describe("membership savings count only paid orders", () => {
         { status: "cancelled", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
         { status: "pending", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
         { status: "refund_requested", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
-        { status: "shipped", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
+        { status: "shipped", payment_mode: "live", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
       ] as never,
       "pro",
     );

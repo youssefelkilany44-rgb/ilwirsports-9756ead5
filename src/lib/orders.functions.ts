@@ -401,7 +401,10 @@ export const getMyOrders = createServerFn({ method: "GET" })
         // did not have made it reject the WHOLE statement and blank the
         // customer's orders page. The cost that actually grows without bound is
         // the serialised response, and that is what the reduction bounds.
-        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+        // A23: signed-in customer may SELECT payment_mode (confirmed production
+        // has_column_privilege). The savings banner needs it to exclude paid
+        // sandbox/free orders; status alone is insufficient.
+        "id, status, payment_mode, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });

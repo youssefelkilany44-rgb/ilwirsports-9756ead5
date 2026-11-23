@@ -178,8 +178,48 @@ AS $$
   )
 $$;
 
--- Default PUBLIC execute is not permitted. In target migrations run DDL and
--- ACL changes in the same PostgreSQL transaction, then verify actual grants.
+-- PostgreSQL CREATE OR REPLACE preserves an existing function's proacl.
+-- If an older snapshot implementation was installed with EXECUTE granted to
+-- any role (including a custom reporting role), a PUBLIC/anon/authenticated
+-- REVOKE alone leaves that old grant alive. Revoke ALL explicit grantees other
+-- than the function owner, then grant the single approved service role.
+-- CRITICAL: Agent 5 must run this DDL + ACL cleanup inside ONE transaction
+-- with <=8s lock_timeout; otherwise a newly created function can briefly have
+-- default PUBLIC execute privilege. Do not apply during traffic without the
+-- approved pg_stat_activity and migration-history preflight.
+DO $spec037_acl$
+DECLARE
+  target_grantee_oid oid;
+BEGIN
+  -- ACL grantee OID 0 means the special PUBLIC pseudo-grantee. A real
+  -- PostgreSQL role may itself be quoted as "PUBLIC"; branching on its
+  -- DISPLAY NAME would confuse the two and silently retain access.
+  FOR target_grantee_oid IN
+    SELECT DISTINCT acl.grantee
+    FROM pg_catalog.pg_proc AS fn
+    CROSS JOIN LATERAL pg_catalog.aclexplode(
+      COALESCE(fn.proacl, pg_catalog.acldefault('f', fn.proowner))
+    ) AS acl
+    WHERE fn.oid = 'public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)'::pg_catalog.regprocedure
+      AND acl.privilege_type = 'EXECUTE'
+      AND acl.grantee <> fn.proowner
+  LOOP
+    -- If a stale role held EXECUTE WITH GRANT OPTION and delegated to another
+    -- role, PostgreSQL's default RESTRICT revoke fails with 'dependent
+    -- privileges exist' and rolls back the entire DDL. CASCADE removes only
+    -- dependent function grants, not the function or unrelated objects.
+    IF target_grantee_oid = 0 THEN
+      REVOKE ALL ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
+        FROM PUBLIC CASCADE;
+    ELSE
+      EXECUTE pg_catalog.format(
+        'REVOKE ALL ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz) FROM %I CASCADE',
+        pg_catalog.pg_get_userbyid(target_grantee_oid)
+      );
+    END IF;
+  END LOOP;
+END
+$spec037_acl$;
 REVOKE ALL ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)

@@ -115,3 +115,29 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 - [ ] Protected guard and clean reviewed branch push on R6 source.
 - [ ] Independent finance/security review, provider signed sandbox capture/refund and Agent5 deployment.
 - [ ] GitHub Actions account/runner blockage confirmed/resolved by authorized owner billing inspection; do not bypass required CI or use arbitrary green statuses.
+
+## R7 — implementation/test status; deploy acceptance remains independent
+- [x] Revalidated isolated source clean base `c976547a5391581142e328649c9e98da746f2f72` and `main ceac735c9b2e71570bc150f8ac19d5258a59cde2`; reviewed PR#175/#176/#178/#179 and overlapping Agent3 PR#183.
+- [x] Ran real SpecKit prerequisite script with explicit feature-directory override; read V4 and installed skill instructions (no fictitious slash invocation).
+- [x] Superseded old #178 A17 migration; fixed historical custom-grantee function ACL retention with RED→GREEN PGlite and real PostgreSQL fixture; source only.
+- [x] PGlite atomic migration 13/13 and native disposable PostgreSQL 17.6 7/7 PASS with two concurrent client sessions; no target financial migration installed.
+- [x] Production read-only target function absent, migration versions 20261123130000 and 20261123233000 absent, table/RLS/service-role ACL and orders.payment_mode column permission verified.
+- [x] Staff preview/live product capability, packaging and shipping parity + invalid atom rejection RED→GREEN; 33/33 cart/preview and 66/66 quote tests PASS.
+- [x] Historical sandbox/free/abandoned A23 savings banner overstatement RED→GREEN; status and live-mode gate + authenticated projection, 28/28 focused tests PASS.
+- [x] Financial refund/reconciliation regression focused 79/79 PASS; no external provider payout proven.
+- [x] Agent3 gift migration reviewed and actionable P1 overlap/concurrent-claim/role concerns posted to Agent3 PR #183; Agent3 owns patch, Agent5 resolves source conflict.
+- [ ] Independent full finance/security source review of R7 and migration target.
+- [ ] Protected pre-push guard `PRE-PUSH GUARD: OK` for exact R7 change and nonforce branch push; GitHub SHA receipt.
+- [ ] Owner approved target migration lock/rollback and actual service-role RPC/ACL verification, Agent5 merge/deploy.
+- [ ] Real signed HitPay sandbox success/failed/pending/cancellation/replay/refund, credentials and settlement parity, no actual live charges.
+- [ ] Genuine Agent3 gift concurrency stock cap/refund and Agent2/Admin live browser + Agent4 MCP adapter parity.
+- [ ] Complete Spec037 A13/A14/A17/backend A15 LIVE_ACCEPTED and final customer journey end-to-end.
+
+- [x] Agent3 A09 production enum status audited read-only, reproduced P0 `expired` invalid enum via SELECT-only PG 22P02; escalation posted PR183 and Agent5 issue23.
+- [ ] Agent3 PR183 P0 enum migration repair, refused gift capability/stock P1 repair, native concurrent claim/per-user cap/stock/refund tests, independent approval BEFORE deployment.
+
+- [x] Fresh R7 independent finance/security diff review *found P1* inherited delegated EXECUTE chain; verified RED `dependent privileges exist`, repaired `CASCADE`, and retested PGlite 13/13 + native PG17 two-session 7/7.
+- [ ] Fresh review confirmation of post-P1 fix and full financial/provider threat model; exact production grants and migration install remain Agent5-only.
+
+- [x] Independent follow-up reviewer P2 quoted `"PUBLIC"` role collides with grantee pseudo-OID 0; reproduced RED named_public_stale:true, fixed ACL iteration to test actual OID, and verified PGlite13/13 + native PostgreSQL7/7 (includes delegated roles).
+- [ ] Full independent final review and owner authorized source/main merge; recent scoped findings repaired with native regression, not a blanket security approval.
