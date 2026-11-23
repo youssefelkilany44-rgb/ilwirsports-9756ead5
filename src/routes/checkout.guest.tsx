@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Lock, Package, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
+import { readUcpGuestCart } from "@/lib/ucp/guest-cart.functions";
 import {
   createGuestOrder,
   startHitpayGuestCheckout,
@@ -36,7 +37,7 @@ import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/s
 import { AsyncButton } from "@/components/ui/async-button";
 
 export const Route = createFileRoute("/checkout/guest")({
-  head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }, { name: "referrer", content: "no-referrer" }] }),
   validateSearch: (s) =>
     z
       .object({
@@ -44,13 +45,15 @@ export const Route = createFileRoute("/checkout/guest")({
         qty: z.coerce.number().int().min(1).max(20).optional(),
         slug: z.string().optional(),
         draft: z.string().uuid().optional(),
+        ucp_cart: z.string().uuid().optional(),
+        ucp_token: z.string().uuid().optional(),
       })
       .parse(s),
   component: GuestCheckoutRoute,
 });
 
 function GuestCheckoutRoute() {
-  const { variant, qty, slug, draft } = Route.useSearch();
+  const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const { user, authConfirmed, loading, actorRevision } = useAuth();
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
@@ -63,7 +66,7 @@ function GuestCheckoutRoute() {
         onClick={() => window.location.reload()}>{t("common.retry")}</button>}
     </div>
   );
-  return <GuestCheckoutPage key={[user?.id ?? "guest", actorRevision, variant, qty, slug, draft].join(":")} />;
+  return <GuestCheckoutPage key={[user?.id ?? "guest", actorRevision, variant, qty, slug, draft, ucp_cart, ucp_token].join(":")} />;
 }
 
 const CART_KEY = "ilwir_guest_cart";
@@ -224,7 +227,7 @@ function writeLocalCart(lines: CartLine[]) {
 
 function GuestCheckoutPage() {
   const { t } = useI18n();
-  const { variant, qty, slug, draft } = Route.useSearch();
+  const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [shippingName, setShippingName] = useState("");
@@ -234,6 +237,7 @@ function GuestCheckoutPage() {
   const [postcode, setPostcode] = useState("");
   const [country, setCountry] = useState("Malaysia");
   const [cart, setCart] = useState<CartLine[]>(() => {
+    if (ucp_cart || ucp_token) return [];
     if (variant) {
       let saved = null;
       if (draft && typeof window !== "undefined") {
@@ -246,6 +250,21 @@ function GuestCheckoutPage() {
     }
     return readLocalCart();
   });
+  const loadUcpCart = useServerFn(readUcpGuestCart);
+  const agentCart = useQuery({
+    queryKey: ["ucp-guest-cart", ucp_cart, ucp_token],
+    enabled: !!ucp_cart && !!ucp_token,
+    queryFn: () => loadUcpCart({ data: {cart_id: ucp_cart!, cart_token: ucp_token!} }),
+    retry: false,
+  });
+  const [ucpLoaded, setUcpLoaded] = useState(false);
+  useEffect(() => {
+    if (ucp_cart && ucp_token && agentCart.data && !ucpLoaded) {
+      setCart(agentCart.data.items);
+      setCountry(agentCart.data.shipping_country || "Malaysia");
+      setUcpLoaded(true);
+    }
+  }, [ucp_cart, ucp_token, agentCart.data, ucpLoaded]);
   const [pay, setPay] = useState<GuestPaymentResult | null>(null);
   const missingKit = !!(draft && variant && !cart[0]?.customization);
   const [orderAttempt, setOrderAttempt] = useState<GuestOrderAttempt | null>(null);
@@ -394,6 +413,17 @@ function GuestCheckoutPage() {
     },
   });
 
+  if (ucp_cart || ucp_token) {
+    if (!ucp_cart || !ucp_token || agentCart.isError) return (
+      <div className="mx-auto max-w-lg px-5 py-16" role="alert">
+        Your shopping-agent basket is unavailable or expired. Please choose the products again.
+        <button className="mt-5 block underline" onClick={() => nav({ to: "/store" })}>Browse store</button>
+      </div>
+    );
+    if (!ucpLoaded || agentCart.isPending) return (
+      <div className="mx-auto max-w-lg px-5 py-16" role="status">Checking your shopping-agent basket…</div>
+    );
+  }
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-5 py-16 text-center">

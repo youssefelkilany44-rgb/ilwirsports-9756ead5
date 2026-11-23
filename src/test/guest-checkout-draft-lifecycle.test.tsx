@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }), useNavigate: () => mocks.navigate,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/ucp/guest-cart.functions", () => ({ readUcpGuestCart: vi.fn() }));
 vi.mock("@/lib/orders.functions", () => ({ STORE_CURRENCY: "MYR" }));
 vi.mock("@/lib/store.functions", () => ({ getProduct: vi.fn(async () => ({ product: { title: "Alpha Jersey" } })) }));
 vi.mock("@/lib/guest-checkout.functions", () => ({ createGuestOrder: mocks.create, startHitpayGuestCheckout: vi.fn(), validateGuestRewardCode: vi.fn() }));

@@ -1,3 +1,10 @@
+## 2026-11-24 MYT — Spec 037 Agent 4 shopper UCP/MCP source (UNDEPLOYED)
+
+- Existing protected merchant `/mcp` preserved. Added a separate public `/.well-known/ucp` discovery profile, `/api/ucp/mcp` shopper JSON-RPC transport, `/ucp-skill.txt`, public-catalog/guest-cart/HitPay browser handoff, receipt-token order reads and verified-buyer own order/benefit scopes. No admin tool names in shopper `tools/list`, no raw payment credentials, no autonomous charges; **not full UCP conformance until official upstream suite passes**.
+- Added migration `supabase/migrations/20261124012000_spec037_customer_ucp_carts.sql` (NOT APPLIED): service-role-only RLS cart state, opaque hashed token, 24h expiry, idempotent UUID+payload fingerprint, CAS revision and bounded lines. Requires owner/Agent5 protected migration window and hosted `UCP_CART_TOKEN_SECRET`; never commit a secret.
+- Initial all-project TypeScript attempt OOM exit 134 on shared Windows while Vitest ran; fresh single-process TS/guard still pending. New tests 23/23 focused PASS. No merged source, Lovable deployment, live `tools/list`, laptop-off test or customer transaction; **0/16 merchant families fully live-accepted**.
+- Full source/evidence/security blockers: `specs/037-store-commerce-reliability/agent4-ucp-source-evidence-20261124.md`. Agent5 controls canonical ledger and final integration. Preserve PR #182 stacked on PR #177.
+
 ## 2026-11-24 MYT — Spec 037 Agent 4 secure promo-approval continuation
 
 - Isolated branch `feat/037-agent4-hosted-mcp-20261123`, PR #182 stacked on PR #177, Agent5 owns merge/deploy. Synchronized previous GitHub-pushed P0 order fix at `2712cd4` by stashing duplicate local changes first. No unrelated agent work touched.
