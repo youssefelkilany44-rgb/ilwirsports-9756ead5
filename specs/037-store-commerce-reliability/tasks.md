@@ -8,7 +8,7 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 | Task | Priority | Status | Owning path(s) and next proof | Owner annotation |
 |---|---|---|---|---|
 | 037-01 Physical stock classification | P0 | DEPLOY_VERIFIED | `src/lib/store-inventory-summary.functions.ts`, focused test; show only true physical variants, distinguish live sellable from archived/draft | Physical Stock 5,000,190; zero alerts |
-| 037-02 Competition order classification | P0 | REVIEWED | `src/lib/admin.functions.ts`, `src/routes/admin.orders*`, entitlement checks; order #62128B1B must not have packing/production CTA | Flex League sandbox order in Store |
+| 037-02 Competition order classification | P0 | DEPLOY_REQUESTED | `src/lib/admin.functions.ts`, `src/routes/admin.orders*`, entitlement checks; order #62128B1B must not have packing/production CTA | Flex League sandbox order in Store |
 | 037-03 HitPay gateway and webhook mode parity | P0 | UNSTARTED | `src/components/admin/payments/SecretCards.tsx`, `DomainMatrix.tsx`, payment server paths; sandbox-only signed fixtures | Live/sandbox vault & domain matrix |
 | 037-04 Promo code redeem/quote parity | P0 | UNSTARTED | `src/routes/admin.promo-codes.tsx`, quote/discount core; 10% code quote-and-receipt tests | Promo codes |
 | 037-05 Shipping quote and rates | P0 | UNSTARTED | `src/lib/*shipping*`, checkout; MY 0 per Spec035, foreign configured, digital no ship | Shipping rates |
@@ -18,7 +18,7 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 | 037-09 Product bundles and optional gifts | P1 | UNSTARTED | `product_bundles`, quote/fulfillment; select gift, inventory cap, shipping compatibility | Complete the Kit / free gifts |
 | 037-10 Import one-link/PagePilot/Firecrawl/APIFY | P1 | UNSTARTED | import draft extractor, SSRF/idempotency/media rights/preview; REA security vet before any install | One-link product import + Fetch |
 | 037-11 Live conversion funnel truthful metrics | P1 | UNSTARTED | event timestamps/real SQL, no invented real-time streams; replay/late events | 258 views static funnel |
-| 037-12 Analytics dashboards + live customer map | P1 | UNSTARTED | `admin.store.analytics.tsx`; source count freshness, privacy, segmentation, geo accuracy | Shopify Live View screenshots |
+| 037-12 Analytics dashboards + live customer map | P1 | FOCUSED_TESTED | `admin.store.analytics.tsx`; source count freshness, privacy, segmentation, geo accuracy | Shopify Live View screenshots |
 | 037-13 Merchant feeds & marketplaces | P1 | UNSTARTED | Google Merchant API + TikTok/Shopee export; correct availability/price changes with receipts | Google Merchant, XLSX, stock/feed |
 | 037-14 Product page and storefront UX | P1 | UNSTARTED | price parity, five pillars, mobile readability, fast actions, accessible variants | Product page, Shopify-inspired UI |
 | 037-15 Store Brain marketing & attribution | P2 | UNSTARTED | draft experiments require approval; event attribution, privacy, campaign state | Marketing brain |
@@ -42,4 +42,4 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 - E: monitor immutable receipts after real acceptance.
 
 ## Counts at creation
-18 tracked rows: **0 LIVE_ACCEPTED; 2 DEPLOY_VERIFIED (037-01 and 037-06 exact production headers), 1 REVIEWED (037-02), 1 BLOCKED (037-17 inventory write), 1 REPRODUCED (037-16 MCP failure), 13 UNSTARTED**. 037-02 is locally implemented and focused/PostgreSQL tested but may not be released until high-severity independent review findings are resolved. Authenticated admin/browser proof and external provider receipts are separate gates. 037-02 requires full TypeScript, independent security review, merge and live QA. R0 COMPLETE is a separate phase event, not an implemented feature.
+18 tracked rows: **0 LIVE_ACCEPTED; 2 DEPLOY_VERIFIED (037-01 and 037-06 exact production headers), 1 DEPLOY_REQUESTED (037-02), 1 FOCUSED_TESTED (037-12 low-stock subtask only), 1 BLOCKED (037-17 inventory write), 1 REPRODUCED (037-16 MCP failure), 12 UNSTARTED**. 037-12's revenue classification, customer map, and live authenticated QA remain open. 037-02 is locally implemented and focused/PostgreSQL tested but may not be released until high-severity independent review findings are resolved. Authenticated admin/browser proof and external provider receipts are separate gates. 037-02 requires full TypeScript, independent security review, merge and live QA. R0 COMPLETE is a separate phase event, not an implemented feature.

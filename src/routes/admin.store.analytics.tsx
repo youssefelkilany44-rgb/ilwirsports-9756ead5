@@ -473,14 +473,20 @@ function AnalyticsPage() {
             <div className="rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center justify-between border-b border-border/40 pb-2 mb-2">
                 <h2 className="font-display text-sm font-semibold text-foreground">
-                  Low stock alert
+                  Published physical stock alerts
                 </h2>
-                <span className="text-[11px] text-rose-300 font-mono">stock &le; 3 units</span>
+                <span className="text-[11px] text-rose-300 font-mono">on-hand &le; 3</span>
               </div>
+              <p className="mb-2 text-[11px] text-muted-foreground">
+                On-hand units only. A preorder product may still accept orders at zero stock.
+                {typeof metrics.low_stock_total === "number" && metrics.low_stock_total > metrics.low_stock.length
+                  ? ` Showing ${metrics.low_stock.length} of ${metrics.low_stock_total} qualifying variants.`
+                  : ""}
+              </p>
               <ul className="divide-y divide-border/20 text-xs">
                 {metrics.low_stock.length === 0 ? (
                   <li className="py-3 text-muted-foreground text-center">
-                    All variants healthy. No items at or below 3 units.
+                    No published physical variants are at or below 3 on-hand units.
                   </li>
                 ) : (
                   metrics.low_stock.map((v: any, i: number) => {

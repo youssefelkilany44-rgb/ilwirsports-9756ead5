@@ -1017,9 +1017,16 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       readStoreAnalyticsOrderItemRows(allPaidOrderIds, readOrderItemPage),
       supabaseAdmin
         .from("product_variants")
-        .select("sku, stock, products(title)")
+        // Admin live-stock alerts must never include archived/draft goods or
+        // virtual stock placeholders. Filter the joined physical catalog
+        // BEFORE limiting, otherwise the first 20 can hide valid alerts.
+        .select("sku, stock, products!inner(title, preorder, product_kind, status, is_active)", { count: "exact" })
+        .eq("products.product_kind", "physical")
+        .eq("products.status", "published")
+        .eq("products.is_active", true)
         .lte("stock", 3)
         .order("stock", { ascending: true })
+        .order("sku", { ascending: true })
         .limit(20),
     ]);
     throwIfStoreReadFailed(paidItems, "Store paid-items read failed");
@@ -1134,6 +1141,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       units_sold: currentUnitsSold,
       top_products: topProducts,
       low_stock: (lowStock.data ?? []) as any[],
+      low_stock_total: typeof lowStock.count === "number" ? lowStock.count : null,
       deltas,
       sparkline,
       guest_registered: {
