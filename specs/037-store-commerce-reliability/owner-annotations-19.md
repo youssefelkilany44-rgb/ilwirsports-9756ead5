@@ -110,14 +110,14 @@
 - **Screenshot annotation / requirement:** owner mission §3 `037-A08` — New Product and full remote MCP product management. Exact image citation not provided; do not invent it.
 - **URL, React UI:** /admin/store/products; product dialog/editor files.
 - **Backend / tables / MCP:** src/lib/store/product-authority.server.ts; products/product_variants/product_images/digital assets; MCP store-create-product-draft, store-update-product-draft, store-set-variants. Cross-check named actions against live connector before claiming availability.
-- **Role:** merchant admin and owner-authorized remote agent. **Current observation:** Draft create/edit/publish MCP tools exist by name, but connected MCP currently errors and complete product types unaccepted.
+- **Role:** merchant admin and owner-authorized remote agent. **Current observation:** Draft create/edit/publish MCP tools exist by name; the `ilwir` connection now succeeds for read-only catalog/analytics, while duplicate `ilwirsports` connection errors. Remote create/edit/publish and complete product types remain unaccepted.
 - **Desired acceptance:** Typed draft→variants/media/SEO/licensing→validate→preview→publish/schedule, both admin and MCP.
 - **Priority / dependencies / security:** P0; A07/A13/A14; risk: service-role bypass, stale quote, unauthorized publish.
 - **Implementation:** Inventory product kinds, shared validators and MCP permission/preview/confirm receipts.
 - **Tests / expected outcome:** Authenticated MCP connect/create PRIVATE QA draft, update, validate, preview, confirm authorized publish, inspect live & audit.
 - **Review / GitHub:** No review or new implementation proven specifically for this owner row; `main ceac735c9`; PRs #175/#176 remain draft and separate unless explicitly linked after review.
 - **Lovable / production acceptance:** none for the complete owner requirement. Any legacy subtask deploy evidence does not close this row.
-- **Status:** `BLOCKED`; **remaining blocker:** Remote MCP internal errors; no safe authenticated full write acceptance.
+- **Status:** `BLOCKED`; **remaining blocker:** Read-only `ilwir` tools are working, duplicate alias still errors; no complete authorized write/publish acceptance.
 - **Checkpoints:** [ ] implementation [ ] focused tests [ ] independent review [ ] merged [ ] deployed identity [ ] live accepted.
 
 ## 037-A09 — Bundles and optional free gifts

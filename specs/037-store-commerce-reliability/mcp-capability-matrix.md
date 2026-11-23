@@ -1,6 +1,6 @@
 # Spec 037 — Remote merchant MCP capability matrix (owner mission §6)
 
-This file records **actual source tool names** under `src/lib/mcp/tools/` and the required acceptance for the complete remotely managed store. Source registration is not connected OAuth/runtime proof. The previously attempted connected ILWIR MCP `echo` and `store_sales_report` returned internal errors; **no remote operation is marked accepted**.
+This file records **actual source tool names** under `src/lib/mcp/tools/` and the required acceptance for the complete remotely managed store. Source registration is not connected OAuth/runtime proof. **The connected `mcp__ilwir_18` namespace now successfully executes several staff read-only operations, while the similarly named `mcp__ilwirsports_18` Echo still returns an internal error.** These are distinct runtime results; do not treat read access as permission to perform or acceptance of remote writes, or proof of hosted uptime while the PC is off.
 
 **Security contract:** typed schema; OAuth/role check at each tool; idempotent preview→validate→confirm→execute→verify→receipt for high-impact changes; scope-limited service operations; no raw service-role/SQL to remote agent; redacted event log; replay-stable durable job result; owner confirmation for stock/money/live campaigns/refunds.
 
@@ -16,12 +16,12 @@ This file records **actual source tool names** under `src/lib/mcp/tools/` and th
 | **Customers** | `admin-get-user-profile-support-view; admin-update-user-profile-support; list-my-orders` | Support staff with PII scope | Authorized customer and purchase history, audit, redaction | PARTIAL SOURCE | Owner role/purpose checked, no PII to public logs, customer id filters | A16,A18 |
 | **Marketing** | `store-manage-marketing; admin-campaign-action; admin-send-promo-campaign; admin-list-notification-campaigns` | Owner campaign approval | Draft audience/template/test/send/report/opt-out support | SOURCE PRESENT, EMAIL SEND ACCEPTANCE OPEN | Draft-only by default; sends require confirm and unsubscribe respected | A11,A12 |
 | **Store Brain** | `store-manage-marketing; admin-get-store-analytics` | Merchant staff | Time-window-backed recommendations, experiments, approval and measured outcome | PARTIAL SOURCE | No synthetic lift or cohorts, only sourced metric and experiment ledger | A12 |
-| **Analytics / Live View** | `admin-get-store-analytics; store-sales-report; admin-store-overview` | Store finance/analytics staff | Trusted data freshness, channel conversion, finance modes, no fake users | MCP INTERNAL ERROR; PR #176 DRAFT SNAPSHOT RACE | Atomic finance report versus UI numbers, scoped visitors and consent | A11,A12,A17 |
+| **Analytics / Live View** | `admin-get-store-analytics; store-sales-report; admin-store-overview` | Store finance/analytics staff | Trusted data freshness, channel conversion, finance modes, no fake users | READ-ONLY `ilwir` analytics/report successful; PR #176 DRAFT SNAPSHOT RACE | Atomic finance report versus UI numbers, scoped visitors and consent | A11,A12,A17 |
 | **Marketplace integrations** | `admin-get-channel-feed-status; feed-preview-diff; store-import-marketplace-product` | Merchant channel staff | Google Merchant API, TikTok/Shopee XLSX, provider acceptance/rejection receipts | SOURCE PARTIAL | Feed product/price/stock parity, channel test export and rejected-item retry | A06,A07 |
 | **Publishing / catalog versions** | `store-publish-product-with-confirmation; publish-product-page; feed-preview-diff` | Merchant owner | Preview→confirm release with QA protection, rollback tested, history visible | SOURCE PARTIAL | Draft release and revert with approved actor/immutability and public proof | A02,A03,A08 |
 | **Payment configuration** | `admin-payments-health; admin-payments-action; admin-set-product-payment-rails; admin-set-store-duitnow-qr` | Owner finance authorization | Readiness levels, rail control, sandbox/live isolation and audit | SOURCE PRESENT, PROVIDER RECEIPTS MISSING | Unauthorized rejected, sandbox signed webhook/replay, owner confirmation for live | A13,A14 |
 | **Settings / shipping** | `store-manage-shipping-policy; store-manage-kit-prices` | Merchant owner | Region rates, tax/currency, notifications and policy versioned | SOURCE PARTIAL | MY free, foreign rates, digital-only quote, no stale admin cache | A08,A13 |
-| **Operations / health** | `store-operations-health; admin-get-recent-store-errors; store-get-import-status; store-retry-import` | Ops staff | Durable hosted job queue, webhook failures, safe retries and audit | REMOTE INTERNAL ERROR | Reconnect from separate client/PC off, job retry idempotency and receipts | A04,A08,A11,A13 |
+| **Operations / health** | `store-operations-health; admin-get-recent-store-errors; store-get-import-status; store-retry-import` | Ops staff | Durable hosted job queue, webhook failures, safe retries and audit | READ-ONLY `ilwir` health successful; duplicate alias ERROR | Reconnect from separate client/PC off, job retry idempotency and receipts | A04,A08,A11,A13 |
 
 ## Connected-client acceptance recipe (requires authorized QA identity)
 
@@ -40,3 +40,9 @@ This file records **actual source tool names** under `src/lib/mcp/tools/` and th
 - **MCP-P1:** Existing `admin-select`/`admin-update` tools must not be used as a substitute for typed finance/store business services; verify allowlists, RLS and audit rather than granting blanket SQL.
 
 No source edits to auth/permissions/payments/stock are authorized by compiling this matrix. A line may graduate only when a connected caller is proven under the exact intended role.
+
+## 2026-11-23 actual connected client observations (not just source tool names)
+
+**One provider namespace works read-only:** `mcp__ilwir_18__echo`, `admin_store_overview`, `store_sales_report`, `store_operations_health`, `admin_list_products`, `admin_get_channel_feed_status` and `admin_get_store_analytics` returned structured results from this chat. The duplicate `mcp__ilwirsports_18__echo` failed internally, so mark that connector alias **DEGRADED** rather than declaring all store MCP unavailable.
+
+**Financial definition mismatch exposed:** overview `orders.gross_cents=823200` matches direct SQL `SUM(orders.total_cents)` including MYR 8,209.50 sandbox order values and MYR 6,689.40 abandoned. It is **not captured live GMV**. The separate 7-day analytics correctly responded with zero paid revenue. This distinction is a live-read result; canonical financial projection parity across all surfaces and time ranges remains OPEN (A17).
