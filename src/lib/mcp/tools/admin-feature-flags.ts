@@ -21,6 +21,14 @@ import {
 } from "./_confirm-token";
 
 const TOOL_NAME = "admin_feature_flags";
+const A31_PROMO_KEY = "store_early_access_promo";
+const A31_PROMO_POLICY = {
+  key: A31_PROMO_KEY,
+  default_enabled: false,
+  effect: "Show verified members' Early Access promotional messaging on Store and membership pages only.",
+  unaffected: "Checkout member eligibility, publication, price, stock and existing orders remain governed by separate backend rules.",
+  rollout_dependency: "Agent 2 A31 storefront UI must be integrated and deployed by Agent 5; a flag row alone does not prove live behavior.",
+};
 
 const FlagRowSchema = z.object({
   key: z.string().trim().min(1).max(64),
@@ -34,7 +42,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Admin: feature flags (list & preview/confirm set)",
   description:
-    "Admin-only feature flag tool. 'list' reads current feature_flags rows; 'set' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use), delegates writes to setFeatureFlags in feature-flags.functions.ts, and records an audit entry.",
+    "Admin-only feature flag tool. 'list' reads current feature_flags rows and exposes known A31 store_early_access_promo policy (missing row means OFF). 'set' uses actor-bound preview -> single-use confirm_token, delegates through the existing setFeatureFlags service and records audit. A31 is promotional visibility only; product eligibility, quotes, payment and publication are never changed.",
   inputSchema: {
     action: z
       .enum(["list", "set"])
@@ -103,6 +111,11 @@ export default defineTool({
           action: "list",
           flags: data ?? [],
           count: (data ?? []).length,
+          available_policy_controls: [{
+            ...A31_PROMO_POLICY,
+            configured: (data ?? []).some((row: any) => row.key === A31_PROMO_KEY),
+            current_enabled: (data ?? []).find((row: any) => row.key === A31_PROMO_KEY)?.enabled === true,
+          }],
         });
       } catch (err: any) {
         return errorResult(
@@ -156,6 +169,7 @@ export default defineTool({
         target_id: targetId,
         reason: input.reason,
         preview: previewPayload,
+        policy_context: flags.some((f) => f.key === A31_PROMO_KEY) ? A31_PROMO_POLICY : null,
         confirm_token,
         next_action:
           "Re-call admin_feature_flags with the exact same parameters and confirm_token to apply the feature flag changes.",
@@ -208,6 +222,7 @@ export default defineTool({
         trace_id: traceId,
         audit_failed: auditFailed,
         result,
+        policy_context: flags.some((f) => f.key === A31_PROMO_KEY) ? A31_PROMO_POLICY : null,
       });
     } catch (err: any) {
       return errorResult(

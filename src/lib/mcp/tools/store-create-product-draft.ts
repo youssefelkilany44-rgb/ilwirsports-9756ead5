@@ -4,6 +4,7 @@ import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
+import { parseMcpDraftProductContract } from "../product-create-transport";
 import {
   deliveryMethodSchema,
   fulfillmentTypeSchema,
@@ -14,7 +15,6 @@ import {
   contractToProductFields,
   describeProductContract,
   formatProductContractErrors,
-  parseProductCreateInput,
 } from "@/lib/store/product-contract";
 
 function safeDatabaseError(error: unknown) {
@@ -59,14 +59,9 @@ export default defineTool({
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const { createProductDraft } = await import("@/lib/store/product-authority.server");
-    const { metadata, ...rest } = input as Record<string, unknown>;
-    // Parse with the T101 contract so every field is either persisted or
-    // refused by name — nothing is silently dropped. `metadata.power_up` is the
-    // persisted shape; the contract takes it as `power_up`. Undefined keys are
-    // dropped first so an absent optional field is not read as an unknown key.
-    const powerUp = (metadata as { power_up?: unknown } | undefined)?.power_up;
-    const cleaned = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
-    const parsed = parseProductCreateInput(powerUp !== undefined ? { ...cleaned, power_up: powerUp } : cleaned);
+    // Product data is validated against the T101 contract. Transport-only
+    // trace_id is stripped; unknown merchant fields are still rejected.
+    const parsed = parseMcpDraftProductContract(input as Record<string, unknown>);
     if (!parsed.ok) return errorResult(formatProductContractErrors(parsed.errors), "invalid_product");
     const fields = contractToProductFields(parsed.value);
     try {

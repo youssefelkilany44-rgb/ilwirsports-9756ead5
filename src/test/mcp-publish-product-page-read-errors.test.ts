@@ -10,6 +10,7 @@ vi.mock("@/lib/mcp/tools/_admin", async () => {
   return {
     ...actual,
     requireAdmin: vi.fn(async () => ({ ok: true as const, userId: "admin-user" })),
+    supabaseServiceRole: vi.fn(() => ({ from: (table: string) => state.db?.from(table) })),
   };
 });
 

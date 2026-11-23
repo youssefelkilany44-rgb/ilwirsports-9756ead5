@@ -241,6 +241,41 @@ describe("T063 MCP admin_feature_flags", () => {
     expect(state.setFeatureFlags).toHaveBeenCalledTimes(1);
   });
 
+  it("A31 exposes store_early_access_promo as default-OFF marketing policy, not a fake DB row", async () => {
+    const result = await invokeFeatureFlagsTool({
+      action:"list", reason:"Inspect early-access marketing policy before a release",
+    });
+    const body:any = result.structuredContent;
+    expect(body.count).toBe(2); // No synthetic production feature_flags row is inserted.
+    const policy = body.available_policy_controls.find((row:any)=>row.key==="store_early_access_promo");
+    expect(policy).toMatchObject({
+      configured:false,current_enabled:false,default_enabled:false,
+    });
+    expect(policy.unaffected).toContain("Checkout");
+    expect(state.setFeatureFlags).not.toHaveBeenCalled();
+    expect(state.auditRows).toHaveLength(0);
+  });
+
+  it("A31 writes use the exact existing actor-bound confirm path; never toggle from preview alone", async () => {
+    const input = {
+      action:"set", key:"store_early_access_promo",enabled:false,
+      reason:"Keep unverified member marketing disabled",
+    };
+    const first:any = await invokeFeatureFlagsTool(input);
+    expect(first.structuredContent.policy_context.default_enabled).toBe(false);
+    expect(first.structuredContent.mode).toBe("preview");
+    expect(state.setFeatureFlags).not.toHaveBeenCalled();
+    const approved:any = await invokeFeatureFlagsTool({
+      ...input,confirm_token:first.structuredContent.confirm_token,
+    });
+    expect(approved.structuredContent.mode).toBe("confirmed");
+    expect(approved.structuredContent.policy_context.key).toBe("store_early_access_promo");
+    expect(state.setFeatureFlags).toHaveBeenCalledWith({
+      data:{flags:[{key:"store_early_access_promo",enabled:false}]},
+    });
+    expect(state.auditRows).toHaveLength(1);
+  });
+
   it("refuses when the MCP identity does not match the active request", async () => {
     state.contextMatches = false;
     const res = await invokeFeatureFlagsTool({ action: "list", reason: "Review flag state before release" });
