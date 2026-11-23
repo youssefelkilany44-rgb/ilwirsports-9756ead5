@@ -31,11 +31,13 @@ function StoreBrainPanel() {
   const [weeksAgo, setWeeksAgo] = useState(0);
   const [exporting, setExporting] = useState<null | "json" | "pdf">(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const { data, isLoading, isFetching, error, refetch } = useQuery({
+  const { data: fetchedData, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["store-brain-insights", weeksAgo],
     queryFn: () => fn({ data: { weeksAgo } }),
     staleTime: 60_000,
   });
+  // A failed refetch may retain cached data; never present it as live/complete.
+  const data = error ? undefined : fetchedData;
 
   async function regenerate() {
     try {
@@ -62,24 +64,28 @@ function StoreBrainPanel() {
       `  • Product views: ${k.views}`,
       `  • Add to cart: ${k.addToCart}`,
       `  • Orders created (server): ${k.checkoutStarts}`,
-      `  • Paid orders: ${k.paidOrders}`,
-      `  • Revenue: ${money(k.revenueCents, k.currency)}` +
+      `  • Payment-success events: ${k.paidOrders}`,
+      `  • Recorded event value (not reconciled provider-captured revenue): ${money(k.revenueCents, k.currency)}` +
         (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
-      `  • AOV: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
-      `  • View → paid: ${pct(k.conversionRate)}`,
-      `  • Cart → paid: ${pct(k.cartConversion)}`,
+      `  • Event-value average: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
+      `  • Payment events / view events: ${pct(k.conversionRate)}`,
+      `  • Payment events / cart-add events: ${pct(k.cartConversion)}`,
       "",
-      `Top products: ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
-      `Cold products: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
+      `Recorded paid-order line value (not net revenue): ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
+      `Products without paid-order lines: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
       `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
-      `Feed: ${data.feed.included} included, ${data.feed.skipped.length} skipped`,
+      `Local feed generator: ${data.feed.available ? `${data.feed.included} eligible; at least ${data.feed.skipped.length} skipped in sample` : "unavailable"}; provider acceptance unverified`,
       "",
       "Draft experiments:",
       ...data.experiments.flatMap((x, i) => [
         `  ${i + 1}. ${x.title} [${x.risk} risk]`,
+        `     Evidence: ${x.evidence.observation} (${x.evidence.source}, ${x.evidence.windowStart} to ${x.evidence.windowEnd})`,
         `     Why: ${x.reason}`,
-        `     Impact: ${x.expectedImpact}`,
-        `     Flag: ${x.featureFlagKey}`,
+        `     Action: ${x.proposedAction}`,
+        `     Expected: ${x.expectedImpact}`,
+        `     Measure: ${x.measurement}`,
+        `     Rollback: ${x.rollbackPlan}`,
+        `     State: ${x.approvalState}; flag: ${x.featureFlagKey}`,
       ]),
     ];
     return lines.join("\n");
@@ -167,15 +173,15 @@ function StoreBrainPanel() {
           ["Product views", String(k.views)],
           ["Add to cart", String(k.addToCart)],
           ["Orders created (server)", String(k.checkoutStarts)],
-          ["Paid orders", String(k.paidOrders)],
+          ["Payment-success events", String(k.paidOrders)],
           [
-            "Revenue",
+            "Recorded event value; not provider capture",
             money(k.revenueCents, k.currency) +
               (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : ""),
           ],
-          ["AOV", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
-          ["View → paid", pct(k.conversionRate)],
-          ["Cart → paid", pct(k.cartConversion)],
+          ["Event-value average", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
+          ["Payment events / view events", pct(k.conversionRate)],
+          ["Payment events / cart-add events", pct(k.cartConversion)],
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [30, 30, 30] },
@@ -185,7 +191,7 @@ function StoreBrainPanel() {
         body: data.experiments.map((x) => [
           x.title,
           x.risk,
-          `Why: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`,
+          `Evidence: ${x.evidence.observation} (${x.evidence.source})\nRange: ${x.evidence.windowStart} to ${x.evidence.windowEnd}\nAction: ${x.proposedAction}\nExpected: ${x.expectedImpact}\nMeasure: ${x.measurement}\nRollback: ${x.rollbackPlan}\nState: ${x.approvalState}\nFlag: ${x.featureFlagKey}`,
         ]),
         styles: { fontSize: 9, cellWidth: "wrap" },
         headStyles: { fillColor: [30, 60, 30] },
@@ -210,7 +216,7 @@ function StoreBrainPanel() {
     const text = data.experiments
       .map(
         (x, i) =>
-          `${i + 1}. ${x.title} [${x.risk} risk]\n   Why: ${x.reason}\n   Impact: ${x.expectedImpact}\n   Flag: ${x.featureFlagKey}`,
+          `${i + 1}. ${x.title} [${x.risk} risk, ${x.approvalState}]\n   Evidence: ${x.evidence.observation} (${x.evidence.source}, ${x.evidence.windowStart} to ${x.evidence.windowEnd})\n   Action: ${x.proposedAction}\n   Expected: ${x.expectedImpact}\n   Measure: ${x.measurement}\n   Rollback: ${x.rollbackPlan}\n   Flag: ${x.featureFlagKey}`,
       )
       .join("\n\n");
     const ok = await copyTextWithFallback(text);
@@ -220,7 +226,7 @@ function StoreBrainPanel() {
   async function copyOneExperiment(i: number) {
     if (!data) return;
     const x = data.experiments[i];
-    const text = `${x.title} [${x.risk} risk]\nWhy: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`;
+    const text = `${x.title} [${x.risk} risk, ${x.approvalState}]\nEvidence: ${x.evidence.observation} (${x.evidence.source}, ${x.evidence.windowStart} to ${x.evidence.windowEnd})\nAction: ${x.proposedAction}\nExpected: ${x.expectedImpact}\nMeasure: ${x.measurement}\nRollback: ${x.rollbackPlan}\nFlag: ${x.featureFlagKey}`;
     const ok = await copyTextWithFallback(text);
     ok ? toast.success("Experiment copied") : toast.error("Copy failed");
   }
@@ -347,13 +353,14 @@ function StoreBrainPanel() {
               <div>
                 <strong>Not enough data for {weekLabel} yet.</strong> We had {data.kpi.views} views,{" "}
                 {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} server-created orders, and{" "}
-                {data.kpi.paidOrders} paid orders in this window. Numbers and experiments below are
+                {data.kpi.paidOrders} payment-success events in this window. Numbers below are
                 directional — the more real activity you accumulate, the sharper this gets. Try a
                 more recent week, or come back after more traffic.
               </div>
             </div>
           )}
 
+          <p role="note" className="text-xs text-amber-200/90">Payment values and ratios below come from separate event counts, NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
@@ -365,9 +372,9 @@ function StoreBrainPanel() {
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
               <Kpi label="Add to cart" value={data.kpi.addToCart.toLocaleString()} />
               <Kpi label="Orders created" value={data.kpi.checkoutStarts.toLocaleString()} />
-              <Kpi label="Paid orders" value={data.kpi.paidOrders.toLocaleString()} />
+              <Kpi label="Payment-success events" value={data.kpi.paidOrders.toLocaleString()} />
               <Kpi
-                label="Revenue"
+                label="Recorded payment-event value"
                 value={money(data.kpi.revenueCents, data.kpi.currency)}
                 hint={
                   data.revenueDeltaPct !== null ? (
@@ -385,20 +392,20 @@ function StoreBrainPanel() {
                 }
               />
               <Kpi
-                label="AOV"
+                label="Event-value average"
                 value={
                   data.kpi.aovCents !== null ? money(data.kpi.aovCents, data.kpi.currency) : "—"
                 }
               />
-              <Kpi label="View → paid" value={pct(data.kpi.conversionRate)} />
-              <Kpi label="Cart → paid" value={pct(data.kpi.cartConversion)} />
+              <Kpi label="Payment events / view events" value={pct(data.kpi.conversionRate)} />
+              <Kpi label="Payment events / cart-add events" value={pct(data.kpi.cartConversion)} />
             </div>
           </section>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Top products (revenue, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
+            <Panel title="Paid-order lines (gross item value, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
               {data.topProducts.length === 0 ? (
-                <Empty>No paid orders in the last 7 days.</Empty>
+                <Empty>No paid-order lines in this verified source window.</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.topProducts.map((p) => (
@@ -413,9 +420,9 @@ function StoreBrainPanel() {
               )}
             </Panel>
 
-            <Panel title="Cold products (no sales, 7d)" icon={<PackageX className="h-4 w-4" />}>
+            <Panel title="Products without paid-order lines · 7d" icon={<PackageX className="h-4 w-4" />}>
               {data.lowPerformers.length === 0 ? (
-                <Empty>Every active product had at least one sale — nice.</Empty>
+                <Empty>No unmatched active products in this window; this is not verified sales.</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.lowPerformers.map((p) => (
@@ -437,7 +444,7 @@ function StoreBrainPanel() {
               )}
             </Panel>
 
-            <Panel title="Wishlist demand" icon={<Heart className="h-4 w-4" />}>
+            <Panel title="Wishlist demand · 7d" icon={<Heart className="h-4 w-4" />}>
               {data.wishlistDemand.length === 0 ? (
                 <Empty>No wishlist saves yet.</Empty>
               ) : (
@@ -456,10 +463,10 @@ function StoreBrainPanel() {
 
             <Panel title="Ad-feed issues" icon={<AlertCircle className="h-4 w-4" />}>
               <div className="mb-2 text-xs text-foreground/60">
-                {data.feed.included} products included in Google / Meta / TikTok feeds.
+                {data.feed.available ? `${data.feed.included} products eligible in the local feed generator. Provider submission or acceptance is unverified.` : "Local feed generator unavailable. No provider acceptance can be inferred."}
               </div>
               {data.feed.skipped.length === 0 ? (
-                <Empty>No products are being skipped.</Empty>
+                <Empty>{data.feed.available ? "No skipped items in this local sample; check provider diagnostics separately." : "Unable to check local exclusions."}</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.feed.skipped.map((s, i) => (
@@ -515,6 +522,11 @@ function StoreBrainPanel() {
                       </span>
                     </div>
                     <p className="text-xs text-foreground/70">{x.reason}</p>
+                    <p className="mt-2 text-[11px] text-foreground/60">{x.evidence.observation} · {x.evidence.source} · {new Date(x.evidence.windowStart).toLocaleDateString()}–{new Date(x.evidence.windowEnd).toLocaleDateString()}</p>
+                    <p className="mt-2 text-xs text-foreground/80"><strong>Proposed action:</strong> {x.proposedAction}</p>
+                    <p className="mt-2 text-xs text-foreground/80"><strong>Measurement:</strong> {x.measurement}</p>
+                    <p className="mt-2 text-xs text-foreground/80"><strong>Rollback:</strong> {x.rollbackPlan}</p>
+                    <p className="mt-2 text-[11px] text-amber-200">Approval: {x.approvalState} · no action executed</p>
                     <p className="mt-2 text-xs text-foreground/90">
                       <span className="text-muted-foreground">Expected impact:</span>{" "}
                       {x.expectedImpact}

@@ -21,6 +21,7 @@ import { submitProductReview } from "@/lib/store-reviews.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { trackViewItem } from "@/lib/commerce-events";
+import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { ProductGallery } from "./ProductGallery";
 import { ProductSpinViewer } from "./ProductSpinViewer";
@@ -822,7 +823,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasProductVideo, activeImage, productImageUrls]);
 
-  // Commerce funnel — directional product_view (once per product per mount).
+  // Internal funnel events include preview and digital products; advertising
+  // ViewContent must use a real, live, feed-addressable variant instead.
   useEffect(() => {
     if (!product?.id) return;
     track("product_view", {
@@ -831,15 +833,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       product_id: product.id,
       slug: product.slug,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
+  const commerceViewTrackedFor = useRef<string | null>(null);
+  const catalogViewId = catalogVariantItemId(product?.id, quoteVariantId);
+  useEffect(() => {
+    if (!product?.id || !catalogViewId || source !== "live" || mode !== "real") return;
+    if (commerceViewTrackedFor.current === product.id) return;
+    commerceViewTrackedFor.current = product.id;
     trackViewItem({
-      item_id: product.id,
+      item_id: catalogViewId,
       item_name: product.title,
       price: product.price_cents / 100,
       quantity: 1,
       currency: product.currency,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id]);
+  }, [product?.id, catalogViewId, source, mode]);
 
   if (isLoading) {
     return (

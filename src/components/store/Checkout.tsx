@@ -60,6 +60,7 @@ import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
 import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { AsyncButton } from "@/components/ui/async-button";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
+import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
@@ -394,7 +395,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       // server quote value — the same number the server will charge).
       trackAddShippingInfo({
         items: (cart?.items ?? []).map((item) => ({
-          item_id: item.id,
+          item_id: catalogItemIdFromQuote(item.id, quoteQuery.data?.lines) ?? item.id,
           item_name: item.title,
           price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
           quantity: item.quantity,
@@ -418,11 +419,12 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
   useEffect(() => {
     if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
-    if (source === "live" && !quoteQuery.data) return;
+    // Sandbox/preview checkouts must not inflate production Meta or GA4.
+    if (source !== "live" || !quoteQuery.data) return;
     beginCheckoutTracked.current = true;
     trackBeginCheckout({
       items: cart.items.map((item) => ({
-        item_id: item.id,
+        item_id: catalogItemIdFromQuote(item.id, quoteQuery.data?.lines) ?? item.id,
         item_name: item.title,
         price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
         quantity: item.quantity,

@@ -14,6 +14,7 @@ import {
   PUBLIC_PRODUCTS_VIEW,
 } from "@/lib/store-public-catalogue.server";
 import { isMerchantFeedEligibleKind } from "@/lib/store-feed-kind";
+import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 
 export type FeedItem = {
   id: string;
@@ -277,7 +278,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         // T085: strictly exclude deleted or inactive variants
         if (v.is_active === false || v.deleted_at != null || v.status === "archived") {
           skipped.push({
-            id: `${p.id}:${v.id}`,
+            id: catalogVariantItemId(p.id, v.id)!,
             slug: p.slug,
             title: p.title,
             reason: "inactive or deleted variant",
@@ -288,7 +289,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         const rawPrice = v.price_cents ?? p.price_cents;
         if (rawPrice == null || Number(rawPrice) <= 0) {
           skipped.push({
-            id: `${p.id}:${v.id}`,
+            id: catalogVariantItemId(p.id, v.id)!,
             slug: p.slug,
             title: p.title,
             reason: "zero or missing price",
@@ -298,7 +299,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         const stock = Number(v.stock ?? 0);
         any = true;
         items.push({
-          id: `${p.id}:${v.id}`,
+          id: catalogVariantItemId(p.id, v.id)!,
           itemGroupId: v.product_packages?.code ? `${p.id}:${v.product_packages.code}` : p.id,
           title: [p.title, v.product_packages?.title, v.size, v.color].filter(Boolean).join(" \u00b7 "),
           description,

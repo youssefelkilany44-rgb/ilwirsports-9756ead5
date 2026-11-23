@@ -7,6 +7,7 @@ import { addToCart } from "@/lib/cart.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { trackAddToCart } from "@/lib/commerce-events";
+import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
@@ -190,13 +191,18 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         variant_id: variantId,
         placement,
       });
-      trackAddToCart({
-        item_id: variantId,
-        item_name: itemName ?? productId ?? variantId,
-        price: price ?? 0,
-        quantity,
-        currency: currency ?? "MYR",
-      });
+      // Preview/sandbox actions are not real advertising conversions. Without
+      // both catalog IDs, do not send a Meta AddToCart that cannot match a feed.
+      const feedItemId = catalogVariantItemId(productId, variantId);
+      if (source === "live" && mode === "real" && feedItemId) {
+        trackAddToCart({
+          item_id: feedItemId,
+          item_name: itemName ?? productId ?? variantId,
+          price: price ?? 0,
+          quantity,
+          currency: currency ?? "MYR",
+        });
+      }
       return { status: "added", variantId };
     } catch (error) {
       // Never fail silently. The cart server function refuses stock-short adds
