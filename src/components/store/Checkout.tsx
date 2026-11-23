@@ -64,6 +64,8 @@ import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { GwpGiftPicker } from "./GwpGiftPicker";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 
 export type CheckoutSource = "live" | "preview";
@@ -292,6 +294,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const validateReward = useServerFn(validateRewardCode);
   const createOrder = useServerFn(createOrderFromCart);
   const createPreviewOrder = useServerFn(createPreviewCheckout);
+  const fetchOffers = useServerFn(getStoreOffersPublic);
 
   const [step, setStep] = useState<"ship" | "pay">("ship");
   const [order, setOrder] = useState<any>(null);
@@ -315,10 +318,17 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   } | null>(null);
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
+  const [selectedGiftVariantId, setSelectedGiftVariantId] = useState<string | null>(null);
+  const offersQuery = useQuery({
+    queryKey: ["checkout-gwp-offer"], queryFn: () => fetchOffers(),
+    enabled: source === "live" && step === "ship",
+    staleTime: 60_000, retry: false, throwOnError: false,
+  });
   const quoteQuery = useCommerceQuote({
     items: cartRowsToQuoteItems(cartQuery.data?.items ?? []),
     shipping_country: form.shipping_country,
     reward_code: appliedReward?.code ?? null,
+    selected_gift_variant_id: selectedGiftVariantId,
   }, user?.id ?? null, !!user && step === "ship", source);
   const beginCheckoutTracked = useRef(false);
 
@@ -433,6 +443,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       liveOrderMut.mutate({
         ...parsed.data,
         reward_code: appliedReward?.code ?? null,
+        selected_gift_variant_id: selectedGiftVariantId,
         expected_quote_hash: quoteQuery.data.quote_hash,
       });
     } else {
@@ -734,6 +745,13 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </p>
             </div>
 
+            {source === "live" && (
+              <GwpGiftPicker
+                offer={offersQuery.data?.gwp ?? null}
+                selectedId={selectedGiftVariantId}
+                onChange={setSelectedGiftVariantId}
+              />
+            )}
             <CheckoutItemsSummary cart={cart} />
             {/* A failed refetch keeps stale data mounted but disables Continue;
                 say why and offer Retry instead of a silent dead button. */}

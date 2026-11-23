@@ -26,6 +26,8 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
@@ -79,6 +81,7 @@ export type GuestOrderInput = {
   shipping_country: string;
   notes: null;
   reward_code: string | null;
+  selected_gift_variant_id?: string | null;
   expected_quote_hash: string;
   items: CommerceLineRequest[];
 };
@@ -219,7 +222,9 @@ function readLocalCart(): CartLine[] {
 function writeLocalCart(lines: CartLine[]) {
   try {
     window.localStorage.setItem(CART_KEY, JSON.stringify(lines));
-  } catch {}
+  } catch {
+    // Storage may be blocked in private browsing; the server checkout remains authoritative.
+  }
 }
 
 function GuestCheckoutPage() {
@@ -286,6 +291,13 @@ function GuestCheckoutPage() {
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
   const validateReward = useServerFn(validateGuestRewardCode);
+  const fetchOffers = useServerFn(getStoreOffersPublic);
+  const [selectedGiftVariantId, setSelectedGiftVariantId] = useState<string | null>(null);
+  const offersQuery = useQuery({
+    queryKey: ["guest-checkout-gwp"], queryFn: () => fetchOffers(),
+    enabled: !pay && !orderAttempt, staleTime: 60_000,
+    retry: false, throwOnError: false,
+  });
 
   const [rewardInput, setRewardInput] = useState("");
   const [rewardError, setRewardError] = useState<string | null>(null);
@@ -300,7 +312,8 @@ function GuestCheckoutPage() {
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
   const quoteQuery = useCommerceQuote(
-    { items, shipping_country: country, reward_code: appliedReward?.code ?? null },
+    { items, shipping_country: country, reward_code: appliedReward?.code ?? null,
+      selected_gift_variant_id: selectedGiftVariantId },
     null,
     !pay && !orderAttempt && !missingKit,
   );
@@ -357,6 +370,7 @@ function GuestCheckoutPage() {
         ...addressInput,
         notes: null,
         reward_code: appliedReward?.code ?? null,
+        selected_gift_variant_id: selectedGiftVariantId,
         expected_quote_hash: quoteForSubmit.quote_hash,
         items,
       };
@@ -728,7 +742,12 @@ function GuestCheckoutPage() {
             )}
           </div>
 
-          {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
+          {!orderAttempt && !pay && <GwpGiftPicker
+          offer={offersQuery.data?.gwp ?? null}
+          selectedId={selectedGiftVariantId}
+          onChange={setSelectedGiftVariantId}
+        />}
+        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}

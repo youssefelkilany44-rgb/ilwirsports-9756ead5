@@ -222,7 +222,10 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
     });
 
     const format = data.format as ParcelExportFormat;
-    const result = buildParcelExport(items, format);
+    // Seller Centre requires category-selected template attributes and actual
+    // merchant media/shipping confirmations. Local XLSX parity alone is never
+    // enough to mark a row exportable or provider accepted.
+    const result = buildParcelExport(items, format, { requireSellerCategoryReview: true });
 
     const hasAnyParcelTruth = parcelColumns || productParcelsMap.size > 0;
     const rejected = hasAnyParcelTruth

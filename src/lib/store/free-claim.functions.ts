@@ -32,6 +32,8 @@ export const FREE_CLAIM_COPY = {
   FREE_CLAIM_IDEMPOTENCY_CONFLICT: "We couldn't recover this claim. Please start a new claim.",
   FREE_CLAIM_MEMBERSHIP_REQUIRED:
     "This item is exclusive to eligible members. Join or upgrade to claim it.",
+  FREE_CLAIM_CUSTOMIZATION_UNSUPPORTED:
+    "This free personalized item cannot be claimed yet. No order was placed; contact support for help.",
   FREE_CLAIM_RESTRICTION_UNAVAILABLE: "We couldn't verify access to this item. Please try again.",
   OUT_OF_STOCK: "This free item is fully claimed. Check back later.",
   PRODUCT_UNAVAILABLE: "This item isn't available right now.",
@@ -156,11 +158,20 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
     // with the service client (the RPC re-checks availability and price anyway).
     const { data: product, error: productError } = await supabaseAdmin
       .from("products")
-      .select("product_kind, billing_model")
+      .select("product_kind, billing_model, customer_input_schema")
       .eq("id", data.product_id)
       .maybeSingle();
     if (productError || !product) {
       throw new Error(FREE_CLAIM_COPY.PRODUCT_UNAVAILABLE);
+    }
+    // The free-claim RPC currently creates an order without a customization
+    // snapshot. Reject such claims until the canonical RPC can atomically
+    // store and validate the same published input contract as paid orders.
+    // Silently stripping a printed name/number would fulfil the wrong item.
+    const inputContract = (product as { customer_input_schema?: unknown }).customer_input_schema;
+    if (inputContract && typeof inputContract === "object" &&
+        (inputContract as { enabled?: unknown }).enabled === true) {
+      throw new Error(FREE_CLAIM_COPY.FREE_CLAIM_CUSTOMIZATION_UNSUPPORTED);
     }
     const needsShipping = freeLineNeedsShipping(
       (product as { product_kind?: string | null }).product_kind,

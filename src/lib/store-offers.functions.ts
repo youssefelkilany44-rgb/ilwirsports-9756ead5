@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { GwpOffer, PromoBanner, VolumeTier } from "@/lib/store-offers";
+import { giftCampaignFieldsSchema } from "@/lib/store-gift-policy";
 import { computeGwpState, computeVolumeDiscount, isBannerLive } from "@/lib/store-offers";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 
@@ -36,7 +37,7 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
   const { data, error } = await sb
     .from("store_gwp_offers")
     .select(
-      "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, barakah_amount_cents, copy_progress, copy_unlocked",
+      "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, selection_mode, gift_quantity, barakah_amount_cents, copy_progress, copy_unlocked",
     )
     .eq("active", true)
     .order("updated_at", { ascending: false })
@@ -45,6 +46,7 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
   throwIfStoreReadFailed({ error }, "Store GWP read failed");
   if (!data) return null;
   let gift_product: GwpOffer["gift_product"] = null;
+  let gift_variant_options: NonNullable<GwpOffer["gift_variant_options"]> = [];
   if (data.gift_product_id) {
     const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
     const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
@@ -64,9 +66,26 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
           .slice()
           .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
       gift_product = { slug: publicProduct.slug, title: publicProduct.title, image_url: img };
+      if (data.selection_mode === "customer" && data.reward_type === "product") {
+        const { data: rows, error: variantError } = await sb
+          .from("product_variants").select("id, size, color, stock, reserved")
+          .eq("product_id", data.gift_product_id).order("id");
+        throwIfStoreReadFailed({ error: variantError }, "Gift variant options read failed");
+        const rotation: string[] = data.gift_variant_rotation ?? [];
+        const allowed = rotation.length ? rotation : data.gift_variant_id ? [data.gift_variant_id] : [];
+        gift_variant_options = (rows ?? [])
+          .filter((variant: { id: string; stock: number; reserved: number }) =>
+            (!allowed.length || allowed.includes(variant.id)) &&
+            Number.isSafeInteger(variant.stock) && Number.isSafeInteger(variant.reserved) &&
+            variant.stock - variant.reserved >= (data.gift_quantity ?? 1))
+          .map((variant: { id: string; size: string | null; color: string | null }) => ({
+            id: variant.id,
+            label: [variant.size, variant.color].filter(Boolean).join(" / ") || "Gift variant",
+          }));
+      }
     }
   }
-  return { ...(data as any), gift_product };
+  return { ...(data as GwpOffer), gift_product, gift_variant_options };
 }
 
 async function fetchActiveTiers(sb: any, productId?: string): Promise<VolumeTier[]> {
@@ -254,6 +273,16 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       gift_product_id?: string | null;
       gift_variant_id?: string | null;
       gift_variant_rotation?: string[] | null;
+      trigger_product_ids?: string[];
+      trigger_collection_ids?: string[];
+      min_quantity?: number;
+      gift_quantity?: number;
+      selection_mode?: "automatic" | "customer";
+      starts_at?: string | null;
+      ends_at?: string | null;
+      membership_tiers?: string[];
+      per_customer_limit?: number | null;
+      campaign_limit?: number | null;
       barakah_amount_cents?: number | null;
       copy_progress?: string | null;
       copy_unlocked?: string | null;
@@ -269,6 +298,16 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
           gift_product_id: z.string().uuid().nullable().optional(),
           gift_variant_id: z.string().uuid().nullable().optional(),
           gift_variant_rotation: z.array(z.string().uuid()).max(20).nullable().optional(),
+          trigger_product_ids: z.array(z.string().uuid()).max(50).optional(),
+          trigger_collection_ids: z.array(z.string().uuid()).max(50).optional(),
+          min_quantity: z.number().int().min(1).max(100).optional(),
+          gift_quantity: z.number().int().min(1).max(5).optional(),
+          selection_mode: z.enum(["automatic", "customer"]).optional(),
+          starts_at: z.string().datetime({ offset: true }).nullable().optional(),
+          ends_at: z.string().datetime({ offset: true }).nullable().optional(),
+          membership_tiers: z.array(z.enum(["free", "plus", "pro", "elite"])).max(4).optional(),
+          per_customer_limit: z.number().int().min(1).max(100).nullable().optional(),
+          campaign_limit: z.number().int().min(1).max(1000000).nullable().optional(),
           barakah_amount_cents: z.number().int().min(100).nullable().optional(),
           copy_progress: z.string().max(200).nullable().optional(),
           copy_unlocked: z.string().max(200).nullable().optional(),
@@ -288,11 +327,24 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const campaign = giftCampaignFieldsSchema.parse(data);
+    // Reject an offer with an invalid SKU pool. A supplier's inventory claim
+    // is never an ILWIR gift reservation.
+    const selectedVariants = [data.gift_variant_id, ...(data.gift_variant_rotation ?? [])]
+      .filter((id): id is string => Boolean(id));
+    if (data.reward_type === "product" && selectedVariants.length) {
+      const { data: known, error: variantError } = await supabaseAdmin.from("product_variants")
+        .select("id, product_id").in("id", [...new Set(selectedVariants)]);
+      if (variantError || !known || known.length !== new Set(selectedVariants).size ||
+          known.some((v) => v.product_id !== data.gift_product_id)) {
+        throw new Error("GIFT_VARIANTS_NOT_IN_PRODUCT");
+      }
+    }
     if (data.active) {
-      await supabaseAdmin
-        .from("store_gwp_offers")
+      const { error: disableError } = await supabaseAdmin.from("store_gwp_offers")
         .update({ active: false })
         .neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
+      if (disableError) throw new Error("GIFT_OFFER_DISABLE_FAILED");
     }
     const row = {
       ...(data.id ? { id: data.id } : {}),
@@ -304,9 +356,13 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       gift_product_id: data.gift_product_id ?? null,
       gift_variant_id: data.gift_variant_id ?? null,
       gift_variant_rotation: data.gift_variant_rotation ?? [],
+      ...campaign,
       barakah_amount_cents: data.barakah_amount_cents ?? null,
       copy_progress: data.copy_progress ?? null,
       copy_unlocked: data.copy_unlocked ?? null,
+      // Every merchant change invalidates an in-flight quote; the SQL claim
+      // guard checks this revision under the same row lock as campaign caps.
+      updated_at: new Date().toISOString(),
       created_by: (context as any).userId,
     };
     const { data: saved, error } = await supabaseAdmin
