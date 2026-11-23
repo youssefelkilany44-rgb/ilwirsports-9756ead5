@@ -31,11 +31,13 @@ function StoreBrainPanel() {
   const [weeksAgo, setWeeksAgo] = useState(0);
   const [exporting, setExporting] = useState<null | "json" | "pdf">(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const { data, isLoading, isFetching, error, refetch } = useQuery({
+  const { data: fetchedData, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["store-brain-insights", weeksAgo],
     queryFn: () => fn({ data: { weeksAgo } }),
     staleTime: 60_000,
   });
+  // A failed refetch may retain cached data; never present it as live/complete.
+  const data = error ? undefined : fetchedData;
 
   async function regenerate() {
     try {
@@ -66,11 +68,11 @@ function StoreBrainPanel() {
       `  • Recorded event value (not reconciled provider-captured revenue): ${money(k.revenueCents, k.currency)}` +
         (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
       `  • Event-value average: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
-      `  • View → paid: ${pct(k.conversionRate)}`,
-      `  • Cart → paid: ${pct(k.cartConversion)}`,
+      `  • Payment events / view events: ${pct(k.conversionRate)}`,
+      `  • Payment events / cart-add events: ${pct(k.cartConversion)}`,
       "",
-      `Top products: ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
-      `Cold products: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
+      `Recorded paid-order line value (not net revenue): ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
+      `Products without paid-order lines: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
       `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
       `Local feed generator: ${data.feed.available ? `${data.feed.included} eligible; at least ${data.feed.skipped.length} skipped in sample` : "unavailable"}; provider acceptance unverified`,
       "",
@@ -178,8 +180,8 @@ function StoreBrainPanel() {
               (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : ""),
           ],
           ["Event-value average", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
-          ["View → paid", pct(k.conversionRate)],
-          ["Cart → paid", pct(k.cartConversion)],
+          ["Payment events / view events", pct(k.conversionRate)],
+          ["Payment events / cart-add events", pct(k.cartConversion)],
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [30, 30, 30] },
@@ -358,7 +360,7 @@ function StoreBrainPanel() {
             </div>
           )}
 
-          <p role="note" className="text-xs text-amber-200/90">Money and conversion figures below come from recorded events and are not independently reconciled to signed live provider captures, refunds or unique customer journeys. Use the authoritative finance view for settled merchandise revenue.</p>
+          <p role="note" className="text-xs text-amber-200/90">Payment values and ratios below come from separate event counts, NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
@@ -395,15 +397,15 @@ function StoreBrainPanel() {
                   data.kpi.aovCents !== null ? money(data.kpi.aovCents, data.kpi.currency) : "—"
                 }
               />
-              <Kpi label="View → paid" value={pct(data.kpi.conversionRate)} />
-              <Kpi label="Cart → paid" value={pct(data.kpi.cartConversion)} />
+              <Kpi label="Payment events / view events" value={pct(data.kpi.conversionRate)} />
+              <Kpi label="Payment events / cart-add events" value={pct(data.kpi.cartConversion)} />
             </div>
           </section>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Top products (revenue, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
+            <Panel title="Paid-order lines (gross item value, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
               {data.topProducts.length === 0 ? (
-                <Empty>No paid orders in the last 7 days.</Empty>
+                <Empty>No paid-order lines in this verified source window.</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.topProducts.map((p) => (
@@ -418,9 +420,9 @@ function StoreBrainPanel() {
               )}
             </Panel>
 
-            <Panel title="Cold products (no sales, 7d)" icon={<PackageX className="h-4 w-4" />}>
+            <Panel title="Products without paid-order lines · 7d" icon={<PackageX className="h-4 w-4" />}>
               {data.lowPerformers.length === 0 ? (
-                <Empty>Every active product had at least one sale — nice.</Empty>
+                <Empty>No unmatched active products in this window; this is not verified sales.</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.lowPerformers.map((p) => (
