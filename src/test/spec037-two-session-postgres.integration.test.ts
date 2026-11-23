@@ -59,6 +59,7 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
   let reader: ReturnType<typeof postgres>;
   let writer: ReturnType<typeof postgres>;
   let ownsSchema = false;
+  const createdRoles: string[] = [];
 
   async function snapshot(): Promise<Snap> {
     const rows = await reader.unsafe(
@@ -102,21 +103,42 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
     const marker = "-- Default PUBLIC execute";
     const markerAt = migration.indexOf(marker);
     if (markerAt < 0) throw new Error("Migration ACL marker absent: refusing substituted DDL");
-    const functionOnly = migration.slice(0, markerAt).replaceAll("public.", SCHEMA + ".");
-    if (!functionOnly.includes("CREATE OR REPLACE FUNCTION " + SCHEMA + ".store_merchandise_sales_snapshot_v1")) {
+    const isolatedMigration = migration.replaceAll("public.", SCHEMA + ".");
+    if (!isolatedMigration.includes("CREATE OR REPLACE FUNCTION " + SCHEMA + ".store_merchandise_sales_snapshot_v1")) {
       throw new Error("Unexpected migration source; no SQL invoked");
     }
-    await admin.unsafe(functionOnly);
+    // Create only disposable role names that the exact target migration uses.
+    // Refuse pre-existing roles: never hijack or drop a real shared role.
+    const roles = ["anon", "authenticated", "service_role"];
+    const existingRoles = await admin.unsafe(
+      "SELECT rolname FROM pg_roles WHERE rolname = ANY($1::text[])", [roles],
+    );
+    if (existingRoles.length > 0) throw new Error("Refusing existing database roles");
+    for (const role of roles) {
+      await admin.unsafe("CREATE ROLE " + role + " NOLOGIN" + (role === "service_role" ? " BYPASSRLS" : ""));
+      createdRoles.push(role);
+    }
+    await admin.unsafe("GRANT USAGE ON SCHEMA " + SCHEMA + " TO anon, authenticated, service_role");
+    await admin.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA " + SCHEMA + " TO service_role");
+    // Exercise the same source function and its exact REVOKE/GRANT ACL,
+    // substituting only the isolated schema for public.
+    await admin.unsafe(isolatedMigration);
     await admin.unsafe("INSERT INTO " + SCHEMA + ".orders(id,created_at,status,total_cents,subtotal_cents,shipping_cents,currency,payment_mode) VALUES ($1,'2026-11-20T03:00:00Z','pending',2500,2000,500,'MYR','live')", [ORDER]);
     await admin.unsafe("INSERT INTO " + SCHEMA + ".product_variants(id,product_id) VALUES ($1,$2)", [VARIANT,PRODUCT]);
     await admin.unsafe("INSERT INTO " + SCHEMA + ".order_items(id,order_id,variant_id,product_title,quantity,unit_price_cents) VALUES ($1,$2,$3,'Jersey',1,2000)", [ITEM,ORDER,VARIANT]);
   }, 45_000);
 
   afterAll(async () => {
-    if (ownsSchema && admin) {
-      await admin.unsafe("DROP SCHEMA " + SCHEMA + " CASCADE");
+    try {
+      if (ownsSchema && admin) {
+        await admin.unsafe("DROP SCHEMA " + SCHEMA + " CASCADE");
+      }
+      for (const role of createdRoles.reverse()) {
+        await admin.unsafe("DROP ROLE " + role);
+      }
+    } finally {
+      await Promise.all([writer, reader, admin].filter(Boolean).map((client) => client.end({ timeout: 3 })));
     }
-    await Promise.all([writer, reader, admin].filter(Boolean).map((client) => client.end({ timeout: 3 })));
   });
 
   it("never reads paid status with an uncommitted capture or a capture with pending status", async () => {
@@ -187,5 +209,94 @@ describe.skipIf(!ENABLED)("Spec037 A17 target PostgreSQL two-session snapshot ac
     expect((await snapshot()).rows.find((row) => row.id === ORDER)).toMatchObject({
       entitlement_count:1,order_item_count:2,
     });
+  }, 45_000);
+
+  it("never combines a committed cancellation with uncommitted line removal", async () => {
+    const cancelledOrder = "00000000-0000-4000-8000-000000000045";
+    const cancelledItem = "00000000-0000-4000-8000-000000000046";
+    await admin.unsafe(
+      "INSERT INTO " + SCHEMA + ".orders(id,created_at,status,total_cents,subtotal_cents,shipping_cents,currency,payment_mode) VALUES ($1,'2026-11-21T03:00:00Z','pending',100,100,0,'MYR','live')",
+      [cancelledOrder],
+    );
+    await admin.unsafe(
+      "INSERT INTO " + SCHEMA + ".order_items(id,order_id,variant_id,product_title,quantity,unit_price_cents) VALUES ($1,$2,$3,'Test socks',1,100)",
+      [cancelledItem, cancelledOrder, VARIANT],
+    );
+    const entered = signal();
+    const release = signal();
+    const job = writer.begin(async (tx) => {
+      await tx.unsafe("DELETE FROM " + SCHEMA + ".order_items WHERE order_id=$1", [cancelledOrder]);
+      await tx.unsafe("UPDATE " + SCHEMA + ".orders SET status='cancelled' WHERE id=$1", [cancelledOrder]);
+      entered.wake();
+      await release.promise;
+    });
+    try {
+      await Promise.race([entered.promise, job]);
+      expect((await snapshot()).rows.find((row) => row.id === cancelledOrder)).toMatchObject({
+        status:"pending",order_item_count:1,
+      });
+    } finally { release.wake(); }
+    await job;
+    expect((await snapshot()).rows.find((row) => row.id === cancelledOrder)).toMatchObject({
+      status:"cancelled",order_item_count:0,
+    });
+  }, 45_000);
+
+  it("executes the exact migration with staff-only function ACL", async () => {
+    const fn = SCHEMA + ".store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)";
+    const acl = await admin.unsafe(
+      "SELECT has_function_privilege('anon',$1,'EXECUTE') AS anonymous, " +
+      "has_function_privilege('authenticated',$1,'EXECUTE') AS signed_in, " +
+      "has_function_privilege('service_role',$1,'EXECUTE') AS privileged",
+      [fn],
+    );
+    expect(acl[0]).toMatchObject({ anonymous:false, signed_in:false, privileged:true });
+    const staffSnapshot = await reader.begin(async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE service_role");
+      const result = await tx.unsafe(
+        "SELECT " + SCHEMA + ".store_merchandise_sales_snapshot_v1($1::timestamptz,$2::timestamptz) AS snap",
+        [FROM, TO],
+      );
+      return result[0].snap as Snap;
+    });
+    expect(staffSnapshot.complete).toBe(true);
+    expect(staffSnapshot.rows.find((row) => row.id === ORDER)?.payment_count).toBe(1);
+  }, 45_000);
+
+  it("fails closed when an invoker sees RLS-clipped refund receipts", async () => {
+    const limited = "spec037_a1_disposable_limited";
+    await admin.unsafe("CREATE ROLE " + limited + " NOLOGIN");
+    createdRoles.push(limited);
+    await admin.unsafe("GRANT USAGE ON SCHEMA " + SCHEMA + " TO " + limited);
+    await admin.unsafe("GRANT SELECT ON ALL TABLES IN SCHEMA " + SCHEMA + " TO " + limited);
+    await admin.unsafe(
+      "GRANT EXECUTE ON FUNCTION " + SCHEMA +
+      ".store_merchandise_sales_snapshot_v1(timestamptz,timestamptz) TO " + limited,
+    );
+    await admin.unsafe("ALTER TABLE " + SCHEMA + ".refund_requests ENABLE ROW LEVEL SECURITY");
+    try {
+      await expect(reader.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE " + limited);
+        await tx.unsafe(
+          "SELECT " + SCHEMA + ".store_merchandise_sales_snapshot_v1($1::timestamptz,$2::timestamptz)",
+          [FROM, TO],
+        );
+      })).rejects.toThrow(/row.level security|query would be affected/i);
+    } finally {
+      await admin.unsafe("ALTER TABLE " + SCHEMA + ".refund_requests DISABLE ROW LEVEL SECURITY");
+    }
+  }, 45_000);
+
+  it("reports incomplete instead of publishing 5001-parent partial totals", async () => {
+    await admin.unsafe(
+      "INSERT INTO " + SCHEMA +
+      ".orders(id,created_at,status,total_cents,subtotal_cents,shipping_cents,currency,payment_mode) " +
+      "SELECT ('00000000-0000-4000-8000-' || lpad(g::text,12,'0'))::uuid," +
+      "'2026-11-22T00:00:00Z','pending',100,100,0,'MYR','live' " +
+      "FROM generate_series(1000,6000) g",
+    );
+    const capped = await snapshot();
+    expect(capped.complete).toBe(false);
+    expect(capped.rows).toEqual([]);
   }, 45_000);
 });

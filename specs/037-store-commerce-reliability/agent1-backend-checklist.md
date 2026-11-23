@@ -98,3 +98,11 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 - [ ] External signed HitPay sandbox lifecycle, actual provider refund and payout reconciliation.
 - [ ] Production migration target plan, approval, install and verification.
 - [ ] Coordinator-reviewed merge, Lovable imported SHA, buyer/admin browser and live acceptance.
+
+## R5 — actual native PostgreSQL 17.6 acceptance (2026-11-23 MYT)
+- [x] Verified actual two-session PostgreSQL 17.6 concurrent settlement/read, refund/read, merchandise+entitlement/read, and cancellation+line removal (private test schema; **4 tests**).
+- [x] Verified **exact proposed SQL migration** function/ACL under disposable database: anonymous/authenticated no EXECUTE; service_role successful; RLS-hidden refund fails closed; 5001-parent cap returns complete=false and empty rows (**3 tests**).
+- [x] Native PostgreSQL test file **7/7 PASS, exit 0**, disposable instance stopped; no migration installed to production.
+- [ ] Independent post-R5 finance/security reviewer verdict (failed initial broad review under Windows paging pressure; no pass claim).
+- [ ] Fresh post-R5 protected push guard, commit, PR update, and coordinated Agent5 merge.
+- [ ] Production Supabase migration grant/lock/rollback plan plus signed provider sandbox and buyer/admin live acceptance.
