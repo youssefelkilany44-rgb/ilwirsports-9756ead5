@@ -13,6 +13,7 @@
  */
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { createHash } from "node:crypto";
+import { isLiveOrder } from "@/lib/store-analytics-revenue";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "@/lib/mcp/tools/_confirm-token";
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
@@ -514,6 +515,36 @@ function mytDay(iso: string) {
   return new Date(new Date(iso).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
+/** A parent count cannot detect PostgREST clipping nested order_items.
+ * Count the real line rows directly in bounded batches; fail closed on any
+ * error, missing count, or mismatch before displaying units/product sales.
+ */
+async function hasCompleteMerchandiseLines(sb: any, orders: Array<Record<string, any>>): Promise<boolean> {
+  const expected = orders.reduce((sum, order) => sum + order.order_items.length, 0);
+  let counted = 0;
+  const batchSize = 100;
+  for (let start = 0; start < orders.length; start += batchSize * 5) {
+    const batch: string[][] = [];
+    for (let offset = start; offset < Math.min(start + batchSize * 5, orders.length); offset += batchSize) {
+      batch.push(orders.slice(offset, offset + batchSize).map((order) => String(order.id)));
+    }
+    let results: any[];
+    try {
+      results = await Promise.all(batch.map((ids) => sb
+        .from("order_items")
+        .select("id", { count: "exact", head: true })
+        .in("order_id", ids)));
+    } catch {
+      return false;
+    }
+    for (const result of results) {
+      if (result.error || !Number.isSafeInteger(result.count) || result.count < 0) return false;
+      counted += result.count;
+    }
+  }
+  return counted === expected;
+}
+
 export async function storeSalesReport(
   ctx: ToolContext,
   input: { from?: string; to?: string; group_by: "day" | "product" },
@@ -524,21 +555,59 @@ export async function storeSalesReport(
   const to = input.to ?? new Date().toISOString();
   const from = input.from ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
   const CAP = 5000;
-  const { data, error } = await sb
+  const { data, error, count } = await sb
     .from("orders")
-    .select("id, created_at, status, total_cents, currency, payment_mode, order_items(product_title, quantity, unit_price_cents)")
+    .select("id, created_at, status, total_cents, currency, payment_mode, order_items(product_title, quantity, unit_price_cents), order_entitlements(id)", { count: "exact" })
     .in("status", [...PAID_ORDER_STATES])
     .gte("created_at", from)
     .lte("created_at", to)
     .order("created_at", { ascending: true })
     .limit(CAP);
-  if (error) return fail("read_failed", "Could not read orders for the report.");
-  // Free claims are real orders but moved no money (store-today FR-D02).
-  const rows = ((data ?? []) as Array<Record<string, any>>).filter(
-    (o) => String(o.payment_mode ?? "").toLowerCase() !== "free",
-  );
+  if (error || !Array.isArray(data)) return fail("read_failed", "Could not read a complete orders result for the report.");
+  // PostgREST can impose a lower row cap than the requested limit.
+  // Only an exact count equal to returned rows establishes completeness;
+  // exactly CAP rows is valid if count equals CAP.
+  if (!Number.isSafeInteger(count) || count !== data.length) {
+    return fail("report_incomplete", "Sales report result is incomplete. Narrow the date range; no partial revenue total was returned.");
+  }
+  // Reuse the same live-vs-sandbox/free authority as Admin Store Analytics.
+  // A payment for a Flex League entitlement alone is NOT a Store merchandise
+  // sale: require at least one positive-quantity order_items line.
+  let classificationUnavailable = false;
+  let heldMixedOrders = 0;
+  const rows = (data as Array<Record<string, any>>).filter((o) => {
+    if (!isLiveOrder(o as any)) return false;
+    // The report uses the service-role connection, which bypasses RLS; the
+    // order_entitlements(order_id) FK makes the collection relation explicit.
+    // Missing embedded arrays must never be mistaken for an empty collection.
+    if (!Array.isArray(o.order_items) || !Array.isArray(o.order_entitlements)) {
+      classificationUnavailable = true;
+      return false;
+    }
+    // The full total of a mixed merchandise/competition order cannot be
+    // attributed to the Store. Hold it out for line-level reconciliation.
+    if (o.order_entitlements.length > 0) {
+      if (o.order_items.length > 0) heldMixedOrders++;
+      return false;
+    }
+    if (!Number.isSafeInteger(o.total_cents) || o.total_cents <= 0 ||
+        o.order_items.length === 0 ||
+        !o.order_items.every((item: any) =>
+          Number.isSafeInteger(item.quantity) && item.quantity > 0 &&
+          Number.isSafeInteger(item.unit_price_cents) && item.unit_price_cents >= 0)) {
+      classificationUnavailable = true;
+      return false;
+    }
+    return true;
+  });
+  if (classificationUnavailable) {
+    return fail("report_classification_unavailable", "Merchandise and entitlement classification could not be verified. No partial revenue total was returned.");
+  }
   if (!rows.length) {
-    return ok({ from, to, group_by: input.group_by, orders: 0, message: "No paid orders in range.", groups: [] });
+    return ok({ from, to, group_by: input.group_by, orders: 0, excluded_mixed_orders: heldMixedOrders, message: "No live merchandise revenue orders in range.", groups: [] });
+  }
+  if (!(await hasCompleteMerchandiseLines(sb, rows))) {
+    return fail("report_incomplete", "Merchandise line coverage could not be verified; no partial units or revenue total was returned.");
   }
   const groups = new Map<string, { key: string; currency: string; orders: Set<string>; units: number; revenue_cents: number }>();
   const totals = new Map<string, { orders: number; revenue_cents: number }>();
@@ -571,9 +640,10 @@ export async function storeSalesReport(
     group_by: input.group_by,
     basis:
       input.group_by === "day"
-        ? "Order totals (incl. shipping, after discounts) of paid/packed/shipped/delivered orders; days in Malaysia time. Free claims and refunded orders excluded."
-        : "Line revenue (unit price × quantity, before order-level discounts/shipping) of paid/packed/shipped/delivered orders. Free claims and refunded orders excluded.",
-    truncated: (data ?? []).length >= CAP,
+        ? "Non-sandbox/non-free merchandise order totals (including legacy unclassified payment modes, shipping and discounts) in Malaysia time. Excludes entitlement-only/mixed orders and refunded states; not independently provider-capture reconciled."
+        : "Non-sandbox/non-free merchandise line value (including legacy unclassified payment modes) before discounts/shipping. Entitlement-only/mixed orders and refunded states excluded; not independently provider-capture reconciled.",
+    truncated: false,
+    excluded_mixed_orders: heldMixedOrders,
     totals: [...totals.entries()].map(([currency, t]) => ({ currency, ...t })),
     groups: [...groups.values()]
       .map((gr) => ({ key: gr.key, currency: gr.currency, orders: gr.orders.size, units: gr.units, revenue_cents: gr.revenue_cents }))

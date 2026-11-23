@@ -90,8 +90,13 @@ const ORDER_ID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
 const MAX_CONCURRENT_BATCHES = 5;
 
-function isLiveOrder(order: StoreAnalyticsOrder): boolean {
-  return order.payment_mode !== "free" && order.payment_mode !== "sandbox";
+/** Shared production-mode predicate used by both Admin Analytics and MCP reports.
+ * Legacy null mode is retained for the existing analytics compatibility policy;
+ * the payment-capture reconciliation is a separate acceptance gate.
+ */
+export function isLiveOrder(order: StoreAnalyticsOrder): boolean {
+  const mode = String(order.payment_mode ?? "").toLowerCase();
+  return mode !== "free" && mode !== "sandbox";
 }
 
 function isRevenueOrder(order: StoreAnalyticsOrder): boolean {
