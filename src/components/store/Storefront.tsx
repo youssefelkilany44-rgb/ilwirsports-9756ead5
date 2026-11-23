@@ -38,6 +38,7 @@ import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { ActiveOrderNudge } from "./ActiveOrderNudge";
@@ -96,6 +97,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   useStorePresence(source === "live" && mode === "real");
   const { t } = useI18n();
   const { user } = useAuth();
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
 
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
@@ -550,10 +552,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         <StoryBlock />
       </Reveal>
 
-      {/* MEMBERS STRIP placeholder (early-access teaser) */}
-      <Reveal reduced={reduced}>
-        <MembersStrip cartHref={cartHref} />
-      </Reveal>
+      {/* Only advertise early access when admin deliberately enables it. */}
+      {earlyAccessPromoEnabled && (
+        <Reveal reduced={reduced}>
+          <MembersStrip cartHref={cartHref} />
+        </Reveal>
+      )}
 
       {/* REWARD-UNLOCK LADDER — real products flagged with unlock_level */}
       {/* REMAINING GRID — full catalog after the drop */}

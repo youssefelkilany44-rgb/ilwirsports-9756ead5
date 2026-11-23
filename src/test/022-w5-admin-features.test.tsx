@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
+import { FEATURE_KEYS, MODULE_FEATURE_KEYS, POLICY_FEATURE_KEYS } from "@/lib/feature-flags";
 
 const h = vi.hoisted(() => ({
   setFlags: vi.fn(),
@@ -114,13 +115,16 @@ describe("bulk enable / disable", () => {
     await waitFor(() => expect(h.setFlags).toHaveBeenCalledTimes(1));
     const payload = h.setFlags.mock.calls[0][0];
     expect(payload.data.flags.every((f: { enabled: boolean }) => f.enabled === true)).toBe(true);
-    // Phase C re-review: the switches show the saved state without waiting for realtime.
-    // 024 FR-028: "Enable all" switches every module on, and never the policy switch. The policy switch
-    // (clubs_may_create_leagues) is registered last, so it is the last switch rendered and must stay off.
+    // Feature order is defined by FEATURE_KEYS, not by a brittle last-switch assumption.
+    // Bulk enable turns on module flags and MUST preserve all policy switches, including
+    // the default-off member Early Access marketing switch.
     await waitFor(() => {
-      const states = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-checked"));
-      expect(states.slice(0, -1).every((v) => v === "true")).toBe(true);
-      expect(states[states.length - 1]).toBe("false");
+      const switches = screen.getAllByRole("switch");
+      const states = Object.fromEntries(
+        FEATURE_KEYS.map((key, index) => [key, switches[index]?.getAttribute("aria-checked")]),
+      );
+      for (const key of MODULE_FEATURE_KEYS) expect(states[key]).toBe("true");
+      for (const key of POLICY_FEATURE_KEYS) expect(states[key]).toBe("false");
     });
   });
 

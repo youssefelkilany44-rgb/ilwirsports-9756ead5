@@ -78,3 +78,16 @@ export const setFeatureFlags = createServerFn({ method: "POST" })
 
     return { ok: true as const, flags: saved ?? [] };
   });
+
+/** Staff truth read; do not use the browser's stale cached flag as an admin write precondition. */
+export const getStoreEarlyAccessPromoStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const userId = (context as { userId: string }).userId;
+    await assertAdmin(userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("feature_flags")
+      .select("enabled, updated_at").eq("key", "store_early_access_promo").maybeSingle();
+    if (error) throw new Error("Could not read the early-access marketing switch");
+    return { enabled: data?.enabled === true, updatedAt: data?.updated_at ?? null };
+  });

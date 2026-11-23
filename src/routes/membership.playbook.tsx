@@ -25,7 +25,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
-import { PLAYBOOK, usePlaybookStore, playbookProgress, type PlayId } from "@/lib/playbook-store";
+import { PLAYBOOK, usePlaybookStore, type PlayId } from "@/lib/playbook-store";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
@@ -185,17 +186,19 @@ function PlaybookPage() {
     isResolved && !isError && liveTier && liveTier !== "free" ? (storeTier ?? liveTier) : null
   ) as Exclude<MembershipTier, "free"> | null;
 
-  const plays = useMemo(() => (tier ? PLAYBOOK[tier] : []), [tier]);
-  const progress = playbookProgress(tier, done);
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
+  const plays = useMemo(() => (tier ? PLAYBOOK[tier].filter((p) => earlyAccessPromoEnabled || p.id !== "store.early") : []), [tier, earlyAccessPromoEnabled]);
+  const progress = { total: plays.length, done: plays.filter((p) => Boolean(done[p.id])).length };
+  const visibleCompleted = earlyAccessPromoEnabled ? completed : progress.total > 0 && progress.done === progress.total;
 
   useEffect(() => {
-    if (completed) {
+    if (visibleCompleted) {
       // Tiny delay so the final tick celebration is visible before the
       // finale modal mounts.
       const t = setTimeout(() => setShowFinale(true), 650);
       return () => clearTimeout(t);
     }
-  }, [completed]);
+  }, [visibleCompleted]);
 
   useEffect(() => {
     if (!celebrateId) return;
@@ -354,7 +357,7 @@ function PlaybookPage() {
         })}
       </ul>
 
-      {!completed && (
+      {!visibleCompleted && (
         <div className="mt-6 flex items-center justify-between rounded-2xl border border-gold/15 bg-gradient-to-b from-gold/[0.05] to-transparent px-4 py-3">
           <p className="text-[12px] text-mist">
             <DiamondIcon className="mr-1 inline h-3.5 w-3.5 text-gold" />

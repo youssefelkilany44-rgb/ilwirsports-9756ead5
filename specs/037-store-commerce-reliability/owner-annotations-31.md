@@ -40,9 +40,9 @@
 | A26 | Product personalization CTA | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-09-customer.md](owner-annotations-09-customer.md) |
 | A27 | Product taxonomy and category filtering | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-09-customer.md](owner-annotations-09-customer.md) |
 | A28 | Localization consistency | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-09-customer.md](owner-annotations-09-customer.md) |
-| A29 | Product thumbnails and video preview | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
-| A30 | Product management responsive action layout | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
-| A31 | Early access promo OFF/ON policy | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
+| A29 | Product thumbnails and video preview | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
+| A30 | Product management responsive action layout | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
+| A31 | Early access promo OFF/ON policy | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md) |
 
 ## Release evidence receipts
 - Main SHA: `ceac735c9b2e71570bc150f8ac19d5258a59cde2` (pre-integration baseline, not new release).
@@ -95,3 +95,12 @@
 ### A29–A31 owner scope intake (no live acceptance)
 - A29 photo/video thumbnail and preview; A30 mobile product action layout; A31 audited early-access promotional OFF/ON display. Owner labels and precise requirements are in [owner-annotations-03-media-and-promo.md](owner-annotations-03-media-and-promo.md), grounded in Agent 2 PR #181 source dossier.
 - Agent 2 latest source head is 219a142aa319d592c83bf13fb26934f3130e2558, not Lovable imported/merged production. Existing A01–A28 matrix and stage checkboxes copied without changes. A29–A31 stages begin unchecked; source/test results need integrated commit-specific evidence.
+
+### A29–A31 source/test stage receipts — local integrated Agent 2 R5 (NOT merged main or deployed)
+- A29 Source proof: Agent 2 PR #181 SHA 219a142aa319d592c83bf13fb26934f3130e2558; current local integration includes src/lib/store/admin-product-media.ts, src/components/store/AdminProductThumbnail.tsx and src/routes/admin.store.products.tsx; protected media identity and control kept.
+- A29 Focused proof: On combined integration worktree, Vitest 13 suites 79/79 PASS including 037-a29-a31-store-media-early-access.test.ts, merchant order and taxonomy checks; real image/video browser QA pending.
+- A30 Source proof: Same Agent 2 source head, with compact merchant product actions in src/routes/admin.store.products.tsx, merged without removing original product permissions.
+- A30 Focused proof: Same combined 13-suite 79/79 PASS; five-width visual and keyboard/touch real admin test still OPEN.
+- A31 Source proof: Same Agent 2 source head in src/lib/feature-flags.functions.ts, feature-flags.tsx, src/components/admin/StoreSettingsOperations.tsx and Store/membership promo surfaces. Existing quote/stock guards untouched.
+- A31 Focused proof: Same combined 13-suite 79/79 PASS plus read-only connected ilwir.admin_feature_flags(action=list) returned store_early_access_promo.enabled=false, updated_at=2026-11-23T21:07:52.759336+00:00; deployed storefront OFF/ON display remains UNVERIFIED.
+- Independent review, GitHub merge, Lovable imported SHA, deployed release identity, all role/live QA and owner acceptance for A29-A31 remain UNCHECKED.

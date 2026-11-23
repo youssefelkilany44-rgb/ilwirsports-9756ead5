@@ -32,6 +32,7 @@ import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { type MembershipTier, hasPerk } from "@/lib/membership-perks";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { memberDiscountPct, eliteGetsFreeShipping } from "@/lib/store-pricing";
 import { CompletionScene, PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
@@ -302,6 +303,7 @@ function CelebrationState({
   activationToastKey: string;
 }) {
   const preset = TIER_PRESENTATION[tier];
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const nav = useNavigate();
   const { user } = useAuthReady();
   const fetchDetail = useServerFn(getMyMembershipDetail);
@@ -346,8 +348,8 @@ function CelebrationState({
   }, [tier, detail.data?.id, startPlaybook, activationToastKey]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
-  const hasEarlyAccess =
-    hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
+  const hasEarlyAccess = earlyAccessPromoEnabled &&
+    (hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h"));
   const earlyHours = hasPerk(tier, "store.earlyAccess72h") ? 72 : 48;
   const freeShipping = eliteGetsFreeShipping(tier);
 
@@ -396,7 +398,7 @@ function CelebrationState({
               What you unlocked
             </p>
             <ul className="flex flex-col gap-2">
-              {preset.unlocked.map((line, i) => (
+              {preset.unlocked.filter((line) => earlyAccessPromoEnabled || !/early access|first in line for every drop/i.test(line)).map((line, i) => (
                 <motion.li
                   key={line}
                   initial={{ opacity: 0, y: 12, scale: 0.96 }}

@@ -14,7 +14,8 @@ export type FeatureKey =
   | "home_store_drops"
   | "ai_calls"
   | "clubs_may_create_leagues"
-  | "split_halves_hosting";
+  | "split_halves_hosting"
+  | "store_early_access_promo";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -28,13 +29,14 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "ai_calls",
   "clubs_may_create_leagues",
   "split_halves_hosting",
+  "store_early_access_promo",
 ];
 
 /**
  * Switches that set who may act (spec 024 FR-028), not whether a module is on. Bulk enable and disable never
  * touch them, so "enable all modules" can never open league creation to clubs.
  */
-export const POLICY_FEATURE_KEYS: FeatureKey[] = ["clubs_may_create_leagues", "split_halves_hosting"];
+export const POLICY_FEATURE_KEYS: FeatureKey[] = ["clubs_may_create_leagues", "split_halves_hosting", "store_early_access_promo"];
 
 /** Module switches: the keys the admin "enable all" and the live count apply to. */
 export const MODULE_FEATURE_KEYS: FeatureKey[] = FEATURE_KEYS.filter(
@@ -135,6 +137,16 @@ DEFAULTS.split_halves_hosting = {
   message: "Pay as You Play will be available when ILWIR enables it.",
 };
 
+// Feature OFF by default until the owner has verified a real early-access drop.
+// This controls promotional surfaces, not product publication or payment permissions.
+DEFAULTS.store_early_access_promo = {
+  key: "store_early_access_promo",
+  enabled: false,
+  status: "coming_soon",
+  title: "Member early-access promotions",
+  message: "Early-access marketing is hidden until an administrator enables it.",
+};
+
 const Ctx = createContext<FlagMap>(DEFAULTS);
 
 async function fetchFlags(): Promise<FlagMap> {
@@ -193,5 +205,5 @@ export function useFeatureFlags(): FlagMap {
 }
 
 export function useFeatureFlag(key: FeatureKey): FeatureFlag {
-  return useContext(Ctx)[key];
+  return useContext(Ctx)[key] ?? DEFAULTS[key];
 }

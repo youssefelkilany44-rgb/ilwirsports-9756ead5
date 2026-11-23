@@ -42,6 +42,8 @@ import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { MarketplacePreflightPanel } from "@/components/store/MarketplacePreflightPanel";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { AdminProductThumbnail } from "@/components/store/AdminProductThumbnail";
+import { resolveAdminProductMedia } from "@/lib/store/admin-product-media";
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
@@ -127,6 +129,11 @@ function ProductsPage() {
   const canEdit = permsQ.data?.perms.edit === true;
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
+  const [mediaFor, setMediaFor] = useState<{
+    title: string;
+    thumbnailUrl: string | null;
+    videoUrl: string | null;
+  } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
@@ -674,18 +681,7 @@ function ProductsPage() {
                         </td>
                         <td className="max-w-[300px] px-3 py-3 align-middle">
                           <div className="flex min-w-0 items-center gap-3">
-                            {typeof (p.product_images?.[0]?.url ?? p.product_images?.[0]?.image_url) === "string" ? (
-                              <img
-                                src={p.product_images[0].url ?? p.product_images[0].image_url}
-                                alt=""
-                                loading="lazy"
-                                className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
-                              />
-                            ) : (
-                              <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border border-border bg-background text-[10px] text-muted-foreground">
-                                No image
-                              </span>
-                            )}
+                            <AdminProductThumbnail product={p} />
                             <span className="min-w-0">
                               <span className="block break-words font-semibold text-foreground">{p.title}</span>
                               <span className="block break-all text-[11px] text-muted-foreground">{p.slug ?? "No slug"}</span>
@@ -742,6 +738,14 @@ function ProductsPage() {
                                 Preview
                               </Link>
                             )}
+                            {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
+                              <button type="button"
+                                onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
+                                aria-label={`Preview product media for ${p.title}`}>
+                                Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                              </button>
+                            )}
                             {canEdit && (
                               <>
                                 <button type="button" onClick={() => setEditing(p)}
@@ -792,31 +796,22 @@ function ProductsPage() {
                       aria-label={`Select ${p.title} for bulk actions`}
                       title="Select for audit export"
                     />
-                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col items-stretch gap-3">
                       <button
                         type="button"
                         aria-expanded={expanded === p.id}
                         aria-controls={`product-details-${p.id}`}
                         onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        className="flex w-full min-w-0 items-center gap-3 text-left"
                       >
-                        {typeof (p.product_images?.[0]?.url ?? p.product_images?.[0]?.image_url) === "string" ? (
-                          <img
-                            src={p.product_images[0].url ?? p.product_images[0].image_url}
-                            alt=""
-                            loading="lazy"
-                            className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
-                          />
-                        ) : (
-                          <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-[10px] text-muted-foreground">No image</span>
-                        )}
+                        <AdminProductThumbnail product={p} />
                         {expanded === p.id ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
                           <ChevronRight className="h-4 w-4" />
                         )}
-                        <span>
-                          <span className="block font-display text-base text-foreground">{p.title}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words font-display text-base text-foreground">{p.title}</span>
                           <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
                             {formatListedProductPrice(p.price_cents, p.currency)} ·{" "}
@@ -834,7 +829,7 @@ function ProductsPage() {
                             </span>
                           </span>
                           {(() => {
-                            const missingImage = (p.product_images?.length ?? 0) === 0;
+                            const missingImage = !resolveAdminProductMedia(p).thumbnailUrl;
                             const hasDraft = draftSet.has(p.id);
                             if (!missingImage && !hasDraft) return null;
                             return (
@@ -846,8 +841,15 @@ function ProductsPage() {
                           })()}
                         </span>
                       </button>
+                      {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
+                        <button type="button" onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                          className="inline-flex min-h-11 items-center self-start rounded-full border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
+                          aria-label={`Preview product media for ${p.title}`}>
+                          Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                        </button>
+                      )}
                       {canEdit && (
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                           <button
                             type="button"
                             onClick={() => setAuditFor({ id: p.id, title: p.title })}
@@ -964,6 +966,21 @@ function ProductsPage() {
         </StoreAdminSurfaceState>
       </div>
 
+      <Dialog open={mediaFor !== null} onOpenChange={(open) => { if (!open) setMediaFor(null); }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
+          <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>
+          <DialogDescription>Preview the currently attached product photo or video. No media changes are made here.</DialogDescription>
+          {mediaFor?.videoUrl ? (
+            <video key={mediaFor.videoUrl} src={mediaFor.videoUrl} poster={mediaFor.thumbnailUrl ?? undefined}
+              controls playsInline preload="none" className="max-h-[65dvh] w-full rounded-xl bg-black object-contain">
+              Your browser cannot play this video.
+            </video>
+          ) : mediaFor?.thumbnailUrl ? (
+            <img src={mediaFor.thumbnailUrl} alt={`Product media for ${mediaFor.title}`}
+              className="max-h-[65dvh] w-full rounded-xl object-contain" />
+          ) : null}
+        </DialogContent>
+      </Dialog>
       {auditFor && (
         <AuditModal
           productId={auditFor.id}
