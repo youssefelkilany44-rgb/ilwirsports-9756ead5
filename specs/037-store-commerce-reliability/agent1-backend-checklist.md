@@ -106,3 +106,12 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 - [ ] Independent post-R5 finance/security reviewer verdict (failed initial broad review under Windows paging pressure; no pass claim).
 - [ ] Fresh post-R5 protected push guard, commit, PR update, and coordinated Agent5 merge.
 - [ ] Production Supabase migration grant/lock/rollback plan plus signed provider sandbox and buyer/admin live acceptance.
+
+## R6 — payment rail and webhook source hardening
+- [x] Mixed competition entitlement + merchandise rail misclassification reproduced RED and fixed with exact item-count check (A14/A15).
+- [x] Missing/unverified merchandise classification on entitlement order fails closed; legitimate entitlement-only Flex remains supported.
+- [x] Premature webhook buyer/admin confirmation before failed competition fulfilment reproduced RED; moved confirmation after RPC; negative controls protect admin/member/guest receipts.
+- [x] Focused rail 17/17 PASS and combined 3-suite money/HitPay rail 61/61 PASS; initial four-suite 66/67 failure repaired.
+- [ ] Protected guard and clean reviewed branch push on R6 source.
+- [ ] Independent finance/security review, provider signed sandbox capture/refund and Agent5 deployment.
+- [ ] GitHub Actions account/runner blockage confirmed/resolved by authorized owner billing inspection; do not bypass required CI or use arbitrary green statuses.

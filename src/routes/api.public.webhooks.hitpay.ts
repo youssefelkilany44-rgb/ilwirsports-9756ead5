@@ -2213,13 +2213,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             await reportNonFatal("store_events_paid", orderId, e, eventType);
           }
 
-          await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType);
-          try {
-            const { checkAwaitingLicenseCodesAlert } = await import("@/lib/order-paid-fulfilment.server");
-            await checkAwaitingLicenseCodesAlert(orderId);
-          } catch (licErr) {
-            await reportNonFatal("license_codes_alert", orderId, licErr, eventType);
-          }
+          // Do NOT send buyer/admin paid-order confirmations until the
+          // authoritative entitlement fulfilment has completed. A webhook may
+          // have valid captured money but still fail the competition RPC;
+          // notifying early falsely promises delivery and makes retries noisy.
+          // Replay already fulfils first and sends messages second.
 
           // Both first delivery and replay call the same transactional authority.
           // The function declaration is hoisted for the replay branch above.
@@ -2245,6 +2243,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             }
             return new Response("Competition entitlement not fulfilled", { status: 500 });
+          }
+
+          // A verified payment is necessary but not sufficient to tell a
+          // customer their competition entry was delivered. Confirm only after
+          // the transactionally guarded fulfilment RPC has succeeded/skipped.
+          await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType);
+          try {
+            const { checkAwaitingLicenseCodesAlert } = await import("@/lib/order-paid-fulfilment.server");
+            await checkAwaitingLicenseCodesAlert(orderId);
+          } catch (licErr) {
+            await reportNonFatal("license_codes_alert", orderId, licErr, eventType);
           }
 
           if (order?.user_id) {

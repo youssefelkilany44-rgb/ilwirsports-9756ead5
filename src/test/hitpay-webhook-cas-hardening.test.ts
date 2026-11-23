@@ -435,6 +435,8 @@ describe("PACKET C0: order-status CAS — late deliveries never downgrade settle
       expect(body).toBe("Competition entitlement not fulfilled");
       expect(state.dedupe.has(`${providerRef}:completed`)).toBe(false);
       expect(state.adminNotices).toBe(0);
+      expect(state.memberReceipts).toBe(0);
+      expect(state.guestReceipts).toBe(0);
     }
   });
 
