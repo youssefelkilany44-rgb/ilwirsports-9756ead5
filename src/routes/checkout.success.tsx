@@ -13,6 +13,7 @@ import { listGuestOrderDownloads } from "@/lib/store/library.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
+import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
@@ -326,13 +327,17 @@ function SuccessPage() {
     if (!order_id || !purchaseOrder) return;
     const status = String(purchaseOrder.payment_status ?? purchaseOrder.status ?? "").toLowerCase();
     if (status !== "paid" && status !== "succeeded") return;
+    // Explicit sandbox payments never count as live ad or GA4 purchases.
+    if (orderPaymentMode(purchaseOrder) === "sandbox") return;
     void trackPurchase(
       {
         transaction_id: order_id,
         value: Number(purchaseOrder.total_cents ?? 0) / 100,
         currency: purchaseOrder.currency ?? "MYR",
         items: (purchaseOrder.order_items ?? []).map((item) => ({
-          item_id: item.id ?? item.variant_id ?? order_id,
+          // The merchant catalog publishes productId:variantId, NOT order-line IDs.
+          item_id: catalogItemIdFromQuote(item.variant_id, purchaseOrder.commerce_quote?.lines)
+            ?? item.variant_id ?? item.id ?? order_id,
           item_name: item.product_title ?? "Item",
           price: Number(item.unit_price_cents ?? 0) / 100,
           quantity: Number(item.quantity ?? 1),
