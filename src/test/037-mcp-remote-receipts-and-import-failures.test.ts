@@ -97,16 +97,29 @@ describe("Spec037 remote merchant product receipt audit", () => {
     expect(result.structuredContent.product_receipts.has_more).toBe(true);
     expect(result.structuredContent.product_receipts.next_before).toBe(encodeAuditPageCursor(row));
   });
-  it("follows timestamp+id ties without skipping audit rows or switching actor", async () => {
-    const tie = { ...row, id: "84091a15-d2af-4db1-aa0c-7d11b85f7160" };
-    state.result.data = [row, tie];
+  it("follows microsecond timestamp+id ties without skipping audit rows or switching actor", async () => {
+    const firstRow = { ...row, created_at: "2026-11-23T12:01:16.123456Z" };
+    const tie = { ...firstRow, id: "84091a15-d2af-4db1-aa0c-7d11b85f7160" };
+    state.result.data = [firstRow, tie];
     const first = await (productReceipts as any).handler({ product_id, limit: 1 }, {});
     const cursor = first.structuredContent.product_receipts.next_before as string;
-    expect(decodeAuditPageCursor(cursor)).toEqual({ at: "2026-11-23T12:01:16.000Z", id: row.id });
+    expect(decodeAuditPageCursor(cursor)).toEqual({ at: "2026-11-23T12:01:16.123456Z", id: row.id });
+    expect(auditPageFilter(decodeAuditPageCursor(cursor)!)).toContain("created_at.lt.2026-11-23T12:01:16.123456Z");
     state.calls = [];
     await (productReceipts as any).handler({ product_id, limit: 1, before: cursor }, {});
     expect(state.calls).toContainEqual({ method: "or", args: [auditPageFilter(decodeAuditPageCursor(cursor)!)] });
     expect(state.calls).toContainEqual({ method: "eq", args: ["actor", "actor-current"] });
+  });
+  it("roundtrips full 6-digit PostgreSQL timestamps with explicit UTC offsets", () => {
+    for (const at of ["2026-11-23T12:01:16.123456Z", "2026-11-23T12:01:16.123456+00:00"]) {
+      const token = encodeAuditPageCursor({ created_at: at, id: row.id });
+      expect(decodeAuditPageCursor(token)).toEqual({ at, id: row.id });
+      expect(auditPageFilter(decodeAuditPageCursor(token)!)).toContain(`created_at.eq.${at}`);
+    }
+    for (const badAt of ["2026-02-30T12:01:16.123456Z", "2026-11-23T12:01:16.123456Z,or=(true)", "2026-11-23T12:01:16.1234567Z"]) {
+      const crafted = Buffer.from(JSON.stringify({ v: 1, at: badAt, id: row.id })).toString("base64url");
+      expect(decodeAuditPageCursor(crafted)).toBeNull();
+    }
   });
   it("refuses invalid or timestamp-only legacy cursors before any database access", async () => {
     for (const invalid of ["2026-11-23T12:01:16Z", "malicious,or=(true)", "AQ"]) {

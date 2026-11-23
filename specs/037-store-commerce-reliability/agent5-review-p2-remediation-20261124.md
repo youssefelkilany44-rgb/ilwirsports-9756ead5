@@ -14,3 +14,10 @@ Independent review: `D:/app/ilwirsports2/_qa/spec037-candidate-independent-revie
 Post-review focused run: eight suites **51/51 PASS**, exit 0. GitHub source release, independent re-review of remedies, full guard on remedies, hosted MCP pagination and provider build remain separate checkpoints.
 
 Financial/gift stock migrations from #184/#183 were **not** imported or executed. Full A01–A28 and 16 MCP families are not LIVE_ACCEPTED by this report. New UCP buyer capabilities have no accepted hosted boundary or grants; no buyer privilege is inferred from staff merchant MCP.
+
+### 2026-11-24 MYT — independent P2 re-review (microsecond audit pagination)
+- Separate Codex peer review of exact candidate range `186f99d518d0d12335b3e7a8886bd9d17bf67618..23c0421be757ec26b0e010937bfee8b335bc068d` completed exit0 in 498.39s. Its only definite introduced issue: `src/lib/mcp/tools/_audit-page-cursor.ts` normalized PostgreSQL fractional microseconds via `Date.toISOString()` (e.g. `.123456Z` to `.123Z`), causing potential skipped audit rows. Reviewer report `D:/app/ilwirsports2/_qa/spec037-review-remediation-recheck-20261124.txt`.
+- Corrective source preserves the exact validated RFC3339 PostgreSQL timestamp and UUID across encode/decode, permits up to six decimal places and explicit timezone offset, rejects crafted invalid dates/unsafe filter characters. Does not broaden actor/product filters, return PII, or query external systems.
+- New `.123456Z` page-tie continuation and `+00:00` roundtrip plus invalid-calendar/injection negative controls added in `src/test/037-mcp-remote-receipts-and-import-failures.test.ts`.
+- Post-fix focused tests **20/20 PASS** across 3 suites, owner-ledger test **8/8 PASS**. Full exact-commit TS/guard and independent final re-review on corrective latest are still required before claiming reviewed/release-ready.
+- **STORE NOT READY**: source fixes do not prove hosted PostgREST pagination, branch protection replacement, target PG migrations, GitHub main merge, Lovable build, or owner live acceptance.
