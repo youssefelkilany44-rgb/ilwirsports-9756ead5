@@ -104,6 +104,15 @@ export const getCart = createServerFn({ method: "GET" })
       (items ?? []).every(
         (it: any) => !cartLineNeedsShipping(it.product_variants?.products),
       );
+    // Do not turn a missing or corrupt Malaysia rate into a truthful-looking
+    // RM0 estimate. The authoritative checkout quote already fails closed when
+    // a physical cart has no valid shipping configuration.
+    if ((items ?? []).length > 0 && !allDigital && (
+      !my || my.currency !== "MYR" ||
+      !Number.isSafeInteger(my.rate_cents) || my.rate_cents < 0 ||
+      (my.free_above_cents !== null &&
+        (!Number.isSafeInteger(my.free_above_cents) || my.free_above_cents < 0))
+    )) throw new Error("CART_SHIPPING_UNAVAILABLE:Malaysia rate missing or invalid");
     const freeAbove = my?.free_above_cents ?? null;
     const shipping = allDigital
       ? 0
@@ -123,15 +132,21 @@ export const getCart = createServerFn({ method: "GET" })
         it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
       lineByProduct.set(pid, (lineByProduct.get(pid) ?? 0) + unit * it.quantity);
     }
-    const { data: bundles } = await supabase
+    // Read the same service-scoped offer rows as the authoritative quote.
+    // Do not silently show an undiscounted cart if an RLS/connection read fails.
+    const { data: bundles, error: bundleError } = await supabaseAdmin
       .from("product_bundles")
       .select("id, product_ids, discount_pct, active")
       .eq("active", true);
-    for (const b of (bundles ?? []) as any[]) {
+    if (bundleError || !bundles) throw new Error("CART_BUNDLE_UNAVAILABLE");
+    for (const b of bundles as any[]) {
       const ids: string[] = Array.isArray(b.product_ids) ? b.product_ids : [];
       if (ids.length < 2 || !ids.every((id) => lineByProduct.has(id))) continue;
+      if (!Number.isFinite(b.discount_pct) || b.discount_pct < 0 ||
+        b.discount_pct > 100 ||
+        Math.abs(b.discount_pct * 100 - Math.round(b.discount_pct * 100)) > 0.000001) continue;
       const sum = ids.reduce((a, id) => a + (lineByProduct.get(id) ?? 0), 0);
-      const disc = Math.round((sum * Number(b.discount_pct)) / 100);
+      const disc = Math.round((sum * b.discount_pct) / 100);
       if (disc > bundle_discount) {
         bundle_discount = disc;
         bundle_id = b.id;
@@ -142,14 +157,30 @@ export const getCart = createServerFn({ method: "GET" })
     // or the bag shows 10% that checkout will refuse.
     let signup_discount = 0;
     let signup_pct = 0;
-    const { count: paidCount } = await supabase
+    const { count: paidCount, error: paidCountError } = await supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .in("status", [...CART_PAID_HISTORY_STATUSES]);
-    if ((paidCount ?? 0) === 0 && subtotal > 0) {
-      signup_pct = 10;
-      signup_discount = Math.round((subtotal * signup_pct) / 100);
+    if (paidCountError || paidCount === null || paidCount === undefined)
+      throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
+    if (paidCount === 0 && subtotal > 0) {
+      // A held first-purchase welcome claim blocks another 10% in the final
+      // quote. The cart cannot promise it based on order count alone.
+      const { data: existingClaim, error: claimError } = await supabase
+        .from("commerce_welcome_claims")
+        .select("order_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (claimError) throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
+      if (!existingClaim) {
+        signup_pct = 10;
+        // The final quote applies the welcome benefit only after product-level
+        // bundle savings. Showing 10% of the original subtotal overpromised
+        // the final amount (e.g. RM2.00 instead of RM1.80 on a RM20 cart
+        // already discounted 10% by a bundle).
+        signup_discount = Math.round((Math.max(0, subtotal - bundle_discount) * signup_pct) / 100);
+      }
     }
 
     const total = Math.max(0, subtotal - bundle_discount - signup_discount) + shipping;

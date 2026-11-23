@@ -1,0 +1,81 @@
+# Spec 037 — Agent 1/5 backend-owned checklist
+**Scope:** 037-A13, A14, A17, business-rule A15, quote/checkout/shipping/promo/inventory/fulfilment. **Coordinator:** Agent 5 owns canonical task/annotation register. **Branch:** `fix/037-agent1-money-foundation-20261123`; isolated worktree `D:/app/ilwirsports2/_codex_work/spec037-agent1-money-foundation`.
+
+## Source and release truth at R0 (23 Nov 2026, revalidate every checkout)
+- Origin `main ceac735c9b2e71570bc150f8ac19d5258a59cde2`; PR #175 `f86b21d5` cart; #176 `b709f70a` money; #178 `729d9879` stacked atomic; #179 `c3e3875d` MCP labeling. All four currently **open draft, unmerged**. PR #177 stores 19 owner annotations but is not canonical until Coordinator merges.
+- Agent 1 source branch based on #178, so includes #176 + #178 as **candidate source**, not merged/live. PR #175 cart source/tests restored into Agent1 worktree; do not rewrite PR #179 MCP tool adapter (Agent 4 owns it).
+- No PGlite fixture is target PostgreSQL multi-session evidence; no signed sandbox HitPay fixture is a successful external provider payment; no production DDL, mode toggle or stock writes authorized here.
+- SOURCE-TEXT V4 reference loaded: `PROMPT_TEMPLATE_V4.md`, `UNIVERSAL_WORKER_PROMPT_V4.md`; installed `spec-specify/clarify/plan/tasks/analyze/implement/converge`, `postgres-patterns`, `engineering-payments-billing-engineer` skill instructions read. Shell cannot invoke slash commands directly; obey their phases in this branch and label actual execution explicitly.
+
+## Phase checklist — SPECIFY
+- [x] [SOURCE_INSPECTED] Owner A13/A14/A17/A15 and checkout scope; spec and 19-AID register read; no change to sessions
+- [ ] [IMPLEMENTED] All live merchandise totals provider-captured, refunds and mixed orders accurately classified
+- [ ] [IMPLEMENTED] Canonical quote parity across physical/digital/free/XP/preorder/variants/bundle/welcome/promo/shipping
+- [ ] [IMPLEMENTED] Sandbox gateway/deferred webhook and manual review acceptance
+- [ ] [IMPLEMENTED] Physical vs entitlement fulfillment and reservation correctness
+
+## CLARIFY — resolved facts and unknowns
+- [x] [DB_READ_ONLY] Store Overview `gross_cents` includes all statuses and sandbox; not captured GMV. PR #179 explicit labeling is Agent 4's MCP adapter.
+- [x] [DB_READ_ONLY] Live order paid-state count is zero at R0; `payments` 21 sandbox `succeeded`, 65 `pending`, 1 WhatsApp `pending_review`; no legitimate live charge acceptance.
+- [x] [SOURCE_INSPECTED] #178 SQL uses one STABLE read-only statement but excludes payment/refund evidence; raw `isLiveOrder` treats legacy null as live. Need authoritative captured check and clear unclassified classification.
+- [ ] [BLOCKED] Actual owner-approved live inventory reconciliation for 30 Obsidian variants; recorded live stock 0.
+- [ ] [BLOCKED] Owner permission for production schema installation and any gateway mode/charge/refund actions.
+
+## PLAN — dependency and anti-patterns
+1. Financial report: read `orders`, `order_items`, `order_entitlements`, `payments` and `refund_requests` in **one** database statement and classify before report, never combine separate parent/child GETs. Fail closed if evidence conflicts.
+2. Quote/cart: reuse candidate PR #175; preserve `resolveCommerceQuote`, `resolveProductCapabilities`, membership/promo/welcome ordering; never assume missing shipping means RM0.
+3. Sandbox tests: signed fixtures + mode-specific secret resolver, replay/CAS paid transition, cross-rail direct-call rejection; never change live owner mode.
+4. Fulfillment: actual merchandise quantity/stock reserve versus `order_entitlements` (Flex #62128B1B read-only historical); no parcel actions for entitlement-only/mixed unresolved.
+5. Independent review, focused tests, protected repo gate, draft branch PR. Admin/Agent4 MCP tool adapters are separate.
+
+## TASKS (each row stage independent)
+| ID | Work | Reproduced/confirmed | Code | Tests | Independent review | Draft PR | Deploy | Live accepted |
+|---|---|---|---|---|---|---|---|---|
+| A1-01 | Integrate and verify PR #175 fail-closed cart/shipping/bundle/welcome preview | [x] | [x] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-02 | Fix #178 SQL finance snapshot completeness/concurrent-receipt defects | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-03 | Captured/sandbox/legacy/null and refund classification; reconcile Admin/MCP totals | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-04 | Checkout variants/digital/free/XP/preorder/bundles/membership/codes/gifts parity | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-05 | HitPay sandbox signed webhook, fail/replay/redirect/retry and provider refund cases | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-06 | Domain payment rails direct-call deny and owner vault mode isolation | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-07 | Concurrent stock, fulfilment/idempotency, Entitlement-only Flex safeguard | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| A1-08 | External data/role/PG concurrency and exact deployment/live browser receipts | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+
+## ANALYZE — source negative controls / known contradictions
+- Order status `paid` and `payment_mode != sandbox` do not prove provider-confirmed capture; existing #178 `revenue_cents` wording remains unsafe until reconciled.
+- PostgREST nested clipping and separate HEAD counts were reproduced in #176; one statement avoids that read race but cannot fix a writer that commits invalid paid state.
+- An all-status `gross_cents` overview value must not be treated as captured revenue (Agent 4 PR #179).
+- Shared `orders` includes session/competition entitlements; no destructive classification rewrite.
+- Cross-currency or mixed gross/line-value reporting requires separate units/discount allocation, never inferred from line value.
+- Live HitPay mode badge is configuration only; source and vault readiness are not signed settlement proof.
+
+## IMPLEMENT / CONVERGE / SKILLS TABLE
+- [ ] Complete agreed source code slices, red-green tests and independent review.
+- [ ] Full repo protected gate exit `PRE-PUSH GUARD: OK`; no local production build.
+- [ ] Draft PR with exact source SHA, tests, negative controls, target SQL/PG permissions and rollback gates.
+- [ ] Coordinator verifies merge, Lovable production SHA, signed sandbox provider and browser before any LIVE_ACCEPTED.
+- **Loaded skill instructions (read-file):** spec-specify, spec-clarify, spec-plan, spec-tasks, spec-analyze, spec-implement, spec-converge, postgres-patterns, engineering-payments-billing-engineer. **No slash-command execution claimed.**
+
+## Revision R1 — tested implementation stages as of 2026-11-23 MYT
+| Work | Requirement/defect | Code | Focused local tests | Independent finance/security | Draft PR | Integration deployed | LIVE_ACCEPTED |
+|---|---|---|---|---|---|---|---|
+| PR175 cart preview/shipping/first purchase + bundle | [x] | [x] | [x] (18/18 + 43/43 + 83/83) | [ ] | [ ] | [ ] | [ ] |
+| PR176/#178 single SQL snapshot, capture/refund validation, classification | [x] | [x] source only | [x] (SQL 7/7, 17/17, existing 11/11, MCP 11/11) | [ ] first review blocking, re-review required | [ ] | [ ] | [ ] |
+| HitPay webhook CAS retry/negative fulfilment fixture | [x] | [x] tests only; production untouched | [x] 18/18 | [ ] | [ ] | [ ] | [ ] |
+| HitPay gateway + Domain Matrix baseline read-only review | [x] source inspected | [ ] end-to-end sandbox/provider | [x] 36/36 local | [ ] | [ ] | [ ] | [ ] |
+| Physical inventory/entitlement-only/order classifications | [x] source inspected | [ ] production hardening pending concurrent DB test | [x] 83/83 quote/stock surface | [ ] | [ ] | [ ] | [ ] |
+| Full TypeScript compile + protected push | [x] rule confirmed | [ ] | [ ] resource contention | [ ] | [ ] | [ ] | [ ] |
+| Real target 2-session PostgreSQL, provider reconciliation and browser | [x] requirement confirmed | [ ] owner environment/approval | [ ] | [ ] | [ ] | [ ] | [ ] |
+
+No `LIVE_ACCEPTED`/deployed mark is justified. PGlite SQL verification is non-concurrent and local. PR reviews and full TS gate are pending. Migration not installed. Shared canonical `tasks.md` stays Agent5-owned.
+
+## R2 tracked gates (2026-11-23 MYT)
+- [x] Orphan refund on mixed merchandise/entitlement reproduced RED then fixed GREEN.
+- [x] Cross-period duplicate payment/refund reference normalizer aligned SQL/TS and tab-padded negative tests passed.
+- [x] Actual live provider enum, service-role read grants, Flex entitlement-only and Obsidian all-zero inventory checked READ ONLY.
+- [x] Authored guarded disposable real PostgreSQL two-session fixture.
+- [ ] Executed real multi-session concurrency fixture — **3 skipped**; no owner-approved local fixture available.
+- [ ] Full protected guard `PRE-PUSH GUARD: OK` — previous attempt exited -1; rerun pending.
+- [ ] Final independent source reviewer clears post-R5 code; prepare/push draft PR.
+- [ ] Signed external HitPay sandbox, real provider payout/charge reconciliation and browser acceptance.
+- [ ] Owner approvals for live gateway mode/charges/refunds, production SQL and physical stock adjustment.
+No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonical ledger.

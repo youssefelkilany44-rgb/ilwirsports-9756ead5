@@ -106,9 +106,23 @@ function fakeClient() {
         // The fixture emulates ONE PostgreSQL statement, not multiple REST
         // parent/child reads. Its rows must not be subject to REST embed caps.
         const filtered = (db.tables.orders ?? [])
-          .filter((o) => ["paid", "packed", "shipped", "delivered"].includes(o.status))
-          .filter((o) => String(o.created_at) >= params.p_from && String(o.created_at) <= params.p_to)
+          // The SQL inspects ALL order states to catch capture on a pending,
+          // abandoned or cancelled record instead of silently omitting money.
+          .filter((o) => Date.parse(String(o.created_at)) >= Date.parse(params.p_from) &&
+            Date.parse(String(o.created_at)) < Date.parse(params.p_to))
           .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+        const paymentRefCounts = new Map<string, number>();
+        for (const payment of (db.tables.payments ?? [])) {
+          if (!payment.provider_ref) continue;
+          const key = `${payment.provider}:${payment.provider_ref}`;
+          paymentRefCounts.set(key, (paymentRefCounts.get(key) ?? 0) + 1);
+        }
+        const refundRefCounts = new Map<string, number>();
+        for (const refund of (db.tables.refund_requests ?? [])) {
+          if (!refund.provider_ref) continue;
+          const key = String(refund.provider_ref);
+          refundRefCounts.set(key, (refundRefCounts.get(key) ?? 0) + 1);
+        }
         return Promise.resolve({
           data: {
             version: 1, statement_at: "2026-11-23T00:00:00Z",
@@ -116,9 +130,26 @@ function fakeClient() {
             rows: filtered.slice(0, 5001).map((o) => ({
               ...o,
               entitlement_count: Array.isArray(o.order_entitlements) ? o.order_entitlements.length : null,
+              order_item_count: Array.isArray(o.order_items) ? o.order_items.length : null,
               order_items: Array.isArray(o.order_items) ? o.order_items.map((i: Row) => ({
+                variant_id: i.variant_id ?? null,
+                product_id: i.product_id ?? i.variant_id ?? null,
                 product_title: i.product_title, quantity: i.quantity, unit_price_cents: i.unit_price_cents,
               })) : null,
+              payment_rows: (db.tables.payments ?? []).filter((p) => p.order_id === o.id)
+                .map((p) => ({
+                  ...p, currency: p.currency ?? o.currency,
+                  provider_ref_global_count: p.provider_ref
+                    ? (paymentRefCounts.get(`${p.provider}:${p.provider_ref}`) ?? 0) : 0,
+                })),
+              payment_count: (db.tables.payments ?? []).filter((p) => p.order_id === o.id).length,
+              refund_rows: (db.tables.refund_requests ?? []).filter((refund) => refund.order_id === o.id)
+                .map((refund) => ({
+                  ...refund,
+                  provider_ref_global_count: refund.provider_ref
+                    ? (refundRefCounts.get(String(refund.provider_ref)) ?? 0) : 0,
+                })),
+              refund_count: (db.tables.refund_requests ?? []).filter((refund) => refund.order_id === o.id).length,
               order_entitlements: undefined,
             })),
           },
@@ -428,6 +459,62 @@ describe("store orders", () => {
     expect(src).toContain("const { sb } = g;");
   });
 
+  it("rejects reversed or unparseable report windows before database RPC reads", async () => {
+    const reversed = await call("store-sales-report", {
+      from: "2026-10-31T00:00:00Z", to: "2026-09-01T00:00:00Z", group_by: "day",
+    }, STAFF);
+    expect(code(reversed)).toBe("invalid_input");
+    const feb30 = await call("store-sales-report", {
+      from:"2025-02-30T00:00:00Z", to:"2026-10-01T00:00:00Z", group_by:"day",
+    }, STAFF);
+    expect(code(feb30)).toBe("invalid_input");
+    const unzoned = await call("store-sales-report", {
+      from:"2026-09-01T00:00:00", to:"2026-10-01T00:00:00Z", group_by:"day",
+    }, STAFF);
+    expect(code(unzoned)).toBe("invalid_input");
+    expect(db.rpc.filter((r) => r.fn === "store_merchandise_sales_snapshot_v1")).toHaveLength(0);
+  });
+
+  it("uses explicit half-open order-created windows and rejects timezone-less client dates", async () => {
+    const base = db.tables.orders[0];
+    const boundary = "2026-10-01T02:00:00Z";
+    db.tables.orders.push({
+      ...base, id:"live-boundary", created_at:boundary, payment_mode:"live", total_cents:2500,
+      order_items:[{product_id:"p1",variant_id:"v1",product_title:"Jersey",quantity:1,unit_price_cents:2000}],
+      order_entitlements:[],
+    });
+    db.tables.payments.push({
+      id:"cap-boundary",order_id:"live-boundary",provider:"hitpay",provider_ref:"hp_boundary",
+      status:"succeeded",amount_cents:2500,currency:"MYR",created_at:"2026-10-01T02:00:01Z",
+    });
+    const before = await call("store-sales-report", {
+      from:"2026-09-01T00:00:00Z",to:boundary,group_by:"day",
+    }, STAFF);
+    expect(body(before).message).toMatch(/no live merchandise/i);
+    const after = await call("store-sales-report", {
+      from:boundary,to:"2026-10-31T00:00:00Z",group_by:"day",
+    }, STAFF);
+    expect(body(after).totals[0]).toMatchObject({orders:1,revenue_cents:2500});
+    const unzoned = await call("store-sales-report", {
+      from:"2026-10-01T02:00:00",to:"2026-10-31T00:00:00Z",group_by:"day",
+    }, STAFF);
+    expect(code(unzoned)).toBe("invalid_input");
+  });
+
+  it("refuses to label paid-status merchandise as captured revenue without a confirmed payment", async () => {
+    const base = db.tables.orders[0];
+    db.tables.orders.push({
+      ...base, id: "live-no-capture", payment_mode: "live",
+      total_cents: 2500, order_items: [{ product_title: "Jersey", quantity: 1, unit_price_cents: 2500 }],
+      order_entitlements: [],
+    });
+    const r = await call("store-sales-report", {
+      from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "day",
+    }, STAFF);
+    expect(code(r)).toBe("report_capture_unverified");
+    expect(JSON.stringify(r)).not.toContain('"revenue_cents"');
+  });
+
   it("sales report excludes sandbox and entitlement-only orders from live merchandise GMV", async () => {
     // The default fixture is a paid sandbox jersey order; it MUST NOT appear
     // in real-money sales reports. A live Flex entitlement with no merchandise
@@ -439,7 +526,7 @@ describe("store orders", () => {
         id: "live-merchandise",
         payment_mode: "live",
         total_cents: 2500,
-        order_items: [{ id: "live-line", product_title: "Jersey", quantity: 1, unit_price_cents: 2000, variant_id: "v1" }],
+        order_items: [{ id: "live-line", product_id: "product-1", product_title: "Jersey", quantity: 1, unit_price_cents: 2000, variant_id: "v1" }],
       },
       { ...base, id: "live-flex-entitlement", payment_mode: "live", total_cents: 6000, order_items: [], order_entitlements: [{ id: "flex-entitlement" }] },
       { ...base, id: "live-mixed-order", payment_mode: "live", total_cents: 8500,
@@ -447,16 +534,68 @@ describe("store orders", () => {
         order_entitlements: [{ id: "flex-plus-merchandise" }] },
       { ...base, id: "free-claim", payment_mode: "free", total_cents: 0, order_items: [{ product_title: "PDF", quantity: 1, unit_price_cents: 0 }] },
     );
+    db.tables.payments.push({
+      id: "hp-live", order_id: "live-merchandise", provider: "hitpay", provider_ref: "hp_live",
+      status: "succeeded", amount_cents: 2500, currency: "MYR", created_at: "2026-10-01T02:01:00Z",
+    });
     const input = { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z" };
     const r = await call("store-sales-report", { ...input, group_by: "product" }, STAFF);
-    expect(body(r).totals).toEqual([{ currency: "MYR", orders: 1, revenue_cents: 2500 }]);
-    expect(body(r).groups[0]).toMatchObject({ key: "Jersey", units: 1, revenue_cents: 2000 });
+    expect(body(r).totals).toEqual([{
+      currency: "MYR", orders: 1, revenue_cents: 2500,
+      captured_gross_cents: 2500, confirmed_refunds_cents: 0,
+    }]);
+    expect(body(r).groups[0]).toMatchObject({
+      key: "product-1", product_title: "Jersey", units: 1, line_value_cents: 2000,
+    });
+    expect(body(r).groups[0]).not.toHaveProperty("revenue_cents");
     const day = await call("store-sales-report", { ...input, group_by: "day" }, STAFF);
-    expect(body(day).totals).toEqual([{ currency: "MYR", orders: 1, revenue_cents: 2500 }]);
+    expect(body(day).totals).toEqual([{
+      currency: "MYR", orders: 1, revenue_cents: 2500,
+      captured_gross_cents: 2500, confirmed_refunds_cents: 0,
+    }]);
     expect(body(day).excluded_mixed_orders).toBe(1);
     db.tables.orders.find((o: any) => o.id === "live-merchandise")!.status = "pending";
+    const conflict = await call("store-sales-report", { ...input, group_by: "day" }, STAFF);
+    expect(code(conflict)).toBe("report_capture_unverified"); // a captured pending order cannot silently vanish
+    db.tables.payments.find((p: Row) => p.id === "hp-live")!.status = "pending";
     const empty = await call("store-sales-report", { ...input, group_by: "day" }, STAFF);
     expect(body(empty).message).toMatch(/no live merchandise/i);
+    expect(body(empty).excluded_unpaid_orders).toBe(1);
+  });
+
+  it("reports capture-matched gross, verified refunds and NET without counting unresolved refunds", async () => {
+    const base = db.tables.orders[0];
+    db.tables.orders.push({
+      ...base, id: "refund-merchandise", payment_mode: "live",
+      total_cents: 2500,
+      order_items: [{ id:"line-r",product_title:"Jersey",quantity:1,unit_price_cents:2000 }],
+      order_entitlements: [],
+    });
+    db.tables.payments.push({
+      id:"cap-r",order_id:"refund-merchandise",provider:"hitpay",provider_ref:"hp_refund_fixture",
+      status:"succeeded",amount_cents:2500,currency:"MYR",created_at:"2026-10-01T02:01:00Z",
+    });
+    db.tables.refund_requests = [{
+      id:"refund-r",order_id:"refund-merchandise",payment_id:"cap-r",rail_id:"hitpay-online",
+      status:"refunded",amount_cents:500,provider_ref:"rf_fixture",
+    }];
+    const input = { from:"2026-09-01T00:00:00Z",to:"2026-10-31T00:00:00Z",group_by:"day" as const };
+    const partial = await call("store-sales-report",input,STAFF);
+    expect(body(partial).totals).toEqual([{
+      currency:"MYR",orders:1,revenue_cents:2000,captured_gross_cents:2500,confirmed_refunds_cents:500,
+    }]);
+    db.tables.refund_requests[0].status = "UNVERIFIED";
+    const unknown = await call("store-sales-report",input,STAFF);
+    expect(code(unknown)).toBe("report_capture_unverified");
+    expect(JSON.stringify(unknown)).not.toContain('"revenue_cents"');
+    db.tables.refund_requests[0].status = "refunded";
+    db.tables.refund_requests[0].amount_cents = 2500;
+    db.tables.orders.find((o: Row) => o.id === "refund-merchandise")!.status = "refunded";
+    db.tables.payments.find((p: Row) => p.id === "cap-r")!.status = "refunded";
+    const fully = await call("store-sales-report",input,STAFF);
+    expect(body(fully).totals).toEqual([{
+      currency:"MYR",orders:1,revenue_cents:0,captured_gross_cents:2500,confirmed_refunds_cents:2500,
+    }]);
   });
 
   it("fails closed if a prospective live order's merchandise/entitlement classification is unavailable", async () => {
@@ -490,13 +629,24 @@ describe("store orders", () => {
     db.tables.orders = Array.from({ length: 5000 }, (_, index) => ({
       ...base, id: `live-${index}`, payment_mode: "live", total_cents: 2500,
     }));
+    db.tables.payments = db.tables.orders.map((order: Row, index: number) => ({
+      id: `cap-${index}`, order_id: order.id, provider: "hitpay",
+      provider_ref: `hp_${index}`, status: "succeeded",
+      amount_cents: 2500, currency: "MYR", created_at: "2026-10-01T02:01:00Z",
+    }));
     const input = { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "day" as const };
     const complete = await call("store-sales-report", input, STAFF);
-    expect(body(complete).totals).toEqual([{ currency: "MYR", orders: 5000, revenue_cents: 12500000 }]);
+    expect(body(complete).totals).toEqual([{
+      currency: "MYR", orders: 5000, revenue_cents: 12500000,
+      captured_gross_cents: 12500000, confirmed_refunds_cents: 0,
+    }]);
     db.serverRowCap = 1000;
     // PostgREST REST list cap does not clip an atomic jsonb RPC payload.
     const notClipped = await call("store-sales-report", input, STAFF);
-    expect(body(notClipped).totals).toEqual([{ currency: "MYR", orders: 5000, revenue_cents: 12500000 }]);
+    expect(body(notClipped).totals).toEqual([{
+      currency: "MYR", orders: 5000, revenue_cents: 12500000,
+      captured_gross_cents: 12500000, confirmed_refunds_cents: 0,
+    }]);
   });
 
   it("detects PostgREST truncation of nested order_items despite a complete parent order count", async () => {
@@ -504,18 +654,26 @@ describe("store orders", () => {
     db.tables.orders.push({
       ...base, id: "live-multi-line", payment_mode: "live", total_cents: 4500,
       order_items: [
-        { id: "line-a", product_title: "Jersey", quantity: 1, unit_price_cents: 2000 },
-        { id: "line-b", product_title: "Hoodie", quantity: 1, unit_price_cents: 2500 },
+        { id: "line-a", product_id: "product-1", variant_id: "v1", product_title: "Jersey", quantity: 1, unit_price_cents: 2000 },
+        { id: "line-b", product_id: "product-1", variant_id: "v2", product_title: "Jersey", quantity: 1, unit_price_cents: 2500 },
       ],
+    });
+    db.tables.payments.push({
+      id: "hp-multiline", order_id: "live-multi-line", provider: "hitpay",
+      provider_ref: "hp_m", status: "succeeded", amount_cents: 4500,
+      currency: "MYR", created_at: "2026-10-01T02:01:00Z",
     });
     const input = { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "product" as const };
     const complete = await call("store-sales-report", input, STAFF);
-    expect(body(complete).groups).toHaveLength(2);
+    expect(body(complete).groups).toHaveLength(1);
+    expect(body(complete).groups[0]).toMatchObject({
+      key:"product-1",orders:1,units:2,line_value_cents:4500,
+    });
     db.embeddedItemsCap = 1;
     // Unlike a PostgREST embed, the SQL jsonb_agg is computed in the same
     // PostgreSQL statement and is not truncated by a REST child-row cap.
     const stillComplete = await call("store-sales-report", input, STAFF);
-    expect(body(stillComplete).groups).toHaveLength(2);
+    expect(body(stillComplete).groups).toHaveLength(1);
   });
 
   it("fails closed when atomic snapshot RPC errors or returns malformed data", async () => {
@@ -545,7 +703,7 @@ describe("store orders", () => {
     expect(code(await call("store-sales-report", input, STAFF))).toBe("report_classification_unavailable");
   });
 
-  it("excludes historical uppercase sandbox/free modes, retains legacy null with disclosure", async () => {
+  it("excludes historical uppercase sandbox/free modes and holds legacy null OUT of captured revenue", async () => {
     const base = db.tables.orders[0];
     db.tables.orders.push(
       { ...base, id: "upper-sandbox", payment_mode: "SANDBOX", total_cents: 5000 },
@@ -555,8 +713,9 @@ describe("store orders", () => {
     const r = await call("store-sales-report", {
       from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "day",
     }, STAFF);
-    expect(body(r).totals).toEqual([{ currency: "MYR", orders: 1, revenue_cents: 2500 }]);
-    expect(body(r).basis).toMatch(/legacy unclassified/i);
+    expect(body(r).totals).toBeUndefined();
+    expect(body(r).excluded_unclassified_orders).toBe(1);
+    expect(body(r).message).toMatch(/no live merchandise/i);
   });
 
   it("bulk update goes through the product authority and skips catalog-truth failures", async () => {
