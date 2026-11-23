@@ -338,6 +338,7 @@ const ShippingSchema = z.object({
   shipping_country: z.string().trim().max(80).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
   reward_code: z.string().trim().min(2).max(40).optional().nullable(),
+  selected_gift_variant_id: z.string().uuid().nullable().optional(),
 });
 
 export const createOrderFromCart = createServerFn({ method: "POST" })

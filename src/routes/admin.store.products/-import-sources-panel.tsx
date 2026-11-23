@@ -519,9 +519,8 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             type="button"
             onClick={async () => {
               const ok = await copyTextWithFallback(APIFY_DATASET_AGENT_PROMPT);
-              ok
-                ? toast.success("Agent prompt copied")
-                : toast.error("Could not copy the agent prompt");
+              if (ok) toast.success("Agent prompt copied");
+              else toast.error("Could not copy the agent prompt");
             }}
             className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-400/40 px-4 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
           >
@@ -728,9 +727,8 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           type="button"
           onClick={async () => {
             const copied = await copyTextWithFallback(APIFY_DATASET_AGENT_PROMPT);
-            copied
-              ? toast.success("Structured product-import agent prompt copied")
-              : toast.error("Could not copy the agent prompt");
+            if (copied) toast.success("Structured product-import agent prompt copied");
+            else toast.error("Could not copy the agent prompt");
           }}
           className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/30 px-4 text-xs text-foreground hover:bg-emerald-500/10"
         >
