@@ -78,6 +78,9 @@ describe("RISK-E purchase emission cannot be driven by strangers", () => {
     // Refusal means do not emit: strict === true.
     expect(page).toContain("res?.claimed === true");
     expect(page).not.toContain("res?.claimed !== false");
+    // A transport failure does NOT authorize a client-only Purchase event.
+    const claimer = page.slice(page.indexOf("const claimPurchase: PurchaseClaimer"), page.indexOf("useEffect(() =>", page.indexOf("const claimPurchase: PurchaseClaimer")));
+    expect(claimer).toMatch(/catch\s*\{[^}]*return false;/);
   });
 
   it("no anonymous path: every caller supplies owner identity or guest proof", () => {

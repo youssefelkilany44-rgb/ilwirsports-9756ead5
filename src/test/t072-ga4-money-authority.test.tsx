@@ -246,7 +246,7 @@ describe("T-014-073 — a refund must reference the ORIGINAL transaction", () =>
       items: [item],
       value: 159,
       currency: "MYR",
-    });
+    }, async () => true);
     const purchaseTx = purchaseCalls()[0][2].transaction_id;
     expect(purchaseTx).toBe("order-server-1");
 

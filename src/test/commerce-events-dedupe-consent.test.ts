@@ -108,19 +108,19 @@ describe("T-014-070: server-authoritative purchase dedupe", () => {
     expect(gtag).toHaveBeenCalledTimes(1);
   });
 
-  it("a FAILED claim call never drops a real purchase", async () => {
+  it("NEGATIVE CONTROL: a failed server claim cannot emit or burn the retry", async () => {
     const mod = await freshModule();
     const claim = vi.fn().mockRejectedValue(new Error("network"));
     await mod.trackPurchase(PURCHASE, claim);
+    expect(gtag).not.toHaveBeenCalled();
+    await mod.trackPurchase(PURCHASE, vi.fn().mockResolvedValue(true));
     expect(gtag).toHaveBeenCalledTimes(1);
   });
 
-  it("with no claimer injected it degrades to the old client-only behaviour", async () => {
+  it("NEGATIVE CONTROL: missing server claimer never falls back to client-only Purchase", async () => {
     const mod = await freshModule();
-    await mod.trackPurchase(PURCHASE);
-    expect(gtag).toHaveBeenCalledTimes(1);
-    await mod.trackPurchase(PURCHASE);
-    expect(gtag).toHaveBeenCalledTimes(1); // still guarded locally
+    await mod.trackPurchase(PURCHASE, undefined as never);
+    expect(gtag).not.toHaveBeenCalled();
   });
 });
 

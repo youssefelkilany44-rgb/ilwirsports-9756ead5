@@ -82,12 +82,12 @@ describe("the pixel sends the id the feed publishes", () => {
     expect(feedIdFor(PRODUCT_ID)).toBe(PRODUCT_ID);
   });
 
-  it("AddToCart and Purchase carry the same ids", () => {
+  it("AddToCart and server-claimed Purchase carry the same ids", async () => {
     trackAddToCart({ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
-    trackPurchase({
+    await trackPurchase({
       items: [{ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" }],
       transaction_id: "order-1",
-    });
+    }, async () => true);
 
     expect(captured.map((c) => c.event)).toEqual(["AddToCart", "Purchase"]);
     for (const { payload } of captured) {

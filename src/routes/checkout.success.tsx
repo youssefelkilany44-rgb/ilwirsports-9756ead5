@@ -309,15 +309,16 @@ function SuccessPage() {
       // means "do not emit": emitting without the server claim re-opens the
       // double-count the claim exists to close, and the refusal itself must
       // not leak paid-state. The catch arm below is transport failure only
-      // (the request never reached the server), where the pre-014 client
-      // guard remains the fallback.
+      // (the request may or may not have reached the server); only a positive
+      // claim can authorize emission to avoid duplicate Purchase events.
       const res = await claimEmission({
         data: { order_id: orderId, ...(token ? { guest_token: token } : {}) },
       });
       return res?.claimed === true;
     } catch {
-      // Never drop a real purchase because the claim call failed.
-      return true;
+      // Receipt navigation is independent of analytics. Without a positive
+      // server claim there is no safe cross-device Purchase emission.
+      return false;
     }
   };
 
