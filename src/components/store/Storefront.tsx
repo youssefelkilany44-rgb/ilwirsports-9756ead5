@@ -17,6 +17,7 @@ import { CartDrawer } from "@/components/store/CartDrawer";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
+import { useStorePresence } from "./useStorePresence";
 import { trackViewItemList, trackSelectItem } from "@/lib/commerce-events";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
@@ -90,6 +91,7 @@ const PILLARS = [
 ] as const;
 
 export function Storefront({ source, mode, initialCategory, initialQuery, initialHome }: StorefrontProps) {
+  useStorePresence(source === "live" && mode === "real");
   const { t } = useI18n();
   const { user } = useAuth();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);

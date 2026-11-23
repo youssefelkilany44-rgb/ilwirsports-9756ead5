@@ -26,11 +26,10 @@ describe("Spec 036 admin mobile/geo/data safety", () => {
     }
   });
   it("does not generate fictional user locations when the atlas has zero mappable data", () => {
-    expect(globe).toContain('data-testid="globe-empty-geodata"');
-    expect(globe).toContain("cities.length === 0");
-    expect(globe).toContain("missing or unrecognized city data");
-    expect(globe).toContain("No player location is being guessed");
-    expect(globe).toContain('href="/admin/users?tab=directory"');
+    expect(globe).toContain("cities.length === 0 && !geoQ.isLoading");
+    expect(globe).toContain("No city or declared-country group meets the privacy threshold yet");
+    expect(globe).toContain("City fields are missing; no locations are invented.");
+    expect(globe).toContain("c.count >= minCount");
     expect(globe).toContain("pointLat={(d: any) => d.lat}");
   });
   it("keeps the strict catalog privacy health check and does not call raw products HTTP 206 healthy", () => {

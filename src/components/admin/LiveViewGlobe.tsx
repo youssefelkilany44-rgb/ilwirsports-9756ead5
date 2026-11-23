@@ -40,6 +40,7 @@ type CityPoint = {
   active7d: number;
   new30d: number;
   topSport: string;
+  precision: "city" | "country";
 };
 
 /** Smoothly animating integer for the HUD tickers. */
@@ -90,13 +91,25 @@ class GlobeErrorBoundary extends Component<
   }
 }
 
-export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => void }) {
+export function LiveViewGlobe({
+  onOpenCity,
+  minCount = 3,
+  includeInternalTest = false,
+  showcase = false,
+}: {
+  onOpenCity?: (city: string) => void;
+  minCount?: number;
+  includeInternalTest?: boolean;
+  showcase?: boolean;
+}) {
   const geoFn = useServerFn(getAdminUsersGeo);
   const feedFn = useServerFn(getLiveGlobeEvents);
 
   const geoQ = useQuery({
-    queryKey: ["admin-users-geo"],
-    queryFn: () => geoFn(),
+    queryKey: ["admin-users-geo", includeInternalTest, minCount],
+    queryFn: () => geoFn({
+      data: { includeInternalTest, privacyLevel: minCount >= 5 ? "showcase" : "operations" },
+    }),
     staleTime: 60_000,
   });
 
@@ -105,6 +118,7 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
   const feedQ = useQuery({
     queryKey: ["admin-live-globe-feed"],
     queryFn: () => feedFn({ data: { limit: 40 } }),
+    enabled: !showcase,
     refetchInterval: FEED_POLL_MS,
     staleTime: 15_000,
   });
@@ -148,20 +162,28 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
     return () => el_cleanup(wrapRef.current);
   }, [mounted, size.w, size.h]);
 
-  const cities: CityPoint[] = useMemo(
-    () =>
-      ((geoQ.data?.cities ?? []) as any[])
-        .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng))
-        .map((c) => ({ ...c })),
-    [geoQ.data],
-  );
+  const cities: CityPoint[] = useMemo(() => {
+    const actualCities = ((geoQ.data?.cities ?? []) as any[])
+      .filter((c) => c.count >= minCount && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+      .map((c) => ({ ...c, precision: "city" as const }));
+    // Country fallback represents users' explicitly declared country ONLY,
+    // never an inferred city or a real-time position.
+    const countries = ((geoQ.data?.countryFallbacks ?? []) as any[])
+      .filter((c) => c.count >= minCount && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+      .map((c) => ({
+        ...c, city: c.country, precision: "country" as const,
+        topSport: "Country-level only",
+      }));
+    return [...actualCities, ...countries];
+  }, [geoQ.data, minCount]);
 
   // user_id → city hint map so realtime ripples land on real mapped cities.
   // The aggregate endpoint doesn't expose per-user rows (privacy by design),
   // so we derive hints from city presence only when the feed provides them.
   const cityByUser = useMemo(() => new Map<string, string>(), []);
 
-  const realtime = useLiveGlobeEvents(cityByUser);
+  // Showcase is aggregate-only: no realtime subscriptions or individual event feed.
+  const realtime = useLiveGlobeEvents(cityByUser, !showcase);
 
   // ---- Shockwave rings -------------------------------------------------------
   type Ring = {
@@ -192,6 +214,7 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
 
   // Realtime events → instant shockwaves.
   useEffect(() => {
+    if (showcase) return;
     const off = realtime.onEvent((ev: LiveGlobeEvent) => {
       if (!ev.city) return;
       spawnRing(ev.city, toneForType(ev.type), ev.type === "signup" ? 4.5 : 3.6, 2.2);
@@ -199,11 +222,12 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
     return () => {
       off();
     };
-  }, [realtime, spawnRing]);
+  }, [realtime, spawnRing, showcase]);
 
   // Polling feed → shockwaves for anything newer than the last seen row.
   const lastFeedTsRef = useRef<string | null>(null);
   useEffect(() => {
+    if (showcase) return;
     const items: LiveGlobeFeedEvent[] = feedQ.data?.events ?? [];
     if (!items.length) return;
     const newest = items[0]?.ts ?? null;
@@ -214,33 +238,10 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
       if (!it.ts || it.ts <= prev) continue;
       if (it.city) spawnRing(it.city, toneForType(it.type), 3.6, 1.8);
     }
-  }, [feedQ.data, spawnRing]);
+  }, [feedQ.data, spawnRing, showcase]);
 
-  // ---- Visitor arcs (hub → spoke between top hubs with live activity) --------
-  const arcsData = useMemo(() => {
-    const hubs = [...cities].sort((a, b) => b.active7d - a.active7d).slice(0, 4);
-    if (hubs.length < 2) return [];
-    const out: {
-      startLat: number;
-      startLng: number;
-      endLat: number;
-      endLng: number;
-      color: string[];
-    }[] = [];
-    for (let i = 0; i < hubs.length - 1; i++) {
-      for (let j = i + 1; j < hubs.length; j++) {
-        if (hubs[i].active7d === 0 && hubs[j].active7d === 0) continue;
-        out.push({
-          startLat: hubs[i].lat,
-          startLng: hubs[i].lng,
-          endLat: hubs[j].lat,
-          endLng: hubs[j].lng,
-          color: ["#10b981", "#00d9ff"],
-        });
-      }
-    }
-    return out.slice(0, 6);
-  }, [cities]);
+  // No synthetic paths: city associations do not prove travel between hubs.
+  const arcsData: never[] = [];
 
   const maxCount = Math.max(1, ...cities.map((c) => c.count));
 
@@ -250,11 +251,11 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
         d.new30d > 0 ? `+${d.new30d} new / 30d` : "no new sign-ups in 30d";
       return `
         <div style="background:#02080af2;border:1px solid #064e3b;padding:10px 12px;border-radius:10px;color:#d1fae5;font-family:system-ui;font-size:12px;min-width:180px">
-          <div style="font-weight:700;color:#6ee7b7;font-size:13px">${d.city}, ${d.country}</div>
+          <div style="font-weight:700;color:#6ee7b7;font-size:13px">${d.precision === "country" ? d.country : d.city + ", " + d.country}</div>
           <div style="margin-top:4px">${d.count} players · ${d.active7d} active 7d</div>
-          <div style="opacity:.75">Top sport: ${d.topSport}</div>
+          <div style="opacity:.75">${d.precision === "country" ? "Declared country only; city unreported" : "Top sport: " + d.topSport}</div>
           <div style="opacity:.75">${growth7d}</div>
-          <div style="margin-top:4px;opacity:.55;font-size:10px">Click to drill down</div>
+          <div style="margin-top:4px;opacity:.55;font-size:10px">${d.precision === "country" ? "Country aggregate; not a precise location" : "Click to drill down"}</div>
         </div>`;
     },
     [],
@@ -263,7 +264,7 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
   // ---- HUD metrics ------------------------------------------------------------
   const totals = geoQ.data?.totals;
   const summary = feedQ.data?.summary;
-  const eventsPerMin = feedQ.data?.eventsPerMinute ?? 0;
+  const eventsPerMin = showcase ? 0 : feedQ.data?.eventsPerMinute ?? 0;
   const retryGlobe = () => {
     setGlobeAttempt((attempt) => attempt + 1);
     setGlobeCapability(detectWebGL2());
@@ -288,7 +289,7 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
             {cities.map((city) => (
               <tr key={`${city.city}:${city.country}`} className="border-t border-emerald-900/30">
                 <td className="px-3 py-2">
-                  {city.city}, {city.country}
+                  {city.precision === "country" ? city.country + " (declared)" : city.city + ", " + city.country}
                 </td>
                 <td className="px-3 py-2">{city.count}</td>
                 <td className="px-3 py-2">{city.active7d}</td>
@@ -309,9 +310,10 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 lg:grid-cols-[1fr_280px]">
+      <div className={showcase ? "grid min-w-0 grid-cols-1 gap-3" : "grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_280px]"}>
         <div
-          className="relative overflow-hidden rounded-xl border border-emerald-900/50"
+          ref={wrapRef}
+          className="relative min-w-0 overflow-hidden rounded-xl border border-emerald-900/50"
           style={{ background: CANVAS_BG, minHeight: 460 }}
           data-testid="live-view-globe"
         >
@@ -326,16 +328,30 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
             <HudCell icon={<Globe2 className="h-3 w-3 text-emerald-300" />} label="Countries">
               <AnimatedNumber value={totals?.countries ?? 0} />
             </HudCell>
-            <HudCell icon={<Activity className="h-3 w-3 text-emerald-300" />} label="Events/min">
-              <AnimatedNumber value={eventsPerMin} />
-            </HudCell>
+            {!showcase && (
+              <HudCell icon={<Activity className="h-3 w-3 text-emerald-300" />} label="Events/min">
+                <AnimatedNumber value={eventsPerMin} />
+              </HudCell>
+            )}
             <HudCell icon={<span className="text-[9px]">HUB</span>} label="Top hub">
               {totals?.topCity ?? "—"}
             </HudCell>
           </div>
 
-          {/* Liveness truth badge */}
-          <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-full border border-emerald-900/60 bg-[#02080acc] px-2.5 py-1 text-[10px] backdrop-blur-md">
+          {geoQ.isError && (
+            <div role="alert" className="absolute left-3 right-3 top-32 z-10 rounded-xl border border-rose-500/40 bg-black/90 p-3 text-xs text-rose-100">
+              Geographic data could not be loaded; no map pins or counts are being inferred.
+            </div>
+          )}
+          {cities.length === 0 && !geoQ.isLoading && !geoQ.isError && (
+            <div className="pointer-events-none absolute left-3 right-3 top-32 z-10 rounded-xl border border-amber-400/30 bg-[#02080ae0] p-3 text-center text-xs text-amber-100 shadow-lg">
+              No city or declared-country group meets the privacy threshold yet.
+              {geoQ.data?.totals?.unmapped ? " City fields are missing; no locations are invented." : ""}
+            </div>
+          )}
+
+          {/* Never expose realtime feed status in aggregate-only showcase. */}
+          {!showcase && <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-full border border-emerald-900/60 bg-[#02080acc] px-2.5 py-1 text-[10px] backdrop-blur-md">
             <span
               className={`inline-block h-1.5 w-1.5 rounded-full ${
                 realtime.channelsLive > 0 ? "animate-pulse bg-emerald-400" : "bg-amber-400"
@@ -344,24 +360,11 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
             {realtime.channelsLive > 0
               ? `Realtime live · ${realtime.channelsLive} channel${realtime.channelsLive === 1 ? "" : "s"}`
               : "Polling mode · 20s"}
-          </div>
+          </div>}
 
           {geoQ.isLoading || !mounted ? (
             <div className="flex h-[460px] items-center justify-center text-sm text-emerald-200/60">
               Loading live view…
-            </div>
-          ) : cities.length === 0 ? (
-            <div data-testid="globe-empty-geodata" className="flex min-h-[460px] flex-col items-center justify-center gap-3 px-5 pb-16 pt-32 text-center">
-              <Globe2 className="h-9 w-9 text-emerald-300/50" aria-hidden="true" />
-              <p className="text-base font-semibold text-emerald-100">No mappable cities yet</p>
-              <p className="max-w-xs text-xs leading-relaxed text-emerald-200/70">
-                {geoQ.data?.totals?.unmapped
-                  ? `${geoQ.data.totals.unmapped} accounts have missing or unrecognized city data. No player location is being guessed.`
-                  : "No city group meets the required data and privacy threshold yet."}
-              </p>
-              <a href="/admin/users?tab=directory" className="inline-flex min-h-11 items-center rounded-full border border-emerald-400/40 px-4 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-                Review city data in Directory
-              </a>
             </div>
           ) : globeCapability === null ? (
             <div className="flex h-[460px] items-center justify-center text-sm text-emerald-200/60">
@@ -386,14 +389,14 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
                 pointLng={(d: any) => d.lng}
                 pointAltitude={(d: any) => 0.02 + (d.count / maxCount) * 0.42}
                 pointRadius={(d: any) => 0.24 + (d.active7d / maxCount) * 0.9}
-                pointColor={(d: any) => (d.active7d > 0 ? "#10b981" : "#0f766e")}
+                pointColor={(d: any) => (d.precision === "country" ? "#fbbf24" : d.active7d > 0 ? "#10b981" : "#0f766e")}
                 pointResolution={8}
                 pointLabel={pointLabel}
                 onPointClick={(d: any) => {
                   if (globeRef.current?.pointOfView) {
                     globeRef.current.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.4 }, 850);
                   }
-                  onOpenCity?.(d.city);
+                  if (d.precision === "city") onOpenCity?.(d.city);
                 }}
                 ringsData={rings}
                 ringLat={(d: any) => d.lat}
@@ -421,16 +424,16 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
 
         </div>
 
-        <LiveEventTicker
-          events={[
-            ...(feedQ.data?.events ?? []).map((e) => ({
+        {!showcase && (
+          <LiveEventTicker
+            events={(feedQ.data?.events ?? []).map((e) => ({
               ...e,
               source: "poll" as const,
-            })),
-          ]}
-          loading={feedQ.isLoading}
-          error={!!feedQ.error}
-        />
+            }))}
+            loading={feedQ.isLoading}
+            error={!!feedQ.error}
+          />
+        )}
       </div>
     </div>
   );

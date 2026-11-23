@@ -32,7 +32,9 @@ describe("FUNNEL · onboarding telemetry honesty", () => {
   });
 
   it("reads real analytics_events rows (no mock data source)", () => {
-    expect(analytics).toContain('"analytics_events"');
+    // The route uses a server function, which reads real analytics_events.
+    const server = read("src/lib/admin-analytics.functions.ts");
+    expect(server).toContain('"analytics_events"');
     expect(analytics.toLowerCase()).not.toContain("mockdata");
   });
 
@@ -95,8 +97,8 @@ describe("ATLAS · drill-down reachability", () => {
   const globe = read("src/components/admin/LiveViewGlobe.tsx");
 
   it("globe pin clicks open the CityDrilldownSheet via onOpenCity", () => {
-    expect(globe).toContain("onOpenCity?.(d.city)");
-    expect(atlas).toContain("<LiveViewGlobe onOpenCity={onOpenCity} />");
+    expect(globe).toContain('if (d.precision === "city") onOpenCity?.(d.city);');
+    expect(atlas).toContain("<LiveViewGlobe onOpenCity={onOpenCity} minCount={PRIVACY_MIN_CITY_COUNT} includeInternalTest={includeInternalTest} />");
     expect(atlas).toContain("getGrowthAtlasCityDrill");
   });
 

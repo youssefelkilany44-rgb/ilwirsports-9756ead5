@@ -30,9 +30,14 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
   const [showcase, setShowcase] = useState(false);
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
 
+  // Showcase may never inherit the internal/test switch from Operations.
+  const eligibleScope = showcase ? false : includeInternalTest;
   const q = useQuery({
-    queryKey: ["admin-growth-atlas", includeInternalTest],
-    queryFn: () => geoFn({ data: { includeInternalTest } as any }),
+    queryKey: ["admin-growth-atlas", eligibleScope, showcase],
+    queryFn: () => geoFn({ data: {
+      includeInternalTest: eligibleScope,
+      privacyLevel: showcase ? "showcase" : "operations",
+    } as any }),
     staleTime: 60_000,
   });
 
@@ -50,7 +55,7 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
   const hiddenOpsCities = cities.length - opsCities.length;
   const hiddenShowcaseCities = cities.length - showcaseCities.length;
 
-  const capturedAt = q.data ? new Date().toISOString() : null;
+  const capturedAt = q.dataUpdatedAt ? new Date(q.dataUpdatedAt).toISOString() : null;
 
   return (
     <div className="space-y-4">
@@ -109,6 +114,7 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
           totals={totals}
           cities={opsCities}
           hiddenCities={hiddenOpsCities}
+          includeInternalTest={includeInternalTest}
           onOpenCity={setSelectedCity}
           loading={q.isLoading}
         />
@@ -141,12 +147,14 @@ function OperationsView({
   totals,
   cities,
   hiddenCities,
+  includeInternalTest,
   onOpenCity,
   loading,
 }: {
   totals: any;
   cities: any[];
   hiddenCities: number;
+  includeInternalTest: boolean;
   onOpenCity: (c: string) => void;
   loading: boolean;
 }) {
@@ -160,11 +168,15 @@ function OperationsView({
       </div>
 
       <UnmappedLocationNote unmapped={totals.unmapped ?? 0} />
+      <p className="text-xs leading-relaxed text-emerald-200/70">
+        Emerald pins show verified city groups of at least {PRIVACY_MIN_CITY_COUNT} players.
+        Gold pins show an explicitly declared country when a city is missing; they do not reveal where a player is right now.
+      </p>
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20 p-2">
         {/* Shopify-style 360 live view: realtime shockwaves + polling feed.
             Clicking a city pin opens the same drill-down sheet as the table. */}
-        <LiveViewGlobe onOpenCity={onOpenCity} />
+        <LiveViewGlobe onOpenCity={onOpenCity} minCount={PRIVACY_MIN_CITY_COUNT} includeInternalTest={includeInternalTest} />
       </div>
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20">
@@ -246,7 +258,7 @@ function ShowcaseView({
       </div>
 
       <div className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
-        <LiveViewGlobe />
+        <LiveViewGlobe minCount={SHOWCASE_MIN_CITY_COUNT} includeInternalTest={false} showcase />
       </div>
 
       <p className="text-center text-[10px] text-emerald-200/40">

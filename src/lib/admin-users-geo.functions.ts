@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import {
+  resolveDeclaredCountry,
+  COUNTRY_AGGREGATE_PRIVACY_MIN,
+  COUNTRY_SHOWCASE_PRIVACY_MIN,
+} from "@/lib/admin-country-coordinates";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -16,13 +21,19 @@ async function assertAdmin(supabase: any, userId: string) {
  */
 export const getAdminUsersGeo = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d?: { includeInternalTest?: boolean }) =>
-    z.object({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
+  .inputValidator((d?: { includeInternalTest?: boolean; privacyLevel?: "operations" | "showcase" }) =>
+    z.object({
+      includeInternalTest: z.boolean().optional(),
+      privacyLevel: z.enum(["operations", "showcase"]).optional(),
+    }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const includeInternalTest = !!data?.includeInternalTest;
+    // Showcase always strips internal/test even if the client requests otherwise.
+    const includeInternalTest = data?.privacyLevel === "showcase" ? false : !!data?.includeInternalTest;
+    const minimumGroupCount = data?.privacyLevel === "showcase"
+      ? COUNTRY_SHOWCASE_PRIVACY_MIN : COUNTRY_AGGREGATE_PRIVACY_MIN;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { normalizeCountryName, resolveCity } = await import("@/lib/admin-cities");
@@ -134,6 +145,12 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     let onlineNow = 0;
     let active7d = 0;
     const monthGrowth = new Map<string, number>();
+    // Declared country is not a measured current location. When city is missing,
+    // aggregate ONLY the user's explicit preferred country, never infer a city.
+    const countryFallbacks = new Map<string, {
+      code: string; country: string; lat: number; lng: number;
+      count: number; active7d: number; new30d: number;
+    }>();
     let unmapped = 0;
 
     for (const p of profiles) {
@@ -148,10 +165,25 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         const explicitCountry = normalizeCountryName(
           preferredCountryByUser.get(p.id),
         );
-        if (explicitCountry) countrySet.add(explicitCountry);
+        if (explicitCountry) {
+          countrySet.add(explicitCountry);
+          const anchor = resolveDeclaredCountry(explicitCountry);
+          // Only classified real, non-orphan users can qualify a country
+          // group; test accounts must never create location pins.
+          if (anchor && kindByUser.get(p.id) === "real" && !orphanIds.has(p.id)) {
+            const group = countryFallbacks.get(anchor.code) ?? { ...anchor, count: 0, active7d: 0, new30d: 0 };
+            group.count++;
+            if (activeIds.has(p.id)) group.active7d++;
+            if (p.created_at && p.created_at > d30) group.new30d++;
+            countryFallbacks.set(anchor.code, group);
+          }
+        }
         unmapped++;
         continue;
       }
+      // Internal/test profiles may contribute to explicitly widened admin
+      // counters, but MUST NEVER qualify or color a geographic pin.
+      if (kindByUser.get(p.id) !== "real" || orphanIds.has(p.id)) continue;
       countrySet.add(coord.country);
       const key = coord.key;
       let b = buckets.get(key);
@@ -189,7 +221,11 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       };
     });
 
-    const topCity = cities.slice().sort((a, b) => b.count - a.count)[0]?.city ?? "—";
+    // Never leak a below-threshold city's name through the HUD "Top hub"
+    // while its map pin and city list are suppressed.
+    const topCity = cities
+      .filter((city) => city.count >= minimumGroupCount)
+      .sort((a, b) => b.count - a.count)[0]?.city ?? "—";
 
     const growth = Array.from(monthGrowth.entries())
       .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -208,7 +244,11 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       .map(([name, count]) => ({ name, count }));
 
     return {
-      cities,
+      // Server-side privacy filtering prevents suppressed bucket names/counts
+      // from ever reaching the browser, including Showcase network responses.
+      cities: cities.filter((city) => city.count >= minimumGroupCount),
+      countryFallbacks: Array.from(countryFallbacks.values())
+        .filter((bucket) => bucket.count >= minimumGroupCount),
       totals: {
         users: includeInternalTest ? totalProfilesCount : totalRealCount,
         countries: countrySet.size,

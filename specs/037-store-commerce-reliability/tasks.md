@@ -18,7 +18,7 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 | 037-09 Product bundles and optional gifts | P1 | UNSTARTED | `product_bundles`, quote/fulfillment; select gift, inventory cap, shipping compatibility | Complete the Kit / free gifts |
 | 037-10 Import one-link/PagePilot/Firecrawl/APIFY | P1 | UNSTARTED | import draft extractor, SSRF/idempotency/media rights/preview; REA security vet before any install | One-link product import + Fetch |
 | 037-11 Live conversion funnel truthful metrics | P1 | FOCUSED_TESTED | event timestamps/real SQL, no invented real-time streams; replay/late events | 258 views static funnel |
-| 037-12 Analytics dashboards + live customer map | P1 | DEPLOY_REQUESTED | `admin.store.analytics.tsx`; source count freshness, privacy, segmentation, geo accuracy | Shopify Live View screenshots |
+| 037-12 Analytics dashboards + live customer map | P1 | FOCUSED_TESTED | `admin.store.analytics.tsx`; source count freshness, privacy, segmentation, geo accuracy | Shopify Live View screenshots |
 | 037-13 Merchant feeds & marketplaces | P1 | UNSTARTED | Google Merchant API + TikTok/Shopee export; correct availability/price changes with receipts | Google Merchant, XLSX, stock/feed |
 | 037-14 Product page and storefront UX | P1 | UNSTARTED | price parity, five pillars, mobile readability, fast actions, accessible variants | Product page, Shopify-inspired UI |
 | 037-15 Store Brain marketing & attribution | P2 | UNSTARTED | draft experiments require approval; event attribution, privacy, campaign state | Marketing brain |

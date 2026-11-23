@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
 import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { StoreLiveView } from "@/components/admin/StoreLiveView";
 import {
   LineChart,
   ShoppingCart,
@@ -225,7 +226,7 @@ function AnalyticsPage() {
   };
 
   return (
-    <div className="p-6 md:p-10">
+    <div className="p-3 sm:p-6 md:p-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <LineChart className="h-6 w-6 text-emerald-400" />
@@ -319,6 +320,10 @@ function AnalyticsPage() {
           </button>
         </div>
       </div>
+
+      {mode === "live" && (
+        <div className="mb-5"><StoreLiveView /></div>
+      )}
 
       {analyticsUnavailable && !unauthorized && (
         <div

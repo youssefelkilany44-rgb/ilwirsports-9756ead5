@@ -70,7 +70,7 @@ function normalize(
   };
 }
 
-export function useLiveGlobeEvents(cityByUser: Map<string, string>) {
+export function useLiveGlobeEvents(cityByUser: Map<string, string>, enabled = true) {
   const [events, setEvents] = useState<LiveGlobeEvent[]>([]);
   const [channelsLive, setChannelsLive] = useState(0);
   const handlersRef = useRef<Set<Handler>>(new Set());
@@ -87,7 +87,11 @@ export function useLiveGlobeEvents(cityByUser: Map<string, string>) {
   );
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!enabled || typeof window === "undefined") {
+      setChannelsLive(0);
+      setEvents([]);
+      return;
+    }
 
     const tables: { table: string; filter?: string }[] = [
       { table: "profiles" },
@@ -135,7 +139,7 @@ export function useLiveGlobeEvents(cityByUser: Map<string, string>) {
       cancelled = true;
       for (const ch of channels) void supabase.removeChannel(ch);
     };
-  }, [emit]);
+  }, [emit, enabled]);
 
   const onEvent = (h: Handler) => {
     handlersRef.current.add(h);
