@@ -175,7 +175,11 @@ export const getCart = createServerFn({ method: "GET" })
       if (claimError) throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
       if (!existingClaim) {
         signup_pct = 10;
-        signup_discount = Math.round((subtotal * signup_pct) / 100);
+        // The final quote applies the welcome benefit only after product-level
+        // bundle savings. Showing 10% of the original subtotal overpromised
+        // the final amount (e.g. RM2.00 instead of RM1.80 on a RM20 cart
+        // already discounted 10% by a bundle).
+        signup_discount = Math.round((Math.max(0, subtotal - bundle_discount) * signup_pct) / 100);
       }
     }
 

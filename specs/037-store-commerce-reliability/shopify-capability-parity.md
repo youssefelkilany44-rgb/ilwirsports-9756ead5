@@ -33,3 +33,6 @@ Updated 2026-11-23 MYT. This is a **source-and-evidence map**, not a declaration
 ## Release truth, not just checkmarks
 
 Current public browser smoke: 27/27 guest checks passed (2026-11-23 MYT). Product pricing and shipping data are from SELECT-only production database queries. New cart preview code is branch-local pending review and deployment. Real charge, provider signature, refund, inventory receipt, authenticated admin UI, and external marketplace acceptance remain UNVERIFIED. Shopify parity and full store launch verdict: **NOT READY**.
+
+
+**2026-11-23 targeted parity update:** Independent read-only review identified missing cart-versus-canonical-quote coverage. The new regression first failed on a 10% bundle + 10% first-purchase scenario (cart RM2.00 welcome vs canonical RM1.80) and passed after using the discounted subtotal as the welcome basis. The direct shipping-read failure test also passes. This validates one compound-discount scenario only, not full tier/promo combination parity.

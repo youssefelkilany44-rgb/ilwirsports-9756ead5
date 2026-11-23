@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { resolveCapabilities } from "@/lib/product-capabilities";
+import { calculateCommerceQuote } from "@/lib/commerce-quote";
 
 const cartHarness = vi.hoisted(() => ({
   getCartHandler: null as null | ((args: { context: unknown }) => Promise<any>),
@@ -188,6 +189,8 @@ describe("getCart capability projections drive the real preview", () => {
       .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
     await expect(preview([product({ product_kind: "physical" })], { shippingRates: null }))
       .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
+    await expect(preview([product({ product_kind: "physical" })], { shippingReadError: "network down" }))
+      .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
   });
 
   it.each([
@@ -225,6 +228,29 @@ describe("getCart capability projections drive the real preview", () => {
     });
     expect(malformed.bundle_discount).toBe(0);
     expect(malformed.bundle_id).toBe(null);
+  });
+
+  it("matches authoritative bundle-then-welcome quote money without overpromising discounts", async () => {
+    const goods = [product({ product_kind: "physical" }),
+      product({ id: "product-b", product_kind: "physical" })];
+    const bundleRows = [{ id: "bundle-a", product_ids: ["product-a", "product-b"], discount_pct: 10 }];
+    const cart = await preview(goods, { bundleRows, paidCount: 0, welcomeClaim: null });
+    const quote = calculateCommerceQuote({
+      lines: [
+        { product_id: "product-a", variant_id: "variant-a", product_kind: "physical", quantity: 1,
+          currency: "MYR", preorder: false, unit_price_cents: 1000 },
+        { product_id: "product-b", variant_id: "variant-b", product_kind: "physical", quantity: 1,
+          currency: "MYR", preorder: false, unit_price_cents: 1000 },
+      ],
+      membership: { tier: "free", welcome_eligible: true },
+      product_rules: [],
+      bundle_rules: [{ id: "bundle-a", product_ids: ["product-a", "product-b"], percent: 10 }],
+      shipping: { region: "MY", rate_cents: 1000, free_above_cents: null, currency: "MYR" },
+      tax_cents: 0,
+    });
+    expect(cart.bundle_discount).toBe(quote.product_discounts[0].amount_cents);
+    expect(cart.signup_discount).toBe(quote.order_discounts[0].amount_cents);
+    expect(cart.total).toBe(quote.grand_total_cents);
   });
 
   it("refuses a failed paid-history count instead of inventing a first-purchase 10%", async () => {
