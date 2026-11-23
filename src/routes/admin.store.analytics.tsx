@@ -531,14 +531,14 @@ function AnalyticsPage() {
             (funnel?.views ?? 0) === 0,
         )}
         emptyTitle="There are no orders yet"
-        emptyMessage="No customer orders or checkout activity recorded for this period yet. As customers browse products and complete orders, conversion metrics and revenue will appear here."
+        emptyMessage="No recorded store-view or server checkout events in this period. Event counts are not unique visitor counts."
         onRetry={() => refetch()}
       >
         {data && funnel && orders && (
           <>
             <div className="grid gap-4 md:grid-cols-1">
               <FunnelCard
-                title={mode === "live" ? "Live Conversion Funnel" : "Preview · Sandbox Funnel"}
+                title={mode === "live" ? "Live store events and order outcomes" : "Preview sandbox events"}
                 tone={mode === "live" ? "emerald" : "amber"}
                 funnel={funnel}
                 orders={orders}
@@ -548,13 +548,13 @@ function AnalyticsPage() {
             {(data as any).guest_vs_authed && (
               <div className="mt-6 grid gap-4 md:grid-cols-2">
                 <GvaCard
-                  label="Guest checkouts"
+                  label="Guest checkout events"
                   tone="amber"
                   row={(data as any).guest_vs_authed.guest}
                   conv={(data as any).guest_vs_authed.guest_conversion_pct}
                 />
                 <GvaCard
-                  label="Authed checkouts"
+                  label="Signed-in checkout events"
                   tone="emerald"
                   row={(data as any).guest_vs_authed.authed}
                   conv={(data as any).guest_vs_authed.authed_conversion_pct}
@@ -565,10 +565,10 @@ function AnalyticsPage() {
             <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-card">
               <div className="border-b border-border px-5 py-3">
                 <h2 className="font-display text-sm font-semibold text-foreground">
-                  Per-version funnel · {mode}
+                  Per-version event funnel · {mode}
                 </h2>
                 <p className="text-[11px] text-muted-foreground">
-                  store_events tagged with mode=<code className="text-muted-foreground">{mode}</code> and
+                  Recorded events tagged with mode=<code className="text-muted-foreground">{mode}</code> and
                   version_id.
                 </p>
               </div>
@@ -581,7 +581,7 @@ function AnalyticsPage() {
                       <th className="px-4 py-2 text-right">Checkout start</th>
                       <th className="px-4 py-2 text-right">Paid</th>
                       <th className="px-4 py-2 text-right">Failed</th>
-                      <th className="px-4 py-2 text-right">Conv %</th>
+                      <th className="px-4 py-2 text-right">Pay / cart events</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -602,7 +602,7 @@ function AnalyticsPage() {
                         <td className="px-4 py-2 text-right text-emerald-300 tabular-nums font-mono">{v.payment_success}</td>
                         <td className="px-4 py-2 text-right text-rose-300 tabular-nums font-mono">{v.payment_failure}</td>
                         <td className="px-4 py-2 text-right font-mono text-foreground tabular-nums">
-                          {v.conversion_pct}%
+                          {v.cart_add > 0 ? `${v.conversion_pct}%` : "N/A"}
                         </td>
                       </tr>
                     ))}
@@ -638,18 +638,18 @@ function FunnelCard({
   const accent = tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   return (
     <div className={`rounded-3xl border bg-card p-5 ${ring}`}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className={`font-display text-sm font-bold uppercase tracking-widest ${accent}`}>
           {title}
         </h3>
-        <span className="text-[11px] text-muted-foreground font-mono">last {funnel.views} views</span>
+        <span className="text-[11px] text-muted-foreground font-mono">{funnel.views} store-view events</span>
       </div>
 
       <div className="mt-4 space-y-2.5">
-        <Stage icon={Eye} label="Views" value={funnel.views} max={funnel.views} accent={accent} />
+        <Stage icon={Eye} label="Store-view events" value={funnel.views} max={funnel.views} accent={accent} />
         <Stage
           icon={ShoppingCart}
-          label="Cart adds"
+          label="Cart-add events"
           value={funnel.cart_add}
           max={funnel.views}
           accent={accent}
@@ -663,44 +663,44 @@ function FunnelCard({
         />
         <Stage
           icon={CreditCard}
-          label="Paid orders"
+          label="Payment-success events"
           value={funnel.payment_success}
           max={funnel.views}
           accent={accent}
         />
       </div>
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground" data-testid="checkout-metric-definition">
-        Orders created are counted only after a validated order is saved by the server.
-        Opening checkout alone is not counted here. A separate reached-checkout session
-        metric is not yet available; do not interpret this number as checkout page visits.
+        Store views and cart adds count recorded events, not unique visitors or sessions.
+        Payment success counts server events, not unique customers. Ratios below compare
+        event counts and are not customer conversion rates. Orders created are counted only
+        after server validation; opening checkout alone is not counted.
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-3">
         <div>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            View &rarr; Pay
+            View / pay events
           </span>
           <p className={`font-display text-lg font-bold tabular-nums font-mono ${accent}`}>
-            {funnel.conversion_pct}%
+            {funnel.views > 0 ? `${funnel.conversion_pct}%` : "N/A"}
           </p>
         </div>
         <div>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Cart &rarr; Pay
+            Cart / pay events
           </span>
           <p className="font-display text-lg font-bold text-foreground tabular-nums font-mono">
             {funnel.cart_add > 0
-              ? Math.round((funnel.payment_success / funnel.cart_add) * 1000) / 10
-              : 0}
-            %
+              ? `${Math.round((funnel.payment_success / funnel.cart_add) * 1000) / 10}%`
+              : "N/A"}
           </p>
         </div>
         <div>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Order created &rarr; Pay
+            Order / pay events
           </span>
           <p className="font-display text-lg font-bold text-foreground tabular-nums font-mono">
-            {funnel.checkout_completion_pct}%
+            {funnel.checkout_start > 0 ? `${funnel.checkout_completion_pct}%` : "N/A"}
           </p>
         </div>
       </div>
@@ -782,8 +782,8 @@ function GvaCard({
           <p className="mt-0.5 font-bold text-rose-300 tabular-nums font-mono">{row.payment_failure}</p>
         </div>
         <div className="rounded-xl bg-card/60 p-2">
-          <p className="text-[10px] uppercase text-muted-foreground">Conv %</p>
-          <p className="mt-0.5 font-bold text-foreground tabular-nums font-mono">{conv}%</p>
+          <p className="text-[10px] uppercase text-muted-foreground">Pay / order events</p>
+          <p className="mt-0.5 font-bold text-foreground tabular-nums font-mono">{row.checkout_start > 0 ? `${conv}%` : "N/A"}</p>
         </div>
       </div>
     </div>
