@@ -150,6 +150,10 @@ function fakeClient() {
                     ? (refundRefCounts.get(String(refund.provider_ref)) ?? 0) : 0,
                 })),
               refund_count: (db.tables.refund_requests ?? []).filter((refund) => refund.order_id === o.id).length,
+              refund_cross_order_conflict: (db.tables.refund_requests ?? []).some((refund) =>
+                (db.tables.payments ?? []).some((payment) =>
+                  payment.id === refund.payment_id && payment.order_id === o.id &&
+                  refund.order_id !== o.id)),
               order_entitlements: undefined,
             })),
           },

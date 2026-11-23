@@ -60,6 +60,18 @@ AS $$
       COALESCE(SUM(item_n + entitlement_n + payment_n + refund_n), 0) <= 10000 AS payload_ok
     FROM child_counts
   ),
+  -- A refund can be filed under the wrong order_id while its
+  -- payment_id points at a captured payment for an in-window order. Detect
+  -- that mismatch against the WHOLE ledger, still in this MVCC statement;
+  -- otherwise a confirmed partial refund could disappear from net sales.
+  -- Scan the refund ledger once, not in a per-order correlated full scan.
+  cross_refund_order_conflicts AS MATERIALIZED (
+    SELECT DISTINCT capture.order_id
+    FROM public.refund_requests AS mismatch
+    JOIN public.payments AS capture ON capture.id = mismatch.payment_id
+    JOIN candidates AS window_order ON window_order.id = capture.order_id
+    WHERE mismatch.order_id IS DISTINCT FROM capture.order_id
+  ),
   snap AS MATERIALIZED (
     SELECT
       o.id, o.created_at, o.status, o.total_cents, o.subtotal_cents,
@@ -134,7 +146,11 @@ AS $$
           ORDER BY id LIMIT 100
         ) AS r
       ), '[]'::jsonb) AS refund_rows,
-      c.refund_n AS refund_count
+      c.refund_n AS refund_count,
+      EXISTS (
+        SELECT 1 FROM cross_refund_order_conflicts AS anomaly
+        WHERE anomaly.order_id = o.id
+      ) AS refund_cross_order_conflict
     FROM candidates o
     JOIN child_counts c ON c.id = o.id
     WHERE (SELECT valid FROM params)

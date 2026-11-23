@@ -50,6 +50,7 @@ export type MoneyRow = {
     provider_ref_global_count: number; payment_id?: string | null; rail_id?: string;
   }>;
   refund_count: number;
+  refund_cross_order_conflict: boolean;
 };
 
 export type VerifiedMoneyRow = MoneyRow & {
@@ -147,6 +148,9 @@ export function reconcileStoreMerchandiseSnapshot(raw: unknown): ReconciledMoney
         !countMatches(row.refund_rows, row.refund_count)) {
       return fail("report_incomplete", "Order, payment, or refund relation was incomplete.");
     }
+    if (row.refund_cross_order_conflict !== false) {
+      return fail("report_incomplete", "A capture-linked refund is recorded under a different order, or cross-order refund coverage is missing.");
+    }
     if (mode !== "live") {
       if (hasCapturedPayment(row.payment_rows) ||
           row.refund_rows.some((refund) => isRecord(refund) &&
@@ -178,6 +182,21 @@ export function reconcileStoreMerchandiseSnapshot(raw: unknown): ReconciledMoney
     );
     if (!validPayments || !validRefunds) {
       return fail("report_incomplete", "Order-bound payment/refund row has invalid evidence.");
+    }
+    // Even entitlement-only orders must never hide confirmed refund receipts
+    // with missing/contradictory payment binding. Failed/processing refunds
+    // are not subtracted; unknown statuses require human reconciliation.
+    if (row.refund_rows.some((refund) => {
+      const state = refund.status.trim().toLowerCase();
+      if (state !== CONFIRMED_REFUND && !OTHER_REFUND_STATUSES.has(state)) return true;
+      if (state !== CONFIRMED_REFUND) return false;
+      return refund.provider_ref_global_count !== 1 ||
+        typeof refund.provider_ref !== "string" ||
+        !canonicalProviderReference(refund.provider_ref) ||
+        !row.payment_rows.some((payment) =>
+          payment.id === refund.payment_id && CAPTURED_STATUSES.has(payment.status));
+    })) {
+      return fail("report_capture_unverified", "Confirmed refund is not bound to a captured payment in its order.");
     }
     if (!PAYABLE_STATUSES.has(row.status)) {
       if (hasCapturedPayment(row.payment_rows) ||

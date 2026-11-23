@@ -79,3 +79,13 @@ No `LIVE_ACCEPTED`/deployed mark is justified. PGlite SQL verification is non-co
 - [ ] Signed external HitPay sandbox, real provider payout/charge reconciliation and browser acceptance.
 - [ ] Owner approvals for live gateway mode/charges/refunds, production SQL and physical stock adjustment.
 No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonical ledger.
+
+## R3 exact milestone — PR #184 is DRAFT, not accepted
+- [x] Draft PR created against main and initial Agent1 commit pushed to GitHub, **no merge**.
+- [x] Independent sixth review P1 cross-order refund visibility reproduced with three RED tests and fixed GREEN (**48/48** targeted).
+- [x] First full protected guard on initial pre-R3 source commit `fb721080` exit 0 / `PRE-PUSH GUARD: OK`.
+- [ ] Re-run full TypeScript/guard on R3 final commit (prior OK is not final-code evidence).
+- [ ] Seventh independent finance/security review clears R3 cross-order link and source boundaries.
+- [ ] Real two-session PostgreSQL accepted (3 guarded fixture tests currently skipped) and explicit role-negative/target SQL ACL proven.
+- [ ] External signed HitPay sandbox paid/failed/refund provider truth, reconciliation, approved migration/deployment/browser accepted.
+- [ ] Every LIVE_ACCEPTED stage; only Coordinator Agent5 can check this with post-deployment evidence.

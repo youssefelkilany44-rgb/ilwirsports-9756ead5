@@ -171,6 +171,27 @@ describe("Spec037 immutable within-statement Store sales snapshot", () => {
     }
   });
 
+  it("flags a confirmed refund stored under a DIFFERENT order but bound to this capture", async () => {
+    const otherOrder = uuid(8);
+    const crossRefund = uuid(48);
+    await pg.query(
+      "INSERT INTO public.orders(id,created_at,status,total_cents,currency,payment_mode) VALUES ($1,'2025-01-20T02:00:00Z','paid',100,'MYR','live')",
+      [otherOrder],
+    );
+    await pg.query(
+      "INSERT INTO public.refund_requests(id,order_id,payment_id,rail_id,status,amount_cents,provider_ref) VALUES ($1,$2,$3,'hitpay-online','refunded',500,'rf_cross_order')",
+      [crossRefund,otherOrder,uuid(31)],
+    );
+    try {
+      const s = await snapshot();
+      expect(s.complete).toBe(true);
+      expect(s.rows.find((o) => o.id === id.live).refund_cross_order_conflict).toBe(true);
+    } finally {
+      await pg.query("DELETE FROM public.refund_requests WHERE id=$1",[crossRefund]);
+      await pg.query("DELETE FROM public.orders WHERE id=$1",[otherOrder]);
+    }
+  });
+
   it("finds same-rail trimmed duplicate refund references in another financial cohort", async () => {
     const outsideOrder = uuid(7);
     const outsideRefund = uuid(47);

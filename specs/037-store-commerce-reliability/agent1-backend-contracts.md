@@ -36,3 +36,6 @@ Date: 2026-11-23 MYT. Branch: `fix/037-agent1-money-foundation-20261123` (draft/
 - Owner approval separately required for live money charges, refunds, mode switches, historical inventory adjustments, and any production DDL deployment. Livestream payment modes are settings, not settlement evidence.
 - Coordinator updates shared 19-annotation ledger and marks `LIVE_ACCEPTED` only with GitHub merged SHA, Lovable imported/production artifact SHA, source-to-production checks and permitted live browser/provider receipts.
 - No change to sports-session money flows.
+
+## R3 refinement — money fail-closed contract for Agent2/Agent4
+The atomic SQL includes `refund_cross_order_conflict:boolean` from a full-ledger **payment_id-to-order_id mismatch** detection within the SAME snapshot; `false` is required, missing/true means `report_incomplete`. Confirmed refunds on entitlement-only or mixed orders require a real capture binding before exclusion. Never display partial sales if source data violate payment→refund→order ownership, and never infer zero from unsupported data. Product grouping still uses current catalog product_id and pre-discount `line_value_cents`; historical catalog reassignment and true per-product captured revenue remain separate reconciliation requirements. PR #184 is source-only DRAFT.

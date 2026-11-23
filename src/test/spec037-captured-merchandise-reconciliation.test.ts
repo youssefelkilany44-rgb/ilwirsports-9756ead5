@@ -23,6 +23,7 @@ function live(over: Partial<MoneyRow> = {}): MoneyRow {
     payment_count: 1,
     refund_rows: [],
     refund_count: 0,
+    refund_cross_order_conflict:false,
     ...over,
   };
 }
@@ -261,6 +262,24 @@ describe("Spec037 Agent1 captured/discount/shipping/refund authority", () => {
     }];
     o.refund_count=1;
     bad(recon(o), "report_capture_unverified");
+  });
+
+  it("rejects a refund whose payment belongs to this order but whose refund order_id points elsewhere", () => {
+    const sale = live({ refund_cross_order_conflict:true } as any);
+    bad(recon(sale), "report_incomplete");
+  });
+
+  it("rejects entitlement-only confirmed refunds not linked to a captured payment", () => {
+    const entitlement = live({
+      id:"entitlement-orphan",entitlement_count:1,order_items:[],order_item_count:0,
+    });
+    entitlement.refund_rows=[{
+      id:"rf-entitlement",order_id:entitlement.id,payment_id:null,
+      rail_id:"hitpay-online",status:"refunded",amount_cents:100,
+      provider_ref:"rf_entitlement_missing_payment",provider_ref_global_count:1,
+    }];
+    entitlement.refund_count=1;
+    bad(recon(entitlement), "report_capture_unverified");
   });
 
   it("fails closed on orphan confirmed refunds hidden in mixed merchandise/entitlement orders", () => {
