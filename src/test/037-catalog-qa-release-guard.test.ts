@@ -4,6 +4,7 @@ import { isInternalQaCatalogDraft, splitCatalogDrafts } from "@/lib/store/catalo
 
 const server = readFileSync("src/lib/store-admin.functions.ts", "utf8");
 const admin = readFileSync("src/routes/admin.store.tsx", "utf8");
+const merchantNavigation = readFileSync("src/components/admin/StoreMerchantNav.tsx", "utf8");
 
 describe("037 catalog release — private QA fixtures never become public accidentally", () => {
   it("recognizes exactly the existing QA fixture convention", () => {
@@ -48,6 +49,6 @@ describe("037 catalog release — private QA fixtures never become public accide
     expect(admin).toContain("const canSnapshot = stagingQ.isSuccess");
     expect(admin).toContain("perms.deploy && canSnapshot");
     expect(admin).toContain("QA draft(s) excluded");
-    expect(admin).toContain("View store");
+    expect(merchantNavigation).toContain("View store");
   });
 });

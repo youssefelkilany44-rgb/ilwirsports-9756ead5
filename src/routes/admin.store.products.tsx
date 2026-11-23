@@ -45,7 +45,7 @@ import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceStat
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
-import { filterMerchantProducts } from "@/lib/store/merchant-product-index";
+import { filterMerchantProducts, formatListedProductPrice } from "@/lib/store/merchant-product-index";
 import type { MerchantProductStatus } from "@/lib/store/merchant-product-index";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -429,12 +429,23 @@ function ProductsPage() {
       </div>
 
       {canEdit && (
-        <ImportSourcesPanel
-          onCreated={() => {
-            qc.invalidateQueries({ queryKey: ["admin-products"] });
-            qc.invalidateQueries({ queryKey: ["storefront"] });
-          }}
-        />
+        <details className="mt-4 rounded-xl border border-border bg-card p-3">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+            Import products and supplier sources
+            <span aria-hidden="true" className="text-muted-foreground">⌄</span>
+          </summary>
+          <div className="mt-3 border-t border-border pt-3">
+            <p className="mb-3 text-xs text-muted-foreground">
+              Imports create private drafts for review. They do not publish new products or alter checkout.
+            </p>
+            <ImportSourcesPanel
+              onCreated={() => {
+                qc.invalidateQueries({ queryKey: ["admin-products"] });
+                qc.invalidateQueries({ queryKey: ["storefront"] });
+              }}
+            />
+          </div>
+        </details>
       )}
 
       <section aria-label="Product index filters" className="mt-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-end sm:p-4">
@@ -588,8 +599,130 @@ function ProductsPage() {
               No products match these filters. Clear the search or choose another publication state.
             </p>
           ) : (
-            <div className="space-y-3">
-              {filtered.map((p: any) => (
+            <>
+              <div className="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
+                <table className="w-full min-w-[1060px] border-collapse text-left text-sm">
+                  <caption className="sr-only">Admin products and available row actions</caption>
+                  <thead className="border-b border-border bg-foreground/5 text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-3 py-3">Select</th>
+                      <th scope="col" className="px-3 py-3">Product</th>
+                      <th scope="col" className="px-3 py-3">Publication</th>
+                      <th scope="col" className="px-3 py-3">Type</th>
+                      <th scope="col" className="px-3 py-3">Variants and stock</th>
+                      <th scope="col" className="px-3 py-3 text-right">Listed price</th>
+                      <th scope="col" className="px-3 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filtered.map((p: any) => (
+                      <tr key={p.id} className="hover:bg-foreground/5">
+                        <td className="px-3 py-3 align-middle">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(p.id)}
+                            onChange={() => toggleSelected(p.id)}
+                            aria-label={`Select ${p.title} for bulk actions`}
+                            className="h-5 w-5 accent-emerald-500"
+                          />
+                        </td>
+                        <td className="max-w-[300px] px-3 py-3 align-middle">
+                          <div className="flex min-w-0 items-center gap-3">
+                            {typeof (p.product_images?.[0]?.url ?? p.product_images?.[0]?.image_url) === "string" ? (
+                              <img
+                                src={p.product_images[0].url ?? p.product_images[0].image_url}
+                                alt=""
+                                loading="lazy"
+                                className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
+                              />
+                            ) : (
+                              <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border border-border bg-background text-[10px] text-muted-foreground">
+                                No image
+                              </span>
+                            )}
+                            <span className="min-w-0">
+                              <span className="block break-words font-semibold text-foreground">{p.title}</span>
+                              <span className="block break-all text-[11px] text-muted-foreground">{p.slug ?? "No slug"}</span>
+                              {p.is_qa_fixture === true && (
+                                <span className="text-xs text-amber-200">Private QA fixture</span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 align-middle">
+                          <span className={`rounded-full border px-2 py-1 text-xs ${p.status === "published" && p.is_active
+                            ? "border-emerald-500/40 text-emerald-200"
+                            : "border-amber-500/40 text-amber-200"}`}>
+                            {String(p.status ?? (p.is_active ? "Active" : "Draft"))}
+                          </span>
+                          {draftSet.has(p.id) && <span className="mt-2 block text-[11px] text-amber-200">Content draft awaiting review</span>}
+                        </td>
+                        <td className="px-3 py-3 align-middle text-muted-foreground">
+                          {String(p.product_kind ?? "Not specified").replaceAll("_", " ")}
+                        </td>
+                        <td className="px-3 py-3 align-middle text-muted-foreground">
+                          <span>{p.product_variants?.length ?? 0} variants</span>
+                          <span className="mt-1 block text-[11px]">SKU: {p.product_variants?.[0]?.sku || "Not supplied"}</span>
+                          {p.product_kind === "physical" && (
+                            <span className="mt-1 block text-[11px]">
+                              {typeof p.total_stock === "number" ? `${p.total_stock} on hand (not reserved-adjusted)` : "Stock total not supplied"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-foreground">
+                          {formatListedProductPrice(p.price_cents, p.currency)}
+                        </td>
+                        <td className="px-3 py-3 align-middle">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {p.slug && (
+                              <Link
+                                to="/admin/store/preview/product/$slug"
+                                params={{ slug: p.slug }}
+                                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:bg-foreground/5"
+                              >
+                                Preview
+                              </Link>
+                            )}
+                            {canEdit && (
+                              <>
+                                <button type="button" onClick={() => setEditing(p)}
+                                  className="min-h-11 rounded-lg border border-emerald-500/40 px-3 text-xs text-emerald-100 hover:bg-emerald-500/10">
+                                  Edit
+                                </button>
+                                <button type="button" onClick={() => {
+                                  if (window.confirm(`Duplicate ${p.title} as an unpublished draft?`)) duplicateMut.mutate(p.id);
+                                }} disabled={duplicateMut.isPending}
+                                  className="min-h-11 rounded-lg border border-border px-3 text-xs text-foreground hover:bg-foreground/5 disabled:opacity-50">
+                                  Duplicate
+                                </button>
+                                <button type="button" onClick={() => {
+                                  if (p.status === "archived" || p.archived_at || !p.is_active) {
+                                    if (window.confirm(`Restore ${p.title} as a private draft?`)) restoreMut.mutate(p.id);
+                                  } else if (window.confirm(`Archive ${p.title} and hide it from the storefront?`)) {
+                                    archiveMut.mutate(p.id);
+                                  }
+                                }} disabled={archiveMut.isPending || restoreMut.isPending}
+                                  className="min-h-11 rounded-lg border border-amber-500/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">
+                                  {p.status === "archived" || p.archived_at || !p.is_active ? "Restore draft" : "Archive"}
+                                </button>
+                                {draftSet.has(p.id) && (
+                                  <button type="button" onClick={() => setDiffFor({ id: p.id, title: p.title })}
+                                    className="min-h-11 rounded-lg border border-emerald-500/40 px-3 text-xs text-emerald-100 hover:bg-emerald-500/10">
+                                    Review content draft
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="space-y-3 lg:hidden">
+                {filtered.map((p: any) => (
                 <div key={p.id} className="rounded-2xl border border-border bg-card">
                   <div className="flex w-full items-start gap-2 p-4">
                     <input
@@ -627,7 +760,7 @@ function ProductsPage() {
                           <span className="block font-display text-base text-foreground">{p.title}</span>
                           <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
+                            {formatListedProductPrice(p.price_cents, p.currency)} ·{" "}
                             {p.product_variants?.length ?? 0} variants ·{" "}
                             <span
                               className={
@@ -767,6 +900,7 @@ function ProductsPage() {
                 </div>
               ))}
             </div>
+            </>
           )}
         </StoreAdminSurfaceState>
       </div>

@@ -7,14 +7,12 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import {
   getStagingState,
   deployStoreLive,
-  rollbackStoreVersion,
-  previewRollbackVersion,
   getMyStorePerms,
   getScheduleInfo,
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
 import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
-import { Eye, Undo2, CircleDot, X, CalendarClock, Zap, Package, AlertTriangle } from "lucide-react";
+import { CircleDot, CalendarClock, Zap, Package, AlertTriangle } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
@@ -24,8 +22,9 @@ import {
 } from "@/components/admin/AdminAccessDeniedNotice";
 import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
 import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHealthCard";
-import { StoreMerchantNav, STORE_NAV_GROUPS } from "@/components/admin/StoreMerchantNav";
+import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { storeStagingLabel } from "@/lib/store-staging-state";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/admin/store")({
   component: StoreShell,
@@ -78,8 +77,6 @@ function StoreSurfaceError({ error: rawError, reset }: { error: unknown; reset?:
     </div>
   );
 }
-
-const TABS = STORE_NAV_GROUPS.flatMap((g) => g.items);
 
 function StoreShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -169,8 +166,6 @@ function StagingBar() {
   const fetchPerms = useServerFn(getMyStorePerms);
   const fetchSchedule = useServerFn(getScheduleInfo);
   const deploy = useServerFn(deployStoreLive);
-  const rollback = useServerFn(rollbackStoreVersion);
-  const previewRollback = useServerFn(previewRollbackVersion);
   const publishNow = useServerFn(publishScheduledNow);
   const qc = useQueryClient();
 
@@ -221,26 +216,6 @@ function StagingBar() {
     },
   });
 
-  const rollbackMut = useMutation({
-    mutationFn: (id: string) => rollback({ data: { version_id: id } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["staging-state"] });
-      qc.invalidateQueries({ queryKey: ["admin-products"] });
-      setRollbackTarget(null);
-      toast.success("Version rolled back successfully");
-    },
-    onError: (e: any) => {
-      toast.error(e?.message ?? "Rollback failed");
-    },
-  });
-
-  const [rollbackTarget, setRollbackTarget] = useState<string | null>(null);
-  const { data: rollbackPreview, isFetching: rbLoading } = useQuery({
-    queryKey: ["rollback-preview", rollbackTarget],
-    queryFn: () => previewRollback({ data: { version_id: rollbackTarget! } }),
-    enabled: !!rollbackTarget,
-  });
-
   const publishNowMut = useMutation({
     mutationFn: () => publishNow({}),
     onSuccess: (result) => {
@@ -268,13 +243,15 @@ function StagingBar() {
   // A catalog version contains only products already published through the
   // product readiness authority; QA fixtures and unapproved drafts stay private.
   const canSnapshot = stagingQ.isSuccess && (data?.counts?.publicProductCount ?? 0) > 0;
-  const previousVersion = (data?.versions ?? []).find((v: any) => v.id !== active?.id);
   const next = schedule?.next;
   const dueCount = schedule?.due ?? 0;
   const stagingLabel = storeStagingLabel({
     activeLabel: active?.label ?? null,
     publicProductCount: data?.counts?.publicProductCount ?? 0,
   });
+  // The clean state is available on Catalog versions; do not repeat an
+  // omnipresent "in sync" banner over every merchant workspace.
+  const showStatusBar = isCatalogReleaseScreen || hasDrafts || dueCount > 0 || stagingQ.isError;
   const statusText = stagingQ.isLoading ? "Checking catalog status"
     : stagingQ.isError ? "Catalog state unavailable"
     : hasDrafts ? `${draftCount} merchant draft${draftCount === 1 ? "" : "s"} to review`
@@ -282,7 +259,7 @@ function StagingBar() {
 
   return (
     <>
-      <div className="relative z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 md:px-10">
+      {showStatusBar && <div className="relative z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 md:px-10">
         <div className="flex items-center gap-2">
           <CircleDot
             className={`h-3.5 w-3.5 ${stagingQ.isError ? "text-rose-400" : hasDrafts ? "text-amber-400" : "text-emerald-400"}`}
@@ -333,17 +310,7 @@ function StagingBar() {
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
-          {/* Spec 016 FR-016-11: "View store" opens the REAL storefront in a new
-              tab — what shoppers see now — instead of the staging preview. */}
-          <a
-            href="/store"
-            target="_blank"
-            rel="noopener"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
-          >
-            <Eye className="h-3.5 w-3.5" /> View store
-          </a>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {perms.deploy && dueCount > 0 && (
             <button
               onClick={() => {
@@ -362,15 +329,6 @@ function StagingBar() {
             >
               <Zap className="h-3.5 w-3.5" />
               {publishNowMut.isPending ? "Processing…" : "Process due releases"}
-            </button>
-          )}
-          {perms.rollback && previousVersion && (
-            <button
-              onClick={() => setRollbackTarget(previousVersion.id)}
-              disabled={rollbackMut.isPending}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-900/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
-            >
-              <Undo2 className="h-3.5 w-3.5" /> Rollback
             </button>
           )}
           {perms.deploy && canSnapshot && (isCatalogReleaseScreen ? (
@@ -405,23 +363,21 @@ function StagingBar() {
             </span>
           )}
         </div>
-      </div>
+      </div>}
 
       {showDeploy && canSnapshot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4" role="dialog" aria-modal="true" aria-labelledby="catalog-release-heading">
-          <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6">
-            <button
-              onClick={() => setShowDeploy(false)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h2 id="catalog-release-heading" className="font-display text-xl font-bold text-foreground">Create catalog version</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
+        <Dialog open onOpenChange={(open) => { if (!open && !deployMut.isPending) setShowDeploy(false); }}>
+          <DialogContent
+            className="max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-6"
+            onEscapeKeyDown={(event) => { if (deployMut.isPending) event.preventDefault(); }}
+            onInteractOutside={(event) => { if (deployMut.isPending) event.preventDefault(); }}
+          >
+            <DialogTitle className="font-display text-xl font-bold text-foreground">Create catalog version</DialogTitle>
+            <DialogDescription className="mt-1 text-xs text-muted-foreground">
               This creates a version of products already approved and visible in the public catalog,
               plus staged collections and homepage sections. Product drafts stay private until
               published through the product readiness workflow. QA fixtures are excluded.
-            </p>
+            </DialogDescription>
             <label className="mt-4 block">
               <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
                 Version label
@@ -450,134 +406,23 @@ function StagingBar() {
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setShowDeploy(false)}
-                className="rounded-full px-4 py-2 text-sm text-muted-foreground"
+                disabled={deployMut.isPending}
+                className="min-h-11 rounded-full px-4 py-2 text-sm text-muted-foreground disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={() => deployMut.mutate({ label, notes })}
-                disabled={!label || deployMut.isPending || !canSnapshot}
-                className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+                disabled={!label.trim() || deployMut.isPending || !canSnapshot}
+                className="min-h-11 rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 {deployMut.isPending ? "Creating..." : "Create catalog version"}
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
-      {rollbackTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
-          <div className="relative w-full max-w-md rounded-3xl border border-amber-900/50 bg-card p-6">
-            <button
-              onClick={() => setRollbackTarget(null)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h2 className="font-display text-xl font-bold text-amber-100">Preview rollback</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              This will restore the full catalog snapshot from{" "}
-              <span className="text-foreground">{rollbackPreview?.version?.label ?? "…"}</span> to
-              the live store. Records not in the snapshot will be archived.
-            </p>
-
-            {rbLoading && <p className="mt-4 text-xs text-muted-foreground">Loading snapshot…</p>}
-
-            {rollbackPreview && (
-              <div className="mt-4 space-y-3">
-                <div className="rounded-2xl border border-border bg-card p-4">
-                  <div className="mb-2 text-[11px] uppercase tracking-widest text-muted-foreground">
-                    Will be restored from snapshot
-                  </div>
-                  <ul className="grid grid-cols-2 gap-2 text-xs text-foreground">
-                    <li>
-                      Products{" "}
-                      <span className="float-right font-mono text-emerald-300">
-                        {rollbackPreview.restore.products}
-                      </span>
-                    </li>
-                    <li>
-                      Variants{" "}
-                      <span className="float-right font-mono text-emerald-300">
-                        {rollbackPreview.restore.variants}
-                      </span>
-                    </li>
-                    <li>
-                      Images{" "}
-                      <span className="float-right font-mono text-emerald-300">
-                        {rollbackPreview.restore.images}
-                      </span>
-                    </li>
-                    <li>
-                      Collections{" "}
-                      <span className="float-right font-mono text-emerald-300">
-                        {rollbackPreview.restore.collections}
-                      </span>
-                    </li>
-                    <li className="col-span-2">
-                      Homepage sections{" "}
-                      <span className="float-right font-mono text-emerald-300">
-                        {rollbackPreview.restore.homepage_sections}
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-                <div className="rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-xs text-amber-100/80">
-                  Currently live: {rollbackPreview.live.products} products ·{" "}
-                  {rollbackPreview.live.collections} collections ·{" "}
-                  {rollbackPreview.live.homepage_sections} homepage sections. Any live record
-                  missing from the snapshot will be archived.
-                </div>
-              </div>
-            )}
-
-            {(() => {
-              const r = rollbackPreview?.restore;
-              const totalRestore = r
-                ? r.products + r.variants + r.images + r.collections + r.homepage_sections
-                : 0;
-              const empty = !!rollbackPreview && totalRestore === 0;
-              const noProducts =
-                !!rollbackPreview && r!.products === 0 && (rollbackPreview.live.products ?? 0) > 0;
-              const invalid = empty || noProducts;
-              return (
-                <>
-                  {invalid && (
-                    <p className="mt-3 text-xs text-rose-300">
-                      {empty
-                        ? "Snapshot is empty — rollback is disabled to prevent wiping the live catalog."
-                        : "Snapshot has no products but live has active products — rollback would archive them all. Disabled."}
-                    </p>
-                  )}
-                  {rollbackMut.error && (
-                    <p className="mt-2 text-xs text-rose-400">
-                      {(rollbackMut.error as any).message}
-                    </p>
-                  )}
-                  <div className="mt-5 flex justify-end gap-2">
-                    <button
-                      onClick={() => setRollbackTarget(null)}
-                      className="rounded-full px-4 py-2 text-sm text-muted-foreground"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => rollbackMut.mutate(rollbackTarget)}
-                      disabled={rollbackMut.isPending || rbLoading || !rollbackPreview || invalid}
-                      className="rounded-full bg-amber-500 px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
-                    >
-                      {rollbackMut.isPending
-                        ? "Restoring…"
-                        : `Confirm rollback (${totalRestore} items)`}
-                    </button>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      )}
     </>
   );
 }
@@ -666,21 +511,33 @@ function StoreOverview() {
       */}
       <PublicCatalogueHealthCard />
       <InventoryMatrix />
-      <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
-        {TABS.map((t) => (
-          <Link
-            key={t.to}
-            to={t.to as any}
-            className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
-          >
-            <t.icon className="h-7 w-7 text-emerald-300" />
-            <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Open the {t.label.toLowerCase()} workspace
-            </p>
-          </Link>
-        ))}
-      </div>
+      <section aria-labelledby="merchant-workflows-heading" className="px-4 pb-8 pt-6 md:px-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="merchant-workflows-heading" className="font-display text-base font-bold text-foreground">
+            Continue your work
+          </h2>
+          <p className="text-xs text-muted-foreground">Real merchant workflows — no placeholder actions</p>
+        </div>
+        <div className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+          {[
+            { to: "/admin/orders", title: "Review orders", detail: "Payment reviews, refunds, entitlement and fulfilment details" },
+            { to: "/admin/store/products", title: "Manage products", detail: "Search the catalog, review drafts, preview listings" },
+            { to: "/admin/store/versions", title: "Review catalog versions", detail: "Public publication status, version history and safe rollback preview" },
+          ].map((action) => (
+            <Link
+              key={action.to}
+              to={action.to as any}
+              className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-foreground hover:bg-foreground/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 sm:flex-nowrap"
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold">{action.title}</span>
+                <span className="block text-xs text-muted-foreground">{action.detail}</span>
+              </span>
+              <span aria-hidden="true" className="shrink-0 text-emerald-300">→</span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

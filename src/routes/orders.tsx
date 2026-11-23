@@ -31,6 +31,7 @@ import { formatOrderRef } from "@/lib/store/order-contact";
 import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
 import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
 import { DigitalDeliveryCard, type DigitalItemDelivery } from "@/components/store/DigitalDeliveryCard";
+import { filterCustomerOrderHistory, type CustomerOrderView } from "@/lib/store/customer-order-views";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -69,6 +70,7 @@ function renderOrderLine(it: any, currency: string) {
 
 function OrdersPage() {
   const { t } = useI18n();
+  const [historyView, setHistoryView] = useState<CustomerOrderView>("all");
   const fn = useServerFn(getMyOrders);
   const authLapsed = useIsAuthLapsed();
   const { user, authConfirmed } = useAuth();
@@ -192,6 +194,7 @@ function OrdersPage() {
   }
 
   const orders = (data ?? []) as any[];
+  const visibleOrders = filterCustomerOrderHistory(orders, historyView);
   const cumulativeSavings =
     orders.length > 0 && isResolved && tier ? computeCumulativeOrderSavings(orders, tier) : null;
 
@@ -213,7 +216,17 @@ function OrdersPage() {
       </div>
       <div className="p-5">
         {orders.length === 0 ? (
-          <p className="mt-2 text-mist">You don't have any orders yet.</p>
+          <div className="rounded-xl border border-border bg-card p-5 text-center">
+            <p className="text-sm text-mist">You don't have any orders yet.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Link to="/store" className="inline-flex min-h-11 items-center rounded-lg border border-gold/40 px-4 text-sm text-pearl">
+                Explore the store
+              </Link>
+              <Link to="/library" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-pearl">
+                My digital library
+              </Link>
+            </div>
+          </div>
         ) : (
           <>
             {cumulativeSavings && (
@@ -230,11 +243,34 @@ function OrdersPage() {
                 </span>
               </div>
             )}
-            <OrdersVirtualList
-              orders={orders}
+            <section aria-label="Order history filters" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+              <label className="text-xs font-semibold text-mist">
+                View orders
+                <select
+                  value={historyView}
+                  onChange={(event) => setHistoryView(event.target.value as CustomerOrderView)}
+                  className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+                >
+                  <option value="all">All orders</option>
+                  <option value="awaiting_payment">Awaiting payment or review</option>
+                  <option value="active">Paid / in progress</option>
+                  <option value="complete">Delivered</option>
+                  <option value="refunds">Refunds, cancellations and failures</option>
+                </select>
+              </label>
+              <p role="status" className="text-xs text-mist">
+                {visibleOrders.length} of {orders.length} orders
+              </p>
+            </section>
+            {visibleOrders.length ? <OrdersVirtualList
+              orders={visibleOrders}
               whatsappNumber={whatsappNumber}
               storeContactSettled={storeContactSettled}
-            />
+            /> : (
+              <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-mist">
+                No orders in this status. Choose another view to see your history.
+              </p>
+            )}
             {/* T023 — digital purchases live in the library, not in an order row. */}
             <Link
               to="/library"

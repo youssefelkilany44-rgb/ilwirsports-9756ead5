@@ -3,9 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getStagingState, rollbackStoreVersion, getVersionDiff, previewRollbackVersion, getMyStorePerms } from "@/lib/store-admin.functions";
-import { History, Undo2, CheckCircle2, GitCompare, X } from "lucide-react";
+import { History, Undo2, CheckCircle2, GitCompare } from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/admin/store/versions")({ component: VersionsPage });
 
@@ -151,31 +152,22 @@ function VersionsPage() {
       </div>
 
       {rollbackTarget && canRollback && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="rollback-review-heading"
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !rollbackMut.isPending) setRollbackTarget(null);
-            }}
-            className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-card p-5 shadow-2xl"
+        <Dialog open onOpenChange={(open) => {
+          if (!open && !rollbackMut.isPending) {
+            setRollbackTarget(null);
+            setConfirmLabel("");
+          }
+        }}>
+          <DialogContent
+            className="max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl border border-amber-500/40 bg-card p-5"
+            onEscapeKeyDown={(event) => { if (rollbackMut.isPending) event.preventDefault(); }}
+            onInteractOutside={(event) => { if (rollbackMut.isPending) event.preventDefault(); }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <h2 id="rollback-review-heading" className="text-lg font-bold text-foreground">Review catalog rollback</h2>
-              <button type="button" aria-label="Close rollback review" disabled={rollbackMut.isPending}
-                onClick={() => setRollbackTarget(null)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-foreground disabled:opacity-50">
-                <X aria-hidden="true" className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <DialogTitle className="text-lg font-bold text-foreground">Review catalog rollback</DialogTitle>
+            <DialogDescription className="mt-2 text-sm text-muted-foreground">
               Restore the approved public catalog snapshot <strong className="text-foreground">{selectedVersion?.label ?? "…"}</strong>.
               Live records missing from that snapshot may be archived. Private QA fixtures and merchant drafts are not published by this action.
-            </p>
+            </DialogDescription>
             {rollbackPreviewQuery.isLoading && (
               <p role="status" className="mt-4 text-sm text-muted-foreground">Checking server rollback preview…</p>
             )}
@@ -213,8 +205,8 @@ function VersionsPage() {
                 {rollbackMut.isPending ? "Restoring…" : "Confirm rollback"}
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {diffOpen && (
@@ -254,16 +246,9 @@ function DiffModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="version-diff-heading" className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-card p-6">
-        <button
-          onClick={onClose}
-          aria-label="Close version diff"
-          className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-        <h2 id="version-diff-heading" className="font-display text-xl font-bold text-foreground">Version diff</h2>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-6">
+        <DialogTitle className="font-display text-xl font-bold text-foreground">Version diff</DialogTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           {data?.target?.label ?? "—"}{" "}
           {data?.base ? `vs ${data.base.label}` : "(no previous version)"}
@@ -310,7 +295,7 @@ function DiffModal({
             </table>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

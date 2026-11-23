@@ -85,11 +85,11 @@ export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: s
   return (
     <div className="border-b border-border bg-card px-4 pb-3 pt-3 md:px-10">
       <TabGuide tab={guideTab} />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <Link to="/admin/store" className={base + " font-display font-bold text-foreground"}>
           <ShoppingBag aria-hidden="true" className="h-5 w-5 text-emerald-300" /> Merchant
         </Link>
-        <nav aria-label="Merchant workspaces" className="flex flex-1 flex-wrap items-center gap-1">
+        <nav aria-label="Merchant workspaces" className="hidden flex-1 flex-wrap items-center gap-1 md:flex">
           {STORE_NAV_GROUPS.map((entry) => {
             const active = entry.group === group.group;
             return (
@@ -106,7 +106,36 @@ export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: s
             );
           })}
         </nav>
+        <a
+          href="/store"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={base + " border border-border text-foreground hover:border-emerald-400/50"}
+        >
+          <Eye aria-hidden="true" className="h-4 w-4" /> View store
+        </a>
       </div>
+
+      <details key={"workspace-" + group.group} className="group mt-3 rounded-lg border border-border p-2 md:hidden">
+        <summary className={"flex min-h-11 cursor-pointer items-center px-2 text-sm font-semibold text-foreground " + focus}>
+          Workspace · {group.group}
+          <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>
+        </summary>
+        <nav aria-label="Merchant mobile workspaces" className="grid gap-1 border-t border-border pt-2">
+          {STORE_NAV_GROUPS.map((entry) => (
+            <Link
+              key={entry.group}
+              to={entry.to as any}
+              aria-current={entry.group === group.group ? "location" : undefined}
+              className={base + (entry.group === group.group
+                ? " bg-emerald-500/10 text-emerald-100"
+                : " text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
+            >
+              {entry.group}
+            </Link>
+          ))}
+        </nav>
+      </details>
 
       {group.items.length > 1 && (
         <>

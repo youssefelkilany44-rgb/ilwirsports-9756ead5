@@ -37,9 +37,9 @@ This lane's `Implemented` x means *the scoped slice described above*, not the en
 - `src/routes/admin.orders.$id.tsx` + `src/lib/store/merchant-order-presentation.ts` — category panels and physical-only fulfilment UI.
 - Four tests: `src/test/037-agent2-merchant-navigation.test.tsx`, `src/test/037-agent2-product-index.test.ts`, `src/test/037-agent2-order-views.test.ts`, `src/test/037-agent2-order-presentation.test.ts`.
 - Updated one existing `037-catalog-release-ux.test.ts` assertion from the old misleading banner to new honest count copy.
-- Latest new-focused result before final test rerun: 16/16 pass. After adding one new safety test: expect 17/17 when rerun; only report actual observed.
-- TypeScript `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` with `NODE_OPTIONS=--max-old-space-size=8192`: first and second runs exit 0; rerun after final code edits.
-- Existing regressions initial run: 85/86 pass with **one stale text expectation**, now corrected and awaiting rerun.
+- New-focused suites are included in the final 110/110 passing results across 12 suites, 2026-11-23 20:46 MYT.
+- TypeScript `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` with `NODE_OPTIONS=--max-old-space-size=8192`: first, second and final after additional source changes all exit 0; latest 2026-11-23 20:47 MYT.
+- Existing regressions initial run: 85/86 pass with one stale text expectation. Next run 103/103 pass (10 suites, 2026-11-23 20:10 MYT). Follow-up pass was 109/110, its sole failure a stale `View store` location assertion; after correction the final focused regression run passed 110/110 across 12 suites (2026-11-23 20:46 MYT).
 
 ## Critical cross-agent blocker: #62128B1B
 Read-only production MCP response for `62128b1b-fbcf-4083-9519-fd67af6777f2` reported sandbox RM60 paid, items=[], entitlements=[], and `allowed_next_statuses` including `packed`. This conflicts with repository's verified prior league entitlement fulfillment and competition parcel guard. **Agent1** to reconcile canonical order read model and backend action policy, **Agent4** to fix MCP projection, **Agent5** to retain as an unaccepted A15/A18/A19 blocker. Posted to PR177 comment #7099919766; no production mutation.
@@ -61,6 +61,31 @@ Read-only production MCP response for `62128b1b-fbcf-4083-9519-fd67af6777f2` rep
 |---|---|---|
 | Spec Kit V4 | Read source prompts and in-repo `AGENTS.md`, Spec037 and spec-* skill SKILL files; applied stages manually in this lane, no claim of slash-command CLI invocation | This exact decision record |
 | Shopify resource patterns | Read official index-table and saved-view documentation, compared current route to public pattern | Search, saved views and accessible contextual actions |
-| REA | Read pre-existing PR176 public read-only benchmark and verified CLI presence; **not executed for Agent2 implementation** | Browser visual/capture gate remains open |
+| REA | Executed read-only public browser baselines via `rea capture-browser-scenario`: `/store` 320,375,493,768,1280 and Obsidian PDP 375; no local branch browser acceptance implied | `.agent2-evidence/rea-live-summary.json` (local-only, not committed), five captured screenshot SHA256s |
 | Git + Desktop Commander Remote | Isolated Windows worktree, source modifications, Vitest and TypeScript execution | File diff / test process exit codes |
 | Connected ILWIR MCP | Read-only live order and product inventory probes | Flex League contradictory projection; no mutations |
+
+## 23 Nov supplemental implementation (follow-up after base commit 1333f03a1)
+
+### Merchant
+- **A01 / Today**: replaced dozens of decorative overview cards with three actionable merchant workflows. Verified all 25 destinations in `STORE_NAV_GROUPS` correspond to existing TanStack route modules. At narrow widths a collapsed keyboard-native workspace menu replaces eight wrapped tabs; secondary tool menu is also collapsed. Persistent View store link remains reachable.
+- **A02 / A03**: in-sync status no longer persists above every merchant screen. Scheduled due releases and draft/error warnings remain actionable. Removed the duplicate rollback quick action from `StagingBar`, centralizing rollback in Version history with authoritative server preview, exact-label confirmation, and Radix focus-trapped dialogs. Create Catalog Version uses the same accessible dialog infrastructure.
+- **A07**: desktop resource table at ≥1024px now complements mobile product cards. It lists image, actual returned status, type, variants/first SKU, on-hand quantity only when supplied (explicitly not sellable reserved-adjusted stock), listed price formatted only with a verified currency, and server-backed Preview/Edit/Duplicate/Archive/Restore/content-diff actions. Imports are collapsed, not removed. Await Agent3 typed stock and active/scheduled/QA contracts before considering complete.
+- **A16 / A18 / A19**: source code remained on authenticated backend read models, with no money or mutation-service changes. Backend-global saved view filters remain blocked on Agent1 typed query API and server-authorized action projections.
+
+### Customer storefront / post-purchase
+- `src/components/store/Storefront.tsx` plus `storefront-discovery.ts`: server-supplied published items now searchable across physical/digital/XP; stable listed-price sorting and alphabetical sorting without changing pricing, product sources or checkout; results count and clearer empty/search; mobile single-column result at 320px; hero and countdown suppressed during filtered discovery. Existing separate Power-Up rail retained when no search/refinement.
+- `src/routes/orders.tsx` plus `customer-order-views.ts`: owner-only order history gains page-local status filters and readable counts over authenticated `getMyOrders` output, plus helpful store/library actions for genuinely empty histories. No new entitlement, payout, shipment or payment decisions were introduced. Historical unknown statuses remain visible under All.
+- Existing cart drawer, checkout, order status track, digital library and receipt/notifications were inspected but their business services were not altered. Full end-to-end purchase/claim/delivery flows remain **NOT ACCEPTED**.
+
+### Real evidence / remaining gates
+- Read-only deployed public REA baseline completed at /store widths 320, 375, 493, 768, 1280 and /product/ilwir-obsidian-energy at 375. Generated screenshot hashes per run, retained only locally in `.agent2-evidence`, **not evidence of the new branch deployment**.
+- Local isolated Vite dev server is available at localhost:4175, *not built/published*. Local Playwright QA uses role storage states only in memory (never committed). Initial unauthenticated visits at 493 and 1280 returned HTTP 200 with no outer document horizontal overflow; several cold nav attempts timed out. Role-authenticated admin routes returned HTTP 200, but expected React admin components had not appeared after 2.2 seconds. Therefore **mobile functional, accessibility and authenticated live acceptance remain unchecked**; do not declare them passed.
+- One Obsidian PDP dev browser capture logged a page error; exact causal details unverified. Do not claim direct-entry loading repaired or accepted on these probes.
+- `src/test/037-agent2-storefront-discovery.test.ts`, `037-agent2-customer-order-views.test.ts`, extra product price validations added. Final combined Vitest, TypeScript and diff review evidence goes in PR body; only check gates upon observed exit code.
+- Final 12-suite Vitest run: **110 passed / 0 failed**, exit 0. No production build run. The test renderer emits a pre-existing `<html>` nested-in-`<div>` React-email warning, outside these edits.
+- Local isolated Playwright sweep completed 27 guest/admin/store-manager/buyer probes; expected authenticated admin components were missing after short hydration waits, hence UI acceptance not validated. Several cold dev-server navigations timed out, an Obsidian local route logged one page error, and HTTP 200 is not approval. These are explicit blockers for browser acceptance.
+- The latest source also preserves AGENTS no-local-production-build rule. No publication, rollback, payment, stock or database mutation was triggered in QA.
+- **Merge prerequisite**: Agent1/Agent4 resolve sandbox Flex League MCP packed contradiction. Agent3 supply product summary authority; Agent5 integrate, rerun browser QA on merged deployed SHA, check 320/375/493/tablet/desktop and complete live customer/admin acceptance.
+
+**No false 7/7 completion**: implementation is partial for A07/A16/A18/A19 and customer storefront; all 19-annotation Spec037 owner acceptance stays under Agent5 ledger.

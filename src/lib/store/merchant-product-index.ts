@@ -12,6 +12,24 @@ export interface MerchantProductSummary {
   product_variants?: { sku?: string | null }[] | null;
 }
 
+/**
+ * Read-only presentation of the listed catalog price. Never approximate a
+ * checkout quote or substitute an unknown currency/price with MYR 0.00.
+ */
+export function formatListedProductPrice(priceCents: unknown, currency: unknown): string {
+  if (typeof priceCents !== "number" || !Number.isFinite(priceCents) || priceCents < 0) {
+    return "Price unavailable";
+  }
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+    return "Currency unavailable";
+  }
+  try {
+    return new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(priceCents / 100);
+  } catch {
+    return "Currency unavailable";
+  }
+}
+
 export function filterMerchantProducts<T extends MerchantProductSummary>(
   products: readonly T[],
   query: string,

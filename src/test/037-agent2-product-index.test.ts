@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterMerchantProducts } from "@/lib/store/merchant-product-index";
+import { filterMerchantProducts, formatListedProductPrice } from "@/lib/store/merchant-product-index";
 
 const products = [
   { title: "Obsidian Kit", slug: "obsidian-kit", status: "published", archived_at: null, product_variants: [{ sku: "KIT-BLK-01" }] },
@@ -20,6 +20,15 @@ describe("Spec037 A07 product index", () => {
     expect(filterMerchantProducts(products, "", "draft").map((p) => p.slug)).toEqual(["leadership-hoodie"]);
     expect(filterMerchantProducts(products, "", "scheduled").map((p) => p.slug)).toEqual(["coming-soon"]);
     expect(filterMerchantProducts(products, "", "archived").map((p) => p.slug)).toEqual(["retired-cap"]);
+  });
+
+  it("shows verified listed prices without inventing an amount or currency", () => {
+    expect(formatListedProductPrice(7900, "MYR")).toMatch(/79\.00/);
+    expect(formatListedProductPrice(0, "MYR")).toMatch(/0\.00/);
+    expect(formatListedProductPrice(null, "MYR")).toBe("Price unavailable");
+    expect(formatListedProductPrice(7900, null)).toBe("Currency unavailable");
+    expect(formatListedProductPrice(Number.NaN, "MYR")).toBe("Price unavailable");
+    expect(formatListedProductPrice(-1, "MYR")).toBe("Price unavailable");
   });
 
   it("does not edit catalog data while filtering", () => {

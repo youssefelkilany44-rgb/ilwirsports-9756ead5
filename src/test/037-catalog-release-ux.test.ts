@@ -33,13 +33,16 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
     expect(root).toContain("deployMut.mutate({ label, notes })");
     expect(root).toContain("This creates a version of products already approved");
     expect(root).toContain("Product drafts stay private");
-    expect(root).toContain("disabled={!label || deployMut.isPending || !canSnapshot}");
+    expect(root).toContain("disabled={!label.trim() || deployMut.isPending || !canSnapshot}");
+    expect(root).toContain("<DialogContent");
     expect(root).toContain("Create catalog version");
   });
 
   it("does not remove real server publication or rollback paths", () => {
     expect(root).toContain("deployStoreLive");
-    expect(root).toContain("rollbackStoreVersion");
+    expect(versions).toContain("rollbackStoreVersion");
+    expect(versions).toContain("previewRollbackVersion");
+    expect(root).not.toContain("rollbackStoreVersion");
     expect(server).toContain('supabase.rpc("deploy_store_live"');
     expect(versions).toContain("getVersionDiff");
     expect(versions).toContain("A version captures approved public products");
