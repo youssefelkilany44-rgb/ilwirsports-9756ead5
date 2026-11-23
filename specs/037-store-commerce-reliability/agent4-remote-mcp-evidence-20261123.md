@@ -1,0 +1,253 @@
+# Spec 037 — Agent 4 remote commerce evidence and checklists
+
+**Owner:** Agent 4 MCP/auth/remote adapters/hosted operation. **Coordinator:** Agent 5.
+**Date:** 2026-11-23 MYT. **Base:** PR #177 head `e651c8ccf57edb7b9b85547573d2fbf0b6fcd704`.
+**Isolated worktree:** `D:/app/ilwir-spec037-agent4` on `feat/037-agent4-hosted-mcp-20261123` (development only; not production dependency).
+
+## Truth and scope
+
+This dossier does NOT change the canonical owner 19-annotation ledger or declare any family complete. The nine checks below require end-to-end family coverage, not a single sample tool. No checked lines are inherited from source declarations or historical claims.
+
+**Current connected live evidence:**
+
+- `ilwir` Echo: PASS, exact round-trip. Duplicate `ilwirsports` Echo: FAIL, internal tool error. Do not uninstall the working connection.
+- Authenticated `ilwir` read calls returned valid results: `admin_store_overview`, `admin_list_products`, `store_operations_health`, `admin_get_recent_store_errors`, `store_manage_marketing(action=overview)`, `store_list_orders(limit=3)`, `admin_get_channel_feed_status`, `admin_list_notification_campaigns`, `admin_payments_health`, `admin_get_store_analytics(7d)`, `store_sales_report`.
+- `store_create_product_from_json(dry_run=true)` returned a PRIVATE hypothetical [QA] product with `status=draft`, `is_active=false`, `catalog_visible=false`. No product was actually created; do not count as write acceptance.
+- `admin_store_overview.orders.gross_cents=823200` is an all-status sum and is NOT live captured GMV. The separately read seven-day analytics and 30-day paid-sales report showed 0 paid order revenue for their respective windows; reconcile with Agent 1/5.
+- `admin_payments_health` returned runtime/settings mode `live` and environment mode `sandbox`, alongside readiness that does not equal verified provider payments. Agent 1 must reconcile this before live-money claims. No credential values recorded.
+- Unauthenticated `https://ilwirsports.app/mcp` answered HTTP 401 with `WWW-Authenticate` referencing the correct canonical protected-resource metadata URL. Valid challenge is NOT proof that the duplicate connector uses valid OAuth.
+- Lovable project reports `ready` and deployed/public; its source was `ceac735c9b2e71570bc150f8ac19d5258a59cde2` at R0. PR #177 was open/draft, unmerged. Deployment SHA and laptop-off execution unverified.
+- Local source contains `defineMcp` OAuth issuer with Supabase JWKS verification, stable resource `https://ilwirsports.app/mcp`, `requireOAuthClientClaim:true`; do not weaken it. Source has rich tools, but registration does NOT prove client exposure.
+- Agent 4 local diagnostic adds `store_remote_health` v1; requires merchant role through the existing `requireStaff`, exposes no tokens or user identifiers, and warns explicitly that each family still needs its own connected verification.
+
+## Current phase evidence
+
+- **R0:** read AGENTS.md, root HANDOFF, PR #177 Spec/Plan/Tasks/owner register/matrix, V4 prompts, source index and tools; isolated worktree created.
+- **A — specify/clarify/plan/tasks/analyze:** use the existing Spec037 requirements/plan/tasks/analysis as the owner contract; A08 mini-slice is read-only OAuth-role health and accurate capability discovery. Ambiguity resolved: an alias failing before Echo cannot be called an application tool failure without transport/audit evidence.
+- **B — implement:** new read-only health tool and 16-family source-discovery registry with negative assertions against false acceptance; no business service, SQL, payment or catalog mutation. Source/test results recorded below once run.
+- **C — review/release:** pending focused tests, TypeScript, independent diff review and protected guard. No merge/deploy permitted without passing review and coordinator convergence.
+- **D — live acceptance:** awaiting safe reviewed release, authenticated role matrix, remote-client re-discovery, actual authorized writes and independent hosted PC-off proof.
+- **E — operations:** hosted queue, retries, notification and dead-letter tests not accepted.
+
+## 16-family acceptance checklist
+
+All checks below begin **unchecked** deliberately. Partial safe reads are in the evidence section; they do not satisfy an entire family.
+
+### 1. Catalog products and variants
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 2. Inventory and reservations
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 3. Collections
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 4. Bundles and gift offers
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 5. Imports and extraction jobs
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 6. Pricing and discounts
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 7. Orders and fulfilment
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 8. Customer support / CRM
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 9. Marketing and email campaigns
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 10. Store Brain recommendations
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 11. Analytics and financial reporting
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 12. Marketplace channels and exports
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 13. Catalog publishing and rollback
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 14. Payment-readiness / settings
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 15. Shipping / tax / store settings
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+### 16. Store operations, failures and audit logs
+- [ ] Source API identified end-to-end
+- [ ] MCP tool implemented/repaired for full family
+- [ ] OAuth scope and intended role tested
+- [ ] Actual remote read tested for full family
+- [ ] Actual authorized write tested where applicable
+- [ ] Preview and confirmation tested
+- [ ] Durable audit receipt checked
+- [ ] Hosted execution independently verified
+- [ ] Production acceptance proven
+
+## Handoff to Agent 5 and other lanes
+
+- **Agent 1:** reconcile HitPay runtime/settings mode vs sandbox environment; fix captured live money truth/atomic financial snapshot and classify entitlement orders. Never infer captured revenue from all-status orders.
+- **Agent 3:** expose reusable, authorized backend services for collection CRUD, GWP campaign operations, stock proposals, imports/media and publication rollback; Agent 4 adapters must not issue unbounded service-role SQL.
+- **Agent 5:** converge PR #177 owner ledger, financial/reporting discrepancies, storefront acceptance and coordination; do not mark A08 live-accepted until independent actor/OAuth/write/hosted proof.
+- **Agent 4 NEXT:** investigate duplicate connector installation/registered endpoint and server-side invocation logs; prove authorization error taxonomy. Finish local validation, push an isolated review PR if guards pass, keep production untouched until coordinator release. Verify PC-off remote call using a separately authorized cloud client only after hosting is confirmed.
+
+## Security and review policy
+
+No service-role credential output, raw SQL MCP write, protected auth weakening, unapproved inventory overwrite, mass mailing, live HitPay toggle, payment/refund or production publishing. Use private [QA] fixtures only with explicit safe actions, idempotency and cleanup/audit. Each real mutation requires source-of-truth validation and correctly scoped approval.
+
+## Agent 4 scoped implementation verification — 2026-11-23 MYT
+
+- Isolated feature branch `feat/037-agent4-hosted-mcp-20261123`, based on PR #177 head `e651c8c`; untouched dirty original master.
+- Added read-only `store_remote_health` and 16-family source-candidate registry; installed in MCP registry with version increment 0.1.1 → 0.1.2. Existing OAuth issuer, JWKS pinning, audience validation and OAuth-client claim remain unchanged.
+- Focused `node node_modules/vitest/vitest.mjs run src/test/037-remote-capability-health.test.ts`: **PASS 7/7** (including simulated forbidden role, sensitive data absence, and exact registry registration).
+- `node scripts/verify-spec037-owner-ledger.cjs`: **PASS 19 annotations / 16 families**.
+- `bun install --frozen-lockfile`: **PASS exit 0**, no package updates requested.
+- First Spec Kit prerequisite command selected an unrelated Spec 033 due project default; explicit `SPECIFY_FEATURE_DIRECTORY=.../specs/037-store-commerce-reliability` with `SPECIFY_FEATURE_NO_PERSIST=1` selected **correct Spec037**, not misleadingly marked other spec complete.
+- TypeScript, protected release review/guard and PR evidence are separate gates; do not mark them passed until actual receipts exist.
+- Existing live `ilwir` read calls remain healthy, duplicate `ilwirsports` Echo fails internally; no proof of the cause or laptop-off autonomy. **No prod writes/secret changes.**
+- Full TypeScript: `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` with 8 GB `NODE_OPTIONS` **PASS exit 0** (shared Windows runner ~376 s). Code review `node scripts/review-diff.cjs` PASS **0 blocking / 0 non-blocking** after fetching `origin/main`.
+
+## Actual authenticated remote write and hosted database receipts — 2026-11-23 MYT
+
+- **Authorized QA private product created** through connected `ilwir` `store_create_product_draft`: product ID `b39cfe1b-d2b8-4ff4-96ea-13cf7891a630`, slug `qa-spec037-agent4-remote-20261123-v1`. Created 2026-11-23 12:01:16 UTC, confirmed via `admin_get_product_detail`: draft, `is_active=false`, `catalog_visible=false`, no images, no variants, zero price. No publication/payment/stock writes. QA record remains deliberately private for later controlled variant/rollback tests; do not accidentally publish.
+- **Real error reproduced before successful create:** optional caller `trace_id` caused `invalid_product` because `store_create_product_draft` passed transport metadata to the strict product contract. No row existed after rejection; exactly one subsequent call without `trace_id` created the QA record. `mcp_tool_calls` verifies one failed and one successful call. No repeat create attempts.
+- **Audit receipt verified:** `store_audit_log` action `insert`, entity `products`, QA id matching above, exact created timestamp. The specialized `list_product_audit_events` reader returned zero because it only reads publishing/restoring audit types; do NOT misreport this as absent create audit. The store audit row has `idempotency_key IS NULL`; caller trace ID is not a durable deduplication key, so user-requested idempotency remains UNPROVEN and needs Agent 3 authority/API contract.
+- Merchant feed remained 30 included/3 skipped, unchanged after draft creation.
+- **Adapter repair in Agent 4 code:** `src/lib/mcp/product-create-transport.ts` strips only transport `trace_id`, preserves strict unknown merchant-field rejection, and delegates all actual product validation to `parseProductCreateInput`. `store-create-product-draft.ts` uses it. One regression test intentionally failed RED with original behavior, then passed GREEN 3/3 after fix.
+- Hosted Lovable cloud DB confirmed enabled (Supabase). PostgreSQL `cron.job_run_details` in previous 24h: `ilwir-publish-due-products`, `ilwir-publish-scheduled-articles`, `process_scheduled_store_publishes` each 288/288 scheduler-success, `refresh-store-best-sellers` 24/24, `ilwir-purge-mcp-confirm-tokens` 1/1. These are SCHEDULER RECEIPTS ONLY, not proof the inner handler published anything or that MCP works with laptop physically off.
+- Existing `store_paid_delivery_jobs` has 3 accepted, 8 historical failed (last such record 2026-10-04), 4 suppressed. Existing `support_delivery_jobs` has 49 accepted and 42 suppressed. Persistent tables and retry counters exist, but no claimed import-job dead-letter/cancellation acceptance.
+- Source-level health/read-only and safe QA create are partial results; full 16-family production acceptance remains OPEN. No payment provider or real merchant data altered.
+
+## Authenticated write smoke and transport repair — 2026-11-23 MYT
+
+- First `store_create_product_draft` request with `trace_id` failed `invalid_product` because the MCP wrapper passed transport-only metadata to the strict product contract. Verified no product created before retry. Next no-trace request succeeded, producing private `[QA]` id `b39cfe1b-d2b8-4ff4-96ea-13cf7891a630` with `status=draft`, `is_active=false`, `catalog_visible=false`, no images or variants. `admin_get_product_detail` read-back matched. Production `store_audit_log` shows `insert` for that exact entity and `mcp_tool_calls` records one failed and one successful call; list_product_audit_events does not cover the generic creation audit event. Feed counts stayed 30 included / 3 skipped.
+- Locally repaired MCP adapter: `parseMcpDraftProductContract` removes only transport `trace_id` before strict `parseProductCreateInput`; it continues rejecting unknown merchant fields. Did not touch underlying Agent 3 product authority. Reproduced RED then GREEN with focused test.
+- Three focused suites: `015-mcp-store-tools` 14/14, `037-remote-capability-health` 7/7, `037-mcp-create-draft-transport` 3/3 = **24/24 PASS**.
+- Real private-draft write acceptance is **one creation action only**: no variants/media edits, publication, scheduling, stock, provider or PC-off test. Its creation audit row has no idempotency key; duplicate create retry safety is NOT proven. Keep product hidden pending QA-retention/cleanup decision; do not publish.
+- Both installed remote tool catalogs enumerate 165 names each; only the `ilwir` namespace returned Echo successfully, duplicate `ilwirsports` returned internal failure. Same names do not prove identical installation identities, OAuth clients or server routes.
+- Hosted database has active product/article publish and MCP confirmation-token purge cron jobs. Product/article/store publish each had 288/288 successful SQL scheduler runs in the observed 24h and best-seller refresh 24/24; scheduler status alone does not prove business job success or independent PC-off use. Persisted `store_paid_delivery_jobs` includes historical failed records (8 rows), requiring investigation without exposing customer records.
