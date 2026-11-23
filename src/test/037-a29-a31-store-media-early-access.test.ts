@@ -26,7 +26,8 @@ describe("Spec 037 A29/A30 — merchant product media", () => {
     expect(media.hasVideo).toBe(true);
     expect(media.thumbnailUrl).toContain("poster.webp");
     expect(source("components/store/AdminProductThumbnail.tsx")).not.toContain("<video");
-    expect(source("routes/admin.store.products.tsx")).toContain('preload="none"');
+    expect(source("components/store/AdminProductMediaViewer.tsx")).toContain('preload="none"');
+    expect(source("components/store/AdminProductMediaViewer.tsx")).toContain("onError");
   });
 
   it("retains photo-only and missing-media states", () => {
