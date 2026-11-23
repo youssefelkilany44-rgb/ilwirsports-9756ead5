@@ -382,8 +382,15 @@ function StagingBar() {
   });
 
   const active = data?.deployment?.active_version;
-  const draftCount = data?.counts?.draft ?? 0;
+  // Fail closed when the current server did not provide classified counts.
+  const draftCount = data?.counts?.merchantDraft ?? 0;
+  const qaDraftCount = data?.counts?.qaDraft ?? 0;
+  // Private QA fixtures are not launch-ready merchandise. They should not
+  // trigger the merchant release banner or its bulk-publish action.
   const hasDrafts = draftCount > 0;
+  // A bulk release could sweep QA fixtures into the public catalog. Hide
+  // publication actions until the server RPC supports an atomic QA exclusion.
+  const canBulkPublish = hasDrafts && qaDraftCount === 0;
   const previousVersion = (data?.versions ?? []).find((v: any) => v.id !== active?.id);
   const next = schedule?.next;
   const dueCount = schedule?.due ?? 0;
@@ -421,7 +428,8 @@ function StagingBar() {
                 {stagingLabel}
                 {active ? ` · ${new Date(active.created_at).toLocaleDateString()}` : ""}
               </span>
-              <span>· {draftCount} draft product(s)</span>
+              {draftCount > 0 && <span>· {draftCount} merchant draft product(s)</span>}
+              {qaDraftCount > 0 && <span>· {qaDraftCount} private QA draft(s), not live</span>}
             </>
           )}
         </div>
@@ -484,7 +492,7 @@ function StagingBar() {
               <Undo2 className="h-3.5 w-3.5" /> Rollback
             </button>
           )}
-          {perms.deploy && hasDrafts && (isCatalogReleaseScreen ? (
+          {perms.deploy && canBulkPublish && (isCatalogReleaseScreen ? (
             <button
               type="button"
               onClick={() => setShowDeploy(true)}
@@ -500,6 +508,11 @@ function StagingBar() {
               Review {draftCount} draft{draftCount === 1 ? "" : "s"}
             </Link>
           ))}
+          {perms.deploy && hasDrafts && !canBulkPublish && (
+            <span role="status" className="text-xs text-amber-200">
+              QA drafts block bulk catalog release
+            </span>
+          )}
           {!perms.deploy && (
             <span className="rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground">
               Read-only
@@ -508,7 +521,7 @@ function StagingBar() {
         </div>
       </div>
 
-      {showDeploy && (
+      {showDeploy && canBulkPublish && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4" role="dialog" aria-modal="true" aria-labelledby="catalog-release-heading">
           <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6">
             <button
@@ -556,7 +569,7 @@ function StagingBar() {
               </button>
               <button
                 onClick={() => deployMut.mutate({ label, notes })}
-                disabled={!label || deployMut.isPending}
+                disabled={!label || deployMut.isPending || !canBulkPublish}
                 className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 {deployMut.isPending ? "Publishing..." : "Publish catalog"}

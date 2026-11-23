@@ -14,7 +14,7 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
 
   it("shows version publication only for deploy-permitted staff on the Versions route with drafts", () => {
     expect(root).toContain('const isCatalogReleaseScreen = pathname === "/admin/store/versions"');
-    expect(root).toContain("perms.deploy && hasDrafts && (isCatalogReleaseScreen ?");
+    expect(root).toContain("perms.deploy && canBulkPublish && (isCatalogReleaseScreen ?");
     expect(root).toContain("Publish catalog version");
   });
 
@@ -29,7 +29,7 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
     expect(root).toContain("setShowDeploy(true)");
     expect(root).toContain("deployMut.mutate({ label, notes })");
     expect(root).toContain("This will publish ALL currently staged catalog drafts");
-    expect(root).toContain("disabled={!label || deployMut.isPending}");
+    expect(root).toContain("disabled={!label || deployMut.isPending || !canBulkPublish}");
     expect(root).toContain("Publish catalog");
   });
 

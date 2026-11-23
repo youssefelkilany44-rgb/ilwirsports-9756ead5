@@ -17,6 +17,7 @@ import {
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
 import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
+import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 
 async function auditSafe(args: {
@@ -352,8 +353,9 @@ export const getStagingState = createServerFn({ method: "GET" })
         .limit(20),
       supabaseAdmin
         .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "draft"),
+        .select("id, slug, title", { count: "exact" })
+        .eq("status", "draft")
+        .limit(501),
       supabaseAdmin
         .from("products")
         .select("id", { count: "exact", head: true })
@@ -365,6 +367,11 @@ export const getStagingState = createServerFn({ method: "GET" })
     throwIfStoreReadFailed(deploymentRes, "Store deployment read failed");
     throwIfStoreReadFailed(versionsRes, "Store versions read failed");
     throwIfStoreReadFailed(draftCountsRes, "Store draft count read failed");
+    // A partial result must never silently hide publishable work or test stock.
+    if (draftCountsRes.count === null || (draftCountsRes.count ?? 0) > (draftCountsRes.data?.length ?? 0)) {
+      throw new Error("Catalog draft classification is incomplete. Refresh the store state.");
+    }
+    const classifiedDrafts = splitCatalogDrafts(draftCountsRes.data ?? []);
     throwIfStoreReadFailed(publishedCountsRes, "Store published count read failed");
     throwIfStoreReadFailed(publicProductsRes, "Public catalog count read failed");
 
@@ -373,6 +380,8 @@ export const getStagingState = createServerFn({ method: "GET" })
       versions: versionsRes.data ?? [],
       counts: {
         draft: draftCountsRes.count ?? 0,
+        merchantDraft: classifiedDrafts.merchant.length,
+        qaDraft: classifiedDrafts.qa.length,
         published: publishedCountsRes.count ?? 0,
         publicProductCount: publicProductsRes.count ?? 0,
       },
