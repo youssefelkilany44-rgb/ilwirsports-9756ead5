@@ -35,10 +35,7 @@ const SsrfBlockedError = {
   new (...args: unknown[]): Error;
 };
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";
-import {
-  normalizeImportedProduct,
-  type NormalizedImport,
-} from "@/lib/product-import-normalize";
+import { normalizeImportedProduct, type NormalizedImport } from "@/lib/product-import-normalize";
 import {
   detectSourceProvider,
   emptyCanonical,
@@ -49,7 +46,6 @@ import {
   type ImportAttempt,
   type RecoveryAction,
 } from "@/lib/product-source-types";
-
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -68,9 +64,15 @@ async function assertStoreStaff(userId: string) {
 const FETCH_TIMEOUT_MS = 8000;
 const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
-type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "pinduoduo" | "temu" | "generic";
+type MarketplaceProvider =
+  | "aliexpress"
+  | "shopee"
+  | "amazon"
+  | "tiktok"
+  | "pinduoduo"
+  | "temu"
+  | "generic";
 // ImportAttempt now lives in product-source-types.ts (shared with the UI + MCP).
-
 
 function marketplaceProvider(urlStr: string): MarketplaceProvider {
   const detected = detectSourceProvider(urlStr);
@@ -124,9 +126,16 @@ function isInputItselfPrivate(urlStr: string): boolean {
   }
 }
 
-async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
+export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
+  const supplied = new Headers(init?.headers);
+  // Firecrawl and approved service adapters may carry bearer credentials.
+  // Never follow an authenticated redirect to a different origin: even a
+  // public address may be attacker-controlled and receive the API key.
+  const hasCredentials = ["authorization", "cookie", "proxy-authorization", "x-api-key"].some(
+    (key) => supplied.has(key),
+  );
   try {
     let current = url;
     for (let hop = 0; hop <= 4; hop += 1) {
@@ -137,7 +146,7 @@ async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIME
         headers: {
           "User-Agent": UA,
           Accept: "text/html,application/xhtml+xml",
-          ...(init?.headers ?? {}),
+          ...Object.fromEntries(supplied.entries()),
         },
         redirect: "manual",
       });
@@ -145,7 +154,13 @@ async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIME
       const location = response.headers.get("location");
       if (!location) return response;
       if (hop === 4) throw new Error("Too many redirects");
-      current = new URL(location, current).toString();
+      const next = new URL(location, current);
+      if (hasCredentials && next.origin !== new URL(current).origin) {
+        throw new Error(
+          "Authenticated cross-origin redirect blocked; credentials were not forwarded.",
+        );
+      }
+      current = next.toString();
     }
     throw new Error("Too many redirects");
   } finally {
@@ -253,8 +268,12 @@ export async function extractProductImportPreview(
   for (const adapter of ordered) {
     if (!adapter.canHandle(target)) {
       attempts.push({
-        stage: adapter.extractor === "firecrawl_product" ? "firecrawl_product"
-          : adapter.extractor === "apify_actor" ? "apify_actor" : "direct",
+        stage:
+          adapter.extractor === "firecrawl_product"
+            ? "firecrawl_product"
+            : adapter.extractor === "apify_actor"
+              ? "apify_actor"
+              : "direct",
         status: "skipped",
         detail: "Not available for this source.",
       });
@@ -268,10 +287,10 @@ export async function extractProductImportPreview(
           adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
-            ? "apify_actor"
-            : adapter.extractor === "public_reader"
-              ? "public_reader"
-              : "direct",
+              ? "apify_actor"
+              : adapter.extractor === "public_reader"
+                ? "public_reader"
+                : "direct",
         status: "success",
         detail: `Read ${canonical.title ? "the product page" : "partial product data"}.`,
       });
@@ -287,7 +306,12 @@ export async function extractProductImportPreview(
       if (preview.degraded) {
         preview.message =
           "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
-        preview.recovery = ["retry_browser_import", "retry_firecrawl_import", "upload_images", "enter_manually"];
+        preview.recovery = [
+          "retry_browser_import",
+          "retry_firecrawl_import",
+          "upload_images",
+          "enter_manually",
+        ];
       }
       return preview;
     } catch (e: any) {
@@ -297,10 +321,10 @@ export async function extractProductImportPreview(
           adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
-            ? "apify_actor"
-            : adapter.extractor === "public_reader"
-              ? "public_reader"
-              : "direct",
+              ? "apify_actor"
+              : adapter.extractor === "public_reader"
+                ? "public_reader"
+                : "direct",
         status: "failed",
         // Spec 017 D-016: say what the guard actually refused (DNS failure,
         // private address, bad scheme) instead of always "private address".
@@ -330,15 +354,22 @@ function failedPreview(
     ...previewFromCanonical(canonical, attempts, url),
     degraded: true,
     message,
-    recovery: ["retry_browser_import", "retry_firecrawl_import", "upload_images", "import_dataset_advanced", "enter_manually"],
+    recovery: [
+      "retry_browser_import",
+      "retry_firecrawl_import",
+      "upload_images",
+      "import_dataset_advanced",
+      "enter_manually",
+    ],
   };
 }
-
 
 const ImportInput = z.object({
   url: z.string().url(),
   // Lets the admin "Retry with browser import" force the marketplace extractor.
-  preferredExtractor: z.enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"]).optional(),
+  preferredExtractor: z
+    .enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"])
+    .optional(),
 });
 
 export const importProductFromUrl = createServerFn({ method: "POST" })
@@ -350,7 +381,6 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       preferredExtractor: data.preferredExtractor ?? null,
     });
   });
-
 
 // ---- rehostImageToStore -------------------------------------------------
 
@@ -428,11 +458,8 @@ const PolishOutput = z.object({
   description: clamped(1200).pipe(z.string().min(1)),
   seo_title: clamped(60),
   seo_description: clamped(160),
-  benefits: z
-    .array(clamped(40))
-    .transform((arr) => arr.filter((s) => s.length > 0).slice(0, 6)),
+  benefits: z.array(clamped(40)).transform((arr) => arr.filter((s) => s.length > 0).slice(0, 6)),
 });
-
 
 export const polishProductCopy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -613,6 +640,44 @@ export function normalizeApifyItem(raw: any) {
     ]) ?? "MYR";
   const brand = pickStr(raw, ["brand", "brand.name", "manufacturer", "shop.name", "seller.name"]);
   const sourceUrl = pickStr(raw, ["url", "productUrl", "link", "source_url", "permalink"]);
+  // Preserve only explicitly supplied supplier variation facts. They become
+  // untrusted claims in private draft variants, NEVER available stock/prices.
+  const rawVariants = Array.isArray(raw?.variants)
+    ? raw.variants
+    : Array.isArray(raw?.skus)
+      ? raw.skus
+      : [];
+  const variants = rawVariants.slice(0, 50).flatMap((value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const v = value as Record<string, unknown>;
+    const amount = pickNum(v, ["price", "price.amount", "priceValue"]);
+    const stock = pickNum(v, ["stock", "quantity", "availableQuantity"]);
+    const optionSource = v.options;
+    const raw_options: Record<string, string> = {};
+    if (optionSource && typeof optionSource === "object" && !Array.isArray(optionSource)) {
+      for (const [key, val] of Object.entries(optionSource)) {
+        if (Object.keys(raw_options).length >= 16) break;
+        if (key.length <= 60 && typeof val === "string" && val.length <= 120)
+          raw_options[key] = val;
+      }
+    }
+    return [
+      {
+        size: pickStr(v, ["size", "options.Size", "variantSize"]),
+        color: pickStr(v, ["color", "colour", "options.Color", "variantColor"]),
+        sku: pickStr(v, ["sku", "sellerSku", "seller_sku"]),
+        price_cents:
+          amount != null && Number.isFinite(amount) && amount >= 0
+            ? Math.round(amount * 100)
+            : null,
+        stock: stock != null && Number.isSafeInteger(stock) && stock >= 0 ? stock : null,
+        gtin: pickStr(v, ["gtin", "barcode", "ean"]),
+        mpn: pickStr(v, ["mpn", "model"]),
+        raw_options,
+        source_variant_id: pickStr(v, ["id", "variantId", "variant_id"]),
+      },
+    ];
+  });
   return {
     title,
     description: description ?? null,
@@ -621,6 +686,7 @@ export function normalizeApifyItem(raw: any) {
     brand,
     source_url: sourceUrl,
     images: pickImgs(raw),
+    variants,
   };
 }
 
@@ -837,42 +903,57 @@ async function insertImportDraft(
   return persistImportDraft(supabaseAdmin, userId, requestId, normalized);
 }
 
-const SaveImportDraftInput = z.object({
-  requestId: z.string().uuid(),
-  url: z.string().url(),
-  title: z.string().min(1).max(200),
-  description: z.string().max(5000).nullable().optional(),
-  supplierPriceCents: z.number().int().min(0).nullable().optional(),
-  currency: z.string().max(12).nullable().optional(),
-  images: z.array(z.string().url()).max(8).optional().default([]),
-  brandClaim: z.string().max(120).nullable().optional(),
-  productType: z.string().max(120).nullable().optional(),
-  gtin: z.string().max(20).nullable().optional(),
-  mpn: z.string().max(120).nullable().optional(),
-  // Reviewed variation facts from the preview. Optional: a source that proved
-  // no variations must not be forced to invent one.
-  variants: z
-    .array(
-      z.object({
-        size: z.string().max(60).nullable().default(null),
-        color: z.string().max(60).nullable().default(null),
-        sku: z.string().max(80).nullable().default(null),
-        price_cents: z.number().int().min(0).nullable().default(null),
-        stock: z.number().int().min(0).nullable().default(null),
-        gtin: z.string().max(20).nullable().default(null),
-        mpn: z.string().max(120).nullable().default(null),
-        raw_options: z.record(z.string()).optional().default({}),
-        source_variant_id: z.string().max(120).nullable().default(null),
-      }),
-    )
-    .max(60)
-    .optional()
-    .default([]),
-  sourceProductId: z.string().max(120).nullable().optional(),
-  confidence: z.number().min(0).max(1).nullable().optional(),
-  extractor: z.string().max(40).nullable().optional(),
-});
-
+const SaveImportDraftInput = z
+  .object({
+    requestId: z.string().uuid(),
+    url: z.string().url(),
+    title: z.string().min(1).max(200),
+    description: z.string().max(5000).nullable().optional(),
+    supplierPriceCents: z.number().int().min(0).nullable().optional(),
+    currency: z.string().max(12).nullable().optional(),
+    images: z.array(z.string().url()).max(8).optional().default([]),
+    brandClaim: z.string().max(120).nullable().optional(),
+    productType: z.string().max(120).nullable().optional(),
+    gtin: z.string().max(20).nullable().optional(),
+    mpn: z.string().max(120).nullable().optional(),
+    // Reviewed variation facts from the preview. Optional: a source that proved
+    // no variations must not be forced to invent one.
+    variants: z
+      .array(
+        z.object({
+          size: z.string().max(60).nullable().default(null),
+          color: z.string().max(60).nullable().default(null),
+          sku: z.string().max(80).nullable().default(null),
+          price_cents: z.number().int().min(0).nullable().default(null),
+          stock: z.number().int().min(0).nullable().default(null),
+          gtin: z.string().max(20).nullable().default(null),
+          mpn: z.string().max(120).nullable().default(null),
+          raw_options: z.record(z.string()).optional().default({}),
+          source_variant_id: z.string().max(120).nullable().default(null),
+        }),
+      )
+      .max(60)
+      .optional()
+      .default([]),
+    sourceProductId: z.string().max(120).nullable().optional(),
+    confidence: z.number().min(0).max(1).nullable().optional(),
+    extractor: z.string().max(40).nullable().optional(),
+  })
+  .superRefine((data, context) => {
+    const seen = new Map<string, number>();
+    data.variants.forEach((variant, index) => {
+      const key = variant.sku?.trim().toLowerCase();
+      if (!key) return;
+      const previous = seen.get(key);
+      if (previous != null) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["variants", index, "sku"],
+          message: `Duplicate source SKU also appears at variants[${previous}].sku.`,
+        });
+      } else seen.set(key, index);
+    });
+  });
 
 /**
  * Persist an already-reviewed normalized payload as an ADMIN DRAFT.
@@ -886,11 +967,13 @@ export const saveImportDraft = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = (context as any).userId as string;
     await assertStoreStaff(userId);
+    await assertSafeUrl(data.url);
+    const { isSafePublicImportUrl } = await import("@/lib/product-import-agent-json");
     const normalized = normalizeImportedProduct({
       url: data.url,
       title: data.title,
       description: data.description ?? null,
-      images: data.images ?? [],
+      images: (data.images ?? []).filter(isSafePublicImportUrl),
       price_cents: data.supplierPriceCents ?? null,
       currency: data.currency ?? null,
       brand: data.brandClaim ?? null,
@@ -901,7 +984,6 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       source_product_id: data.sourceProductId ?? null,
       confidence: data.confidence ?? null,
       extractor: data.extractor ?? null,
-
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({
@@ -909,6 +991,69 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       action: "store.import_draft",
       targetId: draft.id,
       after: { slug: draft.slug, source_url: data.url },
+    });
+    return { ...draft, publishBlockers: normalized.publishBlockers };
+  });
+
+/**
+ * Versioned structured-agent JSON -> PRIVATE catalog draft.
+ * Re-parse the ORIGINAL untrusted JSON on the server. Client previews are
+ * informational and cannot bless prices, stock, SKU or publication authority.
+ * This shares the same normalized/durable/idempotent writer as URL imports.
+ * Contract for Agent 4's MCP adapter: { rawJson, rowIndex, requestId }.
+ */
+export const saveStructuredAgentImportDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        rawJson: z.string().min(2).max(250_000),
+        rowIndex: z.number().int().min(0).max(59),
+        requestId: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const userId = (context as any).userId as string;
+    await assertStoreStaff(userId);
+    const { parseAgentProductJson } = await import("@/lib/product-import-agent-json");
+    const row = parseAgentProductJson(data.rawJson)[data.rowIndex];
+    if (!row) throw new Error(`$.products[${data.rowIndex}]: No product at this index.`);
+    // A string can parse as a safe-looking URL without its hostname actually
+    // resolving publicly. Reuse the existing server-only DNS/SSRF validator.
+    await assertSafeUrl(row.source_url);
+    const normalized = normalizeImportedProduct({
+      url: row.source_url,
+      title: row.title,
+      description: row.description,
+      images: row.images,
+      price_cents: row.price_cents,
+      currency: row.currency,
+      brand: row.brand,
+      product_type: null,
+      gtin: null,
+      mpn: null,
+      variants: row.variants.map((variant) => ({
+        size: variant.size,
+        color: variant.color,
+        sku: variant.sku,
+        price_cents: variant.price_cents,
+        stock: variant.stock,
+        gtin: variant.gtin ?? null,
+        mpn: variant.mpn ?? null,
+        raw_options: variant.raw_options ?? {},
+        source_variant_id: variant.source_variant_id ?? null,
+      })),
+      confidence: null,
+      extractor: "structured_agent_json",
+      warnings: row.import_warnings,
+    });
+    const draft = await insertImportDraft(userId, normalized, data.requestId);
+    await auditImportDraft({
+      userId,
+      action: "store.import_draft",
+      targetId: draft.id,
+      after: { slug: draft.slug, source_url: row.source_url, source: "structured_agent_json" },
     });
     return { ...draft, publishBlockers: normalized.publishBlockers };
   });
@@ -957,7 +1102,6 @@ export const importUrlToDraft = createServerFn({ method: "POST" })
       confidence: preview.canonical.confidence,
       extractor: preview.canonical.extractor,
       warnings: preview.canonical.warnings,
-
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({

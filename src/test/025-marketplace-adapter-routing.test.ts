@@ -3,7 +3,11 @@
 // full orchestrator chain moving on past the Apify failure without inventing product facts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adaptersForUrl, apifyActorAdapter } from "@/lib/product-source-adapters.server";
-import { extractProductImportPreview } from "@/lib/product-import.functions";
+import {
+  extractProductImportPreview,
+  fetchWithTimeout,
+  normalizeApifyItem,
+} from "@/lib/product-import.functions";
 
 vi.mock("@/lib/ssrf-guard.server", () => ({
   assertSafeUrl: async () => undefined,
@@ -77,5 +81,94 @@ describe("025 S012 orchestrator chain with no Apify credentials", () => {
     expect(preview.title ?? null).toBeNull();
     expect(preview.price_cents ?? null).toBeNull();
     expect(preview.images ?? []).toEqual([]);
+  });
+});
+
+describe("Spec037 Agent3 — authorized Apify variant facts", () => {
+  it("retains only sourced SKU, options, cost and stock as claims", () => {
+    const row = normalizeApifyItem({
+      title: "Verified training top",
+      url: "https://supplier.example/top",
+      price: 42.5,
+      currency: "MYR",
+      variants: [
+        {
+          sku: "TOP-GRN-M",
+          size: "M",
+          color: "Emerald",
+          price: 45,
+          stock: 7,
+          options: { Sleeve: "Long" },
+          variantId: "supplier-22",
+        },
+      ],
+    });
+    expect(row).toMatchObject({
+      title: "Verified training top",
+      price_cents: 4250,
+      variants: [
+        {
+          sku: "TOP-GRN-M",
+          size: "M",
+          color: "Emerald",
+          price_cents: 4500,
+          stock: 7,
+          raw_options: { Sleeve: "Long" },
+          source_variant_id: "supplier-22",
+        },
+      ],
+    });
+  });
+  it("does not invent absent variants, price or inventory", () => {
+    const row = normalizeApifyItem({
+      title: "Sourced name",
+      url: "https://supplier.example/kit",
+      variants: [null, {}],
+    });
+    expect(row.price_cents).toBeNull();
+    expect(row.variants).toHaveLength(1);
+    expect(row.variants[0].sku).toBeNull();
+    expect(row.variants[0].stock).toBeNull();
+    expect(row.variants[0].price_cents).toBeNull();
+  });
+});
+
+describe("Spec037 Agent3 — Firecrawl credential redirect safety", () => {
+  it("never forwards an API bearer token to a redirected external host", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string) =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://other-public.example/capture" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      fetchWithTimeout(
+        "https://api.firecrawl.dev/v2/scrape",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer test-only", "Content-Type": "application/json" },
+        },
+        300,
+      ),
+    ).rejects.toThrow(/Authenticated cross-origin redirect blocked/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("https://api.firecrawl.dev/v2/scrape");
+  });
+  it("allows a public unauthenticated redirect after checking each hop", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: "https://example.com/new" } }),
+      )
+      .mockResolvedValueOnce(new Response("public", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await fetchWithTimeout("https://example.com/old", undefined, 300);
+    expect(await res.text()).toBe("public");
+    expect(fetchMock.mock.calls.map((args) => args[0])).toEqual([
+      "https://example.com/old",
+      "https://example.com/new",
+    ]);
   });
 });

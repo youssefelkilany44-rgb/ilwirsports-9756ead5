@@ -87,6 +87,9 @@ function ImportPage() {
           product_type: preview.product_type,
           gtin: preview.gtin,
           mpn: preview.mpn,
+          // Preserve verified option dimensions in the same canonical draft writer.
+          // Source prices/stock remain untrusted claims, not retail stock.
+          variants: Array.isArray(preview.canonical?.variants) ? preview.canonical.variants : [],
         }),
       });
       setRequestId(crypto.randomUUID());
@@ -96,7 +99,13 @@ function ImportPage() {
   });
 
   const save = useMutation({
-    mutationFn: ({ normalized: n, requestId }: { normalized: NormalizedImport; requestId: string }) =>
+    mutationFn: ({
+      normalized: n,
+      requestId,
+    }: {
+      normalized: NormalizedImport;
+      requestId: string;
+    }) =>
       saveFn({
         data: {
           requestId,
@@ -110,11 +119,27 @@ function ImportPage() {
           productType: n.productType,
           gtin: n.gtin,
           mpn: n.mpn,
+          variants: n.variants.map((v) => ({
+            size: v.size,
+            color: v.color,
+            sku: v.sku,
+            price_cents: v.supplierPriceCents,
+            stock: v.stockClaim,
+            gtin: v.gtin,
+            mpn: v.mpn,
+            raw_options: v.rawOptions,
+            source_variant_id: v.sourceVariantId,
+          })),
         },
       }),
-    onSuccess: (draft: any, input) => setPhase({ kind: "saved", draft, normalized: input.normalized }),
-    onError: (e: any, input) => setPhase({ kind: "preview", normalized: input.normalized,
-      saveError: e?.message ?? "Draft save could not be confirmed. Retry to recover this draft." }),
+    onSuccess: (draft: any, input) =>
+      setPhase({ kind: "saved", draft, normalized: input.normalized }),
+    onError: (e: any, input) =>
+      setPhase({
+        kind: "preview",
+        normalized: input.normalized,
+        saveError: e?.message ?? "Draft save could not be confirmed. Retry to recover this draft.",
+      }),
   });
 
   const busy = scrape.isPending || save.isPending;
@@ -210,7 +235,9 @@ function ImportPage() {
           {normalized && (
             <div className="space-y-4">
               {phase.kind === "preview" && phase.saveError && (
-                <p role="alert" className="text-sm text-destructive">{phase.saveError}</p>
+                <p role="alert" className="text-sm text-destructive">
+                  {phase.saveError}
+                </p>
               )}
               {phase.kind === "saved" ? (
                 <div
