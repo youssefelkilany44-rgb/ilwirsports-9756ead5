@@ -89,3 +89,41 @@ Read-only production MCP response for `62128b1b-fbcf-4083-9519-fd67af6777f2` rep
 - **Merge prerequisite**: Agent1/Agent4 resolve sandbox Flex League MCP packed contradiction. Agent3 supply product summary authority; Agent5 integrate, rerun browser QA on merged deployed SHA, check 320/375/493/tablet/desktop and complete live customer/admin acceptance.
 
 **No false 7/7 completion**: implementation is partial for A07/A16/A18/A19 and customer storefront; all 19-annotation Spec037 owner acceptance stays under Agent5 ledger.
+
+## R2 continuation: scoped implementation, 23 Nov MYT (review-only)
+
+**Branch:** `feat/037-agent2-commerce-ux`, PR #181. Source only; keep DRAFT. This report supplements, not overwrites, the initial evidence above.
+
+### R0, implementation and convergence delta
+
+- Re-read `AGENTS.md`, `HANDOFF.md`, the Spec037 spec/clarification/plan/tasks/analysis/evidence, owner register in PR #177 and the V4 template/skill docs. The V4 stages were assessed manually; no slash-command CLI or independent review was falsely claimed.
+- **A01:** Keep the admin sidebar primary for cross-app navigation and collapse its duplicate Store section to Today / Orders / Promo Codes / Shipping on merchant screens. Merchant workspace selector is contextual, keyboard-native and responsive; now retrieves server store roles and omits inaccessible workspace links until allowed. Added real Promo Codes destination and removed invalid `/admin/sponsors?tab=play` pseudo-path. Existing global admin command palette/pins need further role QA.
+- **A02:** Server `getStagingState` now reads exact scheduled-product rows as well as drafts and public counts, separates private QA conventions, and refuses a partial result instead of guessing. Version history shows public / merchant draft / merchant scheduled / private QA counts, including QA scheduled.
+- **A03 — P0 HOLD:** Verified legacy `rollback_store_version` SQL deletes and recreates `product_variants` from an historical snapshot, which can reintroduce stale inventory. Existing preview proves only counts. Disabled rollback confirmation in React unless server returns explicit atomic inventory, QA, and guard receipts (none supplied yet). **This is a UI fail-closed mitigation only**: the old database RPC remains actionable outside React, and must be repaired/revoked by Agent1/3/5 with transactional tests before deployment. No rollback executed.
+- **A07:** Products index now displays all actual variant SKUs/sizes/colors, filters by type and QA/inactive/scheduled/public state, sorts by returned listed prices, and shows on-hand/reserved/unreserved snapshot only if every physical variant has complete valid integer stock/reservation fields. Reuses the store's legacy QA provenance classifier. Payment-rail bulk action excludes non-live/QA rows in React, displays eligible count, reports per-row server refusal, and uses accessible Radix confirmation; **backend independently enforcing QA bulk safety still needs Agent3 review**. Fixed draft/archived product restore-vs-archive mix-up. No product writes performed.
+- **A15/A16/A18/A19:** Existing physical-only UI guards remain. Backend-wide facet/date/provider/customer filtering, reliable captured financial totals, category/entitlement action permissions, and Flex #62128B1B MCP parity cannot be accepted from Agent1/4's unmerged draft contracts; no invented query or action.
+- Public customer views from previous commit remain unchanged; no fresh paid/free/guest checkout acceptance.
+
+### Verification outcomes
+
+- Local 7-suite targeted Vitest after navigation/product changes: **40 passed / 0 failed** (merchant nav, product index, admin route coverage, order views/presentation, storefront discovery, customer order history).
+- TypeScript parser check on the 7 scoped changed TS/TSX files: **0 syntax diagnostics**. This is **not** a typecheck.
+- Full-repo `tsc --noEmit` with 8GB Node: **failed due to Node zone allocation OOM**, so there is no new passing typecheck receipt.
+- Branch-local signed-in Playwright probes for `/admin/store`, Products, Collections at 1280px: navigation timed out at 18s before DOMContentLoaded. Sweep halted to preserve resources; **0/25 authenticated destinations accepted** and mobile widths 320, 375, 493, 768, 1280 remain pending. Earlier REA published-site baseline does not test this branch.
+- Independent peer review, protected CI, merge, Lovable source/deployment SHA, signed-in production 25-route/mobile acceptance, browser back/refresh/paid checkout, and nonproduction destructive rollback fixture remain unchecked.
+- No production build, SQL migration, live charge/refund, stock write, publish or rollback.
+
+### Per-annotation seven-gate ledger for Agent5
+
+| Annotation | Source complete | API interaction complete | Keyboard/mobile QA | Security/role checks | Independent review | Merged/deployed | Authenticated live |
+|---|---|---|---|---|---|---|---|
+| 037-A01 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A02 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A03 | [ ] unsafe backend | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A07 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A15 presentation | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A16 | [ ] server-wide facets | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A18 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 037-A19 | Partial | Partial | [ ] | [ ] | [ ] | [ ] | [ ] |
+
+**Coordinator dependencies:** PR #184 Agent1 order/finance draft, PR #183 Agent3 product/import draft, PR #182 Agent4 MCP draft and Agent5 #180 review/deploy. Agent5 must not mark any of these IDs closed from local UI evidence. When remote desktop memory is stable, rerun full TypeScript and all role browser paths on the reviewed integrated SHA, then update the owner ledger with actual receipts.

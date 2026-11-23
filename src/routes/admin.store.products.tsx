@@ -45,8 +45,13 @@ import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceStat
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
-import { filterMerchantProducts, formatListedProductPrice } from "@/lib/store/merchant-product-index";
-import type { MerchantProductStatus } from "@/lib/store/merchant-product-index";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  filterMerchantProducts, formatListedProductPrice, merchantProductVisibility,
+  merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts,
+  merchantBulkRailEligible,
+} from "@/lib/store/merchant-product-index";
+import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/merchant-product-index";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -128,6 +133,8 @@ function ProductsPage() {
   const [filter, setFilter] = useState<"all" | "pending">("all");
   const [productSearch, setProductSearch] = useState("");
   const [productStatus, setProductStatus] = useState<MerchantProductStatus>("all");
+  const [productKind, setProductKind] = useState("all");
+  const [productSort, setProductSort] = useState<MerchantProductSort>("newest");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRailsOpen, setBulkRailsOpen] = useState(false);
   const [bulkRails, setBulkRails] = useState({
@@ -151,7 +158,7 @@ function ProductsPage() {
     mutationFn: () =>
       bulkUpdateRailsFn({
         data: {
-          product_ids: Array.from(selected),
+          product_ids: eligibleBulkIds,
           payment_rails: bulkRails,
         },
       }),
@@ -159,7 +166,13 @@ function ProductsPage() {
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["storefront"] });
-      toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
+      const refused = (res.results ?? []).filter((item: { ok: boolean }) => !item.ok);
+      if (refused.length) {
+        toast.warning(`Updated ${res.updated_count} of ${res.total_requested} products; ${refused.length} refused by server. Review each item's eligibility.`);
+      } else {
+        toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
+      }
+      setSelected(new Set());
       setBulkRailsOpen(false);
     },
     onError: (err: any) => {
@@ -289,11 +302,15 @@ function ProductsPage() {
   });
 
   const rawProducts = (data ?? []) as any[];
-  const filtered = filterMerchantProducts(
+  const filtered = sortMerchantProducts(filterMerchantProducts(
     filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts,
     productSearch,
     productStatus,
-  );
+    productKind,
+  ), productSort);
+  const eligibleBulkIds = rawProducts
+    .filter((p) => selected.has(p.id) && merchantBulkRailEligible(p))
+    .map((p) => p.id);
 
   function toggleSelected(id: string) {
     setSelected((prev) => {
@@ -448,7 +465,7 @@ function ProductsPage() {
         </details>
       )}
 
-      <section aria-label="Product index filters" className="mt-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-end sm:p-4">
+      <section aria-label="Product index filters" className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
         <label className="min-w-0 flex-1 text-xs font-semibold text-muted-foreground">
           Search products or SKUs
           <input
@@ -471,6 +488,35 @@ function ProductsPage() {
             <option value="draft">Draft</option>
             <option value="scheduled">Scheduled</option>
             <option value="archived">Archived</option>
+            <option value="inactive">Inactive / not public</option>
+            <option value="qa">Private QA</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Product type
+          <select
+            value={productKind}
+            onChange={(event) => setProductKind(event.target.value)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          >
+            <option value="all">All types</option>
+            <option value="physical">Physical</option>
+            <option value="digital_download">Digital download</option>
+            <option value="power_up">XP / Power-Up</option>
+            <option value="external_link">External link</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Sort by
+          <select
+            value={productSort}
+            onChange={(event) => setProductSort(event.target.value as MerchantProductSort)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          >
+            <option value="newest">Recently created</option>
+            <option value="title">Product name</option>
+            <option value="price-low">Listed price: low first</option>
+            <option value="price-high">Listed price: high first</option>
           </select>
         </label>
         <span role="status" className="pb-3 text-xs text-muted-foreground">
@@ -496,14 +542,14 @@ function ProductsPage() {
           {selected.size > 0 && (
             <>
               <span>{selected.size} selected</span>
-              <button
+              {canEdit && <button
                 type="button"
                 onClick={() => setBulkRailsOpen(true)}
-                disabled={bulkRailsMutation.isPending}
+                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0}
                 className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 disabled:opacity-40"
               >
-                Payment rails
-              </button>
+                Payment rails ({eligibleBulkIds.length} eligible)
+              </button>}
             </>
           )}
           <button
@@ -650,10 +696,10 @@ function ProductsPage() {
                           </div>
                         </td>
                         <td className="px-3 py-3 align-middle">
-                          <span className={`rounded-full border px-2 py-1 text-xs ${p.status === "published" && p.is_active
+                          <span className={`rounded-full border px-2 py-1 text-xs ${merchantProductVisibility(p) === "published"
                             ? "border-emerald-500/40 text-emerald-200"
                             : "border-amber-500/40 text-amber-200"}`}>
-                            {String(p.status ?? (p.is_active ? "Active" : "Draft"))}
+                            {merchantProductVisibility(p) === "published" ? "Live" : merchantProductVisibility(p).replaceAll("_", " ")}
                           </span>
                           {draftSet.has(p.id) && <span className="mt-2 block text-[11px] text-amber-200">Content draft awaiting review</span>}
                         </td>
@@ -662,10 +708,23 @@ function ProductsPage() {
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           <span>{p.product_variants?.length ?? 0} variants</span>
-                          <span className="mt-1 block text-[11px]">SKU: {p.product_variants?.[0]?.sku || "Not supplied"}</span>
+                          {(p.product_variants?.length ?? 0) > 0 && (
+                            <details className="mt-1 max-w-[240px]">
+                              <summary className="cursor-pointer text-[11px] text-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                                View all SKUs and sizes
+                              </summary>
+                              <ul className="max-h-44 space-y-1 overflow-y-auto text-[11px]">
+                                {(p.product_variants ?? []).map((variant: any, index: number) => (
+                                  <li key={variant.id ?? index}>{merchantVariantLabel(variant)}</li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                           {p.product_kind === "physical" && (
                             <span className="mt-1 block text-[11px]">
-                              {typeof p.total_stock === "number" ? `${p.total_stock} on hand (not reserved-adjusted)` : "Stock total not supplied"}
+                              {merchantPhysicalInventory(p)
+                                ? `${merchantPhysicalInventory(p)!.onHand} on hand · ${merchantPhysicalInventory(p)!.reserved} reserved · ${merchantPhysicalInventory(p)!.availableSnapshot} unreserved (snapshot)`
+                                : "Inventory snapshot unavailable"}
                             </span>
                           )}
                         </td>
@@ -696,14 +755,14 @@ function ProductsPage() {
                                   Duplicate
                                 </button>
                                 <button type="button" onClick={() => {
-                                  if (p.status === "archived" || p.archived_at || !p.is_active) {
+                                  if (p.status === "archived" || p.archived_at) {
                                     if (window.confirm(`Restore ${p.title} as a private draft?`)) restoreMut.mutate(p.id);
                                   } else if (window.confirm(`Archive ${p.title} and hide it from the storefront?`)) {
                                     archiveMut.mutate(p.id);
                                   }
                                 }} disabled={archiveMut.isPending || restoreMut.isPending}
                                   className="min-h-11 rounded-lg border border-amber-500/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">
-                                  {p.status === "archived" || p.archived_at || !p.is_active ? "Restore draft" : "Archive"}
+                                  {p.status === "archived" || p.archived_at ? "Restore draft" : "Archive"}
                                 </button>
                                 {draftSet.has(p.id) && (
                                   <button type="button" onClick={() => setDiffFor({ id: p.id, title: p.title })}
@@ -771,7 +830,7 @@ function ProductsPage() {
                                     : "text-muted-foreground"
                               }
                             >
-                              {p.status ?? (p.is_active ? "active" : "inactive")}
+                              {merchantProductVisibility(p) === "published" ? "live" : merchantProductVisibility(p)}
                             </span>
                           </span>
                           {(() => {
@@ -836,7 +895,7 @@ function ProductsPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              if (p.archived_at || p.status === "archived" || !p.is_active) {
+                              if (p.archived_at || p.status === "archived") {
                                 if (confirm(`Restore ${p.title} as a draft? It will not go live until you publish.`)) {
                                   restoreMut.mutate(p.id);
                                 }
@@ -844,18 +903,18 @@ function ProductsPage() {
                                 archiveMut.mutate(p.id);
                               }
                             }}
-                            aria-label={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
+                            aria-label={p.archived_at || p.status === "archived" ? `Restore ${p.title} as draft` : `Archive ${p.title}`}
                             className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 ring-1 ${
-                              p.is_active
+                              !(p.archived_at || p.status === "archived")
                                 ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
                                 : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
                             }`}
-                            title={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
+                            title={p.archived_at || p.status === "archived" ? `Restore ${p.title} as draft` : `Archive ${p.title}`}
                           >
-                            {p.is_active ? (
-                              <Archive className="h-4 w-4" />
-                            ) : (
+                            {p.archived_at || p.status === "archived" ? (
                               <ArchiveRestore className="h-4 w-4" />
+                            ) : (
+                              <Archive className="h-4 w-4" />
                             )}
                           </button>
                           <button
@@ -947,14 +1006,18 @@ function ProductsPage() {
       )}
 
       {bulkRailsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <h3 className="font-display text-lg font-bold text-foreground">
+        <Dialog open onOpenChange={(open) => { if (!open && !bulkRailsMutation.isPending) setBulkRailsOpen(false); }}>
+          <DialogContent
+            className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            onEscapeKeyDown={(event) => { if (bulkRailsMutation.isPending) event.preventDefault(); }}
+            onInteractOutside={(event) => { if (bulkRailsMutation.isPending) event.preventDefault(); }}
+          >
+            <DialogTitle className="font-display text-lg font-bold text-foreground">
               Update Payment Rails
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Applying to <span className="text-foreground font-semibold font-mono">{selected.size}</span> selected product(s).
-            </p>
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-xs text-muted-foreground">
+              Applying only to <span className="text-foreground font-semibold font-mono">{eligibleBulkIds.length}</span> eligible published, non-QA product(s) of {selected.size} selected. Other states are excluded.
+            </DialogDescription>
 
             <div className="mt-4 space-y-3">
               {/* HitPay */}
@@ -1027,15 +1090,15 @@ function ProductsPage() {
               <button
                 type="button"
                 onClick={() => bulkRailsMutation.mutate()}
-                disabled={bulkRailsMutation.isPending}
+                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0 || !canEdit}
                 className="rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50 flex items-center gap-1.5"
               >
                 {bulkRailsMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Apply to {selected.size} items
+                Apply to {eligibleBulkIds.length} eligible items
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

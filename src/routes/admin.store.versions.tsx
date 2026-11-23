@@ -48,7 +48,17 @@ function VersionsPage() {
   const selectedVersion = versions.find((v: any) => v.id === rollbackTarget);
   const rollbackPreview = rollbackPreviewQuery.data;
   const restore = rollbackPreview?.restore;
+  // A03 fail-closed UI: legacy rollback_store_version deletes and recreates
+  // product_variants from historical snapshots (including stock/reserved).
+  // A preview returning only counts is NOT an atomic inventory/QA safety proof.
+  // Agent1/3/5 must add an atomic DB guard and an explicit permissioned
+  // preview safety receipt before this control is enabled.
+  const rollbackSafety = (rollbackPreview as typeof rollbackPreview & {
+    safety?: { inventory_safe?: boolean; qa_safe?: boolean; atomic_guard_active?: boolean }
+  } | undefined)?.safety;
   const isSafeSnapshot = Boolean(
+    rollbackSafety?.inventory_safe && rollbackSafety?.qa_safe &&
+    rollbackSafety?.atomic_guard_active &&
     restore && restore.products > 0 &&
     (restore.products + restore.variants + restore.images + restore.collections + restore.homepage_sections > 0),
   );
@@ -67,7 +77,7 @@ function VersionsPage() {
       </div>
 
       {!isLoading && !error && data?.counts && (
-        <section aria-label="Publication status" className="mt-5 grid gap-2 sm:grid-cols-3">
+        <section aria-label="Publication status" className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
             <p className="text-xs text-muted-foreground">Public products</p>
             <p className="text-lg font-semibold text-foreground">{data.counts.publicProductCount ?? "Unavailable"}</p>
@@ -76,9 +86,19 @@ function VersionsPage() {
             <p className="text-xs text-muted-foreground">Merchant drafts · private</p>
             <p className="text-lg font-semibold text-foreground">{data.counts.merchantDraft ?? "Unavailable"}</p>
           </div>
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+            <p className="text-xs text-muted-foreground">Scheduled products · private</p>
+            <p className="text-lg font-semibold text-foreground">{data.counts.scheduledMerchant ?? "Unavailable"}</p>
+          </div>
           <div className="rounded-lg border border-border bg-card p-3">
-            <p className="text-xs text-muted-foreground">QA drafts · excluded</p>
-            <p className="text-lg font-semibold text-foreground">{data.counts.qaDraft ?? "Unavailable"}</p>
+            <p className="text-xs text-muted-foreground">Private QA · excluded</p>
+            <p className="text-lg font-semibold text-foreground">
+              {typeof data.counts.qaDraft === "number" && typeof data.counts.qaScheduled === "number"
+                ? data.counts.qaDraft + data.counts.qaScheduled : "Unavailable"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {data.counts.qaDraft ?? "?"} drafts · {data.counts.qaScheduled ?? "?"} scheduled
+            </p>
           </div>
         </section>
       )}
@@ -182,7 +202,10 @@ function VersionsPage() {
                 <p>Collections: {rollbackPreview.restore.collections} to restore · {rollbackPreview.live.collections} currently live</p>
                 <p>Homepage sections: {rollbackPreview.restore.homepage_sections} to restore · {rollbackPreview.live.homepage_sections} currently live</p>
                 {!isSafeSnapshot && (
-                  <p role="alert" className="mt-2 font-medium text-rose-300">Snapshot is empty or unsafe. Rollback is disabled.</p>
+                  <p role="alert" className="mt-2 font-medium text-rose-300">
+                    Rollback is locked: the server has not verified atomic inventory preservation, QA protection and snapshot safety.
+                    Do not restore historical stock from a catalog version.
+                  </p>
                 )}
               </div>
             )}

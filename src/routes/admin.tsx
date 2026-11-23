@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getMyStorePerms } from "@/lib/store-admin.functions";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
@@ -297,7 +299,7 @@ const NAV_SECTIONS: {
       { to: "/admin/session-edit-emails", label: "Session Edit Emails", icon: Bell },
       { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
       { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
-      { to: "/admin/sponsors?tab=play", label: "Play Page & Ads", icon: Smartphone },
+
     ],
   },
   {
@@ -522,17 +524,49 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
   { label: "Review reports", to: "/admin/reports", icon: Flag },
 ];
 
+// The global admin sidebar is the primary cross-app navigation. Once inside
+// merchant screens the contextual merchant menu owns the 25 store subroutes;
+// showing all those same links again in the sidebar creates two competing IAs.
+const MERCHANT_SIDEBAR_PRIMARY = new Set([
+  "/admin/store", "/admin/orders", "/admin/promo-codes", "/admin/shipping",
+]);
+
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
   const { t } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const getStorePermissions = useServerFn(getMyStorePerms);
+  const inMerchantWorkspace =
+    pathname.startsWith("/admin/store") || pathname.startsWith("/admin/orders");
+  const storePermissions = useQuery({
+    queryKey: ["store-perms"],
+    queryFn: () => getStorePermissions(),
+    enabled: inMerchantWorkspace,
+  });
+  const canViewStore = storePermissions.data?.perms.view === true;
+  const canEditStore = storePermissions.data?.perms.edit === true;
   const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
   const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
   const diagOpen = !diagCollapsed;
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    if (!q) return NAV_SECTIONS;
-    return NAV_SECTIONS.map((s) => ({
+    const sections = inMerchantWorkspace
+      ? NAV_SECTIONS.map((section) =>
+          section.label === "Store"
+            ? {
+                ...section,
+                items: section.items.filter((item) =>
+                  canViewStore &&
+                  (canEditStore || item.to === "/admin/store") &&
+                  (q || MERCHANT_SIDEBAR_PRIMARY.has(item.to))
+                ),
+              }
+            : section,
+        )
+      : NAV_SECTIONS;
+    if (!q) return sections.filter((section) => section.items.length > 0);
+    return sections.map((s) => ({
       ...s,
       items: s.items.filter(
         (i) =>
@@ -542,7 +576,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           s.label.toLowerCase().includes(q),
       ),
     })).filter((s) => s.items.length > 0);
-  }, [q, t]);
+  }, [q, t, inMerchantWorkspace, canViewStore, canEditStore]);
 
   const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
   const pinnedItems = pinned

@@ -1,4 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getMyStorePerms } from "@/lib/store-admin.functions";
 import {
   Activity, Bot, Brain, ClipboardList, Download, Eye, FileText,
   Heart, History, Home, LayoutGrid, LineChart, Package, Receipt,
@@ -38,7 +41,8 @@ export const STORE_NAV_GROUPS: MerchantNavGroup[] = [
     { to: "/admin/users", label: "Customer directory", icon: Users },
   ] },
   { group: "Discounts", to: "/admin/store/offers", items: [
-    { to: "/admin/store/offers", label: "Offers & discount codes", icon: Tag },
+    { to: "/admin/store/offers", label: "Offers", icon: Tag },
+    { to: "/admin/promo-codes", label: "Promo codes", icon: Receipt },
   ] },
   { group: "Marketing", to: "/admin/store/homepage", items: [
     { to: "/admin/store/homepage", label: "Homepage", icon: Home },
@@ -75,12 +79,44 @@ export function merchantNavLocation(pathname: string) {
   return { group: STORE_NAV_GROUPS[0], item: STORE_NAV_GROUPS[0].items[0] };
 }
 
+/**
+ * Server rights remain authoritative. Hide privileged destinations until the
+ * store permissions endpoint answers; client-side visibility is only UX.
+ */
+export function permittedMerchantGroups(
+  roles: readonly string[],
+  canView: boolean,
+  canEdit: boolean,
+): MerchantNavGroup[] {
+  if (!canView) return [];
+  const admin = roles.includes("admin") || roles.includes("super_admin");
+  return STORE_NAV_GROUPS.filter((group) =>
+    (group.group !== "Customers" || admin) &&
+    (group.group !== "Orders" && group.group !== "Discounts" || canEdit)
+  ).map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      (item.to !== "/admin/store/import" || canEdit) &&
+      (!["/admin/store/mcp-control", "/admin/store/mcp-audit"].includes(item.to) || admin)
+    ),
+  }));
+}
+
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300";
 const base = "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors " + focus;
 
 export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: string; guideTab?: "store" | "orders" }) {
   const { group, item } = merchantNavLocation(pathname);
   const root = pathname === "/admin/store" || pathname === "/admin/store/";
+  const getPerms = useServerFn(getMyStorePerms);
+  const permissions = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms() });
+  const groups = permittedMerchantGroups(
+    permissions.data?.roles ?? [],
+    permissions.data?.perms.view === true,
+    permissions.data?.perms.edit === true,
+  );
+  const accessibleCurrentGroup = groups.find((entry) => entry.group === group.group);
+  const visibleItems = accessibleCurrentGroup?.items ?? [];
 
   return (
     <div className="border-b border-border bg-card px-4 pb-3 pt-3 md:px-10">
@@ -89,23 +125,9 @@ export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: s
         <Link to="/admin/store" className={base + " font-display font-bold text-foreground"}>
           <ShoppingBag aria-hidden="true" className="h-5 w-5 text-emerald-300" /> Merchant
         </Link>
-        <nav aria-label="Merchant workspaces" className="hidden flex-1 flex-wrap items-center gap-1 md:flex">
-          {STORE_NAV_GROUPS.map((entry) => {
-            const active = entry.group === group.group;
-            return (
-              <Link
-                key={entry.group}
-                to={entry.to as any}
-                aria-current={active ? "location" : undefined}
-                className={base + (active
-                  ? " border border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
-                  : " text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
-              >
-                {entry.group}
-              </Link>
-            );
-          })}
-        </nav>
+        <p className="hidden flex-1 text-sm text-muted-foreground md:block">
+          {permissions.isLoading ? "Checking merchant access…" : `Workspace · ${group.group}`}
+        </p>
         <a
           href="/store"
           target="_blank"
@@ -116,31 +138,38 @@ export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: s
         </a>
       </div>
 
-      <details key={"workspace-" + group.group} className="group mt-3 rounded-lg border border-border p-2 md:hidden">
-        <summary className={"flex min-h-11 cursor-pointer items-center px-2 text-sm font-semibold text-foreground " + focus}>
-          Workspace · {group.group}
-          <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>
-        </summary>
-        <nav aria-label="Merchant mobile workspaces" className="grid gap-1 border-t border-border pt-2">
-          {STORE_NAV_GROUPS.map((entry) => (
-            <Link
-              key={entry.group}
-              to={entry.to as any}
-              aria-current={entry.group === group.group ? "location" : undefined}
-              className={base + (entry.group === group.group
-                ? " bg-emerald-500/10 text-emerald-100"
-                : " text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
-            >
-              {entry.group}
-            </Link>
-          ))}
-        </nav>
-      </details>
+      {permissions.isError && (
+        <p role="alert" className="mt-2 text-xs text-rose-300">
+          Merchant permissions could not be verified. <button type="button" onClick={() => permissions.refetch()} className="underline">Retry</button>
+        </p>
+      )}
+      {groups.length > 0 && (
+        <details key={"workspace-" + group.group} className="group mt-3 rounded-lg border border-border p-2">
+          <summary className={"flex min-h-11 cursor-pointer items-center px-2 text-sm font-semibold text-foreground " + focus}>
+            Merchant workspaces · {group.group}
+            <span aria-hidden="true" className="ml-auto text-muted-foreground group-open:rotate-180">⌄</span>
+          </summary>
+          <nav aria-label="Merchant workspaces" className="grid gap-1 border-t border-border pt-2 sm:grid-cols-2 lg:grid-cols-4">
+            {groups.map((entry) => (
+              <Link
+                key={entry.group}
+                to={entry.to as any}
+                aria-current={entry.group === group.group ? "location" : undefined}
+                className={base + (entry.group === group.group
+                  ? " bg-emerald-500/10 text-emerald-100"
+                  : " text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
+              >
+                {entry.group}
+              </Link>
+            ))}
+          </nav>
+        </details>
+      )}
 
-      {group.items.length > 1 && (
+      {visibleItems.length > 1 && (
         <>
           <nav aria-label={group.group + " tools"} className="mt-3 hidden flex-wrap gap-1 border-t border-border pt-3 md:flex">
-            {group.items.map((entry) => (
+            {visibleItems.map((entry) => (
               <Link
                 key={entry.to}
                 to={entry.to as any}
@@ -160,7 +189,7 @@ export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: s
               <span className="ml-auto text-muted-foreground group-open:rotate-180" aria-hidden="true">⌄</span>
             </summary>
             <nav aria-label={group.group + " mobile tools"} className="grid gap-1 border-t border-border pt-2">
-              {group.items.map((entry) => (
+              {visibleItems.map((entry) => (
                 <Link
                   key={entry.to}
                   to={entry.to as any}
