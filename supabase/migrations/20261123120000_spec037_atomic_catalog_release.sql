@@ -12,7 +12,7 @@ DECLARE
   v_actor uuid := auth.uid();
   v_version_id uuid;
   v_snapshot jsonb;
-  v_products integer := 0;
+  v_merchant_drafts integer := 0;
   v_qa_drafts integer := 0;
 BEGIN
   -- Store managers and moderators must never gain deploy via direct RPC.
@@ -47,18 +47,18 @@ BEGIN
        OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])'
      );
 
-  -- Publish due and draft merchant products only. Keep QA source rows private.
-  UPDATE public.products p SET status = 'published'
-   WHERE (
-     p.status = 'draft'
-     OR (p.status = 'scheduled' AND p.publish_at IS NOT NULL AND p.publish_at <= now())
-   )
-   AND NOT (
-     btrim(p.slug) ~* '^qa[-_]'
-     OR left(lower(btrim(p.title)), 4) = '[qa]'
-     OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])'
-   );
-  GET DIAGNOSTICS v_products = ROW_COUNT;
+  -- Product publication MUST go through product-authority.server.ts and
+  -- publish-due-products; changing status directly skips readiness, atomic
+  -- visibility flags and SEO/launch side effects (Spec019 FR-019-02).
+  -- This RPC versions the already-published product catalog only.
+  SELECT count(*) INTO v_merchant_drafts
+    FROM public.products p
+   WHERE p.status IN ('draft', 'scheduled')
+     AND NOT (
+       btrim(p.slug) ~* '^qa[-_]'
+       OR left(lower(btrim(p.title)), 4) = '[qa]'
+       OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])'
+     );
 
   UPDATE public.store_collections c SET status = 'published'
    WHERE (c.status = 'draft'
@@ -73,26 +73,46 @@ BEGIN
   SELECT jsonb_build_object(
     'products', COALESCE((SELECT jsonb_agg(p) FROM public.products p
       WHERE p.status = 'published'
+        AND p.is_active IS TRUE
+        AND (p.catalog_visible IS TRUE OR p.product_kind = 'power_up')
+        AND p.archived_at IS NULL AND p.draft_of IS NULL
+        AND (p.publish_at IS NULL OR p.publish_at <= now())
         AND NOT (btrim(p.slug) ~* '^qa[-_]'
           OR left(lower(btrim(p.title)), 4) = '[qa]'
           OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])')), '[]'::jsonb),
     'variants', COALESCE((SELECT jsonb_agg(v) FROM public.product_variants v
       JOIN public.products p ON p.id = v.product_id
       WHERE p.status = 'published'
+        AND p.is_active IS TRUE
+        AND (p.catalog_visible IS TRUE OR p.product_kind = 'power_up')
+        AND p.archived_at IS NULL AND p.draft_of IS NULL
+        AND (p.publish_at IS NULL OR p.publish_at <= now())
         AND NOT (btrim(p.slug) ~* '^qa[-_]'
           OR left(lower(btrim(p.title)), 4) = '[qa]'
           OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])')), '[]'::jsonb),
     'images', COALESCE((SELECT jsonb_agg(i) FROM public.product_images i
       JOIN public.products p ON p.id = i.product_id
       WHERE p.status = 'published'
+        AND p.is_active IS TRUE
+        AND (p.catalog_visible IS TRUE OR p.product_kind = 'power_up')
+        AND p.archived_at IS NULL AND p.draft_of IS NULL
+        AND (p.publish_at IS NULL OR p.publish_at <= now())
         AND NOT (btrim(p.slug) ~* '^qa[-_]'
           OR left(lower(btrim(p.title)), 4) = '[qa]'
           OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])')), '[]'::jsonb),
-    'collections', COALESCE((SELECT jsonb_agg(c) FROM public.store_collections c WHERE c.status='published'), '[]'::jsonb),
-    'sections', COALESCE((SELECT jsonb_agg(s) FROM public.store_homepage_sections s WHERE s.status='published'), '[]'::jsonb),
+    'collections', COALESCE((SELECT jsonb_agg(c) FROM public.store_collections c
+      WHERE c.status='published'
+        AND NOT (btrim(c.slug) ~* '^qa[-_]' OR left(lower(btrim(COALESCE(c.title,''))), 4) = '[qa]')), '[]'::jsonb),
+    'sections', COALESCE((SELECT jsonb_agg(s) FROM public.store_homepage_sections s
+      WHERE s.status='published'
+        AND NOT (left(lower(btrim(COALESCE(s.title,''))), 4) = '[qa]')), '[]'::jsonb),
     'xp_rules', COALESCE((SELECT jsonb_agg(x) FROM public.product_xp_rules x
       JOIN public.products p ON p.id = x.product_id
       WHERE p.status = 'published'
+        AND p.is_active IS TRUE
+        AND (p.catalog_visible IS TRUE OR p.product_kind = 'power_up')
+        AND p.archived_at IS NULL AND p.draft_of IS NULL
+        AND (p.publish_at IS NULL OR p.publish_at <= now())
         AND NOT (btrim(p.slug) ~* '^qa[-_]'
           OR left(lower(btrim(p.title)), 4) = '[qa]'
           OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])')), '[]'::jsonb),
@@ -112,11 +132,11 @@ BEGIN
   INSERT INTO public.store_audit_log(actor, action, entity, entity_id, after)
     VALUES (v_actor, 'deploy', 'store_versions', v_version_id,
       jsonb_build_object('label', _label, 'notes', _notes,
-        'merchant_products_promoted', v_products,
+        'merchant_products_awaiting_authority', v_merchant_drafts,
         'qa_product_drafts_preserved', v_qa_drafts));
 
   RETURN jsonb_build_object('ok', true, 'version_id', v_version_id,
-    'merchant_products_promoted', v_products,
+    'merchant_products_awaiting_authority', v_merchant_drafts,
     'qa_product_drafts_preserved', v_qa_drafts);
 END;
 $$;
@@ -126,8 +146,31 @@ $$;
 REVOKE ALL ON FUNCTION public.deploy_store_live(text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.deploy_store_live(text,text) TO authenticated;
 
--- Cron is not a bypass for the QA-draft rule. Keep due merchant items moving,
--- but never promote a private QA product/collection/section via background jobs.
+-- Defense in depth: not even a privileged service-role atomic-publish call,
+-- import, or subsequent status flip may make an explicitly named QA fixture live.
+-- Existing inactive/archived QA rows remain available for internal testing.
+DO $qa_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.products'::regclass
+      AND conname = 'spec037_qa_fixture_cannot_go_live'
+  ) THEN
+    ALTER TABLE public.products
+      ADD CONSTRAINT spec037_qa_fixture_cannot_go_live
+      CHECK (NOT (
+        (btrim(slug) ~* '^qa[-_]'
+         OR left(lower(btrim(title)), 4) = '[qa]'
+         OR btrim(title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])')
+        AND status = 'published' AND is_active IS TRUE
+      ));
+  END IF;
+END
+$qa_guard$;
+
+-- Scheduled products must use the authenticated publish-due-products HTTP hook
+-- (readiness + SEO/launch). This function handles collections and sections only,
+-- preserving the existing cron error-audit contract while excluding QA fixtures.
 CREATE OR REPLACE FUNCTION public.process_scheduled_store_publishes()
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
@@ -137,18 +180,11 @@ AS $$
 DECLARE
   v_changed integer := 0;
   v_row_count integer := 0;
+  v_err text;
+  v_sqlstate text;
 BEGIN
-  UPDATE public.products p SET status = 'published'
-   WHERE p.status = 'scheduled' AND p.publish_at IS NOT NULL AND p.publish_at <= now()
-     AND NOT (
-       btrim(p.slug) ~* '^qa[-_]'
-       OR left(lower(btrim(p.title)), 4) = '[qa]'
-       OR btrim(p.title) ~* '^qa[[:space:]]+test($|[^[:alnum:]_])'
-     );
-  GET DIAGNOSTICS v_row_count = ROW_COUNT;
-  v_changed := v_changed + v_row_count;
-
-  UPDATE public.store_collections c SET status = 'published'
+  BEGIN
+    UPDATE public.store_collections c SET status = 'published'
    WHERE c.status = 'scheduled' AND c.publish_at IS NOT NULL AND c.publish_at <= now()
      AND NOT (btrim(c.slug) ~* '^qa[-_]' OR left(lower(btrim(COALESCE(c.title,''))), 4) = '[qa]');
   GET DIAGNOSTICS v_row_count = ROW_COUNT;
@@ -160,11 +196,18 @@ BEGIN
   GET DIAGNOSTICS v_row_count = ROW_COUNT;
   v_changed := v_changed + v_row_count;
 
-  IF v_changed > 0 THEN
+    IF v_changed > 0 THEN
+      INSERT INTO public.store_audit_log(actor, action, entity, entity_id, after)
+        VALUES (NULL, 'scheduled_publish', 'cron', NULL,
+          jsonb_build_object('rows_promoted', v_changed, 'at', now()));
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_err = MESSAGE_TEXT, v_sqlstate = RETURNED_SQLSTATE;
     INSERT INTO public.store_audit_log(actor, action, entity, entity_id, after)
-      VALUES (NULL, 'scheduled_publish', 'cron', NULL,
-        jsonb_build_object('rows_promoted', v_changed, 'at', now()));
-  END IF;
+      VALUES (NULL, 'scheduled_publish_failed', 'cron', NULL,
+        jsonb_build_object('error', v_err, 'sqlstate', v_sqlstate,
+          'rows_promoted_before_failure', v_changed, 'at', now()));
+  END;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.process_scheduled_store_publishes()

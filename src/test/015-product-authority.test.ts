@@ -288,6 +288,32 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(productWrites()).toHaveLength(0);
   });
 
+  it("publishProduct and due-schedule reject ready QA fixtures before any write", async () => {
+    state.results["products:select"] = {
+      data: {
+        id: "qa-p1",
+        title: "[QA] Ready Test Item",
+        slug: "qa-free-dua-card",
+        description: "Private checkout fixture",
+        price_cents: 25980,
+        product_kind: "physical",
+        product_images: [{ url: image.url, alt: image.alt }],
+        product_variants: [{ size: "M", stock: 5, price_cents: 25980 }],
+      },
+      error: null,
+    };
+    const { publishProduct, assertDuePublishReady } = await import("@/lib/store/product-authority.server");
+    await expect(publishProduct({ productId: "qa-p1" }, ctx)).rejects.toMatchObject({
+      code: "PUBLISH_NOT_READY",
+      reasons: ["qa_fixture_private"],
+    });
+    await expect(assertDuePublishReady("qa-p1", ctx)).rejects.toMatchObject({
+      code: "PUBLISH_NOT_READY",
+      reasons: ["qa_fixture_private"],
+    });
+    expect(state.writes).toHaveLength(0);
+  });
+
   it("unpublishProduct clears all three flags via the atomic RPC", async () => {
     state.results["products:select"] = {
       data: { id: "p1", is_active: true, status: "published", catalog_visible: true },

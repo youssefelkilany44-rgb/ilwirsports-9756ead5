@@ -12,15 +12,16 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
     expect(root).toContain("Catalog in sync");
   });
 
-  it("shows version publication only for deploy-permitted staff on the Versions route with drafts", () => {
+  it("offers a version snapshot only to deploy-permitted staff when published products exist", () => {
     expect(root).toContain('const isCatalogReleaseScreen = pathname === "/admin/store/versions"');
-    expect(root).toContain("perms.deploy && canBulkPublish && (isCatalogReleaseScreen ?");
-    expect(root).toContain("Publish catalog version");
+    expect(root).toContain("const canSnapshot = stagingQ.isSuccess");
+    expect(root).toContain("perms.deploy && canSnapshot && (isCatalogReleaseScreen ?");
+    expect(root).toContain("Create catalog version");
   });
 
-  it("other store tabs link to draft review instead of publishing directly", () => {
+  it("other store tabs link to published version review instead of publishing directly", () => {
     expect(root).toContain('to="/admin/store/versions"');
-    expect(root).toContain("Review {draftCount} draft");
+    expect(root).toContain("Review published catalog");
     expect(root).toContain("!perms.deploy && (");
     expect(root).toContain("Read-only");
   });
@@ -28,9 +29,10 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
   it("preserves explicit release confirmation and immutable version context", () => {
     expect(root).toContain("setShowDeploy(true)");
     expect(root).toContain("deployMut.mutate({ label, notes })");
-    expect(root).toContain("This will publish ALL currently staged catalog drafts");
-    expect(root).toContain("disabled={!label || deployMut.isPending || !canBulkPublish}");
-    expect(root).toContain("Publish catalog");
+    expect(root).toContain("This creates a version of products already approved");
+    expect(root).toContain("Product drafts stay private");
+    expect(root).toContain("disabled={!label || deployMut.isPending || !canSnapshot}");
+    expect(root).toContain("Create catalog version");
   });
 
   it("does not remove real server publication or rollback paths", () => {
@@ -38,6 +40,6 @@ describe("Spec 037-06 catalog publishing contextual UX", () => {
     expect(root).toContain("rollbackStoreVersion");
     expect(server).toContain('supabase.rpc("deploy_store_live"');
     expect(versions).toContain("getVersionDiff");
-    expect(versions).toContain("Every catalog publication creates a versioned snapshot");
+    expect(versions).toContain("A version captures approved public products");
   });
 });

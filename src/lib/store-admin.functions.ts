@@ -487,13 +487,13 @@ export const getScheduleInfo = createServerFn({ method: "GET" })
     const [products, collections, sections] = await Promise.all([
       supabaseAdmin
         .from("products")
-        .select("id, title, publish_at")
+        .select("id, title, slug, publish_at")
         .eq("status", "scheduled")
         .not("publish_at", "is", null)
         .order("publish_at", { ascending: true }),
       supabaseAdmin
         .from("store_collections")
-        .select("id, title, publish_at")
+        .select("id, title, slug, publish_at")
         .eq("status", "scheduled")
         .not("publish_at", "is", null)
         .order("publish_at", { ascending: true }),
@@ -507,23 +507,57 @@ export const getScheduleInfo = createServerFn({ method: "GET" })
     throwIfStoreReadFailed(products, "Scheduled product read failed");
     throwIfStoreReadFailed(collections, "Scheduled collection read failed");
     throwIfStoreReadFailed(sections, "Scheduled homepage read failed");
+    const { isPrivateQaFixture } = await import("@/lib/store/product-authority.server");
     const all = [
-      ...(products.data ?? []).map((r: any) => ({ entity: "product", ...r })),
-      ...(collections.data ?? []).map((r: any) => ({ entity: "collection", ...r })),
-      ...(sections.data ?? []).map((r: any) => ({ entity: "section", ...r })),
+      ...(products.data ?? []).filter((r: any) => !isPrivateQaFixture(r))
+        .map((r: any) => ({ entity: "product", ...r })),
+      ...(collections.data ?? []).filter((r: any) => !isPrivateQaFixture(r))
+        .map((r: any) => ({ entity: "collection", ...r })),
+      ...(sections.data ?? []).filter((r: any) => !isPrivateQaFixture(r))
+        .map((r: any) => ({ entity: "section", ...r })),
     ].sort((a: any, b: any) => new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime());
     const due = all.filter((r: any) => new Date(r.publish_at).getTime() <= Date.now()).length;
     return { upcoming: all.slice(0, 10), next: all[0] ?? null, total: all.length, due };
   });
+
+/** Server-owned scheduler: never change product visibility outside the readiness authority. */
+async function processDueStoreReleases() {
+  const { publishScheduledProduct } = await import("@/lib/store/product-authority.server");
+  const { data: due, error: readError } = await supabaseAdmin
+    .from("products")
+    .select("id")
+    .eq("status", "scheduled")
+    .lte("publish_at", new Date().toISOString());
+  if (readError) throw new Error(readError.message);
+
+  let published = 0;
+  const blocked: Array<{ product_id: string; reasons: string[] }> = [];
+  for (const row of due ?? []) {
+    try {
+      const result = await publishScheduledProduct(row.id);
+      if (result.ok) published += 1;
+      else blocked.push({ product_id: result.productId, reasons: result.reasons });
+    } catch (error) {
+      blocked.push({
+        product_id: row.id,
+        reasons: [error instanceof Error ? error.message : "scheduled_publish_failed"],
+      });
+    }
+  }
+
+  // Collections and homepage sections are published by the separate QA-safe
+  // database cron; the product branch was intentionally removed in Spec019.
+  const { error: cronError } = await supabaseAdmin.rpc("process_scheduled_store_publishes");
+  if (cronError) throw new Error(cronError.message);
+  return { ok: true, published_products: published, blocked };
+}
 
 export const publishScheduledNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "deploy");
-    const { error } = await supabaseAdmin.rpc("process_scheduled_store_publishes");
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return processDueStoreReleases();
   });
 
 // ============ AUDIT LOG ============
@@ -598,9 +632,7 @@ export const retryScheduledPublishes = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "deploy");
-    const { error } = await supabaseAdmin.rpc("process_scheduled_store_publishes");
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return processDueStoreReleases();
   });
 
 // ============ VERSION DIFF ============

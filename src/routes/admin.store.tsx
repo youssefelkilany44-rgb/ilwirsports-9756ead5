@@ -341,7 +341,7 @@ function StagingBar() {
       setShowDeploy(false);
       setLabel("");
       setNotes("");
-      toast.success("Catalog deployed live successfully");
+      toast.success("Version created from the approved public catalog");
     },
     onError: (e: any) => {
       toast.error(e?.message ?? "Deploy failed");
@@ -370,11 +370,15 @@ function StagingBar() {
 
   const publishNowMut = useMutation({
     mutationFn: () => publishNow({}),
-    onSuccess: () => {
+    onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["store-schedule"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       qc.invalidateQueries({ queryKey: ["admin-products"] });
-      toast.success("Scheduled release published");
+      if (result.blocked.length > 0) {
+        toast.warning(`${result.published_products} products published; ${result.blocked.length} blocked by readiness or errors`);
+      } else {
+        toast.success(`Due releases processed (${result.published_products} products published)`);
+      }
     },
     onError: (e: any) => {
       toast.error(e?.message ?? "Publishing scheduled release failed");
@@ -388,9 +392,9 @@ function StagingBar() {
   // Private QA fixtures are not launch-ready merchandise. They should not
   // trigger the merchant release banner or its bulk-publish action.
   const hasDrafts = draftCount > 0;
-  // A bulk release could sweep QA fixtures into the public catalog. Hide
-  // publication actions until the server RPC supports an atomic QA exclusion.
-  const canBulkPublish = hasDrafts && qaDraftCount === 0;
+  // A catalog version contains only products already published through the
+  // product readiness authority; QA fixtures and unapproved drafts stay private.
+  const canSnapshot = stagingQ.isSuccess && (data?.counts?.publicProductCount ?? 0) > 0;
   const previousVersion = (data?.versions ?? []).find((v: any) => v.id !== active?.id);
   const next = schedule?.next;
   const dueCount = schedule?.due ?? 0;
@@ -463,13 +467,13 @@ function StagingBar() {
           >
             <Eye className="h-3.5 w-3.5" /> View store
           </a>
-          {perms.deploy && (schedule?.total ?? 0) > 0 && (
+          {perms.deploy && dueCount > 0 && (
             <button
               onClick={() => {
-                const count = dueCount > 0 ? dueCount : (schedule?.total ?? 0);
+                const count = dueCount;
                 if (
                   window.confirm(
-                    `Publish ${count} scheduled release${count === 1 ? "" : "s"} now? This changes the live catalogue.`,
+                    `Process ${count} due scheduled release${count === 1 ? "" : "s"} now? Readiness checks apply to products; QA fixtures stay private.`,
                   )
                 ) {
                   publishNowMut.mutate();
@@ -477,10 +481,10 @@ function StagingBar() {
               }}
               disabled={publishNowMut.isPending}
               className="inline-flex items-center gap-1.5 rounded-full border border-teal-900/40 bg-teal-500/10 px-3 py-1.5 text-xs text-teal-100 hover:bg-teal-500/20 disabled:opacity-50"
-              title="Promote any scheduled drafts whose time has passed (or run all due) immediately"
+              title="Run due products through readiness checks and publish due collections/sections"
             >
               <Zap className="h-3.5 w-3.5" />
-              {publishNowMut.isPending ? "Publishing…" : "Publish scheduled"}
+              {publishNowMut.isPending ? "Processing…" : "Process due releases"}
             </button>
           )}
           {perms.rollback && previousVersion && (
@@ -492,25 +496,30 @@ function StagingBar() {
               <Undo2 className="h-3.5 w-3.5" /> Rollback
             </button>
           )}
-          {perms.deploy && canBulkPublish && (isCatalogReleaseScreen ? (
+          {perms.deploy && canSnapshot && (isCatalogReleaseScreen ? (
             <button
               type="button"
               onClick={() => setShowDeploy(true)}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
             >
-              <Package className="h-3.5 w-3.5" /> Publish catalog version
+              <Package className="h-3.5 w-3.5" /> Create catalog version
             </button>
           ) : (
             <Link
               to="/admin/store/versions"
               className="inline-flex min-h-11 items-center rounded-full border border-border px-3 py-2 text-xs text-foreground hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
             >
-              Review {draftCount} draft{draftCount === 1 ? "" : "s"}
+              Review published catalog
             </Link>
           ))}
-          {perms.deploy && hasDrafts && !canBulkPublish && (
+          {perms.deploy && !canSnapshot && hasDrafts && (
             <span role="status" className="text-xs text-amber-200">
-              QA drafts block bulk catalog release
+              Publish a ready product first; drafts remain private
+            </span>
+          )}
+          {qaDraftCount > 0 && canSnapshot && (
+            <span role="status" className="text-xs text-muted-foreground">
+              {qaDraftCount} QA draft(s) excluded
             </span>
           )}
           {!perms.deploy && (
@@ -521,7 +530,7 @@ function StagingBar() {
         </div>
       </div>
 
-      {showDeploy && canBulkPublish && (
+      {showDeploy && canSnapshot && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4" role="dialog" aria-modal="true" aria-labelledby="catalog-release-heading">
           <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6">
             <button
@@ -530,10 +539,11 @@ function StagingBar() {
             >
               <X className="h-4 w-4" />
             </button>
-            <h2 id="catalog-release-heading" className="font-display text-xl font-bold text-foreground">Publish catalog version</h2>
+            <h2 id="catalog-release-heading" className="font-display text-xl font-bold text-foreground">Create catalog version</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              This will publish ALL currently staged catalog drafts as one version.
-              Review prices, images, availability and metadata first. Existing releases can be rolled back.
+              This creates a version of products already approved and visible in the public catalog,
+              plus staged collections and homepage sections. Product drafts stay private until
+              published through the product readiness workflow. QA fixtures are excluded.
             </p>
             <label className="mt-4 block">
               <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -569,10 +579,10 @@ function StagingBar() {
               </button>
               <button
                 onClick={() => deployMut.mutate({ label, notes })}
-                disabled={!label || deployMut.isPending || !canBulkPublish}
+                disabled={!label || deployMut.isPending || !canSnapshot}
                 className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
-                {deployMut.isPending ? "Publishing..." : "Publish catalog"}
+                {deployMut.isPending ? "Creating..." : "Create catalog version"}
               </button>
             </div>
           </div>

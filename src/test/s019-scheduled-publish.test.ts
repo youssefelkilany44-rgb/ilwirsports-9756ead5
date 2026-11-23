@@ -46,6 +46,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 import {
   SCHEDULED_PUBLISH_BLOCKED_ACTION,
   isScheduledPublishBlockedAuditDue,
+  isPrivateQaFixture,
   publishScheduledProduct,
 } from "@/lib/store/product-authority.server";
 
@@ -79,11 +80,31 @@ describe("T104 publishScheduledProduct", () => {
     state.products = READY;
     const res = await publishScheduledProduct("p1");
     expect(res).toEqual({ ok: true, productId: "p1" });
-    expect(rpcCalls()).toHaveLength(1);
-    expect(rpcCalls()[0]).toMatchObject({ table: "rpc:publish_product_atomic", arg: { _product_id: "p1", _actor: null } });
+    // Publish effects may call their own unrelated RPCs after the product transaction.
+    const publicationCalls = rpcCalls().filter((w) => w.table === "rpc:publish_product_atomic");
+    expect(publicationCalls).toHaveLength(1);
+    expect(publicationCalls[0]).toMatchObject({ table: "rpc:publish_product_atomic", arg: { _product_id: "p1", _actor: null } });
     const audit = auditInserts("store.product_publish");
     expect(audit).toHaveLength(1);
     expect((audit[0].arg as { actor: unknown }).actor).toBeNull();
+  });
+
+  it("ready QA fixture remains private with a blocked audit and no publish RPC", async () => {
+    state.products = { ...READY, slug: "qa-ramadan-training-plan" };
+    const res = await publishScheduledProduct("qa-id");
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reasons).toContain("qa_fixture_private");
+    expect(rpcCalls()).toHaveLength(0);
+    expect(auditInserts(SCHEDULED_PUBLISH_BLOCKED_ACTION)).toHaveLength(1);
+  });
+
+  it("QA fixture matching blocks only explicit QA markers", () => {
+    expect(isPrivateQaFixture({ slug: "qa-training-tee" })).toBe(true);
+    expect(isPrivateQaFixture({ slug: "QA_private" })).toBe(true);
+    expect(isPrivateQaFixture({ title: "[QA] Fixture" })).toBe(true);
+    expect(isPrivateQaFixture({ title: "QA test Product" })).toBe(true);
+    expect(isPrivateQaFixture({ title: "Quality Assurance Program", slug: "quality-assurance" })).toBe(false);
+    expect(isPrivateQaFixture({ title: "Quarter-final Adidas Gear", slug: "quarter-final" })).toBe(false);
   });
 
   it("not ready → stays scheduled, no RPC, writes one blocked audit", async () => {

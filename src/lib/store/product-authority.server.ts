@@ -33,6 +33,7 @@ import {
 } from "@/lib/store-product-editor";
 import { logAdminMutation } from "@/lib/mcp/tools/_admin-audit";
 import * as staffGuard from "@/lib/staff-guard.server";
+import { isInternalQaCatalogDraft } from "@/lib/store/catalog-draft-classification";
 
 /** The caller's authenticated context. `supabase` is the user-scoped client. */
 export type ProductAuthorityContext = {
@@ -62,6 +63,9 @@ export class StaffAccessError extends Error {
     this.name = "StaffAccessError";
   }
 }
+
+/** Reuse the store's established QA provenance classifier; never drift between admin and publication. */
+export const isPrivateQaFixture = isInternalQaCatalogDraft;
 
 export class PublishNotReadyError extends Error {
   status = 422;
@@ -638,6 +642,7 @@ export async function publishProduct(
 ) {
   await assertStaff(ctx);
   const product = await readProductForReadiness(input.productId);
+  if (isPrivateQaFixture(product)) throw new PublishNotReadyError(["qa_fixture_private"]);
   const readiness = evaluatePublishReadiness(product);
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 
@@ -719,6 +724,7 @@ export async function publishProduct(
 export async function assertDuePublishReady(productId: string, ctx: ProductAuthorityContext): Promise<void> {
   await assertStaff(ctx);
   const product = await readProductForReadiness(productId);
+  if (isPrivateQaFixture(product)) throw new PublishNotReadyError(["qa_fixture_private"]);
   const readiness = evaluatePublishReadiness(product);
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 }
@@ -1153,8 +1159,11 @@ export type ScheduledPublishResult =
 export async function publishScheduledProduct(productId: string): Promise<ScheduledPublishResult> {
   const product = await readProductForReadiness(productId);
   const readiness = evaluatePublishReadiness(product);
+  const blockedReasons = isPrivateQaFixture(product)
+    ? ["qa_fixture_private", ...readiness.reasons]
+    : readiness.reasons;
 
-  if (!readiness.ok) {
+  if (blockedReasons.length > 0) {
     // Throttle: at most one blocked-audit row per product per 24 hours.
     const { data: recent, error: readError } = await supabaseAdmin
       .from("store_audit_log")
@@ -1172,11 +1181,11 @@ export async function publishScheduledProduct(productId: string): Promise<Schedu
         action: SCHEDULED_PUBLISH_BLOCKED_ACTION,
         entity: "products",
         entity_id: productId,
-        after: { reasons: readiness.reasons, at: new Date().toISOString() },
+        after: { reasons: blockedReasons, at: new Date().toISOString() },
       });
       if (auditError) throw new Error(auditError.message);
     }
-    return { ok: false, productId, reasons: readiness.reasons, audited: due };
+    return { ok: false, productId, reasons: blockedReasons, audited: due };
   }
 
   const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
