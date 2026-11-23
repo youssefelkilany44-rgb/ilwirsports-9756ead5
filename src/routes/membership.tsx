@@ -124,7 +124,7 @@ const PERK_CATALOG: PerkRow[] = [
 ];
 
 /** Perks unlocked AT this tier but not the one below — the "plus:" deltas. */
-function deltaPerksFor(tier: MembershipTier): PerkRow[] {
+function deltaPerksFor(tier: MembershipTier, earlyAccessPromoEnabled = true): PerkRow[] {
   const lower: Record<MembershipTier, MembershipTier> = {
     free: "free",
     plus: "free",
@@ -132,7 +132,7 @@ function deltaPerksFor(tier: MembershipTier): PerkRow[] {
     elite: "pro",
   };
   const below = lower[tier];
-  return PERK_CATALOG.filter((p) => hasPerk(tier, p.key) && !hasPerk(below, p.key));
+  return PERK_CATALOG.filter((p) => (earlyAccessPromoEnabled || !p.key.startsWith("store.earlyAccess")) && hasPerk(tier, p.key) && !hasPerk(below, p.key));
 }
 
 const TIER_DETAILS: Record<
@@ -219,6 +219,7 @@ function MembershipPage() {
 function MembershipLanding() {
   const { t } = useI18n();
   const flag = useFeatureFlag("memberships");
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const paymentMethods = useRealtimePaymentMethods("memberships");
   const { tier: currentTier, isResolved, isError } = useMembership();
   const membershipKnown = isResolved && currentTier !== null;
@@ -307,11 +308,11 @@ function MembershipLanding() {
 
   const deltas = useMemo(
     () => ({
-      plus: deltaPerksFor("plus").slice(0, 5),
-      pro: deltaPerksFor("pro").slice(0, 8),
-      elite: deltaPerksFor("elite").slice(0, 8),
+      plus: deltaPerksFor("plus", earlyAccessPromoEnabled).slice(0, 5),
+      pro: deltaPerksFor("pro", earlyAccessPromoEnabled).slice(0, 8),
+      elite: deltaPerksFor("elite", earlyAccessPromoEnabled).slice(0, 8),
     }),
-    [],
+    [earlyAccessPromoEnabled],
   );
 
   async function subscribe(tier: PaidTier) {
@@ -795,7 +796,7 @@ function MembershipLanding() {
                     </tr>
                   </thead>
                   <tbody>
-                    {PERK_CATALOG.map((row) => (
+                    {PERK_CATALOG.filter((row) => earlyAccessPromoEnabled || !row.key.startsWith("store.earlyAccess")).map((row) => (
                       <tr key={row.key} className="border-t border-border/40">
                         <td className="py-2 px-2">
                           {row.label}

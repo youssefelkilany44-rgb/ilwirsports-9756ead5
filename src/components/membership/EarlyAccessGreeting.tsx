@@ -8,17 +8,19 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { Unlock } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { hasPerk } from "@/lib/membership-perks";
 import { usePlaybookStore } from "@/lib/playbook-store";
 
 export function EarlyAccessGreeting() {
   const { tier, isResolved, isError } = useMembership();
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const celebrated = usePlaybookStore((s) => s.drops_celebrated);
   const setCelebrated = usePlaybookStore((s) => s.setDropsCelebrated);
   const markPlay = usePlaybookStore((s) => s.mark);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!earlyAccessPromoEnabled || typeof window === "undefined") return;
     if (isError || !isResolved || !tier) return;
     if (celebrated) return;
     const flag = window.sessionStorage.getItem("ilwir.drops.celebrate");
@@ -35,7 +37,7 @@ export function EarlyAccessGreeting() {
       icon: <Unlock className="h-4 w-4 text-gold" />,
       duration: 4500,
     });
-  }, [isResolved, isError, tier, celebrated, setCelebrated, markPlay]);
+  }, [isResolved, isError, tier, celebrated, setCelebrated, markPlay, earlyAccessPromoEnabled]);
 
   return null;
 }

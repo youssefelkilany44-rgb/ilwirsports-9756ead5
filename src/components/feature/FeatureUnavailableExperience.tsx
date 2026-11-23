@@ -99,6 +99,18 @@ const CONFIG: Record<FeatureKey, FeatureUnavailableConfig> = {
     fallbackLabel: "Open chats",
     fallbackTo: "/chats",
   },
+  // Store marketing policy switch, not a standalone customer module.
+  store_early_access_promo: {
+    Icon: ShoppingBag,
+    eyebrow: "Store early access",
+    capabilities: [
+      "Published drop information",
+      "Verified member eligibility",
+      "Transparent release dates",
+    ],
+    fallbackLabel: "Browse Store alternatives",
+    fallbackTo: "/profile",
+  },
   // Policy switch for host creation, not a dedicated member page.
   split_halves_hosting: {
     Icon: CalendarDays,

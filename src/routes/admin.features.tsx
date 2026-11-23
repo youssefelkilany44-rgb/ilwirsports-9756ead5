@@ -63,6 +63,11 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
     desc: "Bland-powered voice call to unconfirmed players near kickoff",
     Icon: PhoneCall,
   },
+  store_early_access_promo: {
+    label: "Store · Member early-access marketing",
+    desc: "OFF hides unverified drop promises from Store and membership pages. Does not override individual product release restrictions.",
+    Icon: ShoppingBag,
+  },
   split_halves_hosting: {
     label: "Split-Halves hosting",
     desc: "Staff decides whether Football and Futsal hosts can offer 1H / 2H / FULL prices in Step 2. OFF hides the option for new sessions; existing players, prices and bookings are never erased.",

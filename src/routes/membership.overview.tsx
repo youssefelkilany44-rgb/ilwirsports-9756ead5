@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BackButton } from "@/components/navigation/BackButton";
 import { Crown, RefreshCw, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { useI18n } from "@/lib/i18n";
 import {
   hasPerk,
@@ -176,6 +177,7 @@ function OverviewPage() {
   const { t: translate } = useI18n();
   const queryClient = useQueryClient();
   const { tier, isResolved, isError } = useMembership();
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
 
   if (isError || !isResolved || !tier) {
     return (
@@ -219,7 +221,7 @@ function OverviewPage() {
   const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? DiamondIcon;
   // A perk listed in UNBUILT_PERKS is rendered by PerkAvailability as "Coming soon" with no "Open" link, so this page
   // never advertises a benefit the product cannot deliver (021 T049).
-  const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({
+  const unlocked = ALL_PERKS.filter((k) => (earlyAccessPromoEnabled || !k.startsWith("store.earlyAccess")) && hasPerk(t, k)).map((k) => ({
     key: k,
     ...(GUIDE[k] as Guidance),
   }));

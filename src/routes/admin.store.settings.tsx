@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-settings.functions";
+import { getStoreEarlyAccessPromoStatus, setFeatureFlags } from "@/lib/feature-flags.functions";
 import { getStoreTrustSettings, setStoreTrustSettings } from "@/lib/store-trust.functions";
 import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
 
@@ -130,10 +131,61 @@ function StoreSettingsPage() {
       <div className="mt-6" id="payment-command-center">
         <PaymentCommandCenter />
       </div>
+      <StoreEarlyAccessPromoPanel />
       <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
     </div>
+  );
+}
+
+/** Safe admin toggle using the existing audited feature-flag authority. */
+function StoreEarlyAccessPromoPanel() {
+  const read = useServerFn(getStoreEarlyAccessPromoStatus);
+  const write = useServerFn(setFeatureFlags);
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["store-early-access-promo-admin"],
+    queryFn: () => read(), staleTime: 0 });
+  const save = useMutation({
+    mutationFn: (enabled: boolean) =>
+      write({ data: { flags: [{ key: "store_early_access_promo", enabled }] } }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["store-early-access-promo-admin"] }),
+        qc.invalidateQueries({ queryKey: ["feature_flags"] }),
+      ]);
+      toast.success("Early-access promotion setting saved");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not update the setting"),
+  });
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5" aria-labelledby="early-access-promo-label">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="early-access-promo-label" className="font-display text-base font-semibold text-foreground">Members · Early Access</h2>
+          <p className="mt-1 max-w-lg text-xs text-muted-foreground">
+            OFF hides promotional drop cards and membership early-access claims. Product publication dates
+            and checkout restrictions are controlled separately.
+          </p>
+        </div>
+        <Switch id="store-early-access-promo" checked={status.data?.enabled === true}
+          onCheckedChange={(enabled) => save.mutate(enabled)}
+          disabled={status.isLoading || status.isError || save.isPending}
+          aria-label="Enable members early-access marketing" />
+      </div>
+      {status.isLoading && <p role="status" className="mt-2 text-xs text-muted-foreground">Loading saved setting…</p>}
+      {status.isError && (
+        <div role="alert" className="mt-3 text-xs text-rose-300">
+          Setting unavailable; changes disabled.
+          <Button type="button" variant="outline" className="ml-3 min-h-10" onClick={() => status.refetch()}>Retry</Button>
+        </div>
+      )}
+      {!status.isLoading && !status.isError && (
+        <p role="status" className="mt-3 text-xs font-medium text-foreground">
+          {status.data?.enabled ? "ON · Promotional surfaces may appear" : "OFF · Promotional surfaces hidden"}
+        </p>
+      )}
+    </section>
   );
 }
 

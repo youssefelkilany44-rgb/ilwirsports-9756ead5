@@ -8,6 +8,7 @@ import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { listProducts } from "@/lib/store.functions";
 import { getLiveStorefrontContent } from "@/lib/store-public.functions";
 import { normalizeLiveStorefrontHome } from "@/components/store/useStorefrontData";
@@ -94,6 +95,7 @@ export const Route = createFileRoute("/_tabs/store")({
   }),
   component: function StoreRoute() {
     const { t } = useI18n();
+    const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
     const search = Route.useSearch();
     const publicCatalog = Route.useLoaderData();
     return (
@@ -121,7 +123,7 @@ export const Route = createFileRoute("/_tabs/store")({
               <MembershipInlineBanner
                 eyebrow={t("store.membershipBanner.eyebrow")}
                 title={t("store.membershipBanner.title")}
-                subtitle={t("store.membershipBanner.subtitle")}
+                subtitle={earlyAccessPromoEnabled ? t("store.membershipBanner.subtitle") : "Explore your verified membership benefits"}
               />
             </ReportingErrorBoundary>
           </div>

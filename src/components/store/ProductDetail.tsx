@@ -9,6 +9,7 @@ import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trop
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
 import { useAuth } from "@/lib/auth";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
 import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
@@ -392,6 +393,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
   // Browser agents see reversible product-page actions only after live data has rendered.
   useEffect(() => {
@@ -1529,8 +1531,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               )}
           </div>
 
-          {/* === CH2: real early-access countdown === */}
-          <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+          {/* Only advertise early drops when the admin has enabled that marketing promise. */}
+          {earlyAccessPromoEnabled && (
+            <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+          )}
 
           {isObsidianPreset && (
             <div className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/5 p-4">
