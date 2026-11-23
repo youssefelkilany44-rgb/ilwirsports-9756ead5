@@ -366,6 +366,7 @@ function failedPreview(
 
 const ImportInput = z.object({
   url: z.string().url(),
+  requestId: z.string().uuid().optional(),
   // Lets the admin "Retry with browser import" force the marketplace extractor.
   preferredExtractor: z
     .enum(["direct_html", "public_reader", "apify_actor", "firecrawl_product"])
@@ -376,10 +377,55 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => ImportInput.parse(d))
   .handler(async ({ data, context }) => {
-    await assertStoreStaff((context as any).userId);
-    return extractProductImportPreview(data.url, {
-      preferredExtractor: data.preferredExtractor ?? null,
+    const userId = (context as any).userId as string;
+    await assertStoreStaff(userId);
+    if (!data.requestId) {
+      return extractProductImportPreview(data.url, {
+        preferredExtractor: data.preferredExtractor ?? null,
+      });
+    }
+    const jobs = await import("@/lib/store-import-jobs.server");
+    if (!jobs.importJobLedgerEnabled()) {
+      // Expand/contract rollout: old preview remains available before Agent 5
+      // installs the reviewed ledger migration and enables its feature flag.
+      return extractProductImportPreview(data.url, {
+        preferredExtractor: data.preferredExtractor ?? null,
+      });
+    }
+    const { safeImportJobUrl } = await import("@/lib/store-import-job-policy");
+    const safeUrl = safeImportJobUrl(data.url);
+    await assertSafeUrl(safeUrl);
+    const ticket = await jobs.beginImportJob({
+      requestId: data.requestId, userId, sourceKind: "url",
+      sourceUrl: safeUrl, preferredExtractor: data.preferredExtractor ?? null,
     });
+    if (!ticket.claimed) {
+      return failedPreview(safeUrl, [], ticket.state === "completed"
+        ? "This request already produced a private draft. Open Products; no duplicate was made."
+        : ticket.state === "retry_wait"
+          ? "Retry is delayed for safety. Try again after the recorded next retry time."
+          : ticket.state === "running"
+            ? "This import is already running. No duplicate provider request was sent."
+            : "This import reached its bounded retry limit. Create a new reviewed import.");
+    }
+    try {
+      const preview = await extractProductImportPreview(safeUrl, {
+        preferredExtractor: data.preferredExtractor ?? null,
+      });
+      const found = !!preview.title || !!preview.description || preview.images.length > 0;
+      await jobs.finishImportJob({
+        requestId: data.requestId, userId, attemptNumber: ticket.attemptNumber,
+        outcome: found ? "preview_ready" : "failed",
+        attempts: preview.attempts, error: found ? undefined : "NO_PRODUCT_FACTS",
+      });
+      return preview;
+    } catch (error) {
+      await jobs.finishImportJob({
+        requestId: data.requestId, userId, attemptNumber: ticket.attemptNumber,
+        outcome: "failed", error,
+      });
+      throw error;
+    }
   });
 
 // ---- rehostImageToStore -------------------------------------------------
@@ -969,6 +1015,47 @@ const SaveImportDraftInput = z
  * extractor attempts are not represented here until a separate reviewed
  * jobs ledger lands; don't label them as saved imports.
  */
+/**
+ * A10 durable staff import jobs: persisted attempts, safe classified errors,
+ * backoff and source provenance. Requires Agent 5's reviewed SQL/feature flag.
+ * This is separate from committed-product history; it includes failed requests.
+ */
+export const listRecentImportJobs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ limit: z.number().int().min(1).max(50).default(25) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId as string);
+    const jobs = await import("@/lib/store-import-jobs.server");
+    if (!jobs.importJobLedgerEnabled()) {
+      return { enabled: false as const, entries: [], historyType: "import_attempt_jobs" as const };
+    }
+    return { enabled: true as const, entries: await jobs.listImportJobsForStaff(data.limit),
+      historyType: "import_attempt_jobs" as const };
+  });
+
+export const retryRecordedImportJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ requestId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const userId = (context as any).userId as string;
+    await assertStoreStaff(userId);
+    const jobs = await import("@/lib/store-import-jobs.server");
+    if (!jobs.importJobLedgerEnabled()) throw new Error("IMPORT_JOB_LEDGER_NOT_ENABLED");
+    const result = await supabaseAdmin.from("store_import_jobs" as never)
+      .select("actor_id,source_kind,source_url,extractor,state")
+      .eq("request_id" as never, data.requestId).maybeSingle();
+    if (result.error || !result.data) throw new Error("IMPORT_JOB_NOT_FOUND");
+    const job: any = result.data;
+    if (job.actor_id !== userId) throw new Error("IMPORT_JOB_NOT_OWNED");
+    if (job.source_kind !== "url" || typeof job.source_url !== "string") {
+      throw new Error("IMPORT_JOB_SOURCE_NOT_RETRIABLE");
+    }
+    return processImportUrlDraftJob({
+      userId, url: job.source_url, requestId: data.requestId,
+      preferredExtractor: job.extractor,
+    });
+  });
+
 export const listRecentImportDraftHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ limit: z.number().int().min(1).max(50).default(20) }).parse(d))
@@ -996,6 +1083,11 @@ export const saveImportDraft = createServerFn({ method: "POST" })
     const userId = (context as any).userId as string;
     await assertStoreStaff(userId);
     await assertSafeUrl(data.url);
+    const jobs = await import("@/lib/store-import-jobs.server");
+    if (jobs.importJobLedgerEnabled()) {
+      await jobs.assertImportPreviewReady(data.requestId, userId, data.url);
+      await jobs.authorizeImportPreviewDraft(data.requestId, userId, data.url);
+    }
     const { isSafePublicImportUrl } = await import("@/lib/product-import-agent-json");
     const normalized = normalizeImportedProduct({
       url: data.url,
@@ -1017,6 +1109,11 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       shipping_facts: data.shippingFacts ?? null,
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
+    if (jobs.importJobLedgerEnabled()) {
+      // A receipt failure is surfaced, never reported as a finished import.
+      // The private draft remains recoverable via its idempotent request ID.
+      await jobs.completePreviewImportJob(data.requestId, userId, data.url, draft.id);
+    }
     await auditImportDraft({
       userId,
       action: "store.import_draft",
@@ -1047,6 +1144,28 @@ export const saveStructuredAgentImportDraft = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = (context as any).userId as string;
     await assertStoreStaff(userId);
+    const jobs = await import("@/lib/store-import-jobs.server");
+    let ticket: Awaited<ReturnType<typeof jobs.beginImportJob>> | null = null;
+    if (jobs.importJobLedgerEnabled()) {
+      ticket = await jobs.beginImportJob({
+        requestId: data.requestId, userId, sourceKind: "structured_json",
+        fingerprint: jobs.fingerprintImportSource(data.rawJson + "\\n" + data.rowIndex),
+        preferredExtractor: "structured_agent_json", authorizeDraft: true,
+      });
+      if (!ticket.claimed) {
+        if (ticket.state === "completed" && ticket.draftId) {
+          const recovered = await supabaseAdmin.from("products")
+            .select("id,slug,title,metadata").eq("id", ticket.draftId).maybeSingle();
+          if (!recovered.error && recovered.data &&
+              (recovered.data.metadata as any)?.import_request?.actor_id === userId) {
+            return { id: recovered.data.id, slug: recovered.data.slug,
+              title: recovered.data.title, publishBlockers: ["Review saved draft before publishing."] };
+          }
+        }
+        throw new Error("IMPORT_JOB_REQUEST_ALREADY_RUNNING_OR_FAILED");
+      }
+    }
+    try {
     const { parseAgentProductJson } = await import("@/lib/product-import-agent-json");
     const row = parseAgentProductJson(data.rawJson)[data.rowIndex];
     if (!row) throw new Error(`$.products[${data.rowIndex}]: No product at this index.`);
@@ -1080,6 +1199,15 @@ export const saveStructuredAgentImportDraft = createServerFn({ method: "POST" })
       warnings: row.import_warnings,
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
+    if (ticket) {
+      await jobs.finishImportJob({
+        requestId: data.requestId, userId,
+        attemptNumber: ticket.attemptNumber, outcome: "completed",
+        draftId: draft.id,
+        attempts: [{ stage: "normalize", status: "success",
+          detail: "Validated structured JSON saved as a private draft." }],
+      });
+    }
     await auditImportDraft({
       userId,
       action: "store.import_draft",
@@ -1087,7 +1215,127 @@ export const saveStructuredAgentImportDraft = createServerFn({ method: "POST" })
       after: { slug: draft.slug, source_url: row.source_url, source: "structured_agent_json" },
     });
     return { ...draft, publishBlockers: normalized.publishBlockers };
+    } catch (error) {
+      if (ticket) {
+        await jobs.finishImportJob({
+          requestId: data.requestId, userId,
+          attemptNumber: ticket.attemptNumber, outcome: "failed", error,
+        });
+      }
+      throw error;
+    }
   });
+
+/**
+ * Source-job runner: staff preview/API/MCP and authenticated cron retries must
+ * share ONE canonical extractor -> normalizer -> private draft writer.
+ * The job ledger is the only retry authority, never a second price or stock
+ * system. It is deliberately gated until Agent 5 migrates the target schema.
+ */
+export async function processImportUrlDraftJob(args: {
+  userId: string;
+  url: string;
+  requestId: string;
+  preferredExtractor?: string | null;
+}) {
+  await assertStoreStaff(args.userId);
+  const { safeImportJobUrl, safeImportJobError } = await import("@/lib/store-import-job-policy");
+  const jobs = await import("@/lib/store-import-jobs.server");
+  if (!jobs.importJobLedgerEnabled()) {
+    throw new Error("IMPORT_JOB_LEDGER_NOT_ENABLED");
+  }
+  const url = safeImportJobUrl(args.url);
+  await assertSafeUrl(url);
+  const ticket = await jobs.beginImportJob({
+    requestId: args.requestId, userId: args.userId,
+    sourceKind: "url", sourceUrl: url,
+    preferredExtractor: args.preferredExtractor ?? null, authorizeDraft: true,
+  });
+  if (!ticket.claimed) {
+    if (ticket.state === "completed" && ticket.draftId) {
+      // Replays never overwrite an operator's edits or create another draft.
+      const result = await supabaseAdmin.from("products")
+        .select("id,slug,title,metadata").eq("id", ticket.draftId).maybeSingle();
+      const receipt = (result.data?.metadata as any)?.import_request;
+      if (result.error || !result.data || receipt?.actor_id !== args.userId) {
+        throw new Error("IMPORT_JOB_DRAFT_NOT_VERIFIED");
+      }
+      return {
+        ok: true as const,
+        draft: { id: result.data.id, slug: result.data.slug, title: result.data.title },
+        normalized: null,
+        warnings: ["Recovered the existing import; no draft was overwritten."],
+        jobState: ticket.state,
+      };
+    }
+    return {
+      ok: false as const,
+      message: ticket.state === "retry_wait"
+        ? "Import waiting for its bounded retry window."
+        : ticket.state === "running"
+          ? "Another authorized worker is already processing this request."
+          : ticket.state === "failed"
+            ? "This request reached its retry cap. A new reviewed import is required."
+            : "This import already has a pending preview or existing draft.",
+      retryAfter: ticket.retryAfter,
+      recovery: ["retry_browser_import" as const, "enter_manually" as const],
+    };
+  }
+  let attempts: ImportAttempt[] = [];
+  try {
+    const preview = await extractProductImportPreview(url, {
+      preferredExtractor: args.preferredExtractor ?? null,
+    });
+    attempts = preview.attempts;
+    if (!preview.title && !preview.description && preview.images.length === 0) {
+      throw new Error("NO_PRODUCT_FACTS");
+    }
+    const normalized = normalizeImportedProduct({
+      url, title: preview.title, description: preview.description,
+      images: preview.images, price_cents: preview.price_cents,
+      currency: preview.currency, brand: preview.brand,
+      product_type: preview.product_type, gtin: preview.gtin, mpn: preview.mpn,
+      variants: preview.canonical.variants.map((v) => ({
+        size: v.size, color: v.color, sku: v.sku, price_cents: v.price_cents,
+        stock: v.stock, gtin: v.gtin, mpn: v.mpn,
+        raw_options: v.raw_options, source_variant_id: v.source_variant_id,
+      })),
+      source_product_id: preview.canonical.source_product_id,
+      stock_signal: preview.canonical.stock_signal,
+      shipping_facts: preview.canonical.shipping_facts,
+      confidence: preview.canonical.confidence,
+      extractor: preview.canonical.extractor, warnings: preview.canonical.warnings,
+    });
+    const draft = await insertImportDraft(args.userId, normalized, args.requestId);
+    await jobs.finishImportJob({
+      requestId: args.requestId, userId: args.userId,
+      attemptNumber: ticket.attemptNumber, outcome: "completed",
+      draftId: draft.id, attempts,
+    });
+    await auditImportDraft({
+      userId: args.userId, action: "store.import_draft", targetId: draft.id,
+      after: { slug: draft.slug, provider: normalized.provider, source_host: new URL(url).hostname },
+    });
+    return {
+      ok: true as const, draft, normalized,
+      warnings: preview.degraded && preview.message ? [preview.message] : [],
+      jobState: "completed" as const,
+    };
+  } catch (error) {
+    // Error detail is CLASSIFIED before persistence; provider secrets, source
+    // query parameters and raw extraction bodies are NEVER in this ledger.
+    await jobs.finishImportJob({
+      requestId: args.requestId, userId: args.userId,
+      attemptNumber: ticket.attemptNumber, outcome: "failed",
+      attempts, error,
+    });
+    return {
+      ok: false as const,
+      message: safeImportJobError(error).summary,
+      recovery: ["retry_browser_import" as const, "enter_manually" as const],
+    };
+  }
+}
 
 export const importUrlToDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1095,7 +1343,16 @@ export const importUrlToDraft = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = (context as any).userId as string;
     await assertStoreStaff(userId);
-    const preview = await extractProductImportPreview(data.url);
+    const jobs = await import("@/lib/store-import-jobs.server");
+    if (jobs.importJobLedgerEnabled()) {
+      return processImportUrlDraftJob({
+        userId, url: data.url, requestId: data.requestId,
+        preferredExtractor: data.preferredExtractor ?? null,
+      });
+    }
+    const preview = await extractProductImportPreview(data.url, {
+      preferredExtractor: data.preferredExtractor ?? null,
+    });
     // AC1: fail closed with recovery paths — never a half-written product and
     // never invented fields to fill the silence.
     if (!preview.title && !preview.description && preview.images.length === 0) {

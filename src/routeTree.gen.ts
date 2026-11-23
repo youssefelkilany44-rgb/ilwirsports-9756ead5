@@ -404,6 +404,7 @@ import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes
 import { Route as ApiPublicHooksSessionReviewRemindersRouteImport } from './routes/api/public/hooks/session-review-reminders'
 import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
+import { Route as ApiPublicHooksStoreImportRetriesRouteImport } from './routes/api/public/hooks/store-import-retries'
 import { Route as ApiPublicHooksStreakMaintenanceRouteImport } from './routes/api/public/hooks/streak-maintenance'
 import { Route as ApiPublicHooksSweepPendingOrdersRouteImport } from './routes/api.public.hooks.sweep-pending-orders'
 import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
@@ -2489,6 +2490,12 @@ const ApiPublicHooksStorageCleanupRoute =
     path: '/api/public/hooks/storage-cleanup',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksStoreImportRetriesRoute =
+  ApiPublicHooksStoreImportRetriesRouteImport.update({
+    id: '/api/public/hooks/store-import-retries',
+    path: '/api/public/hooks/store-import-retries',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksStreakMaintenanceRoute =
   ApiPublicHooksStreakMaintenanceRouteImport.update({
     id: '/api/public/hooks/streak-maintenance',
@@ -3059,6 +3066,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/store-import-retries': typeof ApiPublicHooksStoreImportRetriesRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/sweep-pending-orders': typeof ApiPublicHooksSweepPendingOrdersRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
@@ -3481,6 +3489,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/store-import-retries': typeof ApiPublicHooksStoreImportRetriesRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/sweep-pending-orders': typeof ApiPublicHooksSweepPendingOrdersRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
@@ -3910,6 +3919,7 @@ export interface FileRoutesById {
   '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/store-import-retries': typeof ApiPublicHooksStoreImportRetriesRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/sweep-pending-orders': typeof ApiPublicHooksSweepPendingOrdersRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
@@ -4338,6 +4348,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/store-import-retries'
     | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/sweep-pending-orders'
     | '/api/public/hooks/venue-coverage-snapshot'
@@ -4760,6 +4771,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/store-import-retries'
     | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/sweep-pending-orders'
     | '/api/public/hooks/venue-coverage-snapshot'
@@ -5188,6 +5200,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/store-import-retries'
     | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/sweep-pending-orders'
     | '/api/public/hooks/venue-coverage-snapshot'
@@ -5423,6 +5436,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSessionReviewRemindersRoute: typeof ApiPublicHooksSessionReviewRemindersRoute
   ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
   ApiPublicHooksStorageCleanupRoute: typeof ApiPublicHooksStorageCleanupRoute
+  ApiPublicHooksStoreImportRetriesRoute: typeof ApiPublicHooksStoreImportRetriesRoute
   ApiPublicHooksStreakMaintenanceRoute: typeof ApiPublicHooksStreakMaintenanceRoute
   ApiPublicHooksSweepPendingOrdersRoute: typeof ApiPublicHooksSweepPendingOrdersRoute
   ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
@@ -8219,6 +8233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksStorageCleanupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/store-import-retries': {
+      id: '/api/public/hooks/store-import-retries'
+      path: '/api/public/hooks/store-import-retries'
+      fullPath: '/api/public/hooks/store-import-retries'
+      preLoaderRoute: typeof ApiPublicHooksStoreImportRetriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/streak-maintenance': {
       id: '/api/public/hooks/streak-maintenance'
       path: '/api/public/hooks/streak-maintenance'
@@ -9338,6 +9359,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksSessionReviewRemindersRoute,
   ApiPublicHooksSitemapHealthRoute: ApiPublicHooksSitemapHealthRoute,
   ApiPublicHooksStorageCleanupRoute: ApiPublicHooksStorageCleanupRoute,
+  ApiPublicHooksStoreImportRetriesRoute: ApiPublicHooksStoreImportRetriesRoute,
   ApiPublicHooksStreakMaintenanceRoute: ApiPublicHooksStreakMaintenanceRoute,
   ApiPublicHooksSweepPendingOrdersRoute: ApiPublicHooksSweepPendingOrdersRoute,
   ApiPublicHooksVenueCoverageSnapshotRoute:
@@ -9371,13 +9393,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

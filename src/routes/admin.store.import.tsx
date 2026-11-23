@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
-import { importProductFromUrl, saveImportDraft, listRecentImportDraftHistory } from "@/lib/product-import.functions";
+import { importProductFromUrl, saveImportDraft, listRecentImportDraftHistory, listRecentImportJobs, retryRecordedImportJob } from "@/lib/product-import.functions";
 import { normalizeImportedProduct, type NormalizedImport } from "@/lib/product-import-normalize";
 import type { ImportAttempt } from "@/lib/product-source-types";
 
@@ -58,6 +58,14 @@ function FieldRow({ label, value, review }: { label: string; value: string; revi
 function ImportPage() {
   const queryClient = useQueryClient();
   const loadImportHistory = useServerFn(listRecentImportDraftHistory);
+  const loadImportJobs = useServerFn(listRecentImportJobs);
+  const retryImport = useServerFn(retryRecordedImportJob);
+  const importJobs = useQuery({
+    queryKey: ["store-import-jobs"],
+    queryFn: () => loadImportJobs({ data: { limit: 25 } }),
+    staleTime: 20_000,
+  });
+  const [lastRetryMessage, setLastRetryMessage] = useState<string | null>(null);
   const recentImports = useQuery({
     queryKey: ["store-import-history"],
     queryFn: () => loadImportHistory({ data: { limit: 20 } }),
@@ -72,9 +80,11 @@ function ImportPage() {
   const saveFn = useServerFn(saveImportDraft);
 
   const scrape = useMutation({
-    mutationFn: (req: { url: string; preferredExtractor?: "firecrawl_product" }) => previewFn({ data: req }),
+    mutationFn: (req: { url: string; requestId: string; preferredExtractor?: "firecrawl_product" }) => previewFn({ data: req }),
     onSuccess: (preview: any, request) => {
       const sourceUrl = request.url;
+      setRequestId(request.requestId);
+      void queryClient.invalidateQueries({ queryKey: ["store-import-jobs"] });
       setExtractorAttempts(Array.isArray(preview.attempts) ? preview.attempts : []);
       if (!preview.title && !preview.description && (preview.images ?? []).length === 0) {
         setPhase({
@@ -109,10 +119,10 @@ function ImportPage() {
           warnings: Array.isArray(preview.canonical?.warnings) ? preview.canonical.warnings : [],
         }),
       });
-      setRequestId(crypto.randomUUID());
     },
     onError: (e: any) => {
       setExtractorAttempts([]);
+      void queryClient.invalidateQueries({ queryKey: ["store-import-jobs"] });
       setPhase({ kind: "failed", message: e?.message ?? "Import failed.", recovery: [] });
     },
   });
@@ -160,6 +170,7 @@ function ImportPage() {
     onSuccess: (draft: any, input) => {
       setPhase({ kind: "saved", draft, normalized: input.normalized });
       void queryClient.invalidateQueries({ queryKey: ["store-import-history"] });
+      void queryClient.invalidateQueries({ queryKey: ["store-import-jobs"] });
     },
     onError: (e: any, input) =>
       setPhase({
@@ -169,14 +180,32 @@ function ImportPage() {
       }),
   });
 
-  const busy = scrape.isPending || save.isPending;
+  const retry = useMutation({
+    mutationFn: (id: string) => retryImport({ data: { requestId: id } }),
+    onSuccess: (result: any) => {
+      setLastRetryMessage(result.ok
+        ? "A previously failed import was recovered into a private draft. Review it in Products."
+        : result.message ?? "Import not complete; see the classified attempt receipt.");
+      void queryClient.invalidateQueries({ queryKey: ["store-import-jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["store-import-history"] });
+    },
+    onError: (error: any) => {
+      setLastRetryMessage(error?.message ?? "Retry could not be confirmed.");
+      void queryClient.invalidateQueries({ queryKey: ["store-import-jobs"] });
+    },
+  });
+
+  const busy = scrape.isPending || save.isPending || retry.isPending;
   const normalized = phase.kind === "preview" || phase.kind === "saved" ? phase.normalized : null;
 
   function startPreview(preferredExtractor?: "firecrawl_product") {
     if (!url.trim()) return;
     setExtractorAttempts([]);
     setPhase({ kind: "working", label: preferredExtractor ? "Requesting Firecrawl product preview…" : "Reading the source page…" });
-    scrape.mutate({ url: url.trim(), ...(preferredExtractor ? { preferredExtractor } : {}) });
+    const nextRequestId = crypto.randomUUID();
+    setRequestId(nextRequestId);
+    scrape.mutate({ url: url.trim(), requestId: nextRequestId,
+      ...(preferredExtractor ? { preferredExtractor } : {}) });
   }
 
   return (
@@ -254,6 +283,85 @@ function ImportPage() {
           </ol>
         </details>
       )}
+
+      <section aria-label="Import attempt jobs" className="mt-6 rounded-xl border border-border bg-card/40 p-4" data-testid="store-import-jobs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Extraction jobs and retries</h2>
+            <p className="text-xs text-muted-foreground">
+              Durable, private attempt receipts. Failed extraction never publishes or invents stock.
+              Retry uses the same request ID and a bounded server-side cooldown.
+            </p>
+          </div>
+          <button type="button" onClick={() => void importJobs.refetch()}
+            disabled={importJobs.isFetching}
+            className="min-h-11 rounded-full border border-border px-4 text-xs text-foreground disabled:opacity-50">
+            {importJobs.isFetching ? "Refreshing…" : "Refresh jobs"}
+          </button>
+        </div>
+        {lastRetryMessage && <p role="status" className="mt-3 text-xs text-foreground">{lastRetryMessage}</p>}
+        {importJobs.isError ? (
+          <p role="alert" className="mt-3 text-xs text-rose-300">
+            Job history unavailable; extraction attempts cannot be certified.
+          </p>
+        ) : importJobs.isLoading ? (
+          <p role="status" className="mt-3 text-xs text-muted-foreground">Loading import attempts…</p>
+        ) : importJobs.data?.enabled === false ? (
+          <p className="mt-3 text-xs text-amber-200">
+            Persistent job ledger is not activated. Agent 5 must review the database migration
+            before enabling the importer retry worker.
+          </p>
+        ) : importJobs.data?.entries.length ? (
+          <ul className="mt-3 divide-y divide-border/60">
+            {importJobs.data.entries.map((job) => (
+              <li key={job.request_id} className="min-w-0 space-y-2 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground">
+                      {job.source_host ?? "Structured JSON"} · {job.state.replaceAll("_", " ")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {job.source_provider ?? "Source unknown"} · {job.extractor ?? "Default reader"} ·
+                      {" "}attempt {job.attempt_count}/{job.max_attempts}
+                    </p>
+                  </div>
+                  {job.source_kind === "url" && job.state === "retry_wait" && (
+                    <button type="button" onClick={() => retry.mutate(job.request_id)}
+                      disabled={busy || (!!job.next_retry_at && Date.parse(job.next_retry_at) > Date.now())}
+                      className="min-h-11 rounded-full border border-border px-4 text-xs text-foreground disabled:opacity-50">
+                      Retry to private draft
+                    </button>
+                  )}
+                </div>
+                {job.last_error_code && (
+                  <p className="break-words text-xs text-rose-300">
+                    {job.last_error_stage ?? "import"}: {job.last_error_code} —
+                    {" "}{job.last_error_summary ?? "No verified product data was saved."}
+                  </p>
+                )}
+                {job.next_retry_at && <p className="text-xs text-muted-foreground">
+                  Next eligible retry: {new Date(job.next_retry_at).toLocaleString()}
+                </p>}
+                {job.draft_id && <Link to="/admin/store/products"
+                  className="inline-flex min-h-10 items-center text-xs text-emerald-300 underline underline-offset-2">
+                  Open saved product in Products
+                </Link>}
+                {job.attempts.length > 0 && <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">Attempt evidence ({job.attempts.length})</summary>
+                  <ul className="mt-1 list-disc ps-5">
+                    {job.attempts.map((attempt, index) =>
+                      <li key={index} className="break-words">
+                        {attempt.stage} · {attempt.status} — {attempt.detail}
+                      </li>)}
+                  </ul>
+                </details>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-xs text-muted-foreground">No persisted extraction jobs found.</p>
+        )}
+      </section>
 
       <section aria-label="Saved import drafts" className="mt-6 rounded-xl border border-border bg-card/40 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
