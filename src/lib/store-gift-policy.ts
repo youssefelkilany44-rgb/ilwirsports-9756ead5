@@ -132,6 +132,20 @@ export function evaluateGiftPolicy(
   return result("eligible", quantity, subtotal);
 }
 
+/**
+ * Physical gifts are stock-gated even when their ordinary paid SKU supports
+ * preorder/unlimited fulfilment. The quote forces preorder:false and the
+ * PostgreSQL finalizer must reserve real physical units atomically.
+ */
+export function canBypassGiftStock(
+  productKind: string | null | undefined,
+  caps: { catalogBypass: boolean; needsShipping: boolean; needsStockGate: boolean },
+): boolean {
+  return productKind != null && productKind !== "physical" &&
+    ["digital_download", "power_up", "external_link"].includes(productKind) &&
+    (caps.catalogBypass || (!caps.needsShipping && !caps.needsStockGate));
+}
+
 /** A customer-selected gift never silently falls back to another SKU. */
 export function selectGiftVariant<T extends { id: string; stock: number; reserved: number }>(
   variants: readonly T[],

@@ -5,7 +5,7 @@ import { resolveProductCapabilities, type ProductCapabilities, type ProductCapab
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { productTierAccess } from "@/lib/store/product-tier-restriction";
-import { evaluateGiftPolicy, selectGiftVariant } from "@/lib/store-gift-policy";
+import { canBypassGiftStock, evaluateGiftPolicy, selectGiftVariant } from "@/lib/store-gift-policy";
 
 /**
  * Spec 015 T024 — project the catalogue kind onto the two inventory kinds the
@@ -297,7 +297,7 @@ export async function resolveCommerceQuote(
         gift_quantity: giftOffer.gift_quantity ?? 1,
         bypass_stock: (variant) => {
           const caps = resolveProductCapabilities(variant.products);
-          return caps.catalogBypass || (!caps.needsShipping && !caps.needsStockGate);
+          return canBypassGiftStock(variant.products.product_kind, caps);
         },
       });
       if (!gift) {

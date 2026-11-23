@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateGiftPolicy,
+  canBypassGiftStock,
   giftCampaignFieldsSchema,
   selectGiftVariant,
 } from "@/lib/store-gift-policy";
@@ -23,6 +24,16 @@ const cart = {
   lines: [{ product_id: productId, collection_id: null, quantity: 2, unit_price_cents: 700 }],
 };
 describe("Spec037 A09 gift campaign eligibility", () => {
+  it("P0 physical gifts cannot use catalogue/preorder/unlimited inventory bypass", () => {
+    const bypass = { catalogBypass: true, needsShipping: true, needsStockGate: false };
+    expect(canBypassGiftStock("physical", bypass)).toBe(false);
+    expect(canBypassGiftStock("physical", { ...bypass, needsShipping: false })).toBe(false);
+    expect(canBypassGiftStock(null, bypass)).toBe(false);
+    expect(canBypassGiftStock("unrecognized", bypass)).toBe(false);
+    expect(canBypassGiftStock("digital_download", { catalogBypass: false,
+      needsShipping: false, needsStockGate: false })).toBe(true);
+  });
+
   it("qualifies only verified server-catalogue lines", () => {
     expect(evaluateGiftPolicy(offer, cart)).toMatchObject({
       eligible: true,

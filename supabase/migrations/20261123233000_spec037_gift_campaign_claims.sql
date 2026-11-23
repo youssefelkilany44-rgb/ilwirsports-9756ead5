@@ -54,6 +54,12 @@ DECLARE
   _gift_count integer;
   _variant_product uuid;
   _gift_kind text;
+  _gift_active boolean;
+  _gift_status text;
+  _gift_stock integer;
+  _gift_reserved integer;
+  _qualifying_qty bigint;
+  _qualifying_spend bigint;
   _sold bigint;
   _line_count integer := 0;
 BEGIN
@@ -87,10 +93,12 @@ BEGIN
       OR _offer.gift_product_id IS NULL THEN
       RAISE EXCEPTION 'GIFT_CLAIM_QUANTITY_OR_PRICE';
     END IF;
-    SELECT v.product_id, p.product_kind INTO _variant_product, _gift_kind
+    SELECT v.product_id, p.product_kind, p.is_active, p.status
+      INTO _variant_product, _gift_kind, _gift_active, _gift_status
       FROM public.product_variants v JOIN public.products p ON p.id = v.product_id
       WHERE v.id = (_line->>'variant_id')::uuid;
     IF NOT FOUND OR _variant_product IS DISTINCT FROM _offer.gift_product_id
+      OR _gift_active IS DISTINCT FROM true OR _gift_status IS DISTINCT FROM 'published'
       OR (array_length(_offer.gift_variant_rotation,1) > 0 AND
           NOT ((_line->>'variant_id')::uuid = ANY(_offer.gift_variant_rotation)))
       OR (array_length(_offer.gift_variant_rotation,1) IS NULL AND
@@ -101,10 +109,50 @@ BEGIN
     -- The finalizer's reserve_commerce_quote_stock() only reserves lines
     -- whose inventory_policy is 'stock'. A free physical gift must NEVER
     -- carry the normal paid-preorder bypass; enforce this under the row lock.
+    -- Guard against direct service-role UPDATE of a quote without first
+    -- executing the canonical reservation step; the finalizer writes the
+    -- reservation timestamp to orders BEFORE setting commerce_quote.
     IF _gift_kind IS NULL OR (_gift_kind = 'physical' AND
        (_line->>'inventory_policy' IS DISTINCT FROM 'stock' OR
-        COALESCE((_line->>'preorder')::boolean, false))) THEN
+        COALESCE((_line->>'preorder')::boolean, false) OR
+        old.reservation_expires_at IS NULL OR old.reservation_released OR
+        old.reservation_expires_at <= now())) THEN
       RAISE EXCEPTION 'GIFT_CLAIM_STOCK_POLICY_INVALID';
+    END IF;
+    -- Recompute gift qualification from the same server-snapshotted quote.
+    -- Distinguish actual merchandise line(s) from the zero-price gift, and
+    -- join live variant->product ownership so a forged product ID cannot count.
+    IF _gift_kind = 'physical' THEN
+      -- The quote finalizer incremented physical stock reservations BEFORE
+      -- writing the immutable order quote. Check the same local SKU row.
+      SELECT stock, reserved INTO _gift_stock, _gift_reserved
+        FROM public.product_variants
+        WHERE id = (_line->>'variant_id')::uuid FOR UPDATE;
+      IF NOT FOUND OR _gift_stock < _gift_count OR _gift_reserved < _gift_count THEN
+        RAISE EXCEPTION 'GIFT_CLAIM_STOCK_NOT_RESERVED';
+      END IF;
+    END IF;
+    IF cardinality(_offer.membership_tiers) > 0 AND
+       (new.member_tier_snapshot IS NULL OR
+        NOT (new.member_tier_snapshot = ANY(_offer.membership_tiers))) THEN
+      RAISE EXCEPTION 'GIFT_CLAIM_MEMBERSHIP_REQUIRED';
+    END IF;
+    SELECT coalesce(sum((item->>'quantity')::integer), 0),
+           coalesce(sum((item->>'quantity')::bigint * (item->>'unit_price_cents')::bigint), 0)
+      INTO _qualifying_qty, _qualifying_spend
+    FROM jsonb_array_elements(new.commerce_quote->'lines') AS item
+    JOIN public.product_variants pv ON pv.id = (item->>'variant_id')::uuid
+    JOIN public.products pp ON pp.id = pv.product_id
+    WHERE item->>'gift_offer_id' IS NULL
+      AND pp.id = (item->>'product_id')::uuid
+      AND (
+        (cardinality(_offer.trigger_product_ids) = 0 AND cardinality(_offer.trigger_collection_ids) = 0)
+        OR pp.id = ANY(_offer.trigger_product_ids)
+        OR pp.collection_id = ANY(_offer.trigger_collection_ids)
+      );
+    IF _qualifying_qty < _offer.min_quantity OR
+       _qualifying_spend < _offer.threshold_cents THEN
+      RAISE EXCEPTION 'GIFT_CLAIM_NOT_QUALIFIED';
     END IF;
     IF _offer.campaign_limit IS NOT NULL THEN
       SELECT coalesce(sum(quantity),0) INTO _sold
@@ -151,10 +199,14 @@ BEGIN
   THEN RETURN new; END IF;
   UPDATE public.store_gwp_claims
     SET state = CASE
-      WHEN new.status IN ('failed','cancelled','expired') OR new.reservation_released
-      THEN 'released'
+      -- Stock consumption on payment also sets reservation_released=true.
+      -- Paid, fulfilled or refunded gifts MUST continue to consume campaign
+      -- caps; never free paid entitlements simply because stock was deducted.
       WHEN new.status IN ('paid','packed','shipped','delivered','refund_requested','refunded')
       THEN 'committed'
+      -- 'expired' is NOT a value of public.order_status; abandoned is.
+      WHEN new.status IN ('failed','cancelled','abandoned') OR new.reservation_released
+      THEN 'released'
       ELSE state END,
       updated_at = now()
     WHERE order_id = new.id AND state <> 'released';
