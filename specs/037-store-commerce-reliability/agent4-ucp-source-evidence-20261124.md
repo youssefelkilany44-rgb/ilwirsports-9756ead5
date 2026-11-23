@@ -9,6 +9,14 @@
 - `.claude/skills/speckit-implement/SKILL.md`, `.claude/skills/mcp-server-patterns/SKILL.md`, `.claude/skills/security-review/SKILL.md` read and applied.
 - Source audited: `AGENTS.md`, `HANDOFF.md`, `specs/035-merchant-mcp-audit/157-tool-audit.md`, `specs/037-store-commerce-reliability/mcp-capability-matrix.md`, existing `src/lib/mcp/index.ts`, `store-public-catalogue.server.ts`, `cart.functions.ts`, `commerce-quote.server.ts`, `guest-checkout.functions.ts`, `commerce-payment.server.ts`, `checkout.guest.tsx`.
 
+## Agent 4 merchant PDP/A31 continuation on the same PR (source only)
+
+- Source-level merchant capability audit of all 16 families with actual tools/descriptions: `agent4-merchant-16-family-source-audit-20261124.md`. Canonical register remains Agent5-owned.
+- `save_product_draft` accepts private versioned bounded `page_sections` with dry-run, idempotent UUID, product snapshot and audit. `publish_product_page` now requires admin, typed saved draft or prior audited rollback, actor/source/reason/diff signed 15-min one-use token, existing product-authority CAS/atomic audit transaction, audited readback and replay receipt; never changes product publication status.
+- `PdpCustomSections` renders optional sections only from authorized, released product.metadata; no iframe/html/remote media URL payloads and core shopping/reviews/quote remain unchanged.
+- Remote `ilwir.echo` succeeded and authenticated `admin_feature_flags(action=list)` returned an existing A31 `store_early_access_promo` **enabled=false**. Existing `admin_feature_flags` gained source metadata about the policy but no duplicate tool or actual toggle write. Duplicate `ilwirsports.echo` still internally fails.
+- New focused tests cover redaction, section schema/media, private draft + idempotency, signed preview/confirm, optimistic stale, read-back receipt, replay/rollback and A31 negative. Still NOT deployed; CI/hosted acceptance and migration/secret gating remain with Agent5.
+
 ## Source implementation (UNDEPLOYED)
 - Existing staff/merchant `/mcp` and its OAuth/handlers were **not changed**. All 16 merchant capability families remain **not fully LIVE_ACCEPTED**; previous authenticated `ilwir` drafts/variants/metadata/promo receipts are preserved, not re-created.
 - New public discovery route `/.well-known/ucp`, distinct shopper JSON-RPC route `/api/ucp/mcp`, agent guidance `/ucp-skill.txt`.

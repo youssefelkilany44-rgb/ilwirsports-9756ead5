@@ -1,6 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
-export type StorefrontImage = { url: string; position: number };
+export type StorefrontImage = { url: string; position: number; id?: string; alt?: string | null };
 
 export type StorefrontVariant = {
   id: string;

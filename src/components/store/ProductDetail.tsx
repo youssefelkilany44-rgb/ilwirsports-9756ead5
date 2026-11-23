@@ -8,6 +8,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
+import { readPdpSections } from "@/lib/store/pdp-sections";
+import { PdpCustomSections } from "@/components/store/PdpCustomSections";
 import { useAuth } from "@/lib/auth";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
@@ -2344,6 +2346,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           )}
         </motion.section>
       )}
+
+      {/* Admin-published PDP sections: typed, ordered, and limited to existing media. */}
+      <PdpCustomSections
+        sections={readPdpSections(product.metadata)}
+        images={images}
+        videoUrl={typeof product.video_url === "string" ? product.video_url : null}
+      />
 
       {/* === Story / pillars === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">

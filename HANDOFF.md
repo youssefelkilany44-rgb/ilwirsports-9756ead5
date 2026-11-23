@@ -1,3 +1,10 @@
+## 2026-11-24 MYT — Spec 037 Agent 4 merchant PDP sections and A31 extension
+
+- Existing draft PR #182 stacked on PR #177; working protected `/mcp` unchanged. Source audit for all 16 merchant families: `specs/037-store-commerce-reliability/agent4-merchant-16-family-source-audit-20261124.md`.
+- Existing `save_product_draft` now handles typed, ordered optional PDP sections with versioned private preview, stable idempotency and audit. Existing `publish_product_page` handles admin-only signed preview/confirm, product-authority CAS/atomic audit, read-back, safe retry and rollback by prior audited release. Existing ProductDetail renders optional sections from released metadata only. No raw media URLs/HTML, direct SQL or product activation.
+- Existing `admin_feature_flags` now describes A31 `store_early_access_promo`, no new tool. Actual authenticated `ilwir.admin_feature_flags` sees the live key already enabled=false ("Hidden by owner request until verified"). No change made; Agent2 owns front-end gating.
+- `ilwir.echo` accepted, `ilwirsports.echo` still failed internally. Production merchant/user flows and PC-off acceptance remain separate from source tests; Agent5 controls merge/deploy/canonical 19+ owner ledger.
+
 ## 2026-11-24 MYT — Spec 037 Agent 4 shopper UCP/MCP source (UNDEPLOYED)
 
 - Existing protected merchant `/mcp` preserved. Added a separate public `/.well-known/ucp` discovery profile, `/api/ucp/mcp` shopper JSON-RPC transport, `/ucp-skill.txt`, public-catalog/guest-cart/HitPay browser handoff, receipt-token order reads and verified-buyer own order/benefit scopes. No admin tool names in shopper `tools/list`, no raw payment credentials, no autonomous charges; **not full UCP conformance until official upstream suite passes**.
