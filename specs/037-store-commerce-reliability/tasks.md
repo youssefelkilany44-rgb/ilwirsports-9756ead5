@@ -43,3 +43,14 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 
 ## Current checkpoint — 2026-11-23 09:12 MYT
 18 tracked rows: **0 LIVE_ACCEPTED; 3 DEPLOY_VERIFIED (037-01, 037-02, 037-06); 1 DEPLOY_REQUESTED (037-12 low-stock subtask only); 1 FOCUSED_TESTED (037-11 event-label subtask); 1 BLOCKED (037-17 physical inventory write); 1 REPRODUCED (037-16 MCP tool failures); 11 UNSTARTED**. 037-02's authenticated Flex League order/detail acceptance remains open despite source and database guards being live. 037-11 lacks reliable visitor/session identifiers, so conversion rates remain explicitly event-based; no genuine unique-visitor claim. 037-12's revenue-domain split, customer map and authenticated QA remain open. Other provider/browser acceptance and real approved inventory receipt remain separate gates. R0 COMPLETE is an audit milestone, not a feature-completion claim.
+
+## New owner instruction crosswalk (2026-11-23) — A01–A19
+
+- [x] **Ledger artifact only:** wrote and counted 19 distinct owner items `037-A01`–`037-A19` in [owner-annotations-19.md](owner-annotations-19.md), including role/route/backend/MCP, security, test, GitHub, Lovable, acceptance and blockers. `[x]` marks **only the ledger row inventory** — **not any functionality, merge or production acceptance**.
+- [x] **Source capability inventory only:** [mcp-capability-matrix.md](mcp-capability-matrix.md) lists 16 merchant families and source names. Actual connected MCP still NOT_ACCEPTED due internal tool errors; do not equate source presence with functionality.
+- [ ] **A17 / task 037-12 money P0:** replace PR #176 parent/child multi-query report with transaction-consistent read-only PostgreSQL snapshot; concurrent updates, error-path tests and independent review before merge. Existing source PR #176 is draft.
+- [ ] **A08 / task 037-16 MCP P0:** identify connected MCP tool errors and prove remote login/role, hosted uptime with laptop off, typed draft→preview→authorized publish, and audit.
+- [ ] **A13/A14 payment P0:** sandbox signed webhook and disabled-method direct-path acceptance, no live mode switch.
+- [ ] **A01–A07, A09–A12, A15–A16, A18–A19:** see individual rows; none LIVE_ACCEPTED. Do not obscure owner requirements behind the older 18 task groups.
+
+- [x] **Owner-ledger regression guard, source-tested only:** `node scripts/verify-spec037-owner-ledger.cjs` returned `SPEC 037 OWNER LEDGER: OK — 19 owner rows / 16 MCP families`; a damaged temporary register yielded nonzero FAIL (negative control), without modifying the source register. This verifies loss detection, **not** storefront implementation.
