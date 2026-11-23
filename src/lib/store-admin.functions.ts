@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
@@ -1671,6 +1672,13 @@ export const setOrderProductionLock = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
 
+    // Unlocking an old incorrect lock is allowed; creating a physical
+    // production lock for an entitlement-only payment is not.
+    if (data.locked) {
+      const refusal = await entitlementOnlyFulfilmentRefusal(supabaseAdmin, data.order_id);
+      if (refusal) throw new Error(refusal.message);
+    }
+
     try {
       const { data: rpcResult, error } = await (supabaseAdmin.rpc as any)(
         "admin_set_order_production_lock",
@@ -1761,6 +1769,16 @@ export const transitionOrder = createServerFn({ method: "POST" })
     // settlement, commission reversal and restock side effects.
     if (rawTo === "refunded") {
       throw new Error("[refund_workflow_required] Refunds must go through the refund workflow — use store_refund_order or the admin Refund action.");
+    }
+
+    if (isPhysicalFulfilmentAction({
+      status: rawTo,
+      carrier: data.carrier,
+      tracking_number: data.tracking_number,
+      tracking_url: data.tracking_url,
+    })) {
+      const refusal = await entitlementOnlyFulfilmentRefusal(supabaseAdmin, data.order_id);
+      if (refusal) throw new Error(refusal.message);
     }
 
     let from = data.from_status?.trim() || "";

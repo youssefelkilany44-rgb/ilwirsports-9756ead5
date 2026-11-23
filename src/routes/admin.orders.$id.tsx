@@ -361,6 +361,8 @@ function OrderDetailPage() {
 
   const { order: o, payments, notes, timeline, delivery } = d;
   const status = o.status as string;
+  const entitlementOnly = o.entitlement_only === true;
+  const competitionReview = entitlementOnly || o.business_domain === "mixed";
 
   return (
     <div data-testid="admin-order-detail-success" className="px-4 pb-16 pt-6 md:px-10">
@@ -403,6 +405,31 @@ function OrderDetailPage() {
           );
         })()}
 
+        {competitionReview && (
+          <div data-testid="competition-entitlement-only" role="status" className="mt-4 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm">
+            <p className="font-semibold text-amber-100">
+              {o.business_domain === "mixed"
+                ? "Mixed competition and merchandise basket — review before fulfillment"
+                : "Competition entry — not a physical store order"}
+            </p>
+            <p className="mt-1 text-xs text-foreground/80">
+              This payment includes a league or competition entitlement. Parcel actions stay
+              disabled until any physical merchandise is reviewed separately. Its payment and
+              entitlement records remain unchanged.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {(o.order_entitlements ?? []).map((ent: any) => (
+                <span key={ent.id} className="rounded-full border border-border px-2 py-1">
+                  {ent.kind === "flex_entry" ? "Flex League" : String(ent.kind)} · {String(ent.state ?? "unknown")}
+                </span>
+              ))}
+              <Link to="/admin/competitions" className="underline underline-offset-2 hover:text-foreground">
+                Open competition management
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Inventory Reservation Hold State (Model: product_variants.reserved + orders.reservation_expires_at) */}
         {(() => {
           if (!o.reservation_expires_at && !o.reservation_released) return null;
@@ -444,7 +471,8 @@ function OrderDetailPage() {
           );
         })()}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!competitionReview && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             to="/admin/orders/$id/slip"
             params={{ id: o.id }}
@@ -479,10 +507,11 @@ function OrderDetailPage() {
               </span>
             );
           })()}
-        </div>
+          </div>
+        )}
 
-        {/* Horizontal Stepper (T041) */}
-        {(() => {
+        {/* Horizontal Stepper (T041) — merchandise only */}
+        {!competitionReview && (() => {
           const currentStepIdx = computeStageIndex(status, o.production_locked_at);
           const isTerminal = ["cancelled", "refunded", "failed", "abandoned"].includes(status);
 
@@ -723,13 +752,37 @@ function OrderDetailPage() {
 
         {/* Actions */}
         <Section icon={<CheckCircle2 className="h-4 w-4" />} title="Actions">
-          {["paid", "packed"].includes(status) && (
+          {!competitionReview && ["paid", "packed"].includes(status) && (
             <label className="mb-4 flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
               <input type="checkbox" checked={restockOnReverse}
                 onChange={(event) => setRestockOnReverse(event.target.checked)} />
               Restock only inspected, unprinted sellable units after cancel or full refund
             </label>
           )}
+          {competitionReview ? (
+            <div className="space-y-3 text-xs text-amber-200">
+              <p>
+                No physical fulfillment is permitted for this competition entitlement.
+                Withdrawal, refunds and access rights require their dedicated verified workflows.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to="/admin/competitions" className="underline underline-offset-2 hover:text-foreground">
+                  Competition access and withdrawal
+                </Link>
+                <Link to="/admin/payments" className="underline underline-offset-2 hover:text-foreground">
+                  Payment review and refunds
+                </Link>
+              </div>
+              {o.production_locked_at && status === "paid" && (
+                <button type="button"
+                  disabled={lockMutation.isPending}
+                  onClick={() => lockMutation.mutate(false)}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 py-2 hover:bg-amber-500/10 disabled:opacity-50">
+                  <Unlock className="mr-2 h-4 w-4" /> Remove incorrect production lock
+                </button>
+              )}
+            </div>
+          ) : (
           <OrderActions
             status={status}
             order={o}
@@ -745,6 +798,7 @@ function OrderDetailPage() {
             pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
             canRefund={canRefund}
           />
+          )}
         </Section>
 
         {/* Customer */}

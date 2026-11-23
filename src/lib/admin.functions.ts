@@ -10,6 +10,8 @@ import { restockOrderItemsOrThrow } from "@/lib/restock-reconciliation.server";
 import { businessDayStartIso } from "@/lib/business-day";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
+import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
+import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import * as staffGuard from "@/lib/staff-guard.server";
@@ -2421,10 +2423,14 @@ export const listOrders = createServerFn({ method: "GET" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const offset = data.offset ?? 0;
     const limit = data.limit ?? 50;
-    let q = supabaseAdmin.from("orders").select("*, order_items(*)", { count: "exact" });
+    let q = supabaseAdmin.from("orders").select("*, order_items(*), order_entitlements(id,kind,state)", { count: "exact" });
     if (data.status) q = q.eq("status", data.status as any);
     const page = toListPage(await applyStablePage(q, { column: "created_at", offset, limit }), { offset, limit });
     const list = page.rows as any[];
+    for (const order of list) {
+      // Financial transaction category is separate from payment/parcel status.
+      Object.assign(order, classifyOrderBusinessDomain(order));
+    }
 
     // Surface each member order's customer tier for the AvatarTier ring. Read
     // admin-side via supabaseAdmin (bypasses the profiles column grants) in one
@@ -2553,6 +2559,17 @@ export async function updateOrderStatusCore(
     tracking_url: data.tracking_url,
   });
   if (shipmentRefusal) throw new Error(shipmentRefusal.message);
+  // Defense-in-depth: a league entitlement with no merchandise must never
+  // advance through physical packing/shipping, including the MCP core path.
+  if (isPhysicalFulfilmentAction({
+    status: data.status,
+    tracking_number: data.tracking_number,
+    carrier: data.carrier,
+    tracking_url: data.tracking_url,
+  })) {
+    const refusal = await entitlementOnlyFulfilmentRefusal(adminClient, data.id);
+    if (refusal) throw new Error(refusal.message);
+  }
 
   // The state machine is enforced HERE, not in the admin screen. Until now
   // this handler took any value the Postgres enum accepted, so cancelled ->
@@ -2700,7 +2717,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
 
     const { data: order, error: oErr } = await supabaseAdmin
       .from("orders")
-      .select("*, order_items(*)")
+      .select("*, order_items(*), order_entitlements(id,kind,state,competition_league_id,competition_season_id)")
       .eq("id", data.order_id)
       .maybeSingle();
     if (oErr) throw new Error(oErr.message);
@@ -2776,7 +2793,14 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     }));
 
     return {
-      order: { ...(order as any), order_items: itemsWithKind },
+      order: {
+        ...(order as any),
+        order_items: itemsWithKind,
+        ...classifyOrderBusinessDomain({
+          order_items: itemsWithKind,
+          order_entitlements: (order as any).order_entitlements,
+        }),
+      },
       payments,
       notes: (notesRes as any)?.data ?? [],
       delivery: deliveryRes.error

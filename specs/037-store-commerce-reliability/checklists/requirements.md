@@ -15,10 +15,12 @@
 - [x] 037-01 inventory source fix implemented in isolated branch and 8/8 focused tests passing.
 - [x] 037-01 diff review `scripts/review-diff.cjs` reported zero findings (before docs staging).
 - [x] Standalone full TypeScript `tsc --noEmit` passed exit 0; 8/8 focused tests; 0 diff review findings.
-- [ ] Protected pre-push guard OK (separate from standalone checks).
-- [ ] Reviewed fast-forward push or PR, no force or hook bypass.
+- [x] Protected pre-push guard OK for 037-01 and 037-06 (separate from standalone checks).
+- [ ] 037-02 high-risk migration pre-push guard and independent security acceptance.
+- [x] 037-01 and 037-06 non-force fast-forward pushes to GitHub main; no hook bypass.
+- [ ] 037-02 source and migration remain unmerged; production data unchanged.
 - [x] 037-01 GitHub main/Lovable source SHA 2aa7bc1de matching; production deployment x-deployment-id f336b451-5a64-4542-8eb5-42e7b1947997 is live; 4-width public Chrome smoke HTTP 200 no pageerrors/overflow.
-- [ ] Authenticated admin stock KPI live assertion; 037-06 is still local and not deployed.
+- [ ] Authenticated admin inventory KPI and catalog publication controls E2E remain unverified, despite 037-06 deployment ID eec4a56d-f3c4-41b8-ba56-7be9b90f39cf now live.
 - [ ] Admin 037-01 KPI vs live SQL: expected physical on-hand 190, live sellable 0 until inventory is corrected; mobile 320/375/493 + desktop.
 - [ ] End-to-end order 62128B1B must show entitlement rather than packing, without mutating sandbox receipt.
 - [ ] Promo/checkout/shipping provider tests use disposable sandbox only.
@@ -26,3 +28,12 @@
 - [ ] All 18 tasks have explicit status and unambiguous next action in tasks.md.
 
 No task is `LIVE_ACCEPTED` until both source/release identity and relevant live behavior are proven.
+
+## Current 037-02 safety hold (2026-11-23)
+- [x] Read-only SQL establishes 30 entitlement-only historical orders and 82 product-item orders, with #62128B1B sandbox paid Flex League.
+- [x] Local route/MCP/server guards and staff UI implemented; 39/39 focused tests passed including 7/7 disposable PostgreSQL trigger tests; re-passed 7/7 after lock changes.
+- [x] Standalone full TypeScript passed with exit 0. Automated diff review finds no syntax/static findings.
+- [x] Two independent read-only code reviews completed; high-risk issues recorded in evidence.md, not approved.
+- [ ] Guard product_kind/product_id reclassification and non-READ-COMMITTED isolation; test concurrent DB behavior, PostgREST/role grants, and historical cleanup before applying SQL trigger.
+- [ ] Obtain independent re-review signoff before merge. DO NOT apply unreviewed production migration.
+- [ ] Real authenticated staff QA for paid sandbox Flex receipt and no packing controls; no real charge/refund.

@@ -25,11 +25,14 @@ const PHYSICAL_QUOTE = {
   lines: [{ variant_id: "v-jersey", product_kind: "physical", delivery_method: "shipping" }],
 };
 
-function makeAdmin(prev: Record<string, unknown> | null) {
+function makeAdmin(prev: Record<string, unknown> | null, domain: { items?: Array<{ id: string }>; entitlements?: Array<{ id: string; kind: string }> } = {}) {
   const calls = { updates: 0, updatePayloads: [] as any[], audits: 0 };
   const admin: any = {
     calls,
     from: (table: string) => {
+      if (table === "order_items" || table === "order_entitlements") {
+        return { select: () => ({ eq: async () => ({ data: table === "order_items" ? (domain.items ?? [{ id: "legacy-line" }]) : (domain.entitlements ?? []), error: null }) }) };
+      }
       if (table === "user_roles") {
         return {
           select: () => ({
@@ -126,6 +129,29 @@ describe("C2-02 admin shipment write path", () => {
     const admin = makeAdmin({ status: "packed", tracking_number: null, commerce_quote: null });
     await expect(
       updateOrderStatusCore(admin, { id: ORDER_ID, status: "shipped", tracking_number: "LEGACY-1" }, { userId: STAFF_ID }),
+    ).resolves.toEqual({ ok: true });
+  });
+});
+
+describe("Spec 037-02 entitlement-only finance/fulfillment separation", () => {
+  it("refuses to pack a verified Flex League entry with no merchandise, before DB write", async () => {
+    const admin = makeAdmin(
+      { status: "paid", tracking_number: null, commerce_quote: null },
+      { items: [], entitlements: [{ id: "e-flex", kind: "flex_entry" }] },
+    );
+    await expect(
+      updateOrderStatusCore(admin, { id: ORDER_ID, status: "packed" }, { userId: STAFF_ID }),
+    ).rejects.toThrow(/entitlement-only/i);
+    expect(admin.calls.updates).toBe(0);
+  });
+
+  it("allows old ambiguous orders to remain available for manual parcel reconciliation", async () => {
+    const admin = makeAdmin(
+      { status: "packed", tracking_number: null, commerce_quote: null },
+      { items: [], entitlements: [] },
+    );
+    await expect(
+      updateOrderStatusCore(admin, { id: ORDER_ID, status: "shipped", tracking_number: "LEGACY-2" }, { userId: STAFF_ID }),
     ).resolves.toEqual({ ok: true });
   });
 });

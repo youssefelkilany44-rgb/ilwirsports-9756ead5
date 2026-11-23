@@ -32,6 +32,9 @@ function makeMockAdmin(opts: MockOpts = {}) {
   const admin: any = {
     __calls: calls,
     from: (table: string) => {
+      if (table === "order_items" || table === "order_entitlements") {
+        return { select: () => ({ eq: async () => ({ data: table === "order_items" ? [{ id: "legacy-line" }] : [], error: null }) }) };
+      }
       if (table === "user_roles") {
         return {
           select: (_cols: string) => ({

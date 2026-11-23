@@ -21,6 +21,7 @@ import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
+import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
@@ -265,6 +266,20 @@ export async function storeUpdateOrderStatus(
     tracking_url: input.tracking_url,
   });
   if (shipmentRefusal) return fail(shipmentRefusal.code, shipmentRefusal.message);
+  // Preview must refuse too: never display a bogus "would ship Flex League".
+  if (isPhysicalFulfilmentAction({
+    status: input.status,
+    carrier: input.carrier,
+    tracking_number: input.tracking_number,
+    tracking_url: input.tracking_url,
+  })) {
+    try {
+      const refusal = await entitlementOnlyFulfilmentRefusal(sb, input.order_id);
+      if (refusal) return fail(refusal.code, refusal.message);
+    } catch {
+      return fail("order_classification_unavailable", "Could not verify the order's merchandise and entitlements; no status change was made.");
+    }
+  }
   const preview = {
     order_id: input.order_id,
     from: cur.status,

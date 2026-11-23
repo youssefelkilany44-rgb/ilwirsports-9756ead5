@@ -19,6 +19,8 @@ const PHYSICAL_QUOTE = {
 
 const db = {
   order: null as Record<string, unknown> | null,
+  itemRows: [{ id: "physical-line" }] as Array<{ id: string }>,
+  entitlementRows: [] as Array<{ id: string; kind: string }>,
   writes: 0,
 };
 
@@ -39,6 +41,9 @@ function fakeClient() {
             };
           },
         };
+      }
+      if (table === "order_items" || table === "order_entitlements") {
+        return { select: () => ({ eq: async () => ({ data: table === "order_items" ? db.itemRows : db.entitlementRows, error: null }) }) };
       }
       return {
         insert: () => Promise.resolve({ error: null }),
@@ -62,6 +67,8 @@ const ctx = {
 beforeEach(() => {
   vi.clearAllMocks();
   db.writes = 0;
+  db.itemRows = [{ id: "physical-line" }];
+  db.entitlementRows = [];
   process.env.SUPABASE_URL = "https://proj.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
   process.env.SUPABASE_PUBLISHABLE_KEY = "pub";
@@ -100,6 +107,19 @@ describe("C2-02 MCP store_update_order_status refusals", () => {
     expect(res.ok).toBe(true);
     expect(res.data.dry_run).toBe(true);
     expect(res.data.would_update.tracking_number).toBe("630123");
+    expect(db.writes).toBe(0);
+  });
+});
+
+describe("Spec 037-02 MCP preview refuses entitlement-only competition delivery", () => {
+  it("shows a specific refusal without a confirm step or writes", async () => {
+    db.order = { id: ORDER, status: "packed", tracking_number: null, user_id: null, commerce_quote: null };
+    db.itemRows = [];
+    db.entitlementRows = [{ id: "flex-entitlement", kind: "flex_entry" }];
+    const res: any = await run({ tracking_number: "FAKE-SHIP", carrier: "J&T Express" });
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe("entitlement_only_not_shippable");
+    expect(res.message).toMatch(/league\/competition entitlement-only/i);
     expect(db.writes).toBe(0);
   });
 });

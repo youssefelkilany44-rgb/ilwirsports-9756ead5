@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
+import { requiresCompetitionReview } from "@/lib/store/order-business-domain";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
@@ -252,6 +253,10 @@ function OrdersPage() {
   // Advance one step. Ship transitions open the tracking modal first; the server
   // (updateOrderStatus) is the authority for audit + customer notify/email.
   function advance(o: any) {
+    if (requiresCompetitionReview(o)) {
+      toast.error("Competition entitlements do not have parcel fulfillment actions.");
+      return;
+    }
     const action = nextOrderAction(o.status);
     if (!action) return;
     if (action.needsTracking) {
@@ -286,7 +291,12 @@ function OrdersPage() {
   // A flat newest-first list buries the order that has been waiting a week.
   // The urgency order and the search apply to the rows on this page; the page is newest-first from the server.
   const pageRows = (data?.rows ?? []) as any[];
-  const shown = sortByUrgency(filterOrders(pageRows, query));
+  const matching = filterOrders(pageRows, query);
+  // Keep competition receipts visible for audit but below merchandise in the dispatch queue.
+  const shown = [
+    ...sortByUrgency(matching.filter((o: any) => !requiresCompetitionReview(o))),
+    ...matching.filter((o: any) => requiresCompetitionReview(o)),
+  ];
   const statusCounts = (data?.status_counts ?? {}) as Record<string, number>;
   const total = data?.total ?? 0;
   // T032: free claims are real orders but not revenue — count them in the list
@@ -294,8 +304,9 @@ function OrdersPage() {
   const shownRevenue = shown
     .filter((o: any) => !orderIsFree(o))
     .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-  const needsAction = shown.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
-  const late = lateCount(shown);
+  const merchandiseRows = shown.filter((o: any) => !requiresCompetitionReview(o));
+  const needsAction = merchandiseRows.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
+  const late = lateCount(merchandiseRows);
   const driftCount = shown.filter((o: any) => Boolean(o.has_refund_drift)).length;
 
   return (
@@ -371,7 +382,8 @@ function OrdersPage() {
             {status === "all" ? "orders" : `${status} orders`}
           </span>
           <span className="text-muted-foreground">
-            Revenue on this page: <b className="text-foreground">{money(shownRevenue)}</b>
+            Recorded order amounts on this page (includes test/pending):
+            <b className="text-foreground"> {money(shownRevenue)}</b>
           </span>
           {needsAction > 0 && (
             <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
@@ -427,7 +439,7 @@ function OrdersPage() {
         >
           <div className="space-y-3">
             {shown.map((o: any) => {
-              const action = nextOrderAction(o.status);
+              const action = requiresCompetitionReview(o) ? null : nextOrderAction(o.status);
               const isNew = newRowIds.has(o.id);
               return (
                 <div
@@ -461,6 +473,14 @@ function OrdersPage() {
                         </span>
                         <PaymentModeBadge order={o} />
                         <OrderFreeChip order={o} />
+                        {requiresCompetitionReview(o) && (
+                          <span data-testid="competition-entitlement-badge" className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                            {o.business_domain === "mixed"
+                              ? "Mixed competition basket"
+                              : o.order_entitlements?.some((ent: any) => ent.kind === "flex_entry")
+                                ? "Flex League entitlement" : "Competition entitlement"}
+                          </span>
+                        )}
                         {o.has_refund_drift && (
                           <span
                             title={
@@ -510,6 +530,7 @@ function OrdersPage() {
                           return null;
                         })()}
                         {(() => {
+                          if (requiresCompetitionReview(o)) return null;
                           const u = fulfilmentUrgency(o);
                           if (!u.badge) return null;
                           return (
@@ -549,6 +570,9 @@ function OrdersPage() {
                           .join(", ")}
                       </p>
                       <ul className="mt-3 space-y-1 text-xs text-foreground/70">
+                        {requiresCompetitionReview(o) && (
+                          <li className="text-amber-200">No merchandise to ship — competition access is handled separately</li>
+                        )}
                         {(o.order_items ?? []).map((it: any) => (
                           <li key={it.id}>
                             {it.quantity}× {it.product_title}
@@ -584,12 +608,12 @@ function OrdersPage() {
                           {mutation.isPending ? "Updating…" : action.label}
                         </button>
                       )}
-                      {orderWaitingReason(o.status) && (
+                      {!requiresCompetitionReview(o) && orderWaitingReason(o.status) && (
                         <span className="text-[11px] text-muted-foreground">
                           {orderWaitingReason(o.status)}
                         </span>
                       )}
-                      {canCancelOrder(o.status) && (
+                      {!requiresCompetitionReview(o) && canCancelOrder(o.status) && (
                         <button
                           onClick={() => cancelOrder(o)}
                           disabled={mutation.isPending}
