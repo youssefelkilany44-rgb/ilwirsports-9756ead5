@@ -21,6 +21,14 @@ const cartHarness = vi.hoisted(() => ({
   rowsReturned: [] as Array<{ table: string; data: unknown }>,
   products: [] as Array<Record<string, unknown> | null>,
   omitProductField: null as string | null,
+  shippingRates: [{ region: "MY", rate_cents: 1000, free_above_cents: null, currency: "MYR" }] as Array<Record<string, unknown>> | null,
+  shippingReadError: null as string | null,
+  bundleRows: [] as Array<Record<string, unknown>> | null,
+  bundleReadError: null as string | null,
+  paidCount: 1 as number | null,
+  paidReadError: null as string | null,
+  welcomeClaim: null as null | { order_id: string },
+  welcomeReadError: null as string | null,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -60,11 +68,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
                 Object.entries(product).filter(([key]) => key !== cartHarness.omitProductField && (selected.includes(key) || key === "id" || key === "price_cents" || key === "currency" || key === "title" || key === "slug" || key === "product_images")),
               ) },
             }))
-          : table === "shipping_rates"
-            ? [{ region: "MY", rate_cents: 1000, free_above_cents: null }]
-            : [];
+          : table === "shipping_rates" ? cartHarness.shippingRates
+          : table === "product_bundles" ? cartHarness.bundleRows
+          : [];
+        const error = table === "shipping_rates" ? cartHarness.shippingReadError
+          : table === "product_bundles" ? cartHarness.bundleReadError : null;
         cartHarness.rowsReturned.push({ table, data });
-        return Promise.resolve({ data, error: null }).then(resolve);
+        return Promise.resolve({ data, error: error ? { message: error } : null }).then(resolve);
       };
       query.maybeSingle = async () => ({ data: { id: "cart-a" }, error: null });
       return query;
@@ -86,8 +96,27 @@ const product = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-async function preview(products: Array<Record<string, unknown> | null>) {
+async function preview(products: Array<Record<string, unknown> | null>, overrides: {
+  shippingRates?: Array<Record<string, unknown>> | null;
+  shippingReadError?: string | null;
+  bundleRows?: Array<Record<string, unknown>> | null;
+  bundleReadError?: string | null;
+  paidCount?: number | null;
+  paidReadError?: string | null;
+  welcomeClaim?: { order_id: string } | null;
+  welcomeReadError?: string | null;
+} = {}) {
   cartHarness.products = products;
+  cartHarness.shippingRates = overrides.shippingRates === undefined
+    ? [{ region: "MY", rate_cents: 1000, free_above_cents: null, currency: "MYR" }]
+    : overrides.shippingRates;
+  cartHarness.shippingReadError = overrides.shippingReadError ?? null;
+  cartHarness.bundleRows = overrides.bundleRows === undefined ? [] : overrides.bundleRows;
+  cartHarness.bundleReadError = overrides.bundleReadError ?? null;
+  cartHarness.paidCount = overrides.paidCount === undefined ? 1 : overrides.paidCount;
+  cartHarness.paidReadError = overrides.paidReadError ?? null;
+  cartHarness.welcomeClaim = overrides.welcomeClaim ?? null;
+  cartHarness.welcomeReadError = overrides.welcomeReadError ?? null;
   cartHarness.adminQueries = [];
   cartHarness.rowsReturned = [];
   const context: any = {
@@ -95,9 +124,14 @@ async function preview(products: Array<Record<string, unknown> | null>) {
     supabase: {
       from: (table: string) => {
         const query: any = { select: () => query, eq: () => query, in: () => query, insert: () => query };
-        query.maybeSingle = async () => ({ data: { id: "cart-a" }, error: null });
+        query.maybeSingle = async () => table === "commerce_welcome_claims"
+          ? { data: cartHarness.welcomeClaim, error: cartHarness.welcomeReadError ? { message: cartHarness.welcomeReadError } : null }
+          : { data: { id: "cart-a" }, error: null };
         query.single = async () => ({ data: { id: "cart-a" }, error: null });
-        query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ count: 1 }).then(resolve);
+        query.then = (resolve: (value: unknown) => unknown) =>
+          Promise.resolve(table === "orders"
+            ? { count: cartHarness.paidCount, error: cartHarness.paidReadError ? { message: cartHarness.paidReadError } : null }
+            : { count: 1, error: null }).then(resolve);
         return query;
       },
     },
@@ -147,6 +181,70 @@ describe("getCart capability projections drive the real preview", () => {
     const result = await preview([null]);
     expect(result.shipping).toBe(1000);
     expect(result.all_digital).toBe(false);
+  });
+
+  it("refuses a physical-cart shipping preview when the MY rate is absent", async () => {
+    await expect(preview([product({ product_kind: "physical" })], { shippingRates: [] }))
+      .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
+    await expect(preview([product({ product_kind: "physical" })], { shippingRates: null }))
+      .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
+  });
+
+  it.each([
+    [{ region: "MY", rate_cents: 0, free_above_cents: null, currency: "USD" }],
+    [{ region: "MY", rate_cents: -1, free_above_cents: null, currency: "MYR" }],
+    [{ region: "MY", rate_cents: 1000, free_above_cents: -1, currency: "MYR" }],
+  ])("refuses corrupt physical shipping rate rather than previewing RM0", async (rate) => {
+    await expect(preview([product({ product_kind: "physical" })], { shippingRates: [rate] }))
+      .rejects.toThrow("CART_SHIPPING_UNAVAILABLE");
+  });
+
+  it("still provides a zero-shipping digital preview without a configured rate", async () => {
+    const result = await preview([product({ product_kind: "digital_download" })], { shippingRates: [] });
+    expect(result.shipping).toBe(0);
+    expect(result.all_digital).toBe(true);
+  });
+
+  it("refuses a failed or missing bundle read instead of showing an undiscounted total", async () => {
+    const item = product({ product_kind: "physical" });
+    await expect(preview([item], { bundleReadError: "RLS denied" }))
+      .rejects.toThrow("CART_BUNDLE_UNAVAILABLE");
+    await expect(preview([item], { bundleRows: null }))
+      .rejects.toThrow("CART_BUNDLE_UNAVAILABLE");
+  });
+
+  it("uses valid scoped bundle percentages and ignores invalid offers like the quote resolver", async () => {
+    const goods = [product({ product_kind: "physical" }),
+      product({ id: "product-b", product_kind: "physical" })];
+    const valid = await preview(goods, {
+      bundleRows: [{ id: "bundle-a", product_ids: ["product-a", "product-b"], discount_pct: 10 }],
+    });
+    expect(valid.bundle_discount).toBe(200);
+    const malformed = await preview(goods, {
+      bundleRows: [{ id: "bundle-a", product_ids: ["product-a", "product-b"], discount_pct: 12.345 }],
+    });
+    expect(malformed.bundle_discount).toBe(0);
+    expect(malformed.bundle_id).toBe(null);
+  });
+
+  it("refuses a failed paid-history count instead of inventing a first-purchase 10%", async () => {
+    const item = product({ product_kind: "physical" });
+    await expect(preview([item], { paidReadError: "temporary failure", paidCount: null }))
+      .rejects.toThrow("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
+    await expect(preview([item], { paidCount: null }))
+      .rejects.toThrow("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
+  });
+
+  it("checks the existing welcome claim before promising first-purchase savings", async () => {
+    const item = product({ product_kind: "physical" });
+    const first = await preview([item], { paidCount: 0, welcomeClaim: null });
+    expect(first.signup_pct).toBe(10);
+    expect(first.signup_discount).toBe(100);
+    const claimed = await preview([item], { paidCount: 0, welcomeClaim: { order_id: "order-existing" } });
+    expect(claimed.signup_pct).toBe(0);
+    expect(claimed.signup_discount).toBe(0);
+    await expect(preview([item], { paidCount: 0, welcomeReadError: "RLS denied" }))
+      .rejects.toThrow("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
   });
 
   it("NEGATIVE CONTROL: omitting a projected atom is detected, then the harness source is restored byte-identically", async () => {
