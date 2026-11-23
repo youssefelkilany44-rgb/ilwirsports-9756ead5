@@ -185,10 +185,13 @@ function ProductsPage() {
       const scopeText = result.selected
         ? `${result.scope.physicalProducts} selected physical`
         : `${result.scope.physicalProducts} active physical`;
+      // A06: generating and validating a local XLSX never means the seller
+      // platform received or accepted it. Acceptance needs a provider receipt.
       const summary =
-        `Exported ${result.rowCount} rows · ${scopeText} · ` +
-        `${result.scope.digitalExcluded} digital flagged (channel restricted) · ` +
-        `${result.rejectedCount} refused · template ${result.templateStatus}`;
+        `LOCAL FILE GENERATED · ${result.rowCount} rows · ${scopeText} · ` +
+        `${result.scope.digitalExcluded} digital excluded · ` +
+        `${result.rejectedCount} preflight refused · template ${result.templateStatus} · ` +
+        `NOT submitted to ${format === "tiktok" ? "TikTok Shop MY" : "Shopee MY"} · provider acceptance unverified`;
       setParcelSummary(summary);
 
       if (result.rejectedCount > 0) {

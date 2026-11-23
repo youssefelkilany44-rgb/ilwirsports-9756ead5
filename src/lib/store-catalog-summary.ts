@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { resolveCapabilities, type CatalogueKind } from "@/lib/product-capabilities";
+import { categoryOf, type MerchandiseCategory } from "@/lib/store-category";
 
 const summaryVariantSchema = z.object({
   id: z.string().uuid(),
@@ -61,6 +62,8 @@ export type CatalogueMerchantSummary = {
   price_cents: number;
   currency: "MYR" | "SGD" | "USD";
   collection_id: string | null;
+  /** Controlled merchandise family; distinct from kind and collection. */
+  merchandise_category: MerchandiseCategory | null;
   billing_model: string;
   fulfillment_type: string;
   delivery_method: string;
@@ -134,6 +137,9 @@ export function summarizeMerchantProduct(source: unknown): CatalogueMerchantSumm
     price_cents: row.price_cents,
     currency: row.currency,
     collection_id: row.collection_id ?? null,
+    merchandise_category: row.product_kind === "physical" &&
+      ["jersey", "hoodie", "short", "sock", "accessory"].includes(categoryOf(row))
+      ? categoryOf(row) as MerchandiseCategory : null,
     billing_model: caps.billingModel ?? "indeterminate",
     fulfillment_type: caps.fulfillmentType ?? "indeterminate",
     delivery_method: caps.deliveryMethod ?? "indeterminate",

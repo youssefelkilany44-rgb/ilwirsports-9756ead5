@@ -32,6 +32,9 @@ describe("Spec037 A08 typed safe admin catalogue summaries", () => {
     expect(r.variants_count).toBe(1);
     expect(r.skus_count).toBe(1);
     expect(r.weight_g).toBe(850);
+    expect(r.merchandise_category).toBeNull();
+    const jersey = summarizeMerchantProduct({ ...base, metadata: { category: "Jerseys" } });
+    expect(jersey.merchandise_category).toBe("jersey");
     expect(JSON.stringify(r)).not.toContain("NEVER_EXPORT");
     expect(JSON.stringify(r)).not.toContain("supplier_price_cents");
   });

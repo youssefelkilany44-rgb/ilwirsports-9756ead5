@@ -938,6 +938,9 @@ const SaveImportDraftInput = z
     sourceProductId: z.string().max(120).nullable().optional(),
     confidence: z.number().min(0).max(1).nullable().optional(),
     extractor: z.string().max(40).nullable().optional(),
+    extractionWarnings: z.array(z.string().max(240)).max(30).optional().default([]),
+    stockSignal: z.enum(["in_stock", "out_of_stock"]).nullable().optional(),
+    shippingFacts: z.record(z.union([z.string().max(200), z.number().finite()])).nullable().optional(),
   })
   .superRefine((data, context) => {
     const seen = new Map<string, number>();
@@ -961,6 +964,31 @@ const SaveImportDraftInput = z
  * connector calls `importUrlToDraft` below, which normalizes first and lands
  * here through the same insert.
  */
+/**
+ * A10 staff-only durable history of COMMITTED imported drafts. Failed
+ * extractor attempts are not represented here until a separate reviewed
+ * jobs ledger lands; don't label them as saved imports.
+ */
+export const listRecentImportDraftHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ limit: z.number().int().min(1).max(50).default(20) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId as string);
+    const { summarizeImportDraftHistory } = await import("@/lib/store-import-history");
+    const result = await supabaseAdmin.from("products")
+      .select("id,title,slug,status,is_active,created_at,updated_at,metadata")
+      .contains("metadata", { import_request: { version: 1 } })
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (result.error) throw new Error("Import draft history could not be loaded. Retry.");
+    return {
+      entries: summarizeImportDraftHistory((result.data ?? []) as any[]),
+      limit: data.limit,
+      // This is a bounded list, not a complete extraction-job counter.
+      historyType: "committed_import_drafts" as const,
+    };
+  });
+
 export const saveImportDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => SaveImportDraftInput.parse(d))
@@ -984,6 +1012,9 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       source_product_id: data.sourceProductId ?? null,
       confidence: data.confidence ?? null,
       extractor: data.extractor ?? null,
+      warnings: data.extractionWarnings,
+      stock_signal: data.stockSignal ?? null,
+      shipping_facts: data.shippingFacts ?? null,
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({
