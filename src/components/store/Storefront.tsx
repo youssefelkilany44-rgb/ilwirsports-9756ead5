@@ -32,7 +32,7 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
-import { matchesCategory } from "@/lib/store-category";
+import { getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -118,47 +118,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   }, []);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const storeFilters = useMemo(() => getStorefrontFilterOptions(products), [products]);
   // Digital XP Power-Ups get their own premium rail — split them out of the
   // physical grids so they never mix into the drop / catalog / search results.
   const isPowerUp = (p: StorefrontProduct) =>
     p.product_kind === "power_up" || !!(p.metadata as Record<string, unknown> | null)?.power_up;
   const powerUps = useMemo(() => products.filter(isPowerUp), [products]);
   const physical = useMemo(() => products.filter((p) => !isPowerUp(p)), [products]);
-
-  const matchesStoreFilter = (p: StorefrontProduct, cat: string) => {
-    if (cat === "all") return true;
-    const meta = (p.metadata ?? {}) as Record<string, unknown>;
-    const kind = (p.product_kind ?? meta.product_kind) as string | undefined;
-    if (cat === "physical_gear") {
-      return (
-        kind === "physical" ||
-        (!isPowerUp(p) && kind !== "digital_download" && kind !== "external_link" && p.fulfillment_type !== "digital")
-      );
-    }
-    if (cat === "digital_drills") {
-      return (
-        kind === "digital_download" ||
-        kind === "external_link" ||
-        isPowerUp(p) ||
-        p.fulfillment_type === "digital" ||
-        p.billing_model === "digital_download"
-      );
-    }
-    if (cat === "community_free") {
-      return p.billing_model === "free" || p.price_cents === 0;
-    }
-    if (cat === "member_exclusive") {
-      const tier = String(meta.tier_restriction ?? meta.member_tier ?? "").toLowerCase();
-      return (
-        (Boolean(meta.tier_restriction) && meta.tier_restriction !== "none") ||
-        meta.member_only === true ||
-        meta.members_only === true ||
-        Number(meta.unlock_level ?? 0) > 0 ||
-        ["plus_only", "pro_only", "elite_only", "plus", "pro", "elite"].includes(tier)
-      );
-    }
-    return matchesCategory(p, cat);
-  };
 
   const initialUrlC =
     typeof window !== "undefined"
@@ -169,7 +135,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       ? new URLSearchParams(window.location.search).get("q") || ""
       : "";
 
-  const [activeCat, setActiveCat] = useState(initialCategory || initialUrlC);
+  const [activeCat, setActiveCat] = useState(normalizeStorefrontFilterId(initialCategory || initialUrlC));
   const [rawQuery, setRawQuery] = useState(initialQuery || initialUrlQ);
   const [debouncedQuery, setDebouncedQuery] = useState(rawQuery);
   const [sortOrder, setSortOrder] = useState<StorefrontSort>("featured");
@@ -189,13 +155,20 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       const sp = new URLSearchParams(window.location.search);
       const c = sp.get("c") || "all";
       const q = sp.get("q") || "";
-      setActiveCat(c);
+      setActiveCat(normalizeStorefrontFilterId(c));
       setRawQuery(q);
       setDebouncedQuery(q);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // Catalog updates (and the first live fetch) may remove an old category.
+  // Keep the URL, the selected chip and the visible result set in agreement.
+  useEffect(() => {
+    if (isLoading || isError || activeCat === "all") return;
+    if (!storeFilters.some((filter) => filter.id === activeCat)) setActiveCat("all");
+  }, [isLoading, isError, activeCat, storeFilters]);
 
   // Sync active filters to URL search params (?c=&q=)
   useEffect(() => {
@@ -223,12 +196,11 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const filtering = activeCat !== "all" || debouncedQuery.trim().length > 0 || sortOrder !== "featured";
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
-    // "All" discovery search and sorting include digital/XP items. The unfiltered
-    // featured storefront still separates them into the dedicated Power-Up rail.
-    const sourceList = activeCat === "physical_gear" || (activeCat === "all" && !q && sortOrder === "featured")
+    // Keep Agent 2 discovery/sorting and Agent 3's canonical taxonomy.
+    const sourceList = activeCat === "all" && !q && sortOrder === "featured"
       ? physical : products;
     return sortStorefrontDisplayItems(sourceList.filter((p) => {
-      const catOk = matchesStoreFilter(p, activeCat);
+      const catOk = matchesStorefrontFilter(p, normalizeStorefrontFilterId(activeCat));
       const qOk =
         !q ||
         p.title.toLowerCase().includes(q) ||
@@ -420,29 +392,34 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           </label>
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1 snap-x scroll-smooth">
-          {[
-            { id: "all", key: "store.category.all" },
-            { id: "physical_gear", key: "store.category.physicalGear" },
-            { id: "digital_drills", key: "store.category.digitalDrills" },
-            { id: "community_free", key: "store.category.communityFree" },
-            { id: "member_exclusive", key: "store.category.memberExclusive" },
-          ].map(({ id, key }) => {
-            const active = activeCat === id;
+        <div className="mt-4 flex items-center gap-3 overflow-x-auto pb-2 snap-x scroll-smooth">
+          {STOREFRONT_FILTER_GROUPS.map(({ id: group, labelKey: groupLabel }) => {
+            const entries = storeFilters.filter((filter) => filter.group === group);
+            if (!entries.length) return null;
             return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveCat(id)}
-                aria-pressed={active}
-                className={
-                  active
-                    ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm snap-start"
-                    : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl snap-start"
-                }
-              >
-                {t(key)}
-              </button>
+              <div key={group} role="group" aria-label={t(groupLabel)}
+                className="flex shrink-0 items-center gap-2">
+                {group !== "all" && (
+                  <span className="shrink-0 text-[10px] font-bold text-mist/80" aria-hidden="true">
+                    {t(groupLabel)}
+                  </span>
+                )}
+                {entries.map(({ id, labelKey, count }) => {
+                  const active = activeCat === id;
+                  return (
+                    <button key={id} type="button" onClick={() => setActiveCat(id)}
+                      aria-pressed={active} aria-label={`${t(labelKey)} (${count})`}
+                      className={
+                        active
+                          ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold text-onyx glow-gold-sm snap-start"
+                          : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold text-mist backdrop-blur-md transition hover:text-pearl snap-start"
+                      }>
+                      <span className="whitespace-normal text-center">{t(labelKey)}</span>
+                      <span aria-hidden="true" className="ms-1.5 tabular-nums opacity-75">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </div>
@@ -469,7 +446,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader
-        eyebrow={filtering ? t("store.category." + activeCat) : t("store.dropEyebrow")}
+        eyebrow={filtering ? t(storeFilters.find((filter) => filter.id === activeCat)?.labelKey ?? "store.category.all") : t("store.dropEyebrow")}
         title={filtering ? t("store.results", { count: filtered.length }) : t("store.dropTitle")}
         hint={filtering ? undefined : t("store.dropHint")}
       />
@@ -504,10 +481,8 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       ) : filtering ? (
         filtered.length === 0 ? (
           <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-6 text-center text-sm text-mist">
-            <p className="font-semibold text-pearl">
-              {debouncedQuery.trim() ? "No products match this search" : "No products in this category"}
-            </p>
-            <p className="mt-1 text-xs">Try another category, search term or sort order.</p>
+            <p className="font-semibold text-pearl">{t("store.filter.noResults")}</p>
+            <p className="mt-1 text-xs">{t("store.filter.adjust")}</p>
             <button
               type="button"
               onClick={() => {
@@ -518,7 +493,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
               }}
               className="mt-4 min-h-[44px] rounded-full bg-gradient-gold px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx shadow-[var(--glow-emerald-sm)]"
             >
-              Explore All Gear
+              {t("store.filter.clear")}
             </button>
           </div>
         ) : (
