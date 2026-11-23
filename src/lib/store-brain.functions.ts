@@ -15,6 +15,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { loadFeedItems } from "@/lib/store-feed.server";
+import { buildStoreBrainDrafts, type StoreBrainDraft } from "@/lib/store-brain-drafts";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data } = await supabase.rpc("has_role", {
@@ -91,13 +92,7 @@ type WishlistDemand = {
   saves: number;
 };
 
-type Experiment = {
-  title: string;
-  reason: string;
-  expectedImpact: string;
-  risk: "low" | "medium" | "high";
-  featureFlagKey: string;
-};
+type Experiment = StoreBrainDraft;
 
 export const getStoreBrainInsights = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -247,6 +242,8 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     const { data: wl } = await supabaseAdmin
       .from("wishlists")
       .select("product_id, products:product_id(title, slug)")
+      .gte("created_at", since)
+      .lt("created_at", windowEnd)
       .limit(5000);
     const wlAgg = new Map<string, WishlistDemand>();
     for (const w of (wl ?? []) as any[]) {
@@ -265,8 +262,10 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     // --- Feed / catalog issues --------------------------------------------
     let feedSkipped: Array<{ slug: string | null; title: string | null; reason: string }> = [];
     let feedIncluded = 0;
+    let feedAvailable = false;
     try {
       const feed = await loadFeedItems();
+      feedAvailable = true;
       feedIncluded = feed.items.length;
       feedSkipped = feed.skipped.slice(0, 8).map((s) => ({
         slug: s.slug,
@@ -280,96 +279,19 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     // --- Sparsity heuristic -----------------------------------------------
     const dataIsLimited = views < 50 && checkoutStarts < 5 && paidOrders < 3 && addToCart < 10;
 
-    // --- Suggested experiments (draft-only) -------------------------------
-    const experiments: Experiment[] = [];
-
-    if (wishlistDemand.length > 0 && wishlistDemand[0].saves >= 3) {
-      const top = wishlistDemand[0];
-      experiments.push({
-        title: `Feature "${top.title}" on the storefront`,
-        reason: `${top.saves} shoppers wishlisted it — real latent demand you're not surfacing.`,
-        expectedImpact: "Higher product views and add-to-cart on the most-saved SKU.",
-        risk: "low",
-        featureFlagKey: "store_brain_feature_top_wishlist",
-      });
-    }
-
-    if (cartConversion !== null && cartConversion < 0.15 && addToCart >= 10) {
-      experiments.push({
-        title: "Reduce checkout friction (guest checkout emphasis)",
-        reason: `Only ${Math.round((cartConversion ?? 0) * 100)}% of add-to-carts become paid orders.`,
-        expectedImpact: "+10–20% cart→paid conversion if drop-off is guest-checkout hesitation.",
-        risk: "medium",
-        featureFlagKey: "store_brain_guest_checkout_emphasis",
-      });
-    } else if (checkoutStarts > 0 && paidOrders === 0) {
-      experiments.push({
-        title: "Investigate checkout completion failure",
-        reason: `${checkoutStarts} checkout starts this week but zero paid orders — likely payment or shipping blocker.`,
-        expectedImpact: "Recovering even 30% of started checkouts unblocks revenue.",
-        risk: "low",
-        featureFlagKey: "store_brain_checkout_diagnostic",
-      });
-    }
-
-    if (lowPerformers.length >= 3) {
-      experiments.push({
-        title: "Refresh imagery/copy on cold products",
-        reason: `${lowPerformers.length}+ active products had zero sales this week.`,
-        expectedImpact: "Better hero image / description typically lifts CTR 15–30%.",
-        risk: "low",
-        featureFlagKey: "store_brain_cold_product_refresh",
-      });
-    }
-
-    if (feedSkipped.length > 0) {
-      experiments.push({
-        title: "Fix products excluded from ad feeds",
-        reason: `${feedSkipped.length} products are being skipped from Google/Meta/TikTok feeds — invisible to paid channels.`,
-        expectedImpact: "Full catalog eligibility for ad channels.",
-        risk: "low",
-        featureFlagKey: "store_brain_feed_repair",
-      });
-    }
-
-    if (revenueDeltaPct !== null && revenueDeltaPct < -0.2) {
-      experiments.push({
-        title: "Run a limited-time offer to arrest revenue decline",
-        reason: `Revenue is down ${Math.round((revenueDeltaPct ?? 0) * -100)}% vs the prior 7 days.`,
-        expectedImpact: "Short-term revenue bump; validates price sensitivity.",
-        risk: "medium",
-        featureFlagKey: "store_brain_recovery_offer",
-      });
-    }
-
-    // Guarantee 3 suggestions when sparse — safe evergreen defaults.
-    const fallbacks: Experiment[] = [
-      {
-        title: "Add a hero product to the homepage",
-        reason: "A single anchor product improves first-view engagement.",
-        expectedImpact: "More product_view events, better attribution baseline.",
-        risk: "low",
-        featureFlagKey: "store_brain_homepage_hero",
-      },
-      {
-        title: "Enable a first-order welcome discount",
-        reason: "Removes hesitation for new visitors with no reviews baseline.",
-        expectedImpact: "Higher first-time conversion, at margin cost.",
-        risk: "medium",
-        featureFlagKey: "store_brain_welcome_discount",
-      },
-      {
-        title: "Show low-stock urgency on eligible products",
-        reason: "Real scarcity signals convert; only surfaced where stock is genuinely low.",
-        expectedImpact: "Small conversion lift on affected PDPs.",
-        risk: "low",
-        featureFlagKey: "store_brain_low_stock_urgency",
-      },
-    ];
-    for (const fb of fallbacks) {
-      if (experiments.length >= 3) break;
-      if (!experiments.find((e) => e.featureFlagKey === fb.featureFlagKey)) experiments.push(fb);
-    }
+    // Only evidence-backed draft actions. Never fabricate uplift estimates,
+    // default campaigns or channel-provider synchronization receipts.
+    const experiments: Experiment[] = buildStoreBrainDrafts({
+      windowStart: since,
+      windowEnd,
+      views,
+      addToCart,
+      checkoutStarts,
+      paidOrders,
+      topWishlisted: wishlistDemand[0] ?? null,
+      feedSkippedSample: feedSkipped.length,
+      feedAvailable,
+    });
 
     return {
       generatedAt: new Date().toISOString(),
@@ -383,7 +305,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       topProducts,
       lowPerformers,
       wishlistDemand,
-      feed: { included: feedIncluded, skipped: feedSkipped },
+      feed: { included: feedIncluded, skipped: feedSkipped, available: feedAvailable, basis: "local_generated_not_provider_accepted" as const },
       experiments: experiments.slice(0, 3),
       dataSources: [
         "store_events",
