@@ -311,20 +311,28 @@ export type CumulativeOrderSavings = {
   formattedAmount: string;
 };
 
-/** Only orders where money was captured and kept count as "saved" (allow-list, so a new status never inflates it). */
+/** A terminal order status alone does not prove it was a live purchase.
+ * In November 2026 the historical production orders included paid/shipped
+ * SANDBOX orders and delivered FREE claims. Never advertise those as money
+ * saved by a purchased membership. Unknown legacy mode remains unverified.
+ */
 const SAVED_ORDER_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 
 export function computeCumulativeOrderSavings(
   allOrders: Array<{
     status?: string | null;
+    payment_mode?: string | null;
     total_cents?: number | null;
     member_discount_cents?: number | null;
     currency?: string | null;
   }>,
   userTier: MembershipTier = "free",
 ): CumulativeOrderSavings | null {
-  // "You have saved X" summed abandoned checkouts too (live 2026-10-12).
-  const orders = (allOrders ?? []).filter((o) => SAVED_ORDER_STATUSES.has(String(o.status ?? "")));
+  // Both the terminal status AND the real-money environment are required.
+  // A23: cancelled/abandoned, preview/sandbox, free and legacy-unknown orders
+  // cannot inflate either actual member savings or hypothetical Pro savings.
+  const orders = (allOrders ?? []).filter((o) =>
+    SAVED_ORDER_STATUSES.has(String(o.status ?? "")) && o.payment_mode === "live");
   if (orders.length === 0) {
     return null;
   }

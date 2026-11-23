@@ -37,3 +37,11 @@ Read actual repository source routes before mapping: `admin.store*.tsx`, `admin.
 Source and provider revalidation: GitHub `main ceac735c9`, open draft PR #175 `f86b21d5`, open draft PR #176 `b709f70a`; Lovable imported `ceac735c9` but no latest new deployment claimed. Existing V4 prompt templates are on the remote PC, inspected as references (not an executed skill). Owner's instruction to keep stock/money/QA safe overrides any wish for unconditional publish.
 
 Known explicit discrepancy to resolve first: independent PR #176 reviewer found separate parent/entitlement and direct child count reads are not one PostgreSQL snapshot. Fix requires a single atomic read-only query/transaction and concurrent modification proof; in-memory count tests alone are not acceptance.
+
+## 2026-11-23 A17 atomic sales-report snapshot source slice (stacked on PR #176)
+
+Independent review of #176 documented a P1 read-race: the REST parent `orders/order_entitlements` result and subsequent `order_items` HEAD counts use separate PostgreSQL MVCC statements. Equal counts do not prove order/line/entitlement consistency if concurrent writes occur. This branch proposes `public.store_merchandise_sales_snapshot_v1(p_from,p_to)`, a **single STABLE SQL SELECT**: ordered bounded orders, correlated merchandise `jsonb_agg`, and count of entitlements computed with the **same statement snapshot**. The service role alone may execute (SECURITY INVOKER and default function execute revoked from PUBLIC/anon/authenticated); staff roles still checked at the existing MCP server guard.
+
+Local disposable PGlite tests execute the proposed SQL verbatim, check 4 mixed/sandbox/live cases, role ACL, before/after committed changes, and 5001 cap. This is **not** a two-session concurrent target PostgreSQL test, migration installation, real provider settlement, or remote MCP acceptance. PostgreSQL 17 docs `xfunc-volatility.html` confirm STABLE functions use calling statement MVCC; Supabase official functions docs recommend explicit EXECUTE revocations. Owner must approve any production migration after lock plan and authenticated sandbox acceptance.
+
+Current source report remains **order-status value**, not provider-captured revenue. Does not repair Admin Analytics vs MCP projection parity or legacy null modes; further A17 work remains.

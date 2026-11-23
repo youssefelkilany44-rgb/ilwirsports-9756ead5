@@ -25,10 +25,15 @@ function client(overrides: Record<string, any> = {}) {
     shipping_rates: { data: { region: "MY", rate_cents: 1700, free_above_cents: 50000, currency: "MYR" }, error: null },
     ...overrides,
   };
-  return { rpc: vi.fn(), from: vi.fn((table: string) => {
+  const selected: Record<string, string[]> = {};
+  return { selected, rpc: vi.fn(), from: vi.fn((table: string) => {
     if (!(table in results)) throw new Error(`Unexpected read ${table}`);
     const query: any = { then: (resolve: any) => Promise.resolve(results[table]).then(resolve) };
-    for (const method of ["select", "in", "eq", "order", "limit", "maybeSingle"]) query[method] = () => query;
+    for (const method of ["in", "eq", "order", "limit", "maybeSingle"]) query[method] = () => query;
+    query.select = (projection: string) => {
+      (selected[table] ??= []).push(projection);
+      return query;
+    };
     return query;
   }) };
 }
@@ -63,6 +68,22 @@ describe("staff preview uses the shared quote contract", () => {
     });
     expect(quote.lines[0].unit_price_cents).toBe(9900);
     expect(db.from).not.toHaveBeenCalledWith("store_product_input_drafts");
+  });
+  it("reads every capability and package atom needed for preview/live price-and-shipping parity", async () => {
+    const db = client();
+    await resolveStorePreviewQuote(db, { items: [item()] });
+    const columns = db.selected.product_variants?.[0] ?? "";
+    for (const field of ["fulfillment_type", "inventory_policy", "delivery_method",
+      "billing_model", "payment_policy", "requires_package", "metadata"]) {
+      expect(columns, `missing ${field} from the authoritative preview catalogue`).toContain(field);
+    }
+  });
+  it("never quotes an incompatible physical-download capability as shippable merchandise", async () => {
+    const badProduct = { ...product, fulfillment_type: "physical", delivery_method: "download" };
+    await expect(resolveStorePreviewQuote(client(), { items: [item()] }, {
+      products: [{ ...badProduct, customer_input_schema: { ...OBSIDIAN_INPUT_PRESET, revision } }],
+      variants: [variant],
+    })).rejects.toThrow("QUOTE_ITEMS_UNAVAILABLE");
   });
   it("does not silently fall back to published inputs when the draft read fails", async () => {
     await expect(resolveStorePreviewQuote(client({ store_product_input_drafts: {

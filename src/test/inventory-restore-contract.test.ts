@@ -37,8 +37,12 @@ describe("DEF-05 inventory restoration contract", () => {
   });
 
   it("refund restocks only for consumed statuses and never for shipped/delivered", () => {
-    const admin = src("lib/admin.functions.ts");
-    expect(admin).toContain("(prevOrdStatus === \"paid\" || prevOrdStatus === \"packed\")");
+    // Payment status authority was separated from admin.functions.ts.
+    // Test the current implementation, not the obsolete file location.
+    const payment = src("lib/admin-payment-status.server.ts");
+    expect(payment).toContain('(prevOrdStatus === "paid" || prevOrdStatus === "packed")');
+    expect(payment).toContain("data.restock &&");
+    expect(payment).toContain('source: "refund"');
   });
 
   it("partial refunds never touch restock — audit row only", () => {
@@ -73,12 +77,14 @@ describe("DEF-05 inventory restoration contract", () => {
     expect(rpc).toContain("GRANT EXECUTE ON FUNCTION public.restock_order_items(uuid) TO service_role");
   });
 
-  it("both restock call sites go through the reconciling wrapper (never raw rpc)", () => {
+  it("cancel and refund each use the scoped reconciling wrapper (never raw rpc)", () => {
     const admin = src("lib/admin.functions.ts");
-    const calls = admin.match(/restockOrderItemsOrThrow/g) ?? [];
-    // 1 import + 2 call sites; the privilege test pins the same count.
-    expect(calls.length).toBe(3);
+    const payment = src("lib/admin-payment-status.server.ts");
+    // 1 import + 1 scoped call in each separate source authority.
+    expect((admin.match(/restockOrderItemsOrThrow/g) ?? []).length).toBe(2);
+    expect((payment.match(/restockOrderItemsOrThrow/g) ?? []).length).toBe(2);
     expect(admin).not.toMatch(/\.rpc\("restock_order_items"/);
+    expect(payment).not.toMatch(/\.rpc\("restock_order_items"/);
   });
 
   it("paid trigger consumes the hold (never releasable later) and clamps negatives", () => {

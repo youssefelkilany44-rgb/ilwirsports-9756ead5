@@ -121,10 +121,10 @@ it("C-I1: the authoritative quote reads the capability atoms a valid no-shipping
   expect(quote.payable_shipping_cents).toBe(0);
 });
 
-it("C-I1: the quote refuses a malformed declared atom rather than silently shipping it", async () => {
+it("C-I1: the quote refuses a malformed declared atom before pricing, shipping or payment", async () => {
   const db = client({ product_variants: overrideVariant({ delivery_method: "teleport" }) });
-  const quote = await resolveCommerceQuote(db, request, "user-1");
-  expect(quote.lines[0].delivery_method).toBe("indeterminate");
+  await expect(resolveCommerceQuote(db, request, "user-1")).rejects.toThrow("QUOTE_ITEMS_UNAVAILABLE");
+  expect(db.from).not.toHaveBeenCalledWith("shipping_rates");
 });
 
 it("C-I1: the gift line reads the same capability atoms as the paid line", async () => {
