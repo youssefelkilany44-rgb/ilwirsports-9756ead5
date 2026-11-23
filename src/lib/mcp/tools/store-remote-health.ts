@@ -1,0 +1,49 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { jsonResult } from "./_admin";
+import { merchantCapabilitySnapshot } from "../remote-commerce-capabilities";
+
+/**
+ * An authenticated, permission-checked, read-only diagnostic.
+ * Unlike echo, a success also proves the caller's OAuth identity can complete
+ * a live staff role query. It cannot prove other tools work or that a PC-off
+ * test has occurred. Do not return tokens, user ids or secret configuration.
+ */
+export default defineTool({
+  name: "store_remote_health",
+  title: "Store remote MCP connection and capability health",
+  description:
+    "Staff-only read-only check of the connected remote MCP server, current actor's merchant role and the 16 source capability families. Use this after Echo or connector reconnection. A successful result proves only this authenticated tool invocation; family tool names are source-level candidates, NOT promises that other clients have installed them, that writes work or that PC-off acceptance passed. For 401 reconnect OAuth, 403 obtain an authorized merchant role; for connector-internal errors refresh/reinstall only the failing connector alias, preserving the working ilwir connection.",
+  inputSchema: {
+    include_capabilities: z.boolean().default(true),
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ include_capabilities }, ctx) => {
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return guardStaffError(guard);
+
+    return jsonResult({
+      schema_version: "1.0.0",
+      result: "authenticated_staff_remote_handler_executed",
+      checked_at_utc: new Date().toISOString(),
+      resource: "https://ilwirsports.app/mcp",
+      actor_role: guard.role,
+      oauth_role_check: "passed",
+      // From the verified SDK ToolContext, not from untrusted caller input.
+      // OAuth scopes are authorization metadata, not access tokens or secrets.
+      granted_oauth_scopes: (ctx.getScopes?.() ?? [])
+        .filter((scope) => typeof scope === "string" && /^[a-zA-Z0-9:._/-]{1,100}$/.test(scope))
+        .slice(0, 30),
+      scope_enforcement: "ROLE_ONLY_CURRENTLY; PER_FAMILY_SCOPE_CONTRACT_NOT_PROVEN",
+      connectivity_scope: "THIS_TOOL_ONLY",
+      hosted_pc_off_acceptance: "NOT_TESTED",
+      capabilities: include_capabilities ? merchantCapabilitySnapshot() : undefined,
+      next_steps: {
+        other_tools: "Call each desired tool from an authenticated remote client; check its own permissions, preview, confirmation and audit receipt.",
+        alias_error: "If ilwir works but ilwirsports fails on Echo, inspect the duplicate connector installation and OAuth registration, without removing ilwir.",
+        high_risk: "Money, inventory overrides, publishing, refunds and campaigns require separately approved actions.",
+      },
+    }, "remote_health");
+  },
+});

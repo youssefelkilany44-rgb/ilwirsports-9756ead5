@@ -1,6 +1,10 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import echoTool from "./tools/echo";
+import storeRemoteHealthTool from "./tools/store-remote-health";
+import storeRemoteProductReceiptsTool from "./tools/store-remote-product-receipts";
+import storeRemoteImportFailuresTool from "./tools/store-remote-import-failures";
+import storeCollectionDraftsTool from "./tools/store-collection-drafts";
 import getMyProfileTool from "./tools/get-my-profile";
 import listMyUpcomingSessionsTool from "./tools/list-my-upcoming-sessions";
 import getMySessionDetailTool from "./tools/get-my-session-detail";
@@ -217,7 +221,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
 export default defineMcp({
   name: "ilwir-mcp",
   title: "ILWIR Sports",
-  version: "0.1.1",
+  version: "0.1.4",
   instructions: ILWIR_MCP_INSTRUCTIONS,
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
@@ -232,6 +236,10 @@ export default defineMcp({
   }),
   tools: wrapTools([
     echoTool,
+    storeRemoteHealthTool,
+    storeRemoteProductReceiptsTool,
+    storeRemoteImportFailuresTool,
+    storeCollectionDraftsTool,
     getMyProfileTool,
     listMyUpcomingSessionsTool,
     getMySessionDetailTool,

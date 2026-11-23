@@ -170,7 +170,10 @@ describe("FR-017-23 payment console stays host-or-admin and audited", () => {
 describe("FR-017-30/31 store marketing + media", () => {
   it("promo codes publish only with explicit confirm", () => {
     const s = read("src/lib/mcp/tools/store-manage-promo-code.ts");
-    expect(s).toContain('input.status === "published" && input.confirm ? "published" : "draft"');
+    expect(s).toContain('const requestedLive = input.status === "published"');
+    expect(s).toContain("verifyConfirmToken");
+    expect(s).toContain("redeemConfirmTokens");
+    expect(s).toContain("OWNER_ROLES");
   });
   it("a live product never loses its last photo", () => {
     const s = read("src/lib/mcp/tools/store-manage-product-media.ts");

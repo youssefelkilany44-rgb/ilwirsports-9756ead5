@@ -1,3 +1,25 @@
+## 2026-11-24 MYT — Spec 037 Agent 4 secure promo-approval continuation
+
+- Isolated branch `feat/037-agent4-hosted-mcp-20261123`, PR #182 stacked on PR #177, Agent5 owns merge/deploy. Synchronized previous GitHub-pushed P0 order fix at `2712cd4` by stashing duplicate local changes first. No unrelated agent work touched.
+- User requested all 16 remote MCP families, but not sufficient source/hosted acceptance to mark any complete. Working `ilwir` Echo succeeded; duplicate `ilwirsports` still internally failed. No connector deletion/reconnect.
+- Hardening of existing `store_manage_promo_code`: signed, actor/target/state-bound one-use preview and admin authorization for live changes or pause, optimistic state check, explicit audit outcome, preserved pricing units and draft workflow. Follow-up tests and guard must pass before pushing. Existing QA fixtures not duplicated or published.
+- Details, exact live receipts and unresolved security/hosted/CI gaps in `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`. No backend money calculator changed. Release remains draft pending Agent5.
+
+## 2026-11-23 MYT — Spec 037 Agent 4 continuation: remote receipts, failed imports, private collections
+
+- Draft PR #182 stacked on #177 only; Agent 1/3/5 source branches (#184/#183/#180) remain isolated. Added scoped MCP read-only `store_remote_product_receipts`, `store_remote_import_failures`, and safeguarded `store_collection_drafts` adapter to existing UI admin server functions. No direct unrestricted SQL write, publish or secret changes. New tools source-only until deploy.
+- Actual authenticated `ilwir` private QA product variant zero-stock/zero-price preview→confirm→readback passed; audit ID `715797e4-d121-482e-a169-f6adec53096e` and replay gave `changed:false` with same audit ID. Duplicate `ilwirsports` Echo still fails internally with no matching handler telemetry record in short probe window. Exact alias cause and laptop-off remote acceptance OPEN.
+- Local focused tests 23/23 passed in three new suites. Agent 4 detailed evidence and 16-family unchecked checklist: `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`. Need final guard/PR review check before integration. Agent 5 controls canonical 19-owner ledger; do not merge or deploy automatically.
+
+## 2026-11-23 MYT — Spec 037 Agent 4 remote MCP diagnostic lane (review only)
+
+- Independent clone/worktree `D:/app/ilwir-spec037-agent4`, branch `feat/037-agent4-hosted-mcp-20261123` based on draft PR #177 `e651c8c`; original dirty `D:/app/ilwirsports2` master untouched. Agent 5 owns the canonical Spec 037 acceptance ledger; Agent 4 evidence is exclusively in `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`.
+- Authenticated `ilwir` Echo/overview/products/ops/feed/orders/analytics/marketing/health and private-product JSON `dry_run=true` returned successfully; duplicate `ilwirsports` Echo still internally fails. Actual writes, published product receipt, permissions matrix and laptop-off proof remain UNVERIFIED. Working connection preserved.
+- Live MCP overview `gross_cents=823200` is all-status, not verified captured live merchandise revenue. Seven-day live analytics and 30-day paid sales tool show 0 paid revenue in their respective windows. Payment-readiness reports runtime mode live and environment sandbox; Agent 1/5 to reconcile before money claims.
+- Local Agent 4 slice adds source-only capability registry for 16 families and staff-role-checked read-only `store_remote_health` into existing MCP registry; existing OAuth issuer/JWKS/client claim unchanged. Focused 7/7 tests and Spec 037 19/16 completeness gate pass; locked dependencies installed; independent source diff review 0 findings. Full TypeScript passed (exit 0, 8 GB heap) and independent diff review 0 findings; pre-push guard/PR/publish remain separate gates, never infer success from this handoff.
+- QA authenticated remote write NOW VERIFIED: private inactive zero-stock product `b39cfe1b-d2b8-4ff4-96ea-13cf7891a630` created via `ilwir`; read-back and `store_audit_log` insertion receipt confirmed. Initial `trace_id` transport field was rejected by product parser; no product existed after error. Agent 4 adapter fixes strict transport-field handling with failing-then-passing regression; durable idempotency remains missing (audit idempotency_key NULL), must coordinate with Agent 3. Cloud pg_cron hosted scheduler receipts recorded in Agent4 evidence file; PC-off operation not yet tested.
+- NEXT: finish protected verification, request review through isolated PR, Agent 5 merge coordination, live remote re-discovery/auth acceptance, hosted PC-off independent client checks and durable job/cancellation/dead-letter acceptance. Never release unapproved stock, money, email or product to production.
+
 ## 2026-11-17 UTC — SEO stored findings correction
 
 - Listed four failing findings; all relevant scans are stale. Changed only default title, og:title and twitter:title to describe sports community, sessions and clubs; descriptions, images and leaf titles preserved.
