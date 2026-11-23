@@ -169,4 +169,59 @@ describe.skipIf(!ENABLED)("Spec037 A03 real PG17 concurrent stock and catalog ro
       [SCHEMA+".rollback_store_version(uuid)"]);
     expect(acl[0]).toMatchObject({customer:false,privileged:true});
   },45000);
+
+  it("runs the staff-only bridge with audited caller and never exposes rollback to customer roles",async()=>{
+    const adminActor=actor;
+    const managerActor="66666666-6666-4666-8666-666666666666";
+    const script=readFileSync(resolve(process.cwd(),
+      "supabase/migrations/20261124050000_spec037_staff_catalog_rollback_bridge.sql"),"utf8")
+      .replaceAll("public.",SCHEMA+".");
+    await admin.unsafe(script);
+    await admin.unsafe("INSERT INTO "+SCHEMA+".user_roles(user_id,role) VALUES($1,'admin'),($2,'store_manager')",
+      [adminActor,managerActor]);
+    // Remove only the disposable test's extra SKU. Other test scenarios
+    // already confirmed an added SKU blocks a catalog rollback.
+    await admin.unsafe("DELETE FROM "+SCHEMA+".product_variants WHERE id=$1",[other]);
+    await reader.unsafe("SET spec037.actor=''");
+    // Not a fake JWT-only test: change the actual SQL execution role in
+    // a single transaction. Check that a previous nonempty JWT subject is
+    // restored BEFORE transaction end, and the audit stores the real actor.
+    await reader.begin(async tx=>{
+      await tx.unsafe("SET LOCAL ROLE service_role");
+      await tx.unsafe("SET LOCAL request.jwt.claim.role='service_role'");
+      await tx.unsafe("SET LOCAL request.jwt.claim.sub='"+managerActor+"'");
+      const result=await tx.unsafe(
+        "SELECT "+SCHEMA+".rollback_store_version_as_staff($1::uuid,$2::uuid) AS result",
+        [version,adminActor]);
+      expect(result[0].result).toMatchObject({ok:true,inventory_preserved:true,
+        variant_set_checked:true,active_version_id:version});
+      const restored=await tx.unsafe("SELECT current_setting('request.jwt.claim.sub',true) AS subject");
+      expect(restored[0].subject).toBe(managerActor);
+    });
+    const a=await admin.unsafe("SELECT actor FROM "+SCHEMA+
+      ".store_audit_log WHERE action='rollback' ORDER BY created_at DESC LIMIT 1");
+    expect(a[0]).toMatchObject({actor:adminActor});
+    expect(await liveVariant()).toMatchObject({stock:1,reserved:3,price_cents:5000});
+    const acl=await admin.unsafe("SELECT has_function_privilege('anon',$1,'EXECUTE') AS guest, "+
+      "has_function_privilege('authenticated',$1,'EXECUTE') AS customer, "+
+      "has_function_privilege('service_role',$1,'EXECUTE') AS privileged",
+      [SCHEMA+".rollback_store_version_as_staff(uuid,uuid)"]);
+    expect(acl[0]).toMatchObject({guest:false,customer:false,privileged:true});
+    await reader.unsafe("SET ROLE service_role");
+    await reader.unsafe("SET request.jwt.claim.role='service_role'");
+    try {
+      await expect(reader.unsafe(
+        "SELECT "+SCHEMA+".rollback_store_version_as_staff($1::uuid,$2::uuid)",
+        [version,managerActor])).rejects.toThrow("CATALOG_ROLLBACK_ACTOR_NOT_ADMIN");
+    } finally { await reader.unsafe("RESET ROLE"); }
+
+    // A spoofed service-role JWT claim NEVER overrides PostgreSQL ACLs.
+    await reader.unsafe("SET ROLE authenticated");
+    await reader.unsafe("SET request.jwt.claim.role='service_role'");
+    try {
+      await expect(reader.unsafe(
+        "SELECT "+SCHEMA+".rollback_store_version_as_staff($1::uuid,$2::uuid)",
+        [version,adminActor])).rejects.toThrow(/permission denied/);
+    } finally { await reader.unsafe("RESET ROLE"); }
+  },45000);
 });

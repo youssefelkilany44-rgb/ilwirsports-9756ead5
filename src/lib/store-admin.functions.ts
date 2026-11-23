@@ -19,6 +19,7 @@ import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-event
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
+import { executeStaffCatalogRollback } from "@/lib/store/catalog-rollback.server";
 
 async function auditSafe(args: {
   actorUserId: string;
@@ -419,10 +420,14 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "rollback");
-    const { data: result, error } = await supabase.rpc("rollback_store_version", {
-      _version_id: data.version_id,
+    // A03: the database function is service_role-only; never grant the
+    // privileged SECURITY DEFINER RPC to all authenticated customers.
+    // requireSupabaseAuth validates JWT, assertPerm verifies admin/super_admin,
+    // and the service-only bridge rechecks that role before atomic rollback.
+    const result = await executeStaffCatalogRollback({
+      actorUserId: userId,
+      versionId: data.version_id,
     });
-    if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
       action: "store.rollback",

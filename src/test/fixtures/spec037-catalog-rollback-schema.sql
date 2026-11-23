@@ -2,10 +2,18 @@
 
       CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
       CREATE SCHEMA auth;
+      GRANT USAGE ON SCHEMA auth TO service_role,authenticated;
       CREATE TYPE public.store_entity_status AS ENUM ('draft','scheduled','published','archived');
       CREATE TYPE public.store_section_kind AS ENUM ('hero');
+      CREATE TYPE public.app_role AS ENUM ('super_admin','admin','store_manager','moderator','tournament_manager');
+      CREATE TABLE public.user_roles(user_id uuid NOT NULL, role public.app_role NOT NULL);
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
-        AS $$ SELECT nullif(current_setting('spec037.actor',true),'')::uuid $$;
+        AS $$ SELECT COALESCE(
+          nullif(current_setting('request.jwt.claim.sub',true),''),
+          nullif(current_setting('spec037.actor',true),'')
+        )::uuid $$;
+      CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE
+        AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
       CREATE FUNCTION public.is_staff(uuid) RETURNS boolean LANGUAGE sql STABLE
         AS $$ SELECT current_setting('spec037.staff',true)='yes' $$;
       CREATE TABLE public.products (

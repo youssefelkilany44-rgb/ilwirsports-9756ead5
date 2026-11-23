@@ -154,3 +154,17 @@ No LIVE_ACCEPTED boxes may be checked by Agent1; Coordinator Agent5 owns canonic
 - [ ] A13/A14/A15/A17 production LIVE_ACCEPTED. Remains NO-GO.
 
 - [x] Independent R8 follow-up reviewer P2 ACL grant-race: added post-replacement ACL assertion in same transaction; genuine native PG17 client A precheck / client B grant / client A replacement explicitly revokes the racing grant, then its postcheck confirms no customer EXECUTE at commit. Final PG17 6/6, PGlite 8/8. All known scoped review findings now have source/test resolutions, not blanket production security approval.
+
+## R9 branch-local acceptance
+- [x] Resume exact clean PR184 head `9554b7b4...` and V4/AGENTS/SpecKit/skills.
+- [x] Reproduced signed-in admin/server role mismatch against actual source and target PostgreSQL ACL; did NOT grant privileged rollback RPC to authenticated customers.
+- [x] Implemented forward-only `20261124050000` service-role-only actor bridge and server-only verified TanStack caller.
+- [x] PGlite bridge **5/5**, server caller **9/9**, actual native PG17.6 **7/7** including `SET LOCAL ROLE service_role`, forged JWT under `authenticated` SQL permission denied and JWT subject restoration; R8 A03 PGlite **8/8** with extended fixture. Tests run serially after combined Vitest workers produced an IPC channel closure due PC resource pressure.
+- [x] Scoped independent Goldfish review found two P2 receipt bugs and actual-role test gap. Reproduced malformed receipt mutation rollback, normalized UUID before RPC/receipt, added actual PostgreSQL role/subject tests; all focused green. Full provider/database external acceptance still OPEN.
+- [ ] Final protected repo guard tsc/migrations/diff review exit0 and independent final reviewed source commit/push to PR184; clean GitHub SHA and Agent5 receipts.
+- [ ] Agent5 target DDL approved A17→A03→R9 with installed permissions/stock and actor audit receipts; A09 gift review/merge; Agent2 and Agent4 integration.
+- [ ] Signed external HitPay sandbox success/fail/3DS/replay/partial refund, final receipt and Admin/MCP reconciliation, real browser guest/free/Plus/Pro/Elite/physical/digital/preorder/XP/membership/Flex/mixed; no live mode switch.
+- [ ] A13/A14/A15/A17 backend LIVE_ACCEPTED. Source proof is not production acceptance.
+
+- [x] Second independent Goldfish R9 scoped SQL/TypeScript diff review PASS for draft source; no verified P0/P1/P2. Identified weak uppercase test with numeric-only UUID, fixed with alphabetic valid UUID and reran helper9/9.
+- [x] Fresh 95/95 canonical quote/checkout rail/webhook CAS/HitPay refund/merchandise reconciliation tests; A17 native PG17 7/7 and PGlite 13/13; A03 8/8 PGlite; R9 bridge5/5, native7/7, helper9/9 all with exit0. No signed external payment.
