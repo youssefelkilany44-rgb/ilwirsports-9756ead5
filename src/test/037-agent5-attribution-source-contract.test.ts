@@ -27,7 +27,8 @@ describe("merchant-feed/checkout event identifier wiring", () => {
   });
   it("checkout uses server quote identifiers and skips preview events", () => {
     const file = source("components/store/Checkout.tsx");
-    expect(file).toContain("catalogItemIdFromQuote(item.id, quoteQuery.data?.lines)");
+    expect(file).toContain("catalogItemIdFromQuote(item.variant_id, lines)");
+    expect(file).not.toContain("?? item.id");
     expect(file).toContain('source !== "live" || !quoteQuery.data');
   });
   it("paid Purchase never prioritizes order-item UUID and excludes sandbox", () => {
@@ -35,5 +36,6 @@ describe("merchant-feed/checkout event identifier wiring", () => {
     expect(file).toContain("catalogItemIdFromQuote(item.variant_id, purchaseOrder.commerce_quote?.lines)");
     expect(file).toContain('orderPaymentMode(purchaseOrder) === "sandbox"');
     expect(file).not.toContain("item_id: item.id ?? item.variant_id");
+    expect(file).toContain("if (!catalogItems.length || catalogItems.some((item) => item === null)) return;");
   });
 });

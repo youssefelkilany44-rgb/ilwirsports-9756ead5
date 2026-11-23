@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import productReceipts from "@/lib/mcp/tools/store-remote-product-receipts";
 import importFailures from "@/lib/mcp/tools/store-remote-import-failures";
+import { encodeAuditPageCursor, decodeAuditPageCursor, auditPageFilter } from "@/lib/mcp/tools/_audit-page-cursor";
 
 const state = vi.hoisted(() => ({
   role: { ok: true, role: "store_manager", userId: "actor-current" } as any,
@@ -31,7 +32,7 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
 
 function makeQuery() {
   const q: any = {};
-  for (const method of ["select", "eq", "gte", "in", "order", "limit", "lt"]) {
+  for (const method of ["select", "eq", "gte", "in", "order", "limit", "lt", "or"]) {
     q[method] = (...args: unknown[]) => {
       state.calls.push({ method, args });
       return q;
@@ -51,7 +52,7 @@ beforeEach(() => {
 
 const product_id = "b39cfe1b-d2b8-4ff4-96ea-13cf7891a630";
 const row = {
-  id: "receipt-1",
+  id: "84091a15-d2af-4db1-aa0c-7d11b85f7161",
   actor: "actor-current",
   action: "insert",
   entity: "products",
@@ -78,7 +79,7 @@ describe("Spec037 remote merchant product receipt audit", () => {
     expect(state.calls).toContainEqual({ method: "limit", args: [11] });
     const payload = result.structuredContent.product_receipts;
     expect(payload.receipts[0]).toMatchObject({
-      receipt_id: "receipt-1", product_id, has_idempotency_key: false,
+      receipt_id: row.id, product_id, has_idempotency_key: false,
       after: { status: "draft", is_active: false, catalog_visible: false },
     });
     expect(JSON.stringify(result)).not.toContain("DONT_LEAK");
@@ -91,10 +92,29 @@ describe("Spec037 remote merchant product receipt audit", () => {
     expect(state.table).toBe("");
   });
   it("supports pagination without emitting raw ledger data", async () => {
-    state.result.data = [row, { ...row, id: "receipt-2", created_at: "2026-11-23T12:00:15Z" }];
+    state.result.data = [row, { ...row, id: "84091a15-d2af-4db1-aa0c-7d11b85f7160", created_at: "2026-11-23T12:00:15Z" }];
     const result = await (productReceipts as any).handler({ product_id, limit: 1 }, {});
     expect(result.structuredContent.product_receipts.has_more).toBe(true);
-    expect(result.structuredContent.product_receipts.next_before).toBe(row.created_at);
+    expect(result.structuredContent.product_receipts.next_before).toBe(encodeAuditPageCursor(row));
+  });
+  it("follows timestamp+id ties without skipping audit rows or switching actor", async () => {
+    const tie = { ...row, id: "84091a15-d2af-4db1-aa0c-7d11b85f7160" };
+    state.result.data = [row, tie];
+    const first = await (productReceipts as any).handler({ product_id, limit: 1 }, {});
+    const cursor = first.structuredContent.product_receipts.next_before as string;
+    expect(decodeAuditPageCursor(cursor)).toEqual({ at: "2026-11-23T12:01:16.000Z", id: row.id });
+    state.calls = [];
+    await (productReceipts as any).handler({ product_id, limit: 1, before: cursor }, {});
+    expect(state.calls).toContainEqual({ method: "or", args: [auditPageFilter(decodeAuditPageCursor(cursor)!)] });
+    expect(state.calls).toContainEqual({ method: "eq", args: ["actor", "actor-current"] });
+  });
+  it("refuses invalid or timestamp-only legacy cursors before any database access", async () => {
+    for (const invalid of ["2026-11-23T12:01:16Z", "malicious,or=(true)", "AQ"]) {
+      state.table = "";
+      const result = await (productReceipts as any).handler({ product_id, limit: 5, before: invalid }, {});
+      expect(result.structuredContent.error.code).toBe("invalid_cursor");
+      expect(state.table).toBe("");
+    }
   });
   it("returns an error instead of a partial audit after a database failure", async () => {
     state.result.error = { code: "42501", message: "secret SQL details" };
@@ -122,6 +142,17 @@ describe("Spec037 bounded failed-import telemetry", () => {
     const result = await (importFailures as any).handler({ days: 7, limit: 10, scope: "all_staff" }, {});
     expect(result.structuredContent.error.code).toBe("forbidden");
     expect(state.table).toBe("");
+  });
+  it("uses a stable compound cursor for import failures and never widens staff scope", async () => {
+    const firstRow = { id: "84091a15-d2af-4db1-aa0c-7d11b85f7161", tool: "store_retry_import", created_at: "2026-11-23T12:01:16Z", error_code: "timeout", duration_ms: 50 };
+    state.result.data = [firstRow, { ...firstRow, id: "84091a15-d2af-4db1-aa0c-7d11b85f7160" }];
+    const first = await (importFailures as any).handler({ days: 7, limit: 1, scope: "own" }, {});
+    const cursor = first.structuredContent.import_failures.next_before as string;
+    expect(decodeAuditPageCursor(cursor)?.id).toBe(firstRow.id);
+    state.calls = [];
+    await (importFailures as any).handler({ days: 7, limit: 1, scope: "own", before: cursor }, {});
+    expect(state.calls).toContainEqual({ method: "or", args: [auditPageFilter(decodeAuditPageCursor(cursor)!)] });
+    expect(state.calls).toContainEqual({ method: "eq", args: ["user_id", "actor-current"] });
   });
   it("allows admin to inspect bounded all-staff codes, without raw payloads", async () => {
     state.role = { ok: true, role: "admin", userId: "admin-a" };

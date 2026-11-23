@@ -1,8 +1,9 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
-import { jsonResult, supabaseServiceRole } from "./_admin";
+import { jsonResult, errorResult, supabaseServiceRole } from "./_admin";
 import { safeStoreToolError } from "./_safe-store-error";
+import { encodeAuditPageCursor, decodeAuditPageCursor, auditPageFilter } from "./_audit-page-cursor";
 
 /**
  * Narrowly scoped read of the authoritative, persisted product audit ledger.
@@ -29,12 +30,15 @@ export default defineTool({
   inputSchema: {
     product_id: z.string().uuid(),
     limit: z.number().int().min(1).max(25).default(10),
-    before: z.string().datetime({ offset: true }).optional(),
+    // Opaque v1 (timestamp, UUID) page cursor; ISO-only legacy cursors are refused rather than silently skipping ties.
+    before: z.string().min(12).max(256).optional(),
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id, limit, before }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
+    const cursor = before ? decodeAuditPageCursor(before) : null;
+    if (before && !cursor) return errorResult("Invalid audit pagination cursor.", "invalid_cursor");
     try {
       const sb = supabaseServiceRole();
       let query = sb.from("store_audit_log")
@@ -45,7 +49,7 @@ export default defineTool({
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit((limit ?? 10) + 1);
-      if (before) query = query.lt("created_at", before);
+      if (cursor) query = query.or(auditPageFilter(cursor));
       const { data, error } = await query;
       if (error) return safeStoreToolError("store_remote_product_receipts", "read product audit receipts", error, "read_failed");
       const rows = data ?? [];
@@ -65,7 +69,7 @@ export default defineTool({
         })),
         returned: page.length,
         has_more: rows.length > (limit ?? 10),
-        next_before: rows.length > (limit ?? 10) && page.length ? page[page.length - 1].created_at : null,
+        next_before: rows.length > (limit ?? 10) && page.length ? encodeAuditPageCursor(page[page.length - 1]) : null,
         note: "Own-actor product receipts only; this does not replace a fresh product read-back.",
       }, "product_receipts");
     } catch {

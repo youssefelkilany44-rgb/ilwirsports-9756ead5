@@ -643,6 +643,12 @@ function OrdersPage() {
                         </span>
                         <PaymentModeBadge order={o} />
                         <OrderFreeChip order={o} />
+                        {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (
+                          <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                            title="Product variants could not all be verified; parcel controls are disabled until the order is reviewed.">
+                            Product types unverified
+                          </span>
+                        )}
                         {requiresCompetitionReview(o) && (
                           <span data-testid="competition-entitlement-badge" className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
                             {o.business_domain === "mixed"

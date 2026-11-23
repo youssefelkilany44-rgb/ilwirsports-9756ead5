@@ -329,20 +329,26 @@ function SuccessPage() {
     if (status !== "paid" && status !== "succeeded") return;
     // Explicit sandbox payments never count as live ad or GA4 purchases.
     if (orderPaymentMode(purchaseOrder) === "sandbox") return;
+    // A historical order without authoritative variant-to-product mapping
+    // cannot claim an attributed Purchase with invented catalog identifiers.
+    // Do not consume the server event claim if any item is unaddressable.
+    const catalogItems = (purchaseOrder.order_items ?? []).map((item) => {
+      const itemId = catalogItemIdFromQuote(item.variant_id, purchaseOrder.commerce_quote?.lines);
+      return itemId ? {
+        item_id: itemId,
+        item_name: item.product_title ?? "Item",
+        price: Number(item.unit_price_cents ?? 0) / 100,
+        quantity: Number(item.quantity ?? 1),
+        currency: purchaseOrder.currency ?? "MYR",
+      } : null;
+    });
+    if (!catalogItems.length || catalogItems.some((item) => item === null)) return;
     void trackPurchase(
       {
         transaction_id: order_id,
         value: Number(purchaseOrder.total_cents ?? 0) / 100,
         currency: purchaseOrder.currency ?? "MYR",
-        items: (purchaseOrder.order_items ?? []).map((item) => ({
-          // The merchant catalog publishes productId:variantId, NOT order-line IDs.
-          item_id: catalogItemIdFromQuote(item.variant_id, purchaseOrder.commerce_quote?.lines)
-            ?? item.variant_id ?? item.id ?? order_id,
-          item_name: item.product_title ?? "Item",
-          price: Number(item.unit_price_cents ?? 0) / 100,
-          quantity: Number(item.quantity ?? 1),
-          currency: purchaseOrder.currency ?? "MYR",
-        })),
+        items: catalogItems.filter((item) => item !== null),
       },
       claimPurchase,
     );

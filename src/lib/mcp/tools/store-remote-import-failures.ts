@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { safeStoreToolError } from "./_safe-store-error";
+import { encodeAuditPageCursor, decodeAuditPageCursor, auditPageFilter } from "./_audit-page-cursor";
 
 const IMPORT_TOOLS = [
   "import_product_url_as_draft", "store_import_marketplace_product",
@@ -32,7 +33,8 @@ export default defineTool({
     days: z.number().int().min(1).max(30).default(7),
     limit: z.number().int().min(1).max(50).default(20),
     scope: z.enum(["own", "all_staff"]).default("own"),
-    before: z.string().datetime({ offset: true }).optional(),
+    // Opaque v1 (timestamp, UUID) page cursor; ISO-only legacy cursors are refused rather than silently skipping ties.
+    before: z.string().min(12).max(256).optional(),
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ days, limit, scope, before }, ctx) => {
@@ -41,6 +43,8 @@ export default defineTool({
     if (scope === "all_staff" && guard.role !== "admin" && guard.role !== "super_admin") {
       return errorResult("All-staff import telemetry requires an administrator role.", "forbidden");
     }
+    const cursor = before ? decodeAuditPageCursor(before) : null;
+    if (before && !cursor) return errorResult("Invalid audit pagination cursor.", "invalid_cursor");
     try {
       const floor = new Date(Date.now() - (days ?? 7) * 86_400_000).toISOString();
       let query = supabaseServiceRole().from("mcp_tool_calls")
@@ -52,7 +56,7 @@ export default defineTool({
         .order("id", { ascending: false })
         .limit((limit ?? 20) + 1);
       if (scope !== "all_staff") query = query.eq("user_id", guard.userId);
-      if (before) query = query.lt("created_at", before);
+      if (cursor) query = query.or(auditPageFilter(cursor));
       const { data, error } = await query;
       if (error) return safeStoreToolError("store_remote_import_failures", "read sanitized import failures", error, "read_failed");
       const rows = data ?? [];
@@ -68,7 +72,7 @@ export default defineTool({
         })),
         returned: page.length,
         has_more: rows.length > (limit ?? 20),
-        next_before: rows.length > (limit ?? 20) && page.length ? page[page.length - 1].created_at : null,
+        next_before: rows.length > (limit ?? 20) && page.length ? encodeAuditPageCursor(page[page.length - 1]) : null,
         provider_job_status: "not_covered",
       }, "import_failures");
     } catch {

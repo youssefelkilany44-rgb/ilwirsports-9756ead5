@@ -91,8 +91,16 @@ if (canonicalIds.length !== 28 || canonicalIds.some((id, i) => id !== expected28
 }
 for (const row of canonicalRows) {
   const id = /^\| A(\d\d) \|/.exec(row)?.[1] ?? "??";
-  const count = (row.match(/\[ \]/g) ?? []).length;
-  if (count !== 7) problems.push(`A${id} requires seven explicit stage checkboxes; found ${count}`);
+  const flags = [...row.matchAll(/\[([ xX])\]/g)].map((m) => m[1]);
+  if (flags.length !== 7) problems.push(`A${id} requires seven explicit stage checkboxes; found ${flags.length}`);
+  // Checked source/focused stages must have a separately named evidence receipt
+  // in the canonical ledger. The guard checks structure, not external truth.
+  const labels = ["Source", "Focused", "Independent review", "Merged main", "Lovable/live SHA", "Auth live QA", "Owner accepted"];
+  for (let i = 0; i < flags.length; i++) {
+    if (flags[i].toLowerCase() === "x" && !canonical.includes(`A${id} ${labels[i]} proof:`)) {
+      problems.push(`A${id} checked ${labels[i]} without canonical evidence marker`);
+    }
+  }
 }
 // The original eighteen Spec 037 workstreams remain present, not replaced by
 // screenshot IDs or MCP capability rows.

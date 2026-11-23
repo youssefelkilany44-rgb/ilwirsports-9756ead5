@@ -59,7 +59,7 @@ import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
 import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { AsyncButton } from "@/components/ui/async-button";
-import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
+import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo, type CommerceItemInput } from "@/lib/commerce-events";
 import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
@@ -116,6 +116,8 @@ function fmt(cents: number, c = "MYR") {
 
 type NormalizedCartItem = {
   id: string;
+  /** Canonical product variant, distinct from cart-row UUID. */
+  variant_id: string | null;
   line_key: string;
   customization: { display: Array<{ id: string; label: string; value: string }> } | null;
   title: string;
@@ -144,6 +146,31 @@ type NormalizedCart = {
   signup_pct: number;
 };
 
+/**
+ * Never send a cart-row UUID or bare variant UUID to GA4/Meta as a catalog item.
+ * A server quote must resolve every live cart variant to the product:variant
+ * identity published in the merchant feed. Missing mappings fail CLOSED.
+ */
+function catalogCheckoutItems(
+  cart: NormalizedCart,
+  lines: readonly { product_id: string; variant_id: string }[] | null | undefined,
+): CommerceItemInput[] | null {
+  if (!cart.items.length) return null;
+  const projected = cart.items.map((item) => {
+    const itemId = catalogItemIdFromQuote(item.variant_id, lines);
+    if (!itemId) return null;
+    return {
+      item_id: itemId,
+      item_name: item.title,
+      price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
+      quantity: item.quantity,
+      currency: cart.currency,
+    };
+  });
+  if (projected.some((item) => item === null)) return null;
+  return projected.filter((item): item is CommerceItemInput => item !== null);
+}
+
 // Read-time normalizer robust to the RAW getCart shape (items expose
 // `product_variants` with nested product/images/package) AND any already-
 // normalized shape. Previously it read `it.product?.title` on raw items and
@@ -171,6 +198,7 @@ function normalizeLive(raw: any): NormalizedCart {
           .join(" · ") || null;
       return {
         id: it.variant_id ?? it.id,
+        variant_id: typeof it.variant_id === "string" ? it.variant_id : typeof v?.id === "string" ? v.id : null,
         line_key: it.line_key ?? "",
         customization: it.customer_input_snapshot ?? null,
         title: p?.title ?? it.product?.title ?? it.title ?? "Item",
@@ -205,6 +233,7 @@ function normalizePreview(raw: any): NormalizedCart {
       const unit = it.unit_price_cents ?? (qty > 0 ? Math.round((it.line_cents ?? 0) / qty) : 0);
       return {
         id: it.variant_id ?? it.id,
+        variant_id: typeof it.variant_id === "string" ? it.variant_id : typeof it.variant?.id === "string" ? it.variant.id : null,
         line_key: it.line_key ?? "",
         customization: it.customer_input_snapshot ?? null,
         title: it.product?.title ?? "Item",
@@ -393,17 +422,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     if (source === "live") {
       // Canonical GA4: valid shipping/contact info submitted (live only,
       // server quote value — the same number the server will charge).
-      trackAddShippingInfo({
-        items: (cart?.items ?? []).map((item) => ({
-          item_id: catalogItemIdFromQuote(item.id, quoteQuery.data?.lines) ?? item.id,
-          item_name: item.title,
-          price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
-          quantity: item.quantity,
+      const catalogItems = cart ? catalogCheckoutItems(cart, quoteQuery.data.lines) : null;
+      if (catalogItems) {
+        trackAddShippingInfo({
+          items: catalogItems,
+          value: (quoteQuery.data.grand_total_cents ?? 0) / 100,
           currency: cart?.currency ?? "MYR",
-        })),
-        value: (quoteQuery.data.grand_total_cents ?? 0) / 100,
-        currency: cart?.currency ?? "MYR",
-      });
+        });
+      }
       liveOrderMut.mutate({
         ...parsed.data,
         reward_code: appliedReward?.code ?? null,
@@ -421,15 +447,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
     // Sandbox/preview checkouts must not inflate production Meta or GA4.
     if (source !== "live" || !quoteQuery.data) return;
+    const catalogItems = catalogCheckoutItems(cart, quoteQuery.data.lines);
+    if (!catalogItems) return;
     beginCheckoutTracked.current = true;
     trackBeginCheckout({
-      items: cart.items.map((item) => ({
-        item_id: catalogItemIdFromQuote(item.id, quoteQuery.data?.lines) ?? item.id,
-        item_name: item.title,
-        price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
-        quantity: item.quantity,
-        currency: cart.currency,
-      })),
+      items: catalogItems,
       value: total / 100,
       currency: cart.currency,
     });
