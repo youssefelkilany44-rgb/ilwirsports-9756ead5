@@ -1,0 +1,71 @@
+/**
+ * Spec 037 A16. Display-only refinements of a server-authorized order page.
+ * NEVER derive money, fulfilment permission or a competition entitlement here:
+ * business_domain and payment_mode are supplied by the authenticated backend.
+ */
+export type MerchantOrderCategory = "all" | "store_product" | "competition" | "mixed" | "unclassified";
+export type MerchantOrderPaymentMode = "all" | "live" | "sandbox" | "free" | "unknown";
+export type MerchantOrderAction = "all" | "payment_review" | "refund_review" | "parcel_review";
+
+export interface MerchantOrderRow {
+  business_domain?: string | null;
+  payment_mode?: string | null;
+  status?: string | null;
+}
+
+export interface MerchantOrderFilters {
+  category: MerchantOrderCategory;
+  paymentMode: MerchantOrderPaymentMode;
+  action: MerchantOrderAction;
+}
+
+export interface SavedMerchantOrderView extends MerchantOrderFilters {
+  id: string;
+  name: string;
+  status: string;
+}
+
+const CATEGORY_OPTIONS: MerchantOrderCategory[] = ["all", "store_product", "competition", "mixed", "unclassified"];
+const MODE_OPTIONS: MerchantOrderPaymentMode[] = ["all", "live", "sandbox", "free", "unknown"];
+const ACTION_OPTIONS: MerchantOrderAction[] = ["all", "payment_review", "refund_review", "parcel_review"];
+
+export const EMPTY_MERCHANT_ORDER_FILTERS: MerchantOrderFilters = {
+  category: "all",
+  paymentMode: "all",
+  action: "all",
+};
+
+export function applyMerchantOrderFilters<T extends MerchantOrderRow>(rows: readonly T[], filters: MerchantOrderFilters): T[] {
+  return rows.filter((row) => {
+    const domain = row.business_domain ?? "unclassified";
+    const mode = String(row.payment_mode ?? "").trim().toLowerCase() || "unknown";
+    const status = String(row.status ?? "");
+    if (filters.category !== "all" && domain !== filters.category) return false;
+    if (filters.paymentMode !== "all" && mode !== filters.paymentMode) return false;
+    if (filters.action === "payment_review" && status !== "pending_review") return false;
+    if (filters.action === "refund_review" && status !== "refund_requested") return false;
+    if (filters.action === "parcel_review" && !(domain === "store_product" && ["paid", "packed", "shipped"].includes(status))) return false;
+    return true;
+  });
+}
+
+/** Saved view preferences only: no order rows, customers, search text or financial data. */
+export function parseSavedMerchantOrderViews(json: string | null): SavedMerchantOrderView[] {
+  if (!json) return [];
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, 10).filter((entry): entry is SavedMerchantOrderView => {
+      if (!entry || typeof entry !== "object") return false;
+      const row = entry as Record<string, unknown>;
+      return typeof row.id === "string" && row.id.length <= 80
+        && typeof row.name === "string" && row.name.trim().length > 0 && row.name.length <= 40
+        && typeof row.status === "string" && row.status.length <= 40
+        && CATEGORY_OPTIONS.includes(row.category as MerchantOrderCategory)
+        && MODE_OPTIONS.includes(row.paymentMode as MerchantOrderPaymentMode)
+        && ACTION_OPTIONS.includes(row.action as MerchantOrderAction);
+    });
+  } catch {
+    return [];
+  }
+}

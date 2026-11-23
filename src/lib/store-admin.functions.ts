@@ -338,6 +338,7 @@ export const getStagingState = createServerFn({ method: "GET" })
       deploymentRes,
       versionsRes,
       draftCountsRes,
+      scheduledCountsRes,
       publishedCountsRes,
       publicProductsRes,
     ] = await Promise.all([
@@ -358,6 +359,11 @@ export const getStagingState = createServerFn({ method: "GET" })
         .limit(501),
       supabaseAdmin
         .from("products")
+        .select("id, slug, title", { count: "exact" })
+        .eq("status", "scheduled")
+        .limit(501),
+      supabaseAdmin
+        .from("products")
         .select("id", { count: "exact", head: true })
         .eq("status", "published"),
       supabaseAdmin
@@ -372,6 +378,12 @@ export const getStagingState = createServerFn({ method: "GET" })
       throw new Error("Catalog draft classification is incomplete. Refresh the store state.");
     }
     const classifiedDrafts = splitCatalogDrafts(draftCountsRes.data ?? []);
+    throwIfStoreReadFailed(scheduledCountsRes, "Store scheduled count read failed");
+    if (scheduledCountsRes.count === null ||
+        (scheduledCountsRes.count ?? 0) > (scheduledCountsRes.data?.length ?? 0)) {
+      throw new Error("Catalog scheduled classification is incomplete. Refresh the store state.");
+    }
+    const classifiedScheduled = splitCatalogDrafts(scheduledCountsRes.data ?? []);
     throwIfStoreReadFailed(publishedCountsRes, "Store published count read failed");
     throwIfStoreReadFailed(publicProductsRes, "Public catalog count read failed");
 
@@ -382,6 +394,8 @@ export const getStagingState = createServerFn({ method: "GET" })
         draft: draftCountsRes.count ?? 0,
         merchantDraft: classifiedDrafts.merchant.length,
         qaDraft: classifiedDrafts.qa.length,
+        scheduledMerchant: classifiedScheduled.merchant.length,
+        qaScheduled: classifiedScheduled.qa.length,
         published: publishedCountsRes.count ?? 0,
         publicProductCount: publicProductsRes.count ?? 0,
       },

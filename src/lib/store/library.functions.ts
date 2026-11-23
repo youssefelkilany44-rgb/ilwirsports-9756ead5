@@ -24,10 +24,15 @@ export type LibraryItem = {
     slug: string | null;
     product_kind: string | null;
     download_limit: number | null;
+    product_images?: { url: string | null; position?: number | null }[] | null;
   } | null;
   /** Current digital asset version, or null when no asset is attached yet. */
   version: number | null;
-  downloadsLeft: number;
+  downloadsLeft: number | null;
+  /** Current asset row is attached; ticket issuance revalidates file and rights. */
+  assetReady?: boolean;
+  /** This read currently scopes active-only. Kept explicit for future status contracts. */
+  accessStatus?: string;
   created_at: string | null;
 };
 
@@ -55,10 +60,10 @@ export const listMyLibrary = createServerFn({ method: "GET" })
 
     const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
 
-    const [{ data: products }, { data: assets }] = await Promise.all([
+    const [productResult, assetResult] = await Promise.all([
       db
         .from("products")
-        .select("id, title, slug, product_kind, download_limit")
+        .select("id, title, slug, product_kind, download_limit, product_images(url, position)")
         .in("id", productIds),
       db
         .from("product_digital_assets")
@@ -67,6 +72,10 @@ export const listMyLibrary = createServerFn({ method: "GET" })
         .eq("is_current", true),
     ]);
 
+    // A failed product/asset read is not an empty or exhausted allowance.
+    if (productResult.error || assetResult.error) throw new Error("library_unavailable");
+    const products = productResult.data ?? [];
+    const assets = assetResult.data ?? [];
     const productById = new Map<string, LibraryItem["product"]>(
       ((products ?? []) as Array<NonNullable<LibraryItem["product"]>>).map((p) => [p.id, p]),
     );
@@ -85,7 +94,11 @@ export const listMyLibrary = createServerFn({ method: "GET" })
         entitlementId: r.id,
         product,
         version: versionByProduct.get(r.product_id) ?? null,
-        downloadsLeft: Number.isFinite(limit) ? Math.max(0, limit - used) : 0,
+        downloadsLeft: Number.isSafeInteger(limit) && limit > 0 && Number.isSafeInteger(used) && used >= 0
+          ? Math.max(0, limit - used)
+          : null,
+        assetReady: versionByProduct.has(r.product_id),
+        accessStatus: "active",
         created_at: r.created_at,
       };
     });

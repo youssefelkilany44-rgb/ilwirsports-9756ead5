@@ -156,7 +156,7 @@ describe("C2-02 — a digital-only order never shows a parcel", () => {
     mockOrders = [order({ status: "paid", quote_lines: DOWNLOAD_LINES, order_items: [pdfItem] })];
     render(React.createElement(OrdersPage));
     const track = within(screen.getByTestId("order-status-track"));
-    expect(track.getByText(/ready to download/i)).toBeTruthy();
+    expect(track.getByText(/check library/i)).toBeTruthy();
     expect(track.queryByText("Shipped")).toBeNull();
     expect(timelineCalls.at(-1)?.parcel).toBe(false);
   });
@@ -224,7 +224,7 @@ describe("C2-02 — a mixed order shows each line in its own section", () => {
       }),
     ];
     render(React.createElement(OrdersPage));
-    const parcel = within(screen.getByLabelText("Parcel items"));
+    const parcel = within(screen.getByLabelText("Parcel"));
     expect(parcel.getByText(/Signal Jersey/)).toBeTruthy();
     expect(parcel.queryByText(/Dua Card/)).toBeNull();
     const digital = within(screen.getByLabelText("Digital and other items"));

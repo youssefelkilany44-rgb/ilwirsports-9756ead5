@@ -14,6 +14,7 @@ import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { StoreHeaderShortcuts } from "@/components/store/StoreHeaderShortcuts";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
@@ -40,6 +41,7 @@ import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { ActiveOrderNudge } from "./ActiveOrderNudge";
+import { sortStorefrontDisplayItems, type StorefrontSort } from "./storefront-discovery";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -170,6 +172,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const [activeCat, setActiveCat] = useState(initialCategory || initialUrlC);
   const [rawQuery, setRawQuery] = useState(initialQuery || initialUrlQ);
   const [debouncedQuery, setDebouncedQuery] = useState(rawQuery);
+  const [sortOrder, setSortOrder] = useState<StorefrontSort>("featured");
 
   // 250 ms debounced search on title
   useEffect(() => {
@@ -217,19 +220,22 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     }
   }, [activeCat, debouncedQuery]);
 
-  const filtering = activeCat !== "all" || debouncedQuery.trim().length > 0;
+  const filtering = activeCat !== "all" || debouncedQuery.trim().length > 0 || sortOrder !== "featured";
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
-    const sourceList = activeCat === "digital_drills" ? products : physical;
-    return sourceList.filter((p) => {
+    // "All" discovery search and sorting include digital/XP items. The unfiltered
+    // featured storefront still separates them into the dedicated Power-Up rail.
+    const sourceList = activeCat === "physical_gear" || (activeCat === "all" && !q && sortOrder === "featured")
+      ? physical : products;
+    return sortStorefrontDisplayItems(sourceList.filter((p) => {
       const catOk = matchesStoreFilter(p, activeCat);
       const qOk =
         !q ||
         p.title.toLowerCase().includes(q) ||
         String(p.description ?? "").toLowerCase().includes(q);
       return catOk && qOk;
-    });
-  }, [products, physical, activeCat, debouncedQuery]);
+    }), sortOrder);
+  }, [products, physical, activeCat, debouncedQuery, sortOrder]);
   const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
   const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
   // How many products the visitor can actually buy right now (same preorder/
@@ -357,7 +363,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       {/* Top bar */}
       <section className="relative z-10 px-5 pt-5">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
               {t("store.eyebrow")}
@@ -367,71 +373,14 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             </h1>
             <p className="mt-1 text-sm text-mist">{t("store.tagline")}</p>
           </div>
-          <div className="flex shrink-0 gap-1.5">
-            <Link
-              to="/orders"
-              aria-label="My orders"
-              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <Package className="h-4 w-4" />
-              <span className="sr-only">My orders</span>
-            </Link>
-            {/*
-              Phase E Task 2 — the library had NO entry point from the store.
-              `/library` existed and /orders linked to it from the very bottom
-              of the page, under every order, so a customer who had bought a
-              PDF had to scroll past their whole order history to find the
-              file. Guests have no library, so the control only exists once a
-              session is signed in — an empty gated page is worse than no link.
-            */}
-            {user && (
-              <Link
-                to="/library"
-                aria-label="My library"
-                className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-              >
-                <Library className="h-4 w-4" />
-                <span className="sr-only">My library</span>
-              </Link>
-            )}
-            {/*
-              This was a <button> with NO onClick — a dead control sitting
-              between two working links. `/wishlist` exists
-              (src/routes/_authenticated/wishlist.tsx) but had NO inbound link
-              anywhere in the app, so the route was unreachable and the saved
-              items page could only be found by typing the URL.
-
-              It is a <Link> now, matching the "My orders" link above. The
-              `_authenticated` layout handles the sign-in gate, so a guest
-              tapping it is sent to auth rather than to a broken page.
-            */}
-            <Link
-              to="/wishlist"
-              aria-label={t("store.openWishlist")}
-              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <Heart className="h-4 w-4" />
-              <span className="sr-only">{t("store.wishlist")}</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
-              aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
-              className="relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span className="sr-only">{t("store.cart")}</span>
-              {cartCount > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-gold px-1 font-mono text-[9px] font-bold tabular-nums text-onyx shadow-sm"
-                  aria-label={t("store.cartCount", { count: cartCount })}
-                >
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          </div>
+          <StoreHeaderShortcuts
+            userSignedIn={Boolean(user)}
+            cartCount={cartCount}
+            cartOpen={cartOpen}
+            onOpenCart={() => setCartOpen(true)}
+            preview={isPreviewOrSandbox}
+            showFlyTarget={!showFloatingCart}
+          />
         </div>
 
         <PersonalMotivation surface="store" className="mt-4" />
@@ -448,6 +397,27 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             type="search"
             className="min-h-[44px] w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-xs text-mist">
+            {isLoading ? "Loading products…" : isError
+              ? "Catalog temporarily unavailable"
+              : `${filtering ? filtered.length : products.length} product${(filtering ? filtered.length : products.length) === 1 ? "" : "s"}${filtering ? " match your selection" : " in the catalog"}`}
+          </p>
+          <label className="flex min-h-11 items-center gap-2 text-xs font-medium text-mist">
+            Sort by
+            <select
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value as StorefrontSort)}
+              className="min-h-11 max-w-[220px] rounded-lg border border-border bg-card px-3 text-xs text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <option value="featured">Featured</option>
+              <option value="price_asc">Listed price: low to high</option>
+              <option value="price_desc">Listed price: high to low</option>
+              <option value="title_asc">Product name: A to Z</option>
+            </select>
+          </label>
         </div>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1 snap-x scroll-smooth">
@@ -480,18 +450,18 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       <CartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
 
-      {/* HERO — full-bleed featured drop with subtle Ken-Burns */}
-      <Reveal reduced={reduced}>
+      {/* Search/filter results start at the top rather than below a full hero. */}
+      {!filtering && <Reveal reduced={reduced}>
         <HeroBanner
           section={heroSection}
           fallback={heroProduct}
           source={source}
           reduced={reduced}
         />
-      </Reveal>
+      </Reveal>}
 
       {/* CH2: real countdown for genuine limited drops (renders only when authored) */}
-      {countdownSection && (
+      {!filtering && countdownSection && (
         <Reveal reduced={reduced}>
           <CountdownSection s={countdownSection} />
         </Reveal>
@@ -534,14 +504,17 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       ) : filtering ? (
         filtered.length === 0 ? (
           <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-6 text-center text-sm text-mist">
-            <p className="font-semibold text-pearl">Nothing here yet — explore All gear</p>
-            <p className="mt-1 text-xs">Try adjusting your filters or search terms.</p>
+            <p className="font-semibold text-pearl">
+              {debouncedQuery.trim() ? "No products match this search" : "No products in this category"}
+            </p>
+            <p className="mt-1 text-xs">Try another category, search term or sort order.</p>
             <button
               type="button"
               onClick={() => {
                 setActiveCat("all");
                 setRawQuery("");
                 setDebouncedQuery("");
+                setSortOrder("featured");
               }}
               className="mt-4 min-h-[44px] rounded-full bg-gradient-gold px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx shadow-[var(--glow-emerald-sm)]"
             >
@@ -549,7 +522,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             </button>
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+          <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />

@@ -23,6 +23,7 @@ import { trackRefund } from "@/lib/commerce-events";
 import { downloadManufacturingWorkbook, manufacturingExportRows } from "@/lib/packing-slip";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
 import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
+import { merchantOrderPresentationKind, MERCHANT_ORDER_KIND_COPY } from "@/lib/store/merchant-order-presentation";
 import {
   ArrowLeft,
   Printer,
@@ -361,8 +362,9 @@ function OrderDetailPage() {
 
   const { order: o, payments, notes, timeline, delivery } = d;
   const status = o.status as string;
-  const entitlementOnly = o.entitlement_only === true;
-  const competitionReview = entitlementOnly || o.business_domain === "mixed";
+  const presentationKind = merchantOrderPresentationKind(o);
+  const physicalFulfilment = presentationKind === "physical";
+  const competitionReview = presentationKind === "competition" || presentationKind === "competition_mixed";
 
   return (
     <div data-testid="admin-order-detail-success" className="px-4 pb-16 pt-6 md:px-10">
@@ -404,6 +406,29 @@ function OrderDetailPage() {
             </p>
           );
         })()}
+
+        <section aria-labelledby="order-category-heading" data-testid="order-category-summary" className="mt-4 rounded-xl border border-border bg-card p-4">
+          <h2 id="order-category-heading" className="text-sm font-semibold text-foreground">
+            {MERCHANT_ORDER_KIND_COPY[presentationKind].title}
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {MERCHANT_ORDER_KIND_COPY[presentationKind].explanation}
+          </p>
+          {o.payment_mode === "sandbox" && (
+            <p className="mt-2 text-xs font-semibold text-amber-200">
+              Sandbox transaction · not captured live merchandise revenue
+            </p>
+          )}
+          {Array.isArray(o.order_entitlements) && o.order_entitlements.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              {o.order_entitlements.map((entry: any) => (
+                <li key={entry.id} className="rounded-lg border border-border px-2 py-1">
+                  {String(entry.kind ?? "Entitlement")} · {String(entry.state ?? "unverified")}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {competitionReview && (
           <div data-testid="competition-entitlement-only" role="status" className="mt-4 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm">
@@ -471,7 +496,7 @@ function OrderDetailPage() {
           );
         })()}
 
-        {!competitionReview && (
+        {physicalFulfilment && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             to="/admin/orders/$id/slip"
@@ -511,7 +536,7 @@ function OrderDetailPage() {
         )}
 
         {/* Horizontal Stepper (T041) — merchandise only */}
-        {!competitionReview && (() => {
+        {physicalFulfilment && (() => {
           const currentStepIdx = computeStageIndex(status, o.production_locked_at);
           const isTerminal = ["cancelled", "refunded", "failed", "abandoned"].includes(status);
 
@@ -752,7 +777,7 @@ function OrderDetailPage() {
 
         {/* Actions */}
         <Section icon={<CheckCircle2 className="h-4 w-4" />} title="Actions">
-          {!competitionReview && ["paid", "packed"].includes(status) && (
+          {physicalFulfilment && ["paid", "packed"].includes(status) && (
             <label className="mb-4 flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
               <input type="checkbox" checked={restockOnReverse}
                 onChange={(event) => setRestockOnReverse(event.target.checked)} />
@@ -781,6 +806,22 @@ function OrderDetailPage() {
                   <Unlock className="mr-2 h-4 w-4" /> Remove incorrect production lock
                 </button>
               )}
+            </div>
+          ) : !physicalFulfilment ? (
+            <div data-testid="nonphysical-order-actions" className="space-y-3 text-xs text-muted-foreground">
+              <p>{MERCHANT_ORDER_KIND_COPY[presentationKind].explanation}</p>
+              <p>
+                No parcel, packing, manufacturing or shipping actions are offered.
+                Confirm entitlement or delivery state in the owning system before intervening.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/admin/payments" className="min-h-11 inline-flex items-center rounded-lg border border-border px-3 text-foreground hover:border-emerald-500/50">
+                  Payment and refund review
+                </Link>
+                <Link to="/admin/store/audit-trail" className="min-h-11 inline-flex items-center rounded-lg border border-border px-3 text-foreground hover:border-emerald-500/50">
+                  Audit trail
+                </Link>
+              </div>
             </div>
           ) : (
           <OrderActions

@@ -1,14 +1,17 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
 import { requiresCompetitionReview } from "@/lib/store/order-business-domain";
+import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
+import { applyMerchantOrderFilters, parseSavedMerchantOrderViews } from "@/lib/store/merchant-order-views";
+import type { MerchantOrderCategory, MerchantOrderPaymentMode, MerchantOrderAction, SavedMerchantOrderView } from "@/lib/store/merchant-order-views";
 import { AdminPager } from "@/components/admin/AdminPager";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search, Volume2, VolumeX, Bell } from "lucide-react";
@@ -20,7 +23,7 @@ export const Route = createFileRoute("/admin/orders")({ component: OrdersRoute }
 
 function OrdersRoute() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return pathname === "/admin/orders" ? <OrdersPage /> : <Outlet />;
+  return <><StoreMerchantNav pathname={pathname} guideTab="orders" />{pathname === "/admin/orders" ? <OrdersPage /> : <Outlet />}</>;
 }
 
 const ORDER_STATUSES = [
@@ -110,7 +113,57 @@ function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
+  const [category, setCategory] = useState<MerchantOrderCategory>("all");
+  const [paymentModeFilter, setPaymentModeFilter] = useState<MerchantOrderPaymentMode>("all");
+  const [actionFilter, setActionFilter] = useState<MerchantOrderAction>("all");
+  const [savedViews, setSavedViews] = useState<SavedMerchantOrderView[]>([]);
+  const [saveViewName, setSaveViewName] = useState("");
   const list = useServerFn(listOrders);
+
+  useEffect(() => {
+    try {
+      setSavedViews(parseSavedMerchantOrderViews(window.localStorage.getItem("ilwir-merchant-order-views-v1")));
+    } catch {
+      // Preference storage may be denied; order reads must still work.
+    }
+  }, []);
+
+  function applySavedView(view: SavedMerchantOrderView) {
+    setStatus(view.status);
+    setCategory(view.category);
+    setPaymentModeFilter(view.paymentMode);
+    setActionFilter(view.action);
+    setOffset(0);
+    setQuery("");
+  }
+
+  function saveCurrentView() {
+    const name = saveViewName.trim().slice(0, 40);
+    if (!name) return;
+    const view: SavedMerchantOrderView = {
+      id: "saved-" + Date.now().toString(36),
+      name, status, category, paymentMode: paymentModeFilter, action: actionFilter,
+    };
+    const next = [...savedViews.filter((item) => item.name !== name), view].slice(-10);
+    setSavedViews(next);
+    try {
+      window.localStorage.setItem("ilwir-merchant-order-views-v1", JSON.stringify(next));
+      toast.success("Order view saved on this device");
+    } catch {
+      toast.warning("View applied, but browser storage is unavailable");
+    }
+    setSaveViewName("");
+  }
+
+  function removeSavedView(id: string) {
+    const next = savedViews.filter((item) => item.id !== id);
+    setSavedViews(next);
+    try {
+      window.localStorage.setItem("ilwir-merchant-order-views-v1", JSON.stringify(next));
+    } catch {
+      toast.warning("Could not persist saved view changes");
+    }
+  }
 
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [newRowIds, setNewRowIds] = useState<Set<string>>(new Set());
@@ -291,11 +344,13 @@ function OrdersPage() {
   // A flat newest-first list buries the order that has been waiting a week.
   // The urgency order and the search apply to the rows on this page; the page is newest-first from the server.
   const pageRows = (data?.rows ?? []) as any[];
-  const matching = filterOrders(pageRows, query);
+  const matching = applyMerchantOrderFilters(filterOrders(pageRows, query), {
+    category, paymentMode: paymentModeFilter, action: actionFilter,
+  });
   // Keep competition receipts visible for audit but below merchandise in the dispatch queue.
   const shown = [
-    ...sortByUrgency(matching.filter((o: any) => !requiresCompetitionReview(o))),
-    ...matching.filter((o: any) => requiresCompetitionReview(o)),
+    ...sortByUrgency(matching.filter((o: any) => merchantOrderPresentationKind(o) === "physical")),
+    ...matching.filter((o: any) => merchantOrderPresentationKind(o) !== "physical"),
   ];
   const statusCounts = (data?.status_counts ?? {}) as Record<string, number>;
   const total = data?.total ?? 0;
@@ -304,14 +359,14 @@ function OrdersPage() {
   const shownRevenue = shown
     .filter((o: any) => !orderIsFree(o))
     .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-  const merchandiseRows = shown.filter((o: any) => !requiresCompetitionReview(o));
+  const merchandiseRows = shown.filter((o: any) => merchantOrderPresentationKind(o) === "physical");
   const needsAction = merchandiseRows.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
   const late = lateCount(merchandiseRows);
   const driftCount = shown.filter((o: any) => Boolean(o.has_refund_drift)).length;
 
   return (
     <div className="p-6 md:p-10">
-      <TabGuide tab="orders" />
+      {/* Merchant navigation and accessible section guidance are provided by OrdersRoute. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Receipt className="h-6 w-6 text-emerald-300" />
@@ -363,6 +418,120 @@ function OrdersPage() {
         ))}
       </div>
 
+      <section aria-label="Order views and refinements" className="mt-4 rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Saved views</h2>
+          <span className="text-[11px] text-muted-foreground">Preferences stored on this device</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("all");
+              setCategory("all");
+              setPaymentModeFilter("all");
+              setActionFilter("all");
+              setOffset(0);
+              setQuery("");
+            }}
+            className="min-h-11 rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          >
+            All orders
+          </button>
+          {savedViews.map((view) => (
+            <div key={view.id} className="inline-flex min-h-11 items-center rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => applySavedView(view)}
+                className="min-h-11 rounded-l-lg px-3 text-xs text-foreground hover:bg-emerald-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+              >
+                {view.name}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeSavedView(view.id)}
+                aria-label={`Delete saved view ${view.name}`}
+                className="min-h-11 min-w-11 rounded-r-lg border-l border-border text-xs text-muted-foreground hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+              >
+                <X aria-hidden="true" className="mx-auto h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs text-muted-foreground">
+            Category
+            <select
+              value={category}
+              onChange={(event) => setCategory(event.target.value as MerchantOrderCategory)}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All categories</option>
+              <option value="store_product">Product orders</option>
+              <option value="competition">Competitions</option>
+              <option value="mixed">Mixed baskets · review</option>
+              <option value="unclassified">Unclassified history</option>
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Payment mode
+            <select
+              value={paymentModeFilter}
+              onChange={(event) => setPaymentModeFilter(event.target.value as MerchantOrderPaymentMode)}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All payment modes</option>
+              <option value="live">Live</option>
+              <option value="sandbox">Sandbox / test</option>
+              <option value="free">Approved free</option>
+              <option value="unknown">Unspecified</option>
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Required review
+            <select
+              value={actionFilter}
+              onChange={(event) => setActionFilter(event.target.value as MerchantOrderAction)}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All actions</option>
+              <option value="payment_review">Payment review</option>
+              <option value="refund_review">Refund review</option>
+              <option value="parcel_review">Product dispatch candidates</option>
+            </select>
+          </label>
+        </div>
+        <form
+          className="mt-3 flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveCurrentView();
+          }}
+        >
+          <input
+            type="text"
+            maxLength={40}
+            value={saveViewName}
+            onChange={(event) => setSaveViewName(event.target.value)}
+            placeholder="Name these filters"
+            aria-label="Name these order filters"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:max-w-xs"
+          />
+          <button
+            type="submit"
+            disabled={!saveViewName.trim()}
+            className="min-h-11 rounded-lg border border-emerald-500/40 px-4 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Save this view
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Category, payment and action filters refine the {pageRows.length} loaded rows on this server page;
+          they are not a search across all {total} orders. Status tabs above are server-wide.
+          Provider, fulfilment and date-range server filters require the Agent 1 query contract.
+        </p>
+      </section>
+
       <div className="relative mt-3 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -382,7 +551,7 @@ function OrdersPage() {
             {status === "all" ? "orders" : `${status} orders`}
           </span>
           <span className="text-muted-foreground">
-            Recorded order amounts on this page (includes test/pending):
+            Listed order totals on this page (includes test/pending; not captured revenue):
             <b className="text-foreground"> {money(shownRevenue)}</b>
           </span>
           {needsAction > 0 && (
@@ -439,7 +608,8 @@ function OrdersPage() {
         >
           <div className="space-y-3">
             {shown.map((o: any) => {
-              const action = requiresCompetitionReview(o) ? null : nextOrderAction(o.status);
+              const physicalOrder = merchantOrderPresentationKind(o) === "physical";
+              const action = physicalOrder ? nextOrderAction(o.status) : null;
               const isNew = newRowIds.has(o.id);
               return (
                 <div
@@ -530,7 +700,7 @@ function OrdersPage() {
                           return null;
                         })()}
                         {(() => {
-                          if (requiresCompetitionReview(o)) return null;
+                          if (!physicalOrder) return null;
                           const u = fulfilmentUrgency(o);
                           if (!u.badge) return null;
                           return (
@@ -608,12 +778,12 @@ function OrdersPage() {
                           {mutation.isPending ? "Updating…" : action.label}
                         </button>
                       )}
-                      {!requiresCompetitionReview(o) && orderWaitingReason(o.status) && (
+                      {physicalOrder && orderWaitingReason(o.status) && (
                         <span className="text-[11px] text-muted-foreground">
                           {orderWaitingReason(o.status)}
                         </span>
                       )}
-                      {!requiresCompetitionReview(o) && canCancelOrder(o.status) && (
+                      {physicalOrder && canCancelOrder(o.status) && (
                         <button
                           onClick={() => cancelOrder(o)}
                           disabled={mutation.isPending}
