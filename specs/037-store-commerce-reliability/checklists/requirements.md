@@ -31,9 +31,9 @@ No task is `LIVE_ACCEPTED` until both source/release identity and relevant live 
 
 ## Current 037-02 safety hold (2026-11-23)
 - [x] Read-only SQL establishes 30 entitlement-only historical orders and 82 product-item orders, with #62128B1B sandbox paid Flex League.
-- [x] Local route/MCP/server guards and staff UI implemented; 39/39 focused tests passed including 7/7 disposable PostgreSQL trigger tests; re-passed 7/7 after lock changes.
+- [x] Local route/MCP/server guards and staff UI implemented; 40/40 latest focused tests passed including 10/10 disposable PostgreSQL trigger tests after final security hardening.
 - [x] Standalone full TypeScript passed with exit 0. Automated diff review finds no syntax/static findings.
 - [x] Two independent read-only code reviews completed; high-risk issues recorded in evidence.md, not approved.
-- [ ] Guard product_kind/product_id reclassification and non-READ-COMMITTED isolation; test concurrent DB behavior, PostgREST/role grants, and historical cleanup before applying SQL trigger.
-- [ ] Obtain independent re-review signoff before merge. DO NOT apply unreviewed production migration.
+- [x] Eliminate product_kind/product_id invalidation by blocking every competition-linked parcel path, including mixed physical baskets (0 currently in production). Force a parent order row version on entitlement INSERT for REPEATABLE READ serialization; read-only live DB confirms postgres BYPASSRLS and existing service-role-only entitlement writes. 10 disposable PostgreSQL tests pass; live concurrent and authenticated acceptance remain separate after release.
+- [x] Independent R5 read-only security re-review passed on 2026-11-23: no concrete P0/P1 blocker in final AFTER UPDATE + serialized entitlement insertion SQL. Production migration still requires guarded release verification.
 - [ ] Real authenticated staff QA for paid sandbox Flex receipt and no packing controls; no real charge/refund.

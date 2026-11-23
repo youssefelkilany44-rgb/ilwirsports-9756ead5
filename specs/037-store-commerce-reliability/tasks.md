@@ -8,7 +8,7 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 | Task | Priority | Status | Owning path(s) and next proof | Owner annotation |
 |---|---|---|---|---|
 | 037-01 Physical stock classification | P0 | DEPLOY_VERIFIED | `src/lib/store-inventory-summary.functions.ts`, focused test; show only true physical variants, distinguish live sellable from archived/draft | Physical Stock 5,000,190; zero alerts |
-| 037-02 Competition order classification | P0 | BLOCKED | `src/lib/admin.functions.ts`, `src/routes/admin.orders*`, entitlement checks; order #62128B1B must not have packing/production CTA | Flex League sandbox order in Store |
+| 037-02 Competition order classification | P0 | REVIEWED | `src/lib/admin.functions.ts`, `src/routes/admin.orders*`, entitlement checks; order #62128B1B must not have packing/production CTA | Flex League sandbox order in Store |
 | 037-03 HitPay gateway and webhook mode parity | P0 | UNSTARTED | `src/components/admin/payments/SecretCards.tsx`, `DomainMatrix.tsx`, payment server paths; sandbox-only signed fixtures | Live/sandbox vault & domain matrix |
 | 037-04 Promo code redeem/quote parity | P0 | UNSTARTED | `src/routes/admin.promo-codes.tsx`, quote/discount core; 10% code quote-and-receipt tests | Promo codes |
 | 037-05 Shipping quote and rates | P0 | UNSTARTED | `src/lib/*shipping*`, checkout; MY 0 per Spec035, foreign configured, digital no ship | Shipping rates |
@@ -42,4 +42,4 @@ States: UNSTARTED / REPRODUCED / IMPLEMENTED_LOCAL / FOCUSED_TESTED / REVIEWED /
 - E: monitor immutable receipts after real acceptance.
 
 ## Counts at creation
-18 tracked rows: **0 LIVE_ACCEPTED; 2 DEPLOY_VERIFIED (037-01 and 037-06 exact production headers), 2 BLOCKED (037-02 security release gate and 037-17 inventory write), 1 REPRODUCED (037-16 MCP failure), 13 UNSTARTED**. 037-02 is locally implemented and focused/PostgreSQL tested but may not be released until high-severity independent review findings are resolved. Authenticated admin/browser proof and external provider receipts are separate gates. 037-02 requires full TypeScript, independent security review, merge and live QA. R0 COMPLETE is a separate phase event, not an implemented feature.
+18 tracked rows: **0 LIVE_ACCEPTED; 2 DEPLOY_VERIFIED (037-01 and 037-06 exact production headers), 1 REVIEWED (037-02), 1 BLOCKED (037-17 inventory write), 1 REPRODUCED (037-16 MCP failure), 13 UNSTARTED**. 037-02 is locally implemented and focused/PostgreSQL tested but may not be released until high-severity independent review findings are resolved. Authenticated admin/browser proof and external provider receipts are separate gates. 037-02 requires full TypeScript, independent security review, merge and live QA. R0 COMPLETE is a separate phase event, not an implemented feature.

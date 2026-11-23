@@ -5,110 +5,68 @@ import {
   ENTITLEMENT_ONLY_FULFILMENT_MESSAGE,
 } from "@/lib/store/order-entitlement-fulfilment.server";
 
-function fakeDb(options: {
-  items?: unknown;
-  entitlements?: unknown;
-  variants?: unknown;
-  failedTable?: string;
-} = {}) {
-  const reads: string[] = [];
+function fakeDb(rows: unknown, error: unknown = null) {
+  const calls: string[] = [];
   const db = {
-    from: (table: string) => ({
-      select: () => ({
-        eq: () => Promise.resolve({
-          data: table === "order_items" ? (options.items ?? []) : (options.entitlements ?? []),
-          error: options.failedTable === table ? { message: "simulated read error" } : null,
+    from: (table: string) => {
+      calls.push(table);
+      return {
+        select: () => ({
+          eq: async () => ({ data: rows, error }),
         }),
-        in: async () => {
-          reads.push(table);
-          return {
-            data: options.variants ?? [],
-            error: options.failedTable === table ? { message: "simulated read error" } : null,
-          };
-        },
-      }),
-    }),
-  };
-  // Preserve reads for each table without requiring a DB.
-  return {
-    db: {
-      from: (table: string) => {
-        reads.push(table);
-        return db.from(table);
-      },
+      };
     },
-    reads,
   };
+  return { db, calls };
 }
 
-describe("Spec 037 physical-fulfillment boundary for competition purchases", () => {
-  it("refuses an entitlement-only Flex League order without mutating anything", async () => {
-    const { db, reads } = fakeDb({ items: [], entitlements: [{ id: "e1", kind: "flex_entry" }] });
-    const refused = await entitlementOnlyFulfilmentRefusal(db, "order-flex");
+describe("Spec 037 competition orders are not store parcels", () => {
+  it("rejects an entitlement-only Flex League receipt", async () => {
+    const { db, calls } = fakeDb([{ id: "ent1", kind: "flex_entry" }]);
+    const refused = await entitlementOnlyFulfilmentRefusal(db, "flex-order");
     expect(refused).toMatchObject({ code: "entitlement_only_not_shippable" });
     expect(refused?.message).toBe(ENTITLEMENT_ONLY_FULFILMENT_MESSAGE);
-    expect(reads).toEqual(["order_items", "order_entitlements"]);
+    expect(calls).toEqual(["order_entitlements"]);
   });
 
-  it("allows real merchandise with no competition entitlement", async () => {
-    const { db, reads } = fakeDb({ items: [{ id: "i1", variant_id: "v1" }], entitlements: [] });
-    expect(await entitlementOnlyFulfilmentRefusal(db, "merchandise")).toBeNull();
-    expect(reads).toEqual(["order_items", "order_entitlements"]);
-  });
-
-  it("allows a mixed purchase only when a physical variant is verified", async () => {
-    const { db } = fakeDb({
-      items: [{ id: "i1", variant_id: "v-jersey" }],
-      entitlements: [{ id: "e1", kind: "flex_entry" }],
-      variants: [{ id: "v-jersey", products: { product_kind: "physical" } }],
-    });
-    expect(await entitlementOnlyFulfilmentRefusal(db, "mixed-physical")).toBeNull();
-  });
-
-  it("refuses mixed competition purchases with only digital/XP/fee lines", async () => {
-    const { db } = fakeDb({
-      items: [{ id: "i1", variant_id: "v-xp" }],
-      entitlements: [{ id: "e1", kind: "flex_entry" }],
-      variants: [{ id: "v-xp", products: { product_kind: "power_up" } }],
-    });
-    expect(await entitlementOnlyFulfilmentRefusal(db, "mixed-digital")).toMatchObject({
+  it("rejects mixed baskets regardless of their physical line items", async () => {
+    const { db } = fakeDb([{ id: "ent2", kind: "league_entry" }]);
+    await expect(entitlementOnlyFulfilmentRefusal(db, "mixed-physical")).resolves.toMatchObject({
       code: "entitlement_only_not_shippable",
     });
   });
 
-  it("refuses unresolved or missing variants on mixed purchases", async () => {
-    const { db } = fakeDb({
-      items: [{ id: "i1", variant_id: "missing" }],
-      entitlements: [{ id: "e1", kind: "flex_entry" }],
-    });
-    await expect(entitlementOnlyFulfilmentRefusal(db, "mixed-missing")).rejects.toThrow("classification_unavailable");
+  it("permits a verified ordinary merchandise order without competition entitlements", async () => {
+    const { db } = fakeDb([]);
+    await expect(entitlementOnlyFulfilmentRefusal(db, "jersey-order")).resolves.toBeNull();
   });
 
-  it("keeps ambiguous historical orders eligible for manual reconciliation", async () => {
-    const { db } = fakeDb({ items: [], entitlements: [] });
-    expect(await entitlementOnlyFulfilmentRefusal(db, "legacy")).toBeNull();
+  it("keeps unclassified historical orders reviewable without a false refusal", async () => {
+    const { db } = fakeDb([]);
+    await expect(entitlementOnlyFulfilmentRefusal(db, "legacy-unknown")).resolves.toBeNull();
   });
 
-  it("fails closed when product items or entitlements cannot be read", async () => {
-    for (const failedTable of ["order_items", "order_entitlements"]) {
-      const { db } = fakeDb({ failedTable });
-      await expect(entitlementOnlyFulfilmentRefusal(db, "x")).rejects.toThrow("classification_unavailable");
+  it("fails closed on entitlement read errors without any status update", async () => {
+    const { db } = fakeDb([], { message: "read failed" });
+    await expect(entitlementOnlyFulfilmentRefusal(db, "order")).rejects.toThrow(/classification_unavailable/);
+  });
+
+  it("fails closed on malformed or missing entitlement query data", async () => {
+    for (const data of [null, {}, "not an array"]) {
+      const { db } = fakeDb(data);
+      await expect(entitlementOnlyFulfilmentRefusal(db, "order")).rejects.toThrow(/classification_unavailable/);
     }
   });
 
-  it("fails closed for malformed DB reads", async () => {
-    const { db } = fakeDb({ items: "malformed" });
-    await expect(entitlementOnlyFulfilmentRefusal(db, "x")).rejects.toThrow("classification_unavailable");
-  });
-
-  it("recognizes only physical transitions and tracking updates", () => {
+  it("recognizes status transitions and tracking updates, not reversals", () => {
     for (const status of ["packed", "shipped", "delivered"]) {
       expect(isPhysicalFulfilmentAction({ status })).toBe(true);
     }
     for (const status of ["paid", "cancelled", "refunded", "refund_requested", "abandoned"]) {
       expect(isPhysicalFulfilmentAction({ status })).toBe(false);
     }
-    expect(isPhysicalFulfilmentAction({ status: "paid", tracking_number: "TRACK" })).toBe(true);
-    expect(isPhysicalFulfilmentAction({ status: "paid", carrier: "J&T" })).toBe(true);
+    expect(isPhysicalFulfilmentAction({ carrier: "Pos Laju" })).toBe(true);
+    expect(isPhysicalFulfilmentAction({ tracking_number: "ABC" })).toBe(true);
+    expect(isPhysicalFulfilmentAction({ tracking_url: "https://courier.invalid" })).toBe(true);
   });
 });
