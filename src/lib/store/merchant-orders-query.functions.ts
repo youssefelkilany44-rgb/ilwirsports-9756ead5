@@ -14,6 +14,7 @@ import { assertStaff } from "@/lib/staff-guard.server";
 import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { attachVerifiedOrderItemKinds, type VariantClient } from "@/lib/store/merchant-order-line-kinds.server";
 import {
   selectMerchantOrderPage,
   type MerchantOrderCandidate,
@@ -71,6 +72,7 @@ type MerchantHydratedRow = Database["public"]["Tables"]["orders"]["Row"] & {
   >[];
   business_domain?: OrderBusinessDomain;
   entitlement_only?: boolean;
+  product_kind_resolution?: "verified" | "partial" | "unavailable";
   has_refund_drift?: boolean;
   refund_drift_type?: string;
   refund_drift_message?: string;
@@ -100,6 +102,9 @@ async function statusCounts(): Promise<Record<string, number>> {
 
 async function attachStaffDetail(rows: MerchantHydratedRow[]) {
   for (const order of rows) Object.assign(order, classifyOrderBusinessDomain(order));
+  // Both filtered and unfiltered A16 order reads must verify real product kinds
+  // before the UI offers physical parcel actions. No title/status inference.
+  await attachVerifiedOrderItemKinds(rows, supabaseAdmin as unknown as VariantClient);
   const ids = distinctOrderUserIds(rows);
   const profiles: Record<string, OrderCustomerProfile> = {};
   if (ids.length) {

@@ -15,7 +15,12 @@ const latest = path.join(spec, "owner-annotations-03-media-and-promo.md");
 const tasks = path.join(spec, "tasks.md");
 const guard = path.join(repo, "scripts/verify-spec037-owner-ledger.cjs");
 function invoke(paths = [main, mcp, added, index, tasks]) {
-  return spawnSync(process.execPath, [guard, ...(paths.length === 5 ? [...paths, latest] : paths)], { encoding: "utf8", timeout: 15000 });
+  return spawnSync(process.execPath, [guard, ...(paths.length === 5 ? [...paths, latest] : paths)], {
+    encoding: "utf8", timeout: 15000,
+    // This structural verifier needs little heap, not the compiler's 8GB
+    // virtual address budget. Keep every negative control enabled on Windows.
+    env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=128" },
+  });
 }
 function withCorruption(source, transform, testFn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec037-owner-"));

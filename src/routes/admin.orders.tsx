@@ -132,6 +132,7 @@ type AdminOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
   order_entitlements: { id: string; kind: string; state: string }[];
   business_domain?: string;
   entitlement_only?: boolean;
+  product_kind_resolution?: "verified" | "partial" | "unavailable";
   customer_tier?: string | null;
   customer_avatar_url?: string | null;
   customer_name?: string | null;
