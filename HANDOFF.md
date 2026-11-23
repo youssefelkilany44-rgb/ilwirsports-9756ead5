@@ -1,3 +1,10 @@
+## 2026-11-24 MYT — Spec 037 Agent 4 secure promo-approval continuation
+
+- Isolated branch `feat/037-agent4-hosted-mcp-20261123`, PR #182 stacked on PR #177, Agent5 owns merge/deploy. Synchronized previous GitHub-pushed P0 order fix at `2712cd4` by stashing duplicate local changes first. No unrelated agent work touched.
+- User requested all 16 remote MCP families, but not sufficient source/hosted acceptance to mark any complete. Working `ilwir` Echo succeeded; duplicate `ilwirsports` still internally failed. No connector deletion/reconnect.
+- Hardening of existing `store_manage_promo_code`: signed, actor/target/state-bound one-use preview and admin authorization for live changes or pause, optimistic state check, explicit audit outcome, preserved pricing units and draft workflow. Follow-up tests and guard must pass before pushing. Existing QA fixtures not duplicated or published.
+- Details, exact live receipts and unresolved security/hosted/CI gaps in `specs/037-store-commerce-reliability/agent4-remote-mcp-evidence-20261123.md`. No backend money calculator changed. Release remains draft pending Agent5.
+
 ## 2026-11-23 MYT — Spec 037 Agent 4 continuation: remote receipts, failed imports, private collections
 
 - Draft PR #182 stacked on #177 only; Agent 1/3/5 source branches (#184/#183/#180) remain isolated. Added scoped MCP read-only `store_remote_product_receipts`, `store_remote_import_failures`, and safeguarded `store_collection_drafts` adapter to existing UI admin server functions. No direct unrestricted SQL write, publish or secret changes. New tools source-only until deploy.

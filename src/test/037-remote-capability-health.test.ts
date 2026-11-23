@@ -73,6 +73,17 @@ describe("Spec 037 remote merchant capability discovery", () => {
     expect(serialized).not.toContain("HITPAY_LIVE_API_KEY");
   });
 
+  it("reports only sanitized SDK-verified OAuth scope names, never caller secrets", async () => {
+    const result = await (remoteHealthTool as any).handler(
+      { include_capabilities: false },
+      { getScopes: () => ["openid", "store:read", "secret token\nmalicious", "email"] },
+    );
+    const health = result.structuredContent.remote_health;
+    expect(health.granted_oauth_scopes).toEqual(["openid", "store:read", "email"]);
+    expect(health.scope_enforcement).toMatch(/ROLE_ONLY_CURRENTLY/);
+    expect(JSON.stringify(result)).not.toContain("malicious");
+  });
+
   it("allows bounded health output without capability details", async () => {
     const result = await (remoteHealthTool as any).handler({ include_capabilities: false }, {});
     expect(result.structuredContent.remote_health.capabilities).toBeUndefined();

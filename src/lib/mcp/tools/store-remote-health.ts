@@ -30,6 +30,12 @@ export default defineTool({
       resource: "https://ilwirsports.app/mcp",
       actor_role: guard.role,
       oauth_role_check: "passed",
+      // From the verified SDK ToolContext, not from untrusted caller input.
+      // OAuth scopes are authorization metadata, not access tokens or secrets.
+      granted_oauth_scopes: (ctx.getScopes?.() ?? [])
+        .filter((scope) => typeof scope === "string" && /^[a-zA-Z0-9:._/-]{1,100}$/.test(scope))
+        .slice(0, 30),
+      scope_enforcement: "ROLE_ONLY_CURRENTLY; PER_FAMILY_SCOPE_CONTRACT_NOT_PROVEN",
       connectivity_scope: "THIS_TOOL_ONLY",
       hosted_pc_off_acceptance: "NOT_TESTED",
       capabilities: include_capabilities ? merchantCapabilitySnapshot() : undefined,
