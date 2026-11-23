@@ -156,7 +156,7 @@ function catalogCheckoutItems(
   lines: readonly { product_id: string; variant_id: string }[] | null | undefined,
 ): CommerceItemInput[] | null {
   if (!cart.items.length) return null;
-  const projected = cart.items.map((item) => {
+  const projected: Array<CommerceItemInput | null> = cart.items.map((item) => {
     const itemId = catalogItemIdFromQuote(item.variant_id, lines);
     if (!itemId) return null;
     return {

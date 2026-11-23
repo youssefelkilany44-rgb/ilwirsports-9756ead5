@@ -12,7 +12,7 @@ import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
-import { attachVerifiedOrderItemKinds } from "@/lib/store/merchant-order-line-kinds.server";
+import { attachVerifiedOrderItemKinds, type VariantClient } from "@/lib/store/merchant-order-line-kinds.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import * as staffGuard from "@/lib/staff-guard.server";
@@ -2435,7 +2435,7 @@ export const listOrders = createServerFn({ method: "GET" })
     // Source-backed product kind is required for parcel controls. Broad
     // store_product order domain alone is NOT sufficient (digital/XP exist).
     // Failed reads remain visible as unclassified, never guessed physical.
-    await attachVerifiedOrderItemKinds(list, supabaseAdmin);
+    await attachVerifiedOrderItemKinds(list, supabaseAdmin as unknown as VariantClient);
 
     // Surface each member order's customer tier for the AvatarTier ring. Read
     // admin-side via supabaseAdmin (bypasses the profiles column grants) in one

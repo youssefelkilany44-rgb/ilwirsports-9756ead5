@@ -12,7 +12,7 @@ type VariantRow = {
   id?: string | null;
   products?: { product_kind?: string | null } | { product_kind?: string | null }[] | null;
 };
-type VariantClient = {
+export type VariantClient = {
   from(table: string): {
     select(columns: string): {
       in(column: string, ids: string[]): PromiseLike<{ data: VariantRow[] | null; error: unknown }>;
