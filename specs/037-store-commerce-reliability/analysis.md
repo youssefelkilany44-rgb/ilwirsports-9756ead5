@@ -27,3 +27,13 @@
 - Stock 30 per variant is a proposed business inventory input, not supported by current DB or warehouse receipt; do not mutate until confirmation.
 - A visible green Publish button must not trigger an entire staged release without preview of affected items.
 - CI, new commit, release request and live acceptance for **Spec 037** have not happened as of this R0 document.
+
+## Owner 19-annotation and V4 reconciliation (2026-11-23)
+
+Two owner source prompts received: the newer `SPEC 037 COMMERCE COMPLETION MISSION` enumerates 037-A01–A19, and the older `MASTER AGENT PROMPT` broadens product/Shopify-grade customer/admin/back-end parity. Both keep this specification authoritative. Exact original screenshot IDs were not supplied in current files, so each ledger section uses the explicit owner heading and flags screenshot linkage as unverified; no invented screenshots.
+
+Read actual repository source routes before mapping: `admin.store*.tsx`, `admin.orders*.tsx`, `admin.payments.tsx`, `src/lib/product-import-*.ts`, `src/lib/store-analytics-revenue.ts`, `src/lib/store-order-ops.server.ts` and `src/lib/mcp/tools/`. The observed MCP namespace includes product drafts/media/variants, shipping, promos, orders/refunds, marketing and analytics, but **real remote `echo` and sales tools fail internally**; tool presence is not acceptance.
+
+Source and provider revalidation: GitHub `main ceac735c9`, open draft PR #175 `f86b21d5`, open draft PR #176 `b709f70a`; Lovable imported `ceac735c9` but no latest new deployment claimed. Existing V4 prompt templates are on the remote PC, inspected as references (not an executed skill). Owner's instruction to keep stock/money/QA safe overrides any wish for unconditional publish.
+
+Known explicit discrepancy to resolve first: independent PR #176 reviewer found separate parent/entitlement and direct child count reads are not one PostgreSQL snapshot. Fix requires a single atomic read-only query/transaction and concurrent modification proof; in-memory count tests alone are not acceptance.
