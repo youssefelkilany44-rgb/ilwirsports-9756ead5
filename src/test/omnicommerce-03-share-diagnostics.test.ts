@@ -5,7 +5,7 @@ import {inspectShareHead,checkShare} from "@/lib/store/share-diagnostics.server"
 import {shareCanonical,shareDestinations,shareImageProbeUrl,shareInputSchema} from "@/lib/store/share-contract";
 const input={kind:"product" as const,slug:"real-product",campaign:"launch"};
 const url="https://ilwirsports.app/product/real-product",image="https://ilwirsports.app/store/real.png";
-const html=(extra="",img=image)=>`<!doctype html><html><head><link rel="canonical" href="${url}"><meta property="og:title" content="Real &amp; tested"><meta property="og:description" content="A > B"><meta property="og:url" content="${url}"><meta property="og:type" content="product"><meta property="og:image" content="${img}"><meta property="og:image:secure_url" content="${img}"><meta property="og:image:type" content="image/png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${img}"><meta name="twitter:title" content="Real &amp; tested">${extra}</head><body>body</body></html>`;
+const html=(extra="",img=image)=>`<!doctype html><html><head><link rel="canonical" href="${url}"><meta property="og:title" content="Real &amp; tested"><meta property="og:description" content="A > B"><meta property="og:url" content="${url}"><meta property="og:type" content="product"><meta property="og:image" content="${img}"><meta property="og:image:secure_url" content="${img}"><meta property="og:image:type" content="image/png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${img}"><meta name="twitter:title" content="Real &amp; tested"><meta name="twitter:description" content="A > B">${extra}</head><body>body</body></html>`;
 async function mockFetch(markup=html(),status=200){
  const png=await QRCode.toBuffer("fixture",{width:128});
  return vi.fn(async(u:string|URL|Request)=>String(u)===url?new Response(markup,{status,headers:{"content-type":"text/html"}}):new Response(new Uint8Array(png),{headers:{"content-type":"image/png"}}));
@@ -33,6 +33,13 @@ describe("verified share diagnostics",()=>{
  it("rejects unsupported and conflicting X-card values",async()=>{
   for(const markup of [html().replace('content="summary_large_image"','content="not-a-card"'),html('<meta name="twitter:card" content="summary">')]){
    const f=await mockFetch(markup);const r=await checkShare(input,true,undefined,f as typeof fetch);
+   expect(r.verified).toBe(false);expect(r.links).toBeNull();
+  }
+ });
+ it("rejects absent, different or conflicting X descriptions",async()=>{
+  for(const markup of [html().replace('<meta name="twitter:description" content="A > B">',''),html().replace('name="twitter:description" content="A > B"','name="twitter:description" content="Different"'),html('<meta name="twitter:description" content="Other">')]){
+   const f=await mockFetch(markup);
+   const r=await checkShare(input,true,undefined,f as typeof fetch);
    expect(r.verified).toBe(false);expect(r.links).toBeNull();
   }
  });
