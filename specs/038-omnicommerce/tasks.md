@@ -32,3 +32,13 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [ ] T024 Agent03: actual published-product image decode, visual-page/media library frontend and provider storage QA, private paid-file separation, theme/navigation and share rollback.
 - [ ] T025 Agent04: causal publication and durable provider/HTTP receipts, article manual-body safety, backfill/republish and controlled workflows; do not enable production flags before release evidence.
 - [ ] T026 Agent05: independent verdict and full exact guard for release-A; protected release and deployment, then exact production acceptance; separate integrated full guard and reviewed migration plan. No broad rollout until each gate passes.
+
+## Phase 5: Round 5 convergence
+- [x] T027 Preserve original 760 obligations and append R5-01..13 and R5-X1..5; 778 rows and 8 ledger controls; 32ac13daa.
+- [x] T028 Integrate latest commerce, media, growth, developer and Round5 diagnostics source; exact 212 tool files/registrations, 29 output schemas, zero orphans; 15fa755e9.
+- [x] T029 Independently run native generic product replay 7/7, payment configuration 7/7 and real producer/consumer/CMS fence chain on disposable PostgreSQL. Candidate source only.
+- [ ] T030 R5-X1: isolate failed ilwirsports_18 connector, preserve working ilwirsports1212; refresh/expiry/revocation/restart and 24/72h authenticated samples remain open. Automation limit 5/5.
+- [ ] T031 Agent02 R5-01/02/04/05/08/10: order classification, free-claim filters, product switches, atomic rewards, stock truth and hierarchy. Agent03 premium reward UI follows real receipt.
+- [ ] T032 Agent03 R5-06/11/12/13: backend reward receipt UI, approved authors, artwork inheritance and actual canonical WhatsApp preview; inspect all products and four browser widths.
+- [ ] T033 Agent04 R5-03/07/09/X2/X3: paid-only advertising feeds, consent-controlled campaigns, real analytics, skill-driven runtime and public publication receipts.
+- [ ] T034 Agent05 R5-X4/X5: complete original scope, approved production migrations, exact full guard, protected main promotion, Lovable deployment, A-H actual acceptance and release identity. Do not treat source mappings as acceptance.

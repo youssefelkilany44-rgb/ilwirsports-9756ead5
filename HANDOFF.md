@@ -8426,3 +8426,8 @@ See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional re
 See docs/omnicommerce/agent01-round4b-validation.md: real canonical product preflight, three existing typed diagnostic outputs, 58/58 focused tests, 184 registered / 17 outputs. Preserve Agent05 heavy guard lease; combined integration remains required.
 ## 2026-11-25 Agent01 Round5
 See docs/omnicommerce/agent01-round5-connection-domain-validation.md; integrated base c6858ba83, recovered ccaff source, four canonical validators and redacted transport diagnostics, 76/76 focused tests, 205 registered /25 outputs. P0 alias disparity reproduced; no live fix or soak acceptance. Agent05 owns integration and deployment.
+
+## 2026-11-25 OmniCommerce Agent05 Round5
+- 778 requirements (760 original +18 Round5) preserved, 8 evidence controls, 212 actual SDK tools /29 output schemas /zero orphans. Integration includes exact Agent01 ccaff216, 44f93720, Agent02 001cc4ef, Agent03 3abd6996, Agent04 03a748ff; source only.
+- Native product replay 7/7, payment config 7/7, integrated article fence chain passed. Reserve 20261124223500 payment configuration and 20261124223600 article source fence, absent target history; copied exact candidate bytes, not applied. Sandbox mode observed; no payments, no campaigns. Independent and full integrated validation remain open.
+- Batch A corrected retry timing at 294bdd87, independent fresh CLI review no remaining P0/P1/P2, exact guard result in shared lease history. Echo ilwirsports1212 PASS; ilwirsports_18 INTERNAL ERROR. Soak automation refused plan limit; no existing task changed. Canonical public product/article metadata 200 for ordinary and WhatsApp UA, actual WhatsApp rendering not tested.
