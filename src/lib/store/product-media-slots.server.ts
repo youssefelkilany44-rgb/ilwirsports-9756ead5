@@ -2,7 +2,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
 import {readVerifiedMediaAsset} from "./media-library.server";
-import {productMediaSlotRequest,type ProductMediaSlotRequest} from "./product-media-slots";
+import {productMediaSlotRequest,productMediaSlotReceiptInput,productMediaSlotReceiptSchema,type ProductMediaSlotRequest} from "./product-media-slots";
 import {safeThemeMedia} from "./homepage-theme";
 import {issueConfirmToken,verifyConfirmToken,fingerprintConfirmState} from "@/lib/mcp/tools/_confirm-token";
 import {canonicalJson} from "./mutation-protocol.server";
@@ -50,6 +50,18 @@ export async function confirmProductMediaSlot(actor:string,input:unknown,token:s
  // for an existing request, which the RPC then compares to the entire request.
  if(!prior){const source=await previewSource(actor,r);if((source?.sha256??source?.url??null)!==r.sourceKey)throw new Error("Approved artwork changed; preview again.");}
  const {data,error}=await db.rpc("mutate_store_product_media_slot",{p_actor:actor,p_product:r.productId,p_slot:r.slot,p_variant:variantId(r.slot),p_expected:r.expected,p_request:r.requestId,p_asset:r.assetId,p_gallery:r.galleryImageId,p_source:r.sourceKey});
- fail(error);if(!data||data.requestId!==r.requestId)throw new Error("Media slot receipt missing.");
- return {receipt:data,state:await getProductMediaSlots(actor,r.productId)};
+ fail(error);
+ const receipt=productMediaSlotReceiptSchema.parse(data);
+ if(receipt.requestId!==r.requestId||receipt.slot.product_id!==r.productId||receipt.slot.slot_key!==r.slot)throw new Error("Media slot receipt mismatch.");
+ return {receipt,state:await getProductMediaSlots(actor,r.productId).catch(()=>null)};
+
+}
+
+export async function getProductMediaSlotReceipt(actor:string,input:unknown){
+ await staff(actor);const r=productMediaSlotReceiptInput.parse(input);
+ const {data,error}=await db.from("store_product_media_slot_receipts").select("result").eq("request_id",r.requestId).eq("actor",actor).eq("product_id",r.productId).maybeSingle();
+ fail(error);if(!data)return null;
+ const receipt=productMediaSlotReceiptSchema.parse(data.result);
+ if(receipt.requestId!==r.requestId||receipt.slot.product_id!==r.productId)throw new Error("Media slot receipt mismatch.");
+ return receipt;
 }

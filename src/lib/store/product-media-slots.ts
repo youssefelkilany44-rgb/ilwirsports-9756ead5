@@ -26,3 +26,12 @@ export function projectMediaSlotRow(row:Record<string,unknown>,storageBase:strin
  const d=projectedMediaSlotSchema.safeParse({slot:row.slot_key,url,alt:typeof row.alt==="string"?row.alt.slice(0,300):null,version:row.version,assetId:row.asset_id??null,galleryImageId:row.gallery_image_id??null});
  return d.success?d.data:null;
 }
+
+export const productMediaSlotReceiptInput=z.object({productId:z.string().uuid(),requestId:z.string().uuid()}).strict();
+export const productMediaSlotReceiptSchema=z.object({requestId:z.string().uuid(),slot:z.object({
+ id:z.string().uuid(),product_id:z.string().uuid(),slot_key:productMediaSlotKey,variant_id:z.string().uuid().nullable(),asset_id:z.string().uuid().nullable(),gallery_image_id:z.string().uuid().nullable(),asset_path:z.string().nullable(),version:z.number().int().positive(),updated_at:z.string().datetime({offset:true})
+}).strict()}).strict().superRefine((v,ctx)=>{
+ const s=v.slot;
+ if((s.asset_id!==null&&s.gallery_image_id!==null)||(s.asset_id!==null)!==(s.asset_path!==null)||(s.asset_path!==null&&!slotAssetPath(s.asset_path))||(s.variant_id?s.slot_key!=="variant:"+s.variant_id:s.slot_key.startsWith("variant:")))ctx.addIssue({code:"custom",message:"Invalid slot receipt"});
+});
+export type ProductMediaSlotReceipt=z.infer<typeof productMediaSlotReceiptSchema>;

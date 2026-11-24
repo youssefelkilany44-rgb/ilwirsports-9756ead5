@@ -3,7 +3,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 import {beforeAll,afterAll,it,expect,describe} from "vitest";
-import {projectMediaSlotRow,productMediaSlotRequest} from "@/lib/store/product-media-slots";
+import {projectMediaSlotRow,productMediaSlotRequest,productMediaSlotReceiptSchema} from "@/lib/store/product-media-slots";
 const db=new PGlite();
 const id=(n:number)=>"03000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const actor=id(1),outsider=id(2),asset=id(3),sha="a".repeat(64),other="b".repeat(64);
@@ -58,7 +58,7 @@ const mutate=async(o:{product?:string,slot?:string,variant?:string|null,expected
  (await db.query<{v:any}>("SELECT public.mutate_store_product_media_slot($1,$2,$3,$4,$5,$6,$7,$8,$9) v",[o.user??actor,o.product??id(10),o.slot??"social",o.variant??null,o.expected??0,o.request??randomUUID(),o.asset===undefined?asset:o.asset,o.gallery??null,o.source===undefined?sha:o.source])).rows[0].v;
 describe("independent product media slot authority candidate",()=>{
  it("assigns a registered asset and returns exact replay receipt without duplicate writes",async()=>{
-  const request=randomUUID(),r=await mutate({request});expect(r.slot.version).toBe(1);
+  const request=randomUUID(),r=await mutate({request});expect(r.slot.version).toBe(1);expect(productMediaSlotReceiptSchema.parse(r)).toEqual(r);
   expect(await mutate({request})).toEqual(r);
   await expect(mutate({request,slot:"search"})).rejects.toThrow("media_slot_request_conflict");
   expect((await inspect()).coverage).toHaveLength(16);
