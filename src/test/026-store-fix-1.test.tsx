@@ -24,6 +24,7 @@ vi.mock("@/lib/store.functions", () => ({
   toggleWishlist: vi.fn(),
 }));
 
+vi.mock("@/lib/wishlist-alert-preferences.functions",()=>({setMyWishlistAlertPreferences:vi.fn()}));
 import { Route } from "@/routes/_authenticated/wishlist";
 
 const WishlistView = (Route as any).options.component as () => React.ReactElement;

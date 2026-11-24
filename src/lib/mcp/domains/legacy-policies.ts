@@ -128,3 +128,5 @@ add(["store_list_email_campaigns","store_manage_email_campaign"], {domain:"ai_op
 add(["store_get_recent_errors"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded store error metadata with non-reflective redaction"});
 
 add(["store_media_reference_backfill"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded pinned reference sources; never deletes content"});
+
+add(["store_get_brain_insights","store_get_wishlist_alert_health"],{domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"aggregate source receipts and currency-separated operational evidence"});

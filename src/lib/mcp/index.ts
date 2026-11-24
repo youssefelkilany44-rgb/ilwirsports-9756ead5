@@ -1,3 +1,5 @@
+import storeGetBrainInsightsTool from "./tools/store-get-brain-insights";
+import storeGetWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
 import backfillMediaReferenceTool from "./tools/store-media-reference-backfill";
 import storeGetRecentErrorsTool from "./tools/store-get-recent-errors";
 import listEmailCampaignsTool from "./tools/store-list-email-campaigns";
@@ -496,6 +498,8 @@ export default defineMcp({
     visualPageReceiptTool,
     listMediaLibraryTool,
     storeGetRecentErrorsTool,
+    storeGetBrainInsightsTool,
+    storeGetWishlistAlertHealthTool,
     listEmailCampaignsTool,
     manageEmailCampaignTool,
     storeGetArticleSkillsTool,
