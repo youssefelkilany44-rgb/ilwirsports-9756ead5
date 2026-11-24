@@ -140,7 +140,6 @@ BEGIN
    END IF;
   END LOOP;
   EXECUTE format('CREATE TRIGGER store_media_capture_ref AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.capture_store_media_reference_row()',s.source);
-  EXECUTE format('CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source()',s.source);
  END LOOP;
 END $$;
 CREATE FUNCTION public.backfill_store_media_references(p_actor uuid,p_source text,p_request uuid,p_limit integer DEFAULT 25)
@@ -196,4 +195,19 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.inspect_store_media_reference_index(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inspect_store_media_reference_index(uuid,uuid) TO service_role;
+-- Declarative source reset events; the handler uses DELETE, never a table truncation.
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.products FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.product_images FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_collections FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_homepage_sections FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_versions FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.articles FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_visual_page_revisions FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_visual_page_receipts FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.article_agent_revisions FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_product_input_drafts FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.product_seo_drafts FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.product_ai_drafts FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_audit_log FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
+CREATE TRIGGER store_media_reset_ref AFTER TRUNCATE ON public.store_media_uploads FOR EACH STATEMENT EXECUTE FUNCTION public.reset_store_media_reference_source();
 COMMIT;

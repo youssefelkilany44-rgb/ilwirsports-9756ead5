@@ -34,13 +34,13 @@ describe("authoritative admin operational reads",()=>{
  });
  it("does not report a failed or malformed flag read as an empty success",async()=>{
   vi.spyOn(admin,"supabaseServiceRole").mockReturnValue(backend(null,{message:"PRIVATE"}));
-  const r=await flags.handler({limit:10},ctx) as any;expect(r.structuredContent.error.code).toBe("feature_flags_read_failed");expect(JSON.stringify(r)).not.toContain("PRIVATE");
+  const r=await flags.handler({limit:10,after_key:undefined},ctx) as any;expect(r.structuredContent.error.code).toBe("feature_flags_read_failed");expect(JSON.stringify(r)).not.toContain("PRIVATE");
   vi.mocked(admin.supabaseServiceRole).mockReturnValue(backend([{...f,enabled:"yes"}]));
-  expect((await flags.handler({limit:10},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
+  expect((await flags.handler({limit:10,after_key:undefined},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
  });
  it("reads only redacted inbound webhook receipts, preserves timestamp precision and cursor tie break",async()=>{
   vi.spyOn(admin,"supabaseServiceRole").mockReturnValue(backend([a,b]));
-  const r=await deliveries.handler({provider:"hitpay",limit:1},ctx) as any;check(deliveries,r);
+  const r=await deliveries.handler({provider:"hitpay",limit:1,before:undefined},ctx) as any;check(deliveries,r);
   expect(r.structuredContent).toMatchObject({deliveries:[{...a,origin:"unverified"}],has_more:true,next_before:encodeAuditPageCursor(a),direction:"inbound_and_internal_observations"});
   expect(calls).toContainEqual({method:"select",args:["id,created_at,event_type,signature_valid,http_status"]});
   expect(calls).toContainEqual({method:"eq",args:["provider","hitpay"]});
@@ -51,15 +51,15 @@ describe("authoritative admin operational reads",()=>{
  });
  it("rejects malformed timestamps rather than reporting valid source records",async()=>{
   vi.spyOn(admin,"supabaseServiceRole").mockReturnValue(backend([{...f,updated_at:"invalid"}]));
-  expect((await flags.handler({limit:1},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
+  expect((await flags.handler({limit:1,after_key:undefined},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
   vi.mocked(admin.supabaseServiceRole).mockReturnValue(backend([{...a,created_at:"2026-02-30T00:00:00Z"}]));
-  expect((await deliveries.handler({provider:"hitpay",limit:1},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
+  expect((await deliveries.handler({provider:"hitpay",limit:1,before:undefined},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
  });
  it("rejects invalid cursor and fails closed on provider errors",async()=>{
   const spy=vi.spyOn(admin,"supabaseServiceRole");
   expect((await deliveries.handler({provider:"hitpay",limit:1,before:"malformedcursor"},ctx) as any).structuredContent.error.code).toBe("invalid_cursor");
   expect(spy).not.toHaveBeenCalled();
   spy.mockReturnValue(backend(null,{message:"PRIVATE"}));
-  const r=await deliveries.handler({provider:"hitpay",limit:1},ctx) as any;expect(r.structuredContent.error.code).toBe("webhook_read_failed");expect(JSON.stringify(r)).not.toContain("PRIVATE");
+  const r=await deliveries.handler({provider:"hitpay",limit:1,before:undefined},ctx) as any;expect(r.structuredContent.error.code).toBe("webhook_read_failed");expect(JSON.stringify(r)).not.toContain("PRIVATE");
  });
 });
