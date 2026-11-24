@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PostgrestClient } from "@supabase/postgrest-js";
+import { createClient } from "@supabase/supabase-js";
 import list from "@/lib/mcp/tools/list-product-audit-events";
 import csv from "@/lib/mcp/tools/export-product-audit-csv";
 import { productAuditPageSchema, productAuditExportSchema, readProductAuditPage } from "@/lib/mcp/product-audit-read.server";
@@ -104,7 +104,7 @@ describe("admin product audit projection and pagination",()=>{
       }
       return new Response(JSON.stringify(all.slice(0,500)),{status:206,headers:{"content-type":"application/json","content-range":"0-499/501"}});
     });
-    const client=new PostgrestClient("https://audit-fixture.invalid/rest/v1",{fetch:fetcher as typeof fetch});
+    const client=createClient("https://audit-fixture.invalid","fixture-key",{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:fetcher as typeof fetch},realtime:{transport:class { constructor(){throw new Error("Unexpected realtime connection in audit fixture");} } as any}});
     const first=await readProductAuditPage(client,{product_id:pid,limit:500,from:"2026-11-24T22:00:00.123456+08:00",to:time});
     expect(first).toMatchObject({count:500,has_more:true});
     const second=await readProductAuditPage(client,{product_id:pid,limit:500,before:first.next_before!,from:"2026-11-24T22:00:00.123456+08:00",to:time});

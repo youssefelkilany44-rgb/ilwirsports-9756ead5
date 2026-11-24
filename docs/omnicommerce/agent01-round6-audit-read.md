@@ -10,3 +10,5 @@ Base 9df6beb084f6ff4527a275dffcd9e632cc9e725c; Spec038 L404/L405/L408/L409/L434 
 - Signed SDK/manifest 20/20 passed before final schema projection correction; regenerate exact manifest and re-run before integration. Lane 214/49/167, zero orphan. Agent05 owns full guard, integration and live acceptance. No production DB changes.
 
 Final corrected source and exact generated manifest: three suites 35/35 PASS. Final test-only third-page cursor assertion added after independent delta review and re-run 15/15 PASS.
+
+Follow-up: repository reviewer flagged undeclared transitive test import. Fixture now uses the declared Supabase client with a deliberately failing realtime transport constructor; no network or package changes. 15/15 PASS.
