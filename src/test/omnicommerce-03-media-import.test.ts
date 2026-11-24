@@ -16,7 +16,7 @@ describe("first-party media import boundary",()=>{
   const fetcher=vi.fn(async()=>new Response(bytes,{headers:{"content-type":"image/png"}}));
   const result=await fetchTrustedArtwork(image,origin,fetcher as typeof fetch);
   expect(result.mime).toBe("image/png");
-  expect(fetcher).toHaveBeenCalledWith(image,expect.objectContaining({redirect:"error",credentials:"omit",method:"GET"}));
+  expect(fetcher).toHaveBeenCalledWith(image,expect.objectContaining({redirect:"manual",credentials:"omit",method:"GET"}));
   await expect(fetchTrustedArtwork(image,origin,(async()=>new Response(bytes,{headers:{"content-type":"image/jpeg"}})) as typeof fetch)).rejects.toThrow("mismatch");
   await expect(fetchTrustedArtwork(image,origin,(async()=>new Response(bytes,{headers:{"content-type":"image/png","content-length":String(MEDIA_MAX+1)}})) as typeof fetch)).rejects.toThrow("size limit");
   await expect(fetchTrustedArtwork(image,origin,(async()=>new Response(null,{status:302})) as typeof fetch)).rejects.toThrow();

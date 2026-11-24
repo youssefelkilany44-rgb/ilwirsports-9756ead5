@@ -1,8 +1,9 @@
 import {manageBulkProductRailManagement} from "@/lib/store/product-rail-management.functions";
 import type {BulkProductRailResult, BulkProductRailInput} from "@/lib/store/product-rail-policy";
 import {ProductRailControls} from "./admin.store.products/-product-rail-controls";
+import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 /**
- * Admin — STORE PASS H product management.
+ * Admin â€” STORE PASS H product management.
  * Modularized per S-P01 (lines reduced from 4,184 to < 470).
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -61,7 +62,7 @@ import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/mer
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
- * "Generate SEO Article" — drafts a 1,000-word product marketing article via the
+ * "Generate SEO Article" â€” drafts a 1,000-word product marketing article via the
  * Lovable AI gateway and saves it to `articles` as a draft for review. Reuses the
  * existing article infra; the store "markets itself" on demand. Fails loud with a
  * clear toast (e.g. missing LOVABLE_API_KEY / out of AI credits).
@@ -77,7 +78,7 @@ function GenerateArticleButton({ productId }: { productId: string }) {
     },
     onSuccess: (slug) =>
       toast.success("SEO article drafted", {
-        description: `Saved as draft “${slug}”. Review it in Store → Articles before publishing.`,
+        description: `Saved as draft â€œ${slug}â€. Review it in Store â†’ Articles before publishing.`,
       }),
     throwOnError: false,
     onError: (err: any) => toast.error(err?.message ?? "Article generation failed"),
@@ -140,6 +141,7 @@ function ProductsPage() {
     videoUrl: string | null;
   } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [shareFor,setShareFor]=useState<string|null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
@@ -214,10 +216,10 @@ function ProductsPage() {
       // A06: generating and validating a local XLSX never means the seller
       // platform received or accepted it. Acceptance needs a provider receipt.
       const summary =
-        `LOCAL FILE GENERATED · ${result.rowCount} rows · ${scopeText} · ` +
-        `${result.scope.digitalExcluded} digital excluded · ` +
-        `${result.rejectedCount} preflight refused · template ${result.templateStatus} · ` +
-        `NOT submitted to ${format === "tiktok" ? "TikTok Shop MY" : "Shopee MY"} · provider acceptance unverified`;
+        `LOCAL FILE GENERATED Â· ${result.rowCount} rows Â· ${scopeText} Â· ` +
+        `${result.scope.digitalExcluded} digital excluded Â· ` +
+        `${result.rejectedCount} preflight refused Â· template ${result.templateStatus} Â· ` +
+        `NOT submitted to ${format === "tiktok" ? "TikTok Shop MY" : "Shopee MY"} Â· provider acceptance unverified`;
       setParcelSummary(summary);
 
       if (result.rejectedCount > 0) {
@@ -238,7 +240,7 @@ function ProductsPage() {
   // Every mutation on this page handles its own error with a toast. The app
   // QueryClient defaults mutations to `throwOnError` (non-auth), which would
   // re-throw the failure during render into the route ErrorBoundary ("Something
-  // went wrong") and discard the open editor — so opt out explicitly.
+  // went wrong") and discard the open editor â€” so opt out explicitly.
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
     throwOnError: false,
@@ -253,7 +255,7 @@ function ProductsPage() {
   });
   /**
    * D-03: the dialog awaits this. A refused save (e.g. "Can't publish
-   * product: …" when Active is ticked on a brand-new product) is toasted with
+   * product: â€¦" when Active is ticked on a brand-new product) is toasted with
    * the server's reason and re-thrown, marked as handled, so the dialog stops
    * its success path but keeps the form state and does not toast twice.
    */
@@ -286,7 +288,7 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
       qc.invalidateQueries({ queryKey: ["storefront"] });
-      toast.success("Product archived — hidden from the storefront, not deleted.");
+      toast.success("Product archived â€” hidden from the storefront, not deleted.");
     },
     onError: (e: any) => toast.error(e?.message ?? "Archive failed"),
   });
@@ -308,7 +310,7 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
       qc.invalidateQueries({ queryKey: ["storefront"] });
-      toast.success(`Duplicated as ${row?.slug ?? "draft"} — unpublished.`);
+      toast.success(`Duplicated as ${row?.slug ?? "draft"} â€” unpublished.`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Duplicate failed"),
   });
@@ -461,7 +463,7 @@ function ProductsPage() {
         <details className="mt-4 rounded-xl border border-border bg-card p-3">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
             Import products and supplier sources
-            <span aria-hidden="true" className="text-muted-foreground">⌄</span>
+            <span aria-hidden="true" className="text-muted-foreground">âŒ„</span>
           </summary>
           <div className="mt-3 border-t border-border pt-3">
             <p className="mb-3 text-xs text-muted-foreground">
@@ -570,7 +572,7 @@ function ProductsPage() {
             title="Download the TikTok Shop batch-upload .xlsx (parcel data required)"
             className="rounded-full bg-amber-400/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-400/25 disabled:opacity-40"
           >
-            {parcelExporting === "tiktok" ? "Building…" : "TikTok .xlsx"}
+            {parcelExporting === "tiktok" ? "Buildingâ€¦" : "TikTok .xlsx"}
           </button>
           <button
             onClick={() => void exportMarketplace("shopee")}
@@ -578,21 +580,21 @@ function ProductsPage() {
             title="Download the Shopee batch-upload .xlsx (parcel data required)"
             className="rounded-full bg-amber-400/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-400/25 disabled:opacity-40"
           >
-            {parcelExporting === "shopee" ? "Building…" : "Shopee .xlsx"}
+            {parcelExporting === "shopee" ? "Buildingâ€¦" : "Shopee .xlsx"}
           </button>
           <button
             onClick={() => exportAudit("csv")}
             disabled={exporting || selected.size === 0}
             className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
           >
-            {exporting ? "Exporting…" : "Export audit · CSV"}
+            {exporting ? "Exportingâ€¦" : "Export audit Â· CSV"}
           </button>
           <button
             onClick={() => exportAudit("json")}
             disabled={exporting || selected.size === 0}
             className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
           >
-            Export · JSON
+            Export Â· JSON
           </button>
         </div>
       </div>
@@ -612,7 +614,7 @@ function ProductsPage() {
 
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
 
-      {/* Spec 028 T084 — marketplace readiness for the current selection (or the
+      {/* Spec 028 T084 â€” marketplace readiness for the current selection (or the
           whole catalogue when nothing is selected). */}
       <MarketplacePreflightPanel
         products={rawProducts}
@@ -649,7 +651,7 @@ function ProductsPage() {
             </div>
           ) : filter === "pending" && !productSearch.trim() && productStatus === "all" && filtered.length === 0 ? (
             <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
-              You're all caught up — every product's SEO draft is already live. Nothing to review
+              You're all caught up â€” every product's SEO draft is already live. Nothing to review
               here.
             </p>
           ) : filtered.length === 0 ? (
@@ -726,7 +728,7 @@ function ProductsPage() {
                             <span className="mt-1 block text-[11px]">
                               {MERCHANT_STOCK_COPY[merchantStockState(p)]}<br/>
                               {merchantPhysicalInventory(p)
-                                ? `${merchantPhysicalInventory(p)!.onHand} on hand · ${merchantPhysicalInventory(p)!.reserved} reserved · ${merchantPhysicalInventory(p)!.availableSnapshot} unreserved (snapshot)`
+                                ? `${merchantPhysicalInventory(p)!.onHand} on hand Â· ${merchantPhysicalInventory(p)!.reserved} reserved Â· ${merchantPhysicalInventory(p)!.availableSnapshot} unreserved (snapshot)`
                                 : "Inventory snapshot unavailable"}
                             </span>
                           )}
@@ -745,12 +747,13 @@ function ProductsPage() {
                                 Preview
                               </Link>
                             )}
+                            {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs" onClick={()=>setShareFor(p.slug)}>Share</button>}
                             {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                               <button type="button"
                                 onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
                                 className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
                                 aria-label={`Preview product media for ${p.title}`}>
-                                Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                                Media{resolveAdminProductMedia(p).videoUrl ? " Â· Video" : ""}
                               </button>
                             )}
                             {canEdit && (
@@ -819,10 +822,10 @@ function ProductsPage() {
                         )}
                         <span className="min-w-0 flex-1">
                           <span className="block break-words font-display text-base text-foreground">{p.title}</span>
-                          <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
+                          <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} Â· {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {formatListedProductPrice(p.price_cents, p.currency)} ·{" "}
-                            {p.product_variants?.length ?? 0} variants ·{" "}
+                            {formatListedProductPrice(p.price_cents, p.currency)} Â·{" "}
+                            {p.product_variants?.length ?? 0} variants Â·{" "}
                             <span
                               className={
                                 p.status === "published"
@@ -862,12 +865,13 @@ function ProductsPage() {
                             Preview
                           </Link>
                         )}
+                        {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setShareFor(p.slug)}>Share</button>}
                         {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                           <button type="button"
                             onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
                             className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
                             aria-label={`Preview product media for ${p.title}`}>
-                            Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                            Media{resolveAdminProductMedia(p).videoUrl ? " Â· Video" : ""}
                           </button>
                         )}
                       </div>
@@ -944,7 +948,7 @@ function ProductsPage() {
                             onClick={() => {
                               if (
                                 confirm(
-                                  `Delete ${p.title}? Products with orders cannot be deleted — they must be archived.`,
+                                  `Delete ${p.title}? Products with orders cannot be deleted â€” they must be archived.`,
                                 )
                               ) {
                                 remove.mutate(p.id);
@@ -973,9 +977,15 @@ function ProductsPage() {
         </StoreAdminSurfaceState>
       </div>
 
+      <Dialog open={shareFor!==null} onOpenChange={open=>{if(!open)setShareFor(null)}}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card">
+          <DialogTitle>Verify product sharing</DialogTitle><DialogDescription>Check the actual published product, not the private draft.</DialogDescription>
+          {shareFor&&<StoreShareDiagnostics kind="product" slug={shareFor}/>}
+        </DialogContent>
+      </Dialog>
       <Dialog open={mediaFor !== null} onOpenChange={(open) => { if (!open) setMediaFor(null); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
-          <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>
+          <DialogTitle className="font-display text-lg">Product media Â· {mediaFor?.title}</DialogTitle>
           <DialogDescription>Preview the currently attached product photo or video. No media changes are made here.</DialogDescription>
           {mediaFor && (
             <AdminProductMediaViewer
@@ -1005,7 +1015,7 @@ function ProductsPage() {
           onPublish={async () => {
             try {
               await publishContent({ data: { id: diffFor.id } });
-              toast.success("Draft content published — live on storefront.");
+              toast.success("Draft content published â€” live on storefront.");
               qc.invalidateQueries({ queryKey: ["admin-products"] });
       // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
       qc.invalidateQueries({ queryKey: ["storefront"] });
@@ -1051,7 +1061,7 @@ function ProductsPage() {
                   <span className="text-[10px] text-muted-foreground">Digital gateway payment processing</span>
                   {bulkRails.hitpay && !hitpayReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
-                      Enabled · Not configured
+                      Enabled Â· Not configured
                     </span>
                   )}
                 </div>
@@ -1071,7 +1081,7 @@ function ProductsPage() {
                   <span className="text-[10px] text-muted-foreground">Direct host/buyer chat negotiation</span>
                   {bulkRails.whatsapp && !whatsappReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
-                      Enabled · Not configured
+                      Enabled Â· Not configured
                     </span>
                   )}
                 </div>
@@ -1091,7 +1101,7 @@ function ProductsPage() {
                   <span className="text-[10px] text-muted-foreground">Direct QR transfer with receipt OCR</span>
                   {bulkRails.duitnow && !duitnowReady && (
                     <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-medium text-amber-300 border border-amber-500/30">
-                      Enabled · Not configured
+                      Enabled Â· Not configured
                     </span>
                   )}
                 </div>

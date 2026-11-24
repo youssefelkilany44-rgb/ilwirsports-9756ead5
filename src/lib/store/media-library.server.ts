@@ -1,3 +1,4 @@
+import {canonicalJson} from "./mutation-protocol.server";
 import {readCappedResponseBody} from "@/lib/capped-response-body.server";
 import {verifyGif,MAX_GIF_BYTES} from "./media-gif";
 import {isRasterMime,mediaTransformSchema} from "./media-raster";
@@ -15,19 +16,28 @@ function ensurePublishable(mime:string){if(mime==="application/pdf")throw new Er
 async function digest(bytes:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")}
 async function verifyPublicBytes(a:{path:string;mime:string;bytes:number;sha256:string}){
  const url=published.getPublicUrl(a.path).data.publicUrl;
- const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:a.mime}});
+ const response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(15000),headers:{accept:a.mime}});
  if(!response.ok||response.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!==a.mime){await response.body?.cancel().catch(()=>undefined);throw new Error("Public asset HTTP or content type verification failed.");}
  const raw=await readCappedResponseBody(response,a.bytes);
  if(raw.byteLength!==a.bytes||await digest(Uint8Array.from(raw).buffer)!==a.sha256||detectMediaMime(raw)!==a.mime)throw new Error("Public asset byte verification failed.");
  return raw;
 }
 function check(error:unknown){if(error)throw new Error("Media library unavailable. Check database and storage setup.")}
-async function ensureJob(actor:string,input:unknown){
+type MediaOrigin={
+ origin_kind:"legacy"|"upload"|"import"|"derivative";
+ origin_source_id:string|null;origin_source_sha:string|null;origin_url:string|null;
+ origin_transform:{mode:"contain"|"crop";width:number;height:number;focalX:number;focalY:number}|null;
+ expected_sha256:string|null;output_width:number|null;output_height:number|null;
+};
+const uploadOrigin:MediaOrigin={origin_kind:"upload",origin_source_id:null,origin_source_sha:null,origin_url:null,origin_transform:null,expected_sha256:null,output_width:null,output_height:null};
+const originColumns="origin_kind,origin_source_id,origin_source_sha,origin_url,origin_transform,expected_sha256,output_width,output_height";
+const getOrigin=(row:MediaOrigin):MediaOrigin=>({origin_kind:row.origin_kind,origin_source_id:row.origin_source_id,origin_source_sha:row.origin_source_sha,origin_url:row.origin_url,origin_transform:row.origin_transform,expected_sha256:row.expected_sha256,output_width:row.output_width,output_height:row.output_height});
+async function ensureJob(actor:string,input:unknown,origin:MediaOrigin=uploadOrigin){
  await staff(actor);const d=mediaCreateSchema.parse(input);ensurePublishable(d.mime);if(d.mime==="image/gif"&&d.bytes>MAX_GIF_BYTES)throw new Error("GIF must be at most 4 MB.");if(isRasterMime(d.mime)&&d.bytes>8*1024*1024)throw new Error("Raster must be at most 8 MB.");await privateStaging();const id=d.requestId;
- const {error}=await db.from("store_media_uploads").insert({id,actor,name:d.name,folder:d.folder,mime:d.mime,bytes:d.bytes});
+ const {error}=await db.from("store_media_uploads").insert({id,actor,name:d.name,folder:d.folder,mime:d.mime,bytes:d.bytes,...origin});
  if(error&&error.code!=="23505")check(error);
  const job=await getJob(actor,id);
- if(job.name!==d.name||job.folder!==d.folder||job.mime!==d.mime||job.bytes!==d.bytes)throw new Error("Upload request ID conflict.");
+ if(job.name!==d.name||job.folder!==d.folder||job.mime!==d.mime||job.bytes!==d.bytes||canonicalJson(getOrigin(job))!==canonicalJson(origin))throw new Error("Upload request ID conflict.");
  return job;
 }
 export async function createMediaUpload(actor:string,input:unknown){
@@ -39,8 +49,8 @@ export async function createMediaUpload(actor:string,input:unknown){
  return {id,path,token:data.token,signedUrl:data.signedUrl,expiresInSeconds:7200};
 }
 async function getJob(actor:string,id:string){
- const {data,error}=await db.from("store_media_uploads").select("id,actor,name,folder,mime,bytes,state,attempts,lease,lease_until,failure,asset_id,expires_at").eq("id",id).eq("actor",actor).maybeSingle();check(error);
- if(!data)throw new Error("Upload not found.");return data as MediaJob & {actor:string;name:string;folder:string;mime:MediaMime;bytes:number;lease:string|null;lease_until:string|null};
+ const {data,error}=await db.from("store_media_uploads").select("id,actor,name,folder,mime,bytes,state,attempts,lease,lease_until,failure,asset_id,expires_at,"+originColumns).eq("id",id).eq("actor",actor).maybeSingle();check(error);
+ if(!data)throw new Error("Upload not found.");return data as unknown as MediaJob & MediaOrigin & {actor:string;name:string;folder:string;mime:MediaMime;bytes:number;lease:string|null;lease_until:string|null};
 }
 async function getAsset(id:string){const {data,error}=await db.from("store_media_assets").select("*").eq("id",id).single();check(error);return asset(data);}
 export async function readVerifiedMediaAsset(actor:string,id:string,selectable=true){
@@ -52,7 +62,7 @@ export async function readVerifiedMediaAsset(actor:string,id:string,selectable=t
  return a;
 }
 export async function mediaUploadStatus(actor:string,id:string){
- await staff(actor);const j=await getJob(actor,id);return {id:j.id,state:j.state,attempts:j.attempts,failure:j.failure,asset:j.asset_id?await readVerifiedMediaAsset(actor,j.asset_id,false):null,expiresAt:j.expires_at};
+ await staff(actor);const j=await getJob(actor,id);return {id:j.id,state:j.state,attempts:j.attempts,failure:j.failure,asset:j.asset_id?await readVerifiedMediaAsset(actor,j.asset_id,false):null,expiresAt:j.expires_at,origin:getOrigin(j)};
 }
 export async function finalizeMediaUpload(actor:string,id:string){
  await staff(actor);const j=await getJob(actor,id);
@@ -79,6 +89,7 @@ export async function finalizeMediaUpload(actor:string,id:string){
   const current=await getJob(actor,id);
   if(current.lease!==lease||current.state!=="processing"||Date.parse(current.lease_until??"")<=Date.now())throw new Error("Upload lease lost.");
   const sha=await digest(bytes);
+  if(j.expected_sha256&&j.expected_sha256!==sha)throw new Error("Output does not match its immutable lineage checksum.");
   const derivativeHash=/^Derivative [a-f0-9-]{36} (?:crop|contain) [0-9]+x[0-9]+ ([a-f0-9]{64})\.webp$/.exec(j.name)?.[1];
   const importHash=/^Import [a-f0-9]{64} ([a-f0-9]{64})\.(?:jpg|png|webp)$/.exec(j.name)?.[1];
   if((derivativeHash&&sha!==derivativeHash)||(importHash&&sha!==importHash))throw new Error("Generated file does not match its requested checksum.");
@@ -122,8 +133,8 @@ export async function editMediaAsset(actor:string,input:unknown){
 
 export async function listMediaJobs(actor:string,input:unknown){
  await staff(actor);const d=mediaJobsListSchema.parse(input);
- const {data,error}=await db.from("store_media_uploads").select("id,name,mime,bytes,state,attempts,failure,asset_id,created_at,expires_at").eq("actor",actor).order("created_at",{ascending:false}).order("id").range(d.offset,d.offset+50);
- check(error);const rows=data??[];return {items:rows.slice(0,50) as Array<MediaJob&{name:string;mime:MediaMime;bytes:number;created_at:string}>,nextOffset:rows.length>50?d.offset+50:null};
+ const {data,error}=await db.from("store_media_uploads").select("id,name,mime,bytes,state,attempts,failure,asset_id,created_at,expires_at,origin_kind").eq("actor",actor).order("created_at",{ascending:false}).order("id").range(d.offset,d.offset+50);
+ check(error);const rows=data??[];return {items:rows.slice(0,50) as Array<MediaJob&{name:string;mime:MediaMime;bytes:number;created_at:string;origin_kind:MediaOrigin["origin_kind"]}>,nextOffset:rows.length>50?d.offset+50:null};
 }
 /** A derived file is a new immutable asset, not an edit of the original.
  * Content-addressed request identity is bound to actor and exact output bytes.
@@ -140,10 +151,10 @@ export async function createMediaDerivative(actor:string,input:unknown){
  const bytes=Uint8Array.from(output.bytes).buffer;
  if(bytes.byteLength>MEDIA_MAX)throw new Error("Derived artwork exceeds the storage limit.");
  const sha=await digest(bytes);
- const key=await digest(new TextEncoder().encode(JSON.stringify([actor,source.id,source.sha256,d.width,d.height,d.mode,d.focalX,d.focalY,sha])).buffer);
+ const key=await digest(new TextEncoder().encode(JSON.stringify(["lineage-v1",actor,source.id,source.sha256,d.width,d.height,d.mode,d.focalX,d.focalY,sha])).buffer);
  const id=key.slice(0,8)+"-"+key.slice(8,12)+"-4"+key.slice(13,16)+"-8"+key.slice(17,20)+"-"+key.slice(20,32);
  const name="Derivative "+source.id+" "+d.mode+" "+d.width+"x"+d.height+" "+sha+".webp";
- const job=await ensureJob(actor,{requestId:id,name,folder:"derivatives",mime:"image/webp",bytes:bytes.byteLength,publicLicensed:true});
+ const job=await ensureJob(actor,{requestId:id,name,folder:"derivatives",mime:"image/webp",bytes:bytes.byteLength,publicLicensed:true},{...uploadOrigin,origin_kind:"derivative",origin_source_id:source.id,origin_source_sha:source.sha256,origin_transform:{mode:d.mode,width:d.width,height:d.height,focalX:d.focalX,focalY:d.focalY},expected_sha256:sha,output_width:output.width,output_height:output.height});
  if(job.state==="ready"&&job.asset_id){
   const existing=await readVerifiedMediaAsset(actor,job.asset_id,false);
   if(existing.sha256!==sha)throw new Error("Derivative receipt does not match generated bytes.");
@@ -165,13 +176,13 @@ export async function importMediaArtwork(actor:string,input:unknown){
  await staff(actor);
  const d=mediaImportSchema.parse(input);
  const source=await (await import("./media-import.server")).fetchTrustedArtwork(d.url,process.env.SUPABASE_URL);
- await (await import("./media-raster.server")).verifyRaster(source.bytes);
+ const dimensions=await (await import("./media-raster.server")).verifyRaster(source.bytes);
  const bytes=Uint8Array.from(source.bytes).buffer,sha=await digest(bytes);
  const sourceKey=await digest(new TextEncoder().encode(source.url).buffer);
- const key=await digest(new TextEncoder().encode(JSON.stringify([actor,sourceKey,sha,d.folder])).buffer);
+ const key=await digest(new TextEncoder().encode(JSON.stringify(["lineage-v1",actor,sourceKey,sha,d.folder])).buffer);
  const id=key.slice(0,8)+"-"+key.slice(8,12)+"-4"+key.slice(13,16)+"-8"+key.slice(17,20)+"-"+key.slice(20,32);
  const name="Import "+sourceKey+" "+sha+"."+mediaPath(sha,source.mime).split(".").pop();
- const job=await ensureJob(actor,{requestId:id,name,folder:d.folder,mime:source.mime,bytes:bytes.byteLength,publicLicensed:true});
+ const job=await ensureJob(actor,{requestId:id,name,folder:d.folder,mime:source.mime,bytes:bytes.byteLength,publicLicensed:true},{...uploadOrigin,origin_kind:"import",origin_source_sha:sha,origin_url:source.url,expected_sha256:sha,output_width:dimensions.width,output_height:dimensions.height});
  if(job.state==="ready"&&job.asset_id){
   const existing=await readVerifiedMediaAsset(actor,job.asset_id,false);
   if(existing.sha256!==sha)throw new Error("Import receipt checksum mismatch.");
@@ -188,4 +199,15 @@ export async function importMediaArtwork(actor:string,input:unknown){
  const result=await finalizeMediaUpload(actor,id);
  if(result.asset.sha256!==sha)throw new Error("Import receipt checksum mismatch.");
  return {...result,sourceUrl:source.url};
+}
+
+
+/** Ready-job receipts record immutable source and output lineage; unknown legacy
+ * jobs are labeled as such, never reconstructed from editable asset names. */
+export async function getMediaLineage(actor:string,id:string){
+ await staff(actor);const a=await getAsset(id);
+ const {data,error}=await db.from("store_media_uploads").select("id,created_at,asset_id,"+originColumns)
+  .eq("asset_id",a.id).eq("state","ready").order("created_at",{ascending:false}).order("id").limit(101);
+ check(error);const rows=(data??[]) as unknown as Array<MediaOrigin&{id:string;created_at:string;asset_id:string}>;
+ return {assetId:a.id,sha256:a.sha256,receipts:rows.slice(0,100).map(row=>({jobId:row.id,createdAt:row.created_at,...getOrigin(row)})),truncated:rows.length>100};
 }

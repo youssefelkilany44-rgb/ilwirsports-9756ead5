@@ -16,7 +16,7 @@ export function trustedArtworkUrl(raw:string,storageBase:string|undefined){
 }
 export async function fetchTrustedArtwork(raw:string,storageBase:string|undefined,fetcher:typeof fetch=fetch){
  const url=trustedArtworkUrl(raw,storageBase);
- const response=await fetcher(url,{method:"GET",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(15000),headers:{accept:"image/jpeg,image/png,image/webp"}});
+ const response=await fetcher(url,{method:"GET",redirect:"manual",credentials:"omit",signal:AbortSignal.timeout(15000),headers:{accept:"image/jpeg,image/png,image/webp"}});
  const mime=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
  if(!response.ok||!mime||!isRasterMime(mime)){await response.body?.cancel().catch(()=>undefined);throw new Error("Source is not an accessible supported raster image.");}
  const bytes=await readCappedResponseBody(response,MEDIA_MAX);

@@ -1,3 +1,5 @@
+import getMediaLineageTool from "../tools/store-get-media-lineage";
+import inspectStoreShareTool from "../tools/store-share-diagnostics";
 import listMediaJobsTool from "../tools/store-media-library-jobs";
 import createMediaDerivativeTool from "../tools/store-media-create-derivative";
 import importMediaArtworkTool from "../tools/store-media-import-artwork";
@@ -10,6 +12,8 @@ import getMediaUsageTool from "../tools/store-get-media-usage";
 
 const base={domain:"merchant",audience:["admin","super_admin"],enforcement:"handler",ownerLane:"agent3",version:"1.0.0"} as const;
 export const mediaLibraryDomainModule={domain:"merchant",version:"1.0.0",tools:[
+ {...base,tool:getMediaLineageTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"Read immutable source receipts"},
+ {...base,tool:inspectStoreShareTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"Verify public share"},
  {...base,tool:listMediaJobsTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"List actor-owned jobs"},
  {...base,tool:createMediaDerivativeTool,risk:"reversible_write",confirmation:"none",idempotency:"operation_key",description:"Create immutable optimized artwork"},
  {...base,tool:importMediaArtworkTool,risk:"reversible_write",confirmation:"none",idempotency:"operation_key",description:"Import licensed first-party artwork"},

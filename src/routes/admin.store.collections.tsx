@@ -1,3 +1,5 @@
+import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
+import {safeThemeMedia} from "@/lib/store/homepage-theme";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,8 +64,8 @@ function CollectionsPage() {
   });
 
   return (
-    <div className="p-6 md:p-10">
-      <div className="flex items-center justify-between">
+    <div className="min-w-0 p-3 sm:p-6 md:p-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Collections</h1>
           <p className="text-xs text-muted-foreground">Group drops, capsules, and themes.</p>
@@ -106,17 +108,12 @@ function CollectionsPage() {
                 key={c.id}
                 className="group relative overflow-hidden rounded-2xl border border-border bg-card"
               >
-                {c.hero_url && (
-                  <div
-                    className="h-32 w-full bg-cover bg-center opacity-60"
-                    style={{ backgroundImage: `url(${c.hero_url})` }}
-                  />
-                )}
+                {safeThemeMedia(c.hero_url)&&<img src={safeThemeMedia(c.hero_url)!} alt={c.title+" collection artwork"} loading="lazy" className="h-32 w-full object-contain"/>}
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-display text-base text-foreground">{c.title}</p>
-                      <p className="text-xs text-muted-foreground">/{c.slug}</p>
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-base text-foreground">{c.title}</p>
+                      <p className="break-all text-xs text-muted-foreground">/{c.slug}</p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
@@ -129,8 +126,9 @@ function CollectionsPage() {
                   {c.subtitle && (
                     <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
                   )}
+                  {c.status==="published"&&c.slug&&<div className="mt-3"><StoreShareDiagnostics key={c.id+":"+c.updated_at} kind="collection" slug={c.slug}/></div>}
                   {canEdit && (
-                    <div className="mt-3 flex gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setEditing(c)}
