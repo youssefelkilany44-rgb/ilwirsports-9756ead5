@@ -109,10 +109,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     const weeksAgo = data.weeksAgo;
     const { readStoreBrainFinance } = await import("@/lib/store-brain-finance.server");
     const finance = await readStoreBrainFinance(weeksAgo, supabaseAdmin);
-    const now = Date.now();
-    const windowEnd = new Date(now - weeksAgo * 7 * 86400_000).toISOString();
-    const since = new Date(now - (weeksAgo + 1) * 7 * 86400_000).toISOString();
-    const prevSince = new Date(now - (weeksAgo + 2) * 7 * 86400_000).toISOString();
+    const { start: since, end: windowEnd, previousStart: prevSince, previousEnd } = finance.window;
 
     // --- Money-path (server-decisive) --------------------------------------
     const { data: moneyEvents, error: moneyEventsError, count: moneyEventsCount } = await supabaseAdmin
@@ -127,14 +124,16 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     let checkoutStarts = 0;
     let paidOrders = 0;
     let revenueCents = 0;
-    let currency = "MYR";
+    let currency: string | null = null;
     for (const ev of completeMoneyEvents as any[]) {
-      if (ev.mode === "preview") continue;
+      if (ev.mode !== "live") continue;
       if (ev.event === "checkout_start") checkoutStarts += 1;
       if (ev.event === "payment_success") {
         paidOrders += 1;
-        revenueCents += (ev.amount_cents as number) ?? 0;
-        if (ev.currency) currency = ev.currency;
+        if (!Number.isSafeInteger(ev.amount_cents) || ev.amount_cents < 0 || !/^[A-Z]{3}$/.test(ev.currency ?? "")) throw new Error("store_brain_event_value_unavailable");
+        if (currency !== null && ev.currency !== currency) throw new Error("store_brain_mixed_currency_event_value");
+        currency = ev.currency;
+        revenueCents += ev.amount_cents;
       }
     }
 
@@ -167,7 +166,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       checkoutStarts,
       paidOrders,
       revenueCents,
-      currency,
+      currency: currency ?? "MYR",
       aovCents,
       conversionRate,
       cartConversion,
@@ -176,20 +175,22 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     // --- Previous 7d for trend --------------------------------------------
     const { data: prevMoney, error: prevMoneyError, count: prevMoneyCount } = await supabaseAdmin
       .from("store_events")
-      .select("event, mode, amount_cents, created_at", { count: "exact" })
+      .select("event, mode, amount_cents, currency, created_at", { count: "exact" })
       .in("event", ["payment_success"])
       .gte("created_at", prevSince)
-      .lt("created_at", since)
+      .lt("created_at", previousEnd)
       .limit(20000);
     const completePrevMoney = requireCompleteStoreBrainRows(prevMoney, prevMoneyError, 20000, "previous_store_events", prevMoneyCount);
     let prevRevenue = 0;
-    let prevPaid = 0;
+    let prevCurrency: string | null = null;
     for (const ev of completePrevMoney as any[]) {
-      if (ev.mode === "preview") continue;
-      prevPaid += 1;
-      prevRevenue += (ev.amount_cents as number) ?? 0;
+      if (ev.mode !== "live") continue;
+      if (!Number.isSafeInteger(ev.amount_cents) || ev.amount_cents < 0 || !/^[A-Z]{3}$/.test(ev.currency ?? "")) throw new Error("store_brain_previous_event_value_unavailable");
+      if (prevCurrency !== null && ev.currency !== prevCurrency) throw new Error("store_brain_mixed_currency_event_value");
+      prevCurrency = ev.currency;
+      prevRevenue += ev.amount_cents;
     }
-    const revenueDeltaPct = prevRevenue > 0 ? (revenueCents - prevRevenue) / prevRevenue : null;
+    const revenueDeltaPct = prevRevenue > 0 && prevCurrency === currency ? (revenueCents - prevRevenue) / prevRevenue : null;
 
     // --- Top / low products from order_items ------------------------------
     const { data: paidOrderRows, error: paidOrderError, count: paidOrderRowsCount } = await supabaseAdmin
@@ -207,6 +208,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     const completePaidOrders = requireCompleteStoreBrainRows(paidOrderRows, paidOrderError, 2000, "paid_orders", paidOrderRowsCount);
 
     // T032: free-claim units count; free-claim cents do not (see the helper).
+    if (completePaidOrders.some(row => row.currency !== (currency ?? "MYR"))) throw new Error("store_brain_product_currency_unavailable");
     const productAgg = aggregateProductLines(completePaidOrders as PaidOrderRow[]);
 
     // Attach slugs for known products
@@ -257,7 +259,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       .limit(5000);
     const completeWishlist = requireCompleteStoreBrainRows(wl, wishlistError, 5000, "wishlists", wlCount);
     const wlAgg = new Map<string, WishlistDemand>();
-    for (const w of (wl ?? []) as any[]) {
+    for (const w of completeWishlist as any[]) {
       if (!w.product_id) continue;
       const cur = wlAgg.get(w.product_id) ?? {
         id: w.product_id,
