@@ -8405,3 +8405,6 @@ Source 5dcf58f76 / 262be8fa6, actual public catalogue and crawler baseline, enti
 
 ## 2026-11-25 MYT - OmniCommerce Agent03 Round 6
 Three source packages 4a4d0ff5a / faa29b0a7 / ea1b40657 pushed; verified static raster transforms, actor job history/restore, restricted first-party import, verified public bytes, hidden visual subtree filtering and actual published article sections. Focused 15/15, 33/33, 11/11 overlapping media regression; four-width Chrome fixture; zero diff guard findings. See lane manifest for boundaries. No live storage acceptance, full TS/build, independent review certification or production mutation. T007/T016/T024 OPEN.
+
+## 2026-11-25 MYT - OmniCommerce Agent03 Round 7
+Source dd471bd87 / ce62ae1ea / 8310e9205 / 826e8e4c1 verified pushed. GIF/APNG bounds, canonical share diagnostics, released collection routes/editor sources, typed media lineage. Focused 13/13, 15/15, 41/41, 20/20 (overlap); four Chrome fixture widths. Lineage SQL candidate reservation and apply-before-source mandatory. Real live social baseline still mismatch; no production writes or release. T007/T016/T024 open. See LANE-03.md.
