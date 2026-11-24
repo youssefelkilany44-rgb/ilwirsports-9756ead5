@@ -19,4 +19,4 @@ export const pageConfirmSchema=z.object({request:pageMutationSchema,token:z.stri
 export type PageMutation=z.infer<typeof pageMutationSchema>;
 export type PageState={id:string;slug:string;kind:z.infer<typeof pageKind>;version:number;draft_revision:number;published_revision:number|null;scheduled_revision:number|null;publish_at:string|null;archived:boolean;updated_at:string};
 export type PageReceipt={request_id:string;action:PageMutation["action"];page:PageState};
-export const livePageAction=(action:PageMutation["action"])=>["publish","schedule","unpublish","rollback","archive"].includes(action);
+export const livePageAction=(action:PageMutation["action"])=>["publish","schedule","unpublish","rollback","archive","unarchive"].includes(action);
