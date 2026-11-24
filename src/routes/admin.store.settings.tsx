@@ -1,3 +1,5 @@
+import { previewStoreTaxPolicy } from "@/lib/store/tax-policy-preview.functions";
+import { CURRENT_STORE_TAX_POLICY } from "@/lib/store/tax-policy";
 import { createFileRoute } from "@tanstack/react-router";
 import { getStaffRole } from "@/lib/admin.functions";
 import { StoreSettingsOperations } from "@/components/admin/StoreSettingsOperations";
@@ -84,6 +86,8 @@ function StoreSettingsPage() {
       <p className="mt-1 text-sm text-foreground/60">
         Public contact details surfaced on checkout & orders.
       </p>
+
+      <StoreTaxPolicyPanel />
 
       {isLoading ? (
         <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
@@ -879,4 +883,32 @@ function TrustSettingsPanel() {
       )}
     </div>
   );
+}
+
+
+function StoreTaxPolicyPanel() {
+  const preview = useServerFn(previewStoreTaxPolicy);
+  const [variant,setVariant]=useState("");
+  const [country,setCountry]=useState("MY");
+  const [quantity,setQuantity]=useState("1");
+  const result=useMutation({mutationFn:()=>preview({data:{
+    items:[{variant_id:variant.trim(),quantity:Number(quantity)}],shipping_country:country.trim(),
+  }}),throwOnError:false});
+  return <section className="mt-6 space-y-3 rounded-2xl border border-border bg-card p-5">
+    <h2 className="font-semibold">Tax policy and quote validation</h2>
+    <p className="text-sm text-muted-foreground">Active policy: {CURRENT_STORE_TAX_POLICY.policy_id}. No separate tax charge is currently collected. This does not determine legal tax liability.</p>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <label className="text-sm">Variant ID<Input className="mt-1" value={variant} disabled={result.isPending} onChange={e=>{setVariant(e.target.value);result.reset();}} placeholder="Variant UUID" /></label>
+      <label className="text-sm">Quantity<Input className="mt-1" type="number" min={1} max={100} value={quantity} disabled={result.isPending} onChange={e=>{setQuantity(e.target.value);result.reset();}} /></label>
+      <label className="text-sm">Shipping country<Input className="mt-1" value={country} disabled={result.isPending} onChange={e=>{setCountry(e.target.value);result.reset();}} /></label>
+    </div>
+    <Button type="button" variant="outline" onClick={()=>result.mutate()} disabled={result.isPending||!variant.trim()||!country.trim()}>Preview guest quote</Button>
+    {result.isPending&&<p role="status" className="text-sm">Validating quote...</p>}
+    {result.isError&&<p role="alert" className="text-sm text-rose-300">{settingsError(result.error).message}</p>}
+    {result.data&&<div role="status" className="space-y-1 text-sm">
+      <p>Policy version {result.data.policy.version}; quote version {result.data.quote_version}.</p>
+      <p>Tax: {result.data.currency} {(result.data.tax_cents/100).toFixed(2)}. Quote total: {result.data.currency} {(result.data.grand_total_cents/100).toFixed(2)}.</p>
+      <p>No order or payment created. Guest eligibility only.</p>
+    </div>}
+  </section>;
 }

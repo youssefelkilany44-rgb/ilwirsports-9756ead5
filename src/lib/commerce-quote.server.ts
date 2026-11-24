@@ -1,3 +1,4 @@
+import { resolveStoreTaxPolicy } from "@/lib/store/tax-policy";
 import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { resolveShippingRegion } from "@/lib/store-shipping";
@@ -117,6 +118,7 @@ export async function resolveCommerceQuote(
   request: QuoteRequest,
   userId: string | null,
   previewCatalogue?: { variants: any[] },
+  options?: { suppressOfferAlerts?: boolean },
 ): Promise<HashedCommerceQuote> {
   if (!request.items.length || request.items.length > 100) throw new Error("QUOTE_INVALID_LINES");
   const quantityByVariant = new Map<string, number>();
@@ -320,7 +322,7 @@ export async function resolveCommerceQuote(
       }
     }
   }
-  if (skippedOffers.length) await alertSkippedOffers(skippedOffers);
+  if (skippedOffers.length && !options?.suppressOfferAlerts) await alertSkippedOffers(skippedOffers);
   const region = resolveShippingRegion(request.shipping_country ?? "MY");
   let shipping: CommerceQuoteInput["shipping"] = null;
   if (lines.some((line) => commerceLineRequiresShipping(line))) {
@@ -350,7 +352,7 @@ export async function resolveCommerceQuote(
       bundle_rules: usableBundles.map((bundle: any) => ({ id: bundle.id, product_ids: bundle.product_ids, percent: bundle.discount_pct })),
       // The current Store does not collect a separate tax line; never infer a tax
       // rate from the viewer's locale. A tax-policy change requires a quote version.
-      promo, tax_cents: 0,
+      promo, tax_cents: resolveStoreTaxPolicy().tax_cents,
     });
   } catch (error) {
     // FR-E05 — the cart-level refusals the shopper must see as specific copy,

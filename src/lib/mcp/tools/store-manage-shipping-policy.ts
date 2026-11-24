@@ -61,7 +61,8 @@ export default defineTool({
       if (input.action === "confirm" && !input.diff_hash) {
         return errorResult("Preview the exact region/rate first; supply its diff_hash to confirm.", "diff_hash_required");
       }
-      if (input.action === "confirm" && input.diff_hash) {
+      const replay = async () => {
+        if (input.action !== "confirm" || !input.diff_hash) return null;
         const key = createHash("sha256").update("mcp-shipping-rate:" + input.diff_hash).digest("hex");
         const { data: prior, error } = await sb.from("store_audit_log")
           .select("id,actor,action,entity,after").eq("idempotency_key", key).maybeSingle();
@@ -73,9 +74,12 @@ export default defineTool({
           }
           return errorResult("This confirmation key was used for a different or unverifiable rate. Preview the requested rate again.", "idempotency_conflict");
         }
-      }
+        return null;
+      };
+      const prior=await replay();
+      if(prior)return prior;
       const snapshot = await readRates();
-      if ("error" in snapshot) return errorResult(snapshot.error, "read_failed");
+      if ("error" in snapshot) return (await replay()) ?? errorResult(snapshot.error, "read_failed");
       if (input.action === "list") {
         return jsonResult({
           mode: "list", regions: snapshot.rates,
@@ -99,7 +103,7 @@ export default defineTool({
           note: "Changes only one region; no other region is disabled or removed. Any shipping checkout must use the authoritative server quote.",
         }, "shipping_policy");
       }
-      if (hash !== input.diff_hash) return errorResult("Rates changed since preview; preview again.", "stale_preview");
+      if (hash !== input.diff_hash) return (await replay()) ?? errorResult("Rates changed since preview; preview again.", "stale_preview");
       const key = createHash("sha256").update("mcp-shipping-rate:" + hash).digest("hex");
       const { data, error } = await sb.rpc("mcp_confirm_shipping_rate", {
         p_actor: guard.userId, p_expected: snapshot.rates, p_region: change.region,
@@ -115,7 +119,7 @@ export default defineTool({
           "Could not apply shipping rate safely; no partial policy change was committed.",
           stale ? "stale_preview" : "apply_failed");
       }
-      return jsonResult({ mode: "applied", region: change.region, ...data }, "shipping_policy");
+      return jsonResult({ mode: (data as {already_applied?:boolean})?.already_applied?"already_applied":"applied", region: change.region, ...data }, "shipping_policy");
     } catch {
       return errorResult("Could not process shipping policy safely.", "tool_error");
     }

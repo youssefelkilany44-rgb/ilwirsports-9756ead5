@@ -44,3 +44,50 @@ QA matrix outstanding for deployed/isolated end-to-end: physical/digital/free/pr
 Release gates: branch push only after required checks; no main merge, no force, no bypass. Agent 5 to verify branch SHA and integrate. Full program NO-GO pending master, contracts, remaining implementation, and acceptance.
 
 Consolidated local regression: 17 files, 165/165 tests passed. One existing webhook test logged a mocked store_events upsert warning; durable event delivery remains unverified.
+
+
+## Round 2 implementation and convergence (2026-11-24)
+
+Master: recovered exact owner specification in master-spec-owner-20261124.md; 20 domains. Agent 02 owns 1-4 and 8-14. Agent 01 module contract: PR #187, commit d2d92e0eef7d7eccb185895c8ef13412bb3ff11f, src/lib/mcp/domains/contracts.ts. The new agent2CommerceModule exports actual handlers; Agent 01/05 must compose it into shared registry. Existing source branch baseline b9c675f5c2ab42ebddb4e33cdf79d301b89459e9; merged origin/main 1673142b8190c57f034118159982c4671a6fd764 without rewriting history.
+
+Implemented:
+- Merchant confirmation key locks before audit read in both existing pricing/shipping RPCs, historical payload binding preserved; kit package ownership and price bounds aligned. MCP handlers re-read exact receipts when a concurrent commit occurs between audit and snapshot reads.
+- Inventory adjustment service + signed preview + transactional receipt + bounded manual history. Existing stock/reserved authority; no new balances. Admin product variant metadata editor no longer overwrites stock on unrelated changes, and the legacy adjustVariantStock name delegates to same service. Existing bulk variant RPC now locks variant rows before comparing snapshot and refuses a held-stock floor violation or dropping a held SKU. Manual history is not a complete order/reservation/transfer ledger.
+- Explicit tax policy v1 preserves existing no-separate-charge behavior; current and personalized quote versions use same policy; shared staff-only guest tax preview validates real current quote. No unapproved rates, no order/payment, no notification side effects from skipped offers. Existing policy is not a legal tax determination.
+- New MCP source handlers: store_adjust_inventory, store_get_inventory_history, store_preview_tax. Registration through agent2CommerceModule pending shared registry integration and deployed discovery. Do not call source existence live MCP acceptance.
+
+### Native QA and release gates
+Native script: scripts/test-omnicommerce-merchant-native-pg.sh (local disposable PostgreSQL 18.6 as postgres, fresh isolated DB, no remote credentials). Negative control reproduced old same-key race. 8 merchant + 10 inventory checks passed including observed two-backend lock waits, exact retry, changed payload, rollback retry, stale snapshot, concurrent last stock, existing paid trigger replay, hold invalidating adjustment preview, held floor, digital kind refusal, role grants. Source extracts actual reservation/paid trigger from 20260906112000. This is not a full native refund/provider/deployed checkout run. Focused Vitest: 28 merchant and restore checks, 5 signed adjustment checks, 2 tax policy checks, 95 quote/refund/webhook checks passed (130 distinct tests). Existing mocked store_events warning persists; not delivery proof. Full tsc and independent review gates must be recorded separately; no production build, no production DDL, no live payments.
+
+### Agent 05 migration packet (forward only, no backfill)
+Apply only after independent review and target snapshot in coordinator-assigned order:
+1. 20261124180000_omnicommerce_merchant_replay_payload.sql (previous source packet, dependency 20261108170000).
+2. 20261124181000_omnicommerce_merchant_replay_lock.sql (replaces mcp_confirm_merch_kit_prices and mcp_confirm_shipping_rate; dependency 180000; same ACL and existing audit unique key).
+3. 20261124182000_omnicommerce_inventory_adjustment_v1.sql (new snapshot/confirm RPCs; depends on products, product_variants stock/reserved, has_role, store_audit_log idempotency key and existing merchant lock namespace; no table or policy changes).
+4. 20261124183000_omnicommerce_variant_reservation_fence.sql (replaces confirm_store_variant_set; dependency 20261017095000 and existing reserved column).
+Preflight: inspect actual function signatures/definitions/ACLs, check timestamp collisions, check required columns and indexes, compare against exact prior approved sources. SQL examples:
+SELECT proname,pg_get_function_identity_arguments(oid),prosecdef,proacl FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('mcp_confirm_merch_kit_prices','mcp_confirm_shipping_rate','store_inventory_adjustment_snapshot_v1','store_confirm_inventory_adjustment_v1','confirm_store_variant_set');
+SELECT count(*) FROM public.product_variants WHERE stock<0 OR reserved<0 OR reserved>stock;
+SELECT count(*) FROM public.store_audit_log WHERE idempotency_key IS NOT NULL;
+SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='store_audit_log';
+No backfill or historical adjustment. If anomalous data found, investigate separately; never clamp historical stock blindly. Verify service_role-only EXECUTE, anon/authenticated denied, staff role rechecked, exact receipt replay, stale floor and no partial mutations. Use disposable PG two connections before target release. Use reviewed forward repair, never restore vulnerable replay or overwrite historical financial/audit state. Transaction abort is rollback before commit. Coordinate order with Agent 01/03/04. No production application authorized by this source lane.
+
+### Remaining convergence by master domain
+| Domain | Round 2 delta | Open acceptance/implementation |
+|---|---|---|
+| 1 Products/catalog | Existing lifecycle preserved | All master CRUD/revision/bulk/export/status parity, types and legal role E2E |
+| 2 Variants/customization | Metadata stock isolation, bulk hold fence | Barcode/checksum and options, size chart, full personalization/package matrix |
+| 3 Collections/relationships | Existing routes preserved | Collection rules, related/upsell full lifecycle and MCP parity |
+| 4 Inventory/procurement | Signed adjustment/history, native last-unit/hold protection | Location model, transfers, complete immutable movement ledger incl. checkout, suppliers, purchase orders, forecasting, alert management |
+| 8 Pricing/markets | Native kit replay, current tax policy v1 | Market/currency, scheduling, history/restore, price parity across channels, tax approval for any new rates |
+| 9 Promotions/loyalty | Quote regression | Full combinations, gift cards/store credit if supported, usage concurrency |
+| 10 Cart/checkout/payments | Native last unit and paid trigger replay; quote regressions | Real guest/member/cart/XP/expiry, provider sandbox receipts and recovery, native full finalizer |
+| 11 Orders/fulfillment/returns | Refund fixture regressions | Native two-connection refund ledger and provider proof, draft orders/partial fulfill/returns/exchanges |
+| 12 Shipping/tax/logistics | Shipping replay, real tax quote preview | Zones/profile/pickup/delivery/carrier capability, tax report and approved tax rules |
+| 13 Digital/subscriptions | Existing entitlement authorities preserved | Upload/replace/expiry/download and guest claim E2E, subscriptions where supported |
+| 14 Customer/CRM | Existing accounts preserved | Segment/consent/export, customer scoped operations and RLS/role QA |
+Cross-agent event outbox remains open: existing store_events is not transactional delivery; audit receipt is atomic but is not a full versioned event system. Do not claim event delivery. Agent 03 owns media; Agent 04 event consumers/SEO; Agent 01 composition. No production release or whole-program acceptance claimed.
+
+Research used for design: https://shopify.dev/docs/apps/build/apis/graphql-admin/implementing-idempotency and inventoryAdjustQuantities docs (durable idempotency + reason/reference receipts); https://github.com/google/elephant-goldfish-model (fresh-context review). Spec Kit installed speckit-analyze/implement/converge skill instructions inspected, 037 prerequisite checker invoked with SPECIFY_FEATURE_NO_PERSIST=1. Master-specific coverage/convergence is recorded here rather than editing another agent's existing spec checklist. Open requirements are not marked complete.
+
+Variant reservation fence: 10/10 existing+new PGlite checks passed (140 distinct focused Vitest checks in Round 2). Native concurrency of that specific bulk RPC is still pending. Local diff review 0 blocking/0 non-blocking findings. The separate Goldfish-style reviewer was launched read-only; independent verdict not yet available.

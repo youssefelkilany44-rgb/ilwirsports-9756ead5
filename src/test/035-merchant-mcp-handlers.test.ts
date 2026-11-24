@@ -4,7 +4,7 @@ import priceTool, {kitPriceFingerprint,kitPricesFromInput} from "@/lib/mcp/tools
 import shippingTool, {shippingPolicyFingerprint} from "@/lib/mcp/tools/store-manage-shipping-policy";
 const P="fcab8016-5601-4470-92fe-851983087dfb";
 const G=vi.hoisted(()=>({
-  allowed:true, rpc:vi.fn(), records:{} as Record<string,any[]>,
+  allowed:true, rpc:vi.fn(), beforeRead: null as null | ((table:string)=>void), records:{} as Record<string,any[]>,
 }));
 vi.mock("@/lib/mcp/tools/_staff",()=>({
   STORE_ROLES:["admin","super_admin","store_manager"],
@@ -17,6 +17,7 @@ vi.mock("@/lib/mcp/tools/_admin",()=>({
   supabaseServiceRole:()=>({
     rpc:(name:string,args:any)=>G.rpc(name,args),
     from:(table:string)=>{
+      G.beforeRead?.(table);
       let filtered=G.records[table]??[];
       const q:any={
         select:()=>q,
@@ -49,7 +50,7 @@ function seed(){
   ],
   store_audit_log:[],
  };
- G.allowed=true;G.rpc.mockReset().mockResolvedValue({data:{changed:true,audit_id:"audit-1"},error:null});
+ G.allowed=true;G.beforeRead=null;G.rpc.mockReset().mockResolvedValue({data:{changed:true,audit_id:"audit-1"},error:null});
 }
 const priceArgs={product_id:P,prices,confirm:false};
 const shippingArgs={action:"preview" as const,region:"MY" as const,rate_cents:0,free_above_cents:null};
@@ -135,6 +136,35 @@ describe("Merchant MCP tools: contract, role, and preview/confirm",()=>{
    }
    G.records.store_audit_log[0].after.updated_rate.currency="USD";
    expect((await (shippingTool as any).handler(confirm,{})).structuredContent.error.code).toBe("idempotency_conflict");
+   expect(G.rpc).not.toHaveBeenCalled();
+ });
+ it("kit retry resolves a committed receipt after initial audit miss",async()=>{
+   const preview:any=await (priceTool as any).handler(priceArgs,{});
+   const hash=preview.structuredContent.kit_prices.diff_hash;
+   G.beforeRead=(table)=>{
+     if(table!=="products")return;
+     G.beforeRead=null;
+     G.records.products[0].price_cents=3500;
+     G.records.store_audit_log=[{id:"receipt",actor:"actor-1",action:"mcp.store_manage_kit_prices",entity_id:P,
+       idempotency_key:createHash("sha256").update("mcp-kit-prices:"+hash).digest("hex"),after:{prices:kitPricesFromInput(prices)}}];
+   };
+   const result=await (priceTool as any).handler({...priceArgs,confirm:true,diff_hash:hash},{});
+   expect(result.structuredContent.kit_prices.mode).toBe("already_applied");
+   expect(G.rpc).not.toHaveBeenCalled();
+ });
+ it("shipping retry resolves a committed receipt after initial audit miss",async()=>{
+   const preview:any=await (shippingTool as any).handler(shippingArgs,{});
+   const hash=preview.structuredContent.shipping_policy.diff_hash;
+   G.beforeRead=(table)=>{
+     if(table!=="shipping_rates")return;
+     G.beforeRead=null;
+     G.records.shipping_rates[0].rate_cents=0;
+     G.records.store_audit_log=[{id:"receipt",actor:"actor-1",action:"mcp.store_manage_shipping_policy",entity:"shipping_rates",
+       idempotency_key:createHash("sha256").update("mcp-shipping-rate:"+hash).digest("hex"),
+       after:{updated_rate:{region:"MY",currency:"MYR",rate_cents:0,free_above_cents:null}}}];
+   };
+   const result=await (shippingTool as any).handler({...shippingArgs,action:"confirm",diff_hash:hash},{});
+   expect(result.structuredContent.shipping_policy.mode).toBe("already_applied");
    expect(G.rpc).not.toHaveBeenCalled();
  });
  it("safety annotations match actual capability categories",()=>{

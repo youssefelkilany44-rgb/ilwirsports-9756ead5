@@ -98,7 +98,8 @@ export default defineTool({
     const guard=await requireStaff(ctx,STORE_ROLES);
     if(!guard.ok)return guardStaffError(guard);
     try{
-      if(input.confirm && input.diff_hash){
+      const replay=async()=>{
+        if(!input.confirm || !input.diff_hash)return null;
         const key=createHash("sha256").update("mcp-kit-prices:"+input.diff_hash).digest("hex");
         const {data:prior,error:historyError}=await supabaseServiceRole().from("store_audit_log")
           .select("id,actor,action,entity_id,after").eq("idempotency_key",key).maybeSingle();
@@ -111,9 +112,12 @@ export default defineTool({
           }
           return errorResult("This preview key was already used for a different or unverifiable operation. Preview the requested prices again.","idempotency_conflict");
         }
-      }
+        return null;
+      };
+      const prior=await replay();
+      if(prior)return prior;
       const current=await readSnapshot(input.product_id);
-      if(!current.ok)return errorResult(current.message,current.code);
+      if(!current.ok)return (await replay()) ?? errorResult(current.message,current.code);
       const next=kitPricesFromInput(input.prices);
       const hash=kitPriceFingerprint(guard.userId,input.product_id,current.expected,next);
       if(!input.confirm){
@@ -128,7 +132,7 @@ export default defineTool({
       if(!input.diff_hash) return errorResult("Run preview and provide its diff_hash.","diff_hash_required");
       if(hash!==input.diff_hash) {
         // No arbitrary replay: refresh and preview if product or prices changed.
-        return errorResult("Kit prices or requested input changed after preview; run a new preview.","stale_preview");
+        return (await replay()) ?? errorResult("Kit prices or requested input changed after preview; run a new preview.","stale_preview");
       }
       const key=createHash("sha256").update("mcp-kit-prices:"+hash).digest("hex");
       const {data,error}=await supabaseServiceRole().rpc("mcp_confirm_merch_kit_prices",{
@@ -141,7 +145,7 @@ export default defineTool({
           "The kit changed while confirming. Preview again.":code==="idempotency_conflict"?
           "This confirmation key belongs to a different operation. Preview again.":"Could not apply the atomic kit price change; no partial update was committed.",code);
       }
-      return jsonResult({mode:"applied",...data,product_id:input.product_id,prices:next},"kit_prices");
+      return jsonResult({mode:(data as {already_applied?:boolean})?.already_applied?"already_applied":"applied",...data,product_id:input.product_id,prices:next},"kit_prices");
     }catch{return errorResult("Could not process kit prices safely. No partial changes were requested.","tool_error");}
   },
 });

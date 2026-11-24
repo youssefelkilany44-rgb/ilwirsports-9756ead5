@@ -90,6 +90,9 @@ export default defineTool({
       if (message.includes("unknown_field")) {
         return errorResult("A variant has a field this tool does not set.", "unknown_field");
       }
+      if (message.includes("inventory_reserved_stock")) {
+        return errorResult("Stock is held by checkout. Preserve the held quantity and preview again.", "conflict");
+      }
       if (message.includes("stale_preview")) {
         return errorResult("The variants changed after the preview. Preview again for a new diff_hash.", "stale_preview");
       }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 const migration=readFileSync(join(process.cwd(),"supabase/migrations/20261108170000_mcp_merchant_price_shipping_transaction.sql"),"utf8");
 const replayMigration=readFileSync(join(process.cwd(),"supabase/migrations/20261124180000_omnicommerce_merchant_replay_payload.sql"),"utf8");
+const lockMigration=readFileSync(join(process.cwd(),"supabase/migrations/20261124181000_omnicommerce_merchant_replay_lock.sql"),"utf8");
 const ME="11111111-1111-4111-8111-111111111111";
 const OTHER="22222222-2222-4222-8222-222222222222";
 const PRODUCT="fcab8016-5601-4470-92fe-851983087dfb";
@@ -66,7 +67,7 @@ const ship=(actor=ME,current=rates,k=key("b"),region="MY",amount=0,threshold:num
  "SELECT public.mcp_confirm_shipping_rate($1::uuid,$2::jsonb,$3::text,$4::integer,$5::integer,$6::text) AS value",
  [actor,JSON.stringify(current),region,amount,threshold,k]);
 
-beforeAll(async()=>{db=new PGlite();await db.exec(schema);await db.exec(migration);await db.exec(replayMigration);},120000);
+beforeAll(async()=>{db=new PGlite();await db.exec(schema);await db.exec(migration);await db.exec(replayMigration);await db.exec(lockMigration);},120000);
 beforeEach(seed);
 describe("merchant MCP: PostgreSQL price and MY shipping transaction",()=>{
  it("reconciles base/package/variant prices atomically; replay is idempotent",async()=>{

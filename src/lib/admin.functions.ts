@@ -1,3 +1,4 @@
+import { inventoryAdjustmentInputSchema } from "@/lib/store/inventory-adjustment-contract";
 import { pgrstQuote } from "@/lib/postgrest-quote";
 import { createServerFn } from "@tanstack/react-start";
 import { kpiServerResult } from "@/lib/admin-kpi-state";
@@ -2214,7 +2215,7 @@ const variantSchema = z.object({
     .nullable()
     .optional(),
   mpn: z.string().min(1).max(70).nullable().optional(),
-  stock: z.number().int().min(0),
+  stock: z.number().int().min(0).max(1000000).optional(),
   price_cents: z.number().int().min(0).nullable().optional(),
   // Parcel overrides — null falls back to the product default.
   weight_g: z.number().int().positive().nullable().optional(),
@@ -2230,13 +2231,14 @@ export const upsertVariant = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     // D-01: blank SKU -> NULL (UNIQUE allows many NULLs; "" collides).
-    const payload: any = normalizeVariantSku({ ...data });
-    if (!payload.id) delete payload.id;
-    const { data: row, error } = await supabaseAdmin
-      .from("product_variants")
-      .upsert(payload)
-      .select()
-      .single();
+    const { id, product_id, stock, ...patch } = data;
+    const payload = patch.sku !== undefined ? normalizeVariantSku(patch) : patch;
+    // Existing stock is an inventory operation, never a metadata edit.
+    if (id && stock !== undefined) throw new Error("Use preview and confirm inventory adjustment for existing stock.");
+    const query = id
+      ? supabaseAdmin.from("product_variants").update(payload).eq("id", id).eq("product_id", product_id)
+      : supabaseAdmin.from("product_variants").insert({ ...payload, product_id, stock: stock ?? 0 });
+    const { data: row, error } = await query.select().single();
     if (error) {
       if (isSkuConflictError(error)) throw new Error(SKU_CONFLICT_MESSAGE);
       throw new Error(error.message);
@@ -3680,39 +3682,13 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
 
 // ============ INVENTORY ADJUST ============
 
+// Compatibility name; all manual adjustments share the signed inventory authority.
 export const adjustVariantStock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { variant_id: string; delta?: number; set?: number }) =>
-    z
-      .object({
-        variant_id: z.string().uuid(),
-        delta: z.number().int().optional(),
-        set: z.number().int().min(0).optional(),
-      })
-      .refine((v) => v.delta !== undefined || v.set !== undefined, {
-        message: "Provide delta or set",
-      })
-      .parse(d),
-  )
+  .inputValidator((d: unknown) => inventoryAdjustmentInputSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    let next = data.set;
-    if (next === undefined) {
-      const { data: cur, error: e1 } = await supabaseAdmin
-        .from("product_variants")
-        .select("stock")
-        .eq("id", data.variant_id)
-        .single();
-      if (e1) throw new Error(e1.message);
-      next = Math.max(0, (cur?.stock ?? 0) + (data.delta ?? 0));
-    }
-    const { error } = await supabaseAdmin
-      .from("product_variants")
-      .update({ stock: next })
-      .eq("id", data.variant_id);
-    if (error) throw new Error(error.message);
-    return { ok: true, stock: next };
+    const { executeInventoryAdjustment } = await import("@/lib/store/inventory-adjustment.server");
+    return executeInventoryAdjustment(context.userId, data);
   });
 
 // ============ ADMIN INVITES & ROLE MANAGEMENT ============
