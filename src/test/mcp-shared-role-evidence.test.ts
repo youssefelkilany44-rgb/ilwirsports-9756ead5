@@ -4,11 +4,16 @@ import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 const h = vi.hoisted(() => ({ create: vi.fn(), rpc: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: h.create }));
 const user = "11111111-1111-4111-8111-111111111111";
-const ctx = {
-  isAuthenticated: () => true,
-  getUserId: () => user,
-  getToken: () => "fixture-token",
-} as Parameters<typeof requireAdmin>[0];
+const mockContext = (
+  overrides: Partial<Record<"isAuthenticated" | "getUserId" | "getToken", () => unknown>> = {},
+) =>
+  ({
+    isAuthenticated: () => true,
+    getUserId: () => user,
+    getToken: () => "fixture-token",
+    ...overrides,
+  }) as Parameters<typeof requireAdmin>[0];
+const ctx = mockContext();
 beforeEach(() => {
   vi.resetAllMocks();
   h.create.mockReturnValue({ rpc: h.rpc });
@@ -66,10 +71,10 @@ describe("MCP shared role evidence at the deployed guard boundary", () => {
   });
   it("denies unauthenticated, missing actor and missing token without a backend call", async () => {
     for (const bad of [
-      { ...ctx, isAuthenticated: () => false },
-      { ...ctx, getUserId: () => null },
-      { ...ctx, getUserId: () => " " },
-      { ...ctx, getToken: () => "" },
+      mockContext({ isAuthenticated: () => false }),
+      mockContext({ getUserId: () => null }),
+      mockContext({ getUserId: () => " " }),
+      mockContext({ getToken: () => "" }),
     ]) {
       expect(await requireAdmin(bad)).toMatchObject({ ok: false, code: "unauthenticated" });
       expect(await requireStaff(bad)).toMatchObject({ ok: false, code: "unauthenticated" });
