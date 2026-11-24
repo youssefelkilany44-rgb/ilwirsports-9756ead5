@@ -98,11 +98,7 @@ describe("Store Brain reconciled order cohort", () => {
         [payment(a)],
       )[0],
     ).toMatchObject({ state: "unavailable", netCents: null });
-    expect(summarizeBrainFinance([], [], [], [])[0]).toMatchObject({
-      state: "reconciled",
-      netCents: 0,
-      aovCents: null,
-      returningRate: null,
-    });
+    // A complete empty source has no evidence for any currency bucket.
+    expect(summarizeBrainFinance([], [], [], [])).toEqual([]);
   });
 });

@@ -16,6 +16,17 @@ function money(cents: number | null, currency: string | null) {
 function productValue(p:{kind:"paid"|"free";revenueCents:number|null;currency:string|null;invalidLines:number}){
   return (p.kind==="free"?"Free claims (no revenue)":money(p.revenueCents,p.currency))+(p.invalidLines?` · ${p.invalidLines} invalid line(s)`:"");
 }
+function financeReason(reason: string | null) {
+  if (reason === "original_payment_mode_unknown") return "Verify the original payment mode before reporting this currency.";
+  if (reason === "invalid_order_identity_or_currency") return "Verify order identity and original currency before reporting this cohort.";
+  if (reason === "orders_read_incomplete") return "The order source could not be read completely.";
+  if (reason === "payment_or_refund_read_incomplete") return "Payment or refund sources could not be read completely.";
+  if (reason === "invalid_order_timestamp") return "An order timestamp could not be assigned to the reporting window.";
+  return "Reconcile payment and refund records before reporting this currency.";
+}
+function sourceCount(value: number | null) {
+  return value === null ? "unavailable" : String(value);
+}
 function pct(v: number | null, digits = 1) {
   if (v === null || Number.isNaN(v)) return "—";
   return `${(v * 100).toFixed(digits)}%`;
@@ -63,13 +74,13 @@ function StoreBrainPanel() {
       `Generated: ${new Date(data.generatedAt).toLocaleString()}`,
       `Window: ${(data as any).windowStart ?? ""} → ${(data as any).windowEnd ?? ""}`,
       "",
-      "KPIs (7 days):",
+      "Recorded events (selected Malaysia calendar week):",
       `  • Product views: ${k.views}`,
       `  • Add to cart: ${k.addToCart}`,
-      `  • Orders created (server): ${k.checkoutStarts}`,
+      `  • Checkout-start events: ${k.checkoutStarts}`,
       `  • Payment-success events: ${k.paidOrders}`,
       `  • Recorded event value (not reconciled provider-captured revenue): ${money(k.revenueCents, k.currency)}` +
-        (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
+        (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs comparable prior week)` : ""),
       `  • Event-value average: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
       `  • Payment events / view events: ${pct(k.conversionRate)}`,
       `  • Payment events / cart-add events: ${pct(k.cartConversion)}`,
@@ -78,6 +89,16 @@ function StoreBrainPanel() {
       `Products without attributable order lines: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
       `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
       `Local feed generator: ${data.feed.available ? `${data.feed.included} eligible; at least ${data.feed.skipped.length} skipped in sample` : "unavailable"}; provider acceptance unverified`,
+      "",
+      "Order finance (original live modes; separate currencies):",
+      `Finance state: ${data.finance.state}${data.finance.reason ? "; " + financeReason(data.finance.reason) : ""}`,
+      `Source reads — orders: ${data.finance.sourceHealth.orders}; payments: ${data.finance.sourceHealth.payments}; refunds: ${data.finance.sourceHealth.refunds}`,
+      `Original modes — explicit live: ${sourceCount(data.finance.sourceHealth.explicitLiveOrders)}; excluded sandbox: ${sourceCount(data.finance.sourceHealth.excludedSandboxOrders)}; excluded free: ${sourceCount(data.finance.sourceHealth.excludedFreeOrders)}; unknown: ${sourceCount(data.finance.sourceHealth.unknownModeOrders)}; unknown currency: ${sourceCount(data.finance.sourceHealth.unknownCurrencyOrders)}`,
+      ...(data.finance.state === "empty" ? ["Complete source: no live or unknown-mode order cohorts in these windows; no currency total is inferred."] : []),
+      ...data.finance.rows.map(row => row.state === "unavailable"
+        ? `${row.currency}: unavailable. ${financeReason(row.reason)}`
+        : `${row.currency}: gross ${money(row.grossCents, row.currency)}; confirmed refunds ${money(row.refundCents, row.currency)}; net ${money(row.netCents, row.currency)}; captured orders ${row.paidOrders}; current registered buyers ${row.accountBuyers}; repeat registered buyers ${row.repeatAccountBuyers}; returning registered buyer rate ${pct(row.returningRate)}`),
+      "Retention counts distinct registered accounts with active paid orders; guests and fully refunded orders are excluded from retention.",
       "",
       "Payment-event values by currency:",
       ...data.eventMoney.rows.map(r=>`Recorded ${r.currency} event value: ${money(r.valueCents,r.currency)}; average ${money(r.aovCents,r.currency)}; prior ${r.previousEventCount===0&&r.previousValueCents===0?"No recorded prior events":money(r.previousValueCents,r.currency)}; delta ${pct(r.deltaPct)}`),
@@ -182,7 +203,7 @@ function StoreBrainPanel() {
         body: [
           ["Product views", String(k.views)],
           ["Add to cart", String(k.addToCart)],
-          ["Orders created (server)", String(k.checkoutStarts)],
+          ["Checkout-start events", String(k.checkoutStarts)],
           ["Payment-success events", String(k.paidOrders)],
           [
             "Recorded event value; not provider capture",
@@ -195,6 +216,20 @@ function StoreBrainPanel() {
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [30, 30, 30] },
+      });
+      autoTable(doc, {
+        head: [["Order finance evidence", "Observation"]],
+        body: [
+          ["Finance state", data.finance.state + (data.finance.reason ? "; " + financeReason(data.finance.reason) : "")],
+          ["Source reads", `Orders: ${data.finance.sourceHealth.orders}; payments: ${data.finance.sourceHealth.payments}; refunds: ${data.finance.sourceHealth.refunds}`],
+          ["Original order modes", `Live: ${sourceCount(data.finance.sourceHealth.explicitLiveOrders)}; sandbox excluded: ${sourceCount(data.finance.sourceHealth.excludedSandboxOrders)}; free excluded: ${sourceCount(data.finance.sourceHealth.excludedFreeOrders)}; unknown: ${sourceCount(data.finance.sourceHealth.unknownModeOrders)}; unknown currency: ${sourceCount(data.finance.sourceHealth.unknownCurrencyOrders)}`],
+          ...(data.finance.state === "empty" ? [["Complete empty source", "No live or unknown-mode order cohorts in these windows. No currency total is inferred."]] : []),
+          ...data.finance.rows.map(row => [row.currency, row.state === "unavailable"
+            ? financeReason(row.reason)
+            : `Gross: ${money(row.grossCents, row.currency)}; refunds: ${money(row.refundCents, row.currency)}; net: ${money(row.netCents, row.currency)}; captured orders: ${row.paidOrders}; registered buyers: ${row.accountBuyers}; repeat buyers: ${row.repeatAccountBuyers}; returning rate: ${pct(row.returningRate)}`]),
+          ["Retention basis", "Distinct registered accounts with active paid orders. Guests and fully refunded orders excluded from retention."],
+        ],
+        styles: { fontSize: 9 },
       });
       autoTable(doc, {
         head: [["Currency", "Recorded event value", "Average", "Previous", "Change"]],
@@ -377,7 +412,7 @@ function StoreBrainPanel() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <strong>Not enough data for {weekLabel} yet.</strong> We had {data.kpi.views} views,{" "}
-                {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} server-created orders, and{" "}
+                {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} checkout-start events, and{" "}
                 {data.kpi.paidOrders} payment-success events in this window. Numbers below are
                 directional — the more real activity you accumulate, the sharper this gets. Try a
                 more recent week, or come back after more traffic.
@@ -390,9 +425,16 @@ function StoreBrainPanel() {
             <h2 className="text-sm font-semibold">Reconciled order finance · Malaysia calendar week</h2>
             <p className="text-xs text-muted-foreground">Orders created in the selected calendar week; refunds as recorded at this read. This is net captured order value, not merchandise net sales or cash-flow accounting. Prior week uses equal elapsed time. Profit is unavailable without verified historical costs.</p>
             <p className="text-xs">{new Date(data.finance.window.start).toLocaleString("en-MY",{timeZone:"Asia/Kuala_Lumpur"})} – {new Date(data.finance.window.end).toLocaleString("en-MY",{timeZone:"Asia/Kuala_Lumpur"})} MYT</p>
-            {data.finance.state==="unavailable" ? <p role="alert">Finance unavailable: {data.finance.reason}</p> : data.finance.rows.map(row=><div key={row.currency} className="space-y-2">
+            <p role="note" className="text-xs text-muted-foreground">
+              Source reads — orders: {data.finance.sourceHealth.orders}; payments: {data.finance.sourceHealth.payments}; refunds: {data.finance.sourceHealth.refunds}.
+              {" "}Original modes: {sourceCount(data.finance.sourceHealth.explicitLiveOrders)} live; {sourceCount(data.finance.sourceHealth.excludedSandboxOrders)} sandbox excluded; {sourceCount(data.finance.sourceHealth.excludedFreeOrders)} free excluded; {sourceCount(data.finance.sourceHealth.unknownModeOrders)} unknown.
+              {" "}Unknown currency: {sourceCount(data.finance.sourceHealth.unknownCurrencyOrders)}.
+            </p>
+            {data.finance.state==="unavailable" ? <p role="alert">Finance unavailable: {financeReason(data.finance.reason)}</p> :
+              data.finance.state==="empty" ? <p role="status">The complete source has no live or unknown-mode order cohorts in these windows. No currency total is inferred.</p> :
+              data.finance.rows.map(row=><div key={row.currency} className="space-y-2">
               <h3 className="text-xs font-medium">{row.currency}</h3>
-              {row.state==="unavailable"?<p role="alert">Reconcile payment and refund records before reporting this currency.</p>:<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {row.state==="unavailable"?<p role="alert">{financeReason(row.reason)}</p>:<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Kpi label="Gross captured" value={money(row.grossCents!,row.currency)}/>
                 <Kpi label="Confirmed refunds" value={money(row.refundCents!,row.currency)}/>
                 <Kpi label="Net captured value" value={money(row.netCents!,row.currency)}/>
@@ -403,19 +445,17 @@ function StoreBrainPanel() {
                 <Kpi label="Returning registered buyers" value={pct(row.returningRate)}/>
               </div>}
             </div>)}
-            <p className="text-xs text-muted-foreground">Returning buyer rate = current registered buyers with a qualifying purchase in the comparable prior week / current registered buyers. Guests excluded from account retention; sandbox and free orders excluded from finance.</p>
+            <p className="text-xs text-muted-foreground">Returning buyer rate = distinct current registered buyers with an active paid order in the comparable prior week / distinct current registered buyers with active paid orders. Guests and fully refunded orders are excluded from retention. Gross captured totals retain fully refunded orders and show confirmed refunds separately. Finance requires an explicit original live mode.</p>
           </section>
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
-              {weeksAgo === 0
-                ? "Last 7 days"
-                : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
+              {weekLabel} · Malaysia calendar week
             </h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
               <Kpi label="Add to cart" value={data.kpi.addToCart.toLocaleString()} />
-              <Kpi label="Orders created" value={data.kpi.checkoutStarts.toLocaleString()} />
+              <Kpi label="Checkout-start events" value={data.kpi.checkoutStarts.toLocaleString()} />
               <Kpi label="Payment-success events" value={data.kpi.paidOrders.toLocaleString()} />
               <Kpi
                 label="Recorded payment-event value"
@@ -430,7 +470,7 @@ function StoreBrainPanel() {
                       ) : (
                         <TrendingDown className="mr-1 inline h-3 w-3" />
                       )}
-                      {pct(data.revenueDeltaPct, 0)} vs prev 7d
+                      {pct(data.revenueDeltaPct, 0)} vs comparable prior week
                     </span>
                   ) : null
                 }
