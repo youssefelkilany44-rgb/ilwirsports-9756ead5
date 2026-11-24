@@ -1,3 +1,4 @@
+import {ArticleArtworkPolicy} from "@/components/admin/ArticleArtworkPolicy";
 import {newArticleAuthor,linkedArticleAuthor} from "@/lib/article-author-identity";
 import {FOUNDER_NAME} from "@/lib/seo-jsonld";
 import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
@@ -618,6 +619,7 @@ function ArticleEditor() {
             </div>
           )}
         </Field>
+        {form.id&&<ArticleArtworkPolicy id={form.id} onApplied={hero=>setForm(f=>({...f,hero_url:hero??""}))}/>}
         {form.slug&&form.status==="published"&&<StoreShareDiagnostics kind="article" slug={form.slug}/>}
         <Field label="Author name">
           <div className="mb-2 flex flex-wrap gap-2">

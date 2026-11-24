@@ -368,7 +368,7 @@ function BlogArticle() {
       {a.hero_url && entitySocialImage(a.hero_url) !== "https://ilwirsports.app/og-default.jpg" && (
         <img
           src={entitySocialImage(a.hero_url)}
-          alt={a.title}
+          alt={a.hero_source?.alt||a.title}
           className="mx-auto mt-8 max-h-[28rem] w-full rounded-2xl border border-gold/15 object-contain"
           loading="eager"
           decoding="async"
