@@ -120,7 +120,7 @@ export function CompletionScene({
   useEffect(() => {
     if (!open) return;
     // No success cue before there is a success — fires when pending clears instead.
-    if (pending) return;
+    if (pending || calm) return;
     if (typeof window === "undefined") return;
     if (feedbackFiredRef.current) return;
     feedbackFiredRef.current = true;
@@ -163,7 +163,7 @@ export function CompletionScene({
     } catch {
       /* ignore audio failures (autoplay restrictions etc.) */
     }
-  }, [open, pending]);
+  }, [open, pending, calm]);
 
   const particles = Array.from({ length: 18 }, (_, i) => ({
     id: i,
@@ -180,11 +180,11 @@ export function CompletionScene({
       {open && (
         <motion.div
           key="completion-scene"
-          className="fixed inset-0 z-[120] overflow-x-hidden overflow-y-auto overscroll-contain"
-          initial={{ opacity: 0 }}
+          className="fixed inset-0 z-[120] overflow-x-hidden overflow-y-auto overscroll-contain bg-onyx"
+          initial={reduced ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: dur.base, ease: ease.spring }}
+          exit={{ opacity: reduced ? 1 : 0 }}
+          transition={{ duration: reduced ? 0 : dur.base, ease: ease.spring }}
           aria-live="polite"
           role="status"
         >
@@ -281,22 +281,22 @@ export function CompletionScene({
             ))}
 
           {/* Cinematic stadium burst flash (one-shot) + gold sweep */}
-          <div aria-hidden className="stadium-burst" />
+          {!reduced && <><div aria-hidden className="stadium-burst" />
           <div aria-hidden className="absolute inset-0 overflow-hidden pointer-events-none">
             <div
               className="absolute -inset-x-1/3 top-1/2 h-32 -translate-y-1/2 shimmer-bar"
               style={{ opacity: 0.35 }}
             />
-          </div>
+          </div></>}
 
           {/* Content */}
           <div
-            className="relative z-10 flex min-h-full flex-col items-center justify-start px-8 pb-8 text-center sm:justify-center"
-            style={{ paddingTop: "calc(env(safe-area-inset-top) + 2rem)" }}
+            className="relative z-10 flex min-h-full flex-col items-center justify-start px-4 text-center sm:px-8 sm:justify-center"
+            style={{ paddingTop: "calc(env(safe-area-inset-top) + 2rem)", paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}
           >
             {/* Icon medallion — spring/scale on default, opacity-only under reduced motion */}
             <motion.div
-              initial={reduced ? { opacity: 0 } : { scale: 0.5, opacity: 0, rotate: -8 }}
+              initial={reduced ? false : { scale: 0.5, opacity: 0, rotate: -8 }}
               animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1, rotate: 0 }}
               transition={
                 reduced
@@ -332,7 +332,7 @@ export function CompletionScene({
 
             {eyebrow && (
               <motion.p
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
                 transition={
                   reduced
@@ -347,7 +347,7 @@ export function CompletionScene({
             )}
 
             <motion.h2
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+              initial={reduced ? false : { opacity: 0, y: 14 }}
               animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
               transition={
                 reduced ? { duration: 0.2 } : { delay: 0.24, duration: dur.slow, ease: ease.spring }
@@ -360,7 +360,7 @@ export function CompletionScene({
 
             {subtitle && (
               <motion.p
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                initial={reduced ? false : { opacity: 0, y: 10 }}
                 animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
                 transition={
                   reduced
@@ -394,7 +394,7 @@ export function CompletionScene({
 
             {children && (
               <motion.div
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                initial={reduced ? false : { opacity: 0, y: 14 }}
                 animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
                 transition={
                   reduced

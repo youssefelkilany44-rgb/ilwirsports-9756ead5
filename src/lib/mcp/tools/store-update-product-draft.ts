@@ -38,7 +38,7 @@ export default defineTool({
   name: TOOL,
   title: "Update a product draft (visibility untouched)",
   description:
-    "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. Never invent values the admin did not provide.",
+    "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. For PDP content use description (short paragraphs and verified facts), metadata.benefits (SKU-specific strings), pillars (iman, leadership, workrate, ikhlas, respect), use save_product_draft.page_sections then publish_product_page for ordered custom sections, and faq. Read existing metadata and preserve unrelated keys. Do not copy apparel claims to downloads, external items or XP. Use 1600x2000 4:5 master, WebP/AVIF, short edge >=1200 px, <=1.5 MB, specific alt text. Never invent values the admin did not provide.",
   inputSchema: {
     product_id: z.string().uuid(),
     patch: draftPatchSchema.refine((p) => Object.keys(p).length > 0, "patch must not be empty"),

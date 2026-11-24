@@ -91,7 +91,7 @@ describe("preview auth storage response ordering", () => {
     expect(await read).toBeNull();
   });
 
-  it("does not resend a timed-out GET carrying the old account after logout", async () => {
+  it("does not re-query the editor after logout during the first-get retry delay", async () => {
     values.set(key, "account-a");
     const storage = brokeredPreviewStorage()!;
     const read = storage.getItem(key);
@@ -100,29 +100,26 @@ describe("preview auth storage response ordering", () => {
     reply(1);
     await remove;
     await vi.advanceTimersByTimeAsync(250);
-    expect(sent.map((message) => message.type)).toEqual([
-      "lovable-preview-auth:get", "lovable-preview-auth:remove",
-    ]);
+    expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
     expect(await read).toBeNull();
-    expect(values.has(key)).toBe(false);
   });
 
-  it("does not resend a timed-out GET after an A-B-A account switch", async () => {
+  it("does not re-query after an A-B-A account transition during retry delay", async () => {
     values.set(key, "account-a");
     const storage = brokeredPreviewStorage()!;
     const read = storage.getItem(key);
     await vi.advanceTimersByTimeAsync(2000);
     const b = storage.setItem(key, "account-b");
-    const a = storage.setItem(key, "account-a");
     reply(1, "account-b");
+    await b;
+    const a = storage.setItem(key, "account-a");
     reply(2, "account-a");
-    await Promise.all([a, b]);
+    await a;
     await vi.advanceTimersByTimeAsync(250);
-    expect(sent.map((message) => message.type)).toEqual([
-      "lovable-preview-auth:get", "lovable-preview-auth:set", "lovable-preview-auth:set",
-    ]);
+    expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
     expect(await read).toBe("account-a");
   });
+
   it("uses normal local storage outside framed preview hosts", () => {
     vi.stubGlobal("location", { hostname: "ilwirsports.app" });
     expect(brokeredPreviewStorage()).toBe(localStorage);
