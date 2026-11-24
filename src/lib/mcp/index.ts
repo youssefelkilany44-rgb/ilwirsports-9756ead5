@@ -2,6 +2,11 @@ import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
 import listMediaJobsTool from "./tools/store-media-library-jobs";
 import createMediaDerivativeTool from "./tools/store-media-create-derivative";
 import importMediaArtworkTool from "./tools/store-media-import-artwork";
+import getFeatureFlagsTool from "./tools/store-get-feature-flags";
+import getWebhookDeliveriesTool from "./tools/store-get-webhook-deliveries";
+import listIntegrationsTool from "./tools/store-list-integrations";
+import integrationStatusTool from "./tools/store-get-integration-status";
+import validateIntegrationTool from "./tools/store-validate-integration";
 import validateComponentSchemaTool from "./tools/validate-component-schema";
 import validateThemeTool from "./tools/validate-theme";
 import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
@@ -313,6 +318,11 @@ export default defineMcp({
     adminGetProductDetailTool,
     adminDiagnoseProductTool,
     adminGetChannelFeedStatusTool,
+    listIntegrationsTool,
+    integrationStatusTool,
+    validateIntegrationTool,
+    getFeatureFlagsTool,
+    getWebhookDeliveriesTool,
     adminGetRecentStoreErrorsTool,
     ilwirGenerateProductPageDraftTool,
     ilwirGenerateVideoPromptTool,

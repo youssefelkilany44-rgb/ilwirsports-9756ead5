@@ -116,3 +116,7 @@ add(["store_bulk_product_payment_rails"], {domain:"merchant",access:"staff",audi
 
 add(["store_media_library_jobs","store_media_create_derivative","store_media_import_artwork"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"actor-owned jobs and verified public licensed artwork"});
 add(["store_get_article_skills"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded editorial review receipts and local skill registry"});
+add(["store_list_integrations","store_get_integration_status","store_validate_integration"],
+  {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",resource_scope:"role-filtered canonical feed and payment configuration; no secrets or provider mutation"});
+add(["store_get_feature_flags","store_get_webhook_deliveries"],
+  {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx); narrow persisted record projection",resource_scope:"authorized feature flags or redacted inbound HitPay webhook receipts only"});
