@@ -26,12 +26,15 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   const route = request ? merchantRoute(new URL(request.url).pathname) : null;
   if (route?.kind === "reject") return merchantFailure(404,"noncanonical_merchant_route");
   try {
-    const response = await next();
-    if (request && response instanceof Response && route) {
-      return privateMerchantResponse(route.kind === "mcp"
-        ? await normalizeMcpToolErrorResponse(request, response) : response);
+    const result = await next();
+    // TanStack Start's request next() returns RequestServerResult, not Response.
+    // Preserve its request/context/pathname while replacing the downstream response.
+    if (request && route) {
+      const response = result.response;
+      return { ...result, response: privateMerchantResponse(route.kind === "mcp"
+        ? await normalizeMcpToolErrorResponse(request, response) : response) };
     }
-    return response;
+    return result;
   } catch (error) {
     if (route) return merchantFailure(503,"merchant_transport_unavailable");
     // Structured logging for `requireSupabaseAuth` failures and any other
