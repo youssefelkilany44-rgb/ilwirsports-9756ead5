@@ -37,10 +37,60 @@ const workflows={
     tools:["store_get_import_status","store_retry_import","admin_article_agent_status","admin_article_generate_hero"],
     steps:["Inspect existing job status/receipt before retrying","Confirm action cost, state and user authorization","Invoke only the existing protected workflow","Never claim job finished from a timeout; poll persisted status and audit"],
   },
+  media_library:{
+    audience:"admin",purpose:"Select existing verified artwork or complete an actor-owned signed upload.",
+    tools:["store_media_library_list","store_media_upload_create","store_media_upload_job","store_media_library_edit","store_manage_product_media","admin_get_product_detail"],
+    steps:["Search the verified media library by actual filename, folder or MIME; use returned asset IDs and public URLs.","If a licensed file is missing, request its real MIME and byte count and generate a fresh request ID for a signed upload. Upload the bytes only through the returned signed upload route; never expose the token or upload private paid content.","Finalize the same actor-owned job and inspect its persisted state. A pending or processing job is not an asset.","Read product/gallery identity; preview attachment, reorder or primary-image changes with the exact existing image IDs. Keep grid thumbnail, detail primary, variant artwork and video poster distinct; use a supported action only when actually available.","Confirm exact authorized changes and reread media, product state and receipt. Do not invent a video frame or claim extraction when only a poster URL was supplied."],
+  },
+  visual_page:{
+    audience:"admin",purpose:"Create and manage versioned landing pages and typed sections without executing arbitrary code.",
+    tools:["store_list_pages","store_get_page","store_list_section_types","validate_component_schema","validate_theme","validate_theme_codeblocks","store_visual_page_mutate","store_get_visual_page_receipt"],
+    steps:["List pages and read the actual selected page, document, stable node IDs, revision and version. For creation use a fresh client-generated request and page ID only when the create schema requires them.","Read supported section and block kinds. Validate the complete typed document, preserving real node IDs and sibling order; no arbitrary JavaScript, CSS or HTML.","Preview the exact create/save request and inspect the private working copy. Never treat a draft as published.","For an approved release validate publish readiness and obtain a fresh preview token for the exact version. Confirm only the authorized request.","Read the actor-owned receipt and current release pointer. Check the real public page separately; if a confirmation timed out, read the receipt before retry."],
+  },
+  inventory:{
+    audience:"merchant",purpose:"Inspect actual stock and reconcile a versioned adjustment safely.",
+    tools:["admin_list_products","admin_get_product_detail","store_get_inventory_levels","store_list_low_stock","store_get_inventory_history","store_adjust_inventory","store_operations_health"],
+    steps:["Discover product and variant IDs from real catalog data, not titles alone.","Read on-hand, held, available and unknown/reconciliation states. Follow cursors to completion; do not count preorder or digital items as finite inventory.","Inspect movement history and the expected stock snapshot before previewing any adjustment.","Show exact quantity delta, reason and effect; confirm only the authorized versioned adjustment with its real request and confirmation values.","Read the saved movement receipt and current inventory. Never infer stock from sales totals, clamp unknown counts to zero or replay a timed-out mutation without checking the receipt."],
+  },
+  order_refund:{
+    audience:"merchant",purpose:"Inspect order and refund state without mixing product, membership, league or free-claim ledgers.",
+    tools:["store_list_orders","store_get_order","store_update_order_status","store_refund_order","store_sales_report","store_remote_health"],
+    steps:["List existing orders and select the actual order ID; read exact ownership, classification, payment mode, amount, status and fulfilment evidence.","Treat free claims and actual digital downloads separately from paid sales; do not assume an order is a product order if classification is missing. Use only filters the actual schema supports.","For refunds inspect captured provider reference, refundable balance and prior refund receipts. If the available operation lacks explicit preview/confirmation, stop and request the approved service path.","Confirm the exact authorized amount, currency and idempotency contract; never collect card data or use arbitrary admin writes.","Read provider/ledger outcome and order status before retry; a queued refund is not settled."],
+  },
+  payment_settings:{
+    audience:"merchant",purpose:"Inspect configured product rails and safe payment readiness; never activate live mode as QA.",
+    tools:["admin_list_products","admin_get_product_detail","admin_set_product_payment_rails","admin_payments_health","store_remote_health"],
+    steps:["Find the real product ID and inspect effective supported payment rails. Global OFF or a locked domain must override product preferences.","Use authorized readiness checks; report configured mode and credential-presence booleans only, never secret values.","Preview the exact paid-product rail change if the registered handler supports it; do not assume global configuration or restore operations are available.","Confirm only the requested authorized change. Live-money activation requires separate explicit owner approval and the established safety mechanism.","Read back effective product/global state and distinguish readiness from a captured sandbox or live payment."],
+  },
+  workflow_automation:{
+    audience:"admin",purpose:"Manage durable workflow definitions, command receipts and actual execution status.",
+    tools:["store_list_workflow_runs","validate_workflow","store_manage_workflow"],
+    steps:["Read persisted workflows, versions, budgets, history and dead letters. Use returned workflow/run IDs, or generate a new request ID for a distinct command.","Validate the actual command and allowed trigger/action/condition combination. A valid command is not authorization or an active workflow.","Preview exact command; obtain approval and confirm with the returned token only for that command/version.","Read the command receipt by request ID and then actual run/step history. A queued test is not a completed run.","On timeout inspect receipt and run state before retrying. Pause or cancel only through an authorized command; no arbitrary messages or financial actions."],
+  },
+  article_lifecycle:{
+    audience:"admin",purpose:"Create, review and publish source-backed editorial content with durable receipts.",
+    tools:["store_list_articles","store_get_article","store_create_article","store_update_article","store_set_article_status","admin_article_agent_status","admin_article_agent_plan","admin_article_editorial_overview","admin_article_generate_hero","share_article"],
+    steps:["Discover actual article/product IDs and read current editorial body, author attribution, visibility and hero state.","Preserve manually authored body; use a real approved product thumbnail or verified editorial override, never fabricate author identity or generated imagery.","Inspect agent plan/status, source research, factual corrections, readiness and job receipt before requesting generation or publication.","Preview/confirm supported authorized editorial changes; a queued hero or article job is not published content.","Read the persisted article status, real public canonical page and actual publication/SEO receipts; indexing and crawler refresh cannot be guaranteed."],
+  },
+  store_brain:{
+    audience:"admin",purpose:"Read finance, analytics and operational health with explicit evidence boundaries.",
+    tools:["store_get_brain_finance","admin_get_store_analytics","store_sales_report","store_operations_health","admin_get_recent_store_errors","admin_payments_health"],
+    steps:["Read exact date range, currency, report completeness and basis; distinguish captured/refunded, sandbox, live and unknown historical modes.","Separate free claims and downloads from paid sales, and unique sessions/users from event counts. If a field is unavailable report unknown, not zero.","Inspect operations, stock and payment readiness separately from revenue; do not estimate profit without historical costs.","Read actual error or synchronization receipts for diagnostics. Do not claim a provider feed, tracking or external analytics integration is healthy merely because a configuration exists."],
+  },
+  marketing_campaign:{
+    audience:"admin",purpose:"Use only consent-aware campaign operations that exist and have independent approval.",
+    tools:["admin_campaign_action","admin_send_promo_campaign","store_manage_marketing","admin_get_store_analytics"],
+    steps:["Discover actual campaign or audience state and inspect only supported tool schemas. Do not guess segment IDs or contact addresses.","Preview eligibility, consent, suppression, frequency cap and exact send scope. If required safeguards or receipt tools are unavailable, stop before sending.","Use a test or preview when supported; a campaign draft, scheduled job or queued provider call does not establish delivery.","Confirm the exact approved broadcast with the supported confirmation contract; never perform a mass send as QA.","Verify real send receipts, provider outcomes, unsubscribe/suppression and performance. Do not claim unavailable FCM journey or reward-policy functionality is implemented."],
+  },
+  collection_management:{
+    audience:"merchant",purpose:"Inspect and manage existing authorized collection drafts.",
+    tools:["store_collection_drafts","admin_list_products","admin_get_product_detail","store_remote_health"],
+    steps:["Discover existing collection drafts and actual product IDs; use the current action schema.","Create or update private drafts only where supported; preview exact membership, order and visibility without inventing a collection ID.","Obtain approval for any supported publication operation, otherwise keep the draft private.","Read back the actual collection state and public catalog when released; never claim rules, rollback or publication support absent from current registered handlers."],
+  },
   oauth_reconnect:{
     audience:"developer",purpose:"Diagnose canonical OAuth resource connection without bypassing JWT verification.",
     tools:["echo","store_remote_health","omni_discover_capabilities"],
-    steps:["Connect to https://ilwirsports.app/mcp; confirm protected resource metadata","Reauthorize with the actual Supabase issuer, exact audience and OAuth client claim","Use echo then staff health, then tool discovery","A failed duplicate alias should be repaired independently, not by deleting the working connection"],
+    steps:["Connect to https://ilwirsports.app/mcp; confirm protected resource metadata","On ordinary expiry, use the client's supported OAuth refresh flow and canonical resource; reauthorize only if refresh/consent fails. Do not reuse a token from another resource.","Use echo then staff health, then tool discovery","Retain the working alias. Record a server correlation ID when available; distinguish authentication challenge, resource binding, role lookup, transport outage and an unclassified connector error. Never reset both connections."],
   },
   buyer_checkout:{
     audience:"buyer",purpose:"Buyer UCP catalog/cart/checkout flow via hosted PSP, not merchant MCP.",

@@ -127,3 +127,27 @@ describe("OmniCommerce Domain 5 registered tools and security",()=>{
     expect(playbook.outputSchema).toBeDefined();
   });
 });
+
+describe("Round5 protected workflow guidance",()=>{
+  it.each([
+    ["media_library","store_media_library_list","admin"],["visual_page","store_visual_page_mutate","admin"],
+    ["inventory","store_get_inventory_levels","store_manager"],["order_refund","store_get_order","store_manager"],
+    ["payment_settings","admin_set_product_payment_rails","store_manager"],["workflow_automation","store_manage_workflow","admin"],
+    ["article_lifecycle","store_list_articles","admin"],["store_brain","store_get_brain_finance","admin"],
+    ["marketing_campaign","admin_campaign_action","admin"],["collection_management","store_collection_drafts","store_manager"],
+  ] as const)("returns actual eligible tools for %s, not invented availability",async(workflow,name,role)=>{
+    auth.authenticated=true;auth.role=role;
+    registerOmniRuntimeTools([fake(name),fake("echo")] as any);
+    const r=await guide.handler({workflow},ctx()) as any;
+    expect(r.structuredContent.result.registered_tools).toEqual([name]);
+    expect(r.structuredContent.result.steps.length).toBeGreaterThanOrEqual(4);
+    expect(guide.outputSchema?.result.safeParse(r.structuredContent.result).success).toBe(true);
+  });
+  it("denies the new merchant and admin workflows to a customer",async()=>{
+    auth.authenticated=true;auth.role="none";
+    for(const workflow of ["media_library","visual_page","inventory","order_refund","payment_settings","workflow_automation","article_lifecycle","store_brain","marketing_campaign","collection_management"] as const){
+      const r=await guide.handler({workflow},ctx()) as any;
+      expect(r.isError).toBe(true);
+    }
+  });
+});

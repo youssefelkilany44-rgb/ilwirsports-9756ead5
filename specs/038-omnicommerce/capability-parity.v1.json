@@ -226,7 +226,7 @@
       "candidate": {
         "name": "get_tool_examples",
         "source": "src/lib/mcp/tools/get-tool-examples.ts",
-        "source_sha256": "109c6728af91190f7dc1c83e34522f5aafc1293ca6e460932c2fdc85949b8363",
+        "source_sha256": "92d8ca747b224663193674c7ab60ec41f14447381bab09e432b7a27213655339",
         "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
         "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
         "policy": {

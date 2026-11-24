@@ -15958,6 +15958,16 @@
                 "pricing_checkout",
                 "publishing",
                 "ai_jobs",
+                "media_library",
+                "visual_page",
+                "inventory",
+                "order_refund",
+                "payment_settings",
+                "workflow_automation",
+                "article_lifecycle",
+                "store_brain",
+                "marketing_campaign",
+                "collection_management",
                 "oauth_reconnect",
                 "buyer_checkout"
               ]
