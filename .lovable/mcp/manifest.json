@@ -2356,7 +2356,89 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "feed_status": {
+              "type": "object",
+              "properties": {
+                "production": {
+                  "type": "object",
+                  "properties": {
+                    "google": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "meta": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "tiktok": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "google",
+                    "meta",
+                    "tiktok"
+                  ],
+                  "additionalProperties": false
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "included": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "included",
+                    "skipped"
+                  ],
+                  "additionalProperties": false
+                },
+                "skipped_reasons": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "provider_verified": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "production",
+                "counts",
+                "skipped_reasons",
+                "counts_complete",
+                "provider_verified",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "feed_status"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_list_integrations",
@@ -12907,7 +12989,332 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "sandbox",
+                    "live"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "environment_mode": {
+              "$ref": "#/properties/mode/anyOf/0"
+            },
+            "environment_ready": {
+              "type": "boolean"
+            },
+            "credential_presence_scope": {
+              "type": "string",
+              "const": "environment_only"
+            },
+            "ready_meaning": {
+              "type": "string",
+              "const": "credentials_configured_not_payment_verified"
+            },
+            "has_api_key": {
+              "type": "boolean"
+            },
+            "has_salt": {
+              "type": "boolean"
+            },
+            "live_credentials_present": {
+              "type": "boolean"
+            },
+            "sandbox_credentials_present": {
+              "type": "boolean"
+            },
+            "shared_vars_present": {
+              "type": "boolean"
+            },
+            "secret_names": {
+              "type": "object",
+              "properties": {
+                "sandbox": {
+                  "type": "object",
+                  "properties": {
+                    "HITPAY_SANDBOX_API_KEY": {
+                      "type": "boolean"
+                    },
+                    "HITPAY_SANDBOX_SALT": {
+                      "type": "boolean"
+                    },
+                    "HITPAY_SANDBOX_WEBHOOK_SALT": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "HITPAY_SANDBOX_API_KEY",
+                    "HITPAY_SANDBOX_SALT",
+                    "HITPAY_SANDBOX_WEBHOOK_SALT"
+                  ],
+                  "additionalProperties": false
+                },
+                "live": {
+                  "type": "object",
+                  "properties": {
+                    "HITPAY_LIVE_API_KEY": {
+                      "type": "boolean"
+                    },
+                    "HITPAY_LIVE_SALT": {
+                      "type": "boolean"
+                    },
+                    "HITPAY_LIVE_WEBHOOK_SALT": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "HITPAY_LIVE_API_KEY",
+                    "HITPAY_LIVE_SALT",
+                    "HITPAY_LIVE_WEBHOOK_SALT"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "sandbox",
+                "live"
+              ],
+              "additionalProperties": false
+            },
+            "environments": {
+              "type": "object",
+              "properties": {
+                "sandbox": {
+                  "type": "object",
+                  "properties": {
+                    "apiKey": {
+                      "type": "boolean"
+                    },
+                    "salt": {
+                      "type": "boolean"
+                    },
+                    "webhookSalt": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "apiKey",
+                    "salt",
+                    "webhookSalt"
+                  ],
+                  "additionalProperties": false
+                },
+                "live": {
+                  "$ref": "#/properties/environments/properties/sandbox"
+                }
+              },
+              "required": [
+                "sandbox",
+                "live"
+              ],
+              "additionalProperties": false
+            },
+            "runtime": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "mode": {
+                      "$ref": "#/properties/mode/anyOf/0"
+                    },
+                    "mode_source": {
+                      "type": "string",
+                      "enum": [
+                        "settings",
+                        "env",
+                        "record"
+                      ]
+                    },
+                    "sandbox": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "const": "resolved"
+                            },
+                            "ready": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "credential_source": {
+                              "type": "string",
+                              "enum": [
+                                "env",
+                                "vault"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "ready",
+                            "credential_source"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "const": "unavailable"
+                            },
+                            "ready": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "credential_source": {
+                              "type": "null"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "ready",
+                            "credential_source"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "live": {
+                      "$ref": "#/properties/runtime/anyOf/0/properties/sandbox"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "mode",
+                    "mode_source",
+                    "sandbox",
+                    "live"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "mode": {
+                      "type": "null"
+                    },
+                    "mode_source": {
+                      "type": "null"
+                    },
+                    "sandbox": {
+                      "type": "null"
+                    },
+                    "live": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "mode",
+                    "mode_source",
+                    "sandbox",
+                    "live"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "salt_fingerprints": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^HITPAY_(?:(?:LIVE|SANDBOX)_(?:STANDBY_|WEBHOOK_)?|WEBHOOK_)?SALT(?:#\\d+)?$"
+                      },
+                      "fingerprint": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{6}$"
+                      },
+                      "length": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "fingerprint",
+                      "length"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "api": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/salt_fingerprints/properties/event/items"
+                  }
+                }
+              },
+              "required": [
+                "event",
+                "api"
+              ],
+              "additionalProperties": false
+            },
+            "salt_fingerprint_scope": {
+              "type": "string",
+              "const": "environment_only"
+            },
+            "reason_recorded_in_request": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "ok",
+            "mode",
+            "ready",
+            "environment_mode",
+            "environment_ready",
+            "credential_presence_scope",
+            "ready_meaning",
+            "has_api_key",
+            "has_salt",
+            "live_credentials_present",
+            "sandbox_credentials_present",
+            "shared_vars_present",
+            "secret_names",
+            "environments",
+            "runtime",
+            "salt_fingerprints",
+            "salt_fingerprint_scope",
+            "reason_recorded_in_request"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_security_findings",
