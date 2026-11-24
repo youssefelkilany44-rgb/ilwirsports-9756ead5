@@ -6,7 +6,9 @@ import { getVisibleOmniTools, omniRegisteredSnapshot, visibleOmniDefinition } fr
 export const toolNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,99}$/);
 export async function developerPrincipal(ctx: ToolContext) {
   if (!ctx.isAuthenticated()) return null;
-  return resolveVerifiedPrincipal(ctx, true);
+  const principal = await resolveVerifiedPrincipal(ctx, true);
+  if (principal.authenticated !== true) throw new Error("unverified principal");
+  return principal;
 }
 export function visibleDefinition(name: string, principal: Awaited<ReturnType<typeof resolveVerifiedPrincipal>>) {
   const meta = getVisibleOmniTools(omniRegisteredSnapshot(), principal).find(t => t.name === name);

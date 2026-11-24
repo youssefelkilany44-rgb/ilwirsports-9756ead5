@@ -7,6 +7,10 @@ import getWebhookDeliveriesTool from "./tools/store-get-webhook-deliveries";
 import listIntegrationsTool from "./tools/store-list-integrations";
 import integrationStatusTool from "./tools/store-get-integration-status";
 import validateIntegrationTool from "./tools/store-validate-integration";
+import listStoreCapabilitiesTool from "./tools/list-store-capabilities";
+import listToolsByDomainTool from "./tools/list-tools-by-domain";
+import diagnoseToolErrorTool from "./tools/diagnose-tool-error";
+import getMcpHealthTool from "./tools/get-mcp-health";
 import validateComponentSchemaTool from "./tools/validate-component-schema";
 import validateThemeTool from "./tools/validate-theme";
 import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
@@ -300,6 +304,10 @@ export default defineMcp({
   }),
   tools: wrapTools([
     echoTool,
+    listStoreCapabilitiesTool,
+    listToolsByDomainTool,
+    diagnoseToolErrorTool,
+    getMcpHealthTool,
     storeRemoteHealthTool,
     storeRemoteProductReceiptsTool,
     storeRemoteImportFailuresTool,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { annotation, docVersion, readDeveloper, recovery } from "../domains/developer-reference.server";
 import { checkToolPayload, toolNameSchema, visibleDefinition } from "../domains/developer-guidance.server";
 const examples:Readonly<Record<string,readonly unknown[]>>={
+ list_store_capabilities:[{limit:5}],list_tools_by_domain:[{domain:"merchant",limit:5}],diagnose_tool_error:[{code:"timeout"}],get_mcp_health:[{}],
  echo:[{text:"connection-check"}],get_my_permissions:[{}],learn_ilwir_api:[{}],get_api_version:[{}],get_deprecations:[{}],
  search_docs_chunks:[{query:"product",limit:5}],get_tool_help:[{name:"echo"}],
  introspect_store_schema:[{name:"echo"}],fetch_full_docs:[{id:"tool:echo"}],
@@ -19,7 +20,7 @@ const examples:Readonly<Record<string,readonly unknown[]>>={
  validate_theme:[{payload_json:'{"title":"Validation example"}',require_publishable:false}],
  validate_component_schema:[{kind:"homepage_section",payload_json:'{"kind":"rich_text","payload":{"body":"Validation example"}}'}],
  validate_theme_codeblocks:[{language:"json",kind:"visual_document",code:'{"title":"Validation example"}'}],
- omni_get_workflow_guide:[{workflow:"media_library"},{workflow:"visual_page"},{workflow:"inventory"},{workflow:"workflow_automation"}],
+ omni_get_workflow_guide:[{workflow:"media_library"},{workflow:"visual_page"},{workflow:"inventory"},{workflow:"workflow_automation"},{workflow:"integration_diagnostics"},{workflow:"customer_account"}],
 };
 export default defineTool({
  name:"get_tool_examples",title:"Get schema-validated safe argument examples",

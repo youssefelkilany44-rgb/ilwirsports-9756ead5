@@ -38,6 +38,13 @@ describe("OmniCommerce SDK-generated committed MCP manifest",()=>{
       expect(tool?.annotations?.readOnlyHint).toBe(true);
     }
   });
+  it("publishes every named developer contract and twenty workflow choices",()=>{
+    for(const name of ["learn_ilwir_api","search_docs_chunks","fetch_full_docs","introspect_store_schema","list_store_capabilities","list_tools_by_domain","get_tool_help","get_tool_examples","validate_tool_payload","validate_store_schema","validate_theme","validate_component_schema","validate_theme_codeblocks","validate_workflow","get_api_version","get_deprecations","diagnose_tool_error","get_my_permissions","get_mcp_health"]){
+      expect(get(name)?.inputSchema).toBeDefined();
+      expect(get(name)?.outputSchema?.properties?.result).toBeDefined();
+    }
+    expect(get("omni_get_workflow_guide").inputSchema.properties.workflow.enum).toHaveLength(20);
+  });
   it("preserves no raw payment secrets and no unknown tool names",()=>{
     expect(manifest.mcp.tools.some((t:any)=>/^execute_sql$|^raw_charge$/.test(t.name)))
       .toBe(false);

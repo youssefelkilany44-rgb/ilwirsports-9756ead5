@@ -120,3 +120,5 @@ add(["store_list_integrations","store_get_integration_status","store_validate_in
   {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",resource_scope:"role-filtered canonical feed and payment configuration; no secrets or provider mutation"});
 add(["store_get_feature_flags","store_get_webhook_deliveries"],
   {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx); narrow persisted record projection",resource_scope:"authorized feature flags or redacted inbound HitPay webhook receipts only"});
+add(["list_store_capabilities","list_tools_by_domain","diagnose_tool_error","get_mcp_health"],
+  {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified identity and canonical role-filtered discovery/health; error-code guidance only",resource_scope:"caller-visible registered metadata, current invocation and documented recovery"});
