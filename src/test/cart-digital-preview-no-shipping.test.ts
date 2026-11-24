@@ -59,6 +59,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       query.eq = () => query;
       query.order = () => query;
       query.then = (resolve: (value: unknown) => unknown) => {
+        if(table==="commerce_welcome_blocking_orders_v1")return Promise.resolve({count:cartHarness.paidCount,error:cartHarness.paidReadError?{message:cartHarness.paidReadError}:null}).then(resolve);
         const nestedProjection = query.fields.match(/products:product_id\([^)]*\)/)?.[0] ?? "";
         const selected = nestedProjection.slice(nestedProjection.indexOf("(") + 1, -1).split(/,\s*/);
         const data = table === "cart_items"
@@ -77,7 +78,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         cartHarness.rowsReturned.push({ table, data });
         return Promise.resolve({ data, error: error ? { message: error } : null }).then(resolve);
       };
-      query.maybeSingle = async () => ({ data: { id: "cart-a" }, error: null });
+      query.maybeSingle = async () => table==="commerce_welcome_claims"?{data:cartHarness.welcomeClaim,error:cartHarness.welcomeReadError?{message:cartHarness.welcomeReadError}:null}:{ data: { id: "cart-a" }, error: null };
       return query;
     },
   },
@@ -130,7 +131,7 @@ async function preview(products: Array<Record<string, unknown> | null>, override
           : { data: { id: "cart-a" }, error: null };
         query.single = async () => ({ data: { id: "cart-a" }, error: null });
         query.then = (resolve: (value: unknown) => unknown) =>
-          Promise.resolve(table === "orders"
+          Promise.resolve(table === "commerce_welcome_blocking_orders_v1"
             ? { count: cartHarness.paidCount, error: cartHarness.paidReadError ? { message: cartHarness.paidReadError } : null }
             : { count: 1, error: null }).then(resolve);
         return query;

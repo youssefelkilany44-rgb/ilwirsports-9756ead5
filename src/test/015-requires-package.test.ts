@@ -20,7 +20,7 @@ beforeEach(() => membership.mockResolvedValue({ ok: true, tier: "pro" }));
 function client(overrides: Record<string, any> = {}) {
   const results: Record<string, any> = {
     product_variants: { data: [], error: null },
-    orders: { count: 1, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },

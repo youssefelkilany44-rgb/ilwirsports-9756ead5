@@ -176,7 +176,7 @@ function quoteClient() {
       }],
       error: null,
     },
-    orders: { count: 0, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 0, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },
