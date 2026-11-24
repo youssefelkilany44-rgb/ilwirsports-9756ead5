@@ -25,6 +25,11 @@ describe("verified share diagnostics",()=>{
   expect(inspectShareHead(real)["og:title"]).toEqual(["Real & tested"]);
   expect(inspectShareHead(html().replace("</head>","<script>const x='</head>'"))).toEqual({});
  });
+ it("does not treat metadata outside the explicit head as verified",async()=>{
+  const late=html().replace("</head><body>","<body>").replace("<head>","<head></head>");
+  expect(inspectShareHead(late)["og:title"]).toBeUndefined();
+  const f=await mockFetch(late);expect((await checkShare(input,true,undefined,f as typeof fetch)).links).toBeNull();
+ });
  it("rejects unsupported and conflicting X-card values",async()=>{
   for(const markup of [html().replace('content="summary_large_image"','content="not-a-card"'),html('<meta name="twitter:card" content="summary">')]){
    const f=await mockFetch(markup);const r=await checkShare(input,true,undefined,f as typeof fetch);

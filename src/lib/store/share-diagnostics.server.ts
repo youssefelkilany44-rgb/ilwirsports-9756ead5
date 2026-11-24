@@ -13,9 +13,14 @@ function readShareHead(html:string):Record<string,string[]>|null{
  const root=doc.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="html");
  const head=root?.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="head");
  if(!head?.sourceCodeLocation?.startTag||!head.sourceCodeLocation.endTag)return null;
+ const start=head.sourceCodeLocation.startTag.endOffset,end=head.sourceCodeLocation.endTag.startOffset;
  const tags:Record<string,string[]>={};
  for(const node of head.childNodes){
   if(!("tagName" in node)||(node.tagName!=="meta"&&node.tagName!=="link"))continue;
+  // HTML5 may reparent metadata appearing after the explicit head. Only
+  // accept tags actually authored between the source head boundaries.
+  const location=node.sourceCodeLocation;
+  if(!location||location.startOffset<start||location.endOffset>end)continue;
   const attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value.slice(0,2048)]));
   const key=node.tagName==="link"?attrs.rel?.toLowerCase()==="canonical"?"canonical":"":(attrs.property??attrs.name??"").toLowerCase();
   const value=key==="canonical"?attrs.href:attrs.content;
