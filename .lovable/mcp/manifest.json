@@ -66,7 +66,137 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "remote_health": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "result": {
+                  "type": "string",
+                  "const": "authenticated_staff_remote_handler_executed"
+                },
+                "checked_at_utc": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resource": {
+                  "type": "string",
+                  "const": "https://ilwirsports.app/mcp"
+                },
+                "actor_role": {
+                  "type": "string"
+                },
+                "oauth_role_check": {
+                  "type": "string",
+                  "const": "passed"
+                },
+                "granted_oauth_scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 30
+                },
+                "scope_enforcement": {
+                  "type": "string",
+                  "const": "ROLE_ONLY_CURRENTLY; PER_FAMILY_SCOPE_CONTRACT_NOT_PROVEN"
+                },
+                "connectivity_scope": {
+                  "type": "string",
+                  "const": "THIS_TOOL_ONLY"
+                },
+                "hosted_pc_off_acceptance": {
+                  "type": "string",
+                  "const": "NOT_TESTED"
+                },
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "family": {
+                        "type": "string"
+                      },
+                      "source_tool_examples": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "source_defined": {
+                        "type": "boolean"
+                      },
+                      "remote_write_verified": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "pc_off_execution_verified": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "remaining_acceptance": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "family",
+                      "source_tool_examples",
+                      "source_defined",
+                      "remote_write_verified",
+                      "pc_off_execution_verified",
+                      "remaining_acceptance"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_steps": {
+                  "type": "object",
+                  "properties": {
+                    "other_tools": {
+                      "type": "string"
+                    },
+                    "alias_error": {
+                      "type": "string"
+                    },
+                    "high_risk": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "other_tools",
+                    "alias_error",
+                    "high_risk"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "schema_version",
+                "result",
+                "checked_at_utc",
+                "resource",
+                "actor_role",
+                "oauth_role_check",
+                "granted_oauth_scopes",
+                "scope_enforcement",
+                "connectivity_scope",
+                "hosted_pc_off_acceptance",
+                "next_steps"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "remote_health"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_remote_product_receipts",
@@ -147,7 +277,104 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "import_failures": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0"
+                },
+                "source": {
+                  "type": "string",
+                  "const": "mcp_tool_calls"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "own",
+                    "all_staff"
+                  ]
+                },
+                "failures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "receipt_id": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "string",
+                        "enum": [
+                          "import_product_url_as_draft",
+                          "store_import_marketplace_product",
+                          "store_create_product_from_json",
+                          "store_retry_import"
+                        ]
+                      },
+                      "failed_at": {
+                        "type": "string"
+                      },
+                      "error_code": {
+                        "type": "string"
+                      },
+                      "duration_ms": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "receipt_id",
+                      "tool",
+                      "failed_at",
+                      "error_code",
+                      "duration_ms"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "returned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "provider_job_status": {
+                  "type": "string",
+                  "const": "not_covered"
+                }
+              },
+              "required": [
+                "schema_version",
+                "source",
+                "scope",
+                "failures",
+                "returned",
+                "has_more",
+                "next_before",
+                "provider_job_status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "import_failures"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_collection_drafts",
@@ -404,7 +631,203 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "operations_health": {
+              "type": "object",
+              "properties": {
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "preorder": {
+                        "type": "boolean"
+                      },
+                      "product_kind": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "variants": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "recorded_stock": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "recorded_reserved": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "available_units_estimate": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "packages": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "title": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "price_cents": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "title",
+                            "price_cents"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "package_price_mismatches": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown_package_assignments": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "status",
+                      "active",
+                      "preorder",
+                      "product_kind",
+                      "variants",
+                      "recorded_stock",
+                      "recorded_reserved",
+                      "available_units_estimate",
+                      "packages",
+                      "package_price_mismatches",
+                      "unknown_package_assignments",
+                      "warnings"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "shipping": {
+                  "type": "object",
+                  "properties": {
+                    "configured_regions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "region": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "rate_cents": {
+                            "type": "number"
+                          },
+                          "free_above_cents": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "region",
+                          "label",
+                          "currency",
+                          "rate_cents",
+                          "free_above_cents"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "non_malaysia_regions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "malaysia_only_configured": {
+                      "type": "boolean"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "configured_regions",
+                    "non_malaysia_regions",
+                    "malaysia_only_configured",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                },
+                "read_only": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": [
+                "products",
+                "shipping",
+                "read_only"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "operations_health"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_manage_kit_prices",
@@ -10699,6 +11122,990 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "learn_ilwir_api",
+        "title": "Learn the ILWIR API and safe agent workflow",
+        "description": "Read-only onboarding for authenticated agents. Explains current role-visible discovery, schema inspection, argument validation, execution and receipt verification; distinguishes merchant MCP from buyer transport.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "visible_tools": {
+                  "type": "integer"
+                },
+                "merchant_resource": {
+                  "type": "string"
+                },
+                "buyer_resource": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "aliases": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capability": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "string"
+                      },
+                      "caveat": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "capability",
+                      "tool",
+                      "caveat"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "visible_tools",
+                "merchant_resource",
+                "buyer_resource",
+                "steps",
+                "aliases",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "search_docs_chunks",
+        "title": "Search role-visible tool documentation",
+        "description": "Read-only searchable documentation derived from currently registered tool descriptions, exact policy metadata and input fields. Returns stable tool reference IDs for fetch_full_docs. Search does not execute tools or expose hidden tools.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "domain": {
+              "type": "string",
+              "enum": [
+                "merchant",
+                "buyer",
+                "customer",
+                "developer",
+                "ai_operations"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 10
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string",
+                        "enum": [
+                          "merchant",
+                          "buyer",
+                          "customer",
+                          "developer",
+                          "ai_operations"
+                        ]
+                      },
+                      "access": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string"
+                      },
+                      "read_only": {
+                        "type": "boolean"
+                      },
+                      "input_fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "output_schema_declared": {
+                        "type": "boolean"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
+                        "type": "string"
+                      },
+                      "confirmation": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "idempotency": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "description",
+                      "domain",
+                      "access",
+                      "risk",
+                      "read_only",
+                      "input_fields",
+                      "output_schema_declared",
+                      "authority",
+                      "resource_scope",
+                      "confirmation",
+                      "idempotency"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "version",
+                "total",
+                "items",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "fetch_full_docs",
+        "title": "Fetch an authorized tool reference and schema",
+        "description": "Read-only exact tool documentation by tool:<registered_name> returned by search_docs_chunks. Includes SDK-generated input and declared output schema as JSON strings and current role-policy metadata. No arbitrary file, URL or database access.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^tool:[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string",
+                      "enum": [
+                        "merchant",
+                        "buyer",
+                        "customer",
+                        "developer",
+                        "ai_operations"
+                      ]
+                    },
+                    "access": {
+                      "type": "string"
+                    },
+                    "risk": {
+                      "type": "string"
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    },
+                    "input_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "output_schema_declared": {
+                      "type": "boolean"
+                    },
+                    "authority": {
+                      "type": "string"
+                    },
+                    "resource_scope": {
+                      "type": "string"
+                    },
+                    "confirmation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "idempotency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "domain",
+                    "access",
+                    "risk",
+                    "read_only",
+                    "input_fields",
+                    "output_schema_declared",
+                    "authority",
+                    "resource_scope",
+                    "confirmation",
+                    "idempotency"
+                  ],
+                  "additionalProperties": false
+                },
+                "input_schema_json": {
+                  "type": "string"
+                },
+                "output_schema_json": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recovery": {
+                  "type": "string"
+                },
+                "verification": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "reference",
+                "input_schema_json",
+                "output_schema_json",
+                "recovery",
+                "verification"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "introspect_store_schema",
+        "title": "Inspect a role-visible registered API schema",
+        "description": "Read-only contract introspection for an authorized registered tool. Returns exact SDK-generated input and declared output JSON Schema, not unrestricted SQL, database metadata, records or secrets.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "input_schema_json": {
+                  "type": "string"
+                },
+                "output_schema_json": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "name",
+                "input_schema_json",
+                "output_schema_json",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_api_version",
+        "title": "Get the executing ILWIR contract version",
+        "description": "Read-only. Reports the executing common contract and documentation format versions and role-visible registry size. Does not claim a deployment SHA or negotiated protocol version.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "contract_version": {
+                  "type": "string"
+                },
+                "documentation_version": {
+                  "type": "string"
+                },
+                "visible_tools": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contract_version",
+                "documentation_version",
+                "visible_tools",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_deprecations",
+        "title": "Read current documented compatibility guidance",
+        "description": "Read-only. Returns currently documented role-visible compatibility equivalents; does not declare an existing tool removed or deprecated without a recorded policy.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "known_deprecations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "compatibility": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capability": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "string"
+                      },
+                      "caveat": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "capability",
+                      "tool",
+                      "caveat"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "known_deprecations",
+                "compatibility",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_tool_examples",
+        "title": "Get schema-validated safe argument examples",
+        "description": "Read-only curated examples validated against the actual registered input shape, never executed. No invented product, order, asset or page IDs; unavailable examples are explicitly reported.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "examples_json": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "coverage": {
+                  "type": "string",
+                  "enum": [
+                    "validated_examples",
+                    "not_authored"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "name",
+                "examples_json",
+                "coverage",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_tool_help",
+        "title": "Get help for an authorized ILWIR tool",
+        "description": "Read-only. Inspect a registered tool's role eligibility, input fields, declared output coverage and action guidance. Use the exact MCP tools/list inputSchema for parameter types; this never grants resource access or executes the tool.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string"
+                },
+                "risk": {
+                  "type": "string"
+                },
+                "read_only": {
+                  "type": "boolean"
+                },
+                "input_fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "output_schema_declared": {
+                  "type": "boolean"
+                },
+                "authority": {
+                  "type": "string"
+                },
+                "resource_scope": {
+                  "type": "string"
+                },
+                "confirmation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "idempotency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "description",
+                "domain",
+                "access",
+                "risk",
+                "read_only",
+                "input_fields",
+                "output_schema_declared",
+                "authority",
+                "resource_scope",
+                "confirmation",
+                "idempotency",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_tool_payload",
+        "title": "Validate arguments without executing an ILWIR tool",
+        "description": "Read-only preflight for a role-visible registered tool. Pass the proposed arguments as a JSON object string (up to 16000 characters). Checks the actual input shape and rejects unknown top-level fields; never executes, echoes values, approves a mutation, or verifies business rules.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            },
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "name",
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_store_schema",
+        "title": "Validate a proposed product-create contract",
+        "description": "Merchant read-only. Checks the canonical product-create business contract, including free versus paid price, kind-specific fields, supported currency and capability atoms. Does not create a draft, verify stock or authorize publication. Use validate_tool_payload for the exact MCP argument wrapper.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string",
+                  "const": "product_create"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_my_permissions",
+        "title": "Inspect your verified ILWIR role eligibility",
+        "description": "Read-only. Resolve the caller's current staff roles and host eligibility using the existing authenticated RLS and role resolver. Reports role-visible tool count, not access to any particular order, session, payment or private record.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "staff_roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "host_eligible": {
+                  "type": "boolean"
+                },
+                "visible_tool_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "staff_roles",
+                "host_eligible",
+                "visible_tool_count",
+                "checked_at",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "omni_discover_capabilities",

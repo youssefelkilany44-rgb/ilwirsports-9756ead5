@@ -86,3 +86,10 @@ add(["admin_staff_recovery"],
   {domain:"merchant",access:"staff",audience:["admin","super_admin","tournament_manager","moderator"],authority:"requireStaff([...COMPETITION_ROLES, moderator])",resource_scope:"specific recovery action checks"});
 add(["admin_article_agent_status","admin_article_agent_plan","admin_article_editorial_overview","admin_article_generate_hero"],
   {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin",resource_scope:"authorized editorial/AI operation; existing action/confirmation constraints"});
+
+add(["get_tool_help","validate_tool_payload","get_my_permissions"],
+  {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified caller role resolution; no tool execution",resource_scope:"caller-visible registered metadata and own role eligibility only"});
+add(["learn_ilwir_api","search_docs_chunks","fetch_full_docs","introspect_store_schema","get_api_version","get_deprecations","get_tool_examples"],
+  {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified caller role resolution; read-only registered reference",resource_scope:"caller-visible registered API metadata and safe curated examples only"});
+
+add(["validate_store_schema"], {domain:"developer",access:"staff",audience:STORE,authority:"verified caller role and product draft tool visibility; no target execution",resource_scope:"canonical merchant product-create contract only"});

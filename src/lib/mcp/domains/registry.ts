@@ -18,6 +18,7 @@ const TOOL_NAME=/^[a-z][a-z0-9_]{0,99}$/;
 // Exact reviewed policy table; never classify by tool-name prefixes.
 const explicit=new WeakMap<object,OmniToolRegistration>();
 let current:readonly OmniRuntimeTool[]=Object.freeze([]);
+let definitions:ReadonlyMap<string,ToolDefinition<any,any>>=new Map();
 
 export function buildOmniRegistry<T extends ToolDefinition<any,any>>(tools:readonly T[]):OmniRuntimeTool[]{
   const seen=new Set<string>();
@@ -48,7 +49,7 @@ export function buildOmniRegistry<T extends ToolDefinition<any,any>>(tools:reado
   });
 }
 export function registerOmniRuntimeTools<T extends ToolDefinition<any,any>>(tools:T[]):T[]{
-  current=Object.freeze(buildOmniRegistry(tools));return tools;
+  current=Object.freeze(buildOmniRegistry(tools)); definitions=new Map(tools.map(tool=>[tool.name,tool])); return tools;
 }
 export function omniRegisteredSnapshot():readonly OmniRuntimeTool[]{return current;}
 export function getVisibleOmniTools(catalog:readonly OmniRuntimeTool[],
@@ -88,4 +89,10 @@ export function composeOmniDomainModules(modules:readonly OmniDomainModule[]):To
   buildOmniRegistry(tools);
   for(const r of registrations)explicit.set(r.tool,Object.freeze({...r,audience:Object.freeze([...r.audience])}));
   return tools;
+}
+
+/** Internal server guidance lookup. Never expose raw definitions to the client. */
+export function visibleOmniDefinition(name:string, principal:Parameters<typeof getVisibleOmniTools>[1]):ToolDefinition<any,any>|undefined {
+  if(!getVisibleOmniTools(current,principal).some(t=>t.name===name))return undefined;
+  return definitions.get(name);
 }

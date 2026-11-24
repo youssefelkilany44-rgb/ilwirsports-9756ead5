@@ -1,0 +1,23 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { annotation, docVersion, readDeveloper, recovery } from "../domains/developer-reference.server";
+import { checkToolPayload, toolNameSchema, visibleDefinition } from "../domains/developer-guidance.server";
+const examples:Readonly<Record<string,readonly unknown[]>>={
+ echo:[{text:"connection-check"}],get_my_permissions:[{}],learn_ilwir_api:[{}],get_api_version:[{}],get_deprecations:[{}],
+ search_docs_chunks:[{query:"product",limit:5}],get_tool_help:[{name:"echo"}],
+ introspect_store_schema:[{name:"echo"}],fetch_full_docs:[{id:"tool:echo"}],
+ validate_tool_payload:[{name:"echo",payload_json:'{"text":"connection-check"}'}],
+ omni_discover_capabilities:[{domain:"merchant",limit:5}],omni_get_error_playbook:[{code:"timeout"}],
+};
+export default defineTool({
+ name:"get_tool_examples",title:"Get schema-validated safe argument examples",
+ description:"Read-only curated examples validated against the actual registered input shape, never executed. No invented product, order, asset or page IDs; unavailable examples are explicitly reported.",
+ inputSchema:{name:toolNameSchema},
+ outputSchema:{result:z.object({version:z.string(),name:z.string(),examples_json:z.array(z.string()),coverage:z.enum(["validated_examples","not_authored"]),note:z.string()})},
+ annotations:annotation,
+ handler:({name},ctx)=>readDeveloper(ctx,p=>{
+  const target=visibleDefinition(name,p); if(!target)return null;
+  const valid=(Object.hasOwn(examples,name)?examples[name]:[]).map(x=>JSON.stringify(x)).filter(raw=>checkToolPayload(raw,target.definition.inputSchema??{}).valid);
+  return {version:docVersion,name,examples_json:valid,coverage:valid.length?"validated_examples":"not_authored",note:recovery};
+ })
+});

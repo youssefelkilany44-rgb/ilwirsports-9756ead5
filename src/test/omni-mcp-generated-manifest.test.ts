@@ -24,13 +24,13 @@ describe("OmniCommerce SDK-generated committed MCP manifest",()=>{
     expect(new Set(names).size).toBe(names.length);
     for(const n of ["echo","admin_select","store_manage_kit_prices",
       "store_publish_product_with_confirmation","get_my_profile",
-      "omni_discover_capabilities","omni_get_workflow_guide","omni_get_error_playbook"])
+      "omni_discover_capabilities","omni_get_workflow_guide","omni_get_error_playbook","get_tool_help","validate_tool_payload","get_my_permissions"])
       expect(names).toContain(n);
     expect(index).toContain("wrapTools([");
   });
   it("new developer tools all have machine-readable input and output schemas",()=>{
     for(const name of ["omni_discover_capabilities","omni_get_workflow_guide",
-      "omni_get_error_playbook"]){
+      "omni_get_error_playbook","get_tool_help","validate_tool_payload","get_my_permissions"]){
       const tool=get(name);
       expect(tool?.description?.length).toBeGreaterThan(60);
       expect(tool?.inputSchema?.properties).toBeDefined();
