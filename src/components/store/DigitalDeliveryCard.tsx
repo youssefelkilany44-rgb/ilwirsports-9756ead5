@@ -47,6 +47,7 @@ export interface DigitalDeliveryCardProps {
   orderId: string;
   guestToken?: string | null;
   isPaid: boolean;
+  isFreeOrder?: boolean;
   status: string;
   /** Client cache scope only. The server always resolves the real caller from the request token. */
   viewerKey?: string | null;
@@ -61,6 +62,7 @@ export function DigitalDeliveryCard({
   orderId,
   guestToken,
   isPaid,
+  isFreeOrder = false,
   status,
   viewerKey = null,
   whatsappNumber,
@@ -325,8 +327,8 @@ export function DigitalDeliveryCard({
               data-testid="live-order-status-chip"
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400"
             >
-              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Paid & Active
+              <span className="size-1.5 rounded-full bg-emerald-400" />
+              {isFreeOrder ? "Free access confirmed" : "Paid & Active"}
             </span>
           ) : isReview ? (
             <span
@@ -355,10 +357,10 @@ export function DigitalDeliveryCard({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-pearl">
             <QrIcon className="size-4 text-emerald-400" />
-            <span>Order Passport QR</span>
+            <span>Secure receipt QR</span>
           </div>
           <p className="text-[11px] text-mist leading-relaxed">
-            Scan to view receipt, check fulfillment updates, or retrieve digital keys on any device.
+            Scan to open your secure order receipt. Sign-in or receipt authorization may be required.
           </p>
         </div>
       </div>
