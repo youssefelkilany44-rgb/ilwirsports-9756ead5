@@ -49,6 +49,7 @@ import {
 import { setOrderProductionLock, transitionOrder } from "@/lib/store-admin.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
+import { OrderOperationalTimeline } from "@/components/admin/OrderOperationalTimeline";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
 import { useHasAnyStaffRole } from "@/lib/use-is-admin";
 import { openWhatsAppChat } from "@/lib/external-open";
@@ -1106,6 +1107,7 @@ function OrderDetailPage() {
           )}
         </Section>
 
+        <OrderOperationalTimeline orderId={id} />
         <DigitalDownloadsSection orderId={id} />
 
         {/* Notes */}
