@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { buildImportDraftRow, type NormalizedImport } from "@/lib/product-import-normalize";
 import { productSchema } from "@/lib/store-product-schema";
 
@@ -80,7 +79,8 @@ export async function persistImportDraft(
 ): Promise<SavedDraft> {
   // Fetch time can change between retries; product facts must not.
   const { fetchedAt: _fetchedAt, ...facts } = normalized;
-  const payloadHash = createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(facts)));
+  const payloadHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const row = buildImportDraftRow(normalized, crypto.randomUUID());
     const { validation_intent: _intent, ...productData } = productSchema.parse(row);
