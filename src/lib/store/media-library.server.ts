@@ -15,7 +15,7 @@ function ensurePublishable(mime:string){if(mime==="application/pdf")throw new Er
 async function digest(bytes:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")}
 async function verifyPublicBytes(a:{path:string;mime:string;bytes:number;sha256:string}){
  const url=published.getPublicUrl(a.path).data.publicUrl;
- const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000),headers:{accept:a.mime}});
+ const response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(15000),headers:{accept:a.mime}});
  if(!response.ok||response.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!==a.mime){await response.body?.cancel().catch(()=>undefined);throw new Error("Public asset HTTP or content type verification failed.");}
  const raw=await readCappedResponseBody(response,a.bytes);
  if(raw.byteLength!==a.bytes||await digest(Uint8Array.from(raw).buffer)!==a.sha256||detectMediaMime(raw)!==a.mime)throw new Error("Public asset byte verification failed.");

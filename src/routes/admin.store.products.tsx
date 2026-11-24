@@ -1,3 +1,4 @@
+import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 /**
  * Admin — STORE PASS H product management.
  * Modularized per S-P01 (lines reduced from 4,184 to < 470).
@@ -137,6 +138,7 @@ function ProductsPage() {
     videoUrl: string | null;
   } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [shareFor,setShareFor]=useState<string|null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
@@ -743,6 +745,7 @@ function ProductsPage() {
                                 Preview
                               </Link>
                             )}
+                            {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs" onClick={()=>setShareFor(p.slug)}>Share</button>}
                             {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                               <button type="button"
                                 onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
@@ -860,6 +863,7 @@ function ProductsPage() {
                             Preview
                           </Link>
                         )}
+                        {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setShareFor(p.slug)}>Share</button>}
                         {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                           <button type="button"
                             onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
@@ -971,6 +975,12 @@ function ProductsPage() {
         </StoreAdminSurfaceState>
       </div>
 
+      <Dialog open={shareFor!==null} onOpenChange={open=>{if(!open)setShareFor(null)}}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card">
+          <DialogTitle>Verify product sharing</DialogTitle><DialogDescription>Check the actual published product, not the private draft.</DialogDescription>
+          {shareFor&&<StoreShareDiagnostics kind="product" slug={shareFor}/>}
+        </DialogContent>
+      </Dialog>
       <Dialog open={mediaFor !== null} onOpenChange={(open) => { if (!open) setMediaFor(null); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
           <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>

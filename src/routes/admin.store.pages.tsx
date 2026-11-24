@@ -3,20 +3,19 @@ import {useServerFn} from "@tanstack/react-start";
 import {useState,useRef,useEffect} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {toast} from "sonner";
-import QRCode from "qrcode";
+import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 import {VisualPageEditor} from "@/components/admin/VisualPageEditor";
 import {defaultDocument,pageKind,pageSlug,visualDocumentSchema,type VisualDocument} from "@/lib/store/visual-page";
 import {type PageMutation,type PageState,type PageReceipt,livePageAction} from "@/lib/store/visual-page-input";
-import {listVisualPagesFn,getVisualPageFn,previewVisualPageFn,confirmVisualPageFn,getVisualPageReceiptFn,readLiveVisualPageFn} from "@/lib/store/visual-page.functions";
+import {listVisualPagesFn,getVisualPageFn,previewVisualPageFn,confirmVisualPageFn,getVisualPageReceiptFn} from "@/lib/store/visual-page.functions";
 import {getMyStorePerms} from "@/lib/store-admin.functions";
-import {brandedUrl} from "@/lib/routes";
 
 export const Route=createFileRoute("/admin/store/pages")({component:VisualPages});
 const button="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-sm hover:border-emerald-500 disabled:opacity-40 focus-visible:outline";
 const input="min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm";
 type OpenPage={page:PageState;document:VisualDocument;history:{revision:number;created_at:string}[]};
 function VisualPages(){
- const list=useServerFn(listVisualPagesFn),get=useServerFn(getVisualPageFn),preview=useServerFn(previewVisualPageFn),apply=useServerFn(confirmVisualPageFn),receipt=useServerFn(getVisualPageReceiptFn),live=useServerFn(readLiveVisualPageFn),perms=useServerFn(getMyStorePerms);
+ const list=useServerFn(listVisualPagesFn),get=useServerFn(getVisualPageFn),preview=useServerFn(previewVisualPageFn),apply=useServerFn(confirmVisualPageFn),receipt=useServerFn(getVisualPageReceiptFn),perms=useServerFn(getMyStorePerms);
  const qc=useQueryClient();
  const [search,setSearch]=useState(""),[offset,setOffset]=useState(0);
  const pages=useQuery({queryKey:["visual-pages",offset,search],queryFn:()=>list({data:{offset,search}})});
@@ -29,7 +28,6 @@ function VisualPages(){
  const [pending,setPending]=useState<{request:PageMutation;token:string;before:PageState|null}|null>(null);
  const [lastReceipt,setLastReceipt]=useState<PageReceipt|null>(null);
  const [uncertain,setUncertain]=useState<string|null>(null);
- const [share,setShare]=useState<{url:string;whatsapp:string;qr:string;revision:number}|null>(null),[campaign,setCampaign]=useState("");
  const lock=useRef(false);
  const dirty=!!current&&!!doc&&JSON.stringify(current.document)!==JSON.stringify(doc);
  useEffect(()=>{if(!dirty)return;const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard)},[dirty]);
@@ -40,11 +38,11 @@ function VisualPages(){
  }
  async function open(id:string){
   const data=await get({data:{id}});
-  setCurrent(data);setDoc(data.document);setRevision(data.page.draft_revision);setShare(null);
+  setCurrent(data);setDoc(data.document);setRevision(data.page.draft_revision);
  }
  function select(id:string){if(!dirty||confirm("Discard unsaved changes?"))void run(()=>open(id))}
  async function prepare(request:PageMutation){
-  setLastReceipt(null);setUncertain(null);setShare(null);
+  setLastReceipt(null);setUncertain(null);
   const result=await preview({data:request});setPending(result);
  }
  async function execute(){
@@ -85,18 +83,6 @@ function VisualPages(){
    if(action==="schedule"){const date=new Date(schedule);if(!Number.isFinite(date.valueOf()))throw new Error("Choose a publication time.");request.publishAt=date.toISOString();}
    await prepare(request);
   })
- }
- async function shareLive(){
-  if(!current)return;
-  const released=await live({data:{slug:current.page.slug}});
-  if(!released)throw new Error("This page has no public release.");
-  const url=new URL(brandedUrl("/pages/"+released.slug));
-  if(campaign.trim()){
-   if(!/^[a-z0-9_-]{1,64}$/i.test(campaign))throw new Error("Campaign name must be 1–64 letters, numbers, underscores or hyphens.");
-   url.searchParams.set("utm_source","ilwir");url.searchParams.set("utm_medium","share");url.searchParams.set("utm_campaign",campaign);
-  }
-  const whatsapp="https://wa.me/?text="+encodeURIComponent(released.document.title+" | ILWIR SPORTS\n"+url.href);
-  setShare({url:url.href,whatsapp,qr:await QRCode.toDataURL(url.href,{width:240,margin:2,errorCorrectionLevel:"M"}),revision:released.revision});
  }
  const disabled=busy||!!pending;
  return <main className="min-w-0 space-y-4 p-3 sm:p-6">
@@ -144,8 +130,7 @@ function VisualPages(){
     {!current.page.archived&&canPublish&&current.page.kind!=="template"&&<div className="flex flex-wrap items-end gap-2"><label className="block min-w-0 flex-1 text-xs">Schedule publication (local time)<input type="datetime-local" className={input} value={schedule} onChange={e=>setSchedule(e.target.value)}/></label><button type="button" className={button} disabled={disabled||dirty||!schedule} onClick={()=>action("schedule")}>Schedule</button></div>}
     <div className="flex flex-wrap items-end gap-2"><label className="block flex-1 text-xs">Revision history<select className={input} value={revision} onChange={e=>setRevision(Number(e.target.value))}>{current.history.map(r=><option key={r.revision} value={r.revision}>r{r.revision} · {new Date(r.created_at).toLocaleString()}</option>)}</select></label><button type="button" className={button} disabled={disabled||dirty||current.page.archived} onClick={()=>action("restore")}>Restore to draft</button>{canPublish&&current.page.kind!=="template"&&<button type="button" className={button} disabled={disabled||dirty||current.page.archived} onClick={()=>action("rollback")}>Publish historical revision</button>}</div>
     <div className="flex flex-wrap items-end gap-2"><label className="block flex-1 text-xs">Use saved template<select className={input} value={template} onChange={e=>setTemplate(e.target.value)}><option value="">Select template</option>{pages.data?.items.filter(p=>p.kind==="template"&&!p.archived&&p.id!==current.page.id).map(p=><option key={p.id} value={p.id}>{p.slug}</option>)}</select></label><button type="button" className={button} disabled={disabled||!template||current.page.archived} onClick={()=>void run(async()=>{if(!confirm("Replace the current draft layout with this template? Save is still required."))return;const source=await get({data:{id:template}});if(source.page.kind!=="template")throw new Error("Invalid template");setDoc({...doc,nodes:source.document.nodes,settings:source.document.settings});})}>Apply template copy</button></div>
-    <div className="flex flex-wrap items-end gap-2"><label className="block flex-1 text-xs">Optional campaign attribution<input className={input} value={campaign} onChange={e=>setCampaign(e.target.value)}/></label><button type="button" disabled={disabled||current.page.kind==="template"} className={button} onClick={()=>void run(shareLive)}>Generate released-page share</button></div>
-    {share&&<div className="flex flex-wrap gap-3 rounded-xl border border-border p-3"><img alt="QR code for the released page" src={share.qr} className="h-28 w-28 rounded-lg bg-white"/><div className="min-w-0 flex-1 space-y-2"><p className="text-xs">Published revision {share.revision}</p><a href={share.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm underline">{share.url}</a><div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>void navigator.clipboard.writeText(share.url).then(()=>toast.success("Copied")).catch(()=>toast.error("Copy failed"))}>Copy</button><a href={share.whatsapp} target="_blank" rel="noopener noreferrer" className={button}>WhatsApp</a></div></div></div>}
+    {current.page.kind!=="template"&&!current.page.archived&&<StoreShareDiagnostics key={current.page.id+":"+current.page.version} kind="page" slug={current.page.slug}/>}
    </div>
    <VisualPageEditor key={current.page.id} document={doc} onChange={setDoc} disabled={disabled||current.page.archived}/>
   </section>}
