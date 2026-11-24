@@ -1,3 +1,4 @@
+import {projectStoreNavigation,STORE_NAVIGATION_SLUG,navigationLinks} from "./store-navigation";
 import {publicVisualDocument} from "./visual-sources";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
@@ -49,10 +50,14 @@ export async function previewPageMutation(actor:string,input:unknown){
   if(before.archived&&request.action!=="unarchive")throw new Error("visual_archived");
   if(["publish","schedule","rollback"].includes(request.action)){
    if(before.kind==="template"||/^qa(-|$)/.test(before.slug))throw new Error("visual_private_page");
-   validatePublishablePage(await document(before.id,request.targetRevision??before.draft_revision));
+   const saved=validatePublishablePage(await document(before.id,request.targetRevision??before.draft_revision));
+   if(before.slug===STORE_NAVIGATION_SLUG){
+    if(before.kind!=="landing"||navigationLinks(projectStoreNavigation(saved)).length===0)throw new Error("Store navigation requires a visible header/footer link.");
+   }
   }
   if(request.action==="restore")await document(before.id,request.targetRevision!);
  }
+ if(request.action==="create"&&request.slug===STORE_NAVIGATION_SLUG&&request.kind!=="landing")throw new Error("Store navigation uses a landing document.");
  if(request.action==="schedule"&&Date.parse(request.publishAt!)<=Date.now())throw new Error("visual_schedule_future_required");
  return {request,before,token:issueConfirmToken({actorId:actor,tool:TOOL,target:request.id,fingerprint:fp(request)})};
 }

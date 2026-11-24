@@ -1,3 +1,4 @@
+import {StoreNavigation} from "@/components/store/StoreNavigation";
 import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { RefreshCw, ArrowRight, ShoppingBag } from "lucide-react";
@@ -267,7 +268,9 @@ function ProductRoute() {
         // DEV builds so the exact throw is diagnosable, and the boundary
         // reports the stack — customers never see internal error text.
         <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
+          <StoreNavigation placement="header"/>
           <ProductDetail slug={slug} source="live" mode="real" />
+          <StoreNavigation placement="footer"/>
         </QueryErrorBoundary>
       )}
     </FeatureGate>

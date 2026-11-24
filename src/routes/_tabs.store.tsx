@@ -1,3 +1,4 @@
+import {StoreNavigation} from "@/components/store/StoreNavigation";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -133,10 +134,12 @@ export const Route = createFileRoute("/_tabs/store")({
           <noscript>
             <style>{`[data-ilwir-store-reveal] { opacity: 1 !important; transform: none !important; }`}</style>
           </noscript>
+          <StoreNavigation placement="header"/>
           <Storefront
             source="live" mode="real" initialHome={publicCatalog}
             initialCategory={search?.c} initialQuery={search?.q}
           />
+          <StoreNavigation placement="footer"/>
         </ReportingErrorBoundary>
       </FeatureGate>
     );

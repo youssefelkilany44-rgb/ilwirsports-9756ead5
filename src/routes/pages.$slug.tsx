@@ -1,3 +1,5 @@
+import {StoreNavigation} from "@/components/store/StoreNavigation";
+import {STORE_NAVIGATION_SLUG} from "@/lib/store/store-navigation";
 import {getVisualCollectionsFn} from "@/lib/store/collection-release.functions";
 import {visualSourceRequest} from "@/lib/store/visual-sources";
 import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
@@ -8,7 +10,7 @@ import {pageSlug} from "@/lib/store/visual-page";
 import {brandedUrl,APP_BRAND} from "@/lib/routes";
 export const Route=createFileRoute("/pages/$slug")({
  loader:async({params})=>{
-  if(!pageSlug.safeParse(params.slug).success)throw notFound();
+  if(params.slug===STORE_NAVIGATION_SLUG||!pageSlug.safeParse(params.slug).success)throw notFound();
   const page=await readLiveVisualPageFn({data:{slug:params.slug}});
   if(!page)throw notFound();
   const product=visualSourceRequest(page.document,"product"),article=visualSourceRequest(page.document,"article"),collection=visualSourceRequest(page.document,"collection");
@@ -27,5 +29,5 @@ export const Route=createFileRoute("/pages/$slug")({
   const title=doc.title+" | "+APP_BRAND;
   return {meta:[{title},{name:"description",content:doc.description},{name:"robots",content:"index,follow"},{property:"og:title",content:title},{property:"og:description",content:doc.description},{property:"og:url",content:canonical},{property:"og:type",content:"website"},...entitySocialMeta({title,description:doc.description,image})],links:[{rel:"canonical",href:canonical}]};
  },
- component:()=>{const {page,products,articles,collections}=Route.useLoaderData();return <main className="mx-auto max-w-7xl px-2 py-4 sm:px-6"><nav aria-label="Store navigation" className="mb-4 flex items-center justify-between px-2"><a href="/store" className="min-h-11 py-3 text-sm font-semibold">ILWIR SPORTS · Store</a></nav><VisualPageRenderer document={page.document} products={products} articles={articles} collections={collections}/></main>;},
+ component:()=>{const {page,products,articles,collections}=Route.useLoaderData();return <main className="mx-auto max-w-7xl px-2 py-4 sm:px-6"><StoreNavigation placement="header"/><nav aria-label="Store navigation" className="mb-4 flex items-center justify-between px-2"><a href="/store" className="min-h-11 py-3 text-sm font-semibold">ILWIR SPORTS · Store</a></nav><VisualPageRenderer document={page.document} products={products} articles={articles} collections={collections}/><StoreNavigation placement="footer"/></main>;},
 });

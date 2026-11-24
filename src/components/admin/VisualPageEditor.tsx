@@ -1,3 +1,5 @@
+import {projectStoreNavigation,STORE_NAVIGATION_SLUG} from "@/lib/store/store-navigation";
+import {StoreNavigationRenderer} from "@/components/store/StoreNavigation";
 import {getVisualCollectionsFn} from "@/lib/store/collection-release.functions";
 import {visualSourceRequest} from "@/lib/store/visual-sources";
 import {useState,useRef,useMemo,useEffect} from "react";
@@ -13,7 +15,7 @@ import {blockKinds,sectionKinds,childrenOf,duplicateNode,removeNode,reorderNodes
 const input="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const btn="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:border-emerald-500 disabled:opacity-40 focus-visible:outline";
 const readable=(s:string)=>s.replaceAll("_"," ");
-export function VisualPageEditor({document:doc,onChange,disabled=false}:{document:VisualDocument;onChange:(d:VisualDocument)=>void;disabled?:boolean}){
+export function VisualPageEditor({document:doc,onChange,disabled=false,slug}:{document:VisualDocument;onChange:(d:VisualDocument)=>void;disabled?:boolean;slug?:string}){
  const [selected,setSelected]=useState<string|null>(null);
  const [sectionKind,setSectionKind]=useState<VisualNode["kind"]>("hero_image");
  const [blockKind,setBlockKind]=useState<VisualNode["kind"]>("text");
@@ -22,6 +24,7 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
  const [dragging,setDragging]=useState<string|null>(null);
  const selectedNode=doc.nodes.find(n=>n.id===selected);
  const preview=useMemo(()=>visualDocumentSchema.safeParse(doc),[doc]);
+ const navigationPreview=useMemo(()=>{if(slug!==STORE_NAVIGATION_SLUG)return null;try{return projectStoreNavigation(doc)}catch{return null}},[doc,slug]);
  const catalog=useServerFn(getVisualCatalogFn);
  const product=visualSourceRequest(doc,"product"),article=visualSourceRequest(doc,"article");
  const articleReader=useServerFn(getVisualArticlesFn);
@@ -103,6 +106,7 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
      <label className="block text-xs">Public video URL<input className={input} value={selectedNode.settings.video} onChange={e=>setting("video",e.target.value)}/></label>
      <MerchantArtworkPicker key={selectedNode.id+"poster"} label="Video poster" value={selectedNode.settings.poster||null} videoUrl={selectedNode.settings.video||null} onChange={url=>setting("poster",url??"")}/>
     </>}
+    {selectedNode.kind==="navigation"&&<label className="block text-xs">Navigation placement<select className={input} value={selectedNode.settings.navigationPlacement} onChange={e=>setting("navigationPlacement",e.target.value as VisualNode["settings"]["navigationPlacement"])}>{["body","header","footer"].map(v=><option key={v}>{v}</option>)}</select></label>}
     {selectedNode.kind==="countdown"&&<label className="block text-xs">Ends at (ISO date/time with offset)<input className={input} placeholder="2026-12-01T20:00:00+08:00" value={selectedNode.settings.endsAt} onChange={e=>setting("endsAt",e.target.value)}/></label>}
     {["featured_product","product_grid","related_products"].includes(selectedNode.kind)&&<>
      <label className="block text-xs">Product slugs (comma separated; blank = latest public products)<input className={input} value={selectedNode.settings.productSlugs.join(",")} onChange={e=>setting("productSlugs",e.target.value===""?[]:e.target.value.split(",").map(s=>s.trim()))}/></label>
@@ -116,7 +120,7 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
   <div className="min-w-0 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold"><Eye size={16}/> Draft preview</h2><div className="flex gap-1">{(["mobile","desktop"] as const).map(v=><button type="button" key={v} onClick={()=>setDevice(v)} aria-pressed={device===v} className={btn+(device===v?" border-emerald-500":"")}>{v}</button>)}</div></div>
    <p className="text-xs text-muted-foreground">Private preview. Purchase and navigation links are disabled.</p>
-   {!preview.success?<p role="alert" className="rounded-xl border border-rose-500/50 p-3 text-sm text-rose-300">{preview.error.issues[0]?.message??"Invalid settings"}</p>:<div className="mx-auto min-w-0 overflow-hidden rounded-xl border border-border" style={{maxWidth:device==="mobile"?375:1024}}><VisualPageRenderer document={preview.data} products={products.data??[]} articles={articles.data??[]} collections={collections.data??[]} preview viewport={device}/></div>}
+   {!preview.success?<p role="alert" className="rounded-xl border border-rose-500/50 p-3 text-sm text-rose-300">{preview.error.issues[0]?.message??"Invalid settings"}</p>:<div className="mx-auto min-w-0 overflow-hidden rounded-xl border border-border" style={{maxWidth:device==="mobile"?375:1024}}>{slug===STORE_NAVIGATION_SLUG?(navigationPreview?<><StoreNavigationRenderer navigation={navigationPreview} placement="header" preview viewport={device}/><div className="p-6 text-center text-sm text-muted-foreground">Store content remains unchanged</div><StoreNavigationRenderer navigation={navigationPreview} placement="footer" preview viewport={device}/></>:<p role="alert" className="p-3 text-sm">Add header/footer navigation sections and labelled button links or groups.</p>):<VisualPageRenderer document={preview.data} products={products.data??[]} articles={articles.data??[]} collections={collections.data??[]} preview viewport={device}/>}</div>}
    {(products.isError||articles.isError||collections.isError)&&<p role="alert" className="text-xs text-rose-300">Public catalog preview could not be loaded.</p>}
   </div>
  </div>

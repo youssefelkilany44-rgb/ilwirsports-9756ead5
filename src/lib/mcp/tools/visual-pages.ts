@@ -35,7 +35,7 @@ export const visualPageSchemaTool=defineTool({
 });
 export const mutateVisualPageTool=defineTool({
  name:"store_visual_page_mutate",title:"Preview or confirm visual page change",
- description:"Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. Public pages use /pages/{slug}; templates and QA drafts never publish.",
+ description:"Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. Public pages use /pages/{slug}; templates and QA drafts never publish. The reserved landing slug ilwir-store-navigation uses navigation sections with navigationPlacement=header/footer, labelled button links, and optional labelled groups. Its release changes the store menu, not a public landing URL.",
  inputSchema:{request:pageMutationSchema,token:z.string().max(512).optional()},
  annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false},
  handler:async({request,token},ctx)=>{const g=await requireAdmin(ctx);if(!g.ok)return guardError(g);

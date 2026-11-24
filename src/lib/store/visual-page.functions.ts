@@ -1,3 +1,4 @@
+import {STORE_NAVIGATION_SLUG} from "./store-navigation";
 import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
@@ -14,9 +15,11 @@ export const confirmVisualPageFn=createServerFn({method:"POST"}).middleware([req
 export const getVisualPageReceiptFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth])
  .inputValidator((d:unknown)=>pageIdSchema.parse(d)).handler(async({context,data})=>(await import("./visual-page.server")).getVisualPageReceipt(context.userId,data.id));
 export const readLiveVisualPageFn=createServerFn({method:"GET"})
- .inputValidator((d:unknown)=>z.object({slug:pageSlug}).strict().parse(d)).handler(async({data})=>(await import("./visual-page.server")).readLiveVisualPage(data.slug));
+ .inputValidator((d:unknown)=>z.object({slug:pageSlug}).strict().parse(d)).handler(async({data})=>data.slug===STORE_NAVIGATION_SLUG?null:(await import("./visual-page.server")).readLiveVisualPage(data.slug));
 export const getVisualCatalogFn=createServerFn({method:"GET"})
  .inputValidator((d:unknown)=>z.object({slugs:z.array(pageSlug).max(100),latest:z.boolean()}).strict().parse(d))
  .handler(async({data})=>(await import("./visual-catalog.server")).readVisualCatalog(data.slugs,data.latest));
 
 export const getVisualArticlesFn=createServerFn({method:"GET"}).inputValidator((d:unknown)=>z.object({slugs:z.array(pageSlug).max(100),latest:z.boolean()}).strict().parse(d)).handler(async({data})=>(await import("./visual-articles.server")).readVisualArticles(data.slugs,data.latest));
+
+export const getReleasedStoreNavigationFn=createServerFn({method:"GET"}).handler(async()=>(await import("./store-navigation.server")).readReleasedStoreNavigation());

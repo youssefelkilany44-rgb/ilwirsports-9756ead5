@@ -1,3 +1,4 @@
+import {defaultStoreNavigation,STORE_NAVIGATION_SLUG} from "@/lib/store/store-navigation";
 import {createFileRoute} from "@tanstack/react-router";
 import {useServerFn} from "@tanstack/react-start";
 import {useState,useRef,useEffect} from "react";
@@ -69,7 +70,7 @@ function VisualPages(){
   void run(async()=>{
    if(dirty)throw new Error("Save or discard the current draft first.");
    if(!pageSlug.safeParse(newSlug).success)throw new Error("Use a unique lowercase slug, e.g. winter-training.");
-   const content=duplicate&&current?visualDocumentSchema.parse({...current.document,title:newTitle}):defaultDocument(newTitle);
+   const content=duplicate&&current?visualDocumentSchema.parse({...current.document,title:newTitle}):newSlug===STORE_NAVIGATION_SLUG?defaultStoreNavigation():defaultDocument(newTitle);
    await prepare({id:crypto.randomUUID(),expected:0,requestId:crypto.randomUUID(),action:"create",slug:newSlug,kind,document:content});
   });
  }
@@ -102,6 +103,8 @@ function VisualPages(){
    </section>
    <fieldset disabled={disabled} className="min-w-0 space-y-2 rounded-xl border border-border p-3">
     <legend className="px-1 font-semibold">Create or duplicate</legend>
+    <button type="button" className={button} onClick={()=>{setNewTitle("Store navigation");setNewSlug(STORE_NAVIGATION_SLUG);setKind("landing")}}>Prepare global store navigation draft</button>
+    <p className="text-xs text-muted-foreground">The reserved navigation document controls optional header/footer menus only after an explicit saved revision release. Existing app navigation and legal footer remain.</p>
     <label className="block text-xs">Title<input className={input} value={newTitle} onChange={e=>setNewTitle(e.target.value)}/></label>
     <label className="block text-xs">URL slug<input className={input} value={newSlug} onChange={e=>setNewSlug(e.target.value.toLowerCase())}/></label>
     <label className="block text-xs">Page type<select className={input} value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>{pageKind.options.map(k=><option key={k}>{k}</option>)}</select></label>
@@ -130,9 +133,9 @@ function VisualPages(){
     {!current.page.archived&&canPublish&&current.page.kind!=="template"&&<div className="flex flex-wrap items-end gap-2"><label className="block min-w-0 flex-1 text-xs">Schedule publication (local time)<input type="datetime-local" className={input} value={schedule} onChange={e=>setSchedule(e.target.value)}/></label><button type="button" className={button} disabled={disabled||dirty||!schedule} onClick={()=>action("schedule")}>Schedule</button></div>}
     <div className="flex flex-wrap items-end gap-2"><label className="block flex-1 text-xs">Revision history<select className={input} value={revision} onChange={e=>setRevision(Number(e.target.value))}>{current.history.map(r=><option key={r.revision} value={r.revision}>r{r.revision} · {new Date(r.created_at).toLocaleString()}</option>)}</select></label><button type="button" className={button} disabled={disabled||dirty||current.page.archived} onClick={()=>action("restore")}>Restore to draft</button>{canPublish&&current.page.kind!=="template"&&<button type="button" className={button} disabled={disabled||dirty||current.page.archived} onClick={()=>action("rollback")}>Publish historical revision</button>}</div>
     <div className="flex flex-wrap items-end gap-2"><label className="block flex-1 text-xs">Use saved template<select className={input} value={template} onChange={e=>setTemplate(e.target.value)}><option value="">Select template</option>{pages.data?.items.filter(p=>p.kind==="template"&&!p.archived&&p.id!==current.page.id).map(p=><option key={p.id} value={p.id}>{p.slug}</option>)}</select></label><button type="button" className={button} disabled={disabled||!template||current.page.archived} onClick={()=>void run(async()=>{if(!confirm("Replace the current draft layout with this template? Save is still required."))return;const source=await get({data:{id:template}});if(source.page.kind!=="template")throw new Error("Invalid template");setDoc({...doc,nodes:source.document.nodes,settings:source.document.settings});})}>Apply template copy</button></div>
-    {current.page.kind!=="template"&&!current.page.archived&&<StoreShareDiagnostics key={current.page.id+":"+current.page.version} kind="page" slug={current.page.slug}/>}
+    {current.page.slug!==STORE_NAVIGATION_SLUG&&current.page.kind!=="template"&&!current.page.archived&&<StoreShareDiagnostics key={current.page.id+":"+current.page.version} kind="page" slug={current.page.slug}/>}
    </div>
-   <VisualPageEditor key={current.page.id} document={doc} onChange={setDoc} disabled={disabled||current.page.archived}/>
+   <VisualPageEditor key={current.page.id} slug={current.page.slug} document={doc} onChange={setDoc} disabled={disabled||current.page.archived}/>
   </section>}
  </main>;
 }

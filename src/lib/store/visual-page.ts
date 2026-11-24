@@ -13,6 +13,7 @@ const media = z.string().max(2048).refine(v=>v===""||safeThemeMedia(v)!==null,"U
 export const pageHref = z.string().max(400).refine(v => v === "" || /^\/(?:store|privacy|terms|shipping-returns|guidelines|(?:product|pages|blog|collections)\/[a-z0-9]+(?:-[a-z0-9]+)*|blog)$/.test(v),"Use a canonical public page link.");
 const nodeSettings = z.object({
  heading:boundedText(160), text:boundedText(2400), image:media, mobileImage:media, video:media, poster:media,
+ navigationPlacement:z.enum(["body","header","footer"]).default("body"),
  alt:boundedText(240), label:boundedText(80), href:pageHref.default(""),
  endsAt:z.string().datetime({offset:true}).or(z.literal("")).default(""),
  align:z.enum(["left","center","right"]).default("left"),
