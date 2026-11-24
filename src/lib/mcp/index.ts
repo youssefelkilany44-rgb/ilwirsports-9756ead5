@@ -96,6 +96,7 @@ import storeSetProductActiveTool from "./tools/store-set-product-active";
 import storeDeleteProductTool from "./tools/store-delete-product";
 // 021 T043 — signed upload grant (preview metadata only; grant on confirm, audited first).
 import storeCreateDigitalUploadTool from "./tools/store-create-digital-upload";
+import storeUploadDigitalAssetInlineTool from "./tools/store-upload-digital-asset-inline";
 // 021 T044 — link or unlink a package on product variants (owner decision 2026-10-19).
 import storeManageProductPackagesTool from "./tools/store-manage-product-packages";
 // Spec 017 FR-017-20..31 — guided session creation, payment console, marketing, media
@@ -327,6 +328,7 @@ export default defineMcp({
     storeSetProductActiveTool,
     storeDeleteProductTool,
     storeCreateDigitalUploadTool,
+    storeUploadDigitalAssetInlineTool,
     storeManageProductPackagesTool,
     hostSearchVenueTool,
     hostUploadPaymentQrTool,
