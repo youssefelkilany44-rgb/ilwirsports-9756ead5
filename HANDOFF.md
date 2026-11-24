@@ -8487,3 +8487,11 @@ Source 3e14bdab0 / 108c16855 / b73bbbb02 / c4ed7c449 / 085512d58 pushed. HTML5 s
 Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted storage renditions, adaptive featured/gallery frames, free-price display, QR policy, MCP media guidance. Fixed stale receipt mock and narrow skeleton. No migrations or payment changes. Release gate and deployment receipts remain separate.
 
 2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
+
+## 2026-11-25 MYT — Agent05 R10 settlement correction
+
+- Recovered prior full guard exit0 at f6e3ae340 and independent review with four P2s. R9 shared handoff pending statements are superseded by actual logs.
+- Wishlist settlement now validates exact receipt fields and checks provider_accepted against the attempted outcome in both normal and malformed-start paths; inbox delivery must remain unknown/null. No automatic resend on uncertainty.
+- Nine regressions reproduced before repair (13 pass/9 fail); after repair wishlist+campaign suites 30/30 passed. Scoped ESLint exit0. Provider sends remain disabled and no production data was changed.
+- Isolated Agent05 frontend/media workers handle the other three review findings. Exact file ownership recorded in R10-OWNERSHIP.json and R10-MEDIA-OWNERSHIP.json in shared bus.
+- NOT DONE: independent re-review, integrated guard, dependent migration, deployment and live provider acceptance. Production remains separately evidenced.
