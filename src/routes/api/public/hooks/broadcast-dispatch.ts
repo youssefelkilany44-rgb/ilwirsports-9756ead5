@@ -27,6 +27,8 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
           .from("notification_campaigns")
           .select("id")
           .eq("status", "queued")
+          .neq("campaign_type","marketing_email")
+          .neq("category","promos")
           .lte("scheduled_for", nowIso)
           .order("scheduled_for", { ascending: true })
           .limit(20);
@@ -39,7 +41,19 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
           const r = await dispatchCampaign(row.id);
           results.push({ id: row.id, ...r });
         }
-        return Response.json({ processed: results.length, results });
+        // Marketing is a separate typed channel of the same scheduler. Never
+        // convert an approved email into an admin announcement.
+        const emailResults: Array<{id:string;state:string}>=[];
+        if(process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"){
+          const {data:emailDue,error:emailErr}=await supabaseAdmin.rpc("omni_marketing_email_due_campaigns" as never,{p_limit:3} as never);
+          if(emailErr||!Array.isArray(emailDue)||!emailDue.every(id=>typeof id==="string"))return Response.json({processed:results.length,results,email_state:"query_failed"},{status:503});
+          const {dispatchMarketingCampaign}=await import("@/lib/email/marketing-campaign-worker.server");
+          for(const id of emailDue as string[]){
+            try{const r=await dispatchMarketingCampaign(id);emailResults.push({id,state:r.state});}
+            catch{emailResults.push({id,state:"receipt_unavailable"});}
+          }
+        }
+        return Response.json({ processed: results.length, results, emailResults });
       },
     },
   },

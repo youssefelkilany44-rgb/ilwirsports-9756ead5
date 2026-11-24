@@ -13,28 +13,18 @@ import {
   MARKETING_HEADER_UNSUBSCRIBE,
   MARKETING_HEADER_UNSUBSCRIBE_POST,
   MARKETING_UNSUBSCRIBE_POST_VALUE,
-  selectMarketingAudience,
-  signUnsubscribeToken,
-  unsubscribeUrlFor,
-  type MarketingConsentRow,
 } from "@/lib/email/marketing-consent";
-import {
-  deliverMarketingEmail,
-  marketingFooter,
-  type MarketingLedger,
-  type MarketingTransport,
-} from "@/lib/email/marketing-send";
 import {
   fingerprintConfirmState,
   issueConfirmToken,
-  redeemConfirmTokens,
+  verifyConfirmToken,
 } from "@/lib/mcp/tools/_confirm-token";
 import { checkNoPii } from "@/lib/notification-matrix";
 import { isInQuietHours, QUIET_HOURS_TZ } from "@/lib/quiet-hours";
-import type { Json } from "@/integrations/supabase/types";
+import type { Locale } from "@/lib/i18n";
+import { normalizeMarketingLink } from "@/lib/email/campaign-link-policy";
 
 const MARKET_OFFSET_MS = 8 * 60 * 60 * 1000;
-const CHUNK_SIZE = 200;
 const CONFIRM_TOOL = "marketing_email_campaign";
 const CONFIRM_TARGET = "campaign:email_send";
 
@@ -84,285 +74,74 @@ export function resolveCampaignQuietHoursSchedule(
 
 export async function loadConsentedMarketingRecipients(
   audience: AudienceInput,
-  now: Date = new Date(),
 ): Promise<{
-  consentedMap: Map<string, MarketingConsentRow>;
-  consentedIds: string[];
-  dailyCapSuppressedIds: string[];
+  candidateIds: string[];
+  consentedCount: number;
+  cappedCount: number;
+  otherSuppressed: number;
   eligibleIds: string[];
 }> {
+  if (!["all","tokens","sports","tiers","store_buyers"].includes(audience.type)) throw new Error("email_audience_not_verified");
   const resolved = await resolveAudienceUserIds(audience);
   let candidateIds: string[];
   if (resolved === null) {
-    const { data, error } = await supabaseAdmin
+    const { data, error, count } = await supabaseAdmin
       .from("marketing_email_consent")
-      .select("user_id, opted_in, opted_in_at, unsubscribed_at")
+      .select("user_id, opted_in, opted_in_at, unsubscribed_at", {count:"exact"})
       .eq("opted_in", true)
       .is("unsubscribed_at", null)
-      .limit(50_000);
-    if (error) throw new Error("[consent_lookup_failed] Could not read marketing_email_consent.");
+      .order("user_id").limit(501);
+    if (error || count===null || count!==data?.length || count>500) throw new Error("email_audience_incomplete_or_over_500");
     candidateIds = (data ?? []).map((r) => r.user_id);
   } else {
     candidateIds = Array.from(new Set(resolved));
   }
 
-  const consentedMap = new Map<string, MarketingConsentRow>();
-  for (let i = 0; i < candidateIds.length; i += CHUNK_SIZE) {
-    const slice = candidateIds.slice(i, i + CHUNK_SIZE);
-    const { data, error } = await supabaseAdmin
-      .from("marketing_email_consent")
-      .select("user_id, opted_in, opted_in_at, unsubscribed_at")
-      .in("user_id", slice);
-    if (error) throw new Error("[consent_lookup_failed] Could not verify recipient opt-in records.");
-    for (const row of (data ?? []) as MarketingConsentRow[]) {
-      consentedMap.set(row.user_id, row);
-    }
-  }
-
-  const consentedIds = selectMarketingAudience(candidateIds, consentedMap);
-  if (consentedIds.length === 0) {
-    return { consentedMap, consentedIds: [], dailyCapSuppressedIds: [], eligibleIds: [] };
-  }
-
-  const dayStart = mytDayStartIso(now);
-  const cappedToday = new Set<string>();
-  for (let i = 0; i < consentedIds.length; i += CHUNK_SIZE) {
-    const slice = consentedIds.slice(i, i + CHUNK_SIZE);
-    const [emailCapRes, pushCapRes] = await Promise.all([
-      supabaseAdmin
-        .from("marketing_email_deliveries")
-        .select("user_id")
-        .in("user_id", slice)
-        .in("status", ["sent", "queued"])
-        .gte("created_at", dayStart),
-      supabaseAdmin
-        .from("notification_history")
-        .select("user_id")
-        .in("user_id", slice)
-        .eq("category", "promos")
-        .gte("created_at", dayStart),
-    ]);
-    for (const r of emailCapRes.data ?? []) {
-      if (r.user_id) cappedToday.add(r.user_id);
-    }
-    for (const r of pushCapRes.data ?? []) {
-      if (r.user_id) cappedToday.add(r.user_id);
-    }
-  }
-
-  const dailyCapSuppressedIds: string[] = [];
-  const eligibleIds: string[] = [];
-  for (const id of consentedIds) {
-    if (cappedToday.has(id)) dailyCapSuppressedIds.push(id);
-    else eligibleIds.push(id);
-  }
-
-  return { consentedMap, consentedIds, dailyCapSuppressedIds, eligibleIds };
+  if (candidateIds.length>500) throw new Error("email_audience_over_500");
+  const result=await supabaseAdmin.rpc("omni_marketing_email_preview" as never,{p_users:candidateIds} as never);
+  if(result.error||!result.data)throw new Error("email_eligibility_unavailable");
+  const r=result.data as {consented_recipients:number;frequency_cap_suppressed:number;other_suppressed:number;eligible_user_ids:string[]};
+  const counts=[r.consented_recipients,r.frequency_cap_suppressed,r.other_suppressed];
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||!Array.isArray(r.eligible_user_ids)||r.eligible_user_ids.some(id=>!candidateIds.includes(id))||new Set(r.eligible_user_ids).size!==r.eligible_user_ids.length||r.consented_recipients!==r.frequency_cap_suppressed+r.other_suppressed+r.eligible_user_ids.length||r.consented_recipients>candidateIds.length)throw new Error("email_eligibility_invalid");
+  return {candidateIds,consentedCount:r.consented_recipients,cappedCount:r.frequency_cap_suppressed,otherSuppressed:r.other_suppressed,eligibleIds:r.eligible_user_ids};
 }
 
-export async function runCompliantEmailCampaign(args: {
-  actorId: string;
-  title: string;
-  body: string;
-  url?: string | null;
-  audience?: AudienceInput;
-  scheduledAt?: string | null;
-  confirmToken?: string | null;
-  origin: string;
-  whyLabel: string;
-  unsubscribeLabel: string;
-  ledger: MarketingLedger;
-  transport: MarketingTransport;
-  now?: Date;
-}) {
-  const pii = checkNoPii({ title: args.title, body: args.body, url: args.url ?? null });
-  if (!pii.ok) {
-    throw new Error(`[pii_check_failed] Campaign rejected (${pii.reason} in ${pii.field}) — remove PII before previewing.`);
-  }
-  if (!/^https:\/\//i.test(args.origin)) {
-    throw new Error("[invalid_origin] Marketing campaigns require an https PUBLIC_APP_ORIGIN — configure PUBLIC_APP_ORIGIN.");
-  }
-
-  const audience = AudienceSchema.parse(args.audience ?? { type: "all" });
-  const now = args.now ?? new Date();
-
-  const fingerprint = fingerprintConfirmState({
-    action: "marketing_email_campaign",
-    title: args.title,
-    body: args.body,
-    url: args.url ?? null,
-    audience,
-    scheduled_at: args.scheduledAt ?? null,
-  });
-
-  const { consentedMap, consentedIds, dailyCapSuppressedIds, eligibleIds } =
-    await loadConsentedMarketingRecipients(audience, now);
-  const schedule = resolveCampaignQuietHoursSchedule(args.scheduledAt ?? null, now);
-
-  if (!args.confirmToken) {
-    const confirm_token = issueConfirmToken({
-      actorId: args.actorId,
-      tool: CONFIRM_TOOL,
-      target: CONFIRM_TARGET,
-      fingerprint,
-    });
-    return {
-      mode: "preview" as const,
-      requires_confirmation: true as const,
-      confirm_token,
-      preview: {
-        title: args.title,
-        body: args.body,
-        url: args.url ?? null,
-        audience,
-        consented_recipients: consentedIds.length,
-        daily_cap_suppressed: dailyCapSuppressedIds.length,
-        eligible_recipients: eligibleIds.length,
-        per_user_daily_cap: CAMPAIGN_PER_USER_DAILY_CAP,
-        quiet_hours_deferred: schedule.deferred,
-        scheduled_for: schedule.scheduledAt,
-        headers: {
-          [MARKETING_HEADER_UNSUBSCRIBE]: `<${args.origin}/api/public/marketing-unsubscribe?t=...>`,
-          [MARKETING_HEADER_UNSUBSCRIBE_POST]: MARKETING_UNSUBSCRIBE_POST_VALUE,
-        },
-      },
-    };
-  }
-
-  const redeemed = await redeemConfirmTokens(supabaseAdmin as never, {
-    actorId: args.actorId,
-    tool: CONFIRM_TOOL,
-    entries: [{ token: args.confirmToken, target: CONFIRM_TARGET, fingerprint }],
-  });
-  if (!redeemed.ok) {
-    throw new Error(`[${redeemed.code}] Campaign confirmation invalid or expired — request a fresh preview.`);
-  }
-
-  const isDeferred = schedule.deferred || Boolean(args.scheduledAt);
-  const { data: campaignRow, error: campErr } = await supabaseAdmin
-    .from("notification_campaigns")
-    .insert({
-      title: args.title,
-      body: args.body,
-      link: args.url ?? null,
-      category: "promos",
-      audience: audience as Json,
-      status: isDeferred ? "queued" : "sending",
-      scheduled_for: schedule.scheduledAt,
-      started_at: isDeferred ? null : now.toISOString(),
-      recipient_count: eligibleIds.length,
-      skipped_count: dailyCapSuppressedIds.length,
-      created_by: args.actorId,
-    })
-    .select("id, status, scheduled_for")
-    .single();
-  if (campErr || !campaignRow) {
-    throw new Error(`[campaign_log_failed] Could not record notification_campaigns row: ${campErr?.message ?? "unknown"}.`);
-  }
-
-  if (isDeferred) {
-    await recordAdminAudit({
-      actorId: args.actorId,
-      action: "campaign.email_scheduled",
-      resourceType: "notification_campaign",
-      resourceId: campaignRow.id,
-      metadata: {
-        quiet_hours_deferred: schedule.deferred,
-        scheduled_for: schedule.scheduledAt,
-        eligible_recipients: eligibleIds.length,
-      },
-    });
-    return {
-      mode: "confirmed" as const,
-      status: "queued" as const,
-      quiet_hours_deferred: schedule.deferred,
-      scheduled_for: schedule.scheduledAt,
-      campaign_id: campaignRow.id,
-      sent: 0,
-      skipped: dailyCapSuppressedIds.length,
-    };
-  }
-
-  let sent = 0;
-  let skipped = dailyCapSuppressedIds.length;
-
-  for (const userId of eligibleIds) {
-    const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
-    const email = authData?.user?.email?.trim();
-    if (!email) {
-      skipped += 1;
-      continue;
-    }
-
-    const unsubscribeToken = await signUnsubscribeToken({
-      userId,
-      secret: process.env.SIGNED_ACTION_SECRET,
-      nowMs: now.getTime(),
-    });
-    const unsubscribeUrl = unsubscribeUrlFor(args.origin, unsubscribeToken);
-    const footer = marketingFooter({
-      labels: { why: args.whyLabel, unsubscribe: args.unsubscribeLabel },
-      unsubscribeUrl,
-    });
-    const ctaHtml = args.url
-      ? `<p style="margin:16px 0 0"><a href="${args.url.startsWith("/") ? `${args.origin}${args.url}` : args.url}" style="color:#047857;font-weight:600">View details</a></p>`
-      : "";
-    const ctaText = args.url
-      ? `\n\n${args.url.startsWith("/") ? `${args.origin}${args.url}` : args.url}`
-      : "";
-
-    const html = [
-      `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#18181b">`,
-      `<h1 style="font-size:20px;margin:0 0 12px">${args.title.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)}</h1>`,
-      `<p style="font-size:14px;line-height:1.6;margin:0">${args.body.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)}</p>`,
-      ctaHtml,
-      footer.html,
-      `</div>`,
-    ].join("");
-    const text = `${args.title}\n\n${args.body}${ctaText}\n\n${footer.text}`;
-
-    const outcome = await deliverMarketingEmail({
-      campaignId: campaignRow.id,
-      userId,
-      recipientEmail: email,
-      subject: args.title,
-      html,
-      text,
-      unsubscribeToken,
-      unsubscribeUrl,
-      consent: consentedMap.get(userId) ?? null,
-      ledger: args.ledger,
-      transport: args.transport,
-    });
-    if (outcome.sent) sent += 1;
-    else skipped += 1;
-  }
-
-  await supabaseAdmin
-    .from("notification_campaigns")
-    .update({
-      status: "sent",
-      sent_count: sent,
-      skipped_count: skipped,
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", campaignRow.id);
-
-  await recordAdminAudit({
-    actorId: args.actorId,
-    action: "campaign.email_sent",
-    resourceType: "notification_campaign",
-    resourceId: campaignRow.id,
-    metadata: { sent, skipped },
-  });
-
-  return {
-    mode: "confirmed" as const,
-    status: "sent" as const,
-    quiet_hours_deferred: false,
-    scheduled_for: null,
-    campaign_id: campaignRow.id,
-    sent,
-    skipped,
-  };
+// One signed preview binds the EXACT eligible account IDs, copy, locale and requested
+// schedule. No recipient emails or raw IDs are returned to the merchant.
+export async function runCompliantEmailCampaign(args:{
+ actorId:string; title:string; body:string; url?:string|null; audience?:AudienceInput;
+ scheduledAt?:string|null; confirmToken?:string|null; locale:Locale; now?:Date;
+}){
+ if(!args.title.trim()||args.title.length>120||!args.body.trim()||args.body.length>1000||/[\r\n]/.test(args.title))throw new Error("invalid_campaign_copy");
+ const url=normalizeMarketingLink(args.url);
+ const pii=checkNoPii({title:args.title,body:args.body,url});
+ if(!pii.ok)throw new Error("campaign_pii_rejected");
+ const audience=AudienceSchema.parse(args.audience??{type:"all"});
+ const now=args.now??new Date();
+ const requested=args.scheduledAt?new Date(args.scheduledAt):null;
+ if(requested&&(!Number.isFinite(requested.getTime())||requested.getTime()<now.getTime()||requested.getTime()>now.getTime()+90*86400000))throw new Error("invalid_campaign_schedule");
+ const schedule=resolveCampaignQuietHoursSchedule(args.scheduledAt,now);
+ const {candidateIds,consentedCount,cappedCount,otherSuppressed,eligibleIds}=await loadConsentedMarketingRecipients(audience);
+ const users=[...eligibleIds].sort();
+ const fingerprint=fingerprintConfirmState({action:CONFIRM_TOOL,title:args.title,body:args.body,url,audience,locale:args.locale,requested:args.scheduledAt??null,deferred:schedule.deferred,scheduled: schedule.scheduledAt,candidate_users:[...candidateIds].sort(),consented_count:consentedCount,capped_count:cappedCount,other_suppressed:otherSuppressed,approved_users:users});
+ const policy=await supabaseAdmin.from("omni_marketing_email_policy" as never).select("enabled").eq("id",true).maybeSingle();
+ const active=process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"&&!policy.error&&(policy.data as {enabled?:boolean}|null)?.enabled===true;
+ if(!args.confirmToken){
+  return {mode:"preview" as const,requires_confirmation:true as const,confirm_token:issueConfirmToken({actorId:args.actorId,tool:CONFIRM_TOOL,target:CONFIRM_TARGET,fingerprint}),
+   preview:{title:args.title,body:args.body,url,audience_type:audience.type,locale:args.locale,consented_recipients:consentedCount,daily_cap_suppressed:cappedCount,other_suppressed:otherSuppressed,eligible_recipients:users.length,
+    per_user_daily_cap:1,cap_window:"rolling_24_hours",quiet_hours_deferred:schedule.deferred,scheduled_for:schedule.scheduledAt,activation:active?"enabled":"disabled",
+    headers:{[MARKETING_HEADER_UNSUBSCRIBE]:"<https://ilwirsports.app/api/public/marketing-unsubscribe?t=...>",[MARKETING_HEADER_UNSUBSCRIBE_POST]:MARKETING_UNSUBSCRIBE_POST_VALUE}}};
+ }
+ if(!active)throw new Error("email_campaign_activation_disabled");
+ if(!users.length)throw new Error("no_eligible_recipients");
+ const redeemed=verifyConfirmToken({actorId:args.actorId,tool:CONFIRM_TOOL,token:args.confirmToken,target:CONFIRM_TARGET,fingerprint});
+ if(!redeemed.ok)throw new Error("campaign_confirmation_"+redeemed.code);
+ const due=schedule.scheduledAt??now.toISOString();
+ const created=await supabaseAdmin.rpc("omni_create_marketing_email_campaign" as never,{p_actor:args.actorId,p_title:args.title,p_body:args.body,p_link:url,p_audience:audience,p_locale:args.locale,p_users:users,p_due:due,p_nonce:redeemed.nonce,p_fingerprint:fingerprint,p_candidates:[...candidateIds].sort()} as never);
+ if(created.error||!created.data)throw new Error("email_campaign_queue_unavailable");
+ const receipt=created.data as {campaign_id:string;status:"queued";approved_recipients:number;scheduled_for:string;replayed?:boolean};
+ // Commit receipt is authoritative; audit failure does not pretend queue failed.
+ let audit_failed=false;
+ try{if(!receipt.replayed)await recordAdminAudit({actorId:args.actorId,action:"campaign.email_queued",resourceType:"notification_campaign",resourceId:receipt.campaign_id,metadata:{approved_recipients:receipt.approved_recipients,scheduled_for:receipt.scheduled_for}});}catch{audit_failed=true;}
+ return {mode:"confirmed" as const,...receipt,quiet_hours_deferred:schedule.deferred,sent:0,skipped:cappedCount,audit_failed};
 }

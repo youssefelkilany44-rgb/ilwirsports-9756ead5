@@ -1,3 +1,5 @@
+import listEmailCampaignsTool from "./tools/store-list-email-campaigns";
+import manageEmailCampaignTool from "./tools/store-manage-email-campaign";
 import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
 import listMediaJobsTool from "./tools/store-media-library-jobs";
 import createMediaDerivativeTool from "./tools/store-media-create-derivative";
@@ -491,6 +493,8 @@ export default defineMcp({
     mutateVisualPageTool,
     visualPageReceiptTool,
     listMediaLibraryTool,
+    listEmailCampaignsTool,
+    manageEmailCampaignTool,
     storeGetArticleSkillsTool,
     listMediaJobsTool,
     createMediaDerivativeTool,

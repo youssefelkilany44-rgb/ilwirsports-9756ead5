@@ -1,4 +1,6 @@
 import brainFinance from "../tools/store-get-brain-finance";
+import emailCampaign from "../tools/store-manage-email-campaign";
+import emailReceipts from "../tools/store-list-email-campaigns";
 import articleSkills from "../tools/store-get-article-skills";
 import reconcileChannel from "../tools/store-reconcile-channel-prices";
 import listWorkflowRuns from "../tools/store-list-workflow-runs";
@@ -8,6 +10,8 @@ export const agent4GrowthModule = {
   domain: "ai_operations",
   version: "1.0.0",
   tools: [
+    {tool:emailCampaign,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"irreversible_write",confirmation:"signed_one_use",idempotency:"single_use_token",ownerLane:"agent4",version:"1.0.0",description:"Preview, approve and cancel consented email campaigns",workflow:"email_campaign_control"},
+    {tool:emailReceipts,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Read aggregate email campaign outcomes",workflow:"email_campaign_receipts"},
     {tool:articleSkills,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Inspect executable editorial skills and review receipts",workflow:"article_skills"},
     {tool:reconcileChannel,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Reconcile explicitly mapped channel snapshots and preview Google Merchant ProductInputs",workflow:"channel_reconciliation"},
     {
