@@ -157,7 +157,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, is_active, preorder, metadata, customer_input_schema, spin_frames, video_url, video_poster_url, thumb_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, package_id, size, color, sku, stock, price_cents, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
+          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, is_active, preorder, metadata, customer_input_schema, spin_frames, video_url, video_poster_url, thumb_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(id, url, alt, position), product_variants(id, package_id, size, color, sku, stock, price_cents, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
         )
         .neq("status", "archived")
         .order("created_at", { ascending: false }),

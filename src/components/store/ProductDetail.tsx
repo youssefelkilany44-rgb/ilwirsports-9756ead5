@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -798,10 +799,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     | "video";
   const productImageUrls = useMemo(
     () =>
-      ((data?.product?.product_images ?? []) as Array<{ url: string; position: number }>)
-        .slice()
-        .sort((a, b) => a.position - b.position)
-        .map((i) => i.url),
+      resolveProductMedia(data?.product ?? {}).gallery.map(i => i.url),
     [data?.product],
   );
   const hasProductVideo = typeof productVideoUrl === "string" && productVideoUrl.length > 0;
@@ -916,7 +914,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     );
   }
 
-  const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  const resolvedMedia = resolveProductMedia(product);
+  const images = resolvedMedia.gallery;
   // Single source of truth: `variants` is the sorted useMemo declared above the
   // early returns. `selected` shares its fallback (variants[0]) with
   // `quoteVariantId`, so quote and UI start on the same variant.
@@ -1303,8 +1302,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   );
   const withVer = (u?: string | null) =>
     u ? `${u}${u.includes("?") ? "&" : "?"}v=${mediaVer}` : (u ?? null);
-  const videoUrl = withVer((product as any).video_url as string | null | undefined);
-  const videoPoster = withVer((product as any).video_poster_url as string | null | undefined);
+  const videoUrl = withVer(resolvedMedia.video);
+  const videoPoster = withVer(resolvedMedia.poster);
   const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
   // T-014-020 (FD-2): a high-quality STILL is the discoverable hero, and video
   // must never LOCK it. Two rules:
@@ -2559,9 +2558,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </h2>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {related.map((r: any) => {
-              const img = (r.product_images ?? [])
-                .slice()
-                .sort((a: any, b: any) => a.position - b.position)[0]?.url;
+              const img = resolveProductMedia(r).related;
               return (
                 <a
                   key={r.id}

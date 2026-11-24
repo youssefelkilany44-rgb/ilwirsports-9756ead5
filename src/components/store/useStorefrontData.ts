@@ -52,6 +52,7 @@ export function normalizeProduct(p: any): StorefrontProduct {
     requires_package: p.requires_package === true,
     free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
+    updated_at: typeof p.updated_at === "string" ? p.updated_at : null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
       id: typeof i.id === 'string' ? i.id : undefined,
@@ -273,6 +274,7 @@ export async function fetchLiveStorefrontProduct(
       title: r.title,
       price_cents: r.price_cents,
       currency: r.currency ?? "MYR",
+      thumb_url: r.thumb_url ?? null,
       product_images: (r.product_images ?? []).map((i: any) => ({
         url: i.url,
         position: i.position ?? 0,

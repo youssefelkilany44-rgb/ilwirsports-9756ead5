@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Public read of the LIVE storefront's admin-authored content:
 // homepage sections + collections. Mirrors the preview shape so the shared
 // <Storefront> renders identically in live and preview. Published content only.
@@ -66,7 +67,6 @@ export const getProductSeo = createServerFn({ method: "GET" })
 
     const [product] = await hydratePublicProductChildren(publicClient, [row as any]);
     const publicProduct = product as any;
-    const imgs = (publicProduct.product_images ?? []) as any[];
     const meta: any = publicProduct.metadata ?? {};
     const faqRaw = publicProduct.faq;
     const faq: Array<{ q: string; a: string }> = Array.isArray(faqRaw)
@@ -86,10 +86,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
     // Share image: when video is the cover, prefer the poster frame so the
     // shared card matches what the storefront actually shows. Fall back to
     // first product image, else null (route head substitutes /og-default.jpg).
-    const shareImage =
-      primaryMedia === "video"
-        ? (videoPoster ?? imgs[0]?.url ?? null)
-        : (imgs[0]?.url ?? videoPoster ?? null);
+    const shareImage = resolveProductMedia(publicProduct).social;
     const activeVariants = (publicProduct.product_variants ?? []) as any[];
     const fallbackPrice = Math.max(0, Number(publicProduct.price_cents) || 0);
     const variantPrices = activeVariants

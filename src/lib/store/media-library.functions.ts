@@ -7,3 +7,5 @@ export const mediaUploadStatusFn=createServerFn({method:"GET"}).middleware([requ
 export const cancelMediaUploadFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).cancelMediaUpload(context.userId,data.id));
 export const listMediaAssetsFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaListSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).listMediaAssets(context.userId,data));
 export const editMediaAssetFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaEditSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).editMediaAsset(context.userId,data));
+
+export const getMediaUsageFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-usage.server")).inspectMediaUsage(context.userId,data.id));

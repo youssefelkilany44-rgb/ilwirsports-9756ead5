@@ -1,6 +1,6 @@
 import {getPublicStoreClient} from "@/lib/store-public-client.server";
 import {PUBLIC_PRODUCTS_VIEW,readPublicProductRows,hydratePublicProductChildren} from "@/lib/store-public-catalogue.server";
-import {safeThemeMedia} from "./homepage-theme";
+import {resolveProductMedia} from "./product-media-resolver";
 import type {VisualCatalogItem} from "@/components/store/VisualPageRenderer";
 export async function readVisualCatalog(slugs:string[],latest:boolean):Promise<VisualCatalogItem[]>{
  const client=getPublicStoreClient();
@@ -10,5 +10,5 @@ export async function readVisualCatalog(slugs:string[],latest:boolean):Promise<V
  ]);
  const unique=[...new Map([...rows[1],...rows[0]].map(p=>[p.id,p])).values()];
  const products=await hydratePublicProductChildren(client,unique);
- return products.map(p=>({slug:String(p.slug),title:String(p.title),image:safeThemeMedia(p.thumb_url)||safeThemeMedia(p.product_images?.[0]?.url)}));
+ return products.map(p=>({slug:String(p.slug),title:String(p.title),image:resolveProductMedia(p).grid}));
 }

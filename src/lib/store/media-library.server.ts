@@ -27,6 +27,17 @@ async function getJob(actor:string,id:string){
  if(!data)throw new Error("Upload not found.");return data as MediaJob & {actor:string;name:string;folder:string;mime:MediaMime;bytes:number;lease:string|null;lease_until:string|null};
 }
 async function getAsset(id:string){const {data,error}=await db.from("store_media_assets").select("*").eq("id",id).single();check(error);return asset(data);}
+export async function readVerifiedMediaAsset(actor:string,id:string,selectable=true){
+ await staff(actor);const a=await getAsset(id);
+ if(!a||a.path!==mediaPath(a.sha256,a.mime)||a.bytes<12||a.bytes>MEDIA_MAX||(selectable&&a.archived))throw new Error("Asset is not available.");
+ const {data:info,error:infoError}=await published.info(a.path);
+ if(infoError||!info||info.size!==a.bytes)throw new Error("Asset storage verification failed.");
+ const {data:blob,error}=await published.download(a.path);
+ if(error||!blob||blob.size!==a.bytes)throw new Error("Asset read-back failed.");
+ const bytes=await blob.arrayBuffer();
+ if(detectMediaMime(new Uint8Array(bytes))!==a.mime||await digest(bytes)!==a.sha256)throw new Error("Asset checksum or format mismatch.");
+ return a;
+}
 export async function mediaUploadStatus(actor:string,id:string){
  await staff(actor);const j=await getJob(actor,id);return {id:j.id,state:j.state,attempts:j.attempts,failure:j.failure,asset:j.asset_id?await getAsset(j.asset_id):null,expiresAt:j.expires_at};
 }
