@@ -28,6 +28,7 @@ describe("Store operations health MCP (read-only)", () => {
     expect(summary.shipping.malaysia_only_configured).toBe(false);
     expect(summary.shipping.non_malaysia_regions).toEqual(["SG"]);
     expect(summary.read_only).toBe(true);
+    expect(operationsHealth.outputSchema?.operations_health.safeParse(summary).success).toBe(true);
   });
 
   it("clamps reserved to nonnegative availability; no unexpected implicit stock updates", () => {

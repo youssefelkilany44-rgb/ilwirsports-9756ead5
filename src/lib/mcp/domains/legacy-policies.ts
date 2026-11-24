@@ -101,3 +101,10 @@ add(["store_list_pages","store_get_page","store_list_section_types","store_visua
   {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized visual page and media operations; version and actor checks"});
 add(["store_get_brain_finance","store_list_workflow_runs","store_manage_workflow"],
   {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized analytics and workflow controls; signed confirmation for workflow mutation"});
+add(["validate_store_schema"], {domain:"developer",access:"staff",audience:STORE,authority:"verified caller role and product draft tool visibility; no target execution",resource_scope:"canonical merchant product-create contract only"});
+
+
+add(["store_get_order_timeline"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"authorized order timeline"});
+add(["store_get_payment_settings","store_get_payment_settings_history","store_manage_payment_configuration"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"masked payment configuration; signed confirmation for writes"});
+add(["store_media_library_get","store_get_media_usage"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"verified asset and bounded references"});
+add(["store_reconcile_channel_prices"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"channel reconciliation read-only"});

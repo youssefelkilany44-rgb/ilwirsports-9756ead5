@@ -15,7 +15,7 @@ export function visibleDefinition(name: string, principal: Awaited<ReturnType<ty
 }
 
 // Never return argument values, user-controlled property names or raw Zod messages.
-export function checkToolPayload(raw: string, shape: z.ZodRawShape) {
+export function checkSchemaPayload(raw: string, schema: z.ZodTypeAny, allowedFields: readonly string[]) {
   const bad = (code: string) => ({ valid: false, issues: [{ code, field: null as string | null }] });
   if (raw.length > 16000) return bad("payload_too_large");
   let value: unknown;
@@ -36,11 +36,15 @@ export function checkToolPayload(raw: string, shape: z.ZodRawShape) {
   try {
     // Strict at the top-level: catch typos that SDK object parsing may strip.
     // This validates the actual declared raw shape; it does not invoke a handler.
-    const result = z.object(shape).strict().safeParse(value);
+    const result = schema.safeParse(value);
     if (result.success) return { valid: true, issues: [] };
     return { valid: false, issues: result.error.issues.slice(0, 20).map(issue => ({
       code: issue.code,
-      field: typeof issue.path[0] === "string" && Object.hasOwn(shape, issue.path[0]) ? issue.path[0] : null,
+      field: typeof issue.path[0] === "string" && allowedFields.includes(issue.path[0]) ? issue.path[0] : null,
     })) };
   } catch { return bad("schema_validation_unavailable"); }
+}
+
+export function checkToolPayload(raw: string, shape: z.ZodRawShape) {
+  return checkSchemaPayload(raw, z.object(shape).strict(), Object.keys(shape));
 }

@@ -35,10 +35,10 @@
     {
       "name": "store_remote_health",
       "file": "store-remote-health.ts",
-      "handler_line": 22,
-      "source_sha256": "52b9106413a3d9381b8a88653f9052f49a439182550e1e41e6b92c62a02f0875",
+      "handler_line": 40,
+      "source_sha256": "9d80d7638098a889a5e5433b051b8c18e2b881edc17210c72e638cb3d4580712",
       "input_schema_sha256": "01a30b9b3ed47e817cf0dc066c314c00d90e3565538403e4862a44c81496d4e5",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "1ca5f006a0b44e22340ecb17001fa55604db0850f6d92d88d0b2f30f73fc281d",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -59,13 +59,13 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 23
+          "line": 41
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -110,10 +110,10 @@
     {
       "name": "store_remote_import_failures",
       "file": "store-remote-import-failures.ts",
-      "handler_line": 40,
-      "source_sha256": "a195f86409493ea0761b2bd86e8cfcf1a26a64fce90334528ba178066921a4bc",
+      "handler_line": 48,
+      "source_sha256": "91456af14869e77400d3701087ada2d0eb413b65053b6678251f8394ab26baec",
       "input_schema_sha256": "4e66fe4a19f1153ee32fc51676898348d8134ee6c350b5c4e8b35ac145a81c1d",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "91597c24ff2cded28f1f72e0f77465ba646c000ecb3d528805cc172cbb41f327",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -135,13 +135,13 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 41
+          "line": 49
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -443,10 +443,10 @@
     {
       "name": "store_operations_health",
       "file": "store-operations-health.ts",
-      "handler_line": 100,
-      "source_sha256": "c4f289961d385ab3fffdf455c0ab7198c28a0770b51216ec09752319ddd6eb9c",
+      "handler_line": 111,
+      "source_sha256": "95dda36f7d94e9f446f63fffb92db610141ccefc878c9004e284c2053e39dff2",
       "input_schema_sha256": "7d1c748de8b7fbc4d904058f7af59cf4b335e29f11d16d05c3163f9176ce1357",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "5f60af6b4dcc8d0b52d10c9528eeb5ce70f80eade00b685a0d3316896aa68b90",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -467,13 +467,13 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 101
+          "line": 112
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -3662,9 +3662,9 @@
     {
       "name": "store_manage_product_media",
       "file": "store-manage-product-media.ts",
-      "handler_line": 62,
-      "source_sha256": "9167d31ae5503084733abd5defc86918d2976ad0fe0b9744dac67274c6280286",
-      "input_schema_sha256": "71752ed7ee5ac3b0cdda87031a2a0f2d35eaa7427ec5ee5690a79982f7a39889",
+      "handler_line": 64,
+      "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+      "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -3686,7 +3686,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 63
+          "line": 65
         }
       ],
       "risk": "operation_specific_review_required",
@@ -5810,7 +5810,7 @@
       "name": "admin_article_agent_status",
       "file": "admin-article-agent-status.ts",
       "handler_line": 21,
-      "source_sha256": "53b3ff552463644d9f934f805d1ca16e758ffda3d0aee6d01633cf19cf693c70",
+      "source_sha256": "b621013fb4c4f3e719e028c2545b0a506b8be16e0cdbf43960b8d18efc179144",
       "input_schema_sha256": "e6982e486e8902143e8feb1efe0544b9fe7b2d09c5c66544e487917ba3a1fa14",
       "output_schema_sha256": null,
       "policy": {
@@ -6732,6 +6732,260 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "store_get_order_timeline",
+      "file": "store-get-order-timeline.ts",
+      "handler_line": 9,
+      "source_sha256": "2af46b313c1633575086f6c109ec52838fa96125de600f81052440a74222bd27",
+      "input_schema_sha256": "36b06e5172d6ea14c1fa0e62299ad5e8d80b73a9dac074faa0f51e270318ce92",
+      "output_schema_sha256": "ba0f43748fea30a394eb0a0c8966ce6a15a6aa72f354dbcc68ab7d5253df75c6",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "authorized order timeline",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 9
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_payment_settings",
+      "file": "store-get-payment-settings.ts",
+      "handler_line": 8,
+      "source_sha256": "982fadd0b45c65e3a2d599aa9760e8e13b5a3fb744c1d12af45837832d6606cd",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "a03a7e8b9003eee59aa7d2376f64cd5b50069d8975e2f3c09627f2264353ef59",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 8
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_payment_settings_history",
+      "file": "store-get-payment-settings-history.ts",
+      "handler_line": 8,
+      "source_sha256": "40d71a01c488c93b28a3202bcf64671da12303c6223265dafaafefe35e35668f",
+      "input_schema_sha256": "e0450ca146d7555b90b34eb901a7796ba4ba573c18c2502097057d12936f5731",
+      "output_schema_sha256": "bccc72ef6ce58a8c11a08a1f99887bd98ffbbb8599ec53a93b26a803eb0b2857",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 8
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_manage_payment_configuration",
+      "file": "store-manage-payment-configuration.ts",
+      "handler_line": 8,
+      "source_sha256": "8c2a7ae4c1cc537164b52c305636b0023636ece9b1b9689e62d7604e968f9f1d",
+      "input_schema_sha256": "9cfe1cffc385fd7c6ad8823d82cb4580285e93ae96c4e4a6363559ece9d48288",
+      "output_schema_sha256": "ad9b014e0d201a543eec95fe0de37132bdea5bfd79ea2f817ad53c5ca16b42bb",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 8
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_library_get",
+      "file": "store-media-library-get.ts",
+      "handler_line": 6,
+      "source_sha256": "5a229a862086c10c484e99d8bbf0f8d379b1981cd5edf587c26fc56aad66a0c3",
+      "input_schema_sha256": "85b583ed4d6462af20a0c1ec9bf9e376abb0ea7be9af75a9a24bd83a7b1e9e6e",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "verified asset and bounded references",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 6
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_media_usage",
+      "file": "store-get-media-usage.ts",
+      "handler_line": 6,
+      "source_sha256": "f96472ff49c804d0042b3f526018073fa404fbb2e4276f55d6340f669254471b",
+      "input_schema_sha256": "85b583ed4d6462af20a0c1ec9bf9e376abb0ea7be9af75a9a24bd83a7b1e9e6e",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "verified asset and bounded references",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 6
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_reconcile_channel_prices",
+      "file": "store-reconcile-channel-prices.ts",
+      "handler_line": 18,
+      "source_sha256": "7a60468c99e86b3a993a9bade84bd22aef810ddc8e9ce6ae5b925d1ca14a06c1",
+      "input_schema_sha256": "e78f4d390b0a65ba6d38e98c4e3a5293ebdb6079738803d9db8416c8e394366f",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "channel reconciliation read-only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 19
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "store_adjust_inventory",
       "file": "store-adjust-inventory.ts",
       "handler_line": 11,
@@ -7089,6 +7343,37 @@
         "resource_scope": "caller-visible registered metadata and own role eligibility only",
         "audience": [
           "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "validate_store_schema",
+      "file": "validate-store-schema.ts",
+      "handler_line": 23,
+      "source_sha256": "436b352037e43a91991be113f76d70f5ff50338e74b590b3e30aea6623005d74",
+      "input_schema_sha256": "29dbfbe3bd4ba7680b4fc5539bc530ceb34ebf7135a8dc2b79950a89607d0a08",
+      "output_schema_sha256": "0f4205ad4ef3be6874aa21ae6076f28ee8365e76cd4bcc22f64b6db98947873a",
+      "policy": {
+        "domain": "developer",
+        "access": "staff",
+        "authority": "verified caller role and product draft tool visibility; no target execution",
+        "resource_scope": "canonical merchant product-create contract only",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
         ]
       },
       "annotations": {

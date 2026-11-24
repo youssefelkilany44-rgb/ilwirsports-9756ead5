@@ -9,7 +9,8 @@ import { errorResult, jsonResult } from "../tools/_admin";
 type Principal = NonNullable<Awaited<ReturnType<typeof developerPrincipal>>>;
 const version = OMNI_CONTRACT_VERSION;
 export const domainSchema = z.enum(["merchant","buyer","customer","developer","ai_operations"]);
-const wire = new Map(manifest.mcp.tools.map(t => [t.name, t]));
+type WireTool = { name: string; inputSchema?: { properties?: Record<string, unknown> }; outputSchema?: unknown };
+const wire = new Map<string, WireTool>((manifest.mcp.tools as WireTool[]).map(t => [t.name, t]));
 export const docVersion = version + "/registered-tools-v1";
 export const toolReference = z.object({
   id: z.string(), title: z.string(), description: z.string(), domain: domainSchema,

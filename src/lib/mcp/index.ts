@@ -1,3 +1,4 @@
+import validateStoreSchemaTool from "./tools/validate-store-schema";
 import learnIlwirApiTool from "./tools/learn-ilwir-api";
 import searchDocsChunksTool from "./tools/search-docs-chunks";
 import fetchFullDocsTool from "./tools/fetch-full-docs";
@@ -12,6 +13,13 @@ import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import { composeOmniDomainModules } from "./domains/registry";
 import { agent2CommerceModule } from "./domains/agent2-commerce";
+import storeGetOrderTimelineTool from "./tools/store-get-order-timeline";
+import storeGetPaymentSettingsTool from "./tools/store-get-payment-settings";
+import storeGetPaymentSettingsHistoryTool from "./tools/store-get-payment-settings-history";
+import storeManagePaymentConfigurationTool from "./tools/store-manage-payment-configuration";
+import getMediaAssetTool from "./tools/store-media-library-get";
+import getMediaUsageTool from "./tools/store-get-media-usage";
+import storeReconcileChannelPricesTool from "./tools/store-reconcile-channel-prices";
 import { visualPageDomainModule } from "./domains/agent3-visual-pages";
 import { mediaLibraryDomainModule } from "./domains/agent3-media-library";
 import { agent4GrowthModule } from "./domains/agent4-growth";
@@ -460,6 +468,13 @@ export default defineMcp({
     storeGetBrainFinanceTool,
     storeListWorkflowRunsTool,
     storeManageWorkflowTool,
+    storeGetOrderTimelineTool,
+    storeGetPaymentSettingsTool,
+    storeGetPaymentSettingsHistoryTool,
+    storeManagePaymentConfigurationTool,
+    getMediaAssetTool,
+    getMediaUsageTool,
+    storeReconcileChannelPricesTool,
     storeAdjustInventoryTool,
     storeGetInventoryHistoryTool,
     storePreviewTaxTool,
@@ -472,6 +487,7 @@ export default defineMcp({
     getToolExamplesTool,
     getToolHelpTool,
     validateToolPayloadTool,
+    validateStoreSchemaTool,
     getMyPermissionsTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
