@@ -1,39 +1,43 @@
+import {parse,type DefaultTreeAdapterMap} from "parse5";
 import {shareCanonical,shareDestinations,shareImageProbeUrl,shareInputSchema,type ShareDiagnostic,type ShareInput} from "./share-contract";
 import {readCappedResponseBody} from "@/lib/capped-response-body.server";
 import {detectMediaMime} from "./media-library";
 import {safeThemeMedia} from "./homepage-theme";
 const HEAD_LIMIT=512*1024;
 const IMAGE_LIMIT=8*1024*1024;
-const decode=(v:string)=>v.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[0-9a-f]+);/gi,entity=>{
- const name=entity.slice(1,-1).toLowerCase(),map:Record<string,string>={amp:"&",quot:'"',apos:"'",lt:"<",gt:">"};
- if(map[name])return map[name];
- const n=name.startsWith("#x")?parseInt(name.slice(2),16):parseInt(name.slice(1),10);
- return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):"";
-});
-/** Parse only a complete, bounded head. Quoted attribute content may contain >. No execution. */
-export function inspectShareHead(html:string){
- const head=html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1]??"";
- const clean=head.replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
+type HeadElement=DefaultTreeAdapterMap["element"];
+function readShareHead(html:string):Record<string,string[]>|null{
+ // HTML5 parsing handles raw-text elements, comments, quoted attributes and
+ // template contents. Require an explicit, complete head in the source.
+ const doc=parse(html,{sourceCodeLocationInfo:true,scriptingEnabled:true});
+ const root=doc.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="html");
+ const head=root?.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="head");
+ if(!head?.sourceCodeLocation?.startTag||!head.sourceCodeLocation.endTag)return null;
  const tags:Record<string,string[]>={};
- for(const match of clean.matchAll(/<(meta|link)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)){
-  const attrs:Record<string,string>={};
-  for(const a of match[2].matchAll(/([a-zA-Z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g)){
-   const k=a[1].toLowerCase();if(!(k in attrs))attrs[k]=decode(a[2]??a[3]??a[4]??"").slice(0,2048);
-  }
-  const key=match[1].toLowerCase()==="link"?attrs.rel?.toLowerCase()==="canonical"?"canonical":"":(attrs.property??attrs.name??"").toLowerCase();
+ for(const node of head.childNodes){
+  if(!("tagName" in node)||(node.tagName!=="meta"&&node.tagName!=="link"))continue;
+  const attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value.slice(0,2048)]));
+  const key=node.tagName==="link"?attrs.rel?.toLowerCase()==="canonical"?"canonical":"":(attrs.property??attrs.name??"").toLowerCase();
   const value=key==="canonical"?attrs.href:attrs.content;
   if(key&&value!==undefined&&/^(canonical|robots|og:[a-z_:]+|twitter:[a-z_:]+)$/.test(key))(tags[key]??=[]).push(value);
  }
  return tags;
 }
+export function inspectShareHead(html:string){return readShareHead(html)??{};}
 async function boundedHead(response:Response){
  if(!response.body)throw new Error("Missing response body.");
- const reader=response.body.getReader(),decoder=new TextDecoder();let text="",size=0;
+ const reader=response.body.getReader(),decoder=new TextDecoder();let text="",size=0,lastParsed=0;
  try{
-  while(true){const {done,value}=await reader.read();if(done)break;
-   size+=value.byteLength;if(size>HEAD_LIMIT)throw new Error("HTML head exceeds limit.");
-   text+=decoder.decode(value,{stream:true});
-   const end=text.search(/<\/head\s*>/i);if(end>=0)return text.slice(0,end)+"</head>";
+  while(true){
+   const {done,value}=await reader.read();
+   if(done){const tags=readShareHead(text+decoder.decode());if(tags)return tags;break;}
+   const take=Math.min(value.byteLength,HEAD_LIMIT-size);
+   text+=decoder.decode(value.subarray(0,take),{stream:true});size+=take;
+   // Bound parser invocations even if the network sends tiny chunks.
+   if(lastParsed===0||size-lastParsed>=16384||size===HEAD_LIMIT){
+    lastParsed=size;const tags=readShareHead(text);if(tags)return tags;
+   }
+   if(size===HEAD_LIMIT)throw new Error("HTML head exceeds limit.");
   }throw new Error("No complete HTML head.");
  }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock()}
 }
@@ -46,12 +50,12 @@ export async function checkShare(input:ShareInput,eligible:boolean,storageBase?:
   const response=await fetcher(canonical,request);
   result.status=response.status;result.cache=response.headers.get("cf-cache-status");
   if(response.status!==200||!response.headers.get("content-type")?.includes("text/html")){await response.body?.cancel().catch(()=>undefined);result.issues.push("Canonical page is not directly accessible HTML.");return result;}
-  const tags=inspectShareHead(await boundedHead(response)),first=(k:string)=>tags[k]?.[0]??null;
+  const tags=await boundedHead(response),first=(k:string)=>tags[k]?.[0]??null;
   result.title=first("og:title");result.description=first("og:description");
   if(first("canonical")!==canonical||first("og:url")!==canonical)result.issues.push("Canonical URL or og:url mismatch.");
   if(!result.title||!result.description||!first("og:type"))result.issues.push("Missing core Open Graph tags.");
   if(tags.robots?.some(v=>/\bnoindex\b/i.test(v))||/\bnoindex\b/i.test(response.headers.get("x-robots-tag")??""))result.issues.push("Page declares noindex.");
-  for(const key of ["canonical","og:title","og:description","og:url","og:image","og:image:secure_url","twitter:title","twitter:image"]){
+  for(const key of ["canonical","og:title","og:description","og:url","og:image","og:image:secure_url","og:image:type","og:type","twitter:card","twitter:title","twitter:image"]){
    if(new Set(tags[key]??[]).size>1)result.issues.push("Conflicting "+key+" values.");
   }
   const img=first("og:image"),secure=first("og:image:secure_url");
@@ -74,7 +78,7 @@ export async function checkShare(input:ShareInput,eligible:boolean,storageBase?:
    }
    if(secure&&secure!==img)result.issues.push("OG secure image differs from the primary image.");
   }
-  if(!first("twitter:card")||first("twitter:image")!==img||first("twitter:title")!==result.title)result.issues.push("X card metadata is missing or differs from Open Graph.");
+  if(!["summary","summary_large_image"].includes(first("twitter:card")??"")||first("twitter:image")!==img||first("twitter:title")!==result.title)result.issues.push("X card metadata is missing or differs from Open Graph.");
   result.verified=result.issues.length===0;
   if(result.verified&&result.title)result.links=shareDestinations(d,result.title.replace(/\s*\|\s*ILWIR SPORTS$/i,""));
  }catch{result.issues.push("Public preview fetch or bounded verification failed.");}
@@ -86,8 +90,9 @@ export async function inspectStoreShare(actor:string,input:unknown){
  let eligible=false;
  if(d.kind==="product"){
   const {getPublicStoreClient}=await import("@/lib/store-public-client.server");
+  const {isPublicCatalogueEligible}=await import("@/lib/store-public-catalogue-eligibility");
   const {data,error}=await getPublicStoreClient().from("store_public_products").select("slug").eq("slug",d.slug).maybeSingle();
-  if(error)throw new Error("Public catalogue unavailable.");eligible=!!data;
+  if(error)throw new Error("Public catalogue unavailable.");eligible=isPublicCatalogueEligible(data);
  }else if(d.kind==="page"){eligible=!!(await (await import("./visual-page.server")).readLiveVisualPage(d.slug));}
  else if(d.kind==="collection"){eligible=!!(await (await import("./collection-release.server")).readVisualCollections({slugs:[d.slug],latest:false})).find(c=>c.slug===d.slug);}
  else{eligible=(await (await import("./visual-articles.server")).readVisualArticles([d.slug],false)).some(a=>a.slug===d.slug);}

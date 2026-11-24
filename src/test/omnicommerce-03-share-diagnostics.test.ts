@@ -15,6 +15,22 @@ describe("verified share diagnostics",()=>{
   const tags=inspectShareHead(html('<!-- <meta property="og:title" content="fake"> --><script>const x=\'<meta property="og:title" content="fake">\';</script>'));
   expect(tags["og:title"]).toEqual(["Real & tested"]);expect(tags["og:description"]).toEqual(["A > B"]);
  });
+ it("rejects script-spoofed head closures and metadata, including truncated raw text",async()=>{
+  const scriptOnly=html().replace("<head>","<head><script>const payload='</head>").replace("</head><body>","';</script></head><body>");
+  expect(inspectShareHead(scriptOnly)["og:title"]).toBeUndefined();
+  const f=await mockFetch(scriptOnly);
+  expect((await checkShare(input,true,undefined,f as typeof fetch)).verified).toBe(false);
+  expect(f).toHaveBeenCalledTimes(1);
+  const real=html('<script>const payload="</head><meta property=og:title content=spoof>";</script>');
+  expect(inspectShareHead(real)["og:title"]).toEqual(["Real & tested"]);
+  expect(inspectShareHead(html().replace("</head>","<script>const x='</head>'"))).toEqual({});
+ });
+ it("rejects unsupported and conflicting X-card values",async()=>{
+  for(const markup of [html().replace('content="summary_large_image"','content="not-a-card"'),html('<meta name="twitter:card" content="summary">')]){
+   const f=await mockFetch(markup);const r=await checkShare(input,true,undefined,f as typeof fetch);
+   expect(r.verified).toBe(false);expect(r.links).toBeNull();
+  }
+ });
  it("returns campaign and WhatsApp links only for eligible direct public metadata and image bytes",async()=>{
   const f=await mockFetch();const result=await checkShare(input,true,undefined,f as typeof fetch);
   expect(result).toMatchObject({verified:true,status:200,imageStatus:200,issues:[]});
