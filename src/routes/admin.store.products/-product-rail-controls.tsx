@@ -1,0 +1,35 @@
+import {useState} from "react";
+import {useServerFn} from "@tanstack/react-start";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {getProductRailManagement,confirmProductRailManagement} from "@/lib/store/product-rail-management.functions";
+import type {RailFlags,ProductRailResult} from "@/lib/store/product-rail-policy";
+const labels={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
+const reasons={available:"Available",free_claim:"Free claim",global_disabled:"Global switch off",provider_not_configured:"Provider not configured",domain_restricted:"Domain restriction",product_disabled:"Product preference off"};
+export function ProductRailControls({productId}:{productId:string}){
+ const [open,setOpen]=useState(false),[edit,setEdit]=useState<RailFlags|null>(null),[preview,setPreview]=useState<Extract<ProductRailResult,{state:"preview"}>|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const read=useServerFn(getProductRailManagement),command=useServerFn(confirmProductRailManagement),qc=useQueryClient();
+ const query=useQuery({queryKey:["product-rail-management",productId],queryFn:()=>read({data:{product_id:productId}}),enabled:open});
+ const view=query.data,saved=edit??view?.saved;
+ async function submit(confirm:boolean){
+  if(!saved||busy)return;
+  setBusy(true);setMessage("");
+  try{
+   const result=await command({data:confirm&&preview?{product_id:productId,payment_rails:preview.proposed.saved,revision:preview.current.revision,configuration_revision:preview.current.configuration_revision,confirm_token:preview.confirm_token}:{product_id:productId,payment_rails:saved}});
+   if(result.state==="preview")setPreview(result);
+   else{setMessage("Audit receipt "+result.audit_id+" · Read-back: "+result.read_back);setEdit(null);setPreview(null);await qc.invalidateQueries({queryKey:["product-rail-management",productId]});}
+  }catch(e){setMessage(e instanceof Error?e.message:"Unable to verify operation. Refresh and reconcile.");}
+  finally{setBusy(false);}
+ }
+ return <section className="rounded-lg border border-border p-3 space-y-2 text-xs" aria-label="Product payment controls">
+ <button type="button" className="font-semibold text-sm underline" aria-expanded={open} onClick={()=>setOpen(!open)}>Payment methods {open?"−":"+"}</button>
+ {open&&<>{query.isLoading&&<p>Reading configuration…</p>}{query.isError&&<p role="alert">Configuration unavailable. <button type="button" onClick={()=>void query.refetch()}>Retry</button></p>}
+ {view&&saved&&<><p>{view.paid?"Saved preferences are separate from effective checkout availability.":"Free claim: no payment required."}</p>
+ <div className="space-y-2">{(preview?.proposed.rails??view.rails).map(r=><div key={r.rail} className="border rounded p-2">
+ <label className="flex items-center justify-between gap-2"><span>{labels[r.rail]} · saved {view.saved[r.rail]?"on":"off"}</span><input aria-label={labels[r.rail]+" preference"} type="checkbox" checked={saved[r.rail]} disabled={busy||!!preview||view.boost||!view.paid} onChange={e=>{setEdit({...saved,[r.rail]:e.target.checked});setPreview(null);}}/></label>
+ <p>{preview?"Proposed":"Current"}: {reasons[r.reason]}</p><p>Global {r.global_enabled?"on":"off"} · provider {r.provider_configured?"configured":"not configured"} · domain {r.domain_allowed?"allowed":"blocked"}</p></div>)}</div>
+ {view.paid&&<div className="flex flex-wrap gap-2"><button className="border rounded px-3 py-2" type="button" disabled={busy||!edit||!!preview} onClick={()=>void submit(false)}>Preview change</button>
+ {preview&&<><button className="border rounded px-3 py-2" type="button" disabled={busy||preview.blockers.length>0} onClick={()=>void submit(true)}>Confirm change</button><button type="button" disabled={busy} onClick={()=>{setPreview(null);setEdit(null);}}>Cancel</button></>}</div>}
+ {preview?.blockers.map(b=><p role="alert" key={b}>{b}</p>)}
+ </>}{message&&<p role="status" className="break-all">{message}</p>}</>}
+ </section>;
+}

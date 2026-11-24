@@ -12,6 +12,7 @@ import { businessDayStartIso } from "@/lib/business-day";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
+import { classifyOrderFamily } from "@/lib/store/order-family";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
 import { attachVerifiedOrderItemKinds, type VariantClient } from "@/lib/store/merchant-order-line-kinds.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -2724,7 +2725,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
 
     const { data: order, error: oErr } = await supabaseAdmin
       .from("orders")
-      .select("*, order_items(*), order_entitlements(id,kind,state,competition_league_id,competition_season_id)")
+      .select("*, order_items(*), order_entitlements(id,kind,state,competition_league_id,competition_season_id), free_claims(id)")
       .eq("id", data.order_id)
       .maybeSingle();
     if (oErr) throw new Error(oErr.message);
@@ -2794,15 +2795,16 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     }
     const itemsWithKind = ((order as any).order_items ?? []).map((i: any) => ({
       ...i,
-      // Unknown kind falls back to physical: shipping something that did not
-      // need shipping is recoverable, silently not shipping a jersey is not.
-      product_kind: kindByVariant.get(i?.variant_id) ?? "physical",
+      // Unknown historical types must not authorize parcel fulfillment.
+      product_kind: kindByVariant.get(i?.variant_id) ?? null,
     }));
 
     return {
       order: {
         ...(order as any),
         order_items: itemsWithKind,
+        order_entitlements: Array.isArray((order as any).order_entitlements) ? (order as any).order_entitlements : (order as any).order_entitlements ? [(order as any).order_entitlements] : [],
+        ...classifyOrderFamily({...order,order_items:itemsWithKind}),
         ...classifyOrderBusinessDomain({
           order_items: itemsWithKind,
           order_entitlements: (order as any).order_entitlements,

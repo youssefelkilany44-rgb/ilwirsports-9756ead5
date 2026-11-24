@@ -1,3 +1,4 @@
+import type { OrderFamily } from "@/lib/store/order-family";
 import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 
 /**
@@ -11,12 +12,20 @@ export type MerchantOrderCategory =
   | "store_product"
   | "competition"
   | "mixed"
-  | "unclassified";
+  | "unclassified"
+  | "paid_product"
+  | "free_claim"
+  | "flex_league"
+  | "team_league"
+  | "membership"
+  | "review";
 export type MerchantOrderPaymentMode = "all" | "live" | "sandbox" | "free" | "unknown";
 export type MerchantOrderAction = "all" | "payment_review" | "refund_review" | "parcel_review";
 
 export interface MerchantOrderRow {
   business_domain?: string | null;
+  order_family?: OrderFamily;
+  total_cents?: number | null;
   payment_mode?: string | null;
   status?: string | null;
   commerce_quote?: unknown;
@@ -45,6 +54,7 @@ const CATEGORY_OPTIONS: MerchantOrderCategory[] = [
   "competition",
   "mixed",
   "unclassified",
+  "paid_product", "free_claim", "flex_league", "team_league", "membership", "review",
 ];
 const MODE_OPTIONS: MerchantOrderPaymentMode[] = ["all", "live", "sandbox", "free", "unknown"];
 const ACTION_OPTIONS: MerchantOrderAction[] = [
@@ -66,19 +76,27 @@ export function applyMerchantOrderFilters<T extends MerchantOrderRow>(
 ): T[] {
   return rows.filter((row) => {
     const domain = row.business_domain ?? "unclassified";
-    const mode =
-      String(row.payment_mode ?? "")
-        .trim()
-        .toLowerCase() || "unknown";
+    const recordedMode=String(row.payment_mode??"").trim().toLowerCase();
+    const mode=["sandbox","live","free"].includes(recordedMode)?recordedMode:"unknown";
     const status = String(row.status ?? "");
-    if (filters.category !== "all" && domain !== filters.category) return false;
+    const family = row.order_family;
+    const category = filters.category;
+    if (category === "store_product") {
+      if (family ? !["product_order","free_claim"].includes(family) : domain !== "store_product") return false;
+    } else if (category === "paid_product") {
+      if (family !== "product_order" || !(typeof row.total_cents === "number" && row.total_cents > 0)) return false;
+    } else if (category === "review") {
+      if (family !== "mixed" && family !== "review") return false;
+    } else if (["free_claim","flex_league","team_league","membership"].includes(category)) {
+      if (family !== category) return false;
+    } else if (category !== "all" && domain !== category) return false;
     if (filters.paymentMode !== "all" && mode !== filters.paymentMode) return false;
     if (filters.action === "payment_review" && status !== "pending_review") return false;
     if (filters.action === "refund_review" && status !== "refund_requested") return false;
     if (
       filters.action === "parcel_review" &&
       !(
-        domain === "store_product" &&
+        domain === "store_product" && (!family || family === "product_order" || family === "free_claim") &&
         merchantOrderPresentationKind(row) === "physical" &&
         ["paid", "packed", "shipped"].includes(status)
       )

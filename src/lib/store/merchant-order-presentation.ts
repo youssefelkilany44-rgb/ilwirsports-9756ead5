@@ -16,6 +16,7 @@ export type MerchantOrderPresentation =
 
 export interface MerchantOrderPresentationInput {
   business_domain?: string | null;
+  order_family?: string | null;
   order_items?: { product_kind?: string | null; variant_id?: string | null }[] | null;
   commerce_quote?: unknown;
   order_entitlements?: { kind?: string | null; state?: string | null }[] | null;
@@ -24,6 +25,8 @@ export interface MerchantOrderPresentationInput {
 export function merchantOrderPresentationKind(
   order: MerchantOrderPresentationInput,
 ): MerchantOrderPresentation {
+  if (order.order_family === "review") return "unclassified";
+  if (order.order_family === "mixed") return "competition_mixed";
   const items = Array.isArray(order.order_items) ? order.order_items : [];
   const entitlements = Array.isArray(order.order_entitlements) ? order.order_entitlements : [];
   if (order.business_domain === "mixed") return "competition_mixed";

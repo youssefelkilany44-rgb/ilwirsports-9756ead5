@@ -1,3 +1,4 @@
+import {ProductRailControls} from "./admin.store.products/-product-rail-controls";
 /**
  * Admin — STORE PASS H product management.
  * Modularized per S-P01 (lines reduced from 4,184 to < 470).
@@ -705,6 +706,7 @@ function ProductsPage() {
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           {String(p.product_kind ?? "Not specified").replaceAll("_", " ")}
+                          {canEdit && <ProductRailControls productId={p.id}/>}
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           <span>{p.product_variants?.length ?? 0} variants</span>
@@ -959,7 +961,7 @@ function ProductsPage() {
                   </div>
                   {expanded === p.id && (
                     <div id={`product-details-${p.id}`}>
-                      <ProductDetails product={p} />
+                      {canEdit && <ProductRailControls productId={p.id}/>}<ProductDetails product={p} />
                     </div>
                   )}
                 </div>

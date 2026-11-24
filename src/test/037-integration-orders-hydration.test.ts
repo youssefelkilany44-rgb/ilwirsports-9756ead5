@@ -8,7 +8,7 @@ import { resolve } from "node:path";
  * Semantic behavior of the verifier is covered by 037-review-order-kind-provenance.
  */
 describe("Spec037 A16/A19 integrated server order kind evidence", () => {
-  const server = readFileSync(resolve(process.cwd(), "src/lib/store/merchant-orders-query.functions.ts"), "utf8");
+  const server = readFileSync(resolve(process.cwd(), "src/lib/store/merchant-orders-query.server.ts"), "utf8");
   const oldPath = readFileSync(resolve(process.cwd(), "src/lib/admin.functions.ts"), "utf8");
   const ui = readFileSync(resolve(process.cwd(), "src/routes/admin.orders.tsx"), "utf8");
   it("authoritatively hydrates every filtered and unfiltered server page", () => {
