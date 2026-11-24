@@ -7390,6 +7390,126 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "validate_component_schema",
+      "file": "validate-component-schema.ts",
+      "handler_line": 11,
+      "source_sha256": "c740e703768b0e33e003d5a9806ba08c00f86fc320aad6bbab9f5dbf5eb8623c",
+      "input_schema_sha256": "ee5f090dc3f77d1ca158154af3088836115d7ef75dc8f48d510c148da9a32569",
+      "output_schema_sha256": "f87926360268dfe1db43b5ff0e07372f50c24e76d5669a0c7e2ab0abf0537326",
+      "policy": {
+        "domain": "developer",
+        "access": "admin",
+        "authority": "verified caller role and owning tool visibility; no target execution",
+        "resource_scope": "canonical visual page, homepage and workflow validation only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "validate_theme",
+      "file": "validate-theme.ts",
+      "handler_line": 11,
+      "source_sha256": "341ef49a7719f39d9f0aeddbf29f8751c06af9bd232074d2a29981ce42d90575",
+      "input_schema_sha256": "aa78c2cf651849d83a0430f6eb55f08015eda3cc3e5950456ecda8e28d4d0616",
+      "output_schema_sha256": "f87926360268dfe1db43b5ff0e07372f50c24e76d5669a0c7e2ab0abf0537326",
+      "policy": {
+        "domain": "developer",
+        "access": "admin",
+        "authority": "verified caller role and owning tool visibility; no target execution",
+        "resource_scope": "canonical visual page, homepage and workflow validation only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "validate_theme_codeblocks",
+      "file": "validate-theme-codeblocks.ts",
+      "handler_line": 11,
+      "source_sha256": "0a65820c7c7894c6e898fefab991b2c1388e491a219c08d030f08bd6a3eb80ae",
+      "input_schema_sha256": "56d369557997966ffa1639fa92cf466fe604206de7e848a53b9d630af917cbac",
+      "output_schema_sha256": "f87926360268dfe1db43b5ff0e07372f50c24e76d5669a0c7e2ab0abf0537326",
+      "policy": {
+        "domain": "developer",
+        "access": "admin",
+        "authority": "verified caller role and owning tool visibility; no target execution",
+        "resource_scope": "canonical visual page, homepage and workflow validation only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "validate_workflow",
+      "file": "validate-workflow.ts",
+      "handler_line": 11,
+      "source_sha256": "1761c13bf66673f506887040ddcccd804339ec1c8a8ce1d708c6394673cd7682",
+      "input_schema_sha256": "29dbfbe3bd4ba7680b4fc5539bc530ceb34ebf7135a8dc2b79950a89607d0a08",
+      "output_schema_sha256": "f87926360268dfe1db43b5ff0e07372f50c24e76d5669a0c7e2ab0abf0537326",
+      "policy": {
+        "domain": "developer",
+        "access": "admin",
+        "authority": "verified caller role and owning tool visibility; no target execution",
+        "resource_scope": "canonical visual page, homepage and workflow validation only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "get_my_permissions",
       "file": "get-my-permissions.ts",
       "handler_line": 19,

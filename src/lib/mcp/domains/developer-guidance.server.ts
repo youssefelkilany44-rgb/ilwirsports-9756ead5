@@ -15,9 +15,9 @@ export function visibleDefinition(name: string, principal: Awaited<ReturnType<ty
 }
 
 // Never return argument values, user-controlled property names or raw Zod messages.
-export function checkSchemaPayload(raw: string, schema: z.ZodTypeAny, allowedFields: readonly string[]) {
+export function checkSchemaPayload(raw: string, schema: z.ZodTypeAny, allowedFields: readonly string[], limits={maxChars:16000,maxNodes:1000,maxDepth:12}) {
   const bad = (code: string) => ({ valid: false, issues: [{ code, field: null as string | null }] });
-  if (raw.length > 16000) return bad("payload_too_large");
+  if (raw.length > limits.maxChars || new TextEncoder().encode(raw).length > limits.maxChars) return bad("payload_too_large");
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return bad("invalid_json"); }
   if (!value || typeof value !== "object" || Array.isArray(value)) return bad("object_required");
@@ -25,7 +25,7 @@ export function checkSchemaPayload(raw: string, schema: z.ZodTypeAny, allowedFie
   const stack: Array<[unknown, number]> = [[value, 0]];
   while (stack.length) {
     const [node, depth] = stack.pop()!;
-    if (++nodes > 1000 || depth > 12) return bad("payload_too_complex");
+    if (++nodes > limits.maxNodes || depth > limits.maxDepth) return bad("payload_too_complex");
     if (node && typeof node === "object") {
       for (const [key, child] of Object.entries(node)) {
         if (["__proto__", "constructor", "prototype"].includes(key)) return bad("unsafe_property");

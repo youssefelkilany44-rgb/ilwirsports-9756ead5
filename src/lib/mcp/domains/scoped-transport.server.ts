@@ -7,7 +7,7 @@
 import { defineMcp, defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { createTanStackMcpHandler, createTanStackInvokeToolHandler, createTanStackListToolsHandler } from "@lovable.dev/mcp-js/stacks/tanstack";
 import { getVisibleOmniTools, type OmniRuntimeTool } from "./registry";
-import { privateMerchantResponse as privateResponse, merchantFailure as failure } from "../merchant-response";
+import { privateMerchantResponse as privateResponse, merchantFailure as failure, reportMerchantFailure } from "../merchant-response";
 import { configuredBindingPolicy, resolveVerifiedPrincipal, verifyClientBinding,
   type ClientBindingPolicy, type OmniVerifiedPrincipal } from "./principal.server";
 
@@ -125,8 +125,10 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
     },
   };
   async function safely(run:()=>Promise<Response>){
-    try{return await run();}
-    catch{return failure(503,"merchant_transport_unavailable");}
+    let response:Response;
+    try{response=await run();}
+    catch{response=failure(503,"merchant_transport_unavailable");}
+    reportMerchantFailure(response);return response;
   }
   return {
     mcp:(ctx:RequestCtx)=>safely(()=>handlers.mcp(ctx)),

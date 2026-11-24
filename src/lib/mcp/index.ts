@@ -1,3 +1,7 @@
+import validateComponentSchemaTool from "./tools/validate-component-schema";
+import validateThemeTool from "./tools/validate-theme";
+import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
+import validateWorkflowTool from "./tools/validate-workflow";
 import validateStoreSchemaTool from "./tools/validate-store-schema";
 import learnIlwirApiTool from "./tools/learn-ilwir-api";
 import searchDocsChunksTool from "./tools/search-docs-chunks";
@@ -488,6 +492,10 @@ export default defineMcp({
     getToolHelpTool,
     validateToolPayloadTool,
     validateStoreSchemaTool,
+    validateComponentSchemaTool,
+    validateThemeTool,
+    validateThemeCodeblocksTool,
+    validateWorkflowTool,
     getMyPermissionsTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
