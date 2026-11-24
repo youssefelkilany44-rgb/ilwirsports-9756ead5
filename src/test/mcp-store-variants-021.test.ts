@@ -157,12 +157,19 @@ describe("021 T042 confirmed variant replacement on PGlite", () => {
     expect(await count("select count(*)::int as n from public.store_audit_log where idempotency_key='k-noop'")).toBe(0);
   });
 
-  it("replays the original audit id on a retry with the same key, even after the set moved on", async () => {
-    const first = await db.query<{ id: string }>("select id from public.store_audit_log where idempotency_key='k-replace'");
-    const r = await call(ACTOR, P1, [], [{ sku: "SKU-Z", stock: 1, price_cents: 1 }], false, "k-replace");
-    expect(r.rows[0].out).toEqual({ changed: false, audit_id: first.rows[0].id });
+  it("binds replay to original snapshot, variant payload and clear flag", async () => {
+    const first = (await db.query<{ id: string; before: unknown; omni_variant_request: {variants: unknown[]; clear: boolean} }>("select id,before,omni_variant_request from public.store_audit_log where idempotency_key='k-replace'")).rows[0];
+    const original = first.omni_variant_request;
+    const current = await snapshot(P1);
+    const r = await call(ACTOR, P1, first.before, original.variants, original.clear, "k-replace");
+    expect(r.rows[0].out).toEqual({ changed: false, audit_id: first.id });
+    await expect(call(ACTOR, P1, first.before, [{ sku: "SKU-Z", stock: 1, price_cents: 1 }], false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    await expect(call(ACTOR, P1, [], original.variants, false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    await expect(call(ACTOR, P1, first.before, original.variants, true, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    expect(await snapshot(P1)).toEqual(current);
     expect(await count("select count(*)::int as n from public.store_audit_log where idempotency_key='k-replace'")).toBe(1);
-    expect(await skus(P1)).not.toContain("SKU-Z");
+    await db.exec("update public.store_audit_log set omni_variant_request=null where idempotency_key='k-replace'");
+    await expect(call(ACTOR, P1, first.before, original.variants, false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
   });
 
   it("refuses a caller with no store authority, before any write", async () => {

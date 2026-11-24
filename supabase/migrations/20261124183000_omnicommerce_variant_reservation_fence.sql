@@ -2,6 +2,8 @@
 BEGIN;
 SET LOCAL lock_timeout = '8s';
 SET LOCAL statement_timeout = '25s';
+-- Unapplied candidate corrected per issue 186 Agent05 R3 hold. Preserve before/after shape.
+ALTER TABLE public.store_audit_log ADD COLUMN IF NOT EXISTS omni_variant_request jsonb;
 create or replace function public.confirm_store_variant_set(
   p_product_id uuid,
   p_actor uuid,
@@ -34,7 +36,7 @@ begin
     raise exception 'unknown_tool' using errcode = '22023';
   end if;
   if p_key is null or length(p_key) = 0 or length(p_key) > 256
-     or jsonb_typeof(p_variants) <> 'array' or jsonb_typeof(p_before) <> 'array' then
+     or p_clear is null or jsonb_typeof(p_variants) IS DISTINCT FROM 'array' or jsonb_typeof(p_before) IS DISTINCT FROM 'array' then
     raise exception 'invalid_mutation' using errcode = '22023';
   end if;
 
@@ -42,7 +44,10 @@ begin
   select * into audit_row from public.store_audit_log where idempotency_key = p_key;
   if found then
     if audit_row.actor is distinct from p_actor or audit_row.entity_id is distinct from p_product_id
-       or audit_row.action is distinct from 'mcp.' || p_tool then
+       or audit_row.action is distinct from 'mcp.' || p_tool
+       or audit_row.entity is distinct from 'product_variants'
+       or audit_row.before is distinct from p_before
+       or audit_row.omni_variant_request is distinct from jsonb_build_object('variants',p_variants,'clear',p_clear) then
       raise exception 'idempotency_conflict' using errcode = '22023';
     end if;
     return jsonb_build_object('changed', false, 'audit_id', audit_row.id);
@@ -132,8 +137,8 @@ begin
     return jsonb_build_object('changed', false, 'audit_id', null);
   end if;
 
-  insert into public.store_audit_log(actor, action, entity, entity_id, before, after, idempotency_key)
-  values (p_actor, 'mcp.' || p_tool, 'product_variants', p_product_id, current_snapshot, after_snapshot, p_key)
+  insert into public.store_audit_log(actor, action, entity, entity_id, before, after, idempotency_key, omni_variant_request)
+  values (p_actor, 'mcp.' || p_tool, 'product_variants', p_product_id, current_snapshot, after_snapshot, p_key, jsonb_build_object('variants',p_variants,'clear',p_clear))
   returning id into new_audit_id;
 
   return jsonb_build_object('changed', true, 'audit_id', new_audit_id,
