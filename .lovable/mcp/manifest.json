@@ -3724,7 +3724,7 @@
       {
         "name": "store_get_import_status",
         "title": "Check the status of a product import",
-        "description": "Admin-only, read-only. Reports whether an import request produced a private draft, and what still blocks publishing.",
+        "description": "Admin-only, read-only. Reads a persisted product-row observation for a request ID, redacted extraction summary and historical blockers. Does not verify original request identity or current publication readiness.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -3745,7 +3745,284 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "draft_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "draft_slug": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "scheduled",
+                "published",
+                "archived",
+                "unknown",
+                "not_found"
+              ]
+            },
+            "published": {
+              "type": "boolean"
+            },
+            "active": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "extraction": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "aliexpress",
+                            "shopee",
+                            "amazon",
+                            "lazada",
+                            "tiktok",
+                            "pinduoduo",
+                            "temu",
+                            "generic"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "extractor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "direct_html",
+                            "public_reader",
+                            "apify_actor",
+                            "apify_dataset",
+                            "firecrawl_product"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fetched_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplier_price_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "extraction_confidence": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "needs_review": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "currency_needs_review": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "staged_image_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "variant_claim_count": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stock_signal_claim": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "in_stock",
+                            "out_of_stock"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warning_count": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "extractor",
+                    "fetched_at",
+                    "supplier_price_cents",
+                    "extraction_confidence",
+                    "needs_review",
+                    "currency_needs_review",
+                    "staged_image_count",
+                    "variant_claim_count",
+                    "stock_signal_claim",
+                    "warning_count"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "import_metadata_present": {
+              "type": "boolean"
+            },
+            "publish_blockers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "supplier_cost_review",
+                  "retail_price_review",
+                  "image_rights_review",
+                  "stored_image_required",
+                  "verified_stock_required",
+                  "description_review",
+                  "brand_review",
+                  "currency_review",
+                  "imported_variation_stock_review",
+                  "other_review_required"
+                ]
+              }
+            },
+            "recorded_blocker_count": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "variant_save_confirmed": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "replay_matches": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "publication_verified": {
+              "type": "boolean",
+              "const": false
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "found",
+            "request_id",
+            "draft_id",
+            "draft_slug",
+            "status",
+            "published",
+            "active",
+            "extraction",
+            "import_metadata_present",
+            "publish_blockers",
+            "recorded_blocker_count",
+            "variant_save_confirmed",
+            "replay_matches",
+            "publication_verified",
+            "note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_retry_import",
@@ -5780,7 +6057,7 @@
       {
         "name": "draft_edit_store_section",
         "title": "Draft: edit store homepage section",
-        "description": "Admin only. operation=proposal (default) retains the legacy audit-only proposal. operation=preview validates the exact working-copy patch and returns a confirm_token and expected_updated_at. operation=confirm with identical patch, token and version atomically stages the change and returns its durable audit receipt; the active published Store Version is unchanged. dry_run never writes.",
+        "description": "Admin only. operation=proposal (default) retains the legacy audit-only proposal. operation=preview validates the exact working-copy patch and returns a confirm_token and expected_updated_at. operation=confirm with identical patch, token and version atomically stages the change and returns its durable audit receipt; the active published Store Version is unchanged. Use payload.featured_product_id for an eligible catalog product; preserve other payload fields. dry_run never writes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -9134,7 +9411,7 @@
       {
         "name": "store_manage_product_media",
         "title": "Store: add, remove, reorder or label product photos",
-        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position) and independent media references. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). set_grid_thumbnail and set_video_poster use asset_id from the verified media library, an existing gallery image_id, or artwork_url (public HTTPS artwork or null to clear); preview and confirm independently without changing gallery order or video URL. Only use images the owner has the rights to.",
+        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position) and independent media references, recommended artwork sizes and storefront fitting rules. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). set_grid_thumbnail and set_video_poster use asset_id from the verified media library, an existing gallery image_id, or artwork_url (public HTTPS artwork or null to clear); preview and confirm independently without changing gallery order or video URL. Only use images the owner has the rights to.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -15061,6 +15338,46 @@
         }
       },
       {
+        "name": "store_get_brain_insights",
+        "title": "Store Brain: weekly operational insights and evidence-backed draft experiments",
+        "description": "Admin only. Uses the same first-party reader as the Store Brain dashboard. Recorded payment events are grouped by currency; no FX conversion, no claim of provider capture, net revenue or customer conversion. Gross order-line amounts and free claim units are distinct. Missing data fails closed. Experiments are drafts only and do not execute. Finance reconciliation uses the existing separate finance authority.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "weeks_ago": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_wishlist_alert_health",
+        "title": "Wishlist: current delivery queue, retries and receipt health",
+        "description": "Admin only. Actual queue and bounded sanitized receipt summaries, not an email-send operation. New provider acceptance differs from inbox delivery; legacy sends are unverified. No recipient emails or tokens.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
         "name": "store_list_email_campaigns",
         "title": "Marketing: list approved email campaigns and receipts",
         "description": "Admin only. Bounded aggregate campaign receipts, no recipient contact information. Provider acceptance is not inbox delivery. Null counts mean no approval receipt; ambiguous attempts are not automatically retried.",
@@ -18224,6 +18541,58 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         }
+      },
+      {
+        "name": "store_media_reference_backfill",
+        "title": "Backfill a known media reference source",
+        "description": "Admin only. Process a bounded batch for a pinned source, returning durable coverage progress. Reuse the request ID on retries. Never deletes or changes any media or source records.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "idempotentHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "products",
+                "product_images",
+                "store_collections",
+                "store_homepage_sections",
+                "store_versions",
+                "articles",
+                "store_visual_page_revisions",
+                "store_visual_page_receipts",
+                "article_agent_revisions",
+                "store_product_input_drafts",
+                "product_seo_drafts",
+                "product_ai_drafts",
+                "store_audit_log",
+                "store_media_uploads"
+              ]
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          "required": [
+            "source",
+            "requestId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       },
       {
         "name": "store_get_media_lineage",

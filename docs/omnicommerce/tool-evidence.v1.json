@@ -1154,7 +1154,7 @@
       "name": "ilwir_generate_product_page_draft",
       "file": "ilwir-generate-product-page-draft.ts",
       "handler_line": 16,
-      "source_sha256": "841bddace3d2ef807c145c4569fd55cd313bdf9af04a481f6d7f6afaa7d1cc65",
+      "source_sha256": "8bdfbd69606ffe60b69cf5a8b95d41491e776652ace4811f31bcab829737b0f6",
       "input_schema_sha256": "438217aea72c5f4c5693a86e023c3ca190ada666cb8bb8d064d26506d1a0f23f",
       "output_schema_sha256": null,
       "policy": {
@@ -1334,8 +1334,8 @@
     {
       "name": "store_import_marketplace_product",
       "file": "store-import-marketplace-product.ts",
-      "handler_line": 50,
-      "source_sha256": "86513553850da94d7b8b1d8df5b769c40ee70d78daa6544f0ddb4c8a48ce8ab2",
+      "handler_line": 51,
+      "source_sha256": "88768a762d5f3e61b75e614f86e5bd549b8b8da097e1a85236d17f2b108137cd",
       "input_schema_sha256": "3c3da01bffd3abe73e32a7d7011e5b0cbb1d06cc2d245a0e7e783b1f0a539a05",
       "output_schema_sha256": null,
       "policy": {
@@ -1358,7 +1358,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 51
+          "line": 52
         }
       ],
       "risk": "operation_specific_review_required",
@@ -1371,10 +1371,10 @@
     {
       "name": "store_get_import_status",
       "file": "store-get-import-status.ts",
-      "handler_line": 18,
-      "source_sha256": "236b32a336377671ffe12f245ba009eb05ff9768f8c7956a51a23640e816ace1",
+      "handler_line": 20,
+      "source_sha256": "a45967694ccf1f8c4956febdbe59b19dc30d1382321c9244a99ebb894bbec24b",
       "input_schema_sha256": "d4ddf024d589454e8f429f7af16fc6bd0daae18704659573c38f24031b55c682",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "e0d63df62d9d8f83e3d652ab7afa378080fc51f4863f79bae4530ab258787ce7",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -1395,21 +1395,21 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 19
+          "line": 21
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "store_retry_import",
       "file": "store-retry-import.ts",
-      "handler_line": 35,
-      "source_sha256": "90fbefa4a2797425b14d6bc30fad3b623d4d49bce65bee0706ac571ad71e61ec",
+      "handler_line": 36,
+      "source_sha256": "f94b5d2af3db7e8e5ef1b9df109f88732498f507fc5400a5208d7a12cf0594e3",
       "input_schema_sha256": "ce6f71e5ea270730e467fc2e50a0573321ae6041436a9c2a7304e18a6abeb1f7",
       "output_schema_sha256": null,
       "policy": {
@@ -1432,7 +1432,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 39
+          "line": 40
         }
       ],
       "risk": "operation_specific_review_required",
@@ -2252,7 +2252,7 @@
       "name": "draft_edit_store_section",
       "file": "draft-edit-store-section.ts",
       "handler_line": 36,
-      "source_sha256": "e57c0f571338536ea060db0116d19e594b11c29aae644641063fc06a9e08cb69",
+      "source_sha256": "cd170a41140069ac66ff36f74c7776682923234687c158d30d81bdbb6f06a095",
       "input_schema_sha256": "40b3b1fe7a519391594fdf409e3fe4a38dd85304abf6c5c0df3a854598d1de5f",
       "output_schema_sha256": null,
       "policy": {
@@ -3658,8 +3658,8 @@
     {
       "name": "store_set_product_active",
       "file": "store-set-product-active.ts",
-      "handler_line": 50,
-      "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
+      "handler_line": 52,
+      "source_sha256": "f3f92777765f47316b1dcf91956e52347253ed444733100ce059d7c3cacffc60",
       "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
       "output_schema_sha256": null,
       "policy": {
@@ -3683,7 +3683,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 51
+          "line": 53
         }
       ],
       "risk": "operation_specific_review_required",
@@ -4105,8 +4105,8 @@
     {
       "name": "store_manage_product_media",
       "file": "store-manage-product-media.ts",
-      "handler_line": 64,
-      "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+      "handler_line": 65,
+      "source_sha256": "2b8d8cd96544d35322e53d0472ba54566fcae9352c23053ba7c331548f66d4f7",
       "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
       "output_schema_sha256": null,
       "policy": {
@@ -4129,7 +4129,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 65
+          "line": 66
         }
       ],
       "risk": "operation_specific_review_required",
@@ -4816,8 +4816,8 @@
     {
       "name": "store_get_order",
       "file": "store-get-order.ts",
-      "handler_line": 67,
-      "source_sha256": "146dc05f0d330c452bfb44045c3b949695c2354526c0304c5ee27dc0e9d35efc",
+      "handler_line": 70,
+      "source_sha256": "05a0c33c5bd689b91f45b6cef3ee3e8f08ad3a21deeee995883fddb5d9ab005f",
       "input_schema_sha256": "036d815037ec2667182f9f17c63ba224e5816a5493cc13ac4c1a22fb05b62b14",
       "output_schema_sha256": null,
       "policy": {
@@ -4840,7 +4840,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 68
+          "line": 71
         }
       ],
       "risk": "read",
@@ -5487,8 +5487,8 @@
     {
       "name": "store_create_article",
       "file": "store-create-article.ts",
-      "handler_line": 140,
-      "source_sha256": "676ed1daf6d71682a9da90c1e1ba5c32a5698e2783a31e14f96690e5ac95bbe4",
+      "handler_line": 141,
+      "source_sha256": "f1f0365663e3ccb73e1adaa4716414767c165749bca0ddada9c8d2b1b9d3bba2",
       "input_schema_sha256": "ddfc7b39457b2789f2014d63b857c08f6bcc6eba15df2438ebabf459c7749260",
       "output_schema_sha256": null,
       "policy": {
@@ -5512,7 +5512,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 141
+          "line": 142
         }
       ],
       "risk": "operation_specific_review_required",
@@ -6920,6 +6920,78 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "store_get_brain_insights",
+      "file": "store-get-brain-insights.ts",
+      "handler_line": 10,
+      "source_sha256": "21e4a262a8cdc8bacf67acac269254d12ddbf39bb8c948342e79b4465db309d2",
+      "input_schema_sha256": "d5e2f5afe3830a5a7fa792059d44c36127fe9d293b8f95f6e4984b8469f60a48",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "aggregate source receipts and currency-separated operational evidence",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 11
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_wishlist_alert_health",
+      "file": "store-get-wishlist-alert-health.ts",
+      "handler_line": 8,
+      "source_sha256": "58aa67be0b6f30f0f55cf5e1e0b450c205c4c8d00ab36fb24da66a4f5ee581a8",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "aggregate source receipts and currency-separated operational evidence",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 9
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "store_list_email_campaigns",
       "file": "store-list-email-campaigns.ts",
       "handler_line": 10,
@@ -7684,6 +7756,43 @@
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
       "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_reference_backfill",
+      "file": "store-media-reference-backfill.ts",
+      "handler_line": 5,
+      "source_sha256": "f9752b857ecf084bbefa75ac5c9b65002a72a4abfc6cd7365b9bde2bf7a0415d",
+      "input_schema_sha256": "3cb44ab77eb23deb15687d8c7fb86331e729a3806446a11fa6510d96d7eb8e05",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "bounded pinned reference sources; never deletes content",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 5
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },

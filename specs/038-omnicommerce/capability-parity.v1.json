@@ -710,7 +710,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
+        "source_sha256": "f3f92777765f47316b1dcf91956e52347253ed444733100ce059d7c3cacffc60",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -739,7 +739,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
+        "source_sha256": "f3f92777765f47316b1dcf91956e52347253ed444733100ce059d7c3cacffc60",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -826,7 +826,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
+        "source_sha256": "f3f92777765f47316b1dcf91956e52347253ed444733100ce059d7c3cacffc60",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -1771,7 +1771,7 @@
       "candidate": {
         "name": "store_manage_product_media",
         "source": "src/lib/mcp/tools/store-manage-product-media.ts",
-        "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+        "source_sha256": "2b8d8cd96544d35322e53d0472ba54566fcae9352c23053ba7c331548f66d4f7",
         "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
         "output_schema_sha256": null,
         "policy": {
@@ -1800,7 +1800,7 @@
       "candidate": {
         "name": "store_manage_product_media",
         "source": "src/lib/mcp/tools/store-manage-product-media.ts",
-        "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+        "source_sha256": "2b8d8cd96544d35322e53d0472ba54566fcae9352c23053ba7c331548f66d4f7",
         "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
         "output_schema_sha256": null,
         "policy": {
@@ -1840,7 +1840,7 @@
       "candidate": {
         "name": "store_manage_product_media",
         "source": "src/lib/mcp/tools/store-manage-product-media.ts",
-        "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+        "source_sha256": "2b8d8cd96544d35322e53d0472ba54566fcae9352c23053ba7c331548f66d4f7",
         "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
         "output_schema_sha256": null,
         "policy": {
@@ -1880,7 +1880,7 @@
       "candidate": {
         "name": "store_manage_product_media",
         "source": "src/lib/mcp/tools/store-manage-product-media.ts",
-        "source_sha256": "321c5b6e958d95277cc269211c6881893fd7559257f52ea4138761196428c410",
+        "source_sha256": "2b8d8cd96544d35322e53d0472ba54566fcae9352c23053ba7c331548f66d4f7",
         "input_schema_sha256": "96be56eb2af09958dcee1c1eb0bce76ffb5c9556ea23b01d0f65a195facc4f88",
         "output_schema_sha256": null,
         "policy": {
@@ -4121,7 +4121,7 @@
       "candidate": {
         "name": "store_get_order",
         "source": "src/lib/mcp/tools/store-get-order.ts",
-        "source_sha256": "146dc05f0d330c452bfb44045c3b949695c2354526c0304c5ee27dc0e9d35efc",
+        "source_sha256": "05a0c33c5bd689b91f45b6cef3ee3e8f08ad3a21deeee995883fddb5d9ab005f",
         "input_schema_sha256": "036d815037ec2667182f9f17c63ba224e5816a5493cc13ac4c1a22fb05b62b14",
         "output_schema_sha256": null,
         "policy": {
@@ -5068,7 +5068,7 @@
       "candidate": {
         "name": "store_import_marketplace_product",
         "source": "src/lib/mcp/tools/store-import-marketplace-product.ts",
-        "source_sha256": "86513553850da94d7b8b1d8df5b769c40ee70d78daa6544f0ddb4c8a48ce8ab2",
+        "source_sha256": "88768a762d5f3e61b75e614f86e5bd549b8b8da097e1a85236d17f2b108137cd",
         "input_schema_sha256": "3c3da01bffd3abe73e32a7d7011e5b0cbb1d06cc2d245a0e7e783b1f0a539a05",
         "output_schema_sha256": null,
         "policy": {
@@ -5129,9 +5129,9 @@
       "candidate": {
         "name": "store_get_import_status",
         "source": "src/lib/mcp/tools/store-get-import-status.ts",
-        "source_sha256": "236b32a336377671ffe12f245ba009eb05ff9768f8c7956a51a23640e816ace1",
+        "source_sha256": "a45967694ccf1f8c4956febdbe59b19dc30d1382321c9244a99ebb894bbec24b",
         "input_schema_sha256": "d4ddf024d589454e8f429f7af16fc6bd0daae18704659573c38f24031b55c682",
-        "output_schema_sha256": null,
+        "output_schema_sha256": "e0d63df62d9d8f83e3d652ab7afa378080fc51f4863f79bae4530ab258787ce7",
         "policy": {
           "domain": "merchant",
           "access": "admin",
@@ -5157,7 +5157,7 @@
       "candidate": {
         "name": "store_retry_import",
         "source": "src/lib/mcp/tools/store-retry-import.ts",
-        "source_sha256": "90fbefa4a2797425b14d6bc30fad3b623d4d49bce65bee0706ac571ad71e61ec",
+        "source_sha256": "f94b5d2af3db7e8e5ef1b9df109f88732498f507fc5400a5208d7a12cf0594e3",
         "input_schema_sha256": "ce6f71e5ea270730e467fc2e50a0573321ae6041436a9c2a7304e18a6abeb1f7",
         "output_schema_sha256": null,
         "policy": {
@@ -5603,7 +5603,7 @@
       "candidate": {
         "name": "store_create_article",
         "source": "src/lib/mcp/tools/store-create-article.ts",
-        "source_sha256": "676ed1daf6d71682a9da90c1e1ba5c32a5698e2783a31e14f96690e5ac95bbe4",
+        "source_sha256": "f1f0365663e3ccb73e1adaa4716414767c165749bca0ddada9c8d2b1b9d3bba2",
         "input_schema_sha256": "ddfc7b39457b2789f2014d63b857c08f6bcc6eba15df2438ebabf459c7749260",
         "output_schema_sha256": null,
         "policy": {
@@ -6370,8 +6370,25 @@
       "owner": 4,
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
-      "candidate": null,
-      "implementation_state": "UNMAPPED",
+      "candidate": {
+        "name": "store_get_brain_insights",
+        "source": "src/lib/mcp/tools/store-get-brain-insights.ts",
+        "source_sha256": "21e4a262a8cdc8bacf67acac269254d12ddbf39bb8c948342e79b4465db309d2",
+        "input_schema_sha256": "d5e2f5afe3830a5a7fa792059d44c36127fe9d293b8f95f6e4984b8469f60a48",
+        "output_schema_sha256": null,
+        "policy": {
+          "domain": "ai_operations",
+          "access": "admin",
+          "authority": "requireAdmin(ctx)",
+          "resource_scope": "aggregate source receipts and currency-separated operational evidence",
+          "audience": [
+            "admin",
+            "super_admin"
+          ]
+        },
+        "scope": "Candidate source registration: store_get_brain_insights; semantic and permission coverage requires review"
+      },
+      "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
     },
     {
