@@ -74,6 +74,11 @@ export function brokeredPreviewStorage() {
       let res = await request('lovable-preview-auth:get', key);
       if (!res && firstGet) {
         await new Promise((r) => setTimeout(r, RETRY_DELAY));
+        // Do not re-query the broker after a newer login/logout, including A-B-A.
+        if (revision(key) !== startedAt || localStorage.getItem(key) !== localAtStart) {
+          firstGet = false;
+          return localStorage.getItem(key);
+        }
         res = await request('lovable-preview-auth:get', key);
       }
       firstGet = false;
