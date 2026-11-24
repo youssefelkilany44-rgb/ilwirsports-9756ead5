@@ -14,6 +14,8 @@ import { classifyToolError } from "../_telemetry";
 const REFUSAL_MESSAGES: Record<string, string> = {
   stale_preview: "The product changed after the preview. Preview again for a new diff_hash.",
   not_archived: "Only an archived product can be restored. Use mode 'unpublish' to take a live product off the storefront.",
+  restore_required: "An archived product can only be restored explicitly, never unpublished into a draft.",
+  invalid_visibility_intent: "The visibility operation does not match its authorized intent.",
   not_found: "Product not found",
   idempotency_conflict: "The confirmation does not match the original operation receipt.",
 };

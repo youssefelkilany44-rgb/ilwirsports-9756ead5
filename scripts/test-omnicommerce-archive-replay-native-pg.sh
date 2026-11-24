@@ -15,6 +15,7 @@ q -f supabase/migrations/20261017092000_store_safe_delete_and_audit.sql >/dev/nu
 q -f supabase/migrations/20261124223400_omnicommerce_product_replay_binding.sql >/dev/null
 q -c "ALTER TABLE products ADD COLUMN archived_at timestamptz, ADD COLUMN catalog_visible boolean, ADD COLUMN slug text, ADD COLUMN payment_rails jsonb;" >/dev/null
 q -f docs/agentic/omnicommerce/archive-replay-candidate.sql >/dev/null
+q -f docs/agentic/omnicommerce/visibility-intent-candidate.sql >/dev/null
 
 a=00000000-0000-4000-8000-000000000001
 p=00000000-0000-4000-8000-000000000002
@@ -102,7 +103,37 @@ q -c "$service $(arc_call "$arc_before" "$archive" archive-key)" | grep -q '"cha
 q -c "UPDATE store_audit_log SET omni_product_request=omni_product_request||jsonb_build_object('archived_at','2000-01-01T00:00:00Z') WHERE idempotency_key='archive-key';" >/dev/null
 if q -c "$service $(arc_call "$arc_before" "$archive" archive-key)" >"$tmp/denied" 2>&1; then exit 1; fi
 grep -q idempotency_conflict "$tmp/denied"
-echo 'PASS legacy archive receipt requires matching actual timestamp'
+q -c "UPDATE store_audit_log SET omni_product_request=omni_product_request||jsonb_build_object('archived_at',after->'archived_at'),after=after||'{\"is_active\":true}'::jsonb WHERE idempotency_key='archive-key';" >/dev/null
+if q -c "$service $(arc_call "$arc_before" "$archive" archive-key)" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q idempotency_conflict "$tmp/denied"
+echo 'PASS legacy archive receipt requires matching actual timestamp and archived hidden/inactive result'
 if q -c "$service $(call "$a" "$(snapshot)" '{"payment_rails":{"hitpay":false}}' rails-bypass)" >"$tmp/denied" 2>&1; then exit 1; fi
 grep -q protected_field "$tmp/denied"
 echo 'PASS generic product mutation cannot bypass dedicated rail authority'
+
+# Restore must be an explicit intent, with server-approved slug and cleared timestamp.
+for bad in '{"is_active":true,"status":"published","catalog_visible":true}' '{"is_active":false,"status":"draft","catalog_visible":false}' '{"is_active":false,"status":"draft","catalog_visible":false,"archived_at":null,"slug":"wrong"}'; do
+ if q -c "$service $(arc_call "$(snapshot)" "$bad" "bad-restore-$RANDOM")" >"$tmp/denied" 2>&1; then exit 1; fi
+ grep -q restore_required "$tmp/denied"
+done
+# Production has products_slug_key; this legacy fixture intentionally models a duplicate to exercise the collision branch.
+q -c "INSERT INTO products(id,price_cents,slug) VALUES('$other',1000,'kit')" >/dev/null
+if q -c "$service $(arc_call "$(snapshot)" '{"is_active":false,"status":"draft","catalog_visible":false,"archived_at":null}' restore-collision-omitted)" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q restore_required "$tmp/denied"
+restore_before="$(snapshot)"
+restore='{"is_active":false,"status":"draft","catalog_visible":false,"archived_at":null,"slug":"kit-000000"}'
+q -c "CREATE UNIQUE INDEX qa_restore_suffix_unique ON products(slug) WHERE slug LIKE 'kit-%'; UPDATE products SET slug='kit-000000' WHERE id='$other'; INSERT INTO products(id,price_cents,slug) VALUES('00000000-0000-4000-8000-000000000004',1000,'kit');" >/dev/null
+if q -c "$service $(arc_call "$restore_before" "$restore" restore-suffix-conflict)" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q stale_preview "$tmp/denied"
+[[ "$(snapshot)" = "$restore_before" ]]
+[[ "$(q -c "SELECT count(*) FROM store_audit_log WHERE idempotency_key='restore-suffix-conflict'")" = 0 ]]
+q -c "DELETE FROM products WHERE id='$other'" >/dev/null
+echo 'PASS occupied restore suffix refuses atomically without audit'
+q -c "$service $(arc_call "$restore_before" "$restore" restore-one)" | grep -q '"changed": true'
+[[ "$(q -c "SELECT status='draft' AND NOT is_active AND NOT catalog_visible AND archived_at IS NULL AND slug='kit-000000' FROM products WHERE id='$p'")" = t ]]
+q -c "$service $(arc_call "$restore_before" "$restore" restore-one)" | grep -q '"changed": false'
+[[ "$(q -c "SELECT count(*) FROM store_audit_log WHERE idempotency_key='restore-one'")" = 1 ]]
+echo 'PASS explicit restore clears archive timestamp, uses approved suffix, exact replay stays one audit'
+if q -c "$service $(arc_call "$(snapshot)" '{"is_active":true,"status":"published","catalog_visible":true}' bypass-publish)" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q invalid_visibility_intent "$tmp/denied"
+echo 'PASS direct visibility RPC cannot bypass publish authority'
