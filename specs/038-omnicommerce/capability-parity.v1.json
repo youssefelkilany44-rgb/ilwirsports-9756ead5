@@ -35,7 +35,7 @@
       "candidate": {
         "name": "learn_ilwir_api",
         "source": "src/lib/mcp/tools/learn-ilwir-api.ts",
-        "source_sha256": "da6bd791a7cf5447daa6ca6d1d3f0ee9baa0d1ccc76d9a5a38fa89086eec226c",
+        "source_sha256": "57c11b7937fc47b4e59ec88cdccabf7ec5cafa8db2cb2d7679a0db9b621ef686",
         "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
         "output_schema_sha256": "ac6473d0e6c04449e4aefc6cec629b9290d30a377352d6e2b76593fc693168d6",
         "policy": {
@@ -141,22 +141,21 @@
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
       "candidate": {
-        "name": "omni_discover_capabilities",
-        "source": "src/lib/mcp/tools/omni-discover-capabilities.ts",
-        "source_sha256": "7cda692fec9098fb9c0e80b4626728b09c39d0a8645ee69ce7ca694e0d3dcf10",
-        "input_schema_sha256": "e6a153a0e14687a19a1ab84971fdde1313ce97fc19688fdacba5f37f0cba2d17",
+        "name": "list_store_capabilities",
+        "source": "src/lib/mcp/tools/list-store-capabilities.ts",
+        "source_sha256": "f053da9bb827777d426f66cf41c65c1af8de06c63cb3732d485531de046ae791",
+        "input_schema_sha256": "3957d4216797839b7b4497c0d5a585b643019624207aeb6e6a4801119343f564",
         "output_schema_sha256": "eb51f5130972baf4dd6ca94b2c82b97ba5cb9410bae33a08a90d42c1e92fa559",
         "policy": {
           "domain": "developer",
-          "access": "public",
-          "authority": "read-only guidance; workflow role checks inside handler",
-          "resource_scope": "per-tool role-filtered metadata",
+          "access": "customer",
+          "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+          "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
           "audience": [
-            "anonymous",
             "customer"
           ]
         },
-        "scope": "Candidate source registration: omni_discover_capabilities; semantic and permission coverage requires review"
+        "scope": "Candidate source registration: list_store_capabilities; semantic and permission coverage requires review"
       },
       "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
@@ -169,22 +168,21 @@
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
       "candidate": {
-        "name": "omni_discover_capabilities",
-        "source": "src/lib/mcp/tools/omni-discover-capabilities.ts",
-        "source_sha256": "7cda692fec9098fb9c0e80b4626728b09c39d0a8645ee69ce7ca694e0d3dcf10",
-        "input_schema_sha256": "e6a153a0e14687a19a1ab84971fdde1313ce97fc19688fdacba5f37f0cba2d17",
+        "name": "list_tools_by_domain",
+        "source": "src/lib/mcp/tools/list-tools-by-domain.ts",
+        "source_sha256": "1d9e2eb61b2b612f9fda91c351343cf9b57683c09235f381d3699293f9954165",
+        "input_schema_sha256": "bc096389ad87337efc3f48a6d889cbb40354812638aa2ce8a8ece4481cdf0a6e",
         "output_schema_sha256": "eb51f5130972baf4dd6ca94b2c82b97ba5cb9410bae33a08a90d42c1e92fa559",
         "policy": {
           "domain": "developer",
-          "access": "public",
-          "authority": "read-only guidance; workflow role checks inside handler",
-          "resource_scope": "per-tool role-filtered metadata",
+          "access": "customer",
+          "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+          "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
           "audience": [
-            "anonymous",
             "customer"
           ]
         },
-        "scope": "Candidate source registration: omni_discover_capabilities; semantic and permission coverage requires review"
+        "scope": "Candidate source registration: list_tools_by_domain; semantic and permission coverage requires review"
       },
       "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
@@ -226,7 +224,7 @@
       "candidate": {
         "name": "get_tool_examples",
         "source": "src/lib/mcp/tools/get-tool-examples.ts",
-        "source_sha256": "7ce1ee4bdf3bca539b4a9b9ccd78024cbd6196a66bb2902dbbf8f06e027b5b0a",
+        "source_sha256": "06c39a8a0e1be97bd3a0976eef93431aff2020004ac918b982f2785993f9c1b0",
         "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
         "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
         "policy": {
@@ -473,22 +471,21 @@
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
       "candidate": {
-        "name": "omni_get_error_playbook",
-        "source": "src/lib/mcp/tools/omni-get-error-playbook.ts",
-        "source_sha256": "b2b3b336d35d4d4c7321e39dc0040ced0108a0aa6478d09e7d957df3fb7978ab",
+        "name": "diagnose_tool_error",
+        "source": "src/lib/mcp/tools/diagnose-tool-error.ts",
+        "source_sha256": "4680a70d5c06791397a7baefde4b7b5dc38aeb3a96dc56b8921b5d259e3b36e0",
         "input_schema_sha256": "21b2f5635445a92be995a7b003b2bc858cab7339c5a3e4d7644836032f899ec8",
         "output_schema_sha256": "501c41d61692514be64f51b19574f17bf5dc08bf687269513302df89f01c3554",
         "policy": {
           "domain": "developer",
-          "access": "public",
-          "authority": "read-only guidance; workflow role checks inside handler",
-          "resource_scope": "per-tool role-filtered metadata",
+          "access": "customer",
+          "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+          "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
           "audience": [
-            "anonymous",
             "customer"
           ]
         },
-        "scope": "Candidate source registration: omni_get_error_playbook; semantic and permission coverage requires review"
+        "scope": "Candidate source registration: diagnose_tool_error; semantic and permission coverage requires review"
       },
       "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
@@ -500,8 +497,24 @@
       "owner": 1,
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
-      "candidate": null,
-      "implementation_state": "UNMAPPED",
+      "candidate": {
+        "name": "get_mcp_health",
+        "source": "src/lib/mcp/tools/get-mcp-health.ts",
+        "source_sha256": "1d53c08c222420f4a9e8d265d1375805e32a402144fcafa1df46c14b741cd7e3",
+        "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+        "output_schema_sha256": "da485680e2eaf134bd8bb8abb044045bde8489c02db8beac727a8741194a7de6",
+        "policy": {
+          "domain": "developer",
+          "access": "customer",
+          "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+          "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
+          "audience": [
+            "customer"
+          ]
+        },
+        "scope": "Candidate source registration: get_mcp_health; semantic and permission coverage requires review"
+      },
+      "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
     },
     {
@@ -697,7 +710,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "b677778bec5b780b6efff67ef359d0ef83af00b6fd5a282bdd74e13d5703bad3",
+        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -726,7 +739,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "b677778bec5b780b6efff67ef359d0ef83af00b6fd5a282bdd74e13d5703bad3",
+        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -813,7 +826,7 @@
       "candidate": {
         "name": "store_set_product_active",
         "source": "src/lib/mcp/tools/store-set-product-active.ts",
-        "source_sha256": "b677778bec5b780b6efff67ef359d0ef83af00b6fd5a282bdd74e13d5703bad3",
+        "source_sha256": "97dda7612556b7ceaa308da6b6473a3d9b5e47ecd8f7bd6ee371142fc5d650e3",
         "input_schema_sha256": "77887c47761c4ab97364436f265233355d1815842fe10157a71deff58c616161",
         "output_schema_sha256": null,
         "policy": {
@@ -2223,7 +2236,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2251,7 +2264,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2290,7 +2303,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2318,7 +2331,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2346,7 +2359,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2374,7 +2387,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
+        "input_schema_sha256": "23bd293b789603361fa3565e71c65160231a17beb7f4b1ef66a386eafc5e8ae3",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -3163,8 +3176,25 @@
       "owner": 3,
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
-      "candidate": null,
-      "implementation_state": "UNMAPPED",
+      "candidate": {
+        "name": "store_preview_social_share",
+        "source": "src/lib/mcp/tools/store-share-diagnostics.ts",
+        "source_sha256": "b70a01487dbfa54eb53a9492c38a8e718d1e4b4e884e9d66b2903b7c30a9b4da",
+        "input_schema_sha256": "69f1946d92faafdded6af23d2606651a0961188ba80efdce66b8b36ab8f2d0e6",
+        "output_schema_sha256": null,
+        "policy": {
+          "domain": "merchant",
+          "access": "admin",
+          "authority": "requireAdmin(ctx)",
+          "resource_scope": "verified asset and bounded references",
+          "audience": [
+            "admin",
+            "super_admin"
+          ]
+        },
+        "scope": "Candidate source registration: store_preview_social_share; semantic and permission coverage requires review"
+      },
+      "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
     },
     {
@@ -5221,9 +5251,9 @@
       "candidate": {
         "name": "admin_get_channel_feed_status",
         "source": "src/lib/mcp/tools/admin-get-channel-feed-status.ts",
-        "source_sha256": "7ac12ba416ee28275ab2ccedc2e2fee714673930bb33012f634b299c5eabc28c",
+        "source_sha256": "8ef425034af7c7a83127e43077fd7e8bc1eca618daa9af5f1611cf7fab97d82e",
         "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-        "output_schema_sha256": null,
+        "output_schema_sha256": "1b30aef4c9d1e76fd0a6857ae92c6780274a7ca08eedd7e71c8d8c32ce869989",
         "policy": {
           "domain": "merchant",
           "access": "staff",
@@ -6965,8 +6995,25 @@
       "owner": 5,
       "comparison_surface": "merchant",
       "official_shopify_tool_equivalence": "NOT_ESTABLISHED",
-      "candidate": null,
-      "implementation_state": "UNMAPPED",
+      "candidate": {
+        "name": "store_get_recent_errors",
+        "source": "src/lib/mcp/tools/store-get-recent-errors.ts",
+        "source_sha256": "dc8b966678af026e1a72a9dd1ec9f4d506d707317519974a0024c7ce3b227e79",
+        "input_schema_sha256": "e17a4d085ae7272a93d27af0ad67196a82ac4c286a0a7cc0768394770babe8af",
+        "output_schema_sha256": "8877a515590a0f5df6974704ce278fe0eba771ec7c70cdd86ddb0014d872f2c0",
+        "policy": {
+          "domain": "merchant",
+          "access": "admin",
+          "authority": "requireAdmin(ctx)",
+          "resource_scope": "bounded store error metadata with non-reflective redaction",
+          "audience": [
+            "admin",
+            "super_admin"
+          ]
+        },
+        "scope": "Candidate source registration: store_get_recent_errors; semantic and permission coverage requires review"
+      },
+      "implementation_state": "CANDIDATE_SOURCE_MATCH",
       "live_acceptance": "NOT_VERIFIED"
     },
     {
