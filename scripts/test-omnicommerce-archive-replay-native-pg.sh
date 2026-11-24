@@ -14,7 +14,7 @@ q -c 'CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT N
 q -f supabase/migrations/20261017092000_store_safe_delete_and_audit.sql >/dev/null
 q -f supabase/migrations/20261124223400_omnicommerce_product_replay_binding.sql >/dev/null
 q -c "ALTER TABLE products ADD COLUMN archived_at timestamptz, ADD COLUMN catalog_visible boolean, ADD COLUMN slug text, ADD COLUMN payment_rails jsonb;" >/dev/null
-q -f docs/agentic/omnicommerce/archive-replay-candidate.sql >/dev/null
+q -f supabase/migrations/20261124224200_omnicommerce_archive_replay.sql >/dev/null
 
 a=00000000-0000-4000-8000-000000000001
 p=00000000-0000-4000-8000-000000000002
