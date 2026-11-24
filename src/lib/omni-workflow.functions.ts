@@ -15,7 +15,8 @@ export const controlOmniWorkflow = createServerFn({ method: "POST" })
       {
         p_actor: (context as { userId: string }).userId,
         p_op: data.op,
-        p_body: "body" in data ? { ...data.body, request_id: data.request_id } : {},
+        p_body:
+          data.op === "list" ? (data.body ?? {}) : { ...data.body, request_id: data.request_id },
       } as never,
     );
     if (error) {
@@ -29,6 +30,9 @@ export const controlOmniWorkflow = createServerFn({ method: "POST" })
         "idempotency_conflict",
         "request_id_required",
         "busy",
+        "retry_not_eligible",
+        "workflow_changed",
+        "invalid_input",
       ].find((code) => error.message === code);
       throw new Error(safe ?? "Workflow service unavailable.");
     }

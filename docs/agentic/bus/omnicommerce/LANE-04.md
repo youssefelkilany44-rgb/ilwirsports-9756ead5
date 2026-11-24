@@ -31,5 +31,14 @@ Round2 scoped requirements and convergence: specs/omnicommerce-agent04-growth/{s
 
 ## Migration file hashes
 - supabase/migrations/20261124102700_omnicommerce_article_product_event_receipts.sql SHA256 F11C964C11AF029337FF401EEB5B6D2B83387D19491EB29327C48DB1343C8C37
-- supabase/migrations/20261124183000_omnicommerce_workflows.sql SHA256 6C87BE441A06EA4A2BA5261391BF4454D8FC1471FD5360FB9F86729600121E6C
+- supabase/migrations/20261124183050_omnicommerce_workflows.sql SHA256 64F45A04A46B28ECA8FAAEB4DA77150150ABEDA48E78D326CD769C5AE7518580
 - supabase/migrations/20261124183100_omnicommerce_article_backfill_receipts.sql SHA256 39E3C7DCDB4AC01DE33D06034E0D4BD7FE3617EA40A17683E17B3E931CD77761
+
+## Round 3 slice A — Spec038 T009/T017
+- Exact master: integration 8180f6ae82208e8150bf98dfc922b6ad507ee127, 593 lines, requirements.json and tasks.md read; 141 named capabilities across assigned domains. Start SHA 0a4ecc21d31c8e5f163080c81ed8f1d597a73590. T009/T017 remain in progress, not complete.
+- Agent05 reservation #186 comment 7129953011: production candidates absent, workflow migration renamed from 183000 to exclusive 183050; Agent02 retains variant reservation fence 183000. Updated fixture and checksum above. Apply only via Agent05, flags stay disabled.
+- Workflow: immutable one-time retry child, ack, cursor filtering, MYT daily execution budget/version, per-tick cap, internal catalog inventory/price parity/order-ledger/article-job diagnostics. All local SQL; no outbound or financial effects. UI and existing MCP operations expanded.
+- Store Brain: authoritative paged captured/refund ledger reconciliation by currency; MYT comparable order-creation cohorts, net captured value (not merchandise net sales), AOV, registered returning/repeat buyers, null on missing evidence; no profit without historical costs. MCP store_get_brain_finance, existing Brain UI. Agent01 register module once.
+- Evidence: 18 finance/revenue/source-health tests + 12 workflow SQL/MCP tests passed; native PostgreSQL disposable DB two backend busy-lock/rollback/exactly-once completion and budget/permission checks passed exit 0 (scripts/test-omnicommerce-growth-native-pg.sh). Full integrated TS and release guard pending Agent05 exclusive slot.
+- Canonical producer contract received #186 comment 7130056340: service-only store_omni_events_v1 view over existing audit ledger, monotonic aggregate revision, opaque transaction identity; no new producer. Consumer migration reservation requested; no production DDL. All existing feature flags remain off.
+- Convergence: remaining canonical dispatch/lease, product/media revision fence, article HTTP evidence, provider feeds and consent-gated campaigns, full task inventory and deployed acceptance remain open.

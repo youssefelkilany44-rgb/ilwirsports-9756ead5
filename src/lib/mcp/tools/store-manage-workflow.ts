@@ -8,7 +8,7 @@ export default defineTool({
   name: TOOL,
   title: "Store: manage persistent workflows (preview and confirm)",
   description:
-    "Admin-only. Creates or edits a draft, activates or pauses an exact workflow version, queues an isolated dry-run test, or cancels a queued run. First preview the exact command; then repeat with its signed one-use token after owner approval. Only allow-listed workflow actions are supported; no customer messages or financial changes. A queued test is not an executed test. Read store_list_workflow_runs after any timeout.",
+    "Admin-only. Creates or edits a draft, activates or pauses an exact workflow version, queues an isolated dry-run test, cancels a queued run, retries a dead-lettered local run once, acknowledges an internal failure or changes the bounded execution budget. First preview the exact command; then repeat with its signed one-use token after owner approval. Only allow-listed workflow actions are supported; no customer messages or financial changes. A queued test is not an executed test. Read store_list_workflow_runs after any timeout.",
   inputSchema: { command: workflowCommand, confirm_token: z.string().max(512).optional() },
   annotations: {
     readOnlyHint: false,
@@ -69,6 +69,9 @@ export default defineTool({
         "test_budget",
         "workflow_limit",
         "busy",
+        "retry_not_eligible",
+        "workflow_changed",
+        "invalid_input",
       ].find((code) => error?.message === code);
       return errorResult(
         reason ?? "Workflow outcome unavailable; inspect receipts before retry.",

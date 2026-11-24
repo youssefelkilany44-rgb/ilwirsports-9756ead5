@@ -13,16 +13,30 @@ CREATE TABLE IF NOT EXISTS public.omni_workflows (
 );
 CREATE TABLE IF NOT EXISTS public.omni_workflow_runs (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workflow_id uuid NOT NULL REFERENCES public.omni_workflows(id),
- workflow_version integer NOT NULL, event_key text NOT NULL, product_id uuid,
+ workflow_version integer NOT NULL, event_key text NOT NULL, source_event_key text, product_id uuid, retry_of uuid UNIQUE REFERENCES public.omni_workflow_runs(id),
  condition_kind text NOT NULL, actions jsonb NOT NULL, test_mode boolean NOT NULL DEFAULT false,
  state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','retry_wait','completed','skipped','cancelled','dead_letter')),
  attempts integer NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 3),
  next_attempt_at timestamptz NOT NULL DEFAULT now(), steps jsonb NOT NULL DEFAULT '[]',
- last_error text, failed_action text, attempt_history jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
+ last_error text, failed_action text, attempt_history jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz, acknowledged_at timestamptz, acknowledged_by uuid,
  UNIQUE(workflow_id,event_key)
 );
 CREATE INDEX IF NOT EXISTS omni_workflow_runs_due ON public.omni_workflow_runs(next_attempt_at,created_at) WHERE state IN ('queued','retry_wait');
 CREATE INDEX IF NOT EXISTS omni_workflow_runs_history ON public.omni_workflow_runs(workflow_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS omni_workflow_runs_cursor ON public.omni_workflow_runs(created_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS public.omni_workflow_budget(
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ daily_attempt_limit integer NOT NULL DEFAULT 200 CHECK(daily_attempt_limit BETWEEN 1 AND 500),
+ max_per_tick integer NOT NULL DEFAULT 20 CHECK(max_per_tick BETWEEN 1 AND 20),
+ version integer NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now(), actor uuid
+);
+INSERT INTO public.omni_workflow_budget(singleton) VALUES(true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS public.omni_workflow_day_usage(
+ run_day date PRIMARY KEY, attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0)
+);
+ALTER TABLE public.omni_workflow_budget ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.omni_workflow_day_usage ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.omni_workflow_budget,public.omni_workflow_day_usage FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE public.omni_workflows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.omni_workflow_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.omni_workflows,public.omni_workflow_runs FROM PUBLIC,anon,authenticated;
@@ -31,14 +45,62 @@ GRANT SELECT ON public.omni_workflows,public.omni_workflow_runs TO service_role;
 CREATE OR REPLACE FUNCTION public.omni_workflow_control_impl(p_actor uuid,p_op text,p_body jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE w public.omni_workflows; j public.omni_workflow_runs; a jsonb; t text; c text; n text;
+ page_limit integer; page_items jsonb; more boolean; cursor_row record; b public.omni_workflow_budget;
 BEGIN
  IF p_actor IS NULL OR jsonb_typeof(p_body) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_input'; END IF;
  -- Serialize configuration changes with scheduler. All mutations occur within transaction.
  IF NOT pg_try_advisory_xact_lock(hashtextextended('ilwir.omni.workflow.v1',0)) THEN RAISE EXCEPTION 'busy'; END IF;
  IF p_op='list' THEN
-  RETURN jsonb_build_object('workflows',COALESCE((SELECT jsonb_agg(to_jsonb(x)-'actor') FROM (SELECT * FROM public.omni_workflows ORDER BY updated_at DESC LIMIT 50) x),'[]'),
-   'runs',COALESCE((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT * FROM public.omni_workflow_runs ORDER BY created_at DESC LIMIT 50) x),'[]'),
-   'dead_letters',(SELECT count(*) FROM public.omni_workflow_runs WHERE state='dead_letter'),'runs_complete',(SELECT count(*)<=50 FROM public.omni_workflow_runs));
+  page_limit=greatest(1,least(coalesce((p_body->>'limit')::integer,50),50));
+  IF (p_body->>'before_created_at' IS NULL)<>(p_body->>'before_id' IS NULL)
+    OR (p_body->>'state' IS NOT NULL AND p_body->>'state' NOT IN ('queued','retry_wait','completed','skipped','cancelled','dead_letter'))
+    THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  WITH page AS (
+    SELECT * FROM public.omni_workflow_runs
+    WHERE (p_body->>'workflow_id' IS NULL OR workflow_id=(p_body->>'workflow_id')::uuid)
+      AND (p_body->>'run_id' IS NULL OR id=(p_body->>'run_id')::uuid)
+      AND (p_body->>'state' IS NULL OR state=p_body->>'state')
+      AND (p_body->>'before_created_at' IS NULL OR (created_at,id)<((p_body->>'before_created_at')::timestamptz,(p_body->>'before_id')::uuid))
+    ORDER BY created_at DESC,id DESC LIMIT page_limit+1
+  ), numbered AS (
+    SELECT *,row_number() OVER(ORDER BY created_at DESC,id DESC) AS rn FROM page
+  )
+  SELECT coalesce(jsonb_agg(to_jsonb(numbered)-'rn'-'acknowledged_by' ORDER BY rn) FILTER(WHERE rn<=page_limit),'[]'),count(*)>page_limit
+    INTO page_items,more FROM numbered;
+  SELECT * INTO b FROM public.omni_workflow_budget WHERE singleton;
+  RETURN jsonb_build_object('workflows',COALESCE((SELECT jsonb_agg(to_jsonb(x)-'actor' ORDER BY x.updated_at DESC,x.id) FROM (SELECT * FROM public.omni_workflows ORDER BY updated_at DESC,id LIMIT 50) x),'[]'),
+   'runs',page_items,'dead_letters',(SELECT count(*) FROM public.omni_workflow_runs WHERE state='dead_letter'),
+   'unacknowledged_failures',(SELECT count(*) FROM public.omni_workflow_runs WHERE state='dead_letter' AND acknowledged_at IS NULL),
+   'runs_complete',NOT more,
+   'next_cursor',CASE WHEN more THEN jsonb_build_object('before_created_at',page_items->(page_limit-1)->>'created_at','before_id',page_items->(page_limit-1)->>'id') ELSE NULL END,
+   'budget',to_jsonb(b)-'actor','attempts_today',coalesce((SELECT attempts FROM public.omni_workflow_day_usage WHERE run_day=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date),0));
+ END IF;
+ IF p_op='budget' THEN
+  UPDATE public.omni_workflow_budget SET daily_attempt_limit=(p_body->>'daily_attempt_limit')::integer,
+   max_per_tick=(p_body->>'max_per_tick')::integer,version=version+1,actor=p_actor,updated_at=now()
+   WHERE singleton AND version=(p_body->>'version')::integer RETURNING * INTO b;
+  IF NOT FOUND THEN RAISE EXCEPTION 'conflict'; END IF;
+  RETURN to_jsonb(b)-'actor';
+ END IF;
+ IF p_op='acknowledge' THEN
+  UPDATE public.omni_workflow_runs SET acknowledged_at=now(),acknowledged_by=p_actor
+   WHERE id=(p_body->>'id')::uuid AND state='dead_letter' AND acknowledged_at IS NULL RETURNING * INTO j;
+  IF NOT FOUND THEN RAISE EXCEPTION 'conflict'; END IF;
+  RETURN to_jsonb(j)-'acknowledged_by';
+ END IF;
+ IF p_op='retry' THEN
+  SELECT * INTO j FROM public.omni_workflow_runs WHERE id=(p_body->>'id')::uuid FOR UPDATE;
+  IF NOT FOUND OR j.state<>'dead_letter' OR j.retry_of IS NOT NULL
+    OR EXISTS(SELECT 1 FROM public.omni_workflow_runs WHERE retry_of=j.id) THEN RAISE EXCEPTION 'retry_not_eligible'; END IF;
+  SELECT * INTO w FROM public.omni_workflows WHERE id=j.workflow_id FOR UPDATE;
+  IF NOT FOUND OR w.version<>j.workflow_version OR (NOT j.test_mode AND w.state<>'active')
+    THEN RAISE EXCEPTION 'workflow_changed'; END IF;
+  IF j.test_mode AND (SELECT count(*) FROM public.omni_workflow_runs WHERE test_mode AND created_at>=now()-interval '1 hour')>=20
+    THEN RAISE EXCEPTION 'test_budget'; END IF;
+  INSERT INTO public.omni_workflow_runs(workflow_id,workflow_version,event_key,source_event_key,product_id,condition_kind,actions,test_mode,retry_of)
+   VALUES(j.workflow_id,j.workflow_version,'retry:'||j.id,coalesce(j.source_event_key,j.event_key),j.product_id,j.condition_kind,j.actions,j.test_mode,j.id)
+   RETURNING * INTO j;
+  RETURN to_jsonb(j);
  END IF;
  IF p_op='cancel' THEN
   UPDATE public.omni_workflow_runs SET state='cancelled',finished_at=now()
@@ -52,7 +114,7 @@ BEGIN
     OR c IS NULL OR c NOT IN ('always','product_public') OR jsonb_typeof(a) IS DISTINCT FROM 'array'
     THEN RAISE EXCEPTION 'invalid_config'; END IF;
   IF jsonb_array_length(a) NOT BETWEEN 1 AND 4 OR EXISTS(SELECT 1 FROM jsonb_array_elements(a) x
-    WHERE jsonb_typeof(x)<>'string' OR x#>>'{}' NOT IN ('catalog_snapshot','article_snapshot','article_research'))
+    WHERE jsonb_typeof(x)<>'string' OR x#>>'{}' NOT IN ('catalog_snapshot','article_snapshot','article_research','inventory_snapshot','price_parity_snapshot','order_ledger_snapshot','article_job_snapshot'))
     OR (t<>'product.published' AND (c='product_public' OR a ? 'article_research'))
     THEN RAISE EXCEPTION 'invalid_config'; END IF;
   IF p_op='create' THEN
@@ -87,10 +149,16 @@ END $$;
 CREATE OR REPLACE FUNCTION public.omni_workflow_tick(p_limit integer DEFAULT 20)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE w record; e record; j record; action_name text; receipts jsonb; result jsonb; is_public boolean;
- n integer:=0; failed integer:=0; skipped integer:=0; completed integer:=0; queued integer:=0; added integer; k text; cap integer;
+ n integer:=0; failed integer:=0; skipped integer:=0; completed integer:=0; queued integer:=0; added integer; k text; cap integer; budget_limit integer; tick_limit integer; spent integer; today date;
 BEGIN
  cap=greatest(1,least(coalesce(p_limit,20),20));
  IF NOT pg_try_advisory_xact_lock(hashtextextended('ilwir.omni.workflow.v1',0)) THEN RETURN jsonb_build_object('state','busy'); END IF;
+ SELECT daily_attempt_limit,max_per_tick INTO STRICT budget_limit,tick_limit FROM public.omni_workflow_budget WHERE singleton;
+ today=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+ INSERT INTO public.omni_workflow_day_usage(run_day) VALUES(today) ON CONFLICT DO NOTHING;
+ SELECT attempts INTO STRICT spent FROM public.omni_workflow_day_usage WHERE run_day=today FOR UPDATE;
+ cap=least(cap,tick_limit,greatest(0,budget_limit-spent));
+ IF cap=0 THEN RETURN jsonb_build_object('state','budget_exhausted','attempts_today',spent,'daily_attempt_limit',budget_limit); END IF;
  FOR w IN SELECT * FROM public.omni_workflows WHERE state='active' ORDER BY dispatch_checked_at NULLS FIRST,id LOOP
   EXIT WHEN queued>=cap;
   UPDATE public.omni_workflows SET dispatch_checked_at=clock_timestamp() WHERE id=w.id;
@@ -125,7 +193,7 @@ BEGIN
     SELECT 1 FROM public.store_audit_log original JOIN public.store_audit_log newer
      ON newer.entity_id=original.entity_id AND newer.entity='products' AND newer.action IN ('product.publish','product.unpublish')
       AND newer.created_at>original.created_at
-    WHERE 'product:'||original.id=j.event_key
+    WHERE 'product:'||original.id=coalesce(j.source_event_key,j.event_key)
    ) THEN
     UPDATE public.omni_workflow_runs SET state='skipped',finished_at=now(),last_error='stale_event',attempts=attempts+1 WHERE id=j.id;
     skipped=skipped+1; CONTINUE;
@@ -140,6 +208,28 @@ BEGIN
       'catalog_records',count(*),'basis','products') INTO result FROM public.products;
     ELSIF action_name='article_snapshot' THEN
      SELECT jsonb_build_object('published',count(*) FILTER(WHERE status='published'),'drafts',count(*) FILTER(WHERE status='draft'),'basis','articles') INTO result FROM public.articles;
+    ELSIF action_name='inventory_snapshot' THEN
+     SELECT jsonb_build_object('variants',count(*),'low_stock_variants',count(*) FILTER(WHERE v.stock IS NOT NULL AND v.reserved IS NOT NULL AND greatest(0,v.stock-v.reserved)<=3),
+      'unknown_stock_or_reserved',count(*) FILTER(WHERE v.stock IS NULL OR v.reserved IS NULL),
+      'over_reserved',count(*) FILTER(WHERE v.reserved>v.stock),'threshold_units',3,'basis','public_product_variants')
+     INTO result FROM public.product_variants v JOIN public.products p ON p.id=v.product_id
+     WHERE p.status='published' AND p.is_active IS TRUE AND p.catalog_visible IS TRUE AND p.archived_at IS NULL AND (j.product_id IS NULL OR p.id=j.product_id);
+    ELSIF action_name='price_parity_snapshot' THEN
+     SELECT jsonb_build_object('variants_with_package',count(*),'price_mismatches',count(*) FILTER(WHERE k.id IS NOT NULL AND k.price_cents IS NOT NULL AND v.price_cents IS NOT NULL AND k.price_cents<>v.price_cents),
+      'unknown_package_or_price',count(*) FILTER(WHERE k.id IS NULL OR k.price_cents IS NULL OR v.price_cents IS NULL),'basis','catalog_package_variant_parity_not_checkout_quote')
+     INTO result FROM public.product_variants v JOIN public.products p ON p.id=v.product_id
+      LEFT JOIN public.product_packages k ON k.id=v.package_id AND k.product_id=p.id
+     WHERE v.package_id IS NOT NULL AND p.status='published' AND p.is_active IS TRUE AND p.catalog_visible IS TRUE AND p.archived_at IS NULL AND (j.product_id IS NULL OR p.id=j.product_id);
+    ELSIF action_name='order_ledger_snapshot' THEN
+     SELECT jsonb_build_object('orders',count(*),'paid_state_orders',count(*) FILTER(WHERE o.status IN ('paid','packed','shipped','delivered')),
+      'refunded_state_orders',count(*) FILTER(WHERE o.status='refunded'),
+      'paid_without_matching_capture',count(*) FILTER(WHERE o.status IN ('paid','packed','shipped','delivered') AND NOT EXISTS(SELECT 1 FROM public.payments p WHERE p.order_id=o.id AND p.status='succeeded' AND p.amount_cents=o.total_cents)),
+      'refunded_without_provider_receipt',count(*) FILTER(WHERE o.status='refunded' AND NOT EXISTS(SELECT 1 FROM public.refund_requests r WHERE r.order_id=o.id AND r.status='refunded' AND r.provider_ref IS NOT NULL AND length(trim(r.provider_ref))>0)),
+      'basis','recent_order_state_diagnostics_not_financial_reconciliation','days',7)
+     INTO result FROM public.orders o WHERE o.payment_mode='live' AND o.created_at>=now()-interval '7 days' AND o.created_at<now();
+    ELSIF action_name='article_job_snapshot' THEN
+     SELECT jsonb_build_object('runs',count(*),'failed',count(*) FILTER(WHERE status='failed'),'completed',count(*) FILTER(WHERE status='completed'),
+      'basis','article_agent_runs','days',7) INTO result FROM public.article_agent_runs WHERE run_day>=today-6 AND run_day<=today;
     ELSIF action_name='article_research' THEN
      IF NOT is_public THEN result=jsonb_build_object('outcome','source_not_public');
      ELSIF EXISTS(SELECT 1 FROM public.articles WHERE product_id=j.product_id) THEN result=jsonb_build_object('outcome','article_preserved');
@@ -165,7 +255,8 @@ BEGIN
    failed=failed+1;
   END;
  END LOOP;
- RETURN jsonb_build_object('state','executed','enqueued',queued,'attempted',n,'completed',completed,'failed',failed,'skipped',skipped);
+ UPDATE public.omni_workflow_day_usage SET attempts=attempts+n WHERE run_day=today;
+ RETURN jsonb_build_object('state','executed','enqueued',queued,'attempted',n,'completed',completed,'failed',failed,'skipped',skipped,'attempts_today',spent+n,'daily_attempt_limit',budget_limit);
 END $$;
 -- Idempotent admin commands: a retry after an ambiguous network result returns the original receipt.
 CREATE TABLE IF NOT EXISTS public.omni_workflow_commands (

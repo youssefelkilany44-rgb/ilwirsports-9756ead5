@@ -3,7 +3,7 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 let db: PGlite;
 const actor = "11111111-1111-4111-8111-111111111111";
-const sql = readFileSync("supabase/migrations/20261124183000_omnicommerce_workflows.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20261124183050_omnicommerce_workflows.sql", "utf8");
 const config = {
   name: "Daily health",
   trigger: "daily",
@@ -25,6 +25,12 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
  CREATE TABLE products(id uuid PRIMARY KEY,status text,is_active bool,catalog_visible bool,archived_at timestamptz);
+ CREATE TABLE product_packages(id uuid PRIMARY KEY,product_id uuid,price_cents integer);
+ CREATE TABLE product_variants(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid,stock integer,reserved integer,price_cents integer,package_id uuid);
+ CREATE TABLE orders(id uuid PRIMARY KEY,status text,payment_mode text,created_at timestamptz,total_cents integer);
+ CREATE TABLE payments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,status text,amount_cents integer);
+ CREATE TABLE refund_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,status text,provider_ref text);
+ CREATE TABLE article_agent_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),status text,run_day date);
  CREATE TABLE articles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id uuid,status text,metadata jsonb);
  CREATE TABLE article_agent_memory(topic_key text PRIMARY KEY,kind text,state text,source_ids jsonb,last_action text,last_reason text);
  CREATE TABLE store_audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),action text,entity text,entity_id uuid,created_at timestamptz DEFAULT clock_timestamp());
@@ -121,6 +127,25 @@ describe("persistent workflows", () => {
     } finally {
       await db.exec("alter table broken_products rename to products");
     }
+    const ack = await ctl("acknowledge", { id: job.id });
+    expect(ack.acknowledged_at).toBeTruthy();
+    const retried = await ctl("retry", { id: job.id });
+    expect(retried).toMatchObject({
+      state: "queued",
+      retry_of: job.id,
+      test_mode: true,
+      attempts: 0,
+    });
+    await expect(ctl("retry", { id: job.id })).rejects.toThrow(/retry_not_eligible/);
+    await rpc("omni_workflow_tick", [20]);
+    expect(
+      (await db.query<any>("select state from omni_workflow_runs where id=$1", [retried.id]))
+        .rows[0].state,
+    ).toBe("completed");
+    expect(
+      (await db.query<any>("select state from omni_workflow_runs where id=$1", [job.id])).rows[0]
+        .state,
+    ).toBe("dead_letter");
     const next = await ctl("test", { id: w.id, version: 1 });
     await ctl("cancel", { id: next.id });
     await rpc("omni_workflow_tick", [20]);
@@ -201,5 +226,76 @@ describe("persistent workflows", () => {
         )
       ).rows,
     ).toEqual([{ state: "skipped", last_error: "stale_event" }]);
+  });
+  it("executes real internal inventory, price, payment and article diagnostics without mutations", async () => {
+    const pid = "22222222-2222-4222-8222-222222222222",
+      pkg = "44444444-4444-4444-8444-444444444444",
+      oid = "55555555-5555-4555-8555-555555555555";
+    await db.query("insert into product_packages values($1,$2,1000)", [pkg, pid]);
+    await db.query(
+      "insert into product_variants(product_id,stock,reserved,price_cents,package_id) values($1,4,2,1100,$2),($1,null,0,1000,$2)",
+      [pid, pkg],
+    );
+    await db.query("insert into orders values($1,'paid','live',now()-interval '1 minute',1000)", [
+      oid,
+    ]);
+    await db.exec(
+      "insert into article_agent_runs(status,run_day) values('failed',(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)",
+    );
+    const w = await ctl("create", {
+      name: "Internal operational health",
+      trigger: "daily",
+      condition: "always",
+      actions: [
+        "inventory_snapshot",
+        "price_parity_snapshot",
+        "order_ledger_snapshot",
+        "article_job_snapshot",
+      ],
+    });
+    const job = await ctl("test", { id: w.id, version: 1 });
+    await rpc("omni_workflow_tick", [20]);
+    const steps = (
+      await db.query<any>("select steps from omni_workflow_runs where id=$1", [job.id])
+    ).rows[0].steps;
+    expect(steps[0].result).toMatchObject({
+      variants: 2,
+      low_stock_variants: 1,
+      unknown_stock_or_reserved: 1,
+    });
+    expect(steps[1].result).toMatchObject({ price_mismatches: 1, unknown_package_or_price: 0 });
+    expect(steps[2].result).toMatchObject({ orders: 1, paid_without_matching_capture: 1 });
+    expect(steps[3].result).toMatchObject({ runs: 1, failed: 1 });
+    expect((await db.query<any>("select count(*)::int as n from payments")).rows[0].n).toBe(0);
+  });
+  it("paginates exact cursor and enforces persistent budget without losing queued work", async () => {
+    const one = await ctl("list", { limit: 2 });
+    expect(one.runs).toHaveLength(2);
+    expect(one.next_cursor).toBeTruthy();
+    const two = await ctl("list", { limit: 2, ...one.next_cursor });
+    expect(two.runs.every((r: any) => !one.runs.some((x: any) => x.id === r.id))).toBe(true);
+    const failures = await ctl("list", { state: "dead_letter" });
+    expect(failures.runs.every((r: any) => r.state === "dead_letter")).toBe(true);
+    const b = await ctl("budget", {
+      version: one.budget.version,
+      daily_attempt_limit: 1,
+      max_per_tick: 1,
+    });
+    const w = await ctl("create", config),
+      job = await ctl("test", { id: w.id, version: 1 });
+    expect(await rpc("omni_workflow_tick", [20])).toMatchObject({ state: "budget_exhausted" });
+    expect(
+      (await db.query<any>("select state from omni_workflow_runs where id=$1", [job.id])).rows[0]
+        .state,
+    ).toBe("queued");
+    await expect(
+      ctl("budget", { version: one.budget.version, daily_attempt_limit: 200, max_per_tick: 20 }),
+    ).rejects.toThrow(/conflict/);
+    await ctl("budget", { version: b.version, daily_attempt_limit: 200, max_per_tick: 20 });
+    await rpc("omni_workflow_tick", [20]);
+    expect(
+      (await db.query<any>("select state from omni_workflow_runs where id=$1", [job.id])).rows[0]
+        .state,
+    ).toBe("completed");
   });
 });

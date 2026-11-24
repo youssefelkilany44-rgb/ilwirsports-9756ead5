@@ -20,9 +20,21 @@ const initial: WorkflowConfig = {
 };
 export function OmniWorkflowPanel() {
   const call = useServerFn(controlOmniWorkflow);
+  const [cursor, setCursor] = useState<WorkflowInventory["next_cursor"]>(null);
+  const [failuresOnly, setFailuresOnly] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState<{
+    daily_attempt_limit: number;
+    max_per_tick: number;
+  } | null>(null);
   const query = useQuery({
-    queryKey: ["admin", "omni-workflows"],
-    queryFn: async () => (await call({ data: { op: "list" } })) as unknown as WorkflowInventory,
+    queryKey: ["admin", "omni-workflows", cursor, failuresOnly],
+    queryFn: async () =>
+      (await call({
+        data: {
+          op: "list",
+          body: { ...(cursor ?? {}), ...(failuresOnly ? { state: "dead_letter" as const } : {}) },
+        },
+      })) as unknown as WorkflowInventory,
   });
   const [config, setConfig] = useState<WorkflowConfig>(initial);
   const [edit, setEdit] = useState<WorkflowRow | null>(null);
@@ -254,12 +266,102 @@ export function OmniWorkflowPanel() {
               ? "enabled (receipts still required)"
               : "disabled or dry-run"}
           </p>
+          {query.data?.budget && (
+            <section className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">Automation execution budget (MYT)</h3>
+              <p className="text-xs">
+                {query.data.attempts_today} / {query.data.budget.daily_attempt_limit} attempts used
+                today. This is an execution-count budget, not an AI-credit or money limit.
+              </p>
+              <label className="block text-sm">
+                Daily attempts{" "}
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={budgetDraft?.daily_attempt_limit ?? query.data.budget.daily_attempt_limit}
+                  onChange={(e) =>
+                    setBudgetDraft({
+                      ...query.data!.budget,
+                      ...budgetDraft,
+                      daily_attempt_limit: Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+              <label className="block text-sm">
+                Maximum per tick{" "}
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={budgetDraft?.max_per_tick ?? query.data.budget.max_per_tick}
+                  onChange={(e) =>
+                    setBudgetDraft({
+                      ...query.data!.budget,
+                      ...budgetDraft,
+                      max_per_tick: Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+              <button
+                disabled={
+                  busy ||
+                  !budgetDraft ||
+                  !Number.isInteger(budgetDraft.daily_attempt_limit) ||
+                  budgetDraft.daily_attempt_limit < 1 ||
+                  budgetDraft.daily_attempt_limit > 500 ||
+                  !Number.isInteger(budgetDraft.max_per_tick) ||
+                  budgetDraft.max_per_tick < 1 ||
+                  budgetDraft.max_per_tick > 20
+                }
+                onClick={() => {
+                  if (budgetDraft && query.data) {
+                    void execute({
+                      op: "budget",
+                      body: { ...budgetDraft, version: query.data.budget.version },
+                    });
+                  }
+                }}
+              >
+                Save execution limits
+              </button>
+            </section>
+          )}
+          {!!query.data?.unacknowledged_failures && (
+            <p role="alert" className="text-sm text-amber-500">
+              {query.data.unacknowledged_failures} unacknowledged workflow failures. Inspect the run
+              receipts before retrying.
+            </p>
+          )}
           <h3 className="font-semibold">
             Run history · {query.data?.dead_letters ?? 0} dead letters
           </h3>
-          <button onClick={() => query.refetch()}>Refresh receipts</button>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <button onClick={() => query.refetch()}>Refresh receipts</button>
+            <button
+              onClick={() => {
+                setFailuresOnly((v) => !v);
+                setCursor(null);
+              }}
+            >
+              {failuresOnly ? "Show all runs" : "Show dead letters"}
+            </button>
+            <button disabled={!cursor} onClick={() => setCursor(null)}>
+              Newest runs
+            </button>
+            <button
+              disabled={!query.data?.next_cursor}
+              onClick={() => setCursor(query.data?.next_cursor ?? null)}
+            >
+              Older runs
+            </button>
+          </div>
           {query.data?.runs_complete === false && (
-            <p>Showing the latest 50 runs, not complete history.</p>
+            <p>Showing a bounded page; older runs are available.</p>
           )}
           {(query.data?.runs ?? []).map((r) => (
             <details key={r.id} className="rounded-lg border p-3">
@@ -277,6 +379,27 @@ export function OmniWorkflowPanel() {
               <pre className="overflow-auto text-xs">
                 {JSON.stringify({ steps: r.steps, attempt_history: r.attempt_history }, null, 2)}
               </pre>
+              {r.retry_of && <p className="text-xs break-all">Retry of {r.retry_of}</p>}
+              {r.state === "dead_letter" && (
+                <div className="flex flex-wrap gap-3 text-sm">
+                  {!r.acknowledged_at && (
+                    <button
+                      disabled={busy}
+                      onClick={() => execute({ op: "acknowledge", body: { id: r.id } })}
+                    >
+                      Acknowledge failure
+                    </button>
+                  )}
+                  {!r.retry_of && (
+                    <button
+                      disabled={busy}
+                      onClick={() => execute({ op: "retry", body: { id: r.id } })}
+                    >
+                      Retry once (same version)
+                    </button>
+                  )}
+                </div>
+              )}
               {["queued", "retry_wait"].includes(r.state) && (
                 <button
                   disabled={busy}
