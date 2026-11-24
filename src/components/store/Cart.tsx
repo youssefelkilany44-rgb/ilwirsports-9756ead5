@@ -1,4 +1,4 @@
-import {resolveProductMedia} from "@/lib/store/product-media-resolver";
+import {cartArtwork} from "@/lib/store/cart-media-projection";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
 import { useMemo, useRef } from "react";
@@ -124,7 +124,7 @@ function normalizeLive(raw: any): NormalizedCart {
         // SEO, bundles, offers, and preview-cart readers. Taking [0] raw showed
         // a non-primary image in the cart whenever admin reorders images.
         image_url:
-          resolveProductMedia(p ?? {}).cart,
+          cartArtwork(p,it.variant_id??v?.id),
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
         slug: p?.slug ?? null,

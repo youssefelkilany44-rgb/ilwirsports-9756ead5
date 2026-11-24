@@ -184,9 +184,11 @@ export const getCart = createServerFn({ method: "GET" })
     }
 
     const total = Math.max(0, subtotal - bundle_discount - signup_discount) + shipping;
+    const {decorateOwnedCartMedia}=await import("@/lib/store/cart-media-projection.server");
+    const decoratedItems=await decorateOwnedCartMedia(items??[]);
     return {
       cartId,
-      items: items ?? [],
+      items: decoratedItems,
       subtotal,
       shipping,
       total,
