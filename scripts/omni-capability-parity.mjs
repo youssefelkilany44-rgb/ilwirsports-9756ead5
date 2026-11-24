@@ -1,4 +1,4 @@
-﻿import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const root=resolve(import.meta.dirname,".."), dir=resolve(root,"specs/038-omnicommerce");
@@ -11,7 +11,7 @@ const references={
   storefront:{url:"https://shopify.dev/docs/agents/ucp",surface:"UCP storefront commerce; not merchant administration"},
   themes:{url:"https://shopify.dev/docs/storefronts/themes",surface:"Theme architecture; not a merchant MCP CRUD contract"},
   accounts:{url:"https://shopify.dev/docs/apps/build/customer-accounts-mcp",surface:"Customer Accounts MCP; not merchant CRM"},
-  webmcp:{url:"https://shopify.dev/docs/apps/build/storefronts/webmcp",surface:"Browser commerce interface; distinct from merchant API"}
+  webmcp:{url:"https://shopify.dev/docs/api/web-mcp",surface:"Browser commerce interface; distinct from merchant API"}
 };
 const rows=requirements.filter(r=>r.tool_name).map(r=>{
   const match=r.existing_implementation?.match(/^Candidate source registration: ([a-z0-9_]+);/);

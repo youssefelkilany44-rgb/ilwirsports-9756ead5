@@ -20,7 +20,7 @@
       "surface": "Customer Accounts MCP; not merchant CRM"
     },
     "webmcp": {
-      "url": "https://shopify.dev/docs/apps/build/storefronts/webmcp",
+      "url": "https://shopify.dev/docs/api/web-mcp",
       "surface": "Browser commerce interface; distinct from merchant API"
     }
   },
