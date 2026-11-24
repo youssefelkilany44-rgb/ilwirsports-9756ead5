@@ -14,9 +14,9 @@
  *
  * Four tracks, because there are four honest answers:
  *   shipping  Placed -> Paid -> Packed -> Shipped -> Delivered
- *   download  Placed -> Paid -> Ready to download
- *   unlock    Placed -> Paid -> Unlocked
- *   unknown   Placed -> Paid                      (no delivery claim at all)
+ *   download  Placed -> Paid -> Check library (not asserted delivered)
+ *   unlock    Placed -> Paid -> Check benefits (not asserted granted)
+ *   unknown   Placed -> Paid                (no delivery claim at all)
  *
  * `unlock` exists for the same reason Task 1 exists, mirrored: showing
  * "Packed / Shipped / Delivered" to someone who bought an XP boost is the
@@ -68,8 +68,8 @@ export type OrderTrack = "shipping" | "download" | "unlock" | "unknown";
 
 const STEPS: Record<OrderTrack, readonly string[]> = {
   shipping: ["Placed", "Paid", "Packed", "Shipped", "Delivered"],
-  download: ["Placed", "Paid", "Ready to download"],
-  unlock: ["Placed", "Paid", "Unlocked"],
+  download: ["Placed", "Paid", "Check library"],
+  unlock: ["Placed", "Paid", "Check benefits"],
   unknown: ["Placed", "Paid"],
 };
 
@@ -78,8 +78,10 @@ const STEPS: Record<OrderTrack, readonly string[]> = {
  *
  * `pending` / `pending_review` sit at "Placed": the order exists, the money
  * has not cleared. A paid DIGITAL order jumps straight to the last step —
- * payment confirmation IS the delivery for a file or an unlock, so "Paid" is
- * never the resting state of a digital order.
+ * A paid order is NOT proof that its digital entitlement, license or XP
+ * allocation was granted. Without an entitlement status in this endpoint,
+ * stop at Paid and offer a navigation-only check, not a delivered/unlocked
+ * assertion. Agent1 owns the server entitlement projection.
  */
 function reachedIndex(status: string, track: OrderTrack): number {
   const last = STEPS[track].length - 1;
@@ -89,13 +91,13 @@ function reachedIndex(status: string, track: OrderTrack): number {
     case "pending_review":
       return 0;
     case "paid":
-      return digital ? last : 1;
+      return 1;
     case "packed":
-      return digital ? last : 2;
+      return digital ? 1 : 2;
     case "shipped":
-      return digital ? last : 3;
+      return digital ? 1 : 3;
     case "delivered":
-      return last;
+      return digital ? 1 : last;
     default:
       // An unrecognised status is honestly reported as "we know it was placed"
       // rather than guessed further down the line.

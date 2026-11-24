@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   adminNotices: 0,
   memberReceipts: 0,
   guestReceipts: 0,
+  competitionRpcMode: "skipped" as "skipped" | "malformed" | "error",
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -138,7 +139,18 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       };
       return builder;
     },
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (name: string) => {
+      if (name !== "fulfil_paid_competition_order") return { data: null, error: null };
+      if (state.competitionRpcMode === "error") {
+        return { data: null, error: { code: "XX000", message: "simulated RPC outage" } };
+      }
+      if (state.competitionRpcMode === "malformed") {
+        return { data: null, error: null };
+      }
+      // Production database RPC returns an explicit typed "skipped" for this
+      // merchandise-only fixture. Null is invalid and must stay 500.
+      return { data: { fulfilled: false, skipped: true }, error: null };
+    },
   },
 }));
 
@@ -239,6 +251,7 @@ beforeEach(() => {
   state.adminNotices = 0;
   state.memberReceipts = 0;
   state.guestReceipts = 0;
+  state.competitionRpcMode = "skipped";
 });
 
 afterEach(() => {
@@ -296,12 +309,12 @@ describe("PACKET C0: order-status CAS — late deliveries never downgrade settle
     seedSettledOrder({ orderId: "ord_pending_replay", orderStatus: "pending", paymentStatus: "pending", providerRef: "pr_pending_replay" });
     state.dedupe.add("pr_pending_replay:completed");
 
-    const { response } = await invoke({
+    const { response, body } = await invoke({
       status: "completed", amount: "50.00", currency: "MYR",
       reference_number: "ord_pending_replay", payment_request_id: "pr_pending_replay",
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status, body).toBe(200);
     expect(state.orders.get("ord_pending_replay")?.status).toBe("paid");
     expect(state.payments.get("pay_ord_pending_replay")?.status).toBe("succeeded");
     expect(state.adminNotices).toBe(1);
@@ -408,6 +421,25 @@ describe("PACKET C0: order-status CAS — late deliveries never downgrade settle
     );
   });
 
+  it("negative control: an invalid/missing competition fulfilment RPC remains HTTP 500 with dedupe released", async () => {
+    for (const mode of ["malformed", "error"] as const) {
+      const orderId = `ord_missing_competition_${mode}`;
+      const providerRef = `pr_missing_competition_${mode}`;
+      seedSettledOrder({ orderId, orderStatus: "pending", paymentStatus: "pending", providerRef });
+      state.competitionRpcMode = mode;
+      const { response, body } = await invoke({
+        status: "completed", amount: "50.00", currency: "MYR",
+        reference_number: orderId, payment_request_id: providerRef,
+      });
+      expect(response.status, body).toBe(500);
+      expect(body).toBe("Competition entitlement not fulfilled");
+      expect(state.dedupe.has(`${providerRef}:completed`)).toBe(false);
+      expect(state.adminNotices).toBe(0);
+      expect(state.memberReceipts).toBe(0);
+      expect(state.guestReceipts).toBe(0);
+    }
+  });
+
   it("NEGATIVE CONTROL: a pending order still fulfils on exact evidence", async () => {
     seedSettledOrder({ orderId: "ord_cas_pending", orderStatus: "pending", paymentStatus: "pending", providerRef: "pr_cas_ok" });
 
@@ -419,7 +451,7 @@ describe("PACKET C0: order-status CAS — late deliveries never downgrade settle
       payment_request_id: "pr_cas_ok",
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status, body).toBe(200);
     expect(body).toBe("ok");
     expect(state.orders.get("ord_cas_pending")?.status).toBe("paid");
     expect(state.payments.get("pay_ord_cas_pending")?.status).toBe("succeeded");

@@ -229,10 +229,9 @@ function markPurchase(transactionId: string): void {
  *
  * `commerce-events.ts` is a browser module and must not import a server
  * function directly (that would pull server code into the client bundle), so
- * `checkout.success.tsx` passes the caller in. When it is absent the client
- * guard remains the only line, which is exactly the pre-014 behaviour — so a
- * missing injection degrades to the OLD behaviour rather than silently
- * emitting twice.
+ * `checkout.success.tsx` passes the caller in. A claim is mandatory: missing
+ * or unavailable server confirmation must NEVER fall back to a browser-only
+ * Purchase dispatch, which could duplicate conversions across devices.
  */
 export type PurchaseClaimer = (orderId: string) => Promise<boolean>;
 
@@ -245,35 +244,28 @@ export type PurchaseClaimer = (orderId: string) => Promise<boolean>;
  * all used to re-emit the same purchase; now the server decides, and exactly
  * one caller wins.
  *
- * Returns a promise so the caller can await it; a claim failure is NOT fatal —
- * measurement must never block the receipt page, and the client guard still
- * prevents the obvious double-fire.
+ * Returns a promise so the caller can await it. A failed claim is NOT fatal
+ * to the receipt page, but does fail CLOSED for attribution. The authoritative
+ * payment ledger survives analytics outages; a browser may retry on reload.
  */
 export async function trackPurchase(
   input: CommerceEventInput & { transaction_id: string },
-  claim?: PurchaseClaimer,
+  claim: PurchaseClaimer,
 ): Promise<void> {
-  if (!input.transaction_id || typeof window === "undefined") return;
+  if (!input.transaction_id || typeof window === "undefined" || typeof claim !== "function") return;
   // Cheap first line — no network call if this tab already fired it.
   if (!normalizePayload(input) || purchaseWasSeen(input.transaction_id)) return;
 
-  // Authoritative second line. Only the winner dispatches.
-  if (claim) {
-    let won = false;
-    try {
-      won = await claim(input.transaction_id);
-    } catch {
-      // A failed claim must not block the page. Fall through to the client
-      // guard's decision rather than dropping a real purchase.
-      won = true;
-    }
-    if (!won) {
-      // Someone else already emitted it. Record locally so this tab stops
-      // asking on every re-render.
-      markPurchase(input.transaction_id);
-      return;
-    }
+  // Authoritative second line. Only a positively claimed purchase dispatches.
+  // A failed RPC, denied claim, or network outage is NOT proof of purchase-event
+  // ownership; never fall back to a client-only attribution event.
+  let won = false;
+  try {
+    won = await claim(input.transaction_id);
+  } catch {
+    won = false;
   }
+  if (!won) return;
 
   // T-014-071: a purchase is a conversion, not an ad signal — measure it even
   // when ad consent was refused. Meta is still skipped without consent.

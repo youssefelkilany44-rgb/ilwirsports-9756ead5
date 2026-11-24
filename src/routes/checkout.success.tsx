@@ -13,6 +13,7 @@ import { listGuestOrderDownloads } from "@/lib/store/library.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
+import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
@@ -309,15 +310,16 @@ function SuccessPage() {
       // means "do not emit": emitting without the server claim re-opens the
       // double-count the claim exists to close, and the refusal itself must
       // not leak paid-state. The catch arm below is transport failure only
-      // (the request never reached the server), where the pre-014 client
-      // guard remains the fallback.
+      // (the request may or may not have reached the server); only a positive
+      // claim can authorize emission to avoid duplicate Purchase events.
       const res = await claimEmission({
         data: { order_id: orderId, ...(token ? { guest_token: token } : {}) },
       });
       return res?.claimed === true;
     } catch {
-      // Never drop a real purchase because the claim call failed.
-      return true;
+      // Receipt navigation is independent of analytics. Without a positive
+      // server claim there is no safe cross-device Purchase emission.
+      return false;
     }
   };
 
@@ -325,18 +327,28 @@ function SuccessPage() {
     if (!order_id || !purchaseOrder) return;
     const status = String(purchaseOrder.payment_status ?? purchaseOrder.status ?? "").toLowerCase();
     if (status !== "paid" && status !== "succeeded") return;
+    // Explicit sandbox payments never count as live ad or GA4 purchases.
+    if (orderPaymentMode(purchaseOrder) === "sandbox") return;
+    // A historical order without authoritative variant-to-product mapping
+    // cannot claim an attributed Purchase with invented catalog identifiers.
+    // Do not consume the server event claim if any item is unaddressable.
+    const catalogItems = (purchaseOrder.order_items ?? []).map((item) => {
+      const itemId = catalogItemIdFromQuote(item.variant_id, purchaseOrder.commerce_quote?.lines);
+      return itemId ? {
+        item_id: itemId,
+        item_name: item.product_title ?? "Item",
+        price: Number(item.unit_price_cents ?? 0) / 100,
+        quantity: Number(item.quantity ?? 1),
+        currency: purchaseOrder.currency ?? "MYR",
+      } : null;
+    });
+    if (!catalogItems.length || catalogItems.some((item) => item === null)) return;
     void trackPurchase(
       {
         transaction_id: order_id,
         value: Number(purchaseOrder.total_cents ?? 0) / 100,
         currency: purchaseOrder.currency ?? "MYR",
-        items: (purchaseOrder.order_items ?? []).map((item) => ({
-          item_id: item.id ?? item.variant_id ?? order_id,
-          item_name: item.product_title ?? "Item",
-          price: Number(item.unit_price_cents ?? 0) / 100,
-          quantity: Number(item.quantity ?? 1),
-          currency: purchaseOrder.currency ?? "MYR",
-        })),
+        items: catalogItems.filter((item) => item !== null),
       },
       claimPurchase,
     );

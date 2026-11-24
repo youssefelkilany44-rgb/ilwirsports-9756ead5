@@ -33,3 +33,13 @@ Focused tests, TypeScript, no local mega-build (project rule), `node scripts/pre
 
 ## Independent review requirement
 Money/auth/ledger code requires a different reviewer or secondary tool report before merge; UI-only inventory summary gets a pure test plus diff/security review. Separate FR and acceptance status in [tasks.md](tasks.md).
+
+## 2026-11-23 owner 19-annotation dependency overlay / V4 process
+
+Read [owner-annotations-19.md](owner-annotations-19.md) and [mcp-capability-matrix.md](mcp-capability-matrix.md) before selecting the next change. Applied workflow: specify (owner 19), clarify (source-vs-request gap), plan (risk/dependency), tasks (IDs/acceptance), analyze (negative controls), implement (small code), converge (independent diff, tests, authenticated release). Installed read-only V4 references verified on Windows: `C:/Users/joo/Downloads/PROMPT_TEMPLATE_V4.md` and `UNIVERSAL_WORKER_PROMPT_V4.md`; these templates are reference material, not proof that an agent skill/command was invoked.
+
+**P0 graph:** A13/A14 money mode truth → A17 atomic read-only reporting (PR #176 P1 transaction race) → A15/A16/A19 entitlement routing → A08 fully authorized remote catalog product lifecycle → A09 bundles and gifts/checkout. A11 visitor/marketing metrics depend on A17 payment truth. A01/A02/A03/A07/A18 polish only follows underlying business authority; A04/A05/A10 one import contract precedes A06 marketplace exports. A12 Store Brain waits for actual revenue and conversion fact provenance.
+
+**First source slice after ledger:** create consistent PostgreSQL-snapshot financial report implementation with atomic child/entitlement classification and explicit missing-data failure, owner approval on any production migration. No live DB write or provider charge; a draft implementation branch, SQL/schema tests, independent reviewer, protected GitHub gate, and deployment approval are separate.
+
+**Release/capability gates:** PR #175 pending authenticated cart quote; PR #176 pending single SQL snapshot and remote MCP repair. Existing 037 tasks remain with precise status and are not promoted by this documentation update. Owner explicitly requires hosted independent-of-PC MCP and reports; REA is research/development only.

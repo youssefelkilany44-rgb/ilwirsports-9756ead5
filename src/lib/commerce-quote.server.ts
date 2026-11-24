@@ -1,10 +1,11 @@
 import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { resolveShippingRegion } from "@/lib/store-shipping";
-import { resolveProductCapabilities, type ProductCapabilities } from "@/lib/product-capabilities";
+import { resolveProductCapabilities, type ProductCapabilities, type ProductCapabilityInput } from "@/lib/product-capabilities";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { productTierAccess } from "@/lib/store/product-tier-restriction";
+import { canBypassGiftStock, evaluateGiftPolicy, selectGiftVariant } from "@/lib/store-gift-policy";
 
 /**
  * Spec 015 T024 — project the catalogue kind onto the two inventory kinds the
@@ -33,6 +34,20 @@ function isValidPercent(percent: unknown): percent is number {
   if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0 || percent > 100) return false;
   return Math.abs(percent * 100 - Math.round(percent * 100)) <= 0.000001;
 }
+
+type GiftCandidate = {
+  id: string;
+  stock: number;
+  reserved: number;
+  products: ProductCapabilityInput & {
+    id: string;
+    currency: string;
+    is_active: boolean;
+    status: string;
+    customer_input_schema?: unknown | null;
+    metadata?: unknown;
+  };
+};
 
 type SkippedOffer = { scope: string; id: string; reason: string };
 
@@ -80,6 +95,7 @@ export type QuoteRequest = {
   items: CommerceLineRequest[];
   shipping_country?: string;
   reward_code?: string | null;
+  selected_gift_variant_id?: string | null;
 };
 
 /**
@@ -113,7 +129,7 @@ export async function resolveCommerceQuote(
   const { data: variants, error: variantError } = previewCatalogue
     ? { data: previewCatalogue.variants, error: null }
     : await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package, metadata)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package, metadata, collection_id)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -146,6 +162,7 @@ export async function resolveCommerceQuote(
     // non-preorder is stock-gated).
     const caps = resolveProductCapabilities(product);
     if (!product || product.archived_at || product.status === "archived" ||
+        !caps.supported || caps.refused ||
         product.product_kind === "external_link" || caps.fulfillmentType === "none" ||
         (!previewCatalogue && (!product.is_active || product.status !== "published" || product.draft_of ||
         (!product.catalog_visible && !caps.catalogBypass)))) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -243,25 +260,47 @@ export async function resolveCommerceQuote(
     return valid;
   });
   const { data: giftOffer, error: giftError } = await client.from("store_gwp_offers")
-    .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation")
+    .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, trigger_product_ids, trigger_collection_ids, min_quantity, gift_quantity, selection_mode, starts_at, ends_at, membership_tiers, per_customer_limit, campaign_limit, updated_at")
     .eq("active", true).order("updated_at", { ascending: false }).limit(1).maybeSingle();
   requireRead(giftError, "gift_offer");
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
-  if (giftOffer?.reward_type === "product" && giftOffer.currency === lines[0].currency && subtotal >= giftOffer.threshold_cents) {
+  const giftEligibility = giftOffer ? evaluateGiftPolicy(
+    { ...giftOffer, active: true },
+    { currency: lines[0].currency, tier, now: new Date(),
+      lines: request.items.map((item) => {
+        const variant = byVariant.get(item.variant_id);
+        const product = variant.products;
+        return { product_id: product.id, collection_id: product.collection_id,
+          quantity: item.quantity, unit_price_cents: variant.price_cents ?? product.price_cents };
+      }),
+    },
+  ) : null;
+  // Per-customer campaign caps require a stable authenticated user key.
+  // Never create a guest gift that the SQL claim guard must later reject.
+  if (giftOffer && giftEligibility?.eligible && (!giftOffer.per_customer_limit || userId)) {
     if (!giftOffer.gift_product_id) {
       skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "missing gift product" });
     } else {
       const { data: gifts, error } = await client.from("product_variants")
         .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, customer_input_schema, metadata)")
-        .eq("product_id", giftOffer.gift_product_id).order("id");
+        .eq("product_id", giftOffer.gift_product_id).order("price_cents", { ascending: true });
       requireRead(error, "gift_variants");
       const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
       const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
-      const candidates = gifts?.filter((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
+      const candidates = (gifts ?? []).filter((v: any) => !quantityByVariant.has(v.id) &&
         v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
         v.products.customer_input_schema == null &&
-        (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
-      const gift = candidates?.find((v: any) => previewCatalogue || productTierAccess(v.products.metadata, tier) === "eligible");
+        (previewCatalogue || productTierAccess(v.products.metadata, tier) === "eligible"));
+      const gift = selectGiftVariant<GiftCandidate>(candidates as GiftCandidate[], {
+        allowed_ids: permitted ?? [],
+        selected_id: request.selected_gift_variant_id,
+        selection_mode: giftOffer.selection_mode === "customer" ? "customer" : "automatic",
+        gift_quantity: giftOffer.gift_quantity ?? 1,
+        bypass_stock: (variant) => {
+          const caps = resolveProductCapabilities(variant.products);
+          return canBypassGiftStock(variant.products.product_kind, caps);
+        },
+      });
       if (!gift) {
         // No usable gift variant: skip the gift entirely. The discount is not
         // applied, so the total is never lower than the correct price.
@@ -274,8 +313,10 @@ export async function resolveCommerceQuote(
         lines.push({ variant_id: gift.id, product_id: gift.products.id,
           product_kind: quoteLineKind(gift.products.product_kind, giftCaps),
           delivery_method: lineDeliveryMethod(giftCaps),
-          currency: gift.products.currency, preorder: gift.products.preorder === true, quantity: 1, unit_price_cents: 0,
-          gift_offer_id: giftOffer.id });
+          // A physical free gift must reserve stock even when the source SKU is
+          // configured for ordinary paid preorders. Never grant an unreserved gift.
+          currency: gift.products.currency, preorder: false, quantity: giftOffer.gift_quantity ?? 1, unit_price_cents: 0,
+          gift_offer_id: giftOffer.id, gift_offer_revision: giftOffer.updated_at });
       }
     }
   }

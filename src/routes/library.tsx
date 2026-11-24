@@ -2,9 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileText, LibraryBig, LifeBuoy, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { listMyLibrary, getLibraryDownloadUrl } from "@/lib/store/library.functions";
+import {
+  listMyLibrary,
+  getLibraryDownloadUrl,
+  type LibraryItem,
+} from "@/lib/store/library.functions";
+import {
+  libraryAccessPresentation,
+  libraryTicketFailureCopy,
+} from "@/lib/store/library-presentation";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -22,58 +30,71 @@ export function LibraryPage() {
   const { t } = useI18n();
   const fn = useServerFn(listMyLibrary);
   const authLapsed = useIsAuthLapsed();
-  // F-004: a signed-out visitor has no library — never fire the read (it can
-  // only 401); render the same sign-in empty state as an auth lapse.
   const { user, authConfirmed } = useAuth();
   const lapsed = authLapsed || (authConfirmed && !user);
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["my-library"],
-    // T085: listMyLibrary resolves { items }, not an array — the array
-    // helper coerced that to [] and the page could never list anything.
-    // The nullable form preserves the object (null on lapse/auth-error).
     queryFn: withAuthFallback(() => fn() as any),
     enabled: !lapsed && authConfirmed && !!user,
   });
-  const items = (data as { items?: any[] } | undefined)?.items ?? [];
-
-  // Phase C (C3): a plain <a href> to the API route carries no bearer token
-  // (the session lives in localStorage), so signed-in downloads were 401. The
-  // server fn runs behind auth and returns a one-use app-domain download ticket.
+  // An auth-fallback NULL is not an empty library. Treat it as restricted.
+  const authUnavailable = lapsed || data === null;
+  const items = (data as { items?: LibraryItem[] } | undefined)?.items ?? [];
   const downloadFn = useServerFn(getLibraryDownloadUrl);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  // C2-03: a refused or failed tap stays on this page as a plain message with a
-  // retry, instead of navigating the tab away or leaving the tap silent.
-  const [downloadFailedId, setDownloadFailedId] = useState<string | null>(null);
+  const [downloadFailure, setDownloadFailure] = useState<{ id: string; reason: string } | null>(
+    null,
+  );
+
   const startDownload = async (entitlementId: string) => {
     if (downloadingId) return;
     setDownloadingId(entitlementId);
-    setDownloadFailedId(null);
+    setDownloadFailure(null);
     try {
       const res = await downloadFn({ data: { entitlementId } });
       if (res.ok) {
-        // Same tab, served as an attachment: the page stays put. A link that is
-        // not https is refused by startSignedDownload and shown as a failure.
-        if (!startSignedDownload(res.url)) setDownloadFailedId(entitlementId);
+        if (!startSignedDownload(res.url)) {
+          setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
+        }
+        // The one-use ticket consumes the allowance atomically on issue, not
+        // when the browser's download finishes. Always refetch server truth.
         void refetch();
         return;
       }
       if (res.reason === "limit_reached") toast.error(t("library.limitReached"));
-      else setDownloadFailedId(entitlementId);
+      else setDownloadFailure({ id: entitlementId, reason: res.reason });
       void refetch();
     } catch {
-      setDownloadFailedId(entitlementId);
+      setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
     } finally {
       setDownloadingId(null);
     }
   };
 
-  if (lapsed) {
+  const header = (
+    <header className="sticky top-0 z-20 flex min-h-14 items-center gap-3 border-b border-border bg-background/95 px-4 py-2 backdrop-blur-md">
+      <BackButton fallbackTo={lapsed ? "/profile" : "/orders"} />
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">
+          ILWIR digital collection
+        </p>
+        <h1 className="font-display text-lg font-bold text-pearl">{t("library.title")}</h1>
+      </div>
+      {!authUnavailable && (
+        <Link
+          to="/settings/support/contact"
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold text-pearl hover:border-gold/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+        >
+          <LifeBuoy className="h-4 w-4" aria-hidden="true" /> <span>Help</span>
+        </Link>
+      )}
+    </header>
+  );
+
+  if (authUnavailable) {
     return (
-      <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
-        <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
-          <BackButton fallbackTo="/profile" />
-          <h1 className="font-display text-sm font-bold text-pearl">{t("library.title")}</h1>
-        </div>
+      <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+        {header}
         <div className="p-5" data-testid="library-restricted">
           <AuthLapseEmpty />
         </div>
@@ -82,97 +103,176 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
-      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
-        <BackButton fallbackTo="/orders" />
-        <h1 className="font-display text-sm font-bold text-pearl">{t("library.title")}</h1>
-      </div>
-      <div className="space-y-3 p-4">
-        {isLoading ? (
-          <div className="space-y-3" data-testid="library-loading" aria-label="Loading">
+    <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px)+3rem)]">
+      {header}
+      <main className="px-4 py-6 sm:px-6">
+        <section
+          className="mb-5 rounded-2xl border border-border bg-card/70 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
+          aria-label="Digital library overview"
+        >
+          <div className="flex items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
+              <LibraryBig className="h-6 w-6 text-emerald-300" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-display text-xl font-semibold text-pearl">Your digital locker</p>
+              <p className="mt-1 text-sm text-mist">
+                Files you have permission to access. Download allowances and file readiness come
+                from your account.
+              </p>
+            </div>
+          </div>
+          {!isLoading && !isError && (
+            <p role="status" className="mt-3 shrink-0 text-xs font-semibold text-mist sm:mt-0">
+              {items.length} owned {items.length === 1 ? "item" : "items"}
+            </p>
+          )}
+        </section>
+
+        {isLoading || (!authConfirmed && data === undefined) ? (
+          <div
+            className="grid gap-3 sm:grid-cols-2"
+            data-testid="library-loading"
+            role="status"
+            aria-label="Loading"
+          >
             {[0, 1].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-card" />
+              <div
+                key={i}
+                className="h-44 animate-pulse rounded-2xl border border-border bg-card motion-reduce:animate-none"
+              />
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-2xl border border-border bg-card p-5 text-center" data-testid="library-failed">
-            <p className="text-sm text-pearl">{t("library.failed")}</p>
+          <div
+            className="rounded-2xl border border-rose-500/30 bg-card p-6 text-center"
+            data-testid="library-failed"
+            role="alert"
+          >
+            <p className="text-sm font-semibold text-pearl">{t("library.failed")}</p>
+            <p className="mt-2 text-xs text-mist">
+              Your entitlements could not be verified. No download allowance has been assumed.
+            </p>
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-3 inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-pearl"
+              disabled={isFetching}
+              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
             >
-              {t("library.retry")}
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> {t("library.retry")}
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-5 text-center" data-testid="library-empty">
-            <p className="text-sm font-medium text-pearl">{t("library.empty")}</p>
+          <div
+            className="rounded-2xl border border-border bg-card p-8 text-center"
+            data-testid="library-empty"
+          >
+            <FileText className="mx-auto h-10 w-10 text-gold/80" aria-hidden="true" />
+            <p className="mt-3 font-display text-lg font-semibold text-pearl">
+              {t("library.empty")}
+            </p>
+            <p className="mt-2 text-sm text-mist">
+              Purchased and claimed digital files appear here once access is granted.
+            </p>
             <Link
               to="/store"
-              className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black"
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-emerald-500 px-5 text-sm font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
               {t("library.browseStore")}
             </Link>
           </div>
         ) : (
-          <ul className="space-y-3" data-testid="library-list">
-            {items.map((it: any) => {
-              const exhausted = Number(it.downloadsLeft ?? 0) <= 0;
+          <ul
+            className="grid gap-4 sm:grid-cols-2"
+            data-testid="library-list"
+            aria-label="Owned digital products"
+          >
+            {items.map((it) => {
+              const title = it.product?.title?.trim() || "Digital product";
+              const access = libraryAccessPresentation(it);
+              const art = (it.product?.product_images ?? [])
+                .slice()
+                .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+                .find((img) => typeof img.url === "string" && img.url.length > 0)?.url;
               return (
                 <li
                   key={it.entitlementId}
-                  className="rounded-2xl border border-border bg-card p-4"
+                  className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/90 p-4 shadow-sm"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 gap-3">
+                    <div className="grid h-28 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-background">
+                      {art ? (
+                        <img
+                          src={art}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <FileText className="h-9 w-9 text-gold/70" aria-hidden="true" />
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-pearl">
-                        {it.product?.title ?? "Digital product"}
+                      <p className="break-words font-display text-base font-semibold text-pearl">
+                        {title}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-mist">
-                        {it.version != null ? `v${it.version} · ` : ""}
-                        {it.downloadsLeft} left
+                      <p className="mt-1 text-xs text-mist">
+                        {it.version != null ? `Version ${it.version}` : "Version unavailable"}
+                      </p>
+                      <p
+                        className={`mt-2 text-xs font-medium ${access.canDownload ? "text-emerald-300" : "text-amber-300"}`}
+                        role="status"
+                      >
+                        {access.kind === "exhausted" ? "No downloads remaining" : access.label}
                       </p>
                     </div>
-                    {exhausted ? (
-                      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-widest text-mist">
-                        {t("library.limitReached")}
-                      </span>
-                    ) : (
+                  </div>
+                  <div className="mt-auto pt-4">
+                    {access.canDownload ? (
                       <button
                         type="button"
                         data-testid="library-download"
-                        disabled={downloadingId === it.entitlementId}
+                        disabled={downloadingId !== null}
                         aria-busy={downloadingId === it.entitlementId}
+                        aria-label={`Download ${title}`}
                         onClick={() => void startDownload(it.entitlementId)}
-                        className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black disabled:opacity-60"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
                       >
                         <Download className="h-4 w-4" aria-hidden="true" />
-                        {t("library.download")}
+                        {downloadingId === it.entitlementId
+                          ? "Preparing secure download…"
+                          : t("library.download")}
                       </button>
+                    ) : (
+                      <p className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-xs text-mist">
+                        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {access.kind === "exhausted" ? t("library.limitReached") : access.label}
+                      </p>
+                    )}
+                    {downloadFailure?.id === it.entitlementId && (
+                      <div
+                        role="alert"
+                        className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3"
+                      >
+                        <p className="text-xs text-rose-100">
+                          {libraryTicketFailureCopy(downloadFailure.reason)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void startDownload(it.entitlementId)}
+                          className="mt-2 inline-flex min-h-[44px] items-center rounded-lg border border-border px-4 text-xs font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+                        >
+                          {t("library.retry")}
+                        </button>
+                      </div>
                     )}
                   </div>
-                  {downloadFailedId === it.entitlementId ? (
-                    <div
-                      role="alert"
-                      className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2"
-                    >
-                      <p className="text-xs text-rose-100">{t("library.downloadFailed")}</p>
-                      <button
-                        type="button"
-                        onClick={() => void startDownload(it.entitlementId)}
-                        className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-pearl"
-                      >
-                        {t("library.retry")}
-                      </button>
-                    </div>
-                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
-      </div>
+      </main>
     </div>
   );
 }

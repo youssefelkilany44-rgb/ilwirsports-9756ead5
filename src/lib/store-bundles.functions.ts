@@ -6,6 +6,7 @@ import { z } from "zod";
 import { isVariantPurchasable } from "@/lib/store-availability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
+import { summarizeMerchantProduct, type CatalogueMerchantSummary } from "@/lib/store-catalog-summary";
 
 export type BundleRow = {
   id: string;
@@ -240,6 +241,37 @@ export const listBundleProductOptions = createServerFn({ method: "GET" })
       .order("title");
     if (error) throw new Error(error.message);
     return (data ?? []) as { id: string; title: string; slug: string }[];
+  });
+
+/** Spec037 A08/A10 — staff-only catalogue summary, paginated for Agent2 index.
+ * Agent4 can call the same authenticated contract; this is read-only and
+ * never publishes/imports or leaks raw supplier provenance or digital keys.
+ */
+export const listMerchantProductSummaries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    offset: z.number().int().min(0).default(0),
+    limit: z.number().int().min(1).max(100).default(40),
+  }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStorePermission(supabase, userId, "view");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, count, error } = await supabaseAdmin.from("products")
+      .select("id,title,slug,product_kind,price_cents,currency,is_active,status,catalog_visible,archived_at,publish_at,draft_of,collection_id,weight_g,delivery_method,fulfillment_type,billing_model,inventory_policy,payment_policy,preorder,external_url,download_limit,free_claim_limit,video_url,metadata,product_variants(id,sku,size,color,stock,reserved,price_cents),product_images(id,url,alt)", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
+    if (error) throw new Error(`Catalogue summary read failed: ${error.message}`);
+    const items: CatalogueMerchantSummary[] = [];
+    const malformed: Array<{ id: string; reason: string }> = [];
+    for (const row of rows ?? []) {
+      try { items.push(summarizeMerchantProduct(row)); }
+      catch (cause) {
+        malformed.push({ id: row.id, reason: cause instanceof Error ? cause.message : "invalid catalogue row" });
+      }
+    }
+    return { items, count: count ?? null, malformed,
+      next_offset: (rows?.length ?? 0) === data.limit ? data.offset + data.limit : null };
   });
 
 const BundleInput = z.object({

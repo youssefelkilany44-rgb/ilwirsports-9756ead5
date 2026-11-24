@@ -12,6 +12,8 @@ import {
   listGiftProductVariants,
 } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
+import { listBundleProductOptions } from "@/lib/store-bundles.functions";
+import { GwpCampaignFields } from "./-gwp-campaign-fields";
 import { Field } from "./-field";
 
 export function GwpSection({
@@ -25,6 +27,8 @@ export function GwpSection({
 }) {
   const save = useServerFn(upsertGwpOffer);
   const del = useServerFn(deleteGwpOffer);
+  const listEligibleProducts = useServerFn(listBundleProductOptions);
+  const productsQ = useQuery({ queryKey: ["gwp-eligible-products"], queryFn: () => listEligibleProducts() });
   const active = offers.find((o) => o.active) ?? offers[0] ?? null;
 
   const [form, setForm] = useState<any>(() => defaultsFrom(active, suggested));
@@ -48,6 +52,16 @@ export function GwpSection({
         gift_variant_id:
           form.reward_type === "product" && form.gift_variant_id ? form.gift_variant_id : null,
         gift_variant_rotation: form.reward_type === "product" ? rotation : [],
+        trigger_product_ids: form.trigger_product_ids ?? [],
+        trigger_collection_ids: form.trigger_collection_ids ?? [],
+        min_quantity: Number(form.min_quantity ?? 1),
+        gift_quantity: Number(form.gift_quantity ?? 1),
+        selection_mode: form.selection_mode ?? "automatic",
+        starts_at: form.starts_at ?? null,
+        ends_at: form.ends_at ?? null,
+        membership_tiers: form.membership_tiers ?? [],
+        per_customer_limit: form.per_customer_limit ?? null,
+        campaign_limit: form.campaign_limit ?? null,
         barakah_amount_cents: null,
         copy_progress: form.copy_progress || null,
         copy_unlocked: form.copy_unlocked || null,
@@ -129,12 +143,17 @@ export function GwpSection({
 
         {form.reward_type === "product" ? (
           <>
-            <Field label="Gift product ID (uuid)">
-              <Input
+            <Field label="Gift product">
+              <select
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-pearl"
                 value={form.gift_product_id ?? ""}
-                onChange={(e) => setForm({ ...form, gift_product_id: e.target.value })}
-                placeholder="Product uuid"
-              />
+                onChange={(event) => setForm({ ...form, gift_product_id: event.target.value || null, gift_variant_id: null, gift_variant_rotation: [] })}
+              >
+                <option value="">Select a published product</option>
+                {(productsQ.data ?? []).map((product) => (
+                  <option value={product.id} key={product.id}>{product.title}</option>
+                ))}
+              </select>
             </Field>
             <Field label="Pin specific variant (optional)">
               <select
@@ -195,6 +214,11 @@ export function GwpSection({
           />
         </Field>
       </div>
+      <GwpCampaignFields
+        value={form}
+        products={productsQ.data ?? []}
+        onChange={(patch) => setForm({ ...form, ...patch })}
+      />
 
       <div className="mt-4 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm">
@@ -231,6 +255,14 @@ function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
         gift_variant_rotation: Array.isArray(offer.gift_variant_rotation)
           ? offer.gift_variant_rotation
           : [],
+        trigger_product_ids: offer.trigger_product_ids ?? [],
+        trigger_collection_ids: offer.trigger_collection_ids ?? [],
+        min_quantity: offer.min_quantity ?? 1,
+        gift_quantity: offer.gift_quantity ?? 1,
+        selection_mode: offer.selection_mode ?? "automatic",
+        membership_tiers: offer.membership_tiers ?? [],
+        per_customer_limit: offer.per_customer_limit ?? null,
+        campaign_limit: offer.campaign_limit ?? null,
       }
     : {
         id: "",
@@ -242,6 +274,16 @@ function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
         gift_product_id: "",
         gift_variant_id: null,
         gift_variant_rotation: [],
+        trigger_product_ids: [],
+        trigger_collection_ids: [],
+        min_quantity: 1,
+        gift_quantity: 1,
+        selection_mode: "automatic",
+        starts_at: null,
+        ends_at: null,
+        membership_tiers: [],
+        per_customer_limit: null,
+        campaign_limit: null,
         copy_progress: "",
         copy_unlocked: "",
       };
@@ -298,8 +340,10 @@ function GiftStockWarning({
       </p>
       <p className="mt-1 text-amber-100/80">
         Checkout will fall back to:{" "}
-        <b>{fallback ? fallback.label : "no in-stock candidate — free gift will NOT be added"}</b>
-        {orderIdSeedHint ? " (rotation pick is deterministic per order id)." : "."}
+        <b>{pinnedOOS && !rotation.length
+          ? "no stock for pinned variant — free gift will NOT be added"
+          : fallback ? fallback.label : "no in-stock candidate — free gift will NOT be added"}</b>
+        {orderIdSeedHint ? " (offer pool order is used for fallbacks)." : "."}
       </p>
       {rotation.length > 0 && (
         <p className="mt-1 text-[11px] text-amber-100/70">

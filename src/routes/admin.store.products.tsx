@@ -42,9 +42,19 @@ import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { MarketplacePreflightPanel } from "@/components/store/MarketplacePreflightPanel";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { AdminProductThumbnail } from "@/components/store/AdminProductThumbnail";
+import { AdminProductMediaViewer } from "@/components/store/AdminProductMediaViewer";
+import { resolveAdminProductMedia } from "@/lib/store/admin-product-media";
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  filterMerchantProducts, formatListedProductPrice, merchantProductVisibility,
+  merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts,
+  merchantBulkRailEligible,
+} from "@/lib/store/merchant-product-index";
+import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/merchant-product-index";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -120,10 +130,19 @@ function ProductsPage() {
   const canEdit = permsQ.data?.perms.edit === true;
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
+  const [mediaFor, setMediaFor] = useState<{
+    title: string;
+    thumbnailUrl: string | null;
+    videoUrl: string | null;
+  } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
+  const [productSearch, setProductSearch] = useState("");
+  const [productStatus, setProductStatus] = useState<MerchantProductStatus>("all");
+  const [productKind, setProductKind] = useState("all");
+  const [productSort, setProductSort] = useState<MerchantProductSort>("newest");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRailsOpen, setBulkRailsOpen] = useState(false);
   const [bulkRails, setBulkRails] = useState({
@@ -147,7 +166,7 @@ function ProductsPage() {
     mutationFn: () =>
       bulkUpdateRailsFn({
         data: {
-          product_ids: Array.from(selected),
+          product_ids: eligibleBulkIds,
           payment_rails: bulkRails,
         },
       }),
@@ -155,7 +174,13 @@ function ProductsPage() {
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["storefront"] });
-      toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
+      const refused = (res.results ?? []).filter((item: { ok: boolean }) => !item.ok);
+      if (refused.length) {
+        toast.warning(`Updated ${res.updated_count} of ${res.total_requested} products; ${refused.length} refused by server. Review each item's eligibility.`);
+      } else {
+        toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
+      }
+      setSelected(new Set());
       setBulkRailsOpen(false);
     },
     onError: (err: any) => {
@@ -185,10 +210,13 @@ function ProductsPage() {
       const scopeText = result.selected
         ? `${result.scope.physicalProducts} selected physical`
         : `${result.scope.physicalProducts} active physical`;
+      // A06: generating and validating a local XLSX never means the seller
+      // platform received or accepted it. Acceptance needs a provider receipt.
       const summary =
-        `Exported ${result.rowCount} rows · ${scopeText} · ` +
-        `${result.scope.digitalExcluded} digital flagged (channel restricted) · ` +
-        `${result.rejectedCount} refused · template ${result.templateStatus}`;
+        `LOCAL FILE GENERATED · ${result.rowCount} rows · ${scopeText} · ` +
+        `${result.scope.digitalExcluded} digital excluded · ` +
+        `${result.rejectedCount} preflight refused · template ${result.templateStatus} · ` +
+        `NOT submitted to ${format === "tiktok" ? "TikTok Shop MY" : "Shopee MY"} · provider acceptance unverified`;
       setParcelSummary(summary);
 
       if (result.rejectedCount > 0) {
@@ -285,8 +313,15 @@ function ProductsPage() {
   });
 
   const rawProducts = (data ?? []) as any[];
-  const filtered =
-    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
+  const filtered = sortMerchantProducts(filterMerchantProducts(
+    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts,
+    productSearch,
+    productStatus,
+    productKind,
+  ), productSort);
+  const eligibleBulkIds = rawProducts
+    .filter((p) => selected.has(p.id) && merchantBulkRailEligible(p))
+    .map((p) => p.id);
 
   function toggleSelected(id: string) {
     setSelected((prev) => {
@@ -398,7 +433,7 @@ function ProductsPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Products</h1>
           <p className="text-xs text-muted-foreground">
-            Drafts stay private until you deploy live.
+            Products publish only through readiness checks. Drafts, scheduled releases and QA fixtures remain private until approved.
           </p>
         </div>
         {canEdit && (
@@ -422,13 +457,83 @@ function ProductsPage() {
       </div>
 
       {canEdit && (
-        <ImportSourcesPanel
-          onCreated={() => {
-            qc.invalidateQueries({ queryKey: ["admin-products"] });
-            qc.invalidateQueries({ queryKey: ["storefront"] });
-          }}
-        />
+        <details className="mt-4 rounded-xl border border-border bg-card p-3">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+            Import products and supplier sources
+            <span aria-hidden="true" className="text-muted-foreground">⌄</span>
+          </summary>
+          <div className="mt-3 border-t border-border pt-3">
+            <p className="mb-3 text-xs text-muted-foreground">
+              Imports create private drafts for review. They do not publish new products or alter checkout.
+            </p>
+            <ImportSourcesPanel
+              onCreated={() => {
+                qc.invalidateQueries({ queryKey: ["admin-products"] });
+                qc.invalidateQueries({ queryKey: ["storefront"] });
+              }}
+            />
+          </div>
+        </details>
       )}
+
+      <section aria-label="Product index filters" className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+        <label className="min-w-0 flex-1 text-xs font-semibold text-muted-foreground">
+          Search products or SKUs
+          <input
+            type="search"
+            value={productSearch}
+            onChange={(event) => setProductSearch(event.target.value)}
+            placeholder="Product name, slug or SKU"
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          />
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Publication state
+          <select
+            value={productStatus}
+            onChange={(event) => setProductStatus(event.target.value as MerchantProductStatus)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-52"
+          >
+            <option value="all">All states</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="archived">Archived</option>
+            <option value="inactive">Inactive / not public</option>
+            <option value="qa">Private QA</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Product type
+          <select
+            value={productKind}
+            onChange={(event) => setProductKind(event.target.value)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          >
+            <option value="all">All types</option>
+            <option value="physical">Physical</option>
+            <option value="digital_download">Digital download</option>
+            <option value="power_up">XP / Power-Up</option>
+            <option value="external_link">External link</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Sort by
+          <select
+            value={productSort}
+            onChange={(event) => setProductSort(event.target.value as MerchantProductSort)}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          >
+            <option value="newest">Recently created</option>
+            <option value="title">Product name</option>
+            <option value="price-low">Listed price: low first</option>
+            <option value="price-high">Listed price: high first</option>
+          </select>
+        </label>
+        <span role="status" className="pb-3 text-xs text-muted-foreground">
+          {filtered.length} of {rawProducts.length} products
+        </span>
+      </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["all", "pending"] as const).map((f) => (
@@ -440,22 +545,22 @@ function ProductsPage() {
             {f === "all"
               ? `All (${rawProducts.length})`
               : draftsError
-                ? "Pending drafts (unavailable)"
-                : `Pending drafts (${draftSet.size})`}
+                ? "Content drafts (unavailable)"
+                : `Content drafts (${draftSet.size})`}
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
           {selected.size > 0 && (
             <>
               <span>{selected.size} selected</span>
-              <button
+              {canEdit && <button
                 type="button"
                 onClick={() => setBulkRailsOpen(true)}
-                disabled={bulkRailsMutation.isPending}
+                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0}
                 className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 disabled:opacity-40"
               >
-                Payment rails
-              </button>
+                Payment rails ({eligibleBulkIds.length} eligible)
+              </button>}
             </>
           )}
           <button
@@ -541,40 +646,179 @@ function ProductsPage() {
                 Retry
               </button>
             </div>
-          ) : filter === "pending" && filtered.length === 0 ? (
+          ) : filter === "pending" && !productSearch.trim() && productStatus === "all" && filtered.length === 0 ? (
             <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
               You're all caught up — every product's SEO draft is already live. Nothing to review
               here.
             </p>
+          ) : filtered.length === 0 ? (
+            <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+              No products match these filters. Clear the search or choose another publication state.
+            </p>
           ) : (
-            <div className="space-y-3">
-              {filtered.map((p: any) => (
+            <>
+              <div className="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
+                <table className="w-full min-w-[1060px] border-collapse text-left text-sm">
+                  <caption className="sr-only">Admin products and available row actions</caption>
+                  <thead className="border-b border-border bg-foreground/5 text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-3 py-3">Select</th>
+                      <th scope="col" className="px-3 py-3">Product</th>
+                      <th scope="col" className="px-3 py-3">Publication</th>
+                      <th scope="col" className="px-3 py-3">Type</th>
+                      <th scope="col" className="px-3 py-3">Variants and stock</th>
+                      <th scope="col" className="px-3 py-3 text-right">Listed price</th>
+                      <th scope="col" className="px-3 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filtered.map((p: any) => (
+                      <tr key={p.id} className="hover:bg-foreground/5">
+                        <td className="px-3 py-3 align-middle">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(p.id)}
+                            onChange={() => toggleSelected(p.id)}
+                            aria-label={`Select ${p.title} for bulk actions`}
+                            className="h-5 w-5 accent-emerald-500"
+                          />
+                        </td>
+                        <td className="max-w-[300px] px-3 py-3 align-middle">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <AdminProductThumbnail product={p} />
+                            <span className="min-w-0">
+                              <span className="block break-words font-semibold text-foreground">{p.title}</span>
+                              <span className="block break-all text-[11px] text-muted-foreground">{p.slug ?? "No slug"}</span>
+                              {p.is_qa_fixture === true && (
+                                <span className="text-xs text-amber-200">Private QA fixture</span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 align-middle">
+                          <span className={`rounded-full border px-2 py-1 text-xs ${merchantProductVisibility(p) === "published"
+                            ? "border-emerald-500/40 text-emerald-200"
+                            : "border-amber-500/40 text-amber-200"}`}>
+                            {merchantProductVisibility(p) === "published" ? "Live" : merchantProductVisibility(p).replaceAll("_", " ")}
+                          </span>
+                          {draftSet.has(p.id) && <span className="mt-2 block text-[11px] text-amber-200">Content draft awaiting review</span>}
+                        </td>
+                        <td className="px-3 py-3 align-middle text-muted-foreground">
+                          {String(p.product_kind ?? "Not specified").replaceAll("_", " ")}
+                        </td>
+                        <td className="px-3 py-3 align-middle text-muted-foreground">
+                          <span>{p.product_variants?.length ?? 0} variants</span>
+                          {(p.product_variants?.length ?? 0) > 0 && (
+                            <details className="mt-1 max-w-[240px]">
+                              <summary className="cursor-pointer text-[11px] text-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                                View all SKUs and sizes
+                              </summary>
+                              <ul className="max-h-44 space-y-1 overflow-y-auto text-[11px]">
+                                {(p.product_variants ?? []).map((variant: any, index: number) => (
+                                  <li key={variant.id ?? index}>{merchantVariantLabel(variant)}</li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                          {p.product_kind === "physical" && (
+                            <span className="mt-1 block text-[11px]">
+                              {merchantPhysicalInventory(p)
+                                ? `${merchantPhysicalInventory(p)!.onHand} on hand · ${merchantPhysicalInventory(p)!.reserved} reserved · ${merchantPhysicalInventory(p)!.availableSnapshot} unreserved (snapshot)`
+                                : "Inventory snapshot unavailable"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-foreground">
+                          {formatListedProductPrice(p.price_cents, p.currency)}
+                        </td>
+                        <td className="px-3 py-3 align-middle">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {p.slug && (
+                              <Link
+                                to="/admin/store/preview/product/$slug"
+                                params={{ slug: p.slug }}
+                                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:bg-foreground/5"
+                              >
+                                Preview
+                              </Link>
+                            )}
+                            {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
+                              <button type="button"
+                                onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
+                                aria-label={`Preview product media for ${p.title}`}>
+                                Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                              </button>
+                            )}
+                            {canEdit && (
+                              <>
+                                <button type="button" onClick={() => setEditing(p)}
+                                  className="min-h-11 rounded-lg border border-emerald-500/40 px-3 text-xs text-emerald-100 hover:bg-emerald-500/10">
+                                  Edit
+                                </button>
+                                <button type="button" onClick={() => {
+                                  if (window.confirm(`Duplicate ${p.title} as an unpublished draft?`)) duplicateMut.mutate(p.id);
+                                }} disabled={duplicateMut.isPending}
+                                  className="min-h-11 rounded-lg border border-border px-3 text-xs text-foreground hover:bg-foreground/5 disabled:opacity-50">
+                                  Duplicate
+                                </button>
+                                <button type="button" onClick={() => {
+                                  if (p.status === "archived" || p.archived_at) {
+                                    if (window.confirm(`Restore ${p.title} as a private draft?`)) restoreMut.mutate(p.id);
+                                  } else if (window.confirm(`Archive ${p.title} and hide it from the storefront?`)) {
+                                    archiveMut.mutate(p.id);
+                                  }
+                                }} disabled={archiveMut.isPending || restoreMut.isPending}
+                                  className="min-h-11 rounded-lg border border-amber-500/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">
+                                  {p.status === "archived" || p.archived_at ? "Restore draft" : "Archive"}
+                                </button>
+                                {draftSet.has(p.id) && (
+                                  <button type="button" onClick={() => setDiffFor({ id: p.id, title: p.title })}
+                                    className="min-h-11 rounded-lg border border-emerald-500/40 px-3 text-xs text-emerald-100 hover:bg-emerald-500/10">
+                                    Review content draft
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="space-y-3 lg:hidden">
+                {filtered.map((p: any) => (
                 <div key={p.id} className="rounded-2xl border border-border bg-card">
                   <div className="flex w-full items-start gap-2 p-4">
                     <input
                       type="checkbox"
                       checked={selected.has(p.id)}
                       onChange={() => toggleSelected(p.id)}
-                      className="mt-1.5 accent-sky-500"
+                      className="mt-1.5 h-5 w-5 accent-emerald-500"
+                      aria-label={`Select ${p.title} for bulk actions`}
                       title="Select for audit export"
                     />
-                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col items-stretch gap-3">
                       <button
                         type="button"
                         aria-expanded={expanded === p.id}
                         aria-controls={`product-details-${p.id}`}
                         onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        className="flex w-full min-w-0 items-center gap-3 text-start"
                       >
+                        <AdminProductThumbnail product={p} />
                         {expanded === p.id ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
                           <ChevronRight className="h-4 w-4" />
                         )}
-                        <span>
-                          <span className="block font-display text-base text-foreground">{p.title}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words font-display text-base text-foreground">{p.title}</span>
+                          <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
+                            {formatListedProductPrice(p.price_cents, p.currency)} ·{" "}
                             {p.product_variants?.length ?? 0} variants ·{" "}
                             <span
                               className={
@@ -585,11 +829,11 @@ function ProductsPage() {
                                     : "text-muted-foreground"
                               }
                             >
-                              {p.status ?? (p.is_active ? "active" : "inactive")}
+                              {merchantProductVisibility(p) === "published" ? "live" : merchantProductVisibility(p)}
                             </span>
                           </span>
                           {(() => {
-                            const missingImage = (p.product_images?.length ?? 0) === 0;
+                            const missingImage = !resolveAdminProductMedia(p).thumbnailUrl;
                             const hasDraft = draftSet.has(p.id);
                             if (!missingImage && !hasDraft) return null;
                             return (
@@ -601,12 +845,35 @@ function ProductsPage() {
                           })()}
                         </span>
                       </button>
+                      <div role="group" aria-label="Primary product actions" className="flex flex-wrap items-center gap-2">
+                        {canEdit && (
+                          <button type="button" onClick={() => setEditing(p)}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-4 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                            Edit
+                          </button>
+                        )}
+                        {p.slug && (
+                          <Link to="/admin/store/preview/product/$slug"
+                            params={{ slug: p.slug }}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-foreground/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                            Preview
+                          </Link>
+                        )}
+                        {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
+                          <button type="button"
+                            onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+                            aria-label={`Preview product media for ${p.title}`}>
+                            Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
+                          </button>
+                        )}
+                      </div>
                       {canEdit && (
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div role="group" aria-label="Secondary product actions" className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                           <button
                             type="button"
                             onClick={() => setAuditFor({ id: p.id, title: p.title })}
-                            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            className="inline-flex min-h-11 items-center rounded-full bg-sky-500/15 px-3 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
                             title="Audit SEO fields, FAQ, pillars, images"
                           >
                             Audit SEO
@@ -615,19 +882,12 @@ function ProductsPage() {
                             <button
                               type="button"
                               onClick={() => setDiffFor({ id: p.id, title: p.title })}
-                              className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                              className="inline-flex min-h-11 items-center rounded-full bg-amber-500/15 px-3 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
                               title="Review draft vs live before publishing"
                             >
                               Review &amp; publish
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setEditing(p)}
-                            className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                          >
-                            Edit
-                          </button>
                           {p.status === "published" && p.is_active && p.slug && (
                             <Link
                               to="/admin/notifications/campaigns"
@@ -641,7 +901,7 @@ function ProductsPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              if (p.archived_at || p.status === "archived" || !p.is_active) {
+                              if (p.archived_at || p.status === "archived") {
                                 if (confirm(`Restore ${p.title} as a draft? It will not go live until you publish.`)) {
                                   restoreMut.mutate(p.id);
                                 }
@@ -649,17 +909,18 @@ function ProductsPage() {
                                 archiveMut.mutate(p.id);
                               }
                             }}
-                            className={`rounded-full p-1.5 ring-1 ${
-                              p.is_active
+                            aria-label={p.archived_at || p.status === "archived" ? `Restore ${p.title} as draft` : `Archive ${p.title}`}
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 ring-1 ${
+                              !(p.archived_at || p.status === "archived")
                                 ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
                                 : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
                             }`}
-                            title={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
+                            title={p.archived_at || p.status === "archived" ? `Restore ${p.title} as draft` : `Archive ${p.title}`}
                           >
-                            {p.is_active ? (
-                              <Archive className="h-4 w-4" />
-                            ) : (
+                            {p.archived_at || p.status === "archived" ? (
                               <ArchiveRestore className="h-4 w-4" />
+                            ) : (
+                              <Archive className="h-4 w-4" />
                             )}
                           </button>
                           <button
@@ -669,8 +930,9 @@ function ProductsPage() {
                                 duplicateMut.mutate(p.id);
                               }
                             }}
-                            className="rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
                             title={`Duplicate ${p.title}`}
+                            aria-label={`Duplicate ${p.title}`}
                           >
                             <Copy className="h-4 w-4" />
                           </button>
@@ -685,8 +947,9 @@ function ProductsPage() {
                                 remove.mutate(p.id);
                               }
                             }}
-                            className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
                             title={`Delete ${p.title} (refused if it has orders)`}
+                            aria-label={`Delete ${p.title}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -702,10 +965,25 @@ function ProductsPage() {
                 </div>
               ))}
             </div>
+            </>
           )}
         </StoreAdminSurfaceState>
       </div>
 
+      <Dialog open={mediaFor !== null} onOpenChange={(open) => { if (!open) setMediaFor(null); }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
+          <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>
+          <DialogDescription>Preview the currently attached product photo or video. No media changes are made here.</DialogDescription>
+          {mediaFor && (
+            <AdminProductMediaViewer
+              key={`${mediaFor.videoUrl ?? ""}:${mediaFor.thumbnailUrl ?? ""}`}
+              title={mediaFor.title}
+              videoUrl={mediaFor.videoUrl}
+              thumbnailUrl={mediaFor.thumbnailUrl}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       {auditFor && (
         <AuditModal
           productId={auditFor.id}
@@ -748,14 +1026,18 @@ function ProductsPage() {
       )}
 
       {bulkRailsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <h3 className="font-display text-lg font-bold text-foreground">
+        <Dialog open onOpenChange={(open) => { if (!open && !bulkRailsMutation.isPending) setBulkRailsOpen(false); }}>
+          <DialogContent
+            className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            onEscapeKeyDown={(event) => { if (bulkRailsMutation.isPending) event.preventDefault(); }}
+            onInteractOutside={(event) => { if (bulkRailsMutation.isPending) event.preventDefault(); }}
+          >
+            <DialogTitle className="font-display text-lg font-bold text-foreground">
               Update Payment Rails
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Applying to <span className="text-foreground font-semibold font-mono">{selected.size}</span> selected product(s).
-            </p>
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-xs text-muted-foreground">
+              Applying only to <span className="text-foreground font-semibold font-mono">{eligibleBulkIds.length}</span> eligible published, non-QA product(s) of {selected.size} selected. Other states are excluded.
+            </DialogDescription>
 
             <div className="mt-4 space-y-3">
               {/* HitPay */}
@@ -828,15 +1110,15 @@ function ProductsPage() {
               <button
                 type="button"
                 onClick={() => bulkRailsMutation.mutate()}
-                disabled={bulkRailsMutation.isPending}
+                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0 || !canEdit}
                 className="rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50 flex items-center gap-1.5"
               >
                 {bulkRailsMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Apply to {selected.size} items
+                Apply to {eligibleBulkIds.length} eligible items
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

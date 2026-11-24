@@ -325,6 +325,20 @@ export async function resolveOrderCheckoutRails(
   if (bindingError) throw new Error(`[rail_resolution_failed] ${bindingError.message} — retry checkout`);
 
   if (binding) {
+    // An entitlement identifies a nonphysical competition order ONLY if the
+    // order has zero merchandise lines. A historical/corrupt mixed order must
+    // not bypass Store product rail restrictions via the Flex/League domain.
+    // Exact count is required: missing, failed or capped item reads fail closed.
+    const { count: merchandiseCount, error: merchandiseError } = await supabaseAdmin
+      .from("order_items")
+      .select("id", { count: "exact", head: true })
+      .eq("order_id", orderId);
+    if (merchandiseError || !Number.isSafeInteger(merchandiseCount) || merchandiseCount === null || merchandiseCount < 0) {
+      throw new Error("[rail_resolution_failed] Entitlement item classification is unavailable — check your order");
+    }
+    if (merchandiseCount > 0) {
+      throw new Error("[rail_resolution_failed] Mixed entitlement and merchandise orders require manual review — payment not started");
+    }
     const expiry = order.reservation_expires_at ? Date.parse(order.reservation_expires_at) : NaN;
     if (!order.user_id || order.user_id !== binding.user_id || binding.state !== "pending" ||
         !Number.isSafeInteger(binding.amount_cents) || binding.amount_cents <= 0 ||

@@ -38,16 +38,16 @@ beforeEach(() => {
 });
 
 describe("commerce analytics dispatch", () => {
-  it("maps each commerce helper to GA4 and Meta with normalized value/currency", () => {
+  it("maps each commerce helper to GA4 and Meta with normalized value/currency", async () => {
     trackViewItem(item);
     trackAddToCart(item);
     trackBeginCheckout({ items: [item], value: 259.8, currency: "MYR" });
-    trackPurchase({
+    await trackPurchase({
       transaction_id: "order-1",
       items: [item],
       value: 259.8,
       currency: "MYR",
-    });
+    }, async () => true);
 
     expect(gtag.mock.calls.map(([command, name]) => [command, name])).toEqual([
       ["event", "view_item"],
@@ -77,7 +77,7 @@ describe("commerce analytics dispatch", () => {
     expect(fbq).not.toHaveBeenCalled();
   });
 
-  it("T-014-071 SUPERSEDES THE OLD CONTRACT: a PURCHASE is still measured without ad consent", () => {
+  it("T-014-071 SUPERSEDES THE OLD CONTRACT: a PURCHASE is still measured without ad consent", async () => {
     // This assertion was `expect(gtag).not.toHaveBeenCalled()` for purchase too.
     // Spec 014 T-014-071 deliberately reverses it: consent and conversion
     // measurement are two switches, not one. Refusing ad consent used to delete
@@ -87,7 +87,7 @@ describe("commerce analytics dispatch", () => {
     // that is asserted here as the negative control.
     window.localStorage.setItem("ilwir.ads_consent", "denied");
 
-    trackPurchase({ transaction_id: "order-denied", items: [item], value: 259.8, currency: "MYR" });
+    await trackPurchase({ transaction_id: "order-denied", items: [item], value: 259.8, currency: "MYR" }, async () => true);
 
     expect(gtag).toHaveBeenCalledTimes(1);
     expect(gtag.mock.calls[0][1]).toBe("purchase");
@@ -105,19 +105,19 @@ describe("commerce analytics dispatch", () => {
         items: [item],
         value: 259.8,
         currency: "MYR",
-      }),
+      }, async () => true),
     ).not.toThrow();
   });
 
-  it("de-duplicates purchase by transaction id", () => {
+  it("de-duplicates purchase by transaction id", async () => {
     const purchase = {
       transaction_id: "order-duplicate",
       items: [item],
       value: 259.8,
       currency: "MYR",
     };
-    trackPurchase(purchase);
-    trackPurchase(purchase);
+    await trackPurchase(purchase, async () => true);
+    await trackPurchase(purchase, async () => true);
 
     expect(gtag).toHaveBeenCalledTimes(1);
     expect(fbq).toHaveBeenCalledTimes(1);

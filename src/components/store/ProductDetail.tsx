@@ -8,7 +8,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
+import { readPdpSections } from "@/lib/store/pdp-sections";
+import { PdpCustomSections } from "@/components/store/PdpCustomSections";
 import { useAuth } from "@/lib/auth";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
 import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
@@ -21,6 +24,7 @@ import { submitProductReview } from "@/lib/store-reviews.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { trackViewItem } from "@/lib/commerce-events";
+import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { ProductGallery } from "./ProductGallery";
 import { ProductSpinViewer } from "./ProductSpinViewer";
@@ -49,6 +53,7 @@ import { ProductPersonalization } from "./ProductPersonalization";
 import { SAME_PRINT_NOTICE } from "./kit-summary";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
+import { productSelectionAttention } from "@/lib/store-pdp-selection";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { BuyTrustStrip } from "./BuyTrustStrip";
@@ -392,6 +397,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
+  const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
   // Browser agents see reversible product-page actions only after live data has rendered.
   useEffect(() => {
@@ -822,7 +828,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasProductVideo, activeImage, productImageUrls]);
 
-  // Commerce funnel — directional product_view (once per product per mount).
+  // Internal funnel events include preview and digital products; advertising
+  // ViewContent must use a real, live, feed-addressable variant instead.
   useEffect(() => {
     if (!product?.id) return;
     track("product_view", {
@@ -831,15 +838,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       product_id: product.id,
       slug: product.slug,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
+  const commerceViewTrackedFor = useRef<string | null>(null);
+  const catalogViewId = catalogVariantItemId(product?.id, quoteVariantId);
+  useEffect(() => {
+    if (!product?.id || !catalogViewId || source !== "live" || mode !== "real") return;
+    if (commerceViewTrackedFor.current === product.id) return;
+    commerceViewTrackedFor.current = product.id;
     trackViewItem({
-      item_id: product.id,
+      item_id: catalogViewId,
       item_name: product.title,
       price: product.price_cents / 100,
       quantity: 1,
       currency: product.currency,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id]);
+  }, [product?.id, catalogViewId, source, mode]);
 
   if (isLoading) {
     return (
@@ -965,14 +980,31 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // Incomplete kit keeps the CTA tappable so it can guide the shopper to the
   // missing field instead of sitting disabled with no reason.
   const kitIncomplete = !!inputConfig?.enabled && authConfirmed && !validInputs;
-  const kitCtaLabel = inputConfig?.fields.some((field) => field.id === "personalization_mode") &&
-    !inputValues.personalization_mode ? "Choose your printing" : "Finish your kit";
   const kitPersonalized = !!validInputs && Object.keys(validInputs).length > 0 &&
     validInputs.personalization_mode !== "standard";
   const kitQuoteError = inputConfig?.enabled && validInputs && !quoted && effectiveQuote.isError
     ? addToCartErrorMessage(effectiveQuote.error)
       .replace("Could not add this item to your bag. Please try again.", "We couldn't confirm the kit price.")
     : null;
+  // A26: Size, printed details and server quote are separate prerequisites.
+  // This only guides the UI; ensureSizeChosen + canonicalizeProductInputs +
+  // matching server quote still gate every cart addition.
+  const selectionAttention = productSelectionAttention({
+    variantCount: variants.length, variantId,
+    kitEnabled: !!inputConfig?.enabled,
+    hasPrintingMode: !!inputConfig?.fields.some((field) => field.id === "personalization_mode"),
+    values: inputValues, inputsValid: !!validInputs, quoteFailed: !!kitQuoteError,
+  });
+  const retryKitQuote = selectionAttention === "quote";
+  const missingSize = selectionAttention === "size";
+  const canGuideToSize = missingSize &&
+    variants.some((v) => isVariantPurchasable(v, { preorder: isPreorder }));
+  const kitCtaLabel = selectionAttention === "size" ? t("store.product.selectSizeRequired")
+    : selectionAttention === "printing" ? t("store.pdp.personalization.choosePrinting")
+    : selectionAttention === "name" ? t("store.pdp.personalization.enterPrintedName")
+    : selectionAttention === "number" ? t("store.pdp.personalization.enterShirtNumber")
+    : retryKitQuote ? t("common.retry")
+    : t("store.pdp.personalization.finishCustomization");
   // F-012 — account-bound lines (power-ups) refuse a guest quote. That is an
   // expected state: keep the list price on screen and turn the CTA into
   // "Sign in to buy" that returns to this PDP after login.
@@ -1214,16 +1246,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // animation + upsell. Preorder also routes to the bag for the same review step.
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
-    // T031 — a free line bypasses the cart and the payment rail entirely. A
-    // signed-out visitor (or any free PHYSICAL line) confirms in the panel;
-    // a signed-in digital claim is a single confirm.
-    if (isFreeLine) {
-      if (!user || freeNeedsShipping) {
-        setFreeClaimError(null);
-        setFreeClaimOpen(true);
-        return;
-      }
-      void submitFreeClaim();
+    if (retryKitQuote) {
+      // A quote error is a retry action, NEVER an invitation to use a guessed
+      // price or append a stale customization to the cart.
+      void effectiveQuote.refetch();
       return;
     }
     if (inputConfig?.enabled && (!validInputs || !quoted)) {
@@ -1237,6 +1263,18 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         (!modeChosen ? q('[role="group"] button') : null) ??
         emptyField ?? q('[data-testid="kit-price"] button');
       target?.focus({ preventScroll: true });
+      return;
+    }
+    // Free claims also honour required personalization. Never skip the
+    // published input contract merely because no payment is collected.
+    // T031 — free lines bypass the paid cart and payment rail.
+    if (isFreeLine) {
+      if (!user || freeNeedsShipping) {
+        setFreeClaimError(null);
+        setFreeClaimOpen(true);
+        return;
+      }
+      void submitFreeClaim();
       return;
     }
     const express = opts?.express || isPreorder;
@@ -1529,8 +1567,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               )}
           </div>
 
-          {/* === CH2: real early-access countdown === */}
-          <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+          {/* Only advertise early drops when the admin has enabled that marketing promise. */}
+          {earlyAccessPromoEnabled && (
+            <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+          )}
 
           {isObsidianPreset && (
             <div className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/5 p-4">
@@ -1980,8 +2020,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   data-free-claim={isFreeLine ? "true" : undefined}
                   data-sign-in-to-buy={signInToBuy ? "true" : undefined}
                   onClick={(e) => (membershipRequired ? goToMemberships() : signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
-                  disabled={!membershipRequired && !signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
-                  aria-disabled={(!membershipRequired && kitIncomplete) || undefined}
+                  disabled={!membershipRequired && !signInToBuy && (!priceReady || (!isPurchasable && !canGuideToSize) || (!configuredPurchaseReady && !kitIncomplete && !retryKitQuote) || addFlow.isPending)}
+                  aria-disabled={(!membershipRequired && (kitIncomplete || missingSize)) || undefined}
                   aria-describedby={!membershipRequired && kitIncomplete ? "pdp-kit-reason-inline" : undefined}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
@@ -1997,7 +2037,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                         ? t("store.pdp.signInToBuy")
                       : !priceReady
                         ? t("store.pdp.setPriceBeforeCheckout")
-                        : kitIncomplete
+                        : selectionAttention
                           ? kitCtaLabel
                         : isFreeLine
                           ? t("store.pdp.getItFree")
@@ -2037,7 +2077,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
               )}
 
-              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && !membershipRequired && (
+              {mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
@@ -2344,6 +2384,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           )}
         </motion.section>
       )}
+
+      {/* Admin-published PDP sections: typed, ordered, and limited to existing media. */}
+      <PdpCustomSections
+        sections={readPdpSections(product.metadata)}
+        images={images}
+        videoUrl={typeof product.video_url === "string" ? product.video_url : null}
+      />
 
       {/* === Story / pillars === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
@@ -2696,8 +2743,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             data-free-claim={isFreeLine ? "true" : undefined}
             data-sign-in-to-buy={signInToBuy ? "true" : undefined}
             onClick={(e) => (membershipRequired ? goToMemberships() : signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
-            disabled={!membershipRequired && !signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
-            aria-disabled={(!membershipRequired && kitIncomplete) || undefined}
+            disabled={!membershipRequired && !signInToBuy && (!priceReady || (!isPurchasable && !canGuideToSize) || (!configuredPurchaseReady && !kitIncomplete && !retryKitQuote) || addFlow.isPending)}
+            aria-disabled={(!membershipRequired && (kitIncomplete || missingSize)) || undefined}
             aria-label={
               membershipRequired
                 ? "Join to unlock"
@@ -2707,7 +2754,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
-                  : kitIncomplete
+                  : selectionAttention
                     ? kitCtaLabel
                   : isFreeLine
                     ? t("store.pdp.getItFree")
@@ -2731,7 +2778,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
-                  : kitIncomplete
+                  : selectionAttention
                     ? kitCtaLabel
                   : isFreeLine
                     ? t("store.pdp.getItFree")
@@ -2744,7 +2791,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {/* Price rides in a muted sibling so the action label stays an
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
-            {priceReady && !added && !kitIncomplete && !membershipRequired && (
+            {priceReady && !added && !selectionAttention && !membershipRequired && (
               <span
                 data-testid="pdp-sticky-price"
                 className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80"
@@ -2776,7 +2823,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {SAME_PRINT_NOTICE}
           </p>
         )}
-        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && !membershipRequired && (
+        {mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}

@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Lock, Package, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
+import { readUcpGuestCart } from "@/lib/ucp/guest-cart.functions";
 import {
   createGuestOrder,
   startHitpayGuestCheckout,
@@ -26,6 +27,8 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
@@ -36,7 +39,7 @@ import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/s
 import { AsyncButton } from "@/components/ui/async-button";
 
 export const Route = createFileRoute("/checkout/guest")({
-  head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }, { name: "referrer", content: "no-referrer" }] }),
   validateSearch: (s) =>
     z
       .object({
@@ -44,13 +47,15 @@ export const Route = createFileRoute("/checkout/guest")({
         qty: z.coerce.number().int().min(1).max(20).optional(),
         slug: z.string().optional(),
         draft: z.string().uuid().optional(),
+        ucp_cart: z.string().uuid().optional(),
+        ucp_token: z.string().uuid().optional(),
       })
       .parse(s),
   component: GuestCheckoutRoute,
 });
 
 function GuestCheckoutRoute() {
-  const { variant, qty, slug, draft } = Route.useSearch();
+  const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const { user, authConfirmed, loading, actorRevision } = useAuth();
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
@@ -63,7 +68,7 @@ function GuestCheckoutRoute() {
         onClick={() => window.location.reload()}>{t("common.retry")}</button>}
     </div>
   );
-  return <GuestCheckoutPage key={[user?.id ?? "guest", actorRevision, variant, qty, slug, draft].join(":")} />;
+  return <GuestCheckoutPage key={[user?.id ?? "guest", actorRevision, variant, qty, slug, draft, ucp_cart, ucp_token].join(":")} />;
 }
 
 const CART_KEY = "ilwir_guest_cart";
@@ -79,6 +84,7 @@ export type GuestOrderInput = {
   shipping_country: string;
   notes: null;
   reward_code: string | null;
+  selected_gift_variant_id?: string | null;
   expected_quote_hash: string;
   items: CommerceLineRequest[];
 };
@@ -219,12 +225,14 @@ function readLocalCart(): CartLine[] {
 function writeLocalCart(lines: CartLine[]) {
   try {
     window.localStorage.setItem(CART_KEY, JSON.stringify(lines));
-  } catch {}
+  } catch {
+    // Storage may be blocked in private browsing; the server checkout remains authoritative.
+  }
 }
 
 function GuestCheckoutPage() {
   const { t } = useI18n();
-  const { variant, qty, slug, draft } = Route.useSearch();
+  const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [shippingName, setShippingName] = useState("");
@@ -234,6 +242,7 @@ function GuestCheckoutPage() {
   const [postcode, setPostcode] = useState("");
   const [country, setCountry] = useState("Malaysia");
   const [cart, setCart] = useState<CartLine[]>(() => {
+    if (ucp_cart || ucp_token) return [];
     if (variant) {
       let saved = null;
       if (draft && typeof window !== "undefined") {
@@ -246,6 +255,21 @@ function GuestCheckoutPage() {
     }
     return readLocalCart();
   });
+  const loadUcpCart = useServerFn(readUcpGuestCart);
+  const agentCart = useQuery({
+    queryKey: ["ucp-guest-cart", ucp_cart, ucp_token],
+    enabled: !!ucp_cart && !!ucp_token,
+    queryFn: () => loadUcpCart({ data: {cart_id: ucp_cart!, cart_token: ucp_token!} }),
+    retry: false,
+  });
+  const [ucpLoaded, setUcpLoaded] = useState(false);
+  useEffect(() => {
+    if (ucp_cart && ucp_token && agentCart.data && !ucpLoaded) {
+      setCart(agentCart.data.items);
+      setCountry(agentCart.data.shipping_country || "Malaysia");
+      setUcpLoaded(true);
+    }
+  }, [ucp_cart, ucp_token, agentCart.data, ucpLoaded]);
   const [pay, setPay] = useState<GuestPaymentResult | null>(null);
   const missingKit = !!(draft && variant && !cart[0]?.customization);
   const [orderAttempt, setOrderAttempt] = useState<GuestOrderAttempt | null>(null);
@@ -286,6 +310,13 @@ function GuestCheckoutPage() {
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
   const validateReward = useServerFn(validateGuestRewardCode);
+  const fetchOffers = useServerFn(getStoreOffersPublic);
+  const [selectedGiftVariantId, setSelectedGiftVariantId] = useState<string | null>(null);
+  const offersQuery = useQuery({
+    queryKey: ["guest-checkout-gwp"], queryFn: () => fetchOffers(),
+    enabled: !pay && !orderAttempt, staleTime: 60_000,
+    retry: false, throwOnError: false,
+  });
 
   const [rewardInput, setRewardInput] = useState("");
   const [rewardError, setRewardError] = useState<string | null>(null);
@@ -300,7 +331,8 @@ function GuestCheckoutPage() {
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
   const quoteQuery = useCommerceQuote(
-    { items, shipping_country: country, reward_code: appliedReward?.code ?? null },
+    { items, shipping_country: country, reward_code: appliedReward?.code ?? null,
+      selected_gift_variant_id: selectedGiftVariantId },
     null,
     !pay && !orderAttempt && !missingKit,
   );
@@ -357,6 +389,7 @@ function GuestCheckoutPage() {
         ...addressInput,
         notes: null,
         reward_code: appliedReward?.code ?? null,
+        selected_gift_variant_id: selectedGiftVariantId,
         expected_quote_hash: quoteForSubmit.quote_hash,
         items,
       };
@@ -394,6 +427,17 @@ function GuestCheckoutPage() {
     },
   });
 
+  if (ucp_cart || ucp_token) {
+    if (!ucp_cart || !ucp_token || agentCart.isError) return (
+      <div className="mx-auto max-w-lg px-5 py-16" role="alert">
+        Your shopping-agent basket is unavailable or expired. Please choose the products again.
+        <button className="mt-5 block underline" onClick={() => nav({ to: "/store" })}>Browse store</button>
+      </div>
+    );
+    if (!ucpLoaded || agentCart.isPending) return (
+      <div className="mx-auto max-w-lg px-5 py-16" role="status">Checking your shopping-agent basket…</div>
+    );
+  }
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-5 py-16 text-center">
@@ -728,7 +772,12 @@ function GuestCheckoutPage() {
             )}
           </div>
 
-          {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
+          {!orderAttempt && !pay && <GwpGiftPicker
+          offer={offersQuery.data?.gwp ?? null}
+          selectedId={selectedGiftVariantId}
+          onChange={setSelectedGiftVariantId}
+        />}
+        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}

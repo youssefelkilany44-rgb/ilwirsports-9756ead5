@@ -25,7 +25,10 @@ type TimelineEvent = { status: string; at: string; tracking_number?: string | nu
  * shows no packed / shipped / delivered step and no tracking number, even if a
  * stray value sits on the row. Mixed and parcel orders keep every event.
  */
-export function visibleTimelineEvents<T extends TimelineEvent>(events: readonly T[], parcel: boolean): T[] {
+export function visibleTimelineEvents<T extends TimelineEvent>(
+  events: readonly T[],
+  parcel: boolean,
+): T[] {
   if (parcel) return [...events];
   return events
     .filter((event) => !PARCEL_STATUSES.has(event.status))
@@ -47,7 +50,7 @@ function fmtTime(s: string) {
 
 export function OrderTimeline({ orderId, parcel = true }: { orderId: string; parcel?: boolean }) {
   const fn = useServerFn(getMyOrderTimeline);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["order-timeline", orderId],
     queryFn: () => fn({ data: { order_id: orderId } }),
     staleTime: 30_000,
@@ -55,6 +58,21 @@ export function OrderTimeline({ orderId, parcel = true }: { orderId: string; par
 
   if (isLoading) {
     return <p className="mt-2 text-[11px] text-mist">Loading status…</p>;
+  }
+  if (isError) {
+    return (
+      <div role="alert" className="mt-3 rounded-lg border border-rose-500/30 p-3 text-xs text-mist">
+        Couldn't load this order's event history. Current status above is still available.
+        <button
+          type="button"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+          className="ml-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+        >
+          Retry history
+        </button>
+      </div>
+    );
   }
   const events = visibleTimelineEvents(data?.events ?? [], parcel);
   if (events.length === 0) return null;

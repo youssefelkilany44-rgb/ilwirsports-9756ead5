@@ -30,6 +30,7 @@ export type CommerceLineInput = {
    */
   delivery_method?: string | null;
   gift_offer_id?: string;
+  gift_offer_revision?: string;
   line_key?: string;
   customization?: ProductCustomizationSnapshot;
 };

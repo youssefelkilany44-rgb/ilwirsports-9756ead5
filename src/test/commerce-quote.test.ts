@@ -52,6 +52,36 @@ describe("authoritative commerce quote", () => {
     }
   });
 
+  it.each([
+    { tier: "free", welcome: false, promo: undefined, discount: 0, ship: 1000, total: 22330 },
+    { tier: "plus", welcome: false, promo: undefined, discount: 0, ship: 1000, total: 22330 },
+    { tier: "pro", welcome: false, promo: undefined, discount: 1067, ship: 1000, total: 21263 },
+    { tier: "elite", welcome: false, promo: undefined, discount: 2133, ship: 0, total: 19197 },
+    { tier: "free", welcome: true, promo: undefined, discount: 2133, ship: 1000, total: 20197 },
+    { tier: "plus", welcome: true, promo: undefined, discount: 2133, ship: 1000, total: 20197 },
+    { tier: "pro", welcome: true, promo: undefined, discount: 2133, ship: 1000, total: 20197 },
+    { tier: "elite", welcome: true, promo: undefined, discount: 2133, ship: 0, total: 19197 },
+    { tier: "free", welcome: false, promo: "percent", discount: 2133, ship: 1000, total: 20197 },
+    { tier: "plus", welcome: false, promo: "percent", discount: 2133, ship: 1000, total: 20197 },
+    { tier: "pro", welcome: false, promo: "amount", discount: 3000, ship: 1000, total: 19330 },
+    { tier: "elite", welcome: false, promo: "amount", discount: 3000, ship: 0, total: 18330 },
+  ] as const)("A13 member canonical cents $tier welcome=$welcome promo=$promo -> $total", ({ tier, welcome, promo, discount, ship, total }) => {
+    const input = basket();
+    input.membership = { tier, welcome_eligible: welcome };
+    if (promo === "percent") input.promo = { id: "ILWIR10", kind: "percent", value: 10 };
+    if (promo === "amount") input.promo = { id: "FIXED30", kind: "amount", value: 3000 };
+    const quote = calculateCommerceQuote(input);
+    // Product volume applies once to the same 3 jerseys, then exactly ONE
+    // of member / first-purchase / promo wins; shipping is a separate rail.
+    expect(quote.base_subtotal_cents).toBe(23700);
+    expect(quote.product_discounts).toEqual([{rule_id:"jersey-volume",source:"volume",amount_cents:2370}]);
+    expect(quote.eligible_order_subtotal_cents).toBe(21330);
+    expect(quote.order_discounts.reduce((sum,d)=>sum+d.amount_cents,0)).toBe(discount);
+    expect(quote.payable_shipping_cents).toBe(ship);
+    expect(quote.grand_total_cents).toBe(total);
+    expect(quote.currency).toBe("MYR");
+  });
+
   it("uses ILWIR10 after product volume, not in addition to Pro", () => {
     const input = basket();
     input.promo = { id: "ILWIR10", kind: "percent", value: 10 };

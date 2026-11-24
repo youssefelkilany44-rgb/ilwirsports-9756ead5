@@ -36,7 +36,8 @@ describe("wishlist reachability", () => {
   it("the storefront header LINKS to it", () => {
     // Before the fix the only mention of the wishlist in the header was an
     // aria-label on a button that did nothing.
-    expect(read(STOREFRONT)).toMatch(/to="\/wishlist"/);
+    expect(read(STOREFRONT)).toContain("<StoreHeaderShortcuts");
+    expect(read("src/components/store/StoreHeaderShortcuts.tsx")).toMatch(/to="\/wishlist"/);
   });
 
   it("no longer renders a wishlist control with no handler", () => {

@@ -56,3 +56,11 @@ No unapproved stock overwrite (including 30 x 30 units), migration, real order/p
 - HitPay sandbox: `https://hitpayapp.com/sg/blog/hitpay-sandbox`; provider webhook/HMAC docs required at implementation.
 - Owner-requested REA `https://github.com/morluto/rea`: review source, license, installed runtime and permissions before use. Read-only behavioral study preferred.
 - User-uploaded Agentic Engineering Workflow v4 and Shopify Dark Commerce design reference are input references, not evidence of task completion.
+
+## Owner mission 2026-11-23 — permanent 19-item annotation contract
+
+The two new owner instructions refine this existing Spec 037, not a replacement. **Every owner annotation 037-A01 through A19** is indexed with its source heading, customer/admin route, source/MCP/tables, priority/dependency, risk, implementation, test, GitHub and Lovable acceptance, status, and blocker in [owner-annotations-19.md](owner-annotations-19.md). Read [mcp-capability-matrix.md](mcp-capability-matrix.md) for the requested 16 families of remote merchant operations, but do not infer operational readiness from source tool names.
+
+Owner alignment: **store-only** scope; keep session-booking and unrelated payment flows untouched. Specific sports-linked `flex_entry` money must not be mislabeled physical store revenue, packaging, or fulfillment. Real captured/live, sandbox, free, digital, entitlement and legacy unclassified amounts are distinct. PRs #175 and #176 are draft, not accepted; #176 has a known concurrent-snapshot financial-report blocker.
+
+Complete acceptance requires exact screenshots/roles/viewport, immutable source/DB/provider receipts, protected GitHub gate, Lovable release identity and deployed-browser proof, with no fabricated checkboxes. Existing FR-037-01 to FR-037-18 stay in force independently of the new A01–A19 annotation IDs.

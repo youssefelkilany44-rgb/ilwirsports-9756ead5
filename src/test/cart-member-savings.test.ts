@@ -140,6 +140,23 @@ describe("S-D01..S-D07 Discount Sequencing (Spec 006 §9.2)", () => {
     expect(computeMembershipUpsell(20000, "MYR", "elite", "pro")).toBeNull();
   });
 
+  it("A23: sandbox/free/unknown paid history and abandoned live checkouts never manufacture member savings", () => {
+    const orders = [
+      { status: "paid", payment_mode: "sandbox", total_cents: 20000, member_discount_cents: 2000, currency: "MYR" },
+      { status: "shipped", payment_mode: "sandbox", total_cents: 30000, member_discount_cents: 3000, currency: "MYR" },
+      { status: "delivered", payment_mode: "free", total_cents: 0, member_discount_cents: 2000, currency: "MYR" },
+      { status: "paid", payment_mode: null, total_cents: 25000, member_discount_cents: 5000, currency: "MYR" },
+      { status: "abandoned", payment_mode: "live", total_cents: 40000, member_discount_cents: 4000, currency: "MYR" },
+    ];
+    expect(computeCumulativeOrderSavings(orders, "pro")).toBeNull();
+    const withLive = [...orders, { status: "paid", payment_mode: "live", total_cents: 9000,
+      member_discount_cents: 450, currency: "MYR" }];
+    const member = computeCumulativeOrderSavings(withLive, "pro");
+    expect(member).toMatchObject({ orderCount: 1, totalSavedCents: 450, isMember: true });
+    const nonMember = computeCumulativeOrderSavings(withLive, "free");
+    expect(nonMember).toMatchObject({ orderCount: 1, totalSavedCents: 450, isMember: false });
+  });
+
   it("S-D04: Cumulative order savings in /orders", () => {
     // S-D04 Negative control: Zero orders returns null (no RM 0.00 figure)
     expect(computeCumulativeOrderSavings([], "free")).toBeNull();
@@ -147,8 +164,8 @@ describe("S-D01..S-D07 Discount Sequencing (Spec 006 §9.2)", () => {
 
     // Member with orders: sum of actual member discounts
     const memberOrders = [
-      { status: "paid", total_cents: 19000, member_discount_cents: 1000, currency: "MYR" },
-      { status: "delivered", total_cents: 9500, member_discount_cents: 500, currency: "MYR" },
+      { status: "paid", payment_mode: "live", total_cents: 19000, member_discount_cents: 1000, currency: "MYR" },
+      { status: "delivered", payment_mode: "live", total_cents: 9500, member_discount_cents: 500, currency: "MYR" },
     ];
     const memSavings = computeCumulativeOrderSavings(memberOrders, "pro");
     expect(memSavings).not.toBeNull();
@@ -158,7 +175,7 @@ describe("S-D01..S-D07 Discount Sequencing (Spec 006 §9.2)", () => {
 
     // Non-member with orders: hypothetical savings
     const guestOrders = [
-      { status: "shipped", total_cents: 20000, member_discount_cents: 0, currency: "MYR" },
+      { status: "shipped", payment_mode: "live", total_cents: 20000, member_discount_cents: 0, currency: "MYR" },
     ];
     const nonMemSavings = computeCumulativeOrderSavings(guestOrders, "free");
     expect(nonMemSavings).not.toBeNull();

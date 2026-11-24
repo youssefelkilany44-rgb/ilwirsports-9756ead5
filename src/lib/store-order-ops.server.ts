@@ -13,6 +13,7 @@
  */
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { createHash } from "node:crypto";
+import { reconcileStoreMerchandiseSnapshot } from "@/lib/store-sales-snapshot-reconcile";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "@/lib/mcp/tools/_confirm-token";
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
@@ -521,63 +522,144 @@ export async function storeSalesReport(
   const g = await guardStore(ctx);
   if (!g.ok) return g;
   const { sb } = g;
-  const to = input.to ?? new Date().toISOString();
-  const from = input.from ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const CAP = 5000;
-  const { data, error } = await sb
-    .from("orders")
-    .select("id, created_at, status, total_cents, currency, payment_mode, order_items(product_title, quantity, unit_price_cents)")
-    .in("status", [...PAID_ORDER_STATES])
-    .gte("created_at", from)
-    .lte("created_at", to)
-    .order("created_at", { ascending: true })
-    .limit(CAP);
-  if (error) return fail("read_failed", "Could not read orders for the report.");
-  // Free claims are real orders but moved no money (store-today FR-D02).
-  const rows = ((data ?? []) as Array<Record<string, any>>).filter(
-    (o) => String(o.payment_mode ?? "").toLowerCase() !== "free",
-  );
-  if (!rows.length) {
-    return ok({ from, to, group_by: input.group_by, orders: 0, message: "No paid orders in range.", groups: [] });
+  const rawTo = input.to ?? new Date().toISOString();
+  const rawFrom = input.from ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
+  // Explicit timezone and millisecond precision: JS and PostgreSQL must
+  // select the EXACT same half-open [from, to) cohort.
+  const zonedTimestamp = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/i;
+  const validZoned = (value: string): boolean => {
+    const match = zonedTimestamp.exec(value);
+    if (!match || !Number.isFinite(Date.parse(value))) return false;
+    const [, yy, mm, dd, hh, min, sec] = match;
+    const [year, month, day, hour, minute, second] =
+      [yy, mm, dd, hh, min, sec].map(Number);
+    if (year < 1000 || month < 1 || month > 12 ||
+        hour > 23 || minute > 59 || second > 59 ||
+        day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) {
+      return false;
+    }
+    return true;
+  };
+  if (!validZoned(rawFrom) || !validZoned(rawTo) ||
+      Date.parse(rawFrom) >= Date.parse(rawTo)) {
+    return fail("invalid_input", "Sales report requires an ascending, explicitly timezone-qualified [from, to) range.");
   }
-  const groups = new Map<string, { key: string; currency: string; orders: Set<string>; units: number; revenue_cents: number }>();
-  const totals = new Map<string, { orders: number; revenue_cents: number }>();
+  const from = new Date(rawFrom).toISOString();
+  const to = new Date(rawTo).toISOString();
+  // One STABLE PostgreSQL SELECT captures orders, merchandise lines and
+  // competition entitlements under the SAME MVCC statement snapshot. Do not
+  // reintroduce multi-query parent/child counts: concurrent changes would
+  // make their combined financial report internally inconsistent.
+  const { data: snapshot, error } = await sb.rpc("store_merchandise_sales_snapshot_v1", {
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return fail("read_failed", "Could not read the atomic Store sales snapshot.");
+  if (!snapshot || snapshot.version !== 1 ||
+      typeof snapshot.complete !== "boolean" || !Array.isArray(snapshot.rows) ||
+      typeof snapshot.statement_at !== "string") {
+    return fail("report_incomplete", "Atomic Store sales snapshot was invalid; no totals returned.");
+  }
+  if (!snapshot.complete || snapshot.rows.length > 5000) {
+    return fail("report_incomplete", "Sales report exceeds the safe row limit. Narrow the date range; no partial totals returned.");
+  }
+  // The snapshot includes payment captures and refund evidence in the SAME
+  // SQL statement as orders/items/entitlements. Never call the legacy
+  // isLiveOrder(null)=true compatibility predicate for financial settlement.
+  const reconciliation = reconcileStoreMerchandiseSnapshot(snapshot.rows);
+  if (!reconciliation.ok) return fail(reconciliation.code, reconciliation.message);
+  const {
+    rows, excluded_mixed_orders: heldMixedOrders,
+    excluded_entitlement_orders, excluded_unclassified_orders,
+    excluded_unpaid_orders, money_basis,
+  } = reconciliation;
+  if (!rows.length) {
+    return ok({
+      from, to, group_by: input.group_by, orders: 0,
+      excluded_mixed_orders: heldMixedOrders, excluded_entitlement_orders,
+      excluded_unclassified_orders, excluded_unpaid_orders, money_basis,
+      period_basis: "order_created_at_half_open_cohort_current_ledger_snapshot",
+      message: "No live merchandise revenue orders with verified payment captures in range.", groups: [],
+    });
+  }
+  const groups = new Map<string, {
+    key: string; product_title?: string; currency: string; orders: Set<string>;
+    units: number; revenue_cents: number; line_value_cents: number;
+  }>();
+  const totals = new Map<string, { orders: number; revenue_cents: number; captured_gross_cents: number; confirmed_refunds_cents: number }>();
   for (const o of rows) {
-    const t = totals.get(o.currency) ?? { orders: 0, revenue_cents: 0 };
+    const t = totals.get(o.currency) ?? {
+      orders: 0, revenue_cents: 0, captured_gross_cents: 0, confirmed_refunds_cents: 0,
+    };
     t.orders += 1;
-    t.revenue_cents += o.total_cents ?? 0;
+    t.revenue_cents += o.net_revenue_cents;
+    t.captured_gross_cents += o.gross_cents;
+    t.confirmed_refunds_cents += o.refund_cents;
     totals.set(o.currency, t);
     if (input.group_by === "day") {
       const k = `${mytDay(o.created_at)}|${o.currency}`;
-      const gr = groups.get(k) ?? { key: mytDay(o.created_at), currency: o.currency, orders: new Set(), units: 0, revenue_cents: 0 };
+      const gr = groups.get(k) ?? {
+        key: mytDay(o.created_at), currency: o.currency, orders: new Set(),
+        units: 0, revenue_cents: 0, line_value_cents: 0,
+      };
       gr.orders.add(o.id);
-      gr.revenue_cents += o.total_cents ?? 0;
+      gr.revenue_cents += o.net_revenue_cents;
       gr.units += ((o.order_items ?? []) as Array<{ quantity: number }>).reduce((s, i) => s + (i.quantity ?? 0), 0);
       groups.set(k, gr);
     } else {
-      for (const i of (o.order_items ?? []) as Array<Record<string, any>>) {
-        const k = `${i.product_title}|${o.currency}`;
-        const gr = groups.get(k) ?? { key: i.product_title, currency: o.currency, orders: new Set(), units: 0, revenue_cents: 0 };
+      for (const i of o.order_items) {
+        if (typeof i.product_id !== "string" || !i.product_id.trim()) {
+          return fail("report_classification_unavailable", "A merchandise product identity was unavailable for product grouping.");
+        }
+        const k = `${i.product_id}|${o.currency}`;
+        const gr = groups.get(k) ?? {
+          key: i.product_id, product_title: i.product_title, currency: o.currency,
+          orders: new Set<string>(), units: 0, revenue_cents: 0, line_value_cents: 0,
+        };
         gr.orders.add(o.id);
-        gr.units += i.quantity ?? 0;
-        gr.revenue_cents += (i.unit_price_cents ?? 0) * (i.quantity ?? 0);
+        gr.units += i.quantity;
+        gr.line_value_cents += i.unit_price_cents * i.quantity;
         groups.set(k, gr);
       }
     }
+  }
+  if ([...totals.values()].some((x) =>
+        !Number.isSafeInteger(x.orders) || !Number.isSafeInteger(x.revenue_cents) ||
+        !Number.isSafeInteger(x.captured_gross_cents) ||
+        !Number.isSafeInteger(x.confirmed_refunds_cents)) ||
+      [...groups.values()].some((x) =>
+        !Number.isSafeInteger(x.units) || !Number.isSafeInteger(x.revenue_cents) ||
+        !Number.isSafeInteger(x.line_value_cents))) {
+    return fail("report_incomplete", "Financial aggregation exceeded safe integer bounds.");
   }
   return ok({
     from,
     to,
     group_by: input.group_by,
+    statement_at: snapshot.statement_at,
+    money_basis,
+    period_basis: "order_created_at_half_open_cohort_current_ledger_snapshot",
+    product_group_metric: input.group_by === "product"
+      ? "line_value_before_discounts_shipping_refunds_not_captured_product_revenue"
+      : null,
     basis:
       input.group_by === "day"
-        ? "Order totals (incl. shipping, after discounts) of paid/packed/shipped/delivered orders; days in Malaysia time. Free claims and refunded orders excluded."
-        : "Line revenue (unit price × quantity, before order-level discounts/shipping) of paid/packed/shipped/delivered orders. Free claims and refunded orders excluded.",
-    truncated: (data ?? []).length >= CAP,
+        ? "Live merchandise ledger captures matched to order total in MYT; net revenue after confirmed refunds includes shipping and discounts. Not independent bank payout settlement."
+        : "Per-product amount is pre-discount merchandise line value, NOT allocated captured revenue; order-level totals are capture-matched net after confirmed refunds. Shipping and discounts cannot be allocated to products without separate evidence.",
+    truncated: false,
+    excluded_mixed_orders: heldMixedOrders,
+    excluded_entitlement_orders,
+    excluded_unclassified_orders,
+    excluded_unpaid_orders,
     totals: [...totals.entries()].map(([currency, t]) => ({ currency, ...t })),
     groups: [...groups.values()]
-      .map((gr) => ({ key: gr.key, currency: gr.currency, orders: gr.orders.size, units: gr.units, revenue_cents: gr.revenue_cents }))
-      .sort((a, b) => (input.group_by === "day" ? a.key.localeCompare(b.key) : b.revenue_cents - a.revenue_cents)),
+      .map((gr) => input.group_by === "day"
+        ? { key: gr.key, currency: gr.currency, orders: gr.orders.size,
+            units: gr.units, revenue_cents: gr.revenue_cents }
+        : { key: gr.key, product_title: gr.product_title, currency: gr.currency,
+            orders: gr.orders.size, units: gr.units,
+            line_value_cents: gr.line_value_cents })
+      .sort((a, b) => a.key.localeCompare(b.key)),
   });
 }
 

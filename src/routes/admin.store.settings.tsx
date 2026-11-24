@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getStaffRole } from "@/lib/admin.functions";
+import { StoreSettingsOperations } from "@/components/admin/StoreSettingsOperations";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -9,10 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-settings.functions";
-import {
-  getStoreTrustSettings,
-  setStoreTrustSettings,
-} from "@/lib/store-trust.functions";
+import { getStoreEarlyAccessPromoStatus, setFeatureFlags } from "@/lib/feature-flags.functions";
+import { getStoreTrustSettings, setStoreTrustSettings } from "@/lib/store-trust.functions";
 import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
 
 // PaymentMethodsPanel superseded by PaymentCommandCenter for unified commerce (Spec 028)
@@ -23,12 +23,36 @@ import { getStoreFeedPreview } from "@/lib/store-feed.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { Loader2 } from "lucide-react";
 
+/** Format untrusted server/query errors without leaking bodies or credentials. */
+function settingsError(value: unknown) {
+  const e =
+    value && typeof value === "object"
+      ? (value as {
+          message?: unknown;
+          status?: unknown;
+          response?: { status?: unknown };
+          code?: unknown;
+          name?: unknown;
+        })
+      : {};
+  const message = typeof e.message === "string" ? e.message : "Could not complete operation";
+  const code =
+    typeof e.code === "string" ? e.code : typeof e.name === "string" ? e.name : "SERVER_FN_ERROR";
+  const httpStatus = Number(e.status ?? e.response?.status ?? 500);
+  return { message, code, httpStatus: Number.isSafeInteger(httpStatus) ? httpStatus : 500 };
+}
+
 export const Route = createFileRoute("/admin/store/settings")({
   component: StoreSettingsPage,
 });
 
 function StoreSettingsPage() {
   const getFn = useServerFn(getStoreWhatsappNumber);
+  const staffFn = useServerFn(getStaffRole);
+  const staffRoles = useQuery({
+    queryKey: ["admin-store-settings-roles"],
+    queryFn: () => staffFn(),
+  });
   const setFn = useServerFn(setStoreWhatsappNumber);
   const qc = useQueryClient();
 
@@ -49,7 +73,7 @@ function StoreSettingsPage() {
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["store-whatsapp"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not save"),
+    onError: (e: unknown) => toast.error(settingsError(e).message),
   });
 
   const canEditWhatsapp = !isLoading && !error && data !== undefined;
@@ -100,13 +124,68 @@ function StoreSettingsPage() {
         </div>
       )}
 
-      <div className="mt-6">
+      <StoreSettingsOperations
+        roles={staffRoles.data?.roles ?? []}
+        checkingRoles={staffRoles.isLoading}
+      />
+      <div className="mt-6" id="payment-command-center">
         <PaymentCommandCenter />
       </div>
+      <StoreEarlyAccessPromoPanel />
       <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
     </div>
+  );
+}
+
+/** Safe admin toggle using the existing audited feature-flag authority. */
+function StoreEarlyAccessPromoPanel() {
+  const read = useServerFn(getStoreEarlyAccessPromoStatus);
+  const write = useServerFn(setFeatureFlags);
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["store-early-access-promo-admin"],
+    queryFn: () => read(), staleTime: 0 });
+  const save = useMutation({
+    mutationFn: (enabled: boolean) =>
+      write({ data: { flags: [{ key: "store_early_access_promo", enabled }] } }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["store-early-access-promo-admin"] }),
+        qc.invalidateQueries({ queryKey: ["feature_flags"] }),
+      ]);
+      toast.success("Early-access promotion setting saved");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not update the setting"),
+  });
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5" aria-labelledby="early-access-promo-label">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="early-access-promo-label" className="font-display text-base font-semibold text-foreground">Members · Early Access</h2>
+          <p className="mt-1 max-w-lg text-xs text-muted-foreground">
+            OFF hides promotional drop cards and membership early-access claims. Product publication dates
+            and checkout restrictions are controlled separately.
+          </p>
+        </div>
+        <Switch id="store-early-access-promo" checked={status.data?.enabled === true}
+          onCheckedChange={(enabled) => save.mutate(enabled)}
+          disabled={status.isLoading || status.isError || save.isPending}
+          aria-label="Enable members early-access marketing" />
+      </div>
+      {status.isLoading && <p role="status" className="mt-2 text-xs text-muted-foreground">Loading saved setting…</p>}
+      {status.isError && (
+        <div role="alert" className="mt-3 text-xs text-rose-300">
+          Setting unavailable; changes disabled.
+          <Button type="button" variant="outline" className="ml-3 min-h-10" onClick={() => status.refetch()}>Retry</Button>
+        </div>
+      )}
+      {!status.isLoading && !status.isError && (
+        <p role="status" className="mt-3 text-xs font-medium text-foreground">
+          {status.data?.enabled ? "ON · Promotional surfaces may appear" : "OFF · Promotional surfaces hidden"}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -133,7 +212,12 @@ function FeedRow({ label, url }: { label: string; url: string }) {
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold text-foreground">{label}</div>
         <div className="mt-0.5 break-all text-[11px] text-foreground/60">
-          <a href={url} target="_blank" rel="noopener noreferrer" className="hover:text-muted-foreground">
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-muted-foreground"
+          >
             {url}
           </a>
         </div>
@@ -141,7 +225,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
           {head.isLoading ? (
             <span>Checking headers…</span>
           ) : head.error ? (
-            <span className="text-red-300">HEAD failed: {(head.error as any)?.message}</span>
+            <span className="text-red-300">HEAD failed: {settingsError(head.error).message}</span>
           ) : head.data ? (
             <>
               <span>
@@ -312,11 +396,9 @@ function FeedPreview() {
     try {
       await qc.invalidateQueries({ queryKey: ["store-feed-preview"] });
       const res = await refetch();
-      const err: any = res.error;
+      const err = res.error;
       if (err) {
-        const httpStatus = Number(err?.status ?? err?.response?.status ?? 500);
-        const code = err?.code ?? err?.name ?? "SERVER_FN_ERROR";
-        const message = err?.message ?? "unknown error";
+        const { httpStatus, code, message } = settingsError(err);
         setLastRun({ at: Date.now(), status: "error", httpStatus, code, message });
         toast.error("Feed regenerate failed", {
           description: `${SERVER_ENDPOINT} — HTTP ${httpStatus} · ${code} · ${message}`,
@@ -333,24 +415,13 @@ function FeedPreview() {
           );
         }
       }
-      if (import.meta.env.DEV) {
-        console.log("[store-feed-preview] regenerated", {
-          endpoint: SERVER_ENDPOINT,
-          included: res.data?.included,
-          skipped: res.data?.skipped,
-          etag: res.data?.etag,
-          lastModified: res.data?.lastModified,
-          error: res.error,
-        });
-      }
-    } catch (e: any) {
-      const httpStatus = Number(e?.status ?? 500);
-      const message = e?.message ?? String(e);
+    } catch (e: unknown) {
+      const { httpStatus, code, message } = settingsError(e);
       setLastRun({
         at: Date.now(),
         status: "error",
         httpStatus,
-        code: e?.name ?? "EXCEPTION",
+        code,
         message,
       });
       toast.error("Feed regenerate failed", {
@@ -362,7 +433,7 @@ function FeedPreview() {
     }
   };
 
-  const skippedAll = ((data as any)?.skippedAll ?? []) as SkippedRow[];
+  const skippedAll: SkippedRow[] = data?.skippedAll ?? [];
   const skipBreakdown = (() => {
     const counts = new Map<string, number>();
     for (const s of skippedAll) counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
@@ -423,7 +494,7 @@ function FeedPreview() {
         <div className="mt-2 text-xs text-foreground/50">Loading…</div>
       ) : error ? (
         <div className="mt-2 text-xs text-red-300">
-          {SERVER_ENDPOINT} — {(error as any)?.message ?? "Could not load preview"}
+          {SERVER_ENDPOINT} — {settingsError(error).message ?? "Could not load preview"}
         </div>
       ) : data ? (
         <>
@@ -452,7 +523,7 @@ function FeedPreview() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.sample.map((s: any) => (
+                  {data.sample.map((s) => (
                     <tr key={s.id} className="border-t border-emerald-900/20">
                       <td className="max-w-[220px] truncate pr-2 py-1">{s.title}</td>
                       <td className="pr-2 py-1">{s.price}</td>
@@ -652,8 +723,8 @@ function BadgeSettingsPanel() {
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["badge-settings"] });
       toast.success(`${BADGE_LABEL[type]} badge ${next ? "enabled" : "hidden"}`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not update badge");
+    } catch (e: unknown) {
+      toast.error(settingsError(e).message);
     } finally {
       setBusy(null);
     }
@@ -740,7 +811,7 @@ function TrustSettingsPanel() {
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["store-trust-settings"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not save"),
+    onError: (e: unknown) => toast.error(settingsError(e).message),
   });
 
   return (

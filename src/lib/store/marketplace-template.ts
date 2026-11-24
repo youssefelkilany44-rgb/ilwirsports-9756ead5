@@ -198,6 +198,8 @@ export function buildMarketplaceKeyedRecord(
   const meta = asRecord(product.metadata);
   const mktRoot = asRecord(meta.marketplace);
   const mkt = asRecord(mktRoot[format]);
+  const categoryAttributes = asRecord(mkt.category_attributes);
+  const shippingChannels = asRecord(mkt.shipping_channels);
 
   const categoryCode =
     cleanStr(mkt.category_id) ||
@@ -283,22 +285,35 @@ export function buildMarketplaceKeyedRecord(
       "Seller SKU": sku,
       size_chart: cleanStr(mkt.size_chart) || cleanStr(meta.size_chart),
       "Size Chart": cleanStr(mkt.size_chart) || cleanStr(meta.size_chart),
-      cod: cleanStr(mkt.cod) || "No",
-      "Choose whether to support cash on delivery.": cleanStr(mkt.cod) || "No",
-      "Choose whether to support cash on delivery. ": cleanStr(mkt.cod) || "No",
+      cod: cleanStr(mkt.cod),
+      "Choose whether to support cash on delivery.": cleanStr(mkt.cod),
+      "Choose whether to support cash on delivery. ": cleanStr(mkt.cod),
       "product_property/100445": cleanStr(meta.gender),
       Gender: cleanStr(meta.gender),
       "product_property/100662": cleanStr(meta.age_group),
       "Age group": cleanStr(meta.age_group),
       "product_property/100701": cleanStr(meta.material),
       Material: cleanStr(meta.material),
-      "product_property/101734": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods) || "No",
-      "Contains dangerous goods?": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods) || "No",
+      "product_property/101734": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods),
+      "Contains dangerous goods?": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods),
       hs_code: hsCode,
       "HS Code": hsCode,
       tax_code: taxCode,
       "Tax Code": taxCode,
     };
+    // Category-selected seller templates can require properties beyond the
+    // default sports apparel map. Accept only owner-reviewed attributes in
+    // actual template property/certification columns. Price/stock/SKU remain
+    // authoritative and cannot be overwritten by category metadata.
+    for (const column of TIKTOK_V2_COLUMNS) {
+      if (!column.key.startsWith("product_property/") &&
+          !column.key.startsWith("qualification/")) continue;
+      const declared = categoryAttributes[column.key];
+      if ((typeof declared === "string" && declared.trim()) ||
+          (typeof declared === "number" && Number.isFinite(declared))) {
+        rec[column.key] = cleanStr(declared);
+      }
+    }
     return rec;
   }
 
@@ -315,8 +330,8 @@ export function buildMarketplaceKeyedRecord(
     "Minimum Purchase Quantity": 1,
     "ps_sku_parent_short|0|0": parentSku,
     "Parent SKU": parentSku,
-    "ps_dangerous_goods|0|0": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods) || "No",
-    "Dangerous Goods": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods) || "No",
+    "ps_dangerous_goods|0|0": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods),
+    "Dangerous Goods": cleanStr(mkt.dangerous_goods) || cleanStr(meta.dangerous_goods),
     "et_title_variation_1|0|0": varName1,
     "Variation Name1": varName1,
     "et_title_option_for_variation_1|0|0": varVal1,
@@ -361,16 +376,16 @@ export function buildMarketplaceKeyedRecord(
     Width: parcel.width_cm,
     "ps_height|0|1": parcel.height_cm,
     Height: parcel.height_cm,
-    "channel_id.2000|0|0": "On",
-    "Doorstep Delivery": "On",
-    "channel_id.2001|0|0": "Off",
-    "Doorstep Delivery (Sea Shipping)": "Off",
-    "channel_id.2100|0|0": "Off",
-    "Bulky Delivery": "Off",
-    "channel_id.20087|0|0": "On",
-    "Self Collection Locker (SPX Express)": "On",
-    "channel_id.20097|0|0": "On",
-    "Self Collection Point (SPX Express)": "On",
+    "channel_id.2000|0|0": cleanStr(shippingChannels["channel_id.2000"]),
+    "Doorstep Delivery": cleanStr(shippingChannels["channel_id.2000"]),
+    "channel_id.2001|0|0": cleanStr(shippingChannels["channel_id.2001"]),
+    "Doorstep Delivery (Sea Shipping)": cleanStr(shippingChannels["channel_id.2001"]),
+    "channel_id.2100|0|0": cleanStr(shippingChannels["channel_id.2100"]),
+    "Bulky Delivery": cleanStr(shippingChannels["channel_id.2100"]),
+    "channel_id.20087|0|0": cleanStr(shippingChannels["channel_id.20087"]),
+    "Self Collection Locker (SPX Express)": cleanStr(shippingChannels["channel_id.20087"]),
+    "channel_id.20097|0|0": cleanStr(shippingChannels["channel_id.20097"]),
+    "Self Collection Point (SPX Express)": cleanStr(shippingChannels["channel_id.20097"]),
     hs_code: hsCode,
     "HS Code": hsCode,
     tax_code: taxCode,

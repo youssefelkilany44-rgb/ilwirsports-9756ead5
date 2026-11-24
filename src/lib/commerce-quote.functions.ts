@@ -8,6 +8,7 @@ export const CommerceQuoteRequestSchema = z.object({
   items: z.array(CommerceLineRequestSchema).min(1).max(100),
   shipping_country: z.string().trim().min(2).max(80).optional(),
   reward_code: z.string().trim().min(2).max(40).nullable().optional(),
+  selected_gift_variant_id: z.string().uuid().nullable().optional(),
 });
 
 /**

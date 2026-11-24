@@ -58,6 +58,7 @@ const GuestOrderSchema = z.object({
   shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
   notes: z.string().max(500).optional().nullable(),
   reward_code: z.string().trim().min(2).max(40).optional().nullable(),
+  selected_gift_variant_id: z.string().uuid().nullable().optional(),
   items: z.array(LineSchema).min(1).max(20),
 });
 

@@ -50,6 +50,8 @@ import { TrustRow } from "./TrustRow";
 export interface CartProps {
   source: StorefrontSource;
   mode: StorefrontMode;
+  /** Drawer owns the sole visible heading and close control. */
+  embedded?: boolean;
 }
 
 type NormalizedCartItem = {
@@ -189,7 +191,7 @@ function normalizePreview(raw: any): NormalizedCart {
   };
 }
 
-export function Cart({ source, mode }: CartProps) {
+export function Cart({ source, mode, embedded = false }: CartProps) {
   const { t } = useI18n();
   const liveGet = useServerFn(getCart);
   const liveUpdate = useServerFn(updateCartItem);
@@ -394,12 +396,14 @@ export function Cart({ source, mode }: CartProps) {
     return (
       <div
         data-testid="cart-restricted"
-        className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+        className={embedded ? "min-w-0 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]" : "mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"}
       >
-        <div className="mb-1">
-          <BackButton fallbackTo="/store" />
-        </div>
-        <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
+        {!embedded && (
+          <>
+            <div className="mb-1"><BackButton fallbackTo="/store" /></div>
+            <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
+          </>
+        )}
         <AuthLapseEmpty title={t("cart.signIn")} />
       </div>
     );
@@ -408,17 +412,31 @@ export function Cart({ source, mode }: CartProps) {
   return (
     <div
       data-testid={items.length === 0 ? "cart-empty-container" : "cart-success"}
-      className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+      className={embedded
+        ? "min-w-0 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]"
+        : "mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"}
     >
-      <div className="mb-1">
-        <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/store"} />
-      </div>
+      {!embedded && (
+        <>
+          <div className="mb-1">
+            <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/store"} />
+          </div>
+        </>
+      )}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
-            {t("store.cart.atelier")}
-          </p>
-          <h1 className="font-display text-3xl font-bold text-pearl">{t("cart.bag")}</h1>
+          {!embedded ? (
+            <>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
+                {t("store.cart.atelier")}
+              </p>
+              <h1 className="font-display text-3xl font-bold text-pearl">{t("cart.bag")}</h1>
+            </>
+          ) : (
+            <p className="text-xs text-mist" role="status">
+              {items.length === 0 ? "Your bag is empty" : `${items.length} ${items.length === 1 ? "line" : "lines"} in your bag`}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {mode === "sandbox" && (
@@ -441,7 +459,7 @@ export function Cart({ source, mode }: CartProps) {
       {items.length === 0 ? (
         <div
           data-testid="cart-empty"
-          className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-card to-background p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]"
+          className={`${embedded ? "mt-4 p-5" : "mt-10 p-10"} grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-card to-background text-center`}
         >
           <div className="grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
             <ShoppingBag className="h-6 w-6 text-gold" />

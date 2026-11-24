@@ -22,6 +22,7 @@ import {
   type ParcelFields,
   type ParcelProduct,
 } from "./parcel";
+import { sellerCategoryPreflight } from "./marketplace-category-preflight";
 import {
   buildMarketplaceKeyedRecord,
   mapShopeeRow,
@@ -61,7 +62,7 @@ export type ParcelExportItem = {
 export type ParcelExportRow = Record<string, string | number>;
 
 /** Every reason a marketplace row can be refused. */
-export type ParcelRejectionReason = "sku" | "price" | "stock" | "currency" | "image" | "parcel" | "category" | "digital";
+export type ParcelRejectionReason = "sku" | "price" | "stock" | "currency" | "image" | "parcel" | "category" | "digital" | "seller_template" | "seller_attribute" | "media_rights" | "shipping_channel";
 
 export const PARCEL_REJECTION_LABELS: Record<ParcelRejectionReason, string> = {
   sku: "Missing SKU",
@@ -72,6 +73,10 @@ export const PARCEL_REJECTION_LABELS: Record<ParcelRejectionReason, string> = {
   parcel: "Missing parcel data",
   category: "Missing verified marketplace-specific category ID",
   digital: "Digital product is not upload-ready for this marketplace",
+  seller_template: "Missing reviewed category-specific seller template",
+  seller_attribute: "Missing mandatory seller category attribute",
+  media_rights: "Image copyright/usage permission not verified",
+  shipping_channel: "Seller account shipping options unverified",
 };
 
 export type ParcelRejection = {
@@ -220,6 +225,7 @@ export function parcelTemplate(format: ParcelExportFormat): {
 export function buildParcelExport(
   items: readonly ParcelExportItem[],
   format: ParcelExportFormat,
+  options: { requireSellerCategoryReview?: boolean } = {},
 ): ParcelExportResult {
   const version = format === "tiktok" ? "tiktok.v2" : "shopee.v2";
   const templateStatus = version;
@@ -288,6 +294,17 @@ export function buildParcelExport(
       };
 
       const keyed = buildMarketplaceKeyedRecord(format, mktCtx);
+      if (options.requireSellerCategoryReview) {
+        const sourceProblems = sellerCategoryPreflight(format, product, keyed);
+        if (sourceProblems.length) {
+          rejected.push({
+            product: product.title, sku,
+            reasons: sourceProblems.map((problem) => problem.code),
+            reason: sourceProblems.map((problem) => problem.reason).join(" · "),
+          });
+          continue;
+        }
+      }
       keyedRows.push(keyed);
 
       const rawRow = format === "tiktok" ? mapTikTokRow(mktCtx) : mapShopeeRow(mktCtx);

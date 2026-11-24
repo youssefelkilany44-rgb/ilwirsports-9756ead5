@@ -38,7 +38,7 @@
  * exist so that can never reach main again.
  */
 const { execSync } = require("node:child_process");
-const { readFileSync, readdirSync } = require("node:fs");
+const { readFileSync, readdirSync, existsSync } = require("node:fs");
 const path = require("node:path");
 
 const quick = process.argv.includes("--quick");
@@ -144,6 +144,23 @@ try {
   const msg = String(e.stderr || e.stdout || e.message);
   if (/not recognized|not found|ENOENT/i.test(msg)) process.stdout.write("  warn bun not on PATH — lockfile check skipped\n");
   else bad(`bun.lock is out of sync with package.json — run \`bun install\` and commit bun.lock:\n${msg.slice(0, 800)}`);
+}
+
+// 3d. Spec037 original 19 + additional 9 + latest 3 requirements; 16 merchant MCP
+// families and 18 original workstreams must not silently disappear. This is
+// structural completeness ONLY; it cannot mark any requirement live-accepted.
+// On older branches without the new register, the separate PR #177 register
+// remains gated by its own check until integrated.
+if (existsSync(path.join(root, "specs/037-store-commerce-reliability/owner-annotations-31.md"))) {
+  try {
+    const verified = sh(`"${process.execPath}" scripts/verify-spec037-owner-ledger.cjs`, { timeout: 60_000 });
+    if (!verified.includes("19 original + 9 new + 3 latest = 31")) throw new Error(verified);
+    ok("Spec037 19+9+3=31 owner IDs / 16 MCP families / 18 original workstreams");
+    sh(`"${process.execPath}" --test scripts/test-spec037-owner-ledger.cjs`, { timeout: 120_000 });
+    ok("Spec037 ledger negative controls");
+  } catch (e) {
+    bad(`Spec037 completeness guard failed:\n${String(e.stdout || e.message).slice(-1500)}`);
+  }
 }
 
 // 4. Type check + guard tests.

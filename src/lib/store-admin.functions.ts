@@ -19,6 +19,7 @@ import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-event
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
 import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
+import { executeStaffCatalogRollback } from "@/lib/store/catalog-rollback.server";
 
 async function auditSafe(args: {
   actorUserId: string;
@@ -338,6 +339,7 @@ export const getStagingState = createServerFn({ method: "GET" })
       deploymentRes,
       versionsRes,
       draftCountsRes,
+      scheduledCountsRes,
       publishedCountsRes,
       publicProductsRes,
     ] = await Promise.all([
@@ -358,6 +360,11 @@ export const getStagingState = createServerFn({ method: "GET" })
         .limit(501),
       supabaseAdmin
         .from("products")
+        .select("id, slug, title", { count: "exact" })
+        .eq("status", "scheduled")
+        .limit(501),
+      supabaseAdmin
+        .from("products")
         .select("id", { count: "exact", head: true })
         .eq("status", "published"),
       supabaseAdmin
@@ -372,6 +379,12 @@ export const getStagingState = createServerFn({ method: "GET" })
       throw new Error("Catalog draft classification is incomplete. Refresh the store state.");
     }
     const classifiedDrafts = splitCatalogDrafts(draftCountsRes.data ?? []);
+    throwIfStoreReadFailed(scheduledCountsRes, "Store scheduled count read failed");
+    if (scheduledCountsRes.count === null ||
+        (scheduledCountsRes.count ?? 0) > (scheduledCountsRes.data?.length ?? 0)) {
+      throw new Error("Catalog scheduled classification is incomplete. Refresh the store state.");
+    }
+    const classifiedScheduled = splitCatalogDrafts(scheduledCountsRes.data ?? []);
     throwIfStoreReadFailed(publishedCountsRes, "Store published count read failed");
     throwIfStoreReadFailed(publicProductsRes, "Public catalog count read failed");
 
@@ -382,6 +395,8 @@ export const getStagingState = createServerFn({ method: "GET" })
         draft: draftCountsRes.count ?? 0,
         merchantDraft: classifiedDrafts.merchant.length,
         qaDraft: classifiedDrafts.qa.length,
+        scheduledMerchant: classifiedScheduled.merchant.length,
+        qaScheduled: classifiedScheduled.qa.length,
         published: publishedCountsRes.count ?? 0,
         publicProductCount: publicProductsRes.count ?? 0,
       },
@@ -419,10 +434,14 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "rollback");
-    const { data: result, error } = await supabase.rpc("rollback_store_version", {
-      _version_id: data.version_id,
+    // A03: the database function is service_role-only; never grant the
+    // privileged SECURITY DEFINER RPC to all authenticated customers.
+    // requireSupabaseAuth validates JWT, assertPerm verifies admin/super_admin,
+    // and the service-only bridge rechecks that role before atomic rollback.
+    const result = await executeStaffCatalogRollback({
+      actorUserId: userId,
+      versionId: data.version_id,
     });
-    if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
       action: "store.rollback",

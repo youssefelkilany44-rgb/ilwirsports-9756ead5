@@ -1,17 +1,40 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
-import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
+import { updateOrderStatus } from "@/lib/admin.functions";
+import { isOrderStatus, type OrderStatus } from "@/lib/order-transitions";
+import { orderIsFree } from "@/lib/store/order-free";
+import type { Database } from "@/integrations/supabase/types";
+import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
 import { requiresCompetitionReview } from "@/lib/store/order-business-domain";
+import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
-import { filterOrders } from "@/lib/order-search";
+import { parseSavedMerchantOrderViews } from "@/lib/store/merchant-order-views";
+import type {
+  MerchantOrderCategory,
+  MerchantOrderPaymentMode,
+  MerchantOrderAction,
+  SavedMerchantOrderView,
+} from "@/lib/store/merchant-order-views";
 import { AdminPager } from "@/components/admin/AdminPager";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search, Volume2, VolumeX, Bell } from "lucide-react";
+import {
+  Receipt,
+  Mail,
+  ExternalLink,
+  Truck,
+  X,
+  ChevronRight,
+  Search,
+  Volume2,
+  VolumeX,
+  Bell,
+} from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -20,7 +43,12 @@ export const Route = createFileRoute("/admin/orders")({ component: OrdersRoute }
 
 function OrdersRoute() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return pathname === "/admin/orders" ? <OrdersPage /> : <Outlet />;
+  return (
+    <>
+      <StoreMerchantNav pathname={pathname} guideTab="orders" />
+      {pathname === "/admin/orders" ? <OrdersPage /> : <Outlet />}
+    </>
+  );
 }
 
 const ORDER_STATUSES = [
@@ -77,11 +105,6 @@ function money(c: number, cur = "MYR") {
   );
 }
 
-/** T032 — a free claim is a real order with `payment_mode='free'`. */
-export function orderIsFree(order: { payment_mode?: string | null } | null | undefined): boolean {
-  return String(order?.payment_mode ?? "").trim().toLowerCase() === "free";
-}
-
 /**
  * T032 — the "Free" chip. A free claim is a real, fulfilled order (it must not
  * read as a test/unverified order), but it moved no money, so it is labelled
@@ -104,13 +127,90 @@ export function OrderFreeChip({
   );
 }
 
+type AdminOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
+  order_items: Database["public"]["Tables"]["order_items"]["Row"][];
+  order_entitlements: { id: string; kind: string; state: string }[];
+  business_domain?: string;
+  entitlement_only?: boolean;
+  product_kind_resolution?: "verified" | "partial" | "unavailable";
+  customer_tier?: string | null;
+  customer_avatar_url?: string | null;
+  customer_name?: string | null;
+  has_refund_drift?: boolean;
+  refund_drift_message?: string;
+};
+
 const ORDERS_PAGE_SIZE = 50;
 
 function OrdersPage() {
-  const [status, setStatus] = useState<string>("all");
+  const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [query, setQuery] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [throughDate, setThroughDate] = useState("");
   const [offset, setOffset] = useState(0);
-  const list = useServerFn(listOrders);
+  const [category, setCategory] = useState<MerchantOrderCategory>("all");
+  const [paymentModeFilter, setPaymentModeFilter] = useState<MerchantOrderPaymentMode>("all");
+  const [actionFilter, setActionFilter] = useState<MerchantOrderAction>("all");
+  const [savedViews, setSavedViews] = useState<SavedMerchantOrderView[]>([]);
+  const [saveViewName, setSaveViewName] = useState("");
+  const list = useServerFn(listMerchantOrdersFiltered);
+
+  useEffect(() => {
+    try {
+      setSavedViews(
+        parseSavedMerchantOrderViews(window.localStorage.getItem("ilwir-merchant-order-views-v1")),
+      );
+    } catch {
+      // Preference storage may be denied; order reads must still work.
+    }
+  }, []);
+
+  function applySavedView(view: SavedMerchantOrderView) {
+    setStatus(isOrderStatus(view.status) ? view.status : "all");
+    setCategory(view.category);
+    setPaymentModeFilter(view.paymentMode);
+    setActionFilter(view.action);
+    setOffset(0);
+    setQuery("");
+    setSubmittedSearch("");
+    setFromDate(view.fromDate ?? "");
+    setThroughDate(view.throughDate ?? "");
+  }
+
+  function saveCurrentView() {
+    const name = saveViewName.trim().slice(0, 40);
+    if (!name) return;
+    const view: SavedMerchantOrderView = {
+      id: "saved-" + Date.now().toString(36),
+      name,
+      status,
+      category,
+      paymentMode: paymentModeFilter,
+      action: actionFilter,
+      ...(fromDate ? { fromDate } : {}),
+      ...(throughDate ? { throughDate } : {}),
+    };
+    const next = [...savedViews.filter((item) => item.name !== name), view].slice(-10);
+    setSavedViews(next);
+    try {
+      window.localStorage.setItem("ilwir-merchant-order-views-v1", JSON.stringify(next));
+      toast.success("Order view saved on this device");
+    } catch {
+      toast.warning("View applied, but browser storage is unavailable");
+    }
+    setSaveViewName("");
+  }
+
+  function removeSavedView(id: string) {
+    const next = savedViews.filter((item) => item.id !== id);
+    setSavedViews(next);
+    try {
+      window.localStorage.setItem("ilwir-merchant-order-views-v1", JSON.stringify(next));
+    } catch {
+      toast.warning("Could not persist saved view changes");
+    }
+  }
 
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [newRowIds, setNewRowIds] = useState<Set<string>>(new Set());
@@ -150,14 +250,15 @@ function OrdersPage() {
   };
 
   const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function playDing() {
     if (isMutedRef.current) return;
     if (!userInteractedRef.current) return;
     try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       if (ctx.state === "suspended") {
@@ -193,10 +294,42 @@ function OrdersPage() {
   }, [newOrdersCount]);
 
   // 021 T030: one page per request. The total and the status counts are exact server values for the filter.
+  // Query-string changes are debounced before making a dataset-wide server
+  // read. The backend filters BEFORE paging and returns an exact total.
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      setSubmittedSearch(query.trim());
+      setOffset(0);
+    }, 400);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["admin-orders", status, offset],
+    queryKey: [
+      "admin-orders",
+      status,
+      category,
+      paymentModeFilter,
+      actionFilter,
+      submittedSearch,
+      fromDate,
+      throughDate,
+      offset,
+    ],
     queryFn: () =>
-      list({ data: { ...(status === "all" ? {} : { status }), offset, limit: ORDERS_PAGE_SIZE } }),
+      list({
+        data: {
+          ...(status === "all" ? {} : { status }),
+          category,
+          paymentMode: paymentModeFilter,
+          action: actionFilter,
+          search: submittedSearch,
+          ...(fromDate ? { fromDate } : {}),
+          ...(throughDate ? { throughDate } : {}),
+          offset,
+          limit: ORDERS_PAGE_SIZE,
+        },
+      }),
   });
 
   const qc = useQueryClient();
@@ -210,15 +343,15 @@ function OrdersPage() {
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "orders" },
             (payload) => {
-              const newRow = payload.new as any;
-              if (newRow?.id) {
-                setNewRowIds((prev) => new Set([...prev, newRow.id]));
+              const newOrderId = (payload.new as { id?: unknown }).id;
+              if (typeof newOrderId === "string" && newOrderId.length > 0) {
+                setNewRowIds((prev) => new Set([...prev, newOrderId]));
                 setNewOrdersCount((c) => c + 1);
                 playDing();
                 setTimeout(() => {
                   setNewRowIds((prev) => {
                     const next = new Set(prev);
-                    next.delete(newRow.id);
+                    next.delete(newOrderId);
                     return next;
                   });
                 }, 1200);
@@ -226,15 +359,12 @@ function OrdersPage() {
               void qc.invalidateQueries({ queryKey: ["admin-orders"] });
             },
           )
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "orders" },
-            () => {
-              void qc.invalidateQueries({ queryKey: ["admin-orders"] });
-            },
-          ),
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, () => {
+            void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+          }),
       (channelStatus) => {
-        if (channelStatus === "SUBSCRIBED") void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+        if (channelStatus === "SUBSCRIBED")
+          void qc.invalidateQueries({ queryKey: ["admin-orders"] });
       },
     );
     return cleanup;
@@ -246,13 +376,22 @@ function OrdersPage() {
   const mutation = useMutation({
     mutationFn: (vars: { id: string; status: string; tracking_number?: string; notes?: string }) =>
       update({ data: vars }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
-    onError: (e: any) => toast.error(e?.message ?? "Could not update order status"),
+    onSuccess: (_result, variables) => {
+      void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      if (variables.status === "shipped") {
+        setShipFor(null);
+        setCourier("");
+        setTracking("");
+      }
+      toast.success("Order status updated");
+    },
+    onError: (e: unknown) =>
+      toast.error(e instanceof Error ? e.message : "Could not update order status"),
   });
 
   // Advance one step. Ship transitions open the tracking modal first; the server
   // (updateOrderStatus) is the authority for audit + customer notify/email.
-  function advance(o: any) {
+  function advance(o: AdminOrderRow) {
     if (requiresCompetitionReview(o)) {
       toast.error("Competition entitlements do not have parcel fulfillment actions.");
       return;
@@ -275,9 +414,8 @@ function OrdersPage() {
       tracking_number: tracking.trim(),
       notes: courier.trim() ? `Courier: ${courier.trim()}` : undefined,
     });
-    setShipFor(null);
   }
-  function cancelOrder(o: any) {
+  function cancelOrder(o: AdminOrderRow) {
     if (
       typeof window !== "undefined" &&
       !window.confirm(`Cancel order #${o.id.slice(0, 8).toUpperCase()}? The customer is notified.`)
@@ -287,31 +425,48 @@ function OrdersPage() {
     mutation.mutate({ id: o.id, status: "cancelled" });
   }
 
-  // Late-then-due-soon first, the way Shopee's "To Ship" tab surfaces work.
-  // A flat newest-first list buries the order that has been waiting a week.
-  // The urgency order and the search apply to the rows on this page; the page is newest-first from the server.
-  const pageRows = (data?.rows ?? []) as any[];
-  const matching = filterOrders(pageRows, query);
+  // Only the server may determine which rows match the entire dataset.
+  // This ordering is visual within one exact, server-filtered page.
+  const pageRows = (data?.rows ?? []) as AdminOrderRow[];
+  const matching = pageRows;
   // Keep competition receipts visible for audit but below merchandise in the dispatch queue.
   const shown = [
-    ...sortByUrgency(matching.filter((o: any) => !requiresCompetitionReview(o))),
-    ...matching.filter((o: any) => requiresCompetitionReview(o)),
+    ...sortByUrgency(
+      matching.filter((o: AdminOrderRow) => merchantOrderPresentationKind(o) === "physical"),
+    ),
+    ...matching.filter((o: AdminOrderRow) => merchantOrderPresentationKind(o) !== "physical"),
   ];
   const statusCounts = (data?.status_counts ?? {}) as Record<string, number>;
   const total = data?.total ?? 0;
   // T032: free claims are real orders but not revenue — count them in the list
   // and the status counts, exclude their (zero) cents from the money figure.
-  const shownRevenue = shown
-    .filter((o: any) => !orderIsFree(o))
-    .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
-  const merchandiseRows = shown.filter((o: any) => !requiresCompetitionReview(o));
-  const needsAction = merchandiseRows.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
+  const listedTotalsByCurrency = new Map<string, number>();
+  for (const o of shown) {
+    if (orderIsFree(o)) continue;
+    if (
+      !Number.isSafeInteger(o.total_cents) ||
+      o.total_cents < 0 ||
+      typeof o.currency !== "string" ||
+      !/^[A-Z]{3}$/.test(o.currency)
+    )
+      continue;
+    listedTotalsByCurrency.set(
+      o.currency,
+      (listedTotalsByCurrency.get(o.currency) ?? 0) + o.total_cents,
+    );
+  }
+  const merchandiseRows = shown.filter(
+    (o: AdminOrderRow) => merchantOrderPresentationKind(o) === "physical",
+  );
+  const needsAction = merchandiseRows.filter((o: AdminOrderRow) =>
+    NEEDS_ACTION.has(o.status),
+  ).length;
   const late = lateCount(merchandiseRows);
-  const driftCount = shown.filter((o: any) => Boolean(o.has_refund_drift)).length;
+  const driftCount = shown.filter((o: AdminOrderRow) => Boolean(o.has_refund_drift)).length;
 
   return (
     <div className="p-6 md:p-10">
-      <TabGuide tab="orders" />
+      {/* Merchant navigation and accessible section guidance are provided by OrdersRoute. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Receipt className="h-6 w-6 text-emerald-300" />
@@ -358,10 +513,175 @@ function OrdersPage() {
             }`}
           >
             {s}
-            {s !== "all" && statusCounts[s] ? ` (${statusCounts[s]})` : ""}
+            {s !== "all" && typeof statusCounts[s] === "number" ? ` (${statusCounts[s]})` : ""}
           </button>
         ))}
       </div>
+
+      <section
+        aria-label="Order views and refinements"
+        className="mt-4 rounded-xl border border-border bg-card p-3 sm:p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Saved views</h2>
+          <span className="text-[11px] text-muted-foreground">
+            Preferences stored on this device
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("all");
+              setCategory("all");
+              setPaymentModeFilter("all");
+              setActionFilter("all");
+              setOffset(0);
+              setQuery("");
+              setFromDate("");
+              setThroughDate("");
+            }}
+            className="min-h-11 rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          >
+            All orders
+          </button>
+          {savedViews.map((view) => (
+            <div
+              key={view.id}
+              className="inline-flex min-h-11 items-center rounded-lg border border-border"
+            >
+              <button
+                type="button"
+                onClick={() => applySavedView(view)}
+                className="min-h-11 rounded-l-lg px-3 text-xs text-foreground hover:bg-emerald-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+              >
+                {view.name}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeSavedView(view.id)}
+                aria-label={`Delete saved view ${view.name}`}
+                className="min-h-11 min-w-11 rounded-r-lg border-l border-border text-xs text-muted-foreground hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+              >
+                <X aria-hidden="true" className="mx-auto h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs text-muted-foreground">
+            Category
+            <select
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value as MerchantOrderCategory);
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All categories</option>
+              <option value="store_product">Product orders</option>
+              <option value="competition">Competitions</option>
+              <option value="mixed">Mixed baskets · review</option>
+              <option value="unclassified">Unclassified history</option>
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Payment mode
+            <select
+              value={paymentModeFilter}
+              onChange={(event) => {
+                setPaymentModeFilter(event.target.value as MerchantOrderPaymentMode);
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All payment modes</option>
+              <option value="live">Live</option>
+              <option value="sandbox">Sandbox / test</option>
+              <option value="free">Approved free</option>
+              <option value="unknown">Unspecified</option>
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Required review
+            <select
+              value={actionFilter}
+              onChange={(event) => {
+                setActionFilter(event.target.value as MerchantOrderAction);
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All actions</option>
+              <option value="payment_review">Payment review</option>
+              <option value="refund_review">Refund review</option>
+              <option value="parcel_review">Product dispatch candidates</option>
+            </select>
+          </label>
+        </div>
+        <div
+          className="mt-3 grid gap-3 sm:grid-cols-2"
+          aria-label="Order date range in Malaysia time"
+        >
+          <label className="text-xs text-muted-foreground">
+            From date (Malaysia time)
+            <input
+              type="date"
+              value={fromDate}
+              max={throughDate || undefined}
+              onChange={(event) => {
+                setFromDate(event.target.value);
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+            />
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Through date (Malaysia time)
+            <input
+              type="date"
+              value={throughDate}
+              min={fromDate || undefined}
+              onChange={(event) => {
+                setThroughDate(event.target.value);
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+            />
+          </label>
+        </div>
+        <form
+          className="mt-3 flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveCurrentView();
+          }}
+        >
+          <input
+            type="text"
+            maxLength={40}
+            value={saveViewName}
+            onChange={(event) => setSaveViewName(event.target.value)}
+            placeholder="Name these filters"
+            aria-label="Name these order filters"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:max-w-xs"
+          />
+          <button
+            type="submit"
+            disabled={!saveViewName.trim()}
+            className="min-h-11 rounded-lg border border-emerald-500/40 px-4 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Save this view
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          All filters above, customer search and the Malaysia-time date range are applied
+          server-side before pagination. {total} matching orders across the complete scanned set.
+          When the scan cannot prove completeness, the server refuses the result rather than showing
+          a partial total. Provider-transaction filters require Agent 1's provider contract.
+        </p>
+      </section>
 
       <div className="relative mt-3 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -369,9 +689,9 @@ function OrdersPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search order ID, name, email, phone, city…"
-          aria-label="Search orders"
-          className="w-full rounded-full bg-card py-2 pl-9 pr-3 text-sm text-foreground ring-1 ring-emerald-900/50 placeholder:text-muted-foreground focus:outline-none focus:ring-emerald-400/40"
+          placeholder="Search all orders by ID, name, email, phone or city…"
+          aria-label="Search all orders"
+          className="min-h-11 w-full rounded-xl bg-card py-2 pl-9 pr-3 text-sm text-foreground ring-1 ring-emerald-900/50 placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
         />
       </div>
 
@@ -382,8 +702,14 @@ function OrdersPage() {
             {status === "all" ? "orders" : `${status} orders`}
           </span>
           <span className="text-muted-foreground">
-            Recorded order amounts on this page (includes test/pending):
-            <b className="text-foreground"> {money(shownRevenue)}</b>
+            Listed order totals on this page (includes test/pending; not captured revenue):
+            {listedTotalsByCurrency.size === 0
+              ? " Unavailable"
+              : [...listedTotalsByCurrency.entries()].map(([currency, cents]) => (
+                  <b className="ml-1 text-foreground" key={currency}>
+                    {money(cents, currency)}
+                  </b>
+                ))}
           </span>
           {needsAction > 0 && (
             <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
@@ -423,9 +749,15 @@ function OrdersPage() {
           emptyTitle={
             query.trim()
               ? `No orders match “${query.trim()}”.`
-              : status === "all"
-                ? "No orders yet."
-                : `No ${status} orders.`
+              : category !== "all" ||
+                  paymentModeFilter !== "all" ||
+                  actionFilter !== "all" ||
+                  fromDate ||
+                  throughDate
+                ? "No orders match these server filters."
+                : status === "all"
+                  ? "No orders yet."
+                  : `No ${status} orders.`
           }
           emptyMessage={
             query.trim()
@@ -438,8 +770,9 @@ function OrdersPage() {
           onRetry={() => refetch()}
         >
           <div className="space-y-3">
-            {shown.map((o: any) => {
-              const action = requiresCompetitionReview(o) ? null : nextOrderAction(o.status);
+            {shown.map((o: AdminOrderRow) => {
+              const physicalOrder = merchantOrderPresentationKind(o) === "physical";
+              const action = physicalOrder ? nextOrderAction(o.status) : null;
               const isNew = newRowIds.has(o.id);
               return (
                 <div
@@ -473,12 +806,24 @@ function OrdersPage() {
                         </span>
                         <PaymentModeBadge order={o} />
                         <OrderFreeChip order={o} />
+                        {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (
+                          <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                            title="Product variants could not all be verified; parcel controls are disabled until the order is reviewed.">
+                            Product types unverified
+                          </span>
+                        )}
                         {requiresCompetitionReview(o) && (
-                          <span data-testid="competition-entitlement-badge" className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                          <span
+                            data-testid="competition-entitlement-badge"
+                            className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200"
+                          >
                             {o.business_domain === "mixed"
                               ? "Mixed competition basket"
-                              : o.order_entitlements?.some((ent: any) => ent.kind === "flex_entry")
-                                ? "Flex League entitlement" : "Competition entitlement"}
+                              : o.order_entitlements?.some(
+                                    (ent: { kind: string }) => ent.kind === "flex_entry",
+                                  )
+                                ? "Flex League entitlement"
+                                : "Competition entitlement"}
                           </span>
                         )}
                         {o.has_refund_drift && (
@@ -530,7 +875,7 @@ function OrdersPage() {
                           return null;
                         })()}
                         {(() => {
-                          if (requiresCompetitionReview(o)) return null;
+                          if (!physicalOrder) return null;
                           const u = fulfilmentUrgency(o);
                           if (!u.badge) return null;
                           return (
@@ -571,15 +916,19 @@ function OrdersPage() {
                       </p>
                       <ul className="mt-3 space-y-1 text-xs text-foreground/70">
                         {requiresCompetitionReview(o) && (
-                          <li className="text-amber-200">No merchandise to ship — competition access is handled separately</li>
-                        )}
-                        {(o.order_items ?? []).map((it: any) => (
-                          <li key={it.id}>
-                            {it.quantity}× {it.product_title}
-                            {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
-                            {money(it.unit_price_cents * it.quantity, o.currency)}
+                          <li className="text-amber-200">
+                            No merchandise to ship — competition access is handled separately
                           </li>
-                        ))}
+                        )}
+                        {(o.order_items ?? []).map(
+                          (it: Database["public"]["Tables"]["order_items"]["Row"]) => (
+                            <li key={it.id}>
+                              {it.quantity}× {it.product_title}
+                              {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
+                              {money(it.unit_price_cents * it.quantity, o.currency)}
+                            </li>
+                          ),
+                        )}
                       </ul>
                     </div>
                     <div className="flex flex-col items-end gap-2">
@@ -608,12 +957,12 @@ function OrdersPage() {
                           {mutation.isPending ? "Updating…" : action.label}
                         </button>
                       )}
-                      {!requiresCompetitionReview(o) && orderWaitingReason(o.status) && (
+                      {physicalOrder && orderWaitingReason(o.status) && (
                         <span className="text-[11px] text-muted-foreground">
                           {orderWaitingReason(o.status)}
                         </span>
                       )}
-                      {!requiresCompetitionReview(o) && canCancelOrder(o.status) && (
+                      {physicalOrder && canCancelOrder(o.status) && (
                         <button
                           onClick={() => cancelOrder(o)}
                           disabled={mutation.isPending}
@@ -631,61 +980,80 @@ function OrdersPage() {
         </StoreAdminSurfaceState>
       </div>
 
-      {shipFor && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Ship order"
+      <Dialog
+        open={Boolean(shipFor)}
+        onOpenChange={(open) => {
+          if (!open && !mutation.isPending) setShipFor(null);
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl border border-border bg-zinc-950 p-5"
+          onEscapeKeyDown={(event) => {
+            if (mutation.isPending) event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (mutation.isPending) event.preventDefault();
+          }}
         >
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-zinc-950 p-6">
-            <div className="flex items-center gap-2">
-              <Truck className="h-5 w-5 text-emerald-300" />
-              <h2 className="font-display text-lg text-foreground">
-                Ship order #{shipFor.slice(0, 8).toUpperCase()}
-              </h2>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              The customer gets an email and push with the tracking number.
-            </p>
-            <label className="mt-4 block text-xs uppercase tracking-wider text-muted-foreground">
-              Courier
-            </label>
-            <input
-              value={courier}
-              onChange={(e) => setCourier(e.target.value)}
-              placeholder="e.g. J&T, Pos Laju"
-              className="mt-1 w-full rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
-            />
-            <label className="mt-3 block text-xs uppercase tracking-wider text-muted-foreground">
-              Tracking number
-            </label>
-            <input
-              value={tracking}
-              onChange={(e) => setTracking(e.target.value)}
-              placeholder="Tracking #"
-              className="mt-1 w-full rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
-            />
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShipFor(null)}
-                className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!tracking.trim() || mutation.isPending}
-                onClick={confirmShip}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/35 disabled:opacity-50"
-              >
-                <Truck className="h-3.5 w-3.5" /> Mark shipped
-              </button>
-            </div>
+          <DialogTitle className="flex items-center gap-2 font-display text-lg text-foreground">
+            <Truck className="h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
+            Ship order {shipFor ? "#" + shipFor.slice(0, 8).toUpperCase() : ""}
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-xs text-muted-foreground">
+            Recording a tracking number asks the server to update fulfilment. This is not complete
+            until the server confirms the order status.
+          </DialogDescription>
+          <label
+            htmlFor="admin-order-courier"
+            className="mt-4 block text-xs font-semibold text-muted-foreground"
+          >
+            Courier (optional)
+          </label>
+          <input
+            id="admin-order-courier"
+            value={courier}
+            disabled={mutation.isPending}
+            onChange={(e) => setCourier(e.target.value)}
+            placeholder="e.g. J&T, Pos Laju"
+            className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          />
+          <label
+            htmlFor="admin-order-tracking"
+            className="mt-3 block text-xs font-semibold text-muted-foreground"
+          >
+            Tracking number
+          </label>
+          <input
+            id="admin-order-tracking"
+            value={tracking}
+            required
+            disabled={mutation.isPending}
+            onChange={(e) => setTracking(e.target.value)}
+            placeholder="Tracking number"
+            className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+          />
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShipFor(null)}
+              disabled={mutation.isPending}
+              className="min-h-11 rounded-lg border border-border px-4 text-sm text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!shipFor || !tracking.trim() || mutation.isPending}
+              aria-busy={mutation.isPending}
+              onClick={confirmShip}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-black disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+            >
+              <Truck className="h-4 w-4" aria-hidden="true" />
+              {mutation.isPending ? "Confirming with server…" : "Mark shipped"}
+            </button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

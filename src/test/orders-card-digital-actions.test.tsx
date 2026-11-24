@@ -224,7 +224,7 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
     mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     const track = within(screen.getByTestId("order-status-track"));
-    expect(track.getByText(/ready to download/i)).toBeTruthy();
+    expect(track.getByText(/check library/i)).toBeTruthy();
     expect(track.queryByText("Shipped")).toBeNull();
     expect(track.queryByText("Packed")).toBeNull();
     expect(track.queryByText("Delivered")).toBeNull();
@@ -249,7 +249,7 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
     expect(track.queryByText("Shipped")).toBeNull();
     expect(track.queryByText("Delivered")).toBeNull();
     expect(track.queryByText(/ready to download/i)).toBeNull();
-    expect(track.getByText(/unlocked/i)).toBeTruthy();
+    expect(track.getByText(/check benefits/i)).toBeTruthy();
     // And it is not offered a download it does not have.
     expect(screen.queryByRole("link", { name: /download now/i })).toBeNull();
   });
@@ -258,6 +258,32 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
     mockOrders = [order({ status: "shipped", quote_lines: null })];
     render(React.createElement(OrdersPage));
     expect(within(screen.getByTestId("order-status-track")).getByText("Shipped")).toBeTruthy();
+  });
+
+  it("a competition or entitlement-only row with no merchandise never gets parcel steps", () => {
+    mockOrders = [order({ status: "paid", order_items: [], quote_lines: null, tracking_number: "FAKE-TRACK" })];
+    render(React.createElement(OrdersPage));
+    const track = within(screen.getByTestId("order-status-track"));
+    expect(track.getByText("Placed")).toBeTruthy();
+    expect(track.getByText("Paid")).toBeTruthy();
+    expect(track.queryByText("Packed")).toBeNull();
+    expect(track.queryByText("Shipped")).toBeNull();
+    expect(screen.queryByRole("link", { name: /track shipment/i })).toBeNull();
+  });
+
+  it("a missing merchandise row cannot produce a courier link from stale quote data", () => {
+    mockOrders = [order({
+      status: "shipped",
+      order_items: [],
+      quote_lines: SHIPPING_LINES,
+      tracking_number: "STRAY-TRACK",
+      tracking_url: "https://courier.example.com/track",
+    })];
+    render(React.createElement(OrdersPage));
+    const track = within(screen.getByTestId("order-status-track"));
+    expect(track.queryByText("Shipped")).toBeNull();
+    expect(screen.queryByRole("link", { name: /track shipment/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /copy tracking number/i })).toBeNull();
   });
 
   it("a cancelled order renders one terminal chip, not a fake progress track", () => {
@@ -531,6 +557,19 @@ describe("HEAD moved — an indeterminate delivery atom must not become a parcel
 });
 
 describe("OrderStatusTrack — accessible, and honest about terminal states", () => {
+  it("paid is not proof of digital file delivery or XP grant", () => {
+    render(
+      React.createElement(OrderStatusTrack, {
+        status: "paid",
+        track: "download",
+        orderRef: "#D1G1TAL",
+      }),
+    );
+    expect(screen.getByLabelText("Paid — current step")).toBeTruthy();
+    expect(screen.getByLabelText("Check library — upcoming")).toBeTruthy();
+    expect(screen.queryByText(/ready to download/i)).toBeNull();
+  });
+
   it("exposes the steps as a labelled list", () => {
     render(
       React.createElement(OrderStatusTrack, {
@@ -581,18 +620,25 @@ describe("the store must have an entry point to the library", () => {
    * regression that matters — but it does not prove the click navigates.
    */
   const STOREFRONT = join(process.cwd(), "src/components/store/Storefront.tsx");
+  const SHORTCUTS = join(process.cwd(), "src/components/store/StoreHeaderShortcuts.tsx");
   const src = () => readFileSync(STOREFRONT, "utf8");
+  const shortcuts = () => readFileSync(SHORTCUTS, "utf8");
 
-  it("the storefront header links to /library", () => {
-    expect(src()).toMatch(/to="\/library"/);
+  it("the storefront header renders the four real shortcuts", () => {
+    expect(src()).toContain("<StoreHeaderShortcuts");
+    expect(shortcuts()).toMatch(/to="\/library"/);
   });
 
-  it("the library control is labelled 'My library'", () => {
-    expect(src()).toMatch(/My library/);
+  it("the library control has a visible label and explicit accessible name", () => {
+    expect(shortcuts()).toMatch(/aria-label="My library"/);
+    expect(shortcuts()).toMatch(/>Library<\/span>/);
   });
 
-  it("it is shown to signed-in users only (a guest has no library)", () => {
-    // The link sits behind the same `user` check the component already reads.
-    expect(src()).toMatch(/user\s*&&[\s\S]{0,400}to="\/library"/);
+  it("guest library clicks route through the existing /library sign-in boundary", () => {
+    // Guests see a named destination, never a dead disabled icon. /library
+    // itself owns the user-only entitlement query and sign-in state.
+    expect(shortcuts()).toContain('userSignedIn ? "Open owned digital downloads" : "Sign in to access your digital library"');
+    expect(shortcuts()).toMatch(/to="\/library"/);
+    expect(src()).toContain("userSignedIn={Boolean(user)}");
   });
 });

@@ -19,12 +19,15 @@ vi.mock("@/components/ads/AdSenseLoader", () => ({ getAdsConsent: () => "granted
 
 import { trackViewItem, trackAddToCart, trackPurchase } from "@/lib/commerce-events";
 import { toMetaCsv } from "@/lib/store-feed.server";
+import { catalogVariantItemId, catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import type { FeedItem } from "@/lib/store-feed.server";
 
 const PRODUCT_ID = "6b0c2a4e-9d1f-4b3a-8f6e-2c5d7a9b1e30";
+const VARIANT_ID = "4d80a22d-32e1-4bea-97a9-72f0e7e5183e";
+const FEED_ID = catalogVariantItemId(PRODUCT_ID, VARIANT_ID)!;
 
 const feedItem: FeedItem = {
-  id: PRODUCT_ID,
+  id: FEED_ID,
   itemGroupId: PRODUCT_ID,
   title: "Match Jersey",
   description: "A breathable match-day jersey.",
@@ -66,32 +69,51 @@ function feedIdFor(productId: string): string | null {
   return null;
 }
 
+describe("canonical product:variant attribution IDs", () => {
+  const quoteLines = [
+    { product_id: PRODUCT_ID, variant_id: VARIANT_ID },
+    { product_id: "other-product", variant_id: "other-variant" },
+  ];
+  it("uses a signed quote line, not a receipt order-line UUID", () => {
+    const orderLineId = "this-is-an-order-line-not-a-merchant-item";
+    const eventId = catalogItemIdFromQuote(VARIANT_ID, quoteLines);
+    expect(eventId).toBe(FEED_ID);
+    expect(eventId).not.toBe(orderLineId);
+    expect(feedIdFor(eventId!)).toBe(eventId);
+  });
+  it("does not invent a feed match when the quote lacks a variant", () => {
+    expect(catalogItemIdFromQuote(VARIANT_ID, [])).toBeNull();
+    expect(catalogItemIdFromQuote(null, quoteLines)).toBeNull();
+    expect(catalogVariantItemId(PRODUCT_ID, null)).toBeNull();
+  });
+});
+
 describe("the pixel sends the id the feed publishes", () => {
   it("ViewContent carries content_ids and contents for the same product id", () => {
-    trackViewItem({ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
+    trackViewItem({ item_id: FEED_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
 
     expect(captured).toHaveLength(1);
     const { event, payload } = captured[0];
     expect(event).toBe("ViewContent");
-    expect(payload.content_ids).toEqual([PRODUCT_ID]);
+    expect(payload.content_ids).toEqual([FEED_ID]);
     expect(payload.content_type).toBe("product");
     expect((payload.contents as Array<Record<string, unknown>>)[0]).toMatchObject({
-      id: PRODUCT_ID,
+      id: FEED_ID,
       quantity: 1,
     });
-    expect(feedIdFor(PRODUCT_ID)).toBe(PRODUCT_ID);
+    expect(feedIdFor(FEED_ID)).toBe(FEED_ID);
   });
 
-  it("AddToCart and Purchase carry the same ids", () => {
-    trackAddToCart({ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
-    trackPurchase({
-      items: [{ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" }],
+  it("AddToCart and server-claimed Purchase carry the same ids", async () => {
+    trackAddToCart({ item_id: FEED_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
+    await trackPurchase({
+      items: [{ item_id: FEED_ID, item_name: "Match Jersey", price: 129, currency: "MYR" }],
       transaction_id: "order-1",
-    });
+    }, async () => true);
 
     expect(captured.map((c) => c.event)).toEqual(["AddToCart", "Purchase"]);
     for (const { payload } of captured) {
-      expect(payload.content_ids).toEqual([PRODUCT_ID]);
+      expect(payload.content_ids).toEqual([FEED_ID]);
       expect(payload.content_type).toBe("product");
       expect(payload.currency).toBe("MYR");
       expect(payload.value).toBe(129);
@@ -101,19 +123,19 @@ describe("the pixel sends the id the feed publishes", () => {
   it("never sends the GA4-only items key to Meta", () => {
     // Negative control for the payload shape: Meta reads content_ids/contents.
     // Sending `items` alone records an event that cannot be matched to a product.
-    trackViewItem({ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
+    trackViewItem({ item_id: FEED_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
     expect(captured[0].payload).not.toHaveProperty("items");
   });
 
   it("keeps the GA4 payload unchanged", () => {
     const gtag = vi.fn();
     (globalThis as any).gtag = gtag;
-    trackViewItem({ item_id: PRODUCT_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
+    trackViewItem({ item_id: FEED_ID, item_name: "Match Jersey", price: 129, currency: "MYR" });
 
     expect(gtag).toHaveBeenCalledTimes(1);
     const [, name, payload] = gtag.mock.calls[0];
     expect(name).toBe("view_item");
-    expect(payload.items[0]).toMatchObject({ item_id: PRODUCT_ID, item_name: "Match Jersey" });
+    expect(payload.items[0]).toMatchObject({ item_id: FEED_ID, item_name: "Match Jersey" });
     delete (globalThis as any).gtag;
   });
 });

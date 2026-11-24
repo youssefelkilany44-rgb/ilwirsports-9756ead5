@@ -16,6 +16,9 @@ export type GwpOffer = {
   currency: string;
   gift_product_id: string | null;
   gift_variant_id: string | null;
+  selection_mode?: "automatic" | "customer";
+  gift_quantity?: number;
+  gift_variant_options?: Array<{ id: string; label: string }>;
   gift_product?: {
     slug: string;
     title: string;
@@ -198,7 +201,7 @@ export function computeGwpState(subtotalCents: number, offer: GwpOffer | null): 
     ? `your free ${offer.gift_product.title}`
     : "your free gift";
   const message = reached
-    ? (offer.copy_unlocked ?? `Unlocked — ${giftLabel} is in your bag.`)
+    ? `Spend threshold reached. ${giftLabel} is subject to eligibility and stock confirmation in the checkout quote.`
     : (offer.copy_progress ??
       `Add ${formatMoney(remaining, offer.currency)} more to unlock ${giftLabel}.`);
   return {
