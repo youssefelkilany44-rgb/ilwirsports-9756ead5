@@ -96,10 +96,14 @@ describe("preview auth storage response ordering", () => {
     const storage = brokeredPreviewStorage()!;
     const read = storage.getItem(key);
     await vi.advanceTimersByTimeAsync(2000);
+    // The first request has timed out; only its 250ms retry timer remains.
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(sent).toHaveLength(1);
     const remove = storage.removeItem(key);
     reply(1);
     await remove;
-    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(1);
     expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
     expect(await read).toBeNull();
   });
@@ -109,13 +113,17 @@ describe("preview auth storage response ordering", () => {
     const storage = brokeredPreviewStorage()!;
     const read = storage.getItem(key);
     await vi.advanceTimersByTimeAsync(2000);
+    // The first request has timed out; only its 250ms retry timer remains.
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(sent).toHaveLength(1);
     const b = storage.setItem(key, "account-b");
     reply(1, "account-b");
     await b;
     const a = storage.setItem(key, "account-a");
     reply(2, "account-a");
     await a;
-    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(1);
     expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
     expect(await read).toBe("account-a");
   });
