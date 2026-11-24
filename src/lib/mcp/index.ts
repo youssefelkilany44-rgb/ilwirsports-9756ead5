@@ -1,7 +1,34 @@
+import learnIlwirApiTool from "./tools/learn-ilwir-api";
+import searchDocsChunksTool from "./tools/search-docs-chunks";
+import fetchFullDocsTool from "./tools/fetch-full-docs";
+import introspectStoreSchemaTool from "./tools/introspect-store-schema";
+import getApiVersionTool from "./tools/get-api-version";
+import getDeprecationsTool from "./tools/get-deprecations";
+import getToolExamplesTool from "./tools/get-tool-examples";
+import getToolHelpTool from "./tools/get-tool-help";
+import validateToolPayloadTool from "./tools/validate-tool-payload";
+import getMyPermissionsTool from "./tools/get-my-permissions";
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import { composeOmniDomainModules } from "./domains/registry";
 import { agent2CommerceModule } from "./domains/agent2-commerce";
+import { visualPageDomainModule } from "./domains/agent3-visual-pages";
+import { mediaLibraryDomainModule } from "./domains/agent3-media-library";
+import { agent4GrowthModule } from "./domains/agent4-growth";
+import listVisualPagesTool from "./tools/store-list-pages";
+import getVisualPageTool from "./tools/store-get-page";
+import visualPageSchemaTool from "./tools/store-list-section-types";
+import mutateVisualPageTool from "./tools/store-visual-page-mutate";
+import visualPageReceiptTool from "./tools/store-get-visual-page-receipt";
+import listMediaLibraryTool from "./tools/store-media-library-list";
+import createMediaUploadTool from "./tools/store-media-upload-create";
+import mediaJobTool from "./tools/store-media-upload-job";
+import editMediaLibraryTool from "./tools/store-media-library-edit";
+import storeGetInventoryLevelsTool from "./tools/store-get-inventory-levels";
+import storeListLowStockTool from "./tools/store-list-low-stock";
+import storeGetBrainFinanceTool from "./tools/store-get-brain-finance";
+import storeListWorkflowRunsTool from "./tools/store-list-workflow-runs";
+import storeManageWorkflowTool from "./tools/store-manage-workflow";
 import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
 import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
 import storePreviewTaxTool from "./tools/store-preview-tax";
@@ -229,7 +256,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
 ].join("\n\n");
 
 // Register explicit domain contracts before wrapping the canonical tool array.
-composeOmniDomainModules([agent2CommerceModule]);
+composeOmniDomainModules([agent2CommerceModule, visualPageDomainModule, mediaLibraryDomainModule, agent4GrowthModule]);
 
 export default defineMcp({
   name: "ilwir-mcp",
@@ -419,9 +446,33 @@ export default defineMcp({
     hostGetPaymentReceiptTool,
     getSessionLineupTool,
     pickMyLineupSpotTool,
+    listVisualPagesTool,
+    getVisualPageTool,
+    visualPageSchemaTool,
+    mutateVisualPageTool,
+    visualPageReceiptTool,
+    listMediaLibraryTool,
+    createMediaUploadTool,
+    mediaJobTool,
+    editMediaLibraryTool,
+    storeGetInventoryLevelsTool,
+    storeListLowStockTool,
+    storeGetBrainFinanceTool,
+    storeListWorkflowRunsTool,
+    storeManageWorkflowTool,
     storeAdjustInventoryTool,
     storeGetInventoryHistoryTool,
     storePreviewTaxTool,
+    learnIlwirApiTool,
+    searchDocsChunksTool,
+    fetchFullDocsTool,
+    introspectStoreSchemaTool,
+    getApiVersionTool,
+    getDeprecationsTool,
+    getToolExamplesTool,
+    getToolHelpTool,
+    validateToolPayloadTool,
+    getMyPermissionsTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
     omniGetErrorPlaybookTool,

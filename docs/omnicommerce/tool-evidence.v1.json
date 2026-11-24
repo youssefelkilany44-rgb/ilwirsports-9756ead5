@@ -741,7 +741,7 @@
       "name": "ilwir_generate_product_page_draft",
       "file": "ilwir-generate-product-page-draft.ts",
       "handler_line": 16,
-      "source_sha256": "8ed7da6328bdc47f18067fef62f287c8eb2ca1a0fc87d196f15113977f322d3a",
+      "source_sha256": "841bddace3d2ef807c145c4569fd55cd313bdf9af04a481f6d7f6afaa7d1cc65",
       "input_schema_sha256": "438217aea72c5f4c5693a86e023c3ca190ada666cb8bb8d064d26506d1a0f23f",
       "output_schema_sha256": null,
       "policy": {
@@ -848,8 +848,8 @@
     {
       "name": "ilwir_generate_product_media_plan",
       "file": "ilwir-generate-product-media-plan.ts",
-      "handler_line": 17,
-      "source_sha256": "c4e21391109cb90217582618955b7e85c43402acddf6101ebf4d8db00bd423de",
+      "handler_line": 18,
+      "source_sha256": "2e0d1e246d9127eb8395c8ff0bf55b1f12598c13a6507dd4da71f478724fbe4d",
       "input_schema_sha256": "f3291de9e2dab6e242dc3642861a8348e19db51b34a5c2f05e960db82cb0e975",
       "output_schema_sha256": null,
       "policy": {
@@ -871,7 +871,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 18
+          "line": 19
         }
       ],
       "risk": "read",
@@ -1071,7 +1071,7 @@
       "name": "store_create_product_draft",
       "file": "store-create-product-draft.ts",
       "handler_line": 58,
-      "source_sha256": "c65a6d8ba81db3c7154e867188a27aa49666a1a021f824af58fd3599d9aaf068",
+      "source_sha256": "6bc0c1c2ca7e64251239ebef1a686556e357d6f9db251930b25dc5660b3cafb0",
       "input_schema_sha256": "c30bc4e867c7ecc507fc72cd2f7ec4fa92c94757f7aaed2cfb1bc22f423b45a2",
       "output_schema_sha256": null,
       "policy": {
@@ -1109,7 +1109,7 @@
       "name": "store_update_product_draft",
       "file": "store-update-product-draft.ts",
       "handler_line": 50,
-      "source_sha256": "93f4d4d4967da421f1e68810a8ff278f9912b7d245010c8c4cc02749057fb8cf",
+      "source_sha256": "f7e3eb9cc3def73622a331ae1bf6a344ac232e54390b06e7ba3fa415addd6eb3",
       "input_schema_sha256": "c2e8989b523c14172d4c1d0d08f4d0e12888e5918b915128f6b8e7ea6b502aef",
       "output_schema_sha256": null,
       "policy": {
@@ -4690,7 +4690,7 @@
       "name": "store_rerun_publish_effects",
       "file": "store-rerun-publish-effects.ts",
       "handler_line": 34,
-      "source_sha256": "7a50963f7366247eccc0f5cb5be44cf8ee4e4165725797fe439a7da597145762",
+      "source_sha256": "3731cb96aeff1784906394329549d3bb4cb314559a01c386830deb0038908138",
       "input_schema_sha256": "24d3ffd6dd02aa4a379d4f35ffedcce1c612a79e27d90cf7110f1bf14860a794",
       "output_schema_sha256": null,
       "policy": {
@@ -5810,7 +5810,7 @@
       "name": "admin_article_agent_status",
       "file": "admin-article-agent-status.ts",
       "handler_line": 21,
-      "source_sha256": "b883b0039ca929d5c0f17fbd01bf042e9d04856ab22db3a9e53fe648a1f3af32",
+      "source_sha256": "53b3ff552463644d9f934f805d1ca16e758ffda3d0aee6d01633cf19cf693c70",
       "input_schema_sha256": "e6982e486e8902143e8feb1efe0544b9fe7b2d09c5c66544e487917ba3a1fa14",
       "output_schema_sha256": null,
       "policy": {
@@ -6225,6 +6225,513 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "store_list_pages",
+      "file": "store-list-pages.ts",
+      "handler_line": 14,
+      "source_sha256": "27f66da8290814d0223af7f6f6ccbb0aa46daf6f47e51ac404359f1ebca1cf0c",
+      "input_schema_sha256": "941abfdc39a96b706003e798231289580fb00104fbdfdbbf7d611135aa45276d",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 14
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_page",
+      "file": "store-get-page.ts",
+      "handler_line": 14,
+      "source_sha256": "84db64f57b54f9758daf45567b0316b416b4e62fcbbb06a5644f0414aa758903",
+      "input_schema_sha256": "85b583ed4d6462af20a0c1ec9bf9e376abb0ea7be9af75a9a24bd83a7b1e9e6e",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 14
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_list_section_types",
+      "file": "store-list-section-types.ts",
+      "handler_line": 9,
+      "source_sha256": "2ed3c76b077608535f6348cc99f475b8f79f10f5cbaa651692e6f0835f95b2d2",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 9
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_visual_page_mutate",
+      "file": "store-visual-page-mutate.ts",
+      "handler_line": 16,
+      "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
+      "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 16
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_visual_page_receipt",
+      "file": "store-get-visual-page-receipt.ts",
+      "handler_line": 14,
+      "source_sha256": "f80cf7d144720009880155708f8cee5885254fd4d808ec01828672d375d44905",
+      "input_schema_sha256": "85b583ed4d6462af20a0c1ec9bf9e376abb0ea7be9af75a9a24bd83a7b1e9e6e",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 14
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_library_list",
+      "file": "store-media-library-list.ts",
+      "handler_line": 6,
+      "source_sha256": "d3cdeede4e699e44645a80b4f9849cbfa14f6d32d2b57e470783dceeb624bb62",
+      "input_schema_sha256": "838db1721b2d7f6c8efdbc1303635e2cb514e0df20eaa9154d8ce8e87a9ecb92",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 6
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_upload_create",
+      "file": "store-media-upload-create.ts",
+      "handler_line": 6,
+      "source_sha256": "4d824d964a97a49fb12b02ff4b76f36f9157e55ef035552fed41fd642affbf7e",
+      "input_schema_sha256": "8c4eeddab60593d51e176a1ffe37a19c5a14ae2a89a11fa1e6cbfc0b37d50ad9",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 6
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_upload_job",
+      "file": "store-media-upload-job.ts",
+      "handler_line": 7,
+      "source_sha256": "911be166c7d0bbaacbfad08244f32423538997c1881b722cde3db428c9039de1",
+      "input_schema_sha256": "fe3dfb253831a88d859de053fb692267f4c7a4ebb2ee538d3e04c80f9b066a57",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 7
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_media_library_edit",
+      "file": "store-media-library-edit.ts",
+      "handler_line": 6,
+      "source_sha256": "609641717932e1774241e3749c10fa5de0ee1ee6177e92bb9a7e673077843ff0",
+      "input_schema_sha256": "928116fe561d0d27904f9042429cb0bafd32d884f1c65d7cd2e8777060f5b9a7",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 6
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_inventory_levels",
+      "file": "store-get-inventory-levels.ts",
+      "handler_line": 10,
+      "source_sha256": "9808003d331ce0d490c73564365d7ae7f765491a7992e2926ee91c2b33f623f6",
+      "input_schema_sha256": "fd5535b79669eccf8da14d065c92b75a752964d644c897518c588def8de53b56",
+      "output_schema_sha256": "f6d91eee22438d8a308da7f0768ddda713e9ae7bda8cb5a5c674cf23f0ceced9",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "authorized staff inventory reads",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 11
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_list_low_stock",
+      "file": "store-list-low-stock.ts",
+      "handler_line": 10,
+      "source_sha256": "0753c7516e2f9d5d84bc9562a253e1f307259955ef7c8e8e5c8b81d2b5903984",
+      "input_schema_sha256": "34d50626e341560053cacb409714b1a58012fd013844f1e2cf4f060ca3475484",
+      "output_schema_sha256": "f6d91eee22438d8a308da7f0768ddda713e9ae7bda8cb5a5c674cf23f0ceced9",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "authorized staff inventory reads",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 11
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_brain_finance",
+      "file": "store-get-brain-finance.ts",
+      "handler_line": 12,
+      "source_sha256": "29f8e63bcdd3738d7f257f6d2246c64c7eabee27326505ccf54ce94c4e2865fd",
+      "input_schema_sha256": "d5e2f5afe3830a5a7fa792059d44c36127fe9d293b8f95f6e4984b8469f60a48",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 13
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_list_workflow_runs",
+      "file": "store-list-workflow-runs.ts",
+      "handler_line": 15,
+      "source_sha256": "ac2d869446f2cc9764bc34a03961982aef9dc7646c2c09af1ea2e4d0c542b877",
+      "input_schema_sha256": "682ea02de040e0e0afc93ced048302095f9f8449f7f515e8da5515af5c2f0f17",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 16
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_manage_workflow",
+      "file": "store-manage-workflow.ts",
+      "handler_line": 19,
+      "source_sha256": "82620d274def6689bc4f209b9c34df714f44428d000d1194623aac83c07ed828",
+      "input_schema_sha256": "ac39a005dea8cbb5d9f3ad1df19a401d95a40e3f5faab88c78478b206f9fd940",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "ai_operations",
+        "access": "admin",
+        "authority": "requireAdmin(ctx)",
+        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 20
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "store_adjust_inventory",
       "file": "store-adjust-inventory.ts",
       "handler_line": 11,
@@ -6333,6 +6840,296 @@
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
       "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "learn_ilwir_api",
+      "file": "learn-ilwir-api.ts",
+      "handler_line": 10,
+      "source_sha256": "da6bd791a7cf5447daa6ca6d1d3f0ee9baa0d1ccc76d9a5a38fa89086eec226c",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "ac6473d0e6c04449e4aefc6cec629b9290d30a377352d6e2b76593fc693168d6",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "search_docs_chunks",
+      "file": "search-docs-chunks.ts",
+      "handler_line": 10,
+      "source_sha256": "60dcc62585495f9accf7541b2aace6b5e97cf9072d6f6f618856509be42db63f",
+      "input_schema_sha256": "5cb4d87116e00db86bc9ddc984cc325f0391aebea2729b8b1990f9b398bad665",
+      "output_schema_sha256": "d577c09428c7f976ed8da21df4f013db58805d828b9927050f00af9bf6eb011b",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "fetch_full_docs",
+      "file": "fetch-full-docs.ts",
+      "handler_line": 10,
+      "source_sha256": "0715121fe18b52668e984695f600f916a2ad87d15fecae8b6c5d6d08e943d820",
+      "input_schema_sha256": "901a0575d3d00ca2bab51f6a2a8e2455a03fbcf3578cedf1b8fd6fe20e4cd84d",
+      "output_schema_sha256": "33ce2b3e5cc30db822b729e1c73fb671a66937e06b9970cb9d9e42a0478bf883",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "introspect_store_schema",
+      "file": "introspect-store-schema.ts",
+      "handler_line": 11,
+      "source_sha256": "a557487439af019fcf2fd147df1324fee9024c3576f6821fc400a2c6e416ce04",
+      "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
+      "output_schema_sha256": "9f5e0c1dea1cf559e8e7ef938673ac73f47627436255db9c6eefc3c7f47c7fef",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_api_version",
+      "file": "get-api-version.ts",
+      "handler_line": 11,
+      "source_sha256": "f66e133302d9ae4459e47fb71039767a43e2c533111aed21432b1e07a3b004d7",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "2d9b0035f4f36fbbd164ad6ae55160ca7bf242e8cbbb4141774c14a57192c24a",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_deprecations",
+      "file": "get-deprecations.ts",
+      "handler_line": 10,
+      "source_sha256": "078e08e9fd61b1a1b005c813c6ae0c5bbf61a62b1dab07abb2bc81a318bedf03",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "e68ca1d6d297f6cd7a87f4b80312c4d7715d26d5f720f411958ddd6047b67b7c",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_tool_examples",
+      "file": "get-tool-examples.ts",
+      "handler_line": 18,
+      "source_sha256": "109c6728af91190f7dc1c83e34522f5aafc1293ca6e460932c2fdc85949b8363",
+      "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
+      "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; read-only registered reference",
+        "resource_scope": "caller-visible registered API metadata and safe curated examples only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_tool_help",
+      "file": "get-tool-help.ts",
+      "handler_line": 20,
+      "source_sha256": "7887d3a5a5766167e9c03abb3726788d62943d3e2cc86b012c279ac5916f6712",
+      "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
+      "output_schema_sha256": "eb6695a607286983cdb8bdd827a40de65a5bc29df4b8829614995d7ecd79d77f",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; no tool execution",
+        "resource_scope": "caller-visible registered metadata and own role eligibility only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "validate_tool_payload",
+      "file": "validate-tool-payload.ts",
+      "handler_line": 18,
+      "source_sha256": "abc0b4bb2ee4494a4a31dcecbe615679b083618199b99bbf63f43e17008a5e28",
+      "input_schema_sha256": "6e56b0005d5885f5c724595019d0996624a66b2621720cd15af8c002603c51a6",
+      "output_schema_sha256": "7a20abeb788db6df1b46ed2018c37cfa8361497726075e1fdeeefa7a5b5c30ac",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; no tool execution",
+        "resource_scope": "caller-visible registered metadata and own role eligibility only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_my_permissions",
+      "file": "get-my-permissions.ts",
+      "handler_line": 19,
+      "source_sha256": "6d2fae1101cfd9370b2978a3432df9bbc4bddeeb0cd30301ae359718e9ed00e4",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "a9b6807a7363a60aa6257cc51ca645fe7b4ef20c508e279c0251d665f3e83d0a",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified caller role resolution; no tool execution",
+        "resource_scope": "caller-visible registered metadata and own role eligibility only",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },

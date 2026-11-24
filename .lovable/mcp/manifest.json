@@ -663,7 +663,7 @@
       {
         "name": "ilwir_generate_product_page_draft",
         "title": "ILWIR: generate product page draft",
-        "description": "Admin-only. Draft hero/benefits/story/FAQ/SEO from real product data. Draft only — never saved.",
+        "description": "Admin-only. Draft product-kind-aware hero, benefits, story, pillars, purchase journey, FAQ, SEO and media instructions from real product data. Use the 1600x2000 4:5 image master and authored facts only. Draft only — never saved.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -769,7 +769,7 @@
       {
         "name": "ilwir_generate_product_media_plan",
         "title": "ILWIR: generate product media plan",
-        "description": "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Draft only; it never edits images or publishes products.",
+        "description": "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Uses 1600x2000 4:5, whole product contained, truthful posters, readable text, no upscaling. Draft only; it never edits images or publishes products.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1106,7 +1106,7 @@
       {
         "name": "store_create_product_draft",
         "title": "Create a product draft (inactive)",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. Select the correct product kind and fulfillment capabilities. After creation, use store_update_product_draft for factual benefits, pillars and FAQ; use save_product_draft.page_sections then publish_product_page for ordered content. Media: 1600x2000 (4:5), WebP/AVIF, whole product visible, no clipped text, specific alt text. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1269,7 +1269,7 @@
       {
         "name": "store_update_product_draft",
         "title": "Update a product draft (visibility untouched)",
-        "description": "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. Never invent values the admin did not provide.",
+        "description": "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. For PDP content use description (short paragraphs and verified facts), metadata.benefits (SKU-specific strings), pillars (iman, leadership, workrate, ikhlas, respect), use save_product_draft.page_sections then publish_product_page for ordered custom sections, and faq. Read existing metadata and preserve unrelated keys. Do not copy apparel claims to downloads, external items or XP. Use 1600x2000 4:5 master, WebP/AVIF, short edge >=1200 px, <=1.5 MB, specific alt text. Never invent values the admin did not provide.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -7761,7 +7761,7 @@
       {
         "name": "store_rerun_publish_effects",
         "title": "Re-run publish effects for a product",
-        "description": "Staff only (admin/super_admin/store_manager). Re-runs the publish side effects (product SEO fill, auto article upsert, launch announcement) for an already-published product. Use this to retry an effect that failed when the product was published. Audited. Returns the per-step effects result.",
+        "description": "Staff only (admin/super_admin/store_manager). Re-runs the publish side effects (product SEO fill, article research queue, launch announcement) for an already-published product. Use this to retry an effect that failed when the product was published. Audited. Returns the per-step effects result.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -10785,6 +10785,1528 @@
         "outputSchema": null
       },
       {
+        "name": "store_list_pages",
+        "title": "List visual pages",
+        "description": "Admin-only paginated listing of visual pages, templates and their revision/publication pointers. Does not include unpublished content.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9-]*$",
+              "default": ""
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_page",
+        "title": "Read visual page draft and revision history",
+        "description": "Admin-only exact working-copy document, typed section/block IDs, version, release pointers and latest 100 revision records. Use before editing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_list_section_types",
+        "title": "Visual page authoring schema",
+        "description": "Admin-only authoring settings and allowed section/block types; no arbitrary code. Use stable UUIDs and parentId for nested blocks.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_visual_page_mutate",
+        "title": "Preview or confirm visual page change",
+        "description": "Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. Public pages use /pages/{slug}; templates and QA drafts never publish.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expected": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "save",
+                    "restore",
+                    "publish",
+                    "schedule",
+                    "unpublish",
+                    "rollback",
+                    "archive",
+                    "unarchive"
+                  ]
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "landing",
+                    "campaign",
+                    "faq",
+                    "policy",
+                    "template"
+                  ]
+                },
+                "document": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "default": ""
+                    },
+                    "ogImage": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "default": ""
+                    },
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "brand",
+                            "sans",
+                            "serif"
+                          ],
+                          "default": "brand"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "dark",
+                            "light"
+                          ],
+                          "default": "dark"
+                        },
+                        "spacing": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "normal",
+                            "roomy"
+                          ],
+                          "default": "normal"
+                        },
+                        "button": {
+                          "type": "string",
+                          "enum": [
+                            "rounded",
+                            "pill"
+                          ],
+                          "default": "rounded"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "default": {}
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "hero_image",
+                              "hero_video",
+                              "slideshow",
+                              "featured_product",
+                              "product_grid",
+                              "collection_grid",
+                              "collection_carousel",
+                              "rich_text",
+                              "image_with_text",
+                              "video_with_text",
+                              "comparison",
+                              "benefits",
+                              "faq",
+                              "testimonials",
+                              "countdown",
+                              "offer_banner",
+                              "size_guide",
+                              "related_products",
+                              "articles",
+                              "trusted_info",
+                              "navigation",
+                              "announcement",
+                              "group",
+                              "heading",
+                              "text",
+                              "image",
+                              "video",
+                              "button",
+                              "faq_item",
+                              "testimonial",
+                              "feature",
+                              "table_row"
+                            ]
+                          },
+                          "visible": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "mobile",
+                              "desktop",
+                              "hidden"
+                            ],
+                            "default": "all"
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "heading": {
+                                "type": "string",
+                                "maxLength": 160,
+                                "default": ""
+                              },
+                              "text": {
+                                "type": "string",
+                                "maxLength": 2400,
+                                "default": ""
+                              },
+                              "image": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "mobileImage": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "video": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "poster": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "alt": {
+                                "type": "string",
+                                "maxLength": 240,
+                                "default": ""
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "default": ""
+                              },
+                              "href": {
+                                "type": "string",
+                                "maxLength": 400,
+                                "default": ""
+                              },
+                              "endsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": ""
+                                  }
+                                ],
+                                "default": ""
+                              },
+                              "align": {
+                                "type": "string",
+                                "enum": [
+                                  "left",
+                                  "center",
+                                  "right"
+                                ],
+                                "default": "left"
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "default",
+                                  "muted",
+                                  "accent"
+                                ],
+                                "default": "default"
+                              },
+                              "spacing": {
+                                "type": "string",
+                                "enum": [
+                                  "compact",
+                                  "normal",
+                                  "roomy"
+                                ],
+                                "default": "normal"
+                              },
+                              "maxItems": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "default": 4
+                              },
+                              "productSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/request/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "cells": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 160
+                                },
+                                "maxItems": 6,
+                                "default": []
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "parentId",
+                          "kind",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100,
+                      "default": []
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
+                "targetRevision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "publishAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "expected",
+                "requestId",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            "token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_visual_page_receipt",
+        "title": "Recover visual page mutation receipt",
+        "description": "Admin-only receipt lookup by the requestId previously used by this actor. If confirm timed out, check this before retrying.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_library_list",
+        "title": "List shared media",
+        "description": "Admin-only search, folder and format filtering of verified public assets.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "search": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9 ._-]*$",
+              "default": ""
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$"
+            },
+            "mime": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "image/gif",
+                "video/mp4",
+                "video/webm",
+                "application/pdf"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_upload_create",
+        "title": "Create signed private staging upload",
+        "description": "Admin only. Explicit public rights required. Returns a short-lived signed upload for exact declared bytes and MIME. Upload to this URL before finalizing. Never use for paid files.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$",
+              "default": ""
+            },
+            "mime": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "image/gif",
+                "video/mp4",
+                "video/webm",
+                "application/pdf"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 20971520
+            },
+            "publicLicensed": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "requestId",
+            "name",
+            "mime",
+            "bytes",
+            "publicLicensed"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_upload_job",
+        "title": "Check, finalize or cancel media upload",
+        "description": "Admin-only actor-owned upload. Finalize verifies bytes and immutable checksum; retries bounded. Cancel pending or failed jobs. Status recovers persisted result.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "status",
+                "finalize",
+                "cancel"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_library_edit",
+        "title": "Edit verified asset details",
+        "description": "Admin-only version-checked metadata edit or archive. Does not delete bytes or modify existing references.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$"
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "focalX": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "focalY": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "expected",
+            "name",
+            "folder",
+            "alt",
+            "focalX",
+            "focalY",
+            "archived"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_inventory_levels",
+        "title": "Read physical variant inventory levels",
+        "description": "Staff only. Real current on-hand, held and available inventory for physical variants; optional product scope and stable UUID cursor. Invalid stock is reported as reconciliation required, not silently clamped. Global inventory only, not location allocations. Follow next_cursor until complete.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cursor": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "on_hand": {
+                        "type": "integer"
+                      },
+                      "reserved": {
+                        "type": "integer"
+                      },
+                      "available": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finite": {
+                        "type": "boolean"
+                      },
+                      "catalog_live": {
+                        "type": "boolean"
+                      },
+                      "reconciliation_required": {
+                        "type": "boolean"
+                      },
+                      "preorder": {
+                        "type": "boolean"
+                      },
+                      "policy_supported": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "product_id",
+                      "title",
+                      "sku",
+                      "size",
+                      "color",
+                      "on_hand",
+                      "reserved",
+                      "available",
+                      "finite",
+                      "catalog_live",
+                      "reconciliation_required",
+                      "preorder",
+                      "policy_supported"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "scanned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "global_variant_inventory"
+                },
+                "threshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "items",
+                "next_cursor",
+                "complete",
+                "scanned",
+                "scope",
+                "threshold"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_list_low_stock",
+        "title": "List low available stock for physical variants",
+        "description": "Staff only. Lists live finite-inventory SKUs with available units below the threshold (default 10), including invalid counts requiring reconciliation. Excludes digital, drafts and preorder/unlimited inventory. Cursor advances over scanned variants; an empty page with next_cursor is not the end. Read only; does not send stock alerts.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "cursor": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "threshold": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 10
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "on_hand": {
+                        "type": "integer"
+                      },
+                      "reserved": {
+                        "type": "integer"
+                      },
+                      "available": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finite": {
+                        "type": "boolean"
+                      },
+                      "catalog_live": {
+                        "type": "boolean"
+                      },
+                      "reconciliation_required": {
+                        "type": "boolean"
+                      },
+                      "preorder": {
+                        "type": "boolean"
+                      },
+                      "policy_supported": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "product_id",
+                      "title",
+                      "sku",
+                      "size",
+                      "color",
+                      "on_hand",
+                      "reserved",
+                      "available",
+                      "finite",
+                      "catalog_live",
+                      "reconciliation_required",
+                      "preorder",
+                      "policy_supported"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "scanned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "global_variant_inventory"
+                },
+                "threshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "items",
+                "next_cursor",
+                "complete",
+                "scanned",
+                "scope",
+                "threshold"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_brain_finance",
+        "title": "Store Brain: reconciled weekly finance and account repeat buyers",
+        "description": "Admin only; actual orders, captures and confirmed refunds grouped by currency and Malaysia calendar week. Cohort basis is order creation date as of read, not cash-flow period or merchandise net sales. Account retention is current non-fully-refunded registered buyers also buying in comparable prior week. Unknown amounts stay null; no profit estimate without reliable historical costs.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "weeks_ago": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_list_workflow_runs",
+        "title": "Store: inspect workflows and actual run receipts",
+        "description": "Admin-only read of persistent workflow configurations, cursor-paginated and filterable history, step receipts, budgets and unacknowledged dead letters. Supply request_id to inspect your exact previously recorded command receipt after a timeout. Does not execute or activate workflows.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "filter": {
+              "type": "object",
+              "properties": {
+                "workflow_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "retry_wait",
+                    "completed",
+                    "skipped",
+                    "cancelled",
+                    "dead_letter"
+                  ]
+                },
+                "before_created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "before_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_workflow",
+        "title": "Store: manage persistent workflows (preview and confirm)",
+        "description": "Admin-only. Creates or edits a draft, activates or pauses an exact workflow version, queues an isolated dry-run test, cancels a queued run, retries a dead-lettered local run once, acknowledges an internal failure or changes the bounded execution budget. First preview the exact command; then repeat with its signed one-use token after owner approval. Only allow-listed workflow actions are supported; no customer messages or financial changes. A queued test is not an executed test. Read store_list_workflow_runs after any timeout.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "workflow_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "run_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "retry_wait",
+                            "completed",
+                            "skipped",
+                            "cancelled",
+                            "dead_letter"
+                          ]
+                        },
+                        "before_created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "before_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "create"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "daily",
+                            "weekly",
+                            "product.published",
+                            "product.updated",
+                            "product.unpublished",
+                            "price.changed",
+                            "inventory.changed",
+                            "inventory.replenished",
+                            "order.created",
+                            "order.paid",
+                            "order.refunded",
+                            "payment.updated",
+                            "refund.settled",
+                            "entitlement.granted",
+                            "entitlement.revoked"
+                          ]
+                        },
+                        "condition": {
+                          "type": "string",
+                          "enum": [
+                            "always",
+                            "product_public"
+                          ]
+                        },
+                        "actions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "catalog_snapshot",
+                              "article_snapshot",
+                              "article_research",
+                              "inventory_snapshot",
+                              "price_parity_snapshot",
+                              "order_ledger_snapshot",
+                              "article_job_snapshot"
+                            ]
+                          },
+                          "minItems": 1,
+                          "maxItems": 4
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "trigger",
+                        "condition",
+                        "actions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "edit"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/name"
+                        },
+                        "trigger": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/trigger"
+                        },
+                        "condition": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/condition"
+                        },
+                        "actions": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/actions"
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "trigger",
+                        "condition",
+                        "actions",
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "activate"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/id"
+                        },
+                        "version": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/version"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "pause"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "$ref": "#/properties/command/anyOf/3/properties/body"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "retry"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "acknowledge"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "budget"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "daily_attempt_limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 500
+                        },
+                        "max_per_tick": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "daily_attempt_limit",
+                        "max_per_tick"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "test"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/id"
+                        },
+                        "version": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/version"
+                        },
+                        "product_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "cancel"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "store_adjust_inventory",
         "title": "Preview or confirm an audited physical inventory adjustment",
         "description": "Staff only. Preview a counted target on-hand quantity (not available quantity) and reason; confirm with the exact signed token and snapshot after owner authorization. Held stock cannot be consumed. Identical retries return the original receipt; no mutation on preview. Uses the existing variant stock and reservations, not a separate inventory balance.",
@@ -11301,6 +12823,902 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "learn_ilwir_api",
+        "title": "Learn the ILWIR API and safe agent workflow",
+        "description": "Read-only onboarding for authenticated agents. Explains current role-visible discovery, schema inspection, argument validation, execution and receipt verification; distinguishes merchant MCP from buyer transport.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "visible_tools": {
+                  "type": "integer"
+                },
+                "merchant_resource": {
+                  "type": "string"
+                },
+                "buyer_resource": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "aliases": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capability": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "string"
+                      },
+                      "caveat": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "capability",
+                      "tool",
+                      "caveat"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "visible_tools",
+                "merchant_resource",
+                "buyer_resource",
+                "steps",
+                "aliases",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "search_docs_chunks",
+        "title": "Search role-visible tool documentation",
+        "description": "Read-only searchable documentation derived from currently registered tool descriptions, exact policy metadata and input fields. Returns stable tool reference IDs for fetch_full_docs. Search does not execute tools or expose hidden tools.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "domain": {
+              "type": "string",
+              "enum": [
+                "merchant",
+                "buyer",
+                "customer",
+                "developer",
+                "ai_operations"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 10
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string",
+                        "enum": [
+                          "merchant",
+                          "buyer",
+                          "customer",
+                          "developer",
+                          "ai_operations"
+                        ]
+                      },
+                      "access": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string"
+                      },
+                      "read_only": {
+                        "type": "boolean"
+                      },
+                      "input_fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "output_schema_declared": {
+                        "type": "boolean"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
+                        "type": "string"
+                      },
+                      "confirmation": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "idempotency": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "description",
+                      "domain",
+                      "access",
+                      "risk",
+                      "read_only",
+                      "input_fields",
+                      "output_schema_declared",
+                      "authority",
+                      "resource_scope",
+                      "confirmation",
+                      "idempotency"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "version",
+                "total",
+                "items",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "fetch_full_docs",
+        "title": "Fetch an authorized tool reference and schema",
+        "description": "Read-only exact tool documentation by tool:<registered_name> returned by search_docs_chunks. Includes SDK-generated input and declared output schema as JSON strings and current role-policy metadata. No arbitrary file, URL or database access.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^tool:[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string",
+                      "enum": [
+                        "merchant",
+                        "buyer",
+                        "customer",
+                        "developer",
+                        "ai_operations"
+                      ]
+                    },
+                    "access": {
+                      "type": "string"
+                    },
+                    "risk": {
+                      "type": "string"
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    },
+                    "input_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "output_schema_declared": {
+                      "type": "boolean"
+                    },
+                    "authority": {
+                      "type": "string"
+                    },
+                    "resource_scope": {
+                      "type": "string"
+                    },
+                    "confirmation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "idempotency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "domain",
+                    "access",
+                    "risk",
+                    "read_only",
+                    "input_fields",
+                    "output_schema_declared",
+                    "authority",
+                    "resource_scope",
+                    "confirmation",
+                    "idempotency"
+                  ],
+                  "additionalProperties": false
+                },
+                "input_schema_json": {
+                  "type": "string"
+                },
+                "output_schema_json": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recovery": {
+                  "type": "string"
+                },
+                "verification": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "reference",
+                "input_schema_json",
+                "output_schema_json",
+                "recovery",
+                "verification"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "introspect_store_schema",
+        "title": "Inspect a role-visible registered API schema",
+        "description": "Read-only contract introspection for an authorized registered tool. Returns exact SDK-generated input and declared output JSON Schema, not unrestricted SQL, database metadata, records or secrets.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "input_schema_json": {
+                  "type": "string"
+                },
+                "output_schema_json": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "name",
+                "input_schema_json",
+                "output_schema_json",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_api_version",
+        "title": "Get the executing ILWIR contract version",
+        "description": "Read-only. Reports the executing common contract and documentation format versions and role-visible registry size. Does not claim a deployment SHA or negotiated protocol version.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "contract_version": {
+                  "type": "string"
+                },
+                "documentation_version": {
+                  "type": "string"
+                },
+                "visible_tools": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contract_version",
+                "documentation_version",
+                "visible_tools",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_deprecations",
+        "title": "Read current documented compatibility guidance",
+        "description": "Read-only. Returns currently documented role-visible compatibility equivalents; does not declare an existing tool removed or deprecated without a recorded policy.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "known_deprecations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "compatibility": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capability": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "string"
+                      },
+                      "caveat": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "capability",
+                      "tool",
+                      "caveat"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "known_deprecations",
+                "compatibility",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_tool_examples",
+        "title": "Get schema-validated safe argument examples",
+        "description": "Read-only curated examples validated against the actual registered input shape, never executed. No invented product, order, asset or page IDs; unavailable examples are explicitly reported.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "examples_json": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "coverage": {
+                  "type": "string",
+                  "enum": [
+                    "validated_examples",
+                    "not_authored"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "name",
+                "examples_json",
+                "coverage",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_tool_help",
+        "title": "Get help for an authorized ILWIR tool",
+        "description": "Read-only. Inspect a registered tool's role eligibility, input fields, declared output coverage and action guidance. Use the exact MCP tools/list inputSchema for parameter types; this never grants resource access or executes the tool.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string"
+                },
+                "risk": {
+                  "type": "string"
+                },
+                "read_only": {
+                  "type": "boolean"
+                },
+                "input_fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "output_schema_declared": {
+                  "type": "boolean"
+                },
+                "authority": {
+                  "type": "string"
+                },
+                "resource_scope": {
+                  "type": "string"
+                },
+                "confirmation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "idempotency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "description",
+                "domain",
+                "access",
+                "risk",
+                "read_only",
+                "input_fields",
+                "output_schema_declared",
+                "authority",
+                "resource_scope",
+                "confirmation",
+                "idempotency",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_tool_payload",
+        "title": "Validate arguments without executing an ILWIR tool",
+        "description": "Read-only preflight for a role-visible registered tool. Pass the proposed arguments as a JSON object string (up to 16000 characters). Checks the actual input shape and rejects unknown top-level fields; never executes, echoes values, approves a mutation, or verifies business rules.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            },
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "name",
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_my_permissions",
+        "title": "Inspect your verified ILWIR role eligibility",
+        "description": "Read-only. Resolve the caller's current staff roles and host eligibility using the existing authenticated RLS and role resolver. Reports role-visible tool count, not access to any particular order, session, payment or private record.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "staff_roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "host_eligible": {
+                  "type": "boolean"
+                },
+                "visible_tool_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "staff_roles",
+                "host_eligible",
+                "visible_tool_count",
+                "checked_at",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "omni_discover_capabilities",

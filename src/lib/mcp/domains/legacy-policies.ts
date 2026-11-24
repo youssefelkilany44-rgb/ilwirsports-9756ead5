@@ -90,3 +90,14 @@ add(["admin_article_agent_status","admin_article_agent_plan","admin_article_edit
 // Explicit source inventory parity for Agent02; module metadata supplies runtime risk/confirmation.
 add(["store_adjust_inventory","store_get_inventory_history","store_preview_tax"],
   {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"canonical staff inventory or quote service; signed adjustment confirmation and receipt"});
+add(["get_tool_help","validate_tool_payload","get_my_permissions"],
+  {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified caller role resolution; no tool execution",resource_scope:"caller-visible registered metadata and own role eligibility only"});
+add(["learn_ilwir_api","search_docs_chunks","fetch_full_docs","introspect_store_schema","get_api_version","get_deprecations","get_tool_examples"],
+  {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified caller role resolution; read-only registered reference",resource_scope:"caller-visible registered API metadata and safe curated examples only"});
+
+add(["store_get_inventory_levels","store_list_low_stock"],
+  {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"authorized staff inventory reads"});
+add(["store_list_pages","store_get_page","store_list_section_types","store_visual_page_mutate","store_get_visual_page_receipt","store_media_library_list","store_media_upload_create","store_media_upload_job","store_media_library_edit"],
+  {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized visual page and media operations; version and actor checks"});
+add(["store_get_brain_finance","store_list_workflow_runs","store_manage_workflow"],
+  {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized analytics and workflow controls; signed confirmation for workflow mutation"});

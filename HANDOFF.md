@@ -8416,3 +8416,8 @@ See docs/agentic/omnicommerce/agent02-commerce-handoff.md for isolated commerce 
 ## 2026-11-24 — OmniCommerce Agent 03 checkpoint
 
 Isolated `feat/omnicommerce-03-theme-media` at `D:/app/ilwir-omnicommerce-agent03`. Theme authoring/released snapshot projection, responsive hero, countdown and rich text, editor staging and typed MCP proposal implemented in source; 77/77 focused tests passed, including 21 new contract tests and 5 auth race tests. Restored exact prior A-B-A guard from 03ff8f83e to pass mandatory reviewer. No production mutation, migration, or deployment. Registry-count mismatch (150 expected vs 170 baseline) assigned to Agent 01; no registry edits. Full scope/live acceptance remains OPEN; Agent 05 owns integration. See `specs/037-store-commerce-reliability/agent03-omnicommerce-theme-media-handoff-20261124.md` for file manifest and remaining requirements.
+## 2026-11-24 OmniCommerce Agent01 developer preflight sub-lane
+Isolated feat/omnicommerce-01-developer-r3 from e2bf61f3b; see docs/omnicommerce/agent01-round3-developer-preflight.md. Three new read-only typed guidance tools, 176 registered, 6 output declarations. Source tests 42/42; no production changes or full acceptance. Coordinate with original Agent01 and Agent05 before integration.
+
+## 2026-11-24 Agent01 Round4 developer reference
+See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional real read-only tools, 183 source registrations, 13 output declarations, 41/41 regression. Merge through Agent05 and regenerate combined registry; no production acceptance.
