@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 import { loadFeedItems } from "@/lib/store-feed.server";
-import { reconcileChannelSnapshot, previewMerchantProductInput } from "@/lib/store-channel-reconciliation";
+import { reconcileChannelSnapshot, previewMerchantProductInput } from "@/lib/store-channel-reconciliation.server";
 export default defineTool({
   name:"store_reconcile_channel_prices",
   title:"Store channel price and availability reconciliation",

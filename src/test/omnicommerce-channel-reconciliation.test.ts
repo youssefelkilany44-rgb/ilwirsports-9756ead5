@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {parseFeedPrice,previewMerchantProductInput,reconcileChannelSnapshot} from "@/lib/store-channel-reconciliation";
+import {parseFeedPrice,previewMerchantProductInput,reconcileChannelSnapshot} from "@/lib/store-channel-reconciliation.server";
 import type {FeedItem} from "@/lib/store-feed.server";
 const item:FeedItem={id:"offer-1",itemGroupId:"group",title:"Kit",description:"Actual kit",link:"https://ilwirsports.app/product/kit",imageLink:"https://example.com/kit.jpg",additionalImages:[],availability:"in_stock",price:"79.05 MYR",condition:"new",brand:"ILWIR"};
 describe("channel reconciliation",()=>{
