@@ -2,9 +2,9 @@ import {z} from "zod";
 import {pageSlug} from "./visual-page";
 import {safeThemeMedia} from "./homepage-theme";
 export const SHARE_ORIGIN="https://ilwirsports.app";
-export const shareInputSchema=z.object({kind:z.enum(["product","article","page"]),slug:pageSlug,campaign:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional()}).strict();
+export const shareInputSchema=z.object({kind:z.enum(["product","article","page","collection"]),slug:pageSlug,campaign:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional()}).strict();
 export type ShareInput=z.infer<typeof shareInputSchema>;
-const paths={product:"product",article:"blog",page:"pages"} as const;
+const paths={product:"product",article:"blog",page:"pages",collection:"collections"} as const;
 export function shareCanonical(input:ShareInput){
  const d=shareInputSchema.parse(input);
  if(/^qa(-|$)/.test(d.slug))throw new Error("Private or QA entity cannot be shared.");

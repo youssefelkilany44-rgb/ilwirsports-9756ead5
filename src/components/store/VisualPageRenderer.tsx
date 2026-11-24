@@ -1,3 +1,4 @@
+import type {PublicCollection} from "@/lib/store/collection-release";
 import {pickVisualItems,publicVisualDocument,type VisualArticleItem} from "@/lib/store/visual-sources";
 import {useEffect,useState} from "react";
 import {childrenOf,type VisualDocument,type VisualNode} from "@/lib/store/visual-page";
@@ -49,7 +50,16 @@ function ArticleTiles({node,articles,preview}:{node:VisualNode;articles:VisualAr
  <span className="mt-2 block break-words text-sm font-semibold">{item.title}</span>{item.excerpt&&<p className="mt-2 line-clamp-3 break-words text-xs opacity-80">{item.excerpt}</p>}
  </a>)}</div>;
 }
-export function VisualPageRenderer({document:source,products=[],articles=[],preview=false,viewport="responsive"}:{document:VisualDocument;products?:VisualCatalogItem[];articles?:VisualArticleItem[];preview?:boolean;viewport?:"responsive"|"mobile"|"desktop"}){
+function CollectionTiles({node,collections,preview}:{node:VisualNode;collections:PublicCollection[];preview:boolean}){
+ const shown=pickVisualItems(collections,node.settings.collectionSlugs,node.settings.maxItems);
+ if(!shown.length)return <p className="text-sm opacity-70">No matching released collections are available.</p>;
+ const carousel=node.kind==="collection_carousel";
+ return <div className={carousel?"flex gap-3 overflow-x-auto snap-x pb-2":"grid grid-cols-2 gap-3 sm:grid-cols-3"}>{shown.map(c=><a key={c.id} href={preview?undefined:"/collections/"+c.slug} aria-disabled={preview||undefined} className={(carousel?"min-w-[75%] snap-start sm:min-w-[42%] ":"")+"min-w-0 rounded-xl border border-current/15 p-3 text-left hover:border-emerald-500 focus-visible:outline"}>
+ {c.image&&<img src={c.image} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-contain"/>}
+ <span className="mt-2 block break-words text-sm font-semibold">{c.title}</span>{c.subtitle&&<p className="mt-1 line-clamp-3 text-xs break-words">{c.subtitle}</p>}
+ </a>)}</div>;
+}
+export function VisualPageRenderer({document:source,products=[],articles=[],collections=[],preview=false,viewport="responsive"}:{document:VisualDocument;products?:VisualCatalogItem[];articles?:VisualArticleItem[];collections?:PublicCollection[];preview?:boolean;viewport?:"responsive"|"mobile"|"desktop"}){
  const doc=publicVisualDocument(source);
  const show=(n:VisualNode)=>viewport==="responsive"?visibility[n.visible]:n.visible==="hidden"||(n.visible!=="all"&&n.visible!==viewport)?"hidden":"";
  const buttonStyle=doc.settings.button==="pill"?"rounded-full":"rounded-lg";
@@ -73,6 +83,7 @@ export function VisualPageRenderer({document:source,products=[],articles=[],prev
     {(n.kind==="image_with_text"||n.kind==="video_with_text")?<div className="grid items-center gap-5 md:grid-cols-2">{artwork}{copy}</div>:<>{artwork}{copy}</>}
     {gridKinds.has(n.kind)&&<ProductTiles node={n} products={products} preview={preview}/>}
     {n.kind==="articles"&&<ArticleTiles node={n} articles={articles} preview={preview}/>}
+    {(n.kind==="collection_grid"||n.kind==="collection_carousel")&&<CollectionTiles node={n} collections={collections} preview={preview}/>}
     {n.kind==="countdown"&&s.endsAt&&<Timer endsAt={s.endsAt}/>}
     {kids.length>0&&(n.kind==="comparison"||n.kind==="size_guide"?<div role="table" aria-label={s.heading||"Comparison"} className="overflow-x-auto">{kids.map(render)}</div>:<div className={childLayout}>{kids.map(render)}</div>)}
    </>;

@@ -1,3 +1,4 @@
+import {getVisualCollectionsFn} from "@/lib/store/collection-release.functions";
 import {visualSourceRequest} from "@/lib/store/visual-sources";
 import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 import {createFileRoute,notFound} from "@tanstack/react-router";
@@ -10,12 +11,13 @@ export const Route=createFileRoute("/pages/$slug")({
   if(!pageSlug.safeParse(params.slug).success)throw notFound();
   const page=await readLiveVisualPageFn({data:{slug:params.slug}});
   if(!page)throw notFound();
-  const product=visualSourceRequest(page.document,"product"),article=visualSourceRequest(page.document,"article");
-  const [products,articles]=await Promise.all([
+  const product=visualSourceRequest(page.document,"product"),article=visualSourceRequest(page.document,"article"),collection=visualSourceRequest(page.document,"collection");
+  const [products,articles,collections]=await Promise.all([
    product.enabled?getVisualCatalogFn({data:{slugs:product.slugs,latest:product.latest}}):Promise.resolve([]),
    article.enabled?getVisualArticlesFn({data:{slugs:article.slugs,latest:article.latest}}):Promise.resolve([]),
+   collection.enabled?getVisualCollectionsFn({data:{slugs:collection.slugs,latest:collection.latest}}):Promise.resolve([]),
   ]);
-  return {page,products,articles};
+  return {page,products,articles,collections};
  },
  head:({loaderData})=>{
   if(!loaderData)return {meta:[{name:"robots",content:"noindex,nofollow"}]};
@@ -25,5 +27,5 @@ export const Route=createFileRoute("/pages/$slug")({
   const title=doc.title+" | "+APP_BRAND;
   return {meta:[{title},{name:"description",content:doc.description},{name:"robots",content:"index,follow"},{property:"og:title",content:title},{property:"og:description",content:doc.description},{property:"og:url",content:canonical},{property:"og:type",content:"website"},...entitySocialMeta({title,description:doc.description,image})],links:[{rel:"canonical",href:canonical}]};
  },
- component:()=>{const {page,products,articles}=Route.useLoaderData();return <main className="mx-auto max-w-7xl px-2 py-4 sm:px-6"><nav aria-label="Store navigation" className="mb-4 flex items-center justify-between px-2"><a href="/store" className="min-h-11 py-3 text-sm font-semibold">ILWIR SPORTS · Store</a></nav><VisualPageRenderer document={page.document} products={products} articles={articles}/></main>;},
+ component:()=>{const {page,products,articles,collections}=Route.useLoaderData();return <main className="mx-auto max-w-7xl px-2 py-4 sm:px-6"><nav aria-label="Store navigation" className="mb-4 flex items-center justify-between px-2"><a href="/store" className="min-h-11 py-3 text-sm font-semibold">ILWIR SPORTS · Store</a></nav><VisualPageRenderer document={page.document} products={products} articles={articles} collections={collections}/></main>;},
 });

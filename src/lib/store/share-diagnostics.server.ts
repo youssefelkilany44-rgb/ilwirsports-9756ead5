@@ -89,6 +89,7 @@ export async function inspectStoreShare(actor:string,input:unknown){
   const {data,error}=await getPublicStoreClient().from("store_public_products").select("slug").eq("slug",d.slug).maybeSingle();
   if(error)throw new Error("Public catalogue unavailable.");eligible=!!data;
  }else if(d.kind==="page"){eligible=!!(await (await import("./visual-page.server")).readLiveVisualPage(d.slug));}
+ else if(d.kind==="collection"){eligible=!!(await (await import("./collection-release.server")).readVisualCollections({slugs:[d.slug],latest:false})).find(c=>c.slug===d.slug);}
  else{eligible=(await (await import("./visual-articles.server")).readVisualArticles([d.slug],false)).some(a=>a.slug===d.slug);}
  return checkShare(d,eligible,process.env.SUPABASE_URL);
 }

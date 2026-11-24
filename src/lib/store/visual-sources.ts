@@ -15,9 +15,9 @@ export function publicVisualDocument(doc:VisualDocument):VisualDocument{
  return {...doc,nodes:doc.nodes.filter(n=>visible.has(n.id))};
 }
 const productKinds=new Set(["featured_product","product_grid","related_products"]);
-export function visualSourceRequest(doc:VisualDocument,kind:"product"|"article"){
- const nodes=publicVisualDocument(doc).nodes.filter(n=>kind==="product"?productKinds.has(n.kind):n.kind==="articles");
- const read=(n:VisualNode)=>kind==="product"?n.settings.productSlugs:n.settings.articleSlugs;
+export function visualSourceRequest(doc:VisualDocument,kind:"product"|"article"|"collection"){
+ const nodes=publicVisualDocument(doc).nodes.filter(n=>kind==="product"?productKinds.has(n.kind):kind==="article"?n.kind==="articles":n.kind==="collection_grid"||n.kind==="collection_carousel");
+ const read=(n:VisualNode)=>kind==="product"?n.settings.productSlugs:kind==="article"?n.settings.articleSlugs:n.settings.collectionSlugs;
  return {enabled:nodes.length>0,slugs:[...new Set(nodes.flatMap(read))].filter(s=>pageSlug.safeParse(s).success).slice(0,100),latest:nodes.some(n=>read(n).length===0)};
 }
 export function pickVisualItems<T extends {slug:string;latest?:boolean}>(items:T[],slugs:string[],max:number){

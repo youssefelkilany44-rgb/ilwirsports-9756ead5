@@ -10,7 +10,7 @@ export const isSection = (kind:string) => sectionSet.has(kind);
 const visibility = z.enum(["all","mobile","desktop","hidden"]);
 const boundedText = (max:number) => z.string().max(max).default("");
 const media = z.string().max(2048).refine(v=>v===""||safeThemeMedia(v)!==null,"Use public artwork; no signed or private URLs.").default("");
-export const pageHref = z.string().max(400).refine(v => v === "" || /^\/(?:store|privacy|terms|shipping-returns|guidelines|(?:product|pages|blog)\/[a-z0-9]+(?:-[a-z0-9]+)*|blog)$/.test(v),"Use a canonical public page link.");
+export const pageHref = z.string().max(400).refine(v => v === "" || /^\/(?:store|privacy|terms|shipping-returns|guidelines|(?:product|pages|blog|collections)\/[a-z0-9]+(?:-[a-z0-9]+)*|blog)$/.test(v),"Use a canonical public page link.");
 const nodeSettings = z.object({
  heading:boundedText(160), text:boundedText(2400), image:media, mobileImage:media, video:media, poster:media,
  alt:boundedText(240), label:boundedText(80), href:pageHref.default(""),
@@ -21,6 +21,7 @@ const nodeSettings = z.object({
  maxItems:z.number().int().min(1).max(12).default(4),
  productSlugs:z.array(pageSlug).max(12).default([]),
  articleSlugs:z.array(pageSlug).max(12).default([]),
+ collectionSlugs:z.array(pageSlug).max(12).default([]),
  cells:z.array(z.string().max(160)).max(6).default([]),
 }).strict();
 export const visualNodeSchema = z.object({
