@@ -91,6 +91,35 @@ describe("preview auth storage response ordering", () => {
     expect(await read).toBeNull();
   });
 
+  it("does not re-query the editor after logout during the first-get retry delay", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    await vi.advanceTimersByTimeAsync(2000);
+    const remove = storage.removeItem(key);
+    reply(1);
+    await remove;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
+    expect(await read).toBeNull();
+  });
+
+  it("does not re-query after an A-B-A account transition during retry delay", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    await vi.advanceTimersByTimeAsync(2000);
+    const b = storage.setItem(key, "account-b");
+    reply(1, "account-b");
+    await b;
+    const a = storage.setItem(key, "account-a");
+    reply(2, "account-a");
+    await a;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(sent.filter((m) => m.type === "lovable-preview-auth:get")).toHaveLength(1);
+    expect(await read).toBe("account-a");
+  });
+
   it("uses normal local storage outside framed preview hosts", () => {
     vi.stubGlobal("location", { hostname: "ilwirsports.app" });
     expect(brokeredPreviewStorage()).toBe(localStorage);
