@@ -48,7 +48,7 @@ function client(overrides: Record<string, any> = {}, omitProductField: string | 
       id: "p1", slug: "test-product", currency: "MYR", product_kind: "physical", preorder: false,
       is_active: true, status: "published", catalog_visible: true,
     } }], error: null },
-    orders: { count: 1, error: null }, commerce_welcome_claims: { data: null, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null }, commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [{ id: "volume", product_id: "p1", min_qty: 3, discount_pct: 10 }], error: null },
     product_bundles: { data: [], error: null }, store_gwp_offers: { data: null, error: null },
     shipping_rates: { data: { region: "MY", rate_cents: 1000, free_above_cents: 25000, currency: "MYR" }, error: null },
@@ -157,7 +157,7 @@ it("NEGATIVE CONTROL: dropping one atom from the real projection loses the overr
   expect(quote.shipping_cents).toBeGreaterThan(0);
 });
 
-it.each(["product_variants", "orders", "commerce_welcome_claims", "store_volume_tiers", "product_bundles", "store_gwp_offers", "shipping_rates"])("fails closed on %s read errors", async (table) => {
+it.each(["product_variants", "commerce_welcome_blocking_orders_v1", "commerce_welcome_claims", "store_volume_tiers", "product_bundles", "store_gwp_offers", "shipping_rates"])("fails closed on %s read errors", async (table) => {
   await expect(resolveCommerceQuote(client({ [table]: { data: null, count: null, error: { message: "denied" } } }), request, "user-1")).rejects.toThrow("QUOTE_READ_FAILED");
 });
 it("does not treat failed membership lookup as free membership", async () => {
@@ -187,7 +187,7 @@ it("skips an unscoped legacy volume campaign instead of failing every quote (T01
   expect(notifyAdmins).toHaveBeenCalledTimes(1);
 });
 it("does not grant welcome again while another order holds its claim", async () => {
-  const quote = await resolveCommerceQuote(client({ orders: { count: 0, error: null }, commerce_welcome_claims: { data: { order_id: "other" }, error: null } }), request, "user-1");
+  const quote = await resolveCommerceQuote(client({ commerce_welcome_blocking_orders_v1: { count: 0, error: null }, commerce_welcome_claims: { data: { order_id: "other" }, error: null } }), request, "user-1");
   expect(quote.membership_snapshot.welcome_eligible).toBe(false);
 });
 it("refuses a persistence RPC failure or mismatched read-back hash", async () => {
@@ -290,4 +290,18 @@ it("skips an unusable gift offer instead of failing the quote (T015)", async () 
   expect(quote.lines).toHaveLength(1);
   expect(quote.lines.some((line) => line.gift_offer_id)).toBe(false);
   expect(notifyAdmins).toHaveBeenCalledTimes(1);
+});
+
+it("uses the shared blocking-order view for an existing first-purchase benefit without a second entitlement", async () => {
+  membership.mockResolvedValue({ok:true,tier:"free"});
+  const db=client({commerce_welcome_blocking_orders_v1:{count:0,error:null}});
+  const quote=await resolveCommerceQuote(db,request,"user-1");
+  expect(quote.membership_snapshot.welcome_eligible).toBe(true);
+  expect(quote.order_discounts).toEqual([{rule_id:"welcome:first-purchase",source:"welcome",amount_cents:2133}]);
+  expect(db.projections.some(p=>p.table==="commerce_welcome_blocking_orders_v1")).toBe(true);
+  expect(db.from).not.toHaveBeenCalledWith("orders");
+});
+it("refuses to price when the new eligibility view cannot be verified",async()=>{
+  const db=client({commerce_welcome_blocking_orders_v1:{count:null,error:null}});
+  await expect(resolveCommerceQuote(db,request,"user-1")).rejects.toThrow("QUOTE_ELIGIBILITY_UNAVAILABLE");
 });

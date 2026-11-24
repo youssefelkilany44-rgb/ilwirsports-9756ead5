@@ -15,6 +15,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   stale_preview: "The product changed after the preview. Preview again for a new diff_hash.",
   not_archived: "Only an archived product can be restored. Use mode 'unpublish' to take a live product off the storefront.",
   not_found: "Product not found",
+  idempotency_conflict: "The confirmation does not match the original operation receipt.",
 };
 
 function visibilityError(e: unknown) {
@@ -60,7 +61,7 @@ export default defineTool({
 
     // 021 G1: restore only ever acts on an archived product. Anything else is refused, never
     // silently re-drafted, so an active or unpublished product is not disturbed.
-    if (mode === "restore" && before.status !== "archived") {
+    if (!confirm && mode === "restore" && before.status !== "archived") {
       return errorResult(REFUSAL_MESSAGES.not_archived, "not_archived");
     }
 
@@ -95,12 +96,6 @@ export default defineTool({
         "product_visibility",
       );
     }
-    if (mode === "unpublish" && before.is_active !== true && before.status !== "published") {
-      return jsonResult({ product_id, unchanged: true, current: preview.current }, "product_visibility");
-    }
-    if (mode === "archive" && before.status === "archived") {
-      return jsonResult({ product_id, unchanged: true, current: preview.current }, "product_visibility");
-    }
     if (!diff_hash) {
       return errorResult("confirm=true needs the diff_hash from the preview. Call without confirm first.", "diff_hash_required");
     }
@@ -116,6 +111,8 @@ export default defineTool({
       withAuditOutcome(confirmed, {
         product_id,
         mode,
+        unchanged: !confirmed.changed,
+        audit_id: confirmed.audit_id,
         is_active: row?.is_active ?? false,
         status: row?.status ?? (mode === "archive" ? "archived" : "draft"),
         catalog_visible: row?.catalog_visible ?? false,

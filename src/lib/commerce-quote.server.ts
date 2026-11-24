@@ -1,3 +1,4 @@
+import {readWelcomeEligibility} from "@/lib/store/welcome-eligibility.server";
 import { resolveStoreTaxPolicy } from "@/lib/store/tax-policy";
 import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
@@ -141,15 +142,7 @@ export async function resolveCommerceQuote(
     const membership = await resolveActiveMembershipTier(client, userId);
     if (!membership.ok) throw membershipUnavailable(membership.reason);
     tier = membership.tier;
-    const { count, error } = await client.from("orders").select("id", { count: "exact", head: true })
-      .eq("user_id", userId).in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"]);
-    requireRead(error, "welcome_eligibility");
-    if (count === null || count === undefined) throw new Error("QUOTE_ELIGIBILITY_UNAVAILABLE");
-    welcomeEligible = count === 0;
-    const { data: claim, error: claimError } = await client.from("commerce_welcome_claims")
-      .select("order_id").eq("user_id", userId).maybeSingle();
-    requireRead(claimError, "welcome_claim");
-    welcomeEligible = welcomeEligible && !claim;
+    welcomeEligible = await readWelcomeEligibility(client,userId);
   }
   const byVariant = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const linesByIdentity = new Map<string, CommerceLineInput>();
