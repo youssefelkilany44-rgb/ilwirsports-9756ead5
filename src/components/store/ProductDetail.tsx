@@ -799,9 +799,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     | "video";
   const productImageUrls = useMemo(
     () =>
-      resolveProductMedia(data?.product ?? {}).gallery.map(i => i.url),
-    [data?.product],
+      resolveProductMedia(data?.product ?? {},variantId??undefined).displayGallery.map(i => i.url),
+    [data?.product,variantId],
   );
+  const selectedVariantArtwork=useMemo(()=>resolveProductMedia(data?.product??{},variantId??undefined).variant,[data?.product,variantId]);
+  useEffect(()=>{if(selectedVariantArtwork){setActiveImage(selectedVariantArtwork);setMediaFocus(null)}},[variantId,selectedVariantArtwork]);
   const hasProductVideo = typeof productVideoUrl === "string" && productVideoUrl.length > 0;
   useEffect(() => {
     if (mediaFocus === "video" && !hasProductVideo) {
@@ -914,8 +916,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     );
   }
 
-  const resolvedMedia = resolveProductMedia(product);
-  const images = resolvedMedia.gallery;
+  const resolvedMedia = resolveProductMedia(product,variantId??undefined);
+  const images = resolvedMedia.displayGallery;
   // Single source of truth: `variants` is the sorted useMemo declared above the
   // early returns. `selected` shares its fallback (variants[0]) with
   // `quoteVariantId`, so quote and UI start on the same variant.
@@ -1418,7 +1420,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               videoThumb={
                 hasVideo
                   ? {
-                      poster: videoPoster ?? images[0]?.url ?? null,
+                      poster: withVer(resolvedMedia.videoThumbnail) ?? images[0]?.url ?? null,
                       active: showVideoHero,
                       playLabel: t("store.product.playVideo"),
                       onSelect: () => setMediaFocus("video"),

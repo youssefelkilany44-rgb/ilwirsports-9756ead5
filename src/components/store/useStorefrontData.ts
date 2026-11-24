@@ -1,3 +1,4 @@
+import {readMediaSlotProjection} from "@/lib/store/product-media-slots";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
 import { useQuery } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ export function normalizeProduct(p: any): StorefrontProduct {
     free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
     updated_at: typeof p.updated_at === "string" ? p.updated_at : null,
+    media_slots:readMediaSlotProjection(p.media_slots),
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
       id: typeof i.id === 'string' ? i.id : undefined,

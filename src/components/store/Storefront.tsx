@@ -503,7 +503,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} />
+                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
               </Reveal>
             ))}
           </div>
@@ -512,7 +512,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
-              <StorefrontProductCard p={p} source={source} mode={mode} />
+              <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
             </Reveal>
           ))}
         </div>
@@ -568,7 +568,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5 lg:grid-cols-3">
             {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} />
+                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
               </Reveal>
             ))}
           </div>
@@ -1021,13 +1021,15 @@ export function StorefrontProductCard({
   p,
   source,
   mode,
+  searchResult=false,
 }: {
   p: StorefrontProduct;
   source: StorefrontSource;
   mode: StorefrontMode;
+  searchResult?:boolean;
 }) {
   const media = resolveProductMedia(p);
-  const cardThumb = media.grid;
+  const cardThumb = searchResult?media.search:media.grid;
   const img = media.primary ?? media.poster ?? "";
   const meta = p.metadata ?? {};
   // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
@@ -1060,7 +1062,7 @@ export function StorefrontProductCard({
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
-    !media.explicitGrid && p.primary_media === "video" && media.video
+    !media.explicitGrid && !(searchResult&&media.search!==media.grid) && p.primary_media === "video" && media.video
       ? { src: media.video, poster: media.poster }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
@@ -1118,6 +1120,7 @@ export function StorefrontProductCard({
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
+        {media.hover&&media.hover!==cardThumb&&<img aria-hidden="true" alt="" src={media.hover} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full bg-graphite object-contain opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"/>}
         <div className="absolute inset-0 bg-gradient-to-t from-onyx/70 via-transparent to-transparent" />
         {primary && (
           <span

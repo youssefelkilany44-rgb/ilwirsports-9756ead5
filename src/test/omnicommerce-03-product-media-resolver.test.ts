@@ -30,3 +30,16 @@ describe("one product media resolver",()=>{
  expect(p.updated_at).toBe("2026-11-24T00:00:00Z");expect(resolveProductMedia(p).gallery[0]).toMatchObject({id:"a",alt:"A"});
  });
 });
+
+it("keeps dedicated slots independent and renders the selected variant in the display gallery",()=>{
+ const id="03000000-0000-4000-8000-000000000099";
+ const asset="03000000-0000-4000-8000-000000000098";
+ const slot=(name:string,url:string)=>({slot:name,url,alt:name,version:1,assetId:asset,galleryImageId:null});
+ const p={product_images:gallery,thumb_url:"/store/grid.webp",video_url:"/store/video.mp4",video_poster_url:"/store/poster.webp",media_slots:[slot("primary","/store/primary.webp"),slot("search","/store/search.webp"),slot("video_thumbnail","/store/video-thumb.webp"),slot("social","/store/social.webp"),slot("cart","/store/cart.webp"),slot("variant:"+id,"/store/variant.webp")]};
+ const m=resolveProductMedia(p,id);
+ expect(m).toMatchObject({primary:"/store/primary.webp",grid:"/store/grid.webp",search:"/store/search.webp",poster:"/store/poster.webp",videoThumbnail:"/store/video-thumb.webp",social:"/store/social.webp",cart:"/store/cart.webp",variant:"/store/variant.webp"});
+ expect(m.gallery).toEqual(orderedProductImages(gallery));
+ expect(m.displayGallery.map(i=>i.url)).toEqual(["/store/primary.webp","/store/variant.webp","/store/a.png","/store/b.png"]);
+ expect(resolveProductMedia(p).variant).toBeNull();
+ expect(resolveProductMedia({...p,media_slots:[slot("social","javascript:alert(1)")]}).social).toBe("/store/a.png");
+});

@@ -1,3 +1,4 @@
+import {ProductMediaSlots} from "@/components/admin/ProductMediaSlots";
 import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 /**
  * Admin — STORE PASS H product management.
@@ -132,6 +133,7 @@ function ProductsPage() {
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [mediaFor, setMediaFor] = useState<{
+    id: string;
     title: string;
     thumbnailUrl: string | null;
     posterUrl: string | null;
@@ -748,7 +750,7 @@ function ProductsPage() {
                             {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs" onClick={()=>setShareFor(p.slug)}>Share</button>}
                             {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                               <button type="button"
-                                onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                                onClick={() => setMediaFor({ id:p.id,title: p.title, ...resolveAdminProductMedia(p) })}
                                 className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50"
                                 aria-label={`Preview product media for ${p.title}`}>
                                 Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
@@ -866,7 +868,7 @@ function ProductsPage() {
                         {p.status==="published"&&p.is_active&&p.slug&&<button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setShareFor(p.slug)}>Share</button>}
                         {(resolveAdminProductMedia(p).thumbnailUrl || resolveAdminProductMedia(p).videoUrl) && (
                           <button type="button"
-                            onClick={() => setMediaFor({ title: p.title, ...resolveAdminProductMedia(p) })}
+                            onClick={() => setMediaFor({ id:p.id,title: p.title, ...resolveAdminProductMedia(p) })}
                             className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-emerald-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
                             aria-label={`Preview product media for ${p.title}`}>
                             Media{resolveAdminProductMedia(p).videoUrl ? " · Video" : ""}
@@ -984,7 +986,7 @@ function ProductsPage() {
       <Dialog open={mediaFor !== null} onOpenChange={(open) => { if (!open) setMediaFor(null); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card">
           <DialogTitle className="font-display text-lg">Product media · {mediaFor?.title}</DialogTitle>
-          <DialogDescription>Preview the currently attached product photo or video. No media changes are made here.</DialogDescription>
+          <DialogDescription>Preview the attached photo or video and manage independent artwork assignments.</DialogDescription>
           {mediaFor && (
             <AdminProductMediaViewer
               key={`${mediaFor.videoUrl ?? ""}:${mediaFor.thumbnailUrl ?? ""}`}
@@ -994,6 +996,7 @@ function ProductsPage() {
               posterUrl={mediaFor.posterUrl}
             />
           )}
+          {mediaFor&&canEdit&&<ProductMediaSlots productId={mediaFor.id}/>}
         </DialogContent>
       </Dialog>
       {auditFor && (
