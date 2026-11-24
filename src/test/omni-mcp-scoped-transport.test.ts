@@ -117,6 +117,27 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
       expect(JSON.stringify(failure)).not.toContain("PRIVATE_DB");
     }finally{stub.mockRestore();}
   });
+  it("calls the actual typed import observation through signed SDK and blocks customers before service access",async()=>{
+    const tool=(await import("@/lib/mcp/tools/store-get-import-status")).default;
+    const backend=await import("@/lib/mcp/tools/_admin");
+    const guard=vi.spyOn(backend,"requireAdmin").mockImplementation(async ctx=>ctx.getUserId()===ADMIN?{ok:true,userId:ADMIN}:{ok:false,code:"forbidden",error:"Denied"});
+    const id="12345678-1234-4123-8123-123456789abc";
+    const query={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn(async()=>({data:{id,slug:"fixture",status:"archived",is_active:false,metadata:{import:{provider:"generic",fetched_at:"2026-11-24T10:00:00.123456Z",source_url:"PRIVATE_URL"}}},error:null}))};
+    const db=vi.spyOn(backend,"supabaseServiceRole").mockReturnValue({from:vi.fn(()=>query)} as any);
+    try{
+      const actualServer=defineMcp({name:"import-contract",title:"Import",version:"1.0.0",instructions:"Import",metrics:false,auth:server.auth,tools:[tool]});
+      const actualRoute=createOmniScopedTransport(actualServer,buildOmniRegistry([tool]),{resolve:resolver,binding:{resource:RESOURCE,exclusiveClients:["exclusive-ilwir-test"]},options:{resourcePath:"/mcp",metadataPath:"/.well-known/oauth-protected-resource"}});
+      const denied=await json(await actualRoute.mcp({request:req("POST",RESOURCE,await token(CUSTOMER),rpc("tools/call",{name:tool.name,arguments:{request_id:id}}))}));
+      expect(JSON.stringify(denied)).toMatch(/error|not found/i);expect(db).not.toHaveBeenCalled();
+      const t=await token(ADMIN);
+      const listing=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/list"))}));
+      expect(listing.result.tools[0].outputSchema.properties.extraction).toBeDefined();
+      const r=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/call",{name:tool.name,arguments:{request_id:id}}))}));
+      expect(r.result.structuredContent).toMatchObject({request_id:id,status:"archived",published:false,publication_verified:false,extraction:{fetched_at:"2026-11-24T10:00:00.123456Z"}});
+      expect(JSON.stringify(r)).not.toContain("PRIVATE_URL");
+      expect(query.eq).toHaveBeenCalledWith("id",id);
+    }finally{db.mockRestore();guard.mockRestore();}
+  });
   it("filters raw tools/list for each verified principal and never advertises probe",async()=>{
     const names=async(sub:string)=>{
       const r=await call(await token(sub),"tools/list");
