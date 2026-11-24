@@ -1,0 +1,71 @@
+// Derive a traceable inventory from the exact owner master; a name match is not acceptance.
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+const root = resolve(import.meta.dirname, "..");
+const dir = resolve(root, "specs/038-omnicommerce");
+const master = readFileSync(resolve(dir, "master-specification.md"), "utf8");
+const manifest = JSON.parse(readFileSync(resolve(root, ".lovable/mcp/manifest.json"), "utf8"));
+const names = new Set(manifest.mcp.tools.map(t => t.name));
+const registry = readFileSync(resolve(root, "src/lib/mcp/index.ts"), "utf8");
+const handlers = new Map();
+for (const match of registry.matchAll(/import\s+\w+\s+from\s+["'](\.\/tools\/[^"']+)["']/g)) {
+  const path = "src/lib/mcp/" + match[1].slice(2) + ".ts";
+  if (!existsSync(resolve(root, path))) continue;
+  const code = readFileSync(resolve(root, path), "utf8");
+  const def = code.match(/defineTool\(\s*\{\s*name:\s*(?:["']([^"']+)["']|(\w+))/);
+  if (!def) continue;
+  const name = def[1] || code.match(new RegExp("const\\s+" + def[2] + "\\s*=\\s*[\\\"']([^\\\"']+)[\\\"']"))?.[1];
+  if (name) handlers.set(name, path);
+}
+const equivalents = new Map([
+  ["list_store_capabilities", "omni_discover_capabilities"],
+  ["list_tools_by_domain", "omni_discover_capabilities"],
+  ["diagnose_tool_error", "omni_get_error_playbook"],
+  ["get_tool_examples", "omni_get_workflow_guide"],
+]);
+const rows = [];
+let section=0, domain=0;
+const owner = () => domain ? (domain <= 4 || (domain >= 8 && domain <= 14) ? 2 : domain <= 7 ? 3 : 4) : [4,5,7,8].includes(section) ? 1 : 5;
+const reference = () => domain === 10 ? "https://shopify.dev/docs/agents/ucp" : domain === 6 ? "https://shopify.dev/docs/storefronts/themes" : domain === 14 ? "https://shopify.dev/docs/apps/build/customer-accounts-mcp" : domain ? "https://shopify.dev/docs/api/admin-graphql" : null;
+const row = (id, lineNo, text, name=null) => {
+  const candidate = name && (names.has(name) ? name : equivalents.get(name));
+  const present = candidate && names.has(candidate);
+  return { requirement_id:id, master_spec_section: domain ? `6/Domain ${domain} line ${lineNo}` : `${section} line ${lineNo}`,
+    requirement_text:text, shopify_reference:reference(), assigned_agent:owner(), tool_name:name,
+    existing_implementation:present ? `Candidate source registration: ${candidate}; semantic and permission coverage requires review` : null,
+    handler_path:present ? handlers.get(candidate) ?? null : null,
+    status:present ? "IN_PROGRESS" : "NOT_STARTED", database_dependency:null,test_path:null,commit_sha:null,
+    deployment_receipt:null,live_acceptance_evidence:null,blocker:null };
+};
+master.split(/\r?\n/).forEach((raw, index) => {
+  const line = raw.trim(); const lineNo=index+1;
+  const heading=line.match(/^### (\d+)\./);
+  if(heading){section=Number(heading[1]); domain=0;return;}
+  const domainHeading=line.match(/^#### Domain (\d+)/);
+  if(domainHeading){domain=Number(domainHeading[1]);return;}
+  if(!section || !line || /^#|^\*\*|^END OF|^---$/.test(line))return;
+  if ((domain && /^(store_|search_catalog|lookup_catalog|get_my_)/.test(line)) || (section===5 && line.startsWith("learn_ilwir_api"))) {
+    for (const name of line.match(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g) ?? []) {
+      const prefix=domain ? "D"+String(domain).padStart(2,"0") : "DEV";
+      rows.push(row(prefix+"-"+name,lineNo,line,name));
+    }
+  } else rows.push(row("L"+String(lineNo).padStart(3,"0"),lineNo,line));
+});
+assert.equal(new Set(rows.map(r=>r.requirement_id)).size, rows.length);
+assert.equal(rows.filter(r=>r.tool_name).length,484,"unexpected master tool inventory; review source change");
+assert.equal(new Set(rows.filter(r=>r.tool_name && r.master_spec_section.startsWith("6/Domain")).map(r=>r.master_spec_section.split(" line ")[0])).size,20);
+const target=resolve(dir,"requirements.json");
+if(existsSync(target)){
+  const prior=JSON.parse(readFileSync(target,"utf8"));
+  // Flatten the initial PowerShell import representation; preserve recorded evidence, never promote by name.
+  const prev=new Map(prior.flat(Infinity).filter(r=>r && r.requirement_id).map(r=>[r.requirement_id,r]));
+  for (const r of rows) {
+    const old=prev.get(r.requirement_id);
+    if(!old)continue;
+    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker"]) if(old[k]!=null)r[k]=old[k];
+    if(["CODED","TESTED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
+  }
+}
+writeFileSync(target, JSON.stringify(rows,null,2)+"\n");
+console.log(JSON.stringify({named:rows.filter(r=>r.tool_name).length,narrative:rows.filter(r=>!r.tool_name).length,candidates:rows.filter(r=>r.existing_implementation).length,unique:rows.length,manifest:names.size}));
