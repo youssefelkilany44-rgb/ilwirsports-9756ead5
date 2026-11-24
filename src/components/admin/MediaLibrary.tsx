@@ -3,7 +3,7 @@ import {useAuth} from "@/lib/auth";
 import {isRasterMime} from "@/lib/store/media-raster";
 import {useEffect,useRef,useState} from "react";
 import {useServerFn} from "@tanstack/react-start";
-import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn,importMediaArtworkFn} from "@/lib/store/media-library.functions";
+import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn,importMediaArtworkFn,getMediaLineageFn} from "@/lib/store/media-library.functions";
 import {mediaMimes,publicUploadMimes,MEDIA_MAX,type MediaAsset,type MediaMime} from "@/lib/store/media-library";
 const button="min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
 const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
@@ -15,10 +15,11 @@ export function MediaLibrary(props:LibraryProps){
 }
 function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:LibraryProps&{actor:string;accessToken:string}){
  const list=useServerFn(listMediaAssetsFn),create=useServerFn(createMediaUploadFn),finalize=useServerFn(finalizeMediaUploadFn),status=useServerFn(mediaUploadStatusFn),cancel=useServerFn(cancelMediaUploadFn),edit=useServerFn(editMediaAssetFn);
- const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn),importArtwork=useServerFn(importMediaArtworkFn);
+ const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn),importArtwork=useServerFn(importMediaArtworkFn),getLineage=useServerFn(getMediaLineageFn);
  const [sourceUrl,setSourceUrl]=useState("");
  const [jobs,setJobs]=useState<Awaited<ReturnType<typeof listMediaJobsFn>>["items"]>([]),[jobNext,setJobNext]=useState<number|null>(0),[showArchived,setShowArchived]=useState(false);
  const [width,setWidth]=useState(1200),[height,setHeight]=useState(630),[mode,setMode]=useState<"contain"|"crop">("contain");
+ const [lineage,setLineage]=useState<Awaited<ReturnType<typeof getMediaLineageFn>>|null>(null);
  const [usage,setUsage]=useState<Awaited<ReturnType<typeof getMediaUsageFn>>|null>(null);
  const [rows,setRows]=useState<MediaAsset[]>([]),[search,setSearch]=useState(""),[folder,setFolder]=useState(""),[mime,setMime]=useState<MediaMime|"">(""),[next,setNext]=useState<number|null>(0),[selected,setSelected]=useState<MediaAsset|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[licensed,setLicensed]=useState(false),[job,setJob]=useState<string|null>(null),[phase,setPhase]=useState(""),[uploadFolder,setUploadFolder]=useState("");
@@ -46,7 +47,7 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
   setProgress(null);
   await finish(result.id);
  }
- useEffect(()=>setUsage(null),[selected?.id]);
+ useEffect(()=>{setUsage(null);setLineage(null)},[selected?.id]);
  const visible=imagesOnly?rows.filter(a=>a.mime.startsWith("image/")):rows;
  return <section className="min-w-0 space-y-4 rounded-xl border border-border p-3">
   <h2 className="text-lg font-semibold">Media library</h2>
@@ -68,7 +69,7 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
   </div>
   <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold">My upload, import and derivative jobs</summary>
    <button type="button" className={button} disabled={busy} onClick={()=>void run(()=>loadJobs())}>Refresh jobs</button>
-   <ul className="space-y-2">{jobs.map(j=><li key={j.id} className="min-w-0 rounded border p-2 text-xs"><p className="break-all font-medium">{j.name}</p><p>{j.state} · {j.attempts}/3 attempts</p>{j.failure&&<p role="status">{j.failure}</p>}<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const r=await status({data:{id:j.id}});setPhase(r.state);setJob(r.state==="ready"||r.state==="cancelled"?null:j.id);if(r.asset&&(!imagesOnly||r.asset.mime.startsWith("image/")))setSelected(r.asset)})}>Inspect job</button></li>)}</ul>
+   <ul className="space-y-2">{jobs.map(j=><li key={j.id} className="min-w-0 rounded border p-2 text-xs"><p className="break-all font-medium">{j.name}</p><p>{j.origin_kind} · {j.state} · {j.attempts}/3 attempts</p>{j.failure&&<p role="status">{j.failure}</p>}<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const r=await status({data:{id:j.id}});setPhase(r.state);setJob(r.state==="ready"||r.state==="cancelled"?null:j.id);if(r.asset&&(!imagesOnly||r.asset.mime.startsWith("image/")))setSelected(r.asset)})}>Inspect job</button></li>)}</ul>
    {jobNext!==null&&<button type="button" className={button} disabled={busy} onClick={()=>void run(()=>loadJobs(jobNext))}>More jobs</button>}
   </details>
   {error&&<p role="alert" className="break-words text-sm text-rose-300">{error}</p>}
@@ -88,6 +89,10 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
     <div className="grid grid-cols-2 gap-2"><label className="text-sm">Max width<input type="number" min={32} max={2048} className={field} value={width} onChange={e=>setWidth(Number(e.target.value))}/></label><label className="text-sm">Max height<input type="number" min={32} max={2048} className={field} value={height} onChange={e=>setHeight(Number(e.target.value))}/></label></div>
     <label className="block text-sm">Fit<select className={field} value={mode} onChange={e=>setMode(e.target.value as "contain"|"crop")}><option value="contain">Preserve full image</option><option value="crop">Crop to target aspect ratio</option></select></label>
     <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const result=await derive({data:{id:selected.id,width,height,mode,focalX:selected.focal_x,focalY:selected.focal_y}});setSelected(result.asset);setPhase("Verified copy: "+result.width+" × "+result.height);await load();await loadJobs()})}>Save optimized copy</button>
+   </div>}
+   <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>setLineage(await getLineage({data:{id:selected.id}})))}>Inspect source and processing receipts</button>
+   {lineage&&lineage.assetId===selected.id&&<div className="space-y-2 rounded-lg border p-2 text-xs"><p>Immutable source receipts ({lineage.receipts.length}{lineage.truncated?"+":""})</p>{!lineage.receipts.length&&<p>No recorded source receipt.</p>}
+    <ul className="max-h-56 space-y-2 overflow-auto">{lineage.receipts.map(r=><li key={r.jobId} className="break-all border-b pb-2"><p>{r.origin_kind==="legacy"?"Legacy source not established":r.origin_kind} · {new Date(r.createdAt).toLocaleString()}</p>{r.origin_url&&<p>Imported from: {r.origin_url}</p>}{r.origin_source_id&&<p>Source asset ID: {r.origin_source_id}</p>}{r.output_width&&<p>Verified output: {r.output_width} × {r.output_height}</p>}<p>Receipt: {r.jobId}</p></li>)}</ul>
    </div>}
    <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>setUsage(await inspectUsage({data:{id:selected.id}})))}>Inspect asset usages</button>
    {usage&&usage.assetId===selected.id&&<div role="status" className="min-w-0 space-y-1 rounded-lg border p-2 text-xs"><p>{usage.matchedCount} known references. {usage.note}</p>{usage.incompleteSources.length>0&&<p>Incomplete sources: {usage.incompleteSources.join(", ")}</p>}<ul className="max-h-48 overflow-auto">{usage.usage.map((u,i)=><li className="break-all" key={i}>{u.surface} · {u.recordId} · {u.field}</li>)}</ul></div>}
