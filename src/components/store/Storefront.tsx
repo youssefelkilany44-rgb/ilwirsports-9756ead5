@@ -32,7 +32,8 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
-import { getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
+import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
+import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -294,7 +295,10 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     .slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)), [sections]);
   const hasAuthoredHero = themeSections.some((s) => s.kind === "hero" || s.kind === "hero_banner");
 
-  const heroProduct = physical[0];
+  const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
+  const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
+  const heroCandidates = jerseys.length > 0 ? jerseys : eligibleHeroProducts;
+  const heroProduct = heroCandidates.find(p => themeSections.some(s => (s.kind === "hero" || s.kind === "hero_banner") && s.cta_href === "/product/" + p.slug)) ?? heroCandidates[0];
   const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
@@ -674,7 +678,7 @@ function HeroBanner({
   const { t } = useI18n();
   const image = section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
-  const sub = section ? (section.sub ?? "") : t("store.hero.subheading");
+  const sub = section ? (section.sub ?? "") : fallback ? "Explore the product details and available options." : "";
   const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
   const ctaSlug = linkedProduct?.slug ?? fallback?.slug;
   const authoredHref = section?.cta_href && !section.cta_href.startsWith("/product/")
@@ -686,7 +690,6 @@ function HeroBanner({
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
       <div className="relative flex min-h-72 w-full flex-col justify-between gap-8 sm:min-h-96">
         {image ? (
-          reduced ? (
             <div className="absolute inset-0">
               <picture>
                 {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
@@ -698,7 +701,7 @@ function HeroBanner({
                   loading="eager"
                   fetchPriority="high"
                   surface="store-hero"
-                  className="h-full w-full object-cover"
+                  className={section ? "h-full w-full object-cover" : "h-full w-full object-contain"}
                 />
               </picture>
             </div>
@@ -719,7 +722,7 @@ function HeroBanner({
                   loading="eager"
                   fetchPriority="high"
                   surface="store-hero"
-                  className="h-full w-full object-cover"
+                  className={section ? "h-full w-full object-cover" : "h-full w-full object-contain"}
                 />
               </picture>
             </motion.div>
@@ -728,9 +731,8 @@ function HeroBanner({
           <div className="absolute inset-0 bg-gradient-to-br from-graphite via-onyx to-card" />
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-onyx via-onyx/55 to-transparent" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,oklch(0.78_0.12_82/0.18),transparent_55%)]" />
 
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-onyx via-onyx/40 to-transparent" aria-hidden="true" />
         <div className="relative flex flex-wrap items-center gap-2 px-5 pt-5">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
             <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
@@ -750,7 +752,7 @@ function HeroBanner({
               <ProductLink
                 source={source}
                 slug={ctaSlug}
-                className="shimmer-bar inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
               >
                 {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
               </ProductLink>
@@ -762,12 +764,11 @@ function HeroBanner({
             {fallback && (
               <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
                 {(fallback.currency || "MYR").toUpperCase()}{" "}
-                {Math.round(fallback.price_cents / 100)}
+                {(fallback.price_cents / 100).toFixed(2)}
               </span>
             )}
           </div>
         </div>
-      </div>
     </section>
   );
 }
@@ -1024,24 +1025,19 @@ export function StorefrontProductCard({
 }) {
   const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const firstImg = sortedImages[0]?.url ?? "";
-  // The grid card is a small square-ish tile: prefer the 512x512 WebP thumbnail
+  // The grid card uses the uncropped full image first; legacy square thumbnails are a fallback.
+  // Previous approach: prefer the 512x512 WebP thumbnail
   // (importer pipeline) when present — smaller bytes, same crop — and fall back to
   // the full hero image. Only the card's own thumbnail switches; the hero
   // (`firstImg`) still drives the cart-fly animation and the video poster below.
-  const cardThumb = p.thumb_url || firstImg;
+  const cardThumb = firstImg || p.thumb_url;
   const img = firstImg;
-  const secondImg = sortedImages[1]?.url ?? null;
   const meta = p.metadata ?? {};
   // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
   // `product_kind` to the two legacy kinds, so the widened catalogue value is
   // read off the row directly. Never a badge and never a price.
   const cardKind = (p as { product_kind?: string | null }).product_kind ?? null;
-  const kindLabelKey =
-    cardKind === "digital_download"
-      ? "store.kind.digitalDownload"
-      : cardKind === "external_link"
-        ? "store.kind.externalLink"
-        : null;
+  const kindLabel = kindDisplayLabel(cardKind);
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1089,7 +1085,7 @@ export function StorefrontProductCard({
   };
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm">
+    <div className="group relative h-full overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-colors duration-150 hover:border-gold/40 focus-within:border-gold/60 motion-reduce:transition-none">
       <ProductLink
         source={source}
         slug={p.slug}
@@ -1119,17 +1115,8 @@ export function StorefrontProductCard({
               width={320}
               sizes="(max-width: 640px) 50vw, 320px"
               surface="store-grid"
-              className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06] group-hover:opacity-0"
+              className="h-full w-full object-contain"
             />
-            {secondImg && (
-              <img
-                src={secondImg}
-                alt=""
-                loading="lazy"
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100 motion-reduce:hidden"
-              />
-            )}
           </>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
@@ -1152,16 +1139,16 @@ export function StorefrontProductCard({
         )}
         </div>
 
-        <div className="flex items-end justify-between gap-2 p-3 pe-14">
+        <div className="flex min-h-[118px] items-start justify-between gap-2 p-3 pe-14">
         <div className="min-w-0">
-          <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
-          {kindLabelKey && (
+          <p className="line-clamp-2 min-h-[2.5rem] font-display text-[13px] leading-5 font-semibold text-pearl">{p.title}</p>
+          {kindLabel && (
             <p
               data-testid="store-card-kind"
               data-kind={cardKind}
               className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80"
             >
-              {t(kindLabelKey)}
+              {kindLabel}
             </p>
           )}
           <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />

@@ -122,6 +122,16 @@ describe("normalizeProduct — variant fields survive the mapper", () => {
     expect(() => normalizeProduct({ ...product([]), customer_input_schema: { enabled: true } })).toThrow();
   });
 
+  it("preserves merchant-authored pillars, FAQ, image IDs and alt text for PDP sections", () => {
+    const pillars = { iman: "Learn with sincere intention" };
+    const faq = [{ question: "What format?", answer: "PDF" }];
+    const images = [{ id: "image-1", url: "/cover.webp", alt: "Dua book cover", position: 1 }];
+    const out = normalizeProduct({ ...product([]), pillars, faq, product_images: images });
+    expect(out.pillars).toEqual(pillars);
+    expect(out.faq).toEqual(faq);
+    expect(out.product_images).toEqual(images);
+  });
+
   it("handles a product with no variants without throwing", () => {
     const out: any = normalizeProduct({ id: "p2", slug: "x", title: "X", price_cents: 1 });
     expect(out.product_variants).toEqual([]);
