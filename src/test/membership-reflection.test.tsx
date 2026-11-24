@@ -73,6 +73,22 @@ describe("membership reflection", () => {
     expect(screen.getByLabelText("Pro member")).toBeInTheDocument();
   });
 
+  it("shows a single zero price without a fake membership saving", () => {
+    useMembershipMock.mockReturnValue(PRO_FIXTURE);
+    const { container } = render(<MemberPrice priceCents={0} compact />);
+    expect(screen.getAllByText("MYR 0.00")).toHaveLength(1);
+    expect(container.querySelector(".line-through")).toBeNull();
+  });
+  it("labels only actual zero prices as free when requested", () => {
+    useMembershipMock.mockReturnValue(PRO_FIXTURE);
+    const { container, rerender } = render(<MemberPrice priceCents={0} compact freeLabel="Free" />);
+    expect(screen.getByText("Free")).toBeInTheDocument();
+    expect(container.querySelector(".line-through")).toBeNull();
+    rerender(<MemberPrice priceCents={3500} compact freeLabel="Free" />);
+    expect(screen.queryByText("Free")).toBeNull();
+    expect(screen.getByText("MYR 33.25")).toBeInTheDocument();
+  });
+
   it("never turns a failed tier read into a Free or upgrade presentation", () => {
     useMembershipMock.mockReturnValue(FAILED_FIXTURE);
 

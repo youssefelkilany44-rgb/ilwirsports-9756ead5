@@ -1,0 +1,242 @@
+﻿{
+  "store_list_products": {
+    "tool": "admin_list_products",
+    "scope": "Administrative catalog reads; confirm search and pagination semantics."
+  },
+  "store_search_products": {
+    "tool": "admin_list_products",
+    "scope": "Administrative catalog reads; confirm search and pagination semantics."
+  },
+  "store_get_product": {
+    "tool": "admin_get_product_detail",
+    "scope": "Administrative product detail; confirm field coverage."
+  },
+  "store_update_product": {
+    "tool": "store_update_live_product",
+    "scope": "Live product edits; draft workflow is separate."
+  },
+  "store_publish_product": {
+    "tool": "store_publish_product_with_confirmation",
+    "scope": "Confirmed product publication; verify receipt and live visibility."
+  },
+  "store_archive_product": {
+    "tool": "store_set_product_active",
+    "scope": "Explicit archive/restore/unpublish modes; confirm distinct lifecycle semantics."
+  },
+  "store_restore_product": {
+    "tool": "store_set_product_active",
+    "scope": "Explicit archive/restore/unpublish modes; confirm distinct lifecycle semantics."
+  },
+  "store_unpublish_product": {
+    "tool": "store_set_product_active",
+    "scope": "Explicit archive/restore/unpublish modes; confirm distinct lifecycle semantics."
+  },
+  "store_list_collections": {
+    "tool": "store_collection_drafts",
+    "scope": "List and create_private_draft only; publishing and full editing are not covered."
+  },
+  "store_create_collection": {
+    "tool": "store_collection_drafts",
+    "scope": "List and create_private_draft only; publishing and full editing are not covered."
+  },
+  "store_list_media": {
+    "tool": "store_media_library_list",
+    "scope": "Library list; verify filters and pagination."
+  },
+  "store_get_media": {
+    "tool": "store_media_library_get",
+    "scope": "Library asset details; verify ownership."
+  },
+  "store_create_media_upload": {
+    "tool": "store_media_upload_create",
+    "scope": "Create upload job; verify transport."
+  },
+  "store_finalize_media_upload": {
+    "tool": "store_media_upload_job",
+    "scope": "Upload job action; verify finalization and receipts."
+  },
+  "store_get_media_upload_status": {
+    "tool": "store_media_upload_job",
+    "scope": "Upload job action; verify finalization and receipts."
+  },
+  "store_list_product_media": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_attach_product_media": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_detach_product_media": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_reorder_product_media": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_set_primary_media": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_set_product_thumbnail": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_set_video_poster": {
+    "tool": "store_manage_product_media",
+    "scope": "Explicit list/add/remove/reorder/make_primary/set_primary_media/set_grid_thumbnail/set_video_poster actions; individual semantics need tests."
+  },
+  "store_update_media": {
+    "tool": "store_media_library_edit",
+    "scope": "Versioned metadata edit/archive; no hard deletion."
+  },
+  "store_archive_media": {
+    "tool": "store_media_library_edit",
+    "scope": "Versioned metadata edit/archive; no hard deletion."
+  },
+  "store_create_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_update_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_archive_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_publish_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_unpublish_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_schedule_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_restore_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_rollback_page": {
+    "tool": "store_visual_page_mutate",
+    "scope": "Explicit action-based page lifecycle; verify revision and scheduling semantics."
+  },
+  "store_list_discounts": {
+    "tool": "store_manage_promo_code",
+    "scope": "Promo-code list/upsert/pause with signed confirmation; not all automatic discounts."
+  },
+  "store_create_discount": {
+    "tool": "store_manage_promo_code",
+    "scope": "Promo-code list/upsert/pause with signed confirmation; not all automatic discounts."
+  },
+  "store_update_discount": {
+    "tool": "store_manage_promo_code",
+    "scope": "Promo-code list/upsert/pause with signed confirmation; not all automatic discounts."
+  },
+  "store_activate_discount": {
+    "tool": "store_manage_promo_code",
+    "scope": "Promo-code list/upsert/pause with signed confirmation; not all automatic discounts."
+  },
+  "store_deactivate_discount": {
+    "tool": "store_manage_promo_code",
+    "scope": "Promo-code list/upsert/pause with signed confirmation; not all automatic discounts."
+  },
+  "store_get_payment_configuration": {
+    "tool": "store_get_payment_settings",
+    "scope": "Masked read-only configuration; verify effective provider policy."
+  },
+  "store_set_product_payment_methods": {
+    "tool": "admin_set_product_payment_rails",
+    "scope": "Existing product rail setter; effective precedence and quick UI require independent tests."
+  },
+  "store_update_product_payment_methods": {
+    "tool": "admin_set_product_payment_rails",
+    "scope": "Existing product rail setter; effective precedence and quick UI require independent tests."
+  },
+  "store_get_sales_report": {
+    "tool": "store_sales_report",
+    "scope": "Sales report; reconcile paid versus free and currency definitions."
+  },
+  "store_validate_product_jsonld": {
+    "tool": "validate_product_jsonld",
+    "scope": "Product structured-data validation; verify output."
+  },
+  "store_publish_article": {
+    "tool": "store_set_article_status",
+    "scope": "Explicit publish/scheduled/draft; approval and publication verification required."
+  },
+  "store_schedule_article": {
+    "tool": "store_set_article_status",
+    "scope": "Explicit publish/scheduled/draft; approval and publication verification required."
+  },
+  "store_unpublish_article": {
+    "tool": "store_set_article_status",
+    "scope": "Explicit publish/scheduled/draft; approval and publication verification required."
+  },
+  "store_get_article_agent_status": {
+    "tool": "admin_article_agent_status",
+    "scope": "Existing agent status; verify source freshness."
+  },
+  "store_get_article_agent_plan": {
+    "tool": "admin_article_agent_plan",
+    "scope": "Existing plan read; not proof of runtime execution."
+  },
+  "store_generate_article_hero": {
+    "tool": "admin_article_generate_hero",
+    "scope": "Hero generation; actual image and completion receipts required."
+  },
+  "store_list_workflows": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_create_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_update_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_activate_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_pause_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_retry_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_cancel_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_test_workflow": {
+    "tool": "store_manage_workflow",
+    "scope": "Local workflow command operations; external delivery and scheduler acceptance separate."
+  },
+  "store_get_workflow_runs": {
+    "tool": "store_list_workflow_runs",
+    "scope": "Read workflow runs; verify execution receipts."
+  },
+  "store_get_inventory_health": {
+    "tool": "store_operations_health",
+    "scope": "Limited inventory/pricing/shipping diagnostics; not comprehensive operational monitoring."
+  },
+  "store_get_channel_feed_status": {
+    "tool": "admin_get_channel_feed_status",
+    "scope": "Existing channel feed status; provider read-back remains necessary."
+  },
+  "store_get_analytics": {
+    "tool": "admin_get_store_analytics",
+    "scope": "Existing analytics; accuracy and exclusions must be checked."
+  }
+}

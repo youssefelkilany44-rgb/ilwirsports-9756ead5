@@ -1,3 +1,4 @@
+import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 /**
  * Public article reader for CMS-authored articles. Static legacy blog
  * routes (e.g. /blog/best-futsal-courts-kuala-lumpur) match first;
@@ -104,8 +105,8 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/blog/${params.slug}`;
     const title = `${loaderData.title} | ${APP_BRAND}`;
-    const description = loaderData.excerpt ?? loaderData.title;
-    const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
+    const description = loaderData.meta_description?.trim() || loaderData.excerpt || loaderData.title;
+    const image = entitySocialImage(loaderData.hero_url);
     const robots = loaderData.is_unenriched_product_article === true
       || loaderData.is_session_article_noindex === true
       ? [{ name: "robots", content: "noindex,follow" }]
@@ -119,13 +120,8 @@ export const Route = createFileRoute("/blog/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
         { property: "og:url", content: url },
-        {
-          property: "og:image",
-          content: image.startsWith("http") ? image : `${APP_ORIGIN}${image}`,
-        },
+        ...entitySocialMeta({title:loaderData.title,description,image}),
         { property: "og:site_name", content: APP_BRAND },
-        { name: "twitter:card", content: "summary_large_image" },
-        ...(loaderData.hero_url?.startsWith("https://") ? [{ name: "twitter:image", content: loaderData.hero_url }] : []),
         loaderData.published_at
           ? { property: "article:published_time", content: loaderData.published_at }
           : null,
@@ -141,7 +137,7 @@ export const Route = createFileRoute("/blog/$slug")({
               url,
               title: loaderData.title,
               description,
-              image: loaderData.hero_url ?? undefined,
+              image,
               datePublished:
                 loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
               dateModified: loaderData.updated_at ?? undefined,
@@ -360,14 +356,19 @@ function BlogArticle() {
               </time>
             </>
           )}
+          {a.updated_at && new Date(a.updated_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"})!== (a.published_at?new Date(a.published_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"}):"") && <span>Updated <time dateTime={a.updated_at}>{new Date(a.updated_at).toLocaleDateString("en-MY",{year:"numeric",month:"short",day:"numeric",timeZone:"Asia/Kuala_Lumpur"})}</time></span>}
           <span aria-hidden="true">·</span>
           <span>{Math.max(1, Math.ceil((a.body_md ?? "").trim().split(/\s+/).filter(Boolean).length / 200))} min read</span>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {a.editorial_assistance&&<span>Prepared with AI editorial assistance.</span>}
+          <Link to="/contact" className="underline underline-offset-4">Suggest a correction</Link>
+        </div>
       </header>
-      {a.hero_url && (
+      {a.hero_url && entitySocialImage(a.hero_url) !== "https://ilwirsports.app/og-default.jpg" && (
         <img
-          src={a.hero_url}
-          alt=""
+          src={entitySocialImage(a.hero_url)}
+          alt={a.title}
           className="mx-auto mt-8 max-h-[28rem] w-full rounded-2xl border border-gold/15 object-contain"
           loading="eager"
           decoding="async"

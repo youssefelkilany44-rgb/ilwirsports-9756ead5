@@ -49,9 +49,11 @@ describe("021 T008 real product authority preview/confirm", () => {
     const before = { ...state.row };
     const preview = await authority.previewMutation(input, context);
     state.row.title = "After";
-    state.prior = { id: "audit-one", actor: context.userId, entity_id: input.productId, action: "mcp."+input.tool, before };
+    state.prior = { id: "audit-one", actor: context.userId, entity_id: input.productId, action: "mcp."+input.tool, entity:"products", before, omni_product_request:input.patch };
     expect(await authority.confirmMutation({ ...input, diffHash: preview.diffHash }, context)).toEqual({ mode: "applied", changed: false, audit_id: "audit-one" });
     await expect(authority.confirmMutation({ ...input, patch: { title: "Other" }, diffHash: preview.diffHash }, context)).rejects.toThrow("idempotency_conflict");
+    state.prior.omni_product_request=null;
+    await expect(authority.confirmMutation({ ...input, diffHash:preview.diffHash },context)).rejects.toThrow("idempotency_conflict");
     expect(state.writes).toBe(0);
   });
   it("replays only the original normalized variant set", async () => {
@@ -61,9 +63,11 @@ describe("021 T008 real product authority preview/confirm", () => {
     const request = { productId: input.productId, variants: [{ ...variant, stock: 3 }], clear: false };
     const preview = await authority.previewVariants(request, context);
     state.variants = [{ ...variant, stock: 3, package_id: null }];
-    state.prior = { id: "audit-two", actor: context.userId, entity_id: input.productId, action: "mcp.store_set_variants", before };
+    state.prior = { id: "audit-two", actor: context.userId, entity_id: input.productId, action: "mcp.store_set_variants", entity:"product_variants", before, omni_variant_request:{variants:preview.diff.variants.after,clear:false} };
     expect(await authority.confirmVariants({ ...request, diffHash: preview.diffHash }, context)).toEqual({ mode: "applied", changed: false, audit_id: "audit-two" });
     await expect(authority.confirmVariants({ ...request, variants: [{ ...variant, stock: 4 }], diffHash: preview.diffHash }, context)).rejects.toThrow("idempotency_conflict");
+    state.prior.omni_variant_request=null;
+    await expect(authority.confirmVariants({ ...request, diffHash:preview.diffHash },context)).rejects.toThrow("idempotency_conflict");
     expect(state.writes).toBe(0);
   });
   it("changed product refuses stale confirmation", async () => {

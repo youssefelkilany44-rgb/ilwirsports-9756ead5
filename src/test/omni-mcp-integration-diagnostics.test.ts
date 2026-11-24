@@ -9,7 +9,7 @@ import get from "@/lib/mcp/tools/store-get-integration-status";
 import validate from "@/lib/mcp/tools/store-validate-integration";
 const ctx={isAuthenticated:()=>true,getUserId:()=>"actor"} as any;
 const fixture:feeds.FeedItem={id:"item",itemGroupId:"product",title:"Fixture",description:"A real fixture",link:"https://ilwirsports.app/product/fixture",imageLink:"https://ilwirsports.app/media/fixture.png",additionalImages:[],availability:"in_stock",price:"19.00 MYR",condition:"new",brand:"ILWIR Sports"};
-const settings={hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:false,hitpayReady:true,whatsappReady:true,duitnowReady:false,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES};
+const settings={hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:false,hitpayReady:true,whatsappReady:true,duitnowReady:false,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:false,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES};
 const role=(role:string)=>vi.spyOn(staff,"requireStaff").mockResolvedValue({ok:true,userId:"actor",role});
 const check=(tool:any,r:any)=>expect(z.object(tool.outputSchema).strict().safeParse(r.structuredContent).success).toBe(true);
 beforeEach(()=>{

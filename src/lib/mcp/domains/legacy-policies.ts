@@ -103,10 +103,30 @@ add(["store_get_brain_finance","store_list_workflow_runs","store_manage_workflow
   {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized analytics and workflow controls; signed confirmation for workflow mutation"});
 add(["validate_store_schema"], {domain:"developer",access:"staff",audience:STORE,authority:"verified caller role and product draft tool visibility; no target execution",resource_scope:"canonical merchant product-create contract only"});
 
+
+add(["store_get_order_timeline"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"authorized order timeline"});
+add(["store_get_payment_settings","store_get_payment_settings_history","store_manage_payment_configuration"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"masked payment configuration; signed confirmation for writes"});
+add(["store_media_library_get","store_get_media_usage","store_get_media_lineage","store_preview_social_share"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"verified asset and bounded references"});
+add(["store_reconcile_channel_prices"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"channel reconciliation read-only"});
 add(["validate_component_schema","validate_theme","validate_theme_codeblocks","validate_workflow"],{domain:"developer",access:"admin",audience:ADMIN,authority:"verified caller role and owning tool visibility; no target execution",resource_scope:"canonical visual page, homepage and workflow validation only"});
+
+add(["store_get_product_payment_rails","store_get_free_claim_summary"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"masked rail policy and aggregate verified free claims; no credentials or recipient identifiers"});
+
+add(["store_bulk_product_payment_rails"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"bounded signed per-product payment rail confirmations; no credential access"});
+
+add(["store_media_library_jobs","store_media_create_derivative","store_media_import_artwork"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"actor-owned jobs and verified public licensed artwork"});
+add(["store_get_article_skills"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded editorial review receipts and local skill registry"});
 add(["store_list_integrations","store_get_integration_status","store_validate_integration"],
   {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",resource_scope:"role-filtered canonical feed and payment configuration; no secrets or provider mutation"});
 add(["store_get_feature_flags","store_get_webhook_deliveries"],
   {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx); narrow persisted record projection",resource_scope:"authorized feature flags or redacted inbound HitPay webhook receipts only"});
 add(["list_store_capabilities","list_tools_by_domain","diagnose_tool_error","get_mcp_health"],
   {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified identity and canonical role-filtered discovery/health; error-code guidance only",resource_scope:"caller-visible registered metadata, current invocation and documented recovery"});
+
+add(["store_list_email_campaigns","store_manage_email_campaign"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"consented campaign aggregates, actor-signed queue/cancel; never bypass provider policy"});
+
+add(["store_get_recent_errors"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded store error metadata with non-reflective redaction"});
+
+add(["store_media_reference_backfill"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded pinned reference sources; never deletes content"});
+
+add(["store_get_brain_insights","store_get_wishlist_alert_health"],{domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"aggregate source receipts and currency-separated operational evidence"});

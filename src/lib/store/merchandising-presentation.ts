@@ -15,8 +15,11 @@ export const PRODUCT_MEDIA_GUIDANCE = {
   minShortEdge: 1200,
   maxBytes: 1_572_864,
   formats: ["webp", "avif"],
-  gallery: "Contain the full product in a 4:5 frame. Preserve original text and details; do not crop to fill or upscale to pass validation.",
-  thumbnail: "Use the full product or a purpose-made 4:5 rendition, not a center-cropped square. Keep consistent safe padding.",
+  gallery: "Contain complete artwork; use the primary image aspect ratio (bounded 4:5 to 3:2) for stable gallery geometry. Preserve text and details; do not crop or stretch.",
+  cardRenditions: [{ width: 640, height: 800 }, { width: 1280, height: 1600 }],
+  storageTransform: "Always send BOTH width and height with resize=contain for store artwork. Width-only transforms on this host produced narrow strips (640x2000 instead of 640x800). Use the original if the transform fails. Featured art may use its natural aspect ratio; keep labels outside the artwork.",
+  thumbnail: "Use the full product or a purpose-made 4:5 rendition, not a center-cropped square. Keep consistent safe padding. Reserve 8% margin around headline and product; at mobile card size the main promise should remain legible.",
+  gallerySequence: ["One clear benefit and genuine product", "Actual product or sample page", "How it works", "Why choose it", "Real evidence or product contents; no invented reviews or endorsements"],
   video: "Provide a truthful poster; expose controls; no unexpected audio or autoplay with reduced motion.",
   alt: "Describe the actual frame, not a guessed product attribute.",
 } as const;
@@ -24,6 +27,27 @@ export const PRODUCT_MEDIA_GUIDANCE = {
 export function authoredProductBenefits(metadata: Record<string, unknown> | null | undefined): string[] {
   if (!Array.isArray(metadata?.benefits)) return [];
   return [...new Set(metadata.benefits.flatMap((v: unknown) => typeof v === "string" && v.trim() ? [v.trim()] : []))].slice(0, 8);
+}
+/** Facts from a merchant-authored digital metadata record, never from a different SKU. */
+export function factualProductBenefits(product: MerchandisingProduct): string[] {
+  const authored = authoredProductBenefits(product.metadata);
+  if (authored.length || product.product_kind !== "digital_download") return authored;
+  const m = product.metadata ?? {};
+  const facts: string[] = [];
+  if (typeof m.dua_count === "number" && Number.isInteger(m.dua_count) && m.dua_count > 0) facts.push(m.dua_count + " Qur’anic duas");
+  if (typeof m.page_count === "number" && Number.isInteger(m.page_count) && m.page_count > 0) facts.push(m.page_count + " pages");
+  if (Array.isArray(m.levels) && m.levels.length > 0 && m.levels.every(v => typeof v === "string" && v.trim())) facts.push(m.levels.length + " learning levels");
+  if (m.asset_format === "application/pdf") facts.push("Digital PDF");
+  return facts;
+}
+/** Split long plain prose at sentence boundaries, preserving the author's wording. */
+export function readableProductParagraphs(summary: string): string[] {
+  return summary.trim().split(/\n{2,}/).flatMap(paragraph => {
+    if (paragraph.length < 240) return [paragraph];
+    const sentences = paragraph.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g);
+    if (!sentences || sentences.map(s => s.trim()).join(" ") !== paragraph.trim().replace(/\s+/g, " ")) return [paragraph];
+    return sentences.map(s => s.trim()).filter(Boolean);
+  });
 }
 export const PILLAR_KEYS = ["iman", "leadership", "workrate", "ikhlas", "respect"] as const;
 export function authoredProductPillars(value: unknown): Partial<Record<typeof PILLAR_KEYS[number], string>> {

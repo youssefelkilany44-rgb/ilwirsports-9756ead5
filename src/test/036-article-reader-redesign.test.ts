@@ -91,8 +91,9 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(cta).toContain('"Explore options & buy"');
     expect(cta).toContain('"Explore options & pre-order"');
     expect(cta).toContain("trackArticleProductClick");
-    expect(loader).toContain("archived_at,preorder,thumb_url");
-    expect(loader).toContain("getPublicArticleProductLink(product)");
+    expect(loader).toContain('client.from("store_public_products")');
+    expect(loader).toContain('client.from("store_public_product_images")');
+    expect(loader).toContain("getPublicArticleProductLink({...product,product_images:images??[]})");
     expect(blog).toContain("typeof f?.q");
     // Avoid SSR in UTC and browser in Malaysia printing different calendar dates.
     expect(blog).toContain('timeZone: "Asia/Kuala_Lumpur"');

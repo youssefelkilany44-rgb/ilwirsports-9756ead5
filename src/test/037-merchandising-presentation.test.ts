@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { authoredProductBenefits, authoredProductPillars, purchaseJourney, kindDisplayLabel, PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
+import { authoredProductBenefits, factualProductBenefits, readableProductParagraphs, authoredProductPillars, purchaseJourney, kindDisplayLabel, PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
 
 describe("Spec037 A32–A48 product presentation authority", () => {
+  it("shows real digital metadata without copying apparel benefits", () => {
+    const meta = { dua_count: 25, page_count: 30, levels: ["Starter", "Master"], asset_format: "application/pdf" };
+    const facts = factualProductBenefits({ product_kind: "digital_download", metadata: meta });
+    expect(facts).toHaveLength(4);
+    expect(facts).toContain("30 pages");
+    expect(facts).toContain("Digital PDF");
+    expect(factualProductBenefits({ product_kind: "physical", metadata: meta })).toEqual([]);
+    expect(factualProductBenefits({ product_kind: "digital_download", metadata: { benefits: ["Authored benefit"] } })).toEqual(["Authored benefit"]);
+  });
+  it("splits long prose without losing the author’s text", () => {
+    const text = Array.from({ length: 7 }, (_, i) => "This is a factual product sentence number " + i + ".").join(" ");
+    const paragraphs = readableProductParagraphs(text);
+    expect(paragraphs.length).toBeGreaterThan(1);
+    expect(paragraphs.join(" ")).toBe(text);
+  });
   it("uses one 4:5 master across products, without invented resolution", () => {
     expect(PRODUCT_MEDIA_GUIDANCE.master).toEqual({ width: 1600, height: 2000, aspect: "4:5" });
     expect(PRODUCT_MEDIA_GUIDANCE.gallery).toContain("do not crop");

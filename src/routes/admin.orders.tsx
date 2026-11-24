@@ -1,3 +1,4 @@
+import {FreeClaimSummary} from "@/components/admin/FreeClaimSummary";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -6,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
 import { updateOrderStatus } from "@/lib/admin.functions";
 import { isOrderStatus, type OrderStatus } from "@/lib/order-transitions";
+import type { OrderFamily } from "@/lib/store/order-family";
 import { orderIsFree } from "@/lib/store/order-free";
 import type { Database } from "@/integrations/supabase/types";
 import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.functions";
@@ -131,6 +133,8 @@ type AdminOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
   order_items: Database["public"]["Tables"]["order_items"]["Row"][];
   order_entitlements: { id: string; kind: string; state: string }[];
   business_domain?: string;
+  order_family?: OrderFamily;
+  classification_reason?: string;
   entitlement_only?: boolean;
   product_kind_resolution?: "verified" | "partial" | "unavailable";
   customer_tier?: string | null;
@@ -149,7 +153,7 @@ function OrdersPage() {
   const [fromDate, setFromDate] = useState("");
   const [throughDate, setThroughDate] = useState("");
   const [offset, setOffset] = useState(0);
-  const [category, setCategory] = useState<MerchantOrderCategory>("all");
+  const [category, setCategory] = useState<MerchantOrderCategory>("store_product");
   const [paymentModeFilter, setPaymentModeFilter] = useState<MerchantOrderPaymentMode>("all");
   const [actionFilter, setActionFilter] = useState<MerchantOrderAction>("all");
   const [savedViews, setSavedViews] = useState<SavedMerchantOrderView[]>([]);
@@ -392,8 +396,8 @@ function OrdersPage() {
   // Advance one step. Ship transitions open the tracking modal first; the server
   // (updateOrderStatus) is the authority for audit + customer notify/email.
   function advance(o: AdminOrderRow) {
-    if (requiresCompetitionReview(o)) {
-      toast.error("Competition entitlements do not have parcel fulfillment actions.");
+    if (requiresCompetitionReview(o) || merchantOrderPresentationKind(o) !== "physical") {
+      toast.error("This order requires verified physical fulfillment before parcel actions.");
       return;
     }
     const action = nextOrderAction(o.status);
@@ -466,6 +470,7 @@ function OrdersPage() {
 
   return (
     <div className="p-6 md:p-10">
+      {category === "free_claim" && <FreeClaimSummary />}
       {/* Merchant navigation and accessible section guidance are provided by OrdersRoute. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -498,6 +503,13 @@ function OrdersPage() {
         </button>
       </div>
 
+      <nav aria-label="Financial administration" className="mt-4 flex flex-wrap gap-3 text-xs">
+        <a className="underline" href="/admin/memberships">Membership billing</a>
+        <a className="underline" href="/admin/leagues">Flex / Team League administration</a>
+        <a className="underline" href="/admin/competitions">Competition administration</a>
+        <a className="underline" href="/admin/payments-health">Payment reconciliation</a>
+        <button type="button" className="underline" onClick={()=>{setCategory("review");setOffset(0);}}>Classification review</button>
+      </nav>
       <div className="mt-6 flex flex-wrap gap-2">
         {FILTERS.map((s) => (
           <button
@@ -579,9 +591,15 @@ function OrdersPage() {
               }}
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
             >
-              <option value="all">All categories</option>
-              <option value="store_product">Product orders</option>
-              <option value="competition">Competitions</option>
+              <option value="all">All financial records</option>
+              <option value="store_product">Product orders (default)</option>
+              <option value="paid_product">Non-zero product orders</option>
+              <option value="free_claim">Committed free claims</option>
+              <option value="flex_league">Flex League</option>
+              <option value="team_league">Team League</option>
+              <option value="membership">Membership bindings</option>
+              <option value="review">Classification review</option>
+              <option value="competition">Competition / league bindings</option>
               <option value="mixed">Mixed baskets · review</option>
               <option value="unclassified">Unclassified history</option>
             </select>
@@ -806,6 +824,8 @@ function OrdersPage() {
                         </span>
                         <PaymentModeBadge order={o} />
                         <OrderFreeChip order={o} />
+                        {o.order_family && <span title={o.classification_reason} className="rounded-full border border-border px-2 py-0.5 text-[10px]">{o.order_family.replaceAll("_"," ")}</span>}
+                        {(o.order_family==="review"||o.order_family==="mixed") && <span className="basis-full text-xs text-amber-200">{o.classification_reason}</span>}
                         {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (
                           <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
                             title="Product variants could not all be verified; parcel controls are disabled until the order is reviewed.">

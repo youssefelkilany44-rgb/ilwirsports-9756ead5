@@ -7,6 +7,8 @@ import { errorResult, supabaseServiceRole } from "./_admin";
 
 type MerchantOrderDetail = {
   id?: string;
+  order_family?: string;
+  source_entitlement_present?: boolean;
   items?: Array<{ product?: { kind?: string | null } | null }>;
   entitlements?: unknown[] | null;
   allowed_next_statuses?: string[];
@@ -30,11 +32,12 @@ export function projectOrderFulfilment(
 ) {
   const items = Array.isArray(detail.items) ? detail.items : [];
   const kinds = items.map((item) => item.product?.kind ?? null);
-  const physicalVerified = !hasCompetitionEntitlements &&
+  const sourceReview = detail.order_family === "review" || detail.order_family === "mixed";
+  const physicalVerified = !sourceReview && !hasCompetitionEntitlements &&
     Array.isArray(detail.entitlements) &&
     items.length > 0 &&
     kinds.every((kind) => kind === "physical");
-  const allDigital = items.length > 0 &&
+  const allDigital = !sourceReview && items.length > 0 &&
     kinds.every((kind) => ["digital_download", "power_up", "external_link"].includes(kind ?? ""));
   const business_domain =
     hasCompetitionEntitlements ? (items.length ? "competition_mixed" : "competition_entitlement") :
@@ -51,7 +54,7 @@ export function projectOrderFulfilment(
       ...(hasCompetitionEntitlements ? ["competition_entitlement"] : [])])],
     allowed_next_statuses,
     parcel_fulfilment_allowed: physicalVerified,
-    classification_complete: physicalVerified || hasCompetitionEntitlements || allDigital,
+    classification_complete: !sourceReview && (physicalVerified || hasCompetitionEntitlements || allDigital),
     classification_source: "order-entitlement-fulfilment.server + existing order product kinds",
     finance_note: "Payment mode/status in this order is not a captured live merchandise revenue receipt.",
   };
@@ -78,6 +81,9 @@ export default defineTool({
       // Reuse the exact guard invoked by the server's write path. This is
       // a scoped read only, performed AFTER the staff role was verified.
       const refusal = await entitlementOnlyFulfilmentRefusal(supabaseServiceRole(), input.order_id);
+      if (typeof detail.source_entitlement_present !== "boolean" || detail.source_entitlement_present !== (refusal !== null)) {
+        return errorResult("Order source bindings changed or could not be verified; reload the order.", "order_classification_unavailable");
+      }
       return storeToolResult({
         ok: true, data: projectOrderFulfilment(detail, refusal !== null),
       }, "order");

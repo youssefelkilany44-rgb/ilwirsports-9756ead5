@@ -1,15 +1,15 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import React from "react";
 
 const qrToCanvas = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
 vi.mock("qrcode", () => ({ default: { toCanvas: qrToCanvas } }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("sonner", () => ({
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }));
-vi.mock("@/lib/orders.functions", () => ({ revealOrderLicenseCode: {} }));
+vi.mock("@/lib/orders.functions", () => ({ listOrderLicenseItems: vi.fn().mockResolvedValue({ items: [] }), revealOrderLicenseCode: vi.fn() }));
 vi.mock("@/lib/external-open", () => ({ openWhatsAppChat: vi.fn() }));
 
 import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
@@ -26,6 +26,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("028 guest digital receipt access", () => {
+  it("omits the QR and retains order reference for a confirmed free download", () => {
+    const { container } = render(<DigitalDeliveryCard orderId={ORDER_ID} isPaid isFreeOrder showReceiptQr={false} status="paid" whatsappNumber="+60123456789" />);
+    expect(container.querySelector("canvas")).toBeNull();
+    expect(container.textContent).toContain("Free access confirmed");
+    expect(container.textContent).toContain("A099BD6D");
+    expect(qrToCanvas).not.toHaveBeenCalled();
+  });
+
   it("encodes the canonical token-authorized receipt URL in the guest QR", async () => {
     render(
       <DigitalDeliveryCard

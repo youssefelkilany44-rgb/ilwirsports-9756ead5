@@ -26,20 +26,22 @@ interface Props {
   /** Compact variant for product cards (no teaser line). */
   compact?: boolean;
   className?: string;
+  /** Explicit zero-price merchandising label; never changes price math. */
+  freeLabel?: string;
 }
 
-export function MemberPrice({ priceCents, currency = "MYR", compact, className }: Props) {
+export function MemberPrice({ priceCents, currency = "MYR", compact, className, freeLabel }: Props) {
   const { tier, isResolved } = useMembership();
 
   // A missing membership read is not evidence of the Free tier. Show only
   // the authoritative regular price until the current-user read resolves.
-  if (!isResolved || !tier) {
+  if (priceCents === 0 || !isResolved || !tier) {
     return (
       <div className={className}>
         <span
           className={`font-display font-bold uppercase text-gold ${compact ? "text-[12px] tracking-[0.1em]" : "text-[13px] tracking-[0.18em]"}`}
         >
-          {formatPriceCents(priceCents, currency)}
+          {priceCents === 0 && freeLabel ? freeLabel : formatPriceCents(priceCents, currency)}
         </span>
       </div>
     );
@@ -48,7 +50,7 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
   const pct = memberDiscountPct(tier);
   const memberCents = applyMemberPrice(priceCents, tier);
 
-  if (pct > 0) {
+  if (pct > 0 && memberCents < priceCents) {
     return (
       <div className={className}>
         {/* Compact = product-card context (~54–80px text zone beside the

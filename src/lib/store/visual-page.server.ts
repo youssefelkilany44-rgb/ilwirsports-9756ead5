@@ -1,3 +1,4 @@
+import {publicVisualDocument} from "./visual-sources";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
@@ -80,5 +81,5 @@ export async function readLiveVisualPage(slug:string){
  safeError(error);if(!data)return null;
  const parsed=visualDocumentSchema.safeParse(data.document);
  if(!parsed.success)return null;
- return {slug,kind:String(data.kind),revision:Number(data.revision),document:parsed.data};
+ return {slug,kind:String(data.kind),revision:Number(data.revision),document:publicVisualDocument(parsed.data)};
 }

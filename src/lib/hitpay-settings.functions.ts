@@ -18,10 +18,7 @@ import {
   HITPAY_SETTINGS_SLOTS,
   HitpayAdminError,
   type HitpayAdminSettingsView,
-  setHitpayMode,
   setHitpaySecret,
-  updateDomainRule,
-  updatePaymentRail,
   updateWhatsAppDuitNowSettings,
   type HitpaySettingsDeps,
   type HitpayWebhookDeliveryRow,
@@ -187,14 +184,9 @@ const UpdateRailModeSchema = z
 export const updatePaymentRailMode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateRailModeSchema, input))
-  .handler(async ({ context, data }) => {
-    const deps = serverDeps();
-    await updatePaymentRail(deps, {
-      actorId: context.userId,
-      rail: data.rail as PaymentRail,
-      enabled: data.enabled,
-    });
-    return getHitpayAdminView(deps, context.userId);
+  .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
+    await assertAdmin(context.userId);
+    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
   });
 
 export const updatePaymentRailFn = updatePaymentRailMode;
@@ -212,15 +204,9 @@ const UpdateDomainRuleSchema = z
 export const updateDomainPaymentRules = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateDomainRuleSchema, input))
-  .handler(async ({ context, data }) => {
-    const deps = serverDeps();
-    await updateDomainRule(deps, {
-      actorId: context.userId,
-      domain: data.domain as PaymentDomain,
-      rail: data.rail as PaymentRail,
-      enabled: data.enabled,
-    });
-    return getHitpayAdminView(deps, context.userId);
+  .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
+    await assertAdmin(context.userId);
+    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
   });
 
 export const updateDomainRuleFn = updateDomainPaymentRules;
@@ -404,20 +390,9 @@ export const switchHitpayMode = createServerFn({ method: "POST" })
     }
     return strictParse(SwitchModeLegacySchema, input);
   })
-  .handler(async ({ context, data }) => {
-    const deps = serverDeps();
-    const res = await setHitpayMode(deps, {
-      actorId: context.userId,
-      mode: data.mode,
-      confirmation: data.confirmation ?? "",
-      requiredPhrase: HITPAY_GO_LIVE_PHRASE,
-    });
-    await logAdminPaymentAudit(context.userId, "payment.hitpay_mode_switch", "1", {
-      target: res.mode,
-      live_check: res.liveCheck,
-    });
-    const settings = await getHitpayAdminView(deps, context.userId);
-    return { ...settings, liveCheck: res.liveCheck };
+  .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
+    await assertAdmin(context.userId);
+    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
   });
 
 export const HITPAY_GO_LIVE_CONFIRMATION = HITPAY_GO_LIVE_PHRASE;

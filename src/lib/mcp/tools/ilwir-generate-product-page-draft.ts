@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
-import { authoredProductBenefits, authoredProductPillars, purchaseJourney, PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
+import { factualProductBenefits, authoredProductPillars, purchaseJourney, PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
 
 export default defineTool({
   name: "ilwir_generate_product_page_draft",
@@ -43,7 +43,7 @@ export default defineTool({
           headline: isPhysical ? `${tonePrefix} ${title}.` : title,
           sub: meta.subtitle ?? meta.short_description ?? null,
         },
-        benefits: authoredProductBenefits(meta),
+        benefits: factualProductBenefits({ ...prod, metadata: meta }),
         product_kind: prod.product_kind ?? null,
         billing_model: prod.billing_model ?? null,
         purchase_journey: purchaseJourney(prod, prod.requires_package === true),

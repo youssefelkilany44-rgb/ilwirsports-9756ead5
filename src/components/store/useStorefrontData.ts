@@ -52,6 +52,7 @@ export function normalizeProduct(p: any): StorefrontProduct {
     requires_package: p.requires_package === true,
     free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
+    updated_at: typeof p.updated_at === "string" ? p.updated_at : null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
       id: typeof i.id === 'string' ? i.id : undefined,
@@ -129,6 +130,7 @@ export type StorefrontSection = {
   image_url?: string | null;
   cta_label?: string | null;
   cta_href?: string | null;
+  featured_product_id?: string | null;
   sort?: number | null;
   body?: string;
   ends_at?: string;
@@ -158,6 +160,7 @@ export function normalizeSection(s: any): StorefrontSection {
     image_url: safeThemeMedia(p.image_url || p.hero_url || s.image_url),
     cta_label: text(p.cta_label ?? s.cta_label, 60),
     cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
+    featured_product_id: typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id) ? p.featured_product_id : null,
     sort: s.sort ?? null,
     ...(endsAt ? { ends_at: endsAt } : {}),
     ...(mobileImage ? { mobile_image_url: mobileImage } : {}),
@@ -273,6 +276,7 @@ export async function fetchLiveStorefrontProduct(
       title: r.title,
       price_cents: r.price_cents,
       currency: r.currency ?? "MYR",
+      thumb_url: r.thumb_url ?? null,
       product_images: (r.product_images ?? []).map((i: any) => ({
         url: i.url,
         position: i.position ?? 0,

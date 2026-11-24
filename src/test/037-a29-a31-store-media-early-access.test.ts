@@ -30,6 +30,14 @@ describe("Spec 037 A29/A30 — merchant product media", () => {
     expect(source("components/store/AdminProductMediaViewer.tsx")).toContain("onError");
   });
 
+  it("keeps an explicit grid image independent of the video poster", () => {
+    const media = resolveAdminProductMedia({thumb_url: "/grid.webp", video_url: "/clip.mp4", video_poster_url: "/poster.webp", product_images:[{url:"/primary.webp"}]});
+    expect(media.thumbnailUrl).toBe("/grid.webp");
+    expect(media.posterUrl).toBe("/poster.webp");
+    expect(media.imageUrl).toBe("/primary.webp");
+    expect(safeProductMediaUrl("https://x.example/storage/v1/object/sign/store-assets/private.pdf?token=secret")).toBeNull();
+  });
+
   it("retains photo-only and missing-media states", () => {
     expect(resolveAdminProductMedia({ thumb_url: "/media/thumb.webp" }).thumbnailUrl).toBe(
       "/media/thumb.webp",

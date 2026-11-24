@@ -36,7 +36,7 @@ describe("Spec 037 order classification contract", () => {
     expect(list).toContain("const action = physicalOrder ? nextOrderAction(o.status) : null");
     expect(list).toContain("physicalOrder && canCancelOrder(o.status)");
     expect(list).toContain("lateCount(merchandiseRows)");
-    expect(list).toContain("if (requiresCompetitionReview(o)) {");
+    expect(list).toContain('if (requiresCompetitionReview(o) || merchantOrderPresentationKind(o) !== "physical") {');
   });
 
   it("guards admin, production lock, status transitions and MCP preview server-side", () => {

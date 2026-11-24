@@ -1,36 +1,12 @@
-/** One service-only transaction writes rails and their attributed store audit. */
-export type ProductPaymentRails = { hitpay: boolean; whatsapp: boolean; duitnow: boolean };
-
-type RailsRpcClient = {
-  rpc(name: string, params: Record<string, unknown>): PromiseLike<{
-    data: { ok?: boolean } | null;
-    error: { code?: string; message: string } | null;
-  }>;
-};
-
-export async function saveProductPaymentRails(
-  client: unknown,
-  actorId: string,
-  productId: string,
-  rails: ProductPaymentRails,
-): Promise<void> {
-  let result: Awaited<ReturnType<RailsRpcClient["rpc"]>>;
-  try {
-    result = await (client as RailsRpcClient).rpc("admin_set_product_payment_rails_atomic", {
-      p_actor: actorId,
-      p_product_id: productId,
-      p_rails: rails,
-    });
-  } catch {
-    throw new Error("[product_rails_update_failed] Product payment rails could not be confirmed — reload the product before retrying.");
-  }
-  if (result.error && (result.error.code === "PGRST202" || result.error.code === "42883")) {
-    throw new Error("[feature_pending_migration] Audited product payment rails are unavailable — apply the required migration first.");
-  }
-  if (result.error?.message === "product_needs_a_rail") {
-    throw new Error("[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow.");
-  }
-  if (result.error || !result.data?.ok) {
-    throw new Error("[product_rails_update_failed] Product payment rails could not be confirmed — reload the product before retrying.");
-  }
+/** Internal bridge for an already explicitly confirmed product creation.
+ * No direct RPC or unbound update; existing products use the preview/confirm API. */
+export type ProductPaymentRails = {hitpay:boolean;whatsapp:boolean;duitnow:boolean};
+export async function saveProductPaymentRails(_client:unknown,actorId:string,productId:string,rails:ProductPaymentRails):Promise<void>{
+ const {manageProductRails}=await import("./product-rail-management.server");
+ const preview=await manageProductRails(actorId,{product_id:productId,payment_rails:rails});
+ if(preview.state!=="preview"||preview.current.active||preview.blockers.length)throw new Error("Draft rail initialization refused.");
+ // The create operation may publish afterward; do not initialize a paid draft with zero usable rails.
+ if(preview.proposed.paid&&!preview.proposed.rails.some(r=>r.effective))throw new Error("Draft requires an effective payment method before publication.");
+ const receipt=await manageProductRails(actorId,{product_id:productId,payment_rails:rails,revision:preview.current.revision,configuration_revision:preview.current.configuration_revision,confirm_token:preview.confirm_token});
+ if(receipt.state!=="confirmed"||receipt.read_back!=="verified")throw new Error("Draft rail receipt not verified; keep draft unpublished.");
 }

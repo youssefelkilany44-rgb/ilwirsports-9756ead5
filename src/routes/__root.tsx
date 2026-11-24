@@ -1,3 +1,4 @@
+import {entityOwnsSocialImage} from "@/lib/store/entity-social-meta";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
 import { MotionConfig } from "framer-motion";
@@ -411,6 +412,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const alternateLinks = leafOwnsHreflang ? [] : buildHreflangAlternates(raw);
     const branding = loaderData?.branding ?? FALLBACK_PUBLIC_BRANDING;
     const selectedSocial = socialForRoute(branding, raw === "/play" ? "play" : "global");
+    const ownSocialImage = entityOwnsSocialImage(raw);
     const portraitSocial = branding.social[raw === "/play" ? "play_portrait" : "global_portrait"];
     return {
     meta: [
@@ -443,14 +445,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware.",
       },
       { property: "og:type", content: "website" },
+      ...(!ownSocialImage ? [
       { property: "og:image", content: selectedSocial.url },
       { property: "og:image:secure_url", content: selectedSocial.url },
       { property: "og:image:type", content: selectedSocial.type },
       { property: "og:image:width", content: String(selectedSocial.width) },
       { property: "og:image:height", content: String(selectedSocial.height) },
       { property: "og:image:alt", content: "ILWIR SPORTS link preview image" },
+      ] : []),
       { name: "twitter:card", content: "summary_large_image" },
-      ...(portraitSocial && portraitSocial.url !== selectedSocial.url ? [
+      ...(!ownSocialImage && portraitSocial && portraitSocial.url !== selectedSocial.url ? [
         { property: "og:image", content: portraitSocial.url },
         { property: "og:image:secure_url", content: portraitSocial.url },
         { property: "og:image:type", content: portraitSocial.type },
@@ -458,7 +462,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { property: "og:image:height", content: String(portraitSocial.height) },
         { property: "og:image:alt", content: "ILWIR SPORTS portrait link preview image" },
       ] : []),
-      { name: "twitter:image", content: selectedSocial.url },
+      ...(!ownSocialImage ? [{ name: "twitter:image", content: selectedSocial.url }] : []),
       { name: "twitter:title", content: "ILWIR SPORTS — Sports Community, Sessions & Clubs" },
       {
         name: "twitter:description",

@@ -215,6 +215,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
@@ -1500,6 +1501,11 @@ const ClubsClubIdRoute = ClubsClubIdRouteImport.update({
 const ClubsNewRoute = ClubsNewRouteImport.update({
   id: '/clubs/new',
   path: '/clubs/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/collections/$slug',
+  path: '/collections/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
@@ -2924,6 +2930,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3356,6 +3363,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3792,6 +3800,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -4230,6 +4239,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4662,6 +4672,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -5097,6 +5108,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -5439,6 +5451,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
@@ -7011,6 +7024,13 @@ declare module '@tanstack/react-router' {
       path: '/clubs/new'
       fullPath: '/clubs/new'
       preLoaderRoute: typeof ClubsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/country/$code': {
@@ -9423,6 +9443,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  CollectionsSlugRoute: CollectionsSlugRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,

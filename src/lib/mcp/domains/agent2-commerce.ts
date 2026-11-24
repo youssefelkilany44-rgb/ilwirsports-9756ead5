@@ -8,9 +8,38 @@ import previewTax from "../tools/store-preview-tax";
 import inventoryLevels from "../tools/store-get-inventory-levels";
 import lowStock from "../tools/store-list-low-stock";
 
+import paymentSettings from "../tools/store-get-payment-settings";
+import paymentConfiguration from "../tools/store-manage-payment-configuration";
+import paymentHistory from "../tools/store-get-payment-settings-history";
+
+import orderTimeline from "../tools/store-get-order-timeline";
+
+import productRails from "../tools/store-get-product-payment-rails";
+import setProductRails from "../tools/admin-set-product-payment-rails";
+
+import freeClaims from "../tools/store-get-free-claim-summary";
+
+import bulkProductRails from "../tools/store-bulk-product-payment-rails";
+
 export const agent2CommerceModule = {
   domain:"merchant",version:"1.0.0",
   tools:[
+    {tool:setProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Revision-bound product rail confirmation and durable receipt",workflow:"payment.product-rails"},
+    {tool:bulkProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Preview and confirm a bounded batch of existing product payment preferences",workflow:"payment.bulk-product-rails"},
+    {tool:freeClaims,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read committed free claims and recorded download attempts",workflow:"orders.free-claim-summary"},
+    {tool:productRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read product and effective payment preferences",workflow:"payment.product-rails"},
+    {tool:orderTimeline,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],
+      enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",
+      ownerLane:"agent2",description:"Read independent order/payment/refund operational records",workflow:"order.timeline"},
+    {tool:paymentSettings,domain:"merchant",version:"1.0.0",audience:["admin","super_admin"],
+      enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",
+      ownerLane:"agent2",description:"Read masked effective payment configuration and readiness",workflow:"payment.settings"},
+    {tool:paymentConfiguration,domain:"merchant",version:"1.0.0",audience:["admin","super_admin"],
+      enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",
+      ownerLane:"agent2",description:"Revision-bound payment settings confirmation",workflow:"payment.config"},
+    {tool:paymentHistory,domain:"merchant",version:"1.0.0",audience:["admin","super_admin"],
+      enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",
+      ownerLane:"agent2",description:"Read sanitized payment settings audit receipts",workflow:"payment.history"},
     {tool:inventoryLevels,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],
       enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",
       ownerLane:"agent2",description:"Read real variant inventory and reservations",workflow:"inventory.availability"},

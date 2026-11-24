@@ -10,7 +10,7 @@ export function classifyOrderBusinessDomain(input: {
   order_entitlements?: unknown;
 }): { business_domain: OrderBusinessDomain; entitlement_only: boolean } {
   const itemCount = Array.isArray(input.order_items) ? input.order_items.length : 0;
-  const entitlementCount = Array.isArray(input.order_entitlements) ? input.order_entitlements.length : 0;
+  const entitlementCount = Array.isArray(input.order_entitlements) ? input.order_entitlements.length : input.order_entitlements && typeof input.order_entitlements === "object" ? 1 : 0;
   const business_domain: OrderBusinessDomain =
     itemCount > 0 && entitlementCount > 0 ? "mixed"
       : itemCount > 0 ? "store_product"

@@ -4,7 +4,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   asCartProduct,
   assertCartStockGate,
-  CART_PAID_HISTORY_STATUSES,
 } from "@/lib/cart-stock-gate";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
@@ -153,34 +152,18 @@ export const getCart = createServerFn({ method: "GET" })
       }
     }
 
-    // First-purchase welcome preview. Statuses must match resolveCommerceQuote
-    // or the bag shows 10% that checkout will refuse.
+    // Same account-bound service read as checkout. This remains a preview;
+    // the finalizer reserves the single existing benefit atomically.
     let signup_discount = 0;
     let signup_pct = 0;
-    const { count: paidCount, error: paidCountError } = await supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .in("status", [...CART_PAID_HISTORY_STATUSES]);
-    if (paidCountError || paidCount === null || paidCount === undefined)
-      throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
-    if (paidCount === 0 && subtotal > 0) {
-      // A held first-purchase welcome claim blocks another 10% in the final
-      // quote. The cart cannot promise it based on order count alone.
-      const { data: existingClaim, error: claimError } = await supabase
-        .from("commerce_welcome_claims")
-        .select("order_id")
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (claimError) throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
-      if (!existingClaim) {
-        signup_pct = 10;
-        // The final quote applies the welcome benefit only after product-level
-        // bundle savings. Showing 10% of the original subtotal overpromised
-        // the final amount (e.g. RM2.00 instead of RM1.80 on a RM20 cart
-        // already discounted 10% by a bundle).
-        signup_discount = Math.round((Math.max(0, subtotal - bundle_discount) * signup_pct) / 100);
+    try {
+      const {readWelcomeEligibility}=await import("@/lib/store/welcome-eligibility.server");
+      if(subtotal>0&&await readWelcomeEligibility(supabaseAdmin as any,userId)){
+        signup_pct=10;
+        signup_discount=Math.round((Math.max(0,subtotal-bundle_discount)*signup_pct)/100);
       }
+    }catch{
+      throw new Error("CART_WELCOME_ELIGIBILITY_UNAVAILABLE");
     }
 
     const total = Math.max(0, subtotal - bundle_discount - signup_discount) + shipping;

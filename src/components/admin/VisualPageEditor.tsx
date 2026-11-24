@@ -1,3 +1,5 @@
+import {getVisualCollectionsFn} from "@/lib/store/collection-release.functions";
+import {visualSourceRequest} from "@/lib/store/visual-sources";
 import {useState,useRef,useMemo,useEffect} from "react";
 import {useServerFn} from "@tanstack/react-start";
 import {useQuery} from "@tanstack/react-query";
@@ -5,7 +7,7 @@ import {ArrowDown,ArrowUp,Copy,Trash2,Eye,Plus} from "lucide-react";
 import {toast} from "sonner";
 import {MerchantArtworkPicker} from "./MerchantArtworkPicker";
 import {VisualPageRenderer} from "@/components/store/VisualPageRenderer";
-import {getVisualCatalogFn} from "@/lib/store/visual-page.functions";
+import {getVisualCatalogFn,getVisualArticlesFn} from "@/lib/store/visual-page.functions";
 import {blockKinds,sectionKinds,childrenOf,duplicateNode,removeNode,reorderNodes,newNode,isSection,visualDocumentSchema,type VisualDocument,type VisualNode} from "@/lib/store/visual-page";
 
 const input="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm";
@@ -21,10 +23,12 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
  const selectedNode=doc.nodes.find(n=>n.id===selected);
  const preview=useMemo(()=>visualDocumentSchema.safeParse(doc),[doc]);
  const catalog=useServerFn(getVisualCatalogFn);
- const dynamic=doc.nodes.filter(n=>["product_grid","featured_product","related_products"].includes(n.kind));
- const slugSet=[...new Set(dynamic.flatMap(n=>n.settings.productSlugs))].slice(0,100);
- const latest=dynamic.some(n=>n.settings.productSlugs.length===0);
- const products=useQuery({queryKey:["visual-page-preview-catalog",slugSet,latest],queryFn:()=>catalog({data:{slugs:slugSet,latest}}),enabled:dynamic.length>0,staleTime:60000});
+ const product=visualSourceRequest(doc,"product"),article=visualSourceRequest(doc,"article");
+ const articleReader=useServerFn(getVisualArticlesFn);
+ const collectionReader=useServerFn(getVisualCollectionsFn),collection=visualSourceRequest(doc,"collection");
+ const collections=useQuery({queryKey:["visual-page-preview-collections",collection.slugs,collection.latest],queryFn:()=>collectionReader({data:{slugs:collection.slugs,latest:collection.latest}}),enabled:collection.enabled,staleTime:60000});
+ const products=useQuery({queryKey:["visual-page-preview-catalog",product.slugs,product.latest],queryFn:()=>catalog({data:{slugs:product.slugs,latest:product.latest}}),enabled:product.enabled,staleTime:60000});
+ const articles=useQuery({queryKey:["visual-page-preview-articles",article.slugs,article.latest],queryFn:()=>articleReader({data:{slugs:article.slugs,latest:article.latest}}),enabled:article.enabled,staleTime:60000});
  const safeEdit=(fn:()=>VisualDocument)=>{try{onChange(fn())}catch(e){toast.error(e instanceof Error?e.message:"Invalid editor change")}};
  const update=(patch:Partial<VisualNode>)=>onChange({...doc,nodes:doc.nodes.map(n=>n.id===selected?{...n,...patch}:n)});
  const setting=<K extends keyof VisualNode["settings"]>(key:K,value:VisualNode["settings"][K])=>{if(selectedNode)update({settings:{...selectedNode.settings,[key]:value}})};
@@ -43,6 +47,8 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
   safeEdit(()=>reorderNodes(doc,target.parentId,ids));
  };
  const add=(kind:VisualNode["kind"],parent:string|null)=>{
+  if(parent===null&&doc.nodes.filter(n=>n.parentId===null).length>=25){toast.error("Maximum 25 sections.");return;}
+  if(parent){let current=doc.nodes.find(n=>n.id===parent),depth=0;while(current?.parentId&&depth<4){current=doc.nodes.find(n=>n.id===current?.parentId);depth++;}if(depth>=3){toast.error("Maximum nested block depth is three.");return;}}
   if(doc.nodes.length>=100){toast.error("Maximum 100 sections and blocks.");return;}
   const node=newNode(kind,parent);
   // Adding a block is an editable intermediate; final validation happens on save.
@@ -102,14 +108,16 @@ export function VisualPageEditor({document:doc,onChange,disabled=false}:{documen
      <label className="block text-xs">Product slugs (comma separated; blank = latest public products)<input className={input} value={selectedNode.settings.productSlugs.join(",")} onChange={e=>setting("productSlugs",e.target.value===""?[]:e.target.value.split(",").map(s=>s.trim()))}/></label>
      <label className="block text-xs">Maximum products<input className={input} type="number" min={1} max={12} value={selectedNode.settings.maxItems} onChange={e=>setting("maxItems",Number(e.target.value))}/></label>
     </>}
+    {(selectedNode.kind==="collection_grid"||selectedNode.kind==="collection_carousel")&&<><label className="block text-xs">Released collection slugs (comma separated; blank = release order)<input className={input} value={selectedNode.settings.collectionSlugs.join(",")} onChange={e=>setting("collectionSlugs",e.target.value===""?[]:e.target.value.split(",").map(s=>s.trim()))}/></label><label className="block text-xs">Maximum collections<input type="number" className={input} min={1} max={12} value={selectedNode.settings.maxItems} onChange={e=>setting("maxItems",Number(e.target.value))}/></label></>}
+    {selectedNode.kind==="articles"&&<><label className="block text-xs">Published article slugs (comma separated; blank = latest published articles)<input className={input} value={selectedNode.settings.articleSlugs.join(",")} onChange={e=>setting("articleSlugs",e.target.value===""?[]:e.target.value.split(",").map(s=>s.trim()))}/></label><label className="block text-xs">Maximum articles<input type="number" className={input} min={1} max={12} value={selectedNode.settings.maxItems} onChange={e=>setting("maxItems",Number(e.target.value))}/></label></>}
     {selectedNode.kind==="table_row"&&<label className="block text-xs">Table cells (one per line)<textarea className={input} value={selectedNode.settings.cells.join("\n")} onChange={e=>setting("cells",e.target.value.split("\n"))}/></label>}
    </fieldset>}
   </div>
   <div className="min-w-0 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold"><Eye size={16}/> Draft preview</h2><div className="flex gap-1">{(["mobile","desktop"] as const).map(v=><button type="button" key={v} onClick={()=>setDevice(v)} aria-pressed={device===v} className={btn+(device===v?" border-emerald-500":"")}>{v}</button>)}</div></div>
    <p className="text-xs text-muted-foreground">Private preview. Purchase and navigation links are disabled.</p>
-   {!preview.success?<p role="alert" className="rounded-xl border border-rose-500/50 p-3 text-sm text-rose-300">{preview.error.issues[0]?.message??"Invalid settings"}</p>:<div className="mx-auto min-w-0 overflow-hidden rounded-xl border border-border" style={{maxWidth:device==="mobile"?375:1024}}><VisualPageRenderer document={preview.data} products={products.data??[]} preview viewport={device}/></div>}
-   {products.isError&&<p role="alert" className="text-xs text-rose-300">Public catalog preview could not be loaded.</p>}
+   {!preview.success?<p role="alert" className="rounded-xl border border-rose-500/50 p-3 text-sm text-rose-300">{preview.error.issues[0]?.message??"Invalid settings"}</p>:<div className="mx-auto min-w-0 overflow-hidden rounded-xl border border-border" style={{maxWidth:device==="mobile"?375:1024}}><VisualPageRenderer document={preview.data} products={products.data??[]} articles={articles.data??[]} collections={collections.data??[]} preview viewport={device}/></div>}
+   {(products.isError||articles.isError||collections.isError)&&<p role="alert" className="text-xs text-rose-300">Public catalog preview could not be loaded.</p>}
   </div>
  </div>
 }

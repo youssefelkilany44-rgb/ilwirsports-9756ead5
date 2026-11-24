@@ -122,10 +122,19 @@ describe("021 T067 one audit row per change, written by the database, not the to
 });
 
 describe("021 T067 refusals and replays", () => {
-  it("an already-unpublished product returns unchanged without calling the authority", async () => {
-    h.product.current = { id: PRODUCT, title: "Jersey", slug: "jersey", is_active: false, status: "draft", catalog_visible: false };
-    const r = await run({ mode: "unpublish", confirm: true, diff_hash: HASH });
+  it.each(["unpublish", "archive", "restore"])("replays %s through the authority even after state changes", async (mode) => {
+    h.product.current = mode === "archive" ? archived() : { ...live(), is_active: false, status: "draft", catalog_visible: false };
+    h.confirmVisibilityChange.mockResolvedValue({ mode: "applied", changed: false, audit_id: "original", row: h.product.current });
+    const r = await run({ mode, confirm: true, diff_hash: HASH });
     expect(r.structuredContent?.unchanged).toBe(true);
+    expect(r.structuredContent?.audit_id).toBe("original");
+    expect(h.confirmVisibilityChange).toHaveBeenCalledWith({ productId: PRODUCT, mode, diffHash: HASH }, expect.anything());
+  });
+
+  it("already archived state never bypasses confirmation hash validation", async () => {
+    h.product.current = archived();
+    const r = await run({ mode: "archive", confirm: true });
+    expect(r.structuredContent?.error?.code).toBe("diff_hash_required");
     expect(h.confirmVisibilityChange).not.toHaveBeenCalled();
   });
 

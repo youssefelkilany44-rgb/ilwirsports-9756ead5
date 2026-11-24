@@ -1,0 +1,110 @@
+{
+  "R5-01": {
+    "backend_service": "src/lib/store/merchant-orders-query.server.ts",
+    "frontend_interface": "src/routes/admin.orders.tsx",
+    "mcp_tool": "store_list_orders",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Persisted order/entitlement family classification and source-bound detail; mixed/review preserved; all membership and analytics/export parity pending."
+  },
+  "R5-02": {
+    "backend_service": "src/lib/store/free-claim-report.server.ts",
+    "frontend_interface": "src/components/admin/FreeClaimSummary.tsx",
+    "mcp_tool": "store_get_free_claim_summary",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Verified free claims and zero-value orders, entitlement counts and recorded download attempts; completed file delivery and production reporting not verified"
+  },
+  "R5-03": {
+    "backend_service": "src/lib/store-feed.server.ts",
+    "mcp_tool": "store_validate_integration",
+    "test_path": "src/test/store-feed-catalog-truth.test.ts",
+    "scope": "Paid-only canonical channel serializers and local validation; Google/Meta/TikTok provider ingestion and pixels remain unverified."
+  },
+  "R5-04": {
+    "backend_service": "src/lib/store/product-rail-management.server.ts",
+    "frontend_interface": "src/routes/admin.store.products/-product-rail-controls.tsx",
+    "mcp_tool": "admin_set_product_payment_rails",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Signed actor/product/config revision-bound single/bulk/draft rail control and read-back; exact native migration tested; production synchronized rollout and actual provider acceptance pending."
+  },
+  "R5-05": {
+    "backend_service": "src/lib/store/welcome-eligibility.server.ts",
+    "test_path": "scripts/test-omnicommerce-welcome-native-pg.sh",
+    "scope": "Native-tested welcome reservation and verified free-order monetary exemption. Configurable post-claim code grant, expiry, eligibility, scope and automatic redemption still incomplete."
+  },
+  "R5-06": {
+    "frontend_interface": "src/routes/checkout.success.tsx",
+    "test_path": "src/test/037-free-receipt-policy.test.ts",
+    "scope": "Existing simplified free receipt and delivery path; no claim of an atomic generated reward code, copy/apply or premium recommendations journey."
+  },
+  "R5-07": {
+    "backend_service": "src/lib/email/marketing-campaign-worker.server.ts",
+    "mcp_tool": "store_manage_email_campaign",
+    "test_path": "scripts/test-omnicommerce-marketing-native-pg.sh",
+    "scope": "Gated email approval and provider-start fencing with shared consent and suppression; FCM journey and real delivery/automation acceptance incomplete."
+  },
+  "R5-08": {
+    "backend_service": "src/lib/store/inventory-levels.server.ts",
+    "mcp_tool": "store_get_inventory_levels",
+    "test_path": "src/test/omnicommerce-inventory-levels.test.ts",
+    "scope": "Global variant inventory projects on-hand/reserved/available and flags impossible rows; incoming quantities and alert acceptance remain open."
+  },
+  "R5-09": {
+    "backend_service": "src/lib/store-brain-insights.server.ts",
+    "frontend_interface": "src/routes/admin.store.brain.tsx",
+    "mcp_tool": "store_get_brain_insights",
+    "test_path": "src/test/omnicommerce-store-brain-segmented.test.ts",
+    "scope": "Currency-segmented recorded events and free claims distinct from order values, read-only insights; unique visitors, all event denominators, provider reconciliation and live acceptance remain open."
+  },
+  "R5-10": {
+    "backend_service": "src/lib/store/product-rail-policy.ts",
+    "frontend_interface": "src/routes/admin.store.products/-product-rail-controls.tsx",
+    "mcp_tool": "store_get_product_payment_rails",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Effective global/provider/domain/product intersection, free checkout bypass; deployed provider and checkout tests outstanding"
+  },
+  "R5-11": {
+    "backend_service": "src/lib/article-author-identity.ts",
+    "frontend_interface": "src/routes/authors.$slug.tsx",
+    "test_path": "src/test/seo-article-graph.test.ts",
+    "scope": "Owner-confirmed public author identity and consistent byline projection; actual deployed author/admin journey remains unverified."
+  },
+  "R5-12": {
+    "backend_service": "src/lib/store/article-artwork.ts",
+    "frontend_interface": "src/routes/blog.$slug.tsx",
+    "test_path": "src/test/omnicommerce-03-round5-social.test.ts",
+    "scope": "Read-only inheritance with editorial/manual locks; stable asset identity and durable event synchronization remain open."
+  },
+  "R5-13": {
+    "backend_service": "src/lib/store/entity-social-meta.ts",
+    "frontend_interface": "src/routes/blog.$slug.tsx",
+    "test_path": "src/test/omnicommerce-03-share-diagnostics.test.ts",
+    "scope": "Canonical actual HTML head image/X metadata diagnostics; actual social client previews and deployment still open.",
+    "mcp_tool": "store_preview_social_share"
+  },
+  "R5-X1": {
+    "test_path": "scripts/mcp-public-health-probe.test.mjs",
+    "scope": "Public challenge/discovery/JWKS probe and guidance; authenticated alias refresh and soak are not verified."
+  },
+  "R5-X2": {
+    "backend_service": "src/lib/email/campaign-compliance.server.ts",
+    "mcp_tool": "store_list_email_campaigns",
+    "test_path": "scripts/test-omnicommerce-wishlist-native-pg.sh",
+    "scope": "Native-tested shared suppression and daily cap, single-use receipts and wishlist opt-in; cross-channel 21-day promotion limit and actual consent-controlled delivery incomplete."
+  },
+  "R5-X3": {
+    "backend_service": "src/lib/article-source-binding.server.ts",
+    "mcp_tool": "store_get_article_skills",
+    "test_path": "src/test/omnicommerce-article-public-evidence.test.ts",
+    "scope": "Causal source fence and skill receipt gate, native DB review lease and manual protection; independent provider review and automatic runtime publication not activated or accepted."
+  },
+  "R5-X4": {
+    "backend_service": "scripts/omni-master-requirements.mjs",
+    "test_path": "scripts/verify-omni-completion-ledger.test.mjs",
+    "scope": "Pinned original master and exact obligation IDs, negative controls for omitted/altered requirements; all incomplete merchant capabilities remain open."
+  },
+  "R5-X5": {
+    "backend_service": "scripts/pre-push-main-guard.cjs",
+    "test_path": "scripts/verify-omni-completion-ledger.test.mjs",
+    "scope": "Protected release gates and exact evidence ledger; Batch A live identity and Batch B reward database repair verified, broader integration and signed-in journeys still open."
+  }
+}

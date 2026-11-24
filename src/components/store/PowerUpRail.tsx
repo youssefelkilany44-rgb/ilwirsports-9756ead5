@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // PowerUpRail — premium storefront listing for digital XP Boost Power-Ups.
 // Single source of truth; renders in live + preview via <Storefront>. Power-Ups
 // are products with product_kind="power_up" (metadata.power_up.{multiplier,
@@ -146,7 +147,7 @@ function PowerUpCard({
       variantId: buyable[0].id,
       slug: p.slug,
       fromRect: rect,
-      imageUrl: (p.product_images ?? [])[0]?.url ?? null,
+      imageUrl: resolveProductMedia(p).cart,
       placement: "power_up_rail",
       productId: p.id,
     });

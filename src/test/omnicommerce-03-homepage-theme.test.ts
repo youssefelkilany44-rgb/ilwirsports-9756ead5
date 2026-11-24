@@ -24,6 +24,14 @@ describe("Agent 03 shared homepage theme contract", () => {
     expect(home.products).toEqual([]);
   });
 
+  it("accepts a released featured product UUID but rejects arbitrary identity",()=>{
+    const row=make({title:null,payload:{theme_version:1,featured_product_id:id}});
+    const released=projectReleasedHomepageSections({sections:[row]});
+    expect(released).toHaveLength(1);
+    expect(normalizeSection(released[0]).featured_product_id).toBe(id);
+    expect(projectReleasedHomepageSections({sections:[{...row,payload:{theme_version:1,featured_product_id:"invalid"}}]})).toEqual([]);
+  });
+
   it("carries authored countdown date and rich text instead of dropping them", () => {
     expect(normalizeSection(make({
       kind: "countdown", payload: { title: "Launch", ends_at: "2027-01-01T09:00:00+08:00" },

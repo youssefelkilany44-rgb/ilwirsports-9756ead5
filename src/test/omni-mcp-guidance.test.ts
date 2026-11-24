@@ -136,7 +136,7 @@ describe("Round5 protected workflow guidance",()=>{
     expect(guide.outputSchema?.result.safeParse(r.structuredContent.result).success).toBe(true);
   });
   it("covers twenty workflows and scopes integration and account guidance",async()=>{
-    expect(guide.inputSchema.workflow.options).toHaveLength(20);
+    expect(guide.inputSchema?.workflow.options).toHaveLength(20);
     registerOmniRuntimeTools(["get_my_profile","get_my_orders_and_boosts","mark_notifications_read","store_list_integrations","store_get_webhook_deliveries","admin_select"].map(fake) as any);
     expect((await guide.handler({workflow:"customer_account"},ctx()) as any).isError).toBe(true);
     auth.authenticated=true;

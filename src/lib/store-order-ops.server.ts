@@ -23,6 +23,7 @@ import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
+import { classifyOrderFamily } from "@/lib/store/order-family";
 import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
@@ -77,70 +78,28 @@ function shipTo(o: Record<string, any>) {
 // ============================================================================
 export async function storeListOrders(
   ctx: ToolContext,
-  input: { status?: string; payment_status?: string; since?: string; q?: string; limit?: number },
-): Promise<StoreOpResult> {
-  const g = await guardStore(ctx);
-  if (!g.ok) return g;
-  const { sb } = g;
-  const limit = Math.min(50, Math.max(1, input.limit ?? 20));
-  const q = input.q?.trim() ?? "";
-  const idPrefix = /^[0-9a-f-]{4,36}$/i.test(q) && !q.includes("@") ? q.toLowerCase() : null;
-
-  let query = sb
-    .from("orders")
-    .select(
-      "id, created_at, status, total_cents, currency, guest_email, shipping_name, shipping_phone, shipping_city, shipping_postcode, shipping_country, carrier, tracking_number, tracking_url, payment_mode, user_id, order_items(quantity)",
-    )
-    .order("created_at", { ascending: false });
-  if (input.status) query = query.eq("status", input.status);
-  if (input.since) query = query.gte("created_at", input.since);
-  if (q && !idPrefix) query = query.ilike("guest_email", `%${sanitizeLikeValue(q)}%`);
-  // uuid columns can't be LIKE-filtered through PostgREST: a prefix search
-  // scans the most recent 500 orders and says so.
-  const scanLimit = idPrefix || input.payment_status ? 500 : limit;
-  const { data, error } = await query.limit(scanLimit);
-  if (error) return fail("read_failed", "Could not read orders.");
-  let rows = (data ?? []) as Array<Record<string, any>>;
-  if (idPrefix) rows = rows.filter((r) => String(r.id).toLowerCase().startsWith(idPrefix));
-
-  const ids = rows.map((r) => r.id);
-  const payByOrder: Record<string, { provider: string; status: string }> = {};
-  if (ids.length) {
-    const { data: pays } = await sb
-      .from("payments")
-      .select("order_id, provider, status, created_at")
-      .in("order_id", ids)
-      .order("created_at", { ascending: false });
-    for (const p of (pays ?? []) as Array<Record<string, any>>) {
-      if (!payByOrder[p.order_id]) payByOrder[p.order_id] = { provider: p.provider, status: p.status };
-    }
-  }
-  if (input.payment_status) rows = rows.filter((r) => payByOrder[r.id]?.status === input.payment_status);
-  rows = rows.slice(0, limit);
-
-  return ok({
-    count: rows.length,
-    scope: idPrefix || input.payment_status ? "searched the 500 most recent matching orders" : null,
-    search_note: q && !idPrefix ? "Email search covers guest-checkout emails only." : null,
-    orders: rows.map((r) => ({
-      id: r.id,
-      created_at: r.created_at,
-      status: r.status,
-      total_cents: r.total_cents,
-      currency: r.currency,
-      item_count: ((r.order_items ?? []) as Array<{ quantity: number }>).reduce((s, i) => s + (i.quantity ?? 0), 0),
-      customer: {
-        name: r.shipping_name ?? null,
-        email: maskEmail(r.guest_email),
-        phone: maskPhone(r.shipping_phone),
-        member: !!r.user_id,
-      },
-      ship_to: shipTo(r),
-      fulfilment: { carrier: r.carrier ?? null, tracking_number: r.tracking_number ?? null, tracking_url: r.tracking_url ?? null },
-      payment: payByOrder[r.id] ?? null,
-      payment_mode: r.payment_mode ?? null,
-    })),
-  });
+  input: {status?:string;payment_status?:string;since?:string;q?:string;limit?:number;offset?:number;category?:string;payment_mode?:string},
+):Promise<StoreOpResult>{
+  const g=await guardStore(ctx);if(!g.ok)return g;
+  try{
+    const {readMerchantOrdersFiltered}=await import("@/lib/store/merchant-orders-query.server");
+    const {latestOrderPayment}=await import("@/lib/store/merchant-order-page");
+    const page=await readMerchantOrdersFiltered(g.userId,{
+      status:input.status,paymentStatus:input.payment_status,since:input.since,search:input.q??"",
+      limit:input.limit??20,offset:input.offset??0,category:input.category??"store_product",paymentMode:input.payment_mode??"all"
+    });
+    return ok({count:page.rows.length,total:page.total,offset:page.offset,limit:page.limit,
+      status_counts:page.status_counts,scope:"same complete bounded merchant-order query as admin; not a financial settlement report",
+      orders:page.rows.map(r=>{
+        const payment=latestOrderPayment(r.payments);
+        return {id:r.id,created_at:r.created_at,status:r.status,total_cents:r.total_cents,currency:r.currency,
+          item_count:(r.order_items??[]).reduce((n,i)=>n+i.quantity,0),
+          order_family:r.order_family,classification_reason:r.classification_reason,
+          customer:{name:r.shipping_name??null,email:maskEmail(r.guest_email),phone:maskPhone(r.shipping_phone),member:!!r.user_id},
+          ship_to:shipTo(r),fulfilment:{carrier:r.carrier,tracking_number:r.tracking_number,tracking_url:r.tracking_url},
+          payment:payment?{provider:payment.provider,status:payment.status}:null,payment_mode:r.payment_mode};
+      })});
+  }catch{return fail("read_failed","Merchant order query unavailable or exceeds safe scan; narrow filters and retry.");}
 }
 
 // ============================================================================
@@ -152,28 +111,49 @@ export async function storeGetOrder(ctx: ToolContext, input: { order_id: string 
   const { sb } = g;
   const { data: order, error } = await sb
     .from("orders")
-    .select("*, order_items(*)")
+    .select("id,created_at,status,subtotal_cents,shipping_cents,total_cents,currency,payment_mode,shipping_name,guest_email,shipping_phone,user_id,shipping_city,shipping_postcode,shipping_country,carrier,tracking_number,tracking_url,order_items(id,variant_id,product_title,variant_label,quantity,unit_price_cents),order_entitlements(id,kind),free_claims(id)")
     .eq("id", input.order_id)
     .maybeSingle();
   if (error) return fail("read_failed", "Could not read the order.");
   if (!order) return fail("not_found", "Order not found.");
 
-  const items = (order.order_items ?? []) as Array<Record<string, any>>;
+  // A missing or malformed binding is not evidence of an ordinary product order.
+  if (!Array.isArray(order.order_items) || !Array.isArray(order.free_claims) ||
+      !(Array.isArray(order.order_entitlements) || (order.order_entitlements && typeof order.order_entitlements === "object") || order.order_entitlements === null)) {
+    return fail("order_classification_unavailable", "Could not verify order source bindings.");
+  }
+  const embedded = Array.isArray(order.order_entitlements) ? order.order_entitlements : order.order_entitlements ? [order.order_entitlements] : [];
+  const items = order.order_items as Array<Record<string, any>>;
   const variantIds = [...new Set(items.map((i) => i.variant_id).filter(Boolean))];
-  const [variantsRes, paymentsRes, entRes, timelineRes, refundsRes] = await Promise.all([
+  const [variantsRes, paymentsRes, entRes, timelineRes, refundsRes, sourceRes] = await Promise.all([
     variantIds.length
       ? sb.from("product_variants").select("id, sku, size, color, product_id, products:product_id(title, slug, product_kind)").in("id", variantIds)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
     sb.from("payments").select("id, provider, provider_ref, status, amount_cents, currency, created_at").eq("order_id", input.order_id).order("created_at", { ascending: false }),
     sb.from("product_entitlements").select("id, product_id, status, downloads_used, revoked_reason, created_at").eq("order_id", input.order_id),
     sb.from("store_audit_log").select("action, after, created_at").eq("entity", "order").eq("entity_id", input.order_id).eq("action", "order_status_change").order("created_at", { ascending: true }),
     sb.from("refund_requests").select("status, amount_cents, provider_ref, rail_id, created_at").eq("order_id", input.order_id).order("created_at", { ascending: true }),
+    sb.from("order_entitlements").select("id,kind").eq("order_id", input.order_id),
   ]);
+  // PostgREST's to-one embedded relation legitimately returns null on absence.
+  // Verify that absence independently as an explicit array and refuse mismatch.
+  const bindingKeys = (rows: Record<string, any>[]) => rows.map(r => canonicalJson({id:r.id,kind:r.kind})).sort();
+  if (sourceRes.error || !Array.isArray(sourceRes.data) ||
+      canonicalJson(bindingKeys(embedded)) !== canonicalJson(bindingKeys(sourceRes.data))) {
+    return fail("order_classification_unavailable", "Could not verify consistent order source bindings.");
+  }
+  const source = classifyOrderFamily({...order,order_entitlements:sourceRes.data});
+  // Do not silently present an empty payment history after a failed read.
+  if ([variantsRes, paymentsRes, entRes, timelineRes, refundsRes].some(r => r.error || !Array.isArray(r.data))) {
+    return fail("read_failed", "Could not verify all order operational records.");
+  }
   const variants = new Map<string, Record<string, any>>(
     ((variantsRes.data ?? []) as Array<Record<string, any>>).map((v) => [v.id, v]),
   );
   return ok({
     id: order.id,
+    ...source,
+    source_entitlement_present: sourceRes.data.length > 0,
     created_at: order.created_at,
     status: order.status,
     allowed_next_statuses: allowedNextStatuses(order.status),
@@ -214,8 +194,8 @@ export async function storeGetOrder(ctx: ToolContext, input: { order_id: string 
       currency: p.currency,
       created_at: p.created_at,
     })),
-    entitlements: entRes.error ? null : (entRes.data ?? []),
-    refunds: refundsRes.error ? null : (refundsRes.data ?? []),
+    entitlements: entRes.data,
+    refunds: refundsRes.data,
     timeline: [
       { status: "created", at: order.created_at },
       ...((timelineRes.data ?? []) as Array<Record<string, any>>).map((r) => ({

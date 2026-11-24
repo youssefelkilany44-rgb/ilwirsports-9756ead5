@@ -12,7 +12,6 @@ import {
 import { webhookDeliveryMode } from "@/lib/hitpay-mode";
 import {
   resolveEventWebhookSaltCandidates,
-  resolveHitpayCurrentMode,
   resolveWebhookSaltCandidates,
 } from "@/lib/hitpay-runtime.server";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -1811,13 +1810,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 if (data?.settled !== true) throw new Error("Refund settlement not confirmed");
                 try {
                   const { recordStoreEvent } = await import("@/lib/store-events.server");
-                  await recordStoreEvent({
+                  if(order?.payment_mode === "live" || order?.payment_mode === "sandbox") await recordStoreEvent({
                     event: "payment_refund",
                     order_id: orderId,
                     user_id: (order as any)?.user_id ?? null,
                     amount_cents: capturedCents,
                     currency: String(priorPayment.currency ?? ""),
-                    mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+                    mode: order?.payment_mode === "sandbox" ? "preview" : "live",
                     event_id: orderId,
                   });
                 } catch {
@@ -2032,7 +2031,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // still comes from the single helper source of truth.
             .eq("status", paidTransitionStatusPredicate() as "pending")
             .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status",
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status, payment_mode",
             )
             .maybeSingle();
 
@@ -2193,7 +2192,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // Decisive server-side money event (dedup by order+event).
           try {
             const { recordStoreEvent } = await import("@/lib/store-events.server");
-            await recordStoreEvent({
+            if(order?.payment_mode === "live" || order?.payment_mode === "sandbox") await recordStoreEvent({
               event: "payment_success",
               order_id: orderId,
               user_id: (order?.user_id as string) ?? null,
@@ -2206,7 +2205,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               // no hardcoded site remains on the HitPay path. The two hardcoded
               // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
               // approvals — human-verified real money with no sandbox equivalent.)
-              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+              mode: order?.payment_mode === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
@@ -2273,6 +2272,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               await reportNonFatal("participant_notify", orderId, e, eventType);
             }
           }
+          // A dedicated local readiness receipt only follows a successful, environment-bound
+          // provider delivery and completed fulfillment. Generic audit rows cannot substitute.
+          if (order?.payment_mode === "live" && deliveryModeFromSalt(verifiedWith) === "live" && priorPayment?.id) {
+            await logEvent({ event_type: "ilwir_live_order_verified_v1", order_id: orderId,
+              payment_id: priorPayment.id, signature_valid: true, http_status: 200,
+              payload: { verified_environment: "live" } });
+          }
         } else if (newPaymentStatus === "failed") {
           // The stale-failure CAS above already parked settled orders before
           // any write, so reaching here means the order is still open.
@@ -2285,24 +2291,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const { data: failedOrder } = declinedAttempt
             ? await supabaseAdmin
               .from("orders")
-              .select("user_id, total_cents, currency")
+              .select("user_id, total_cents, currency, payment_mode")
               .eq("id", orderId)
               .maybeSingle()
             : await supabaseAdmin
               .from("orders")
               .update({ status: "failed" as any })
               .eq("id", orderId)
-              .select("user_id, total_cents, currency")
+              .select("user_id, total_cents, currency, payment_mode")
               .maybeSingle();
           try {
             const { recordStoreEvent } = await import("@/lib/store-events.server");
-            await recordStoreEvent({
+            if(failedOrder?.payment_mode === "live" || failedOrder?.payment_mode === "sandbox") await recordStoreEvent({
               event: "payment_failure",
               order_id: orderId,
               user_id: (failedOrder?.user_id as string) ?? null,
               amount_cents: (failedOrder as any)?.total_cents ?? null,
               currency: (failedOrder as any)?.currency ?? null,
-              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+              mode: failedOrder?.payment_mode === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
