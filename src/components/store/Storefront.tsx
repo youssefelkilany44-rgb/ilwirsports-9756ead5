@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. New store features land here once and appear in both modes.
 //
@@ -690,6 +691,7 @@ function HeroBanner({
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
       <div className="relative flex min-h-72 w-full flex-col justify-between gap-8 sm:min-h-96">
         {image ? (
+          reduced ? (
             <div className="absolute inset-0">
               <picture>
                 {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
@@ -769,6 +771,7 @@ function HeroBanner({
             )}
           </div>
         </div>
+      </div>
     </section>
   );
 }
@@ -1023,15 +1026,9 @@ export function StorefrontProductCard({
   source: StorefrontSource;
   mode: StorefrontMode;
 }) {
-  const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
-  const firstImg = sortedImages[0]?.url ?? "";
-  // The grid card uses the uncropped full image first; legacy square thumbnails are a fallback.
-  // Previous approach: prefer the 512x512 WebP thumbnail
-  // (importer pipeline) when present — smaller bytes, same crop — and fall back to
-  // the full hero image. Only the card's own thumbnail switches; the hero
-  // (`firstImg`) still drives the cart-fly animation and the video poster below.
-  const cardThumb = firstImg || p.thumb_url;
-  const img = firstImg;
+  const media = resolveProductMedia(p);
+  const cardThumb = media.grid;
+  const img = media.primary ?? media.poster ?? "";
   const meta = p.metadata ?? {};
   // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
   // `product_kind` to the two legacy kinds, so the widened catalogue value is
@@ -1063,8 +1060,8 @@ export function StorefrontProductCard({
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
-    p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
-      ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
+    !media.explicitGrid && p.primary_media === "video" && media.video
+      ? { src: media.video, poster: media.poster }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
     if (p.customer_input_schema != null) {

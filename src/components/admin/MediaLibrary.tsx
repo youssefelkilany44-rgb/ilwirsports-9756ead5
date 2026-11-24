@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {useServerFn} from "@tanstack/react-start";
-import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn} from "@/lib/store/media-library.functions";
+import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn} from "@/lib/store/media-library.functions";
 import {mediaMimes,MEDIA_MAX,type MediaAsset,type MediaMime} from "@/lib/store/media-library";
 const button="min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
 const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
@@ -16,6 +16,8 @@ function signedPut(url:string,file:File,onProgress:(p:number)=>void,ref:{current
 }
 export function MediaLibrary({onSelect,imagesOnly=false}:{onSelect?:(asset:MediaAsset)=>void;imagesOnly?:boolean}){
  const list=useServerFn(listMediaAssetsFn),create=useServerFn(createMediaUploadFn),finalize=useServerFn(finalizeMediaUploadFn),status=useServerFn(mediaUploadStatusFn),cancel=useServerFn(cancelMediaUploadFn),edit=useServerFn(editMediaAssetFn);
+ const inspectUsage=useServerFn(getMediaUsageFn);
+ const [usage,setUsage]=useState<Awaited<ReturnType<typeof getMediaUsageFn>>|null>(null);
  const [rows,setRows]=useState<MediaAsset[]>([]),[search,setSearch]=useState(""),[folder,setFolder]=useState(""),[mime,setMime]=useState<MediaMime|"">(""),[next,setNext]=useState<number|null>(0),[selected,setSelected]=useState<MediaAsset|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[licensed,setLicensed]=useState(false),[progress,setProgress]=useState(0),[job,setJob]=useState<string|null>(null),[phase,setPhase]=useState(""),[uploadFolder,setUploadFolder]=useState("");
  const xhr=useRef<XMLHttpRequest|null>(null);const lock=useRef(false);
@@ -35,6 +37,7 @@ export function MediaLibrary({onSelect,imagesOnly=false}:{onSelect?:(asset:Media
   await signedPut(result.signedUrl,file,setProgress,xhr);
   await finish(result.id);
  }
+ useEffect(()=>setUsage(null),[selected?.id]);
  const visible=imagesOnly?rows.filter(a=>a.mime.startsWith("image/")):rows;
  return <section className="min-w-0 space-y-4 rounded-xl border border-border p-3">
   <h2 className="text-lg font-semibold">Media library</h2>
@@ -61,6 +64,8 @@ export function MediaLibrary({onSelect,imagesOnly=false}:{onSelect?:(asset:Media
    <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const a=await edit({data:{id:selected.id,expected:selected.version,name:selected.name,folder:selected.folder,alt:selected.alt,focalX:selected.focal_x,focalY:selected.focal_y,archived:false}});setSelected(a);await load()})}>Save details</button>
    {onSelect&&(!imagesOnly||selected.mime.startsWith("image/"))&&<button className={button} type="button" onClick={()=>onSelect(selected)}>Use selected file</button>}
    <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{await edit({data:{id:selected.id,expected:selected.version,name:selected.name,folder:selected.folder,alt:selected.alt,focalX:selected.focal_x,focalY:selected.focal_y,archived:true}});setSelected(null);await load()})}>Archive from library</button></div>
+   <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>setUsage(await inspectUsage({data:{id:selected.id}})))}>Inspect asset usages</button>
+   {usage&&usage.assetId===selected.id&&<div role="status" className="min-w-0 space-y-1 rounded-lg border p-2 text-xs"><p>{usage.matchedCount} known references. {usage.note}</p>{usage.incompleteSources.length>0&&<p>Incomplete sources: {usage.incompleteSources.join(", ")}</p>}<ul className="max-h-48 overflow-auto">{usage.usage.map((u,i)=><li className="break-all" key={i}>{u.surface} · {u.recordId} · {u.field}</li>)}</ul></div>}
    <p className="text-xs text-muted-foreground">Archiving hides this file from selection without deleting it or changing existing references. Physical deletion is blocked until historical usage is indexed.</p>
   </fieldset>}
  </section>

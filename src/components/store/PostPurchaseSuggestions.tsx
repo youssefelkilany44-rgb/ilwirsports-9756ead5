@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 /**
  * Phase E Task 3 — "Complete the kit": the rail that stops a claim being a
  * dead end.
@@ -155,7 +156,7 @@ export function PostPurchaseSuggestionsRail({
       <h2 className="mt-1 font-display text-base font-bold text-pearl">{heading}</h2>
       <ul className="mt-3 flex flex-col gap-2">
         {products.map((p) => {
-          const image = p.product_images?.[0]?.url ?? p.thumb_url ?? null;
+          const image = resolveProductMedia(p).related;
           const title = p.title ?? "ILWIR product";
           const price = formatPriceCents(Number(p.price_cents ?? 0), p.currency ?? "MYR");
           return (
