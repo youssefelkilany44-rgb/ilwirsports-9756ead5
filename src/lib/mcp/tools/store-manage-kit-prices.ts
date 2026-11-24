@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { matchesKitPriceReceipt } from "@/lib/store/merchant-audit-replay";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
@@ -97,21 +98,26 @@ export default defineTool({
     const guard=await requireStaff(ctx,STORE_ROLES);
     if(!guard.ok)return guardStaffError(guard);
     try{
-      if(input.confirm && input.diff_hash){
+      const replay=async()=>{
+        if(!input.confirm || !input.diff_hash)return null;
         const key=createHash("sha256").update("mcp-kit-prices:"+input.diff_hash).digest("hex");
         const {data:prior,error:historyError}=await supabaseServiceRole().from("store_audit_log")
-          .select("id,actor,action,entity_id").eq("idempotency_key",key).maybeSingle();
+          .select("id,actor,action,entity_id,after").eq("idempotency_key",key).maybeSingle();
         if(historyError)return errorResult("Could not check prior kit updates.","audit_read_failed");
         if(prior){
           if(prior.actor===guard.userId&&prior.entity_id===input.product_id&&
-             prior.action==="mcp.store_manage_kit_prices"){
+             prior.action==="mcp.store_manage_kit_prices"&&
+             matchesKitPriceReceipt(prior.after, kitPricesFromInput(input.prices))){
             return jsonResult({mode:"already_applied",changed:false,audit_id:prior.id},"kit_prices");
           }
-          return errorResult("This preview key was already used by another operation.","idempotency_conflict");
+          return errorResult("This preview key was already used for a different or unverifiable operation. Preview the requested prices again.","idempotency_conflict");
         }
-      }
+        return null;
+      };
+      const prior=await replay();
+      if(prior)return prior;
       const current=await readSnapshot(input.product_id);
-      if(!current.ok)return errorResult(current.message,current.code);
+      if(!current.ok)return (await replay()) ?? errorResult(current.message,current.code);
       const next=kitPricesFromInput(input.prices);
       const hash=kitPriceFingerprint(guard.userId,input.product_id,current.expected,next);
       if(!input.confirm){
@@ -126,18 +132,20 @@ export default defineTool({
       if(!input.diff_hash) return errorResult("Run preview and provide its diff_hash.","diff_hash_required");
       if(hash!==input.diff_hash) {
         // No arbitrary replay: refresh and preview if product or prices changed.
-        return errorResult("Kit prices or requested input changed after preview; run a new preview.","stale_preview");
+        return (await replay()) ?? errorResult("Kit prices or requested input changed after preview; run a new preview.","stale_preview");
       }
       const key=createHash("sha256").update("mcp-kit-prices:"+hash).digest("hex");
       const {data,error}=await supabaseServiceRole().rpc("mcp_confirm_merch_kit_prices",{
         p_actor:guard.userId,p_product:input.product_id,p_expected:current.expected,p_prices:next,p_key:key,
       });
       if(error){
-        const code=String(error.message??"").includes("MERCHANT_STALE")?"stale_preview":"apply_failed";
+        const message = String(error.message ?? "");
+        const code=message.includes("MERCHANT_IDEMPOTENCY_CONFLICT")?"idempotency_conflict":message.includes("MERCHANT_STALE")?"stale_preview":"apply_failed";
         return errorResult(code==="stale_preview"?
-          "The kit changed while confirming. Preview again.":"Could not apply the atomic kit price change; no partial update was committed.",code);
+          "The kit changed while confirming. Preview again.":code==="idempotency_conflict"?
+          "This confirmation key belongs to a different operation. Preview again.":"Could not apply the atomic kit price change; no partial update was committed.",code);
       }
-      return jsonResult({mode:"applied",...data,product_id:input.product_id,prices:next},"kit_prices");
+      return jsonResult({mode:(data as {already_applied?:boolean})?.already_applied?"already_applied":"applied",...data,product_id:input.product_id,prices:next},"kit_prices");
     }catch{return errorResult("Could not process kit prices safely. No partial changes were requested.","tool_error");}
   },
 });

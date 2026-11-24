@@ -105,7 +105,11 @@ describe("DEF-05 inventory restoration contract", () => {
     const idx = admin.indexOf("export const adjustVariantStock");
     expect(idx).toBeGreaterThan(-1);
     const body = admin.slice(idx, idx + 1400);
-    expect(body).toContain('["admin", "store_manager"]');
-    expect(body).toContain("Math.max(0,");
+    expect(body).toContain("executeInventoryAdjustment");
+    expect(body).toContain("inventoryAdjustmentInputSchema.parse");
+    expect(body.slice(0, body.indexOf("// ============ ADMIN INVITES"))).not.toContain('.update({ stock:');
+    const authority = src("lib/store/inventory-adjustment.server.ts");
+    expect(authority).toContain("assertStaff(actorId, STORE_WRITE_ROLES)");
+    expect(authority).toContain("store_confirm_inventory_adjustment_v1");
   });
 });
