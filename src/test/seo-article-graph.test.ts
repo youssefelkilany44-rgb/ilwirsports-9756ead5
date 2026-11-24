@@ -40,7 +40,7 @@ describe("Article authority @graph (Phase-5)", () => {
 
     const article = nodesByType(g, "Article")[0];
     const org = nodesByType(g, "Organization")[0];
-    const editorial = nodesByType(g, "Organization").find(n => n["@id"] === EDITORIAL_ORGANIZATION_ID);
+    const editorial = nodesByType(g, "Organization").find((n: { "@id"?: string }) => n["@id"] === EDITORIAL_ORGANIZATION_ID);
     const crumb = nodesByType(g, "BreadcrumbList")[0];
 
     expect(article, "Article node missing").toBeTruthy();

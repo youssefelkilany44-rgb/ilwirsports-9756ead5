@@ -43,8 +43,8 @@ export async function manageProductRails(actor:string,raw:unknown,scope:"single"
   if(scope==="bulk"){
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
     const {merchantBulkRailEligible}=await import("./merchant-product-index");
-    const {data,error}=await supabaseAdmin.from("products").select("id,title,slug,status,is_active,catalog_visible,archived_at,is_qa_fixture").eq("id",input.product_id).maybeSingle();
-    if(error||!data||!merchantBulkRailEligible(data))throw new ProductRailError("invalid_input","Product is not eligible for bulk changes.");
+    const {data,error}=await supabaseAdmin.from("products").select("id,title,slug,status,is_active,catalog_visible,archived_at,draft_of").eq("id",input.product_id).maybeSingle();
+    if(error||!data||data.draft_of!==null||!merchantBulkRailEligible(data))throw new ProductRailError("invalid_input","Product is not eligible for bulk changes.");
     const checked=await snapshot(input.product_id);
     if(checked.revision!==current.revision||checked.configuration_revision!==current.configuration_revision)throw new ProductRailError("stale_preview","Product or configuration changed; preview again.");
   }

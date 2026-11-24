@@ -23,7 +23,7 @@ beforeEach(()=>{
  for(const id of [product,draft])snapshots.set(id,{product_id:id,revision:rev,configuration_revision:cfg,active:id===product,paid:true,boost:false,saved:all});
  h.staff.mockReset().mockResolvedValue(["admin"]);
  h.settings.mockReset().mockResolvedValue({hitpayEnabled:true,whatsappEnabled:false,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES});
- h.getProduct.mockReset().mockImplementation(async(id:string)=>({data:{id,status:id===product?"published":"draft",is_active:id===product,catalog_visible:true},error:null}));
+ h.getProduct.mockReset().mockImplementation(async(id:string)=>({data:{id,status:id===product?"published":"draft",is_active:id===product,catalog_visible:true,draft_of:null},error:null}));
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_rail_snapshot_v1")return {data:structuredClone(s),error:null};
@@ -74,6 +74,14 @@ describe("revision-bound product rail management",()=>{
   const r=await manageBulkProductRails(actor,{phase:"confirm",commands:[c]});
   expect(r.items[0].result).toMatchObject({state:"confirmed",read_back:"verified"});
   await expect(manageBulkProductRails(actor,{phase:"preview",product_ids:[product,product],payment_rails:rails})).rejects.toThrow(/Duplicate/);
+ });
+ it("bulk reads real catalog columns and denies QA or shadow drafts before a signed preview",async()=>{
+  for(const identity of [{slug:"qa-test",draft_of:null},{slug:"regular",draft_of:draft}]){
+   h.getProduct.mockResolvedValueOnce({data:{id:product,status:"published",is_active:true,catalog_visible:true,...identity},error:null});
+   const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product],payment_rails:rails});
+   expect(p.items[0].result).toBeNull();expect(p.items[0].error).toMatch(/not eligible/);
+  }
+  expect(mutations()).toHaveLength(0);
  });
  it("creation bridge refuses active existing products and verifies draft receipt",async()=>{
   await expect(saveProductPaymentRails(null,actor,product,rails)).rejects.toThrow(/Draft rail initialization refused/);

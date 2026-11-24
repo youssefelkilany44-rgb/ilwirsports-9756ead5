@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser,errorResult } from "./_admin";
 import { notification,notificationGroup,checkedCustomerResult } from "./_customer-read-contracts";
-import { buckets,bucketFor,safeNotificationLink,notificationScanLimit,type Bucket } from "./_notification-contracts";
+import { bucketFor,safeNotificationLink,notificationScanLimit,type Bucket } from "./_notification-contracts";
 const rawNotification=notification.omit({deep_link:true});
 const outputSchema={
   unread_count:z.number().int().nonnegative(),unread_count_complete:z.boolean(),
@@ -32,7 +32,8 @@ export default defineTool({
       const safe=safeNotificationLink(n.link,n.type);
       return {...n,link:n.link===null?null:safe,deep_link:safe};
     };
-    const groups=Object.fromEntries(buckets.map(b=>[b,{count:0,items:[],mark_read_hint:"Use explicit item ids for fixed selection, or call mark_notifications_read with bucket='"+b+"'."}])) as Record<Bucket,z.infer<typeof notificationGroup>>;
+    const groupFor=(b:Bucket):z.infer<typeof notificationGroup>=>({count:0,items:[],mark_read_hint:"Use explicit item ids for fixed selection, or call mark_notifications_read with bucket='"+b+"'."});
+    const groups:Record<Bucket,z.infer<typeof notificationGroup>>={sessions:groupFor("sessions"),clubs:groupFor("clubs"),rewards:groupFor("rewards"),payments_orders:groupFor("payments_orders"),other:groupFor("other")};
     for(const item of unread.data){
       const group=groups[bucketFor(item.type)];group.count++;
       if(group.items.length<5)group.items.push(project(item));

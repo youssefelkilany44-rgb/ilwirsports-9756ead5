@@ -279,9 +279,10 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
         if (error.message.includes("theme_stale_preview")) throw new Error("Another editor changed this section. Reload the working copy and review your changes.");
         throw new Error(error.message);
       }
-      const result = receipt as unknown as { section?: Record<string, unknown>; audit_id?: string };
-      if (!result?.section || !result.audit_id) throw new Error("Section save receipt missing.");
-      return result.section;
+      const result = z.object({section:z.object({id:z.string().uuid(),kind:z.string(),title:z.string().nullable(),payload:z.unknown(),sort:z.number(),status:z.string(),publish_at:z.string().nullable(),updated_at:z.string()}),audit_id:z.string().uuid()}).safeParse(receipt);
+      if (!result.success || result.data.section.id!==id) throw new Error("Section save receipt missing or invalid.");
+      const {updated_at,...section}=result.data.section;
+      return {...sectionSchema.parse(section),updated_at};
     }
     const payload: any = { ...patch, created_by: userId };
     const { data: row, error } = await supabaseAdmin
@@ -298,7 +299,8 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
       before: null,
       after: row,
     });
-    return row;
+    if(!row)throw new Error("Section save receipt missing.");
+    return {...sectionSchema.parse({id:row.id,kind:row.kind,title:row.title,payload:row.payload,sort:row.sort,status:row.status,publish_at:row.publish_at}),updated_at:row.updated_at};
   });
 
 export const deleteHomepageSection = createServerFn({ method: "POST" })

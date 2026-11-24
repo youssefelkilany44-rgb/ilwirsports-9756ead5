@@ -115,7 +115,7 @@ function HomepagePage() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/admin/store/preview/" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Open full store preview</Link>
+        <Link to="/admin/store/preview" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Open full store preview</Link>
         <Link to="/admin/store/media" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Media library</Link>
         <Link to="/admin/store/pages" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Visual pages &amp; templates</Link>
         <Link to="/admin/store/versions" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Store versions &amp; release</Link>

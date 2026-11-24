@@ -54,7 +54,7 @@ export const HomepageSectionSchema = z.object({
   id: z.string().uuid().optional(),
   kind: HomepageSectionKind,
   title: z.string().max(120).nullable().optional(),
-  payload: z.record(z.string(), z.unknown()).default({}),
+  payload: z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean(), z.null()])).default({}),
   sort: z.number().int().min(0).max(9999).default(0),
   status: z.enum(["draft", "scheduled", "published", "archived"]).default("draft"),
   publish_at: z.string().datetime({ offset: true }).nullable().optional(),
@@ -71,7 +71,7 @@ export const HomepageSectionSchema = z.object({
 export const HomepagePatchSchema = z.object({
   kind: HomepageSectionKind.optional(),
   title: z.string().max(120).nullable().optional(),
-  payload: z.record(z.string(), z.unknown()).optional(),
+  payload: z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean(), z.null()])).optional(),
   sort: z.number().int().min(0).max(9999).optional(),
   status: z.enum(["draft", "scheduled", "archived"]).optional(),
   publish_at: z.string().datetime({ offset: true }).nullable().optional(),

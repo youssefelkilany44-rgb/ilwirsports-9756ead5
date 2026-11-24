@@ -62,7 +62,7 @@ export const visualDocumentSchema = z.object({
 });
 export type VisualDocument = z.infer<typeof visualDocumentSchema>;
 export const defaultDocument = (title:string):VisualDocument => visualDocumentSchema.parse({title});
-export const newNode = (kind:VisualNode["kind"],parentId:string|null,id=crypto.randomUUID()):VisualNode =>
+export const newNode = (kind:VisualNode["kind"],parentId:string|null,id:string=crypto.randomUUID()):VisualNode =>
  visualNodeSchema.parse({id,parentId,kind,settings:{}});
 export const childrenOf = (doc:VisualDocument,parentId:string|null)=>doc.nodes.filter(n=>n.parentId===parentId);
 export function reorderNodes(doc:VisualDocument,parentId:string|null,ids:string[]){
