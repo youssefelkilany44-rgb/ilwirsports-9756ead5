@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { webcrypto } from "node:crypto";
 import { defineMcp, defineTool, auth } from "@lovable.dev/mcp-js";
 import { createTanStackMcpHandler } from "@lovable.dev/mcp-js/stacks/tanstack";
 import { z } from "zod";
@@ -72,8 +72,10 @@ describe("OmniCommerce actual SDK JSON-RPC transport",()=>{
     expect(res.headers.get("www-authenticate")).toMatch(/Bearer/);
   });
   it("rejects invalid, expired and wrong-audience JWTs with a local signed JWKS",async()=>{
-    const {publicKey,privateKey}=await generateKeyPair("ES256");
-    const jwk={...(await exportJWK(publicKey)),alg:"ES256",use:"sig",kid:"omni-local-key"};
+    // Use the runtime's native Web Crypto; no transitive test dependencies.
+    const {publicKey,privateKey}=await webcrypto.subtle.generateKey(
+      {name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+    const jwk={...(await webcrypto.subtle.exportKey("jwk",publicKey)),alg:"ES256",use:"sig",kid:"omni-local-key"};
     const priorFetch=globalThis.fetch;
     const fetchMock=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
       const url=typeof input==="string"?input:String(input);
@@ -82,14 +84,18 @@ describe("OmniCommerce actual SDK JSON-RPC transport",()=>{
       return priorFetch(input,init);
     });
     vi.stubGlobal("fetch",fetchMock);
-    const sign=async(opts:{audience:string;expiry:number;omitClient?:boolean})=>
-      new SignJWT({sub:"12345678-1234-4234-8234-123456789012",...(!opts.omitClient?{client_id:"omni-test-client"}:{}),role:"authenticated"})
-        .setProtectedHeader({alg:"ES256",kid:"omni-local-key",typ:"JWT"})
-        .setIssuer("https://example.supabase.co/auth/v1")
-        .setAudience(opts.audience)
-        .setIssuedAt()
-        .setExpirationTime(opts.expiry)
-        .sign(privateKey);
+    const sign=async(opts:{audience:string;expiry:number;omitClient?:boolean})=>{
+      const encode=(value:unknown)=>Buffer.from(JSON.stringify(value),"utf8").toString("base64url");
+      const header=encode({alg:"ES256",kid:"omni-local-key",typ:"JWT"});
+      const payload=encode({sub:"12345678-1234-4234-8234-123456789012",
+        ...(!opts.omitClient?{client_id:"omni-test-client"}:{}),role:"authenticated",
+        iss:"https://example.supabase.co/auth/v1",aud:opts.audience,
+        iat:Math.floor(Date.now()/1000),exp:opts.expiry});
+      const input=header+"."+payload;
+      const signature=await webcrypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+        privateKey,Buffer.from(input,"utf8"));
+      return input+"."+Buffer.from(signature).toString("base64url");
+    };
     try {
       const invalid=await tokenRoute({request:makeRequest("tools/list",{},2,"not-a-jwt")});
       expect(invalid.status).toBe(401);
