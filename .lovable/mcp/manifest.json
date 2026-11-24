@@ -233,7 +233,187 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "product_receipts": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0"
+                },
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "receipts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "receipt_id": {
+                        "type": "string"
+                      },
+                      "actor_user_id": {
+                        "type": "string"
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "occurred_at": {
+                        "type": "string"
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "version_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "title": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slug": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "status": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "is_active": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "catalog_visible": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "price_cents": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "currency": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "updated_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "publish_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/product_receipts/properties/receipts/items/properties/before/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "has_idempotency_key": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "receipt_id",
+                      "actor_user_id",
+                      "product_id",
+                      "action",
+                      "occurred_at",
+                      "before",
+                      "after",
+                      "has_idempotency_key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 25
+                },
+                "returned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "product_id",
+                "receipts",
+                "returned",
+                "has_more",
+                "next_before",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "product_receipts"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_remote_import_failures",
@@ -467,12 +647,316 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "collection_drafts": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string",
+                      "const": "1.0"
+                    },
+                    "collections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "subtitle": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sort": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "scheduled",
+                              "published",
+                              "archived"
+                            ]
+                          },
+                          "publish_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "slug",
+                          "title",
+                          "subtitle",
+                          "sort",
+                          "status",
+                          "publish_at",
+                          "updated_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "returned": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "next_offset": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "authority": {
+                      "type": "string",
+                      "const": "store-admin.functions.listCollections"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "collections",
+                    "returned",
+                    "total",
+                    "next_offset",
+                    "authority"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "existing": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "collection": {
+                      "$ref": "#/properties/collection_drafts/anyOf/0/properties/collections/items"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "existing",
+                    "collection",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string",
+                      "const": "1.0"
+                    },
+                    "preview": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 120
+                        },
+                        "subtitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sort": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9999,
+                          "default": 0
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "draft"
+                        },
+                        "publish_at": {
+                          "type": "null"
+                        },
+                        "hero_url": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "title",
+                        "subtitle",
+                        "status",
+                        "publish_at",
+                        "hero_url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "mutation": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "confirmation_required": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "expires_in_seconds": {
+                      "type": "number",
+                      "const": 900
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "preview",
+                    "mutation",
+                    "confirmation_required",
+                    "confirm_token",
+                    "expires_in_seconds"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string",
+                      "const": "1.0"
+                    },
+                    "created": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "collection": {
+                      "$ref": "#/properties/collection_drafts/anyOf/0/properties/collections/items"
+                    },
+                    "actor_user_id": {
+                      "type": "string"
+                    },
+                    "authority": {
+                      "type": "string",
+                      "const": "store-admin.functions.upsertCollection"
+                    },
+                    "audit": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "verified": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "receipt_id": {
+                              "type": "string"
+                            },
+                            "action": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "verified",
+                            "receipt_id",
+                            "action",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "verified": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "audit_read_failed",
+                                "no_receipt_found"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "verified",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "next_step": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "created",
+                    "collection",
+                    "actor_user_id",
+                    "authority",
+                    "audit",
+                    "next_step"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "collection_drafts"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_my_profile",
         "title": "Get my ILWIR profile",
-        "description": "Return the signed-in ILWIR user's profile (username, display name, city, tier, verification).",
+        "description": "Return the signed-in ILWIR user's own profile (username, display name, city, tier, verification).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -483,7 +967,78 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "display_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "avatar_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "display_tier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "is_verified": {
+                      "type": "boolean"
+                    },
+                    "onboarded": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "display_name",
+                    "avatar_url",
+                    "city",
+                    "display_tier",
+                    "is_verified",
+                    "onboarded"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "list_my_upcoming_sessions",
@@ -537,7 +1092,7 @@
       {
         "name": "list_my_orders",
         "title": "List my store orders",
-        "description": "Return the signed-in user's store orders (RLS scoped).",
+        "description": "Return the signed-in user's own recent store orders, bounded to the requested limit. Explicit owner filter and RLS; not a full financial ledger.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -555,12 +1110,60 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "orders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "total_cents": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "tracking_number": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "tracking_number"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 50
+            }
+          },
+          "required": [
+            "orders"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_my_store_rewards_or_boosts",
         "title": "Get my rewards and active boosts",
-        "description": "Return the signed-in user's active XP boosts and reward points balance.",
+        "description": "Return the signed-in user's own active XP boosts and complete reward points balance using the same authoritative balance RPC as the app.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -571,12 +1174,63 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "active_boosts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "multiplier": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "multiplier",
+                  "source",
+                  "expires_at",
+                  "order_id",
+                  "created_at"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reward_points_balance": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "active_boosts",
+            "reward_points_balance"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_my_notifications_summary",
         "title": "Ask ILWIR: my notifications summary",
-        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — each item includes a deep_link so you can jump to the related page. Pair with `mark_notifications_read` to clear them.",
+        "description": "Own unread notifications grouped by sessions, clubs, rewards, and payments/orders, with safe same-origin deep links. Counts are bounded; unread_count_complete=false means the displayed count is a lower bound, not the full total.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -587,7 +1241,133 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "unread_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unread_count_complete": {
+              "type": "boolean"
+            },
+            "groups": {
+              "type": "object",
+              "properties": {
+                "sessions": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "link": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "deep_link": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "body",
+                          "link",
+                          "read_at",
+                          "created_at",
+                          "deep_link"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 5
+                    },
+                    "mark_read_hint": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "items",
+                    "mark_read_hint"
+                  ],
+                  "additionalProperties": false
+                },
+                "clubs": {
+                  "$ref": "#/properties/groups/properties/sessions"
+                },
+                "rewards": {
+                  "$ref": "#/properties/groups/properties/sessions"
+                },
+                "payments_orders": {
+                  "$ref": "#/properties/groups/properties/sessions"
+                },
+                "other": {
+                  "$ref": "#/properties/groups/properties/sessions"
+                }
+              },
+              "required": [
+                "sessions",
+                "clubs",
+                "rewards",
+                "payments_orders",
+                "other"
+              ],
+              "additionalProperties": false
+            },
+            "recent": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/groups/properties/sessions/properties/items/items"
+              },
+              "maxItems": 10
+            },
+            "next_action": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unread_count",
+            "unread_count_complete",
+            "groups",
+            "recent",
+            "next_action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_store_overview",
@@ -3550,7 +4330,104 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "avatar_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gender": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tier": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "onboarded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "username",
+                "display_name",
+                "avatar_url",
+                "city",
+                "gender",
+                "tier",
+                "verified",
+                "onboarded"
+              ],
+              "additionalProperties": false
+            },
+            "contact_status": {
+              "type": "object",
+              "properties": {
+                "phone": {
+                  "type": "string",
+                  "enum": [
+                    "missing",
+                    "verified",
+                    "unverified"
+                  ]
+                },
+                "email": {
+                  "type": "string",
+                  "enum": [
+                    "present",
+                    "missing"
+                  ]
+                }
+              },
+              "required": [
+                "phone",
+                "email"
+              ],
+              "additionalProperties": false
+            },
+            "next_action": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "profile",
+            "contact_status",
+            "next_action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "find_sessions",
@@ -3823,7 +4700,7 @@
       {
         "name": "get_my_orders_and_boosts",
         "title": "Ask ILWIR: my orders and boosts",
-        "description": "Return recent store orders, active XP boosts, and reward-points balance for the signed-in player.",
+        "description": "Return the signed-in player's ten most recent own orders, active XP boosts and authoritative reward-points balance.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3834,7 +4711,94 @@
           "type": "object",
           "properties": {}
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "orders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "total_cents": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "tracking_number": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "tracking_number"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 10
+            },
+            "active_boosts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "multiplier": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "multiplier",
+                  "source",
+                  "expires_at",
+                  "order_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reward_points_balance": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "orders",
+            "active_boosts",
+            "reward_points_balance"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_my_qr_check_in_status",
@@ -3864,10 +4828,10 @@
       {
         "name": "mark_notifications_read",
         "title": "Ask ILWIR: mark notifications read",
-        "description": "Mark unread notifications as read by explicit ids, or by bucket (sessions | clubs | rewards | payments_orders | other | all). Returns the refreshed unread counts per bucket.",
+        "description": "Mark own unread notifications by explicit ids OR one bucket (up to 500 scanned and 200 selected per call). For incomplete bucket scans, pass next_after as after with the same bucket to progress. Bucket retries may mark more rows; inspect status before retrying. Explicit ids are preferred for a fixed selection. Read back current observed counts. No cross-account changes.",
         "annotations": {
           "readOnlyHint": false,
-          "idempotentHint": true,
+          "idempotentHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -3879,8 +4843,8 @@
                 "type": "string",
                 "format": "uuid"
               },
-              "maxItems": 200,
-              "description": "Notification ids to mark read."
+              "minItems": 1,
+              "maxItems": 200
             },
             "bucket": {
               "type": "string",
@@ -3891,14 +4855,89 @@
                 "payments_orders",
                 "other",
                 "all"
-              ],
-              "description": "Mark all unread notifications in this bucket as read."
+              ]
+            },
+            "after": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
             }
           },
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "marked_read": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unread_counts": {
+              "type": "object",
+              "properties": {
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "clubs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rewards": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "payments_orders": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "other": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "sessions",
+                "clubs",
+                "rewards",
+                "payments_orders",
+                "other",
+                "total"
+              ],
+              "additionalProperties": false
+            },
+            "selection_complete": {
+              "type": "boolean"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unread_counts_complete": {
+              "type": "boolean"
+            },
+            "next_action": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "marked_read",
+            "unread_counts",
+            "selection_complete",
+            "next_after",
+            "unread_counts_complete",
+            "next_action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "update_my_profile_contact",
@@ -3999,7 +5038,60 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "present": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value",
+                "present"
+              ],
+              "additionalProperties": false
+            },
+            "phone": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "$ref": "#/properties/email/properties/value"
+                },
+                "present": {
+                  "$ref": "#/properties/email/properties/present"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value",
+                "present",
+                "verified"
+              ],
+              "additionalProperties": false
+            },
+            "next_step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "email",
+            "phone",
+            "next_step"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_get_user_profile_support_view",

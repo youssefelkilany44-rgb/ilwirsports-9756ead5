@@ -8434,3 +8434,5 @@ See docs/omnicommerce/agent01-round5-connection-domain-validation.md; integrated
 
 ## 2026-11-25 MYT - OmniCommerce Agent03 Round 5
 Source 5dcf58f76 / 262be8fa6, actual public catalogue and crawler baseline, entity OG metadata and editorial artwork/author identity safety, admin independent grid/poster; focused 113/113 and 18/18, normal feature pushes. See docs/agentic/bus/omnicommerce/LANE-03.md for evidence and exact gaps. No production release, full TS/build or Goldfish certification. T007/T016/T024 OPEN; Agent02 reward and payment authority, Agent04 article event contract, Agent05 integration and exclusive validation lease.
+## 2026-11-25 Agent01 Round5 customer/merchant contracts
+See docs/omnicommerce/agent01-round5-customer-contracts.md. Ten additional output contracts, canonical reward balance, owner-bound reads and bounded notification continuation. 63/63 final tests + local native PostgreSQL PASS. 205/35 source snapshot, no orphans. Alias disparity remains; Agent05 owns merge and release. Partial source only.

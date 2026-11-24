@@ -70,6 +70,31 @@ async function json(response:Response){
   return JSON.parse(raw.startsWith("event:")||raw.startsWith("data:")?raw.split("\n").find(x=>x.startsWith("data:"))!.slice(5).trim():raw);
 }
 describe("actual SDK role-filtered MCP and companion transports",()=>{
+  it("calls the actual contact tool via SDK with its published schema, default masking and structured failure",async()=>{
+    const contact=(await import("@/lib/mcp/tools/get-my-account-contact-status")).default;
+    const backend=await import("@/lib/mcp/tools/_admin");
+    const stub=vi.spyOn(backend,"supabaseForUser");
+    try{
+      stub.mockReturnValue({rpc:vi.fn(async()=>({data:[{phone:"+60123456789",phone_verified_at:null}],error:null}))} as any);
+      const actualServer=defineMcp({name:"contact-contract",title:"Contact contract",version:"1.0.0",instructions:"Contact",metrics:false,
+        auth:auth.oauth.issuer({issuer:ISSUER,resource:RESOURCE,acceptedAudiences:["authenticated",RESOURCE],requireOAuthClientClaim:true,jwksUri:ISSUER+"/.well-known/jwks.json"}),tools:[contact]});
+      const actualRoute=createOmniScopedTransport(actualServer,buildOmniRegistry([contact]),{
+        resolve:resolver,binding:{resource:RESOURCE,exclusiveClients:["exclusive-ilwir-test"]},
+        options:{resourcePath:"/mcp",metadataPath:"/.well-known/oauth-protected-resource"}
+      });
+      const t=await token(CUSTOMER);
+      const listing=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/list"))}));
+      expect(listing.result.tools[0].outputSchema.properties.phone).toBeDefined();
+      const r=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/call",{name:contact.name,arguments:{}}))}));
+      expect(r.result.structuredContent.phone).toMatchObject({present:true,verified:false});
+      expect(JSON.stringify(r)).not.toContain("+60123456789");
+      stub.mockReturnValue({rpc:vi.fn(async()=>({data:null,error:{message:"PRIVATE_DB"}}))} as any);
+      const failed=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/call",{name:contact.name,arguments:{}}))}));
+      expect(failed.result.isError).toBe(true);
+      expect(failed.result.structuredContent.error.code).toBe("profile_read_failed");
+      expect(JSON.stringify(failed)).not.toContain("PRIVATE_DB");
+    }finally{stub.mockRestore();}
+  });
   it("filters raw tools/list for each verified principal and never advertises probe",async()=>{
     const names=async(sub:string)=>{
       const r=await call(await token(sub),"tools/list");
