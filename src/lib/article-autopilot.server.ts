@@ -33,7 +33,7 @@ import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; productEvents?: unknown; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -42,6 +42,12 @@ async function refreshProductDraft(
   dryRun: boolean,
 ): Promise<{ published: string | null; reason: string | null }> {
   if (!article.product_id) return { published: null, reason: "missing_source_product_id" };
+  // Even a blocked-reason write must not replace an owner's concurrent metadata.
+  const ownership = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
+    ? article.metadata as Record<string, unknown> : {};
+  if (ownership.auto !== true || ownership.article_agent !== "product" || ownership.manual_lock === true)
+    return { published: null, reason: "manual_content_protected" };
+  if (!article.updated_at) return { published: null, reason: "article_version_unavailable" };
   const { data: row, error: sourceError } = await db
     .from("products")
     .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,product_images(url,position)")
@@ -88,6 +94,8 @@ async function refreshProductDraft(
     }
   }
 
+  if (!article.updated_at) return { published: null, reason: "article_version_unavailable" };
+
   // The server readiness checks already consult original content and live links.
   // This read does not mutate or fabricate any fact.
   let score = 0;
@@ -118,10 +126,13 @@ async function refreshProductDraft(
         ? article.metadata as Record<string, unknown> : {};
       // Blocked items are rechecked on later ticks, not perpetually retried
       // as the oldest article and not silently dropped from the admin ledger.
-      await db.from("articles").update({ metadata: {
+      const { data: marked, error: markError } = await db.from("articles").update({ metadata: {
         ...meta, autopilot_status: "blocked", autopilot_blockers: reason,
         autopilot_checked_at: new Date().toISOString(),
-      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
+      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id)
+        .eq("updated_at", article.updated_at).select("id").maybeSingle();
+      if (markError) return { published: null, reason: "blocker_receipt_write_failed" };
+      if (!marked) return { published: null, reason: "changed_during_review" };
     }
     return { published: null, reason };
   }
@@ -165,7 +176,7 @@ async function refreshProductDraft(
       readiness_score: score,
     },
   }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
-  if (article.updated_at) update = update.eq("updated_at", article.updated_at);
+  update = update.eq("updated_at", article.updated_at);
   const { data: saved, error } = await update.select("slug").maybeSingle();
   if (error) return { published: null, reason: "publish_write_failed" };
   return saved ? { published: saved.slug, reason: null } : { published: null, reason: "changed_during_review" };
@@ -177,6 +188,17 @@ export async function runAutopilotTick(
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
   const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null, weekly: null, memory: { stored: 0, unavailable: 0 } };
+  // Reconcile committed product publication audits into the existing editorial
+  // research memory. Receipt means consumption, never article publication.
+  // Agent 5 enables only after applying the forward migration.
+  if (policy.dryRun || env.ILWIR_AGENT_PRODUCT_EVENT_RECONCILIATION !== "1") {
+    out.productEvents = { state: policy.dryRun ? "dry_run" : "disabled" };
+  } else {
+    try {
+      const { data, error } = await db.rpc("reconcile_article_product_events" as never, { p_limit: 20 } as never);
+      out.productEvents = error ? { state: "unavailable" } : data;
+    } catch { out.productEvents = { state: "unavailable" }; }
+  }
   // Run the weekly summary even if the article source queue is empty. It
   // only targets confirmed admins, never players, and uses weekly DB receipts
   // plus a stable email-provider idempotency key to prevent duplicate mail.
@@ -314,6 +336,7 @@ export async function runAutopilotTick(
       continue;
     }
     if (meta.manual_lock === true) continue;
+    if (!article.updated_at) { out.blocked.push(`${article.slug}:article_version_unavailable`); continue; }
     if (policy.dryRun) {
       out.blocked.push(`${article.slug}:source_product_no_longer_sellable_dry_run`);
       continue;
@@ -331,11 +354,13 @@ export async function runAutopilotTick(
         },
       })
       .eq("id", article.id).eq("status", "published").eq("product_id", article.product_id)
-      .select("id").maybeSingle();
+      .eq("updated_at", article.updated_at).select("id").maybeSingle();
     if (withdrawnError) throw new Error("Cannot withdraw orphaned article");
+    if (!withdrawn) out.blocked.push(`${article.slug}:withdrawal_conflict`);
     if (withdrawn) {
       out.blocked.push(`${article.slug}:withdrawn_source_product_not_sellable`);
       await remember("product", article.product_id, "withdrawn", "withdrawn_source_unavailable", "source_not_buyable");
+      out.sitemap = await submitArticleSitemap(env);
     }
   }
 

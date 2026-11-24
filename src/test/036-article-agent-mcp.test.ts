@@ -36,7 +36,7 @@ describe("Spec036 Article Agent MCP read-only interface", () => {
     expect(source).toContain('.eq("status", "draft")');
     expect(source).toContain('.not("product_id", "is", null)');
     expect(source).toContain('m.auto === true && m.article_agent === "product"');
-    expect(source).toContain("Eligible for source-backed autonomous correction after a private backup");
+    expect(source).toContain("Manual or legacy draft protected from autonomous body edits and publication");
     expect(source).not.toContain('.update(');
     expect(source).not.toContain('.insert(');
     expect(dashboard).toContain("Authored drafts outside autopilot");

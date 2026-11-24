@@ -22,7 +22,7 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const sb = supabaseServiceRole();
-    const [runs, articles, gsc, heroes, memory, weekly] = await Promise.all([
+    const [runs, articles, gsc, heroes, memory, weekly, productEvents] = await Promise.all([
       sb.from("article_agent_runs")
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(limit),
@@ -43,6 +43,9 @@ export default defineTool({
       sb.from("article_agent_weekly_reports")
         .select("week_start,status,attempts,claimed_at,sent_at,detail")
         .order("week_start", { ascending: false }).limit(limit),
+      sb.from("article_product_event_receipts" as never)
+        .select("event_id,product_id,outcome,consumed_at")
+        .order("consumed_at", { ascending: false }).limit(limit),
     ]);
     if (articles.error) return errorResult("Article agent status unavailable: article query failed.", "database_unavailable");
     const gscEvidence = summarizeGscSnapshotEvidence((gsc.data ?? []) as GscSnapshotEvidenceRow[]);
@@ -66,6 +69,10 @@ export default defineTool({
           last_updated: a.updated_at,
         };
       }),
+      product_event_reconciliation: productEvents.error
+        ? { state: "unavailable", receipts: [] }
+        : { state: "readable", receipts: productEvents.data ?? [],
+            note: "These are event-consumption receipts, not proof of article publication or indexing." },
       hero_monitoring: heroes.error ? { state: "unavailable", jobs: [] } : {
         state: "available",
         jobs: (heroes.data ?? []).map((a) => ({
