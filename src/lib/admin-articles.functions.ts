@@ -1,3 +1,4 @@
+import {articleArtwork} from "@/lib/store/article-artwork";
 import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
@@ -1093,18 +1094,30 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     // A purchase CTA requires a real, currently visible and saleable catalog
     // record. No editor-controlled URL and no private/draft product can leak.
     let product_link: ReturnType<typeof getPublicArticleProductLink> = null;
+    let productRevision:string|null=null;
     if (typeof productId === "string" && productId) {
       try {
-        const { data: product, error } = await supabaseAdmin.from("products")
-          .select("slug,title,status,is_active,catalog_visible,archived_at,preorder,thumb_url,product_images(url,position)")
-          .eq("id", productId).maybeSingle();
-        if (!error) product_link = getPublicArticleProductLink(product);
+        // Use the same anonymous publication boundary as the PDP; no private product rows.
+        const {getPublicStoreClient}=await import("@/lib/store-public-client.server");
+        const client=getPublicStoreClient();
+        const {data:product,error}=await client.from("store_public_products")
+          .select("id,slug,title,status,is_active,catalog_visible,preorder,thumb_url,updated_at")
+          .eq("id",productId).maybeSingle();
+        if(!error&&product){
+          const {data:images,error:imageError}=await client.from("store_public_product_images")
+            .select("id,url,position,alt").eq("product_id",productId).order("position").order("id");
+          if(!imageError){
+            product_link=getPublicArticleProductLink({...product,product_images:images??[]});
+            productRevision=product.updated_at;
+          }
+        }
       } catch { /* Nonessential product CTA must not take the article offline. */ }
     }
     const articleMeta =
       articleMetadata && typeof articleMetadata === "object" && !Array.isArray(articleMetadata)
         ? (articleMetadata as Record<string, unknown>)
         : {};
+    const artwork=articleArtwork({hero:publicRow.hero_url,metadata:articleMeta,productImage:product_link?.image_url,productRevision});
     // Product/legacy AI drafts stay noindex until enriched. R186's separate
     // sport-guide lane intentionally does not set the PRODUCT enriched flag:
     // it has its own CMS score >=80 + indexable=true publishing gate.
@@ -1136,6 +1149,9 @@ export const getPublicArticle = createServerFn({ method: "GET" })
 
     return {
       ...publicRow,
+      hero_url:artwork.url,
+      hero_source_mode:artwork.mode,
+      hero_source_revision:artwork.sourceRevision,
       author_byline,
       author_title,
       product_link,

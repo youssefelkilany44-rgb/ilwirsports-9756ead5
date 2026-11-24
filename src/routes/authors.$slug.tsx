@@ -69,7 +69,7 @@ const AUTHORS: Record<string, Author> = {
     // OWNER REVIEW: the bio is the owner's suggested text, humanized. The "reviews what the site
     // publishes" line is an editorial claim the owner has to confirm before it is treated as true.
     bio:
-      "Yusuf Hatem founded ILWIR SPORTS and reviews what the site publishes. He is a BEM-registered " +
+      "Yusuf Hatem founded ILWIR SPORTS. He is a BEM-registered " +
       "Graduate Engineer in mechatronics, based in Kuala Lumpur, with an MEng in Mechatronic " +
       "Engineering from De Montfort University (UK) and a BEng (Hons) from Asia Pacific University, " +
       "Malaysia. His professional work covers industrial automation and product engineering. He built " +
@@ -152,7 +152,7 @@ export const Route = createFileRoute("/authors/$slug")({
     const url = brandedUrl(`/authors/${params.slug}`);
     const title = a.ownerReview
       ? `${a.name} | ${APP_BRAND}`
-      : `${a.name} — ${a.role ?? "Sports Writer"} | ${APP_BRAND}`;
+      : `${a.name} — ${a.role ?? "Editorial team"} | ${APP_BRAND}`;
     // While a biography is under owner review the page is kept out of the
     // index, carries no description, and emits no Person/ProfilePage.
     const description = a.ownerReview ? undefined : a.bio?.slice(0, 155);
@@ -166,8 +166,8 @@ export const Route = createFileRoute("/authors/$slug")({
           url,
           name: title,
           mainEntity: {
-            "@type": "Person",
-            "@id": `${url}#person`,
+            "@type": a.slug === "ilwir-editorial" ? "Organization" : "Person",
+            "@id": `${url}#${a.slug === "ilwir-editorial" ? "organization" : "person"}`,
             name: a.name,
             alternateName: a.names?.filter((name) => name !== a.name),
             url,
@@ -177,7 +177,7 @@ export const Route = createFileRoute("/authors/$slug")({
             knowsLanguage: a.languages ? [...a.languages] : undefined,
             image: a.avatar ? `${APP_ORIGIN}${a.avatar}` : undefined,
             knowsAbout: [...(a.expertise ?? []), ...(a.sports ?? [])],
-            worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+            ...(a.slug === "ilwir-editorial" ? {parentOrganization:{ "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN }} : {worksFor:{ "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN }}),
           },
         };
     const itemList = {
