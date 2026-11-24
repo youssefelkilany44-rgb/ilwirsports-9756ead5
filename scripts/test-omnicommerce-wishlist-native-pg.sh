@@ -15,7 +15,6 @@ CREATE TABLE product_variants(id uuid PRIMARY KEY,product_id uuid REFERENCES pro
 CREATE TABLE product_packages(id uuid PRIMARY KEY,product_id uuid REFERENCES products(id));
 CREATE TABLE wishlists(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL,product_id uuid REFERENCES products(id),created_at timestamptz DEFAULT now());
 ALTER TABLE wishlists ENABLE ROW LEVEL SECURITY;
-CREATE TABLE suppressed_emails(email text PRIMARY KEY);
 CREATE VIEW store_public_products AS SELECT * FROM products WHERE publicly_visible;
 CREATE VIEW store_public_product_variants AS SELECT v.*,greatest(coalesce(v.stock,0)-coalesce(v.reserved,0),0) AS available FROM product_variants v JOIN store_public_products p ON p.id=v.product_id;
 CREATE VIEW store_public_product_packages AS SELECT v.* FROM product_packages v JOIN store_public_products p ON p.id=v.product_id;

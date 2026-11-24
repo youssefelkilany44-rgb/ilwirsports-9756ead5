@@ -264,7 +264,7 @@ DECLARE reason text;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.marketing_email_consent WHERE user_id=uid AND opted_in AND unsubscribed_at IS NULL) THEN reason='consent_withdrawn';
  ELSIF NOT EXISTS(SELECT 1 FROM auth.users WHERE id=uid AND email IS NOT NULL AND email_confirmed_at IS NOT NULL) THEN reason='email_unverified';
- ELSIF EXISTS(SELECT 1 FROM public.marketing_email_deliveries WHERE user_id=uid AND status='suppressed') THEN reason='suppressed';
+ ELSIF EXISTS(SELECT 1 FROM public.marketing_email_deliveries WHERE user_id=uid AND status='suppressed') OR EXISTS(SELECT 1 FROM auth.users u JOIN public.suppressed_emails s ON lower(trim(s.email))=lower(trim(u.email)) WHERE u.id=uid) THEN reason='suppressed';
  ELSIF EXISTS(SELECT 1 FROM public.promo_delivery_reservations WHERE user_id=uid AND reserved_at>now_at-interval '24 hours')
  OR EXISTS(SELECT 1 FROM public.marketing_email_deliveries WHERE user_id=uid AND status IN('queued','sent') AND created_at>now_at-interval '24 hours')
  OR EXISTS(SELECT 1 FROM public.notification_history WHERE user_id=uid AND category IN('promo','promos','store','drops') AND status<>'cancelled' AND created_at>now_at-interval '24 hours')
@@ -413,7 +413,7 @@ BEGIN
  PERFORM 1 FROM public.marketing_email_consent WHERE user_id=p_user AND opted_in AND unsubscribed_at IS NULL FOR SHARE;
  IF NOT FOUND THEN RETURN false; END IF;
  PERFORM 1 FROM auth.users WHERE id=p_user AND email=p_email AND email_confirmed_at IS NOT NULL FOR SHARE;
- IF NOT FOUND OR EXISTS(SELECT 1 FROM public.marketing_email_deliveries d WHERE d.user_id=p_user AND d.status='suppressed') THEN RETURN false; END IF;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.marketing_email_deliveries d WHERE d.user_id=p_user AND d.status='suppressed') OR EXISTS(SELECT 1 FROM public.suppressed_emails s WHERE lower(trim(s.email))=lower(trim(p_email))) THEN RETURN false; END IF;
  UPDATE public.omni_marketing_email_approvals SET send_started_at=clock_timestamp() WHERE campaign_id=p_id;
  RETURN true;
 END $$;

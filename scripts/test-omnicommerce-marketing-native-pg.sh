@@ -15,6 +15,7 @@ DO $$ BEGIN
 END $$;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz);
+CREATE TABLE suppressed_emails(email text PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT NULL::uuid $$;
 CREATE TABLE user_roles(user_id uuid,role text);
 CREATE TYPE broadcast_status AS ENUM ('draft','queued','sending','sent','cancelled','failed');
@@ -61,6 +62,12 @@ test "$(q -c "SELECT omni_create_marketing_email_campaign(actor_id,approved_payl
 if q -c "SELECT omni_create_marketing_email_campaign(actor_id,'Changed',approved_payload->>'body',approved_payload->>'link',approved_payload->'audience',approved_payload->>'locale',approved_users,scheduled_for,approval_nonce,approval_fingerprint,approved_users) FROM omni_marketing_email_approvals WHERE campaign_id='$a'" >"$tmp/nonce" 2>&1;then exit 1;fi
 grep -q marketing_approval_replay_mismatch "$tmp/nonce"
 test "$(q -c "SELECT jsonb_array_length(omni_marketing_email_preview(ARRAY['$u','$v','$w']::uuid[])->'eligible_user_ids')")" = 3
+# Shared suppression table must exclude even a globally opted-in account.
+q -c "INSERT INTO suppressed_emails VALUES('USER@EXAMPLE.INVALID')" >/dev/null
+test "$(q -c "SELECT omni_marketing_email_preview(ARRAY['$u']::uuid[])->>'other_suppressed'")" = 1
+if mk "'$u'" >"$tmp/suppressed" 2>&1;then exit 1;fi
+grep -q marketing_audience_changed "$tmp/suppressed"
+q -c "DELETE FROM suppressed_emails" >/dev/null
 # An admin-inserted but unapproved channel row must not enter dispatch.
 q -c "INSERT INTO notification_campaigns(title,campaign_type,category,status,scheduled_for) VALUES('Unapproved','marketing_email','promos','queued',now())" >/dev/null
 test "$(q -c "SELECT jsonb_array_length(omni_marketing_email_due_campaigns(10))")" = 3
@@ -91,6 +98,10 @@ test -n "$tok"
 test "$(q -c "SELECT omni_marketing_email_validate_lease('$winner','$tok','$u','wrong@example.invalid')")" = f
 if q -c "SELECT omni_marketing_email_settle('$winner','$tok','$u','accepted','fake')" >"$tmp/no_start" 2>&1;then exit 1;fi
 grep -q marketing_send_not_started "$tmp/no_start"
+q -c "INSERT INTO suppressed_emails VALUES('USER@EXAMPLE.INVALID')" >/dev/null
+test "$(q -c "SELECT omni_marketing_email_validate_lease('$winner','$tok','$u','user@example.invalid')")" = f
+test "$(q -c "SELECT send_started_at IS NULL FROM omni_marketing_email_approvals WHERE campaign_id='$winner'")" = t
+q -c "DELETE FROM suppressed_emails" >/dev/null
 test "$(q -c "SELECT omni_marketing_email_validate_lease('$winner','$tok','$u','user@example.invalid')")" = t
 test "$(q -c "SELECT omni_marketing_email_validate_lease('$winner','$tok','$u','user@example.invalid')")" = f
 test "$(q -c "SELECT omni_marketing_email_settle('$winner','$tok','$u','accepted','fixture-provider-id')->>'provider_accepted'")" = true
