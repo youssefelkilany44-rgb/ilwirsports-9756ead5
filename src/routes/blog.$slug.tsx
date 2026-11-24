@@ -356,9 +356,13 @@ function BlogArticle() {
               </time>
             </>
           )}
-          {a.updated_at && a.updated_at.slice(0,10)!==a.published_at?.slice(0,10) && <span>Updated <time dateTime={a.updated_at}>{new Date(a.updated_at).toLocaleDateString("en-MY",{year:"numeric",month:"short",day:"numeric",timeZone:"Asia/Kuala_Lumpur"})}</time></span>}
+          {a.updated_at && new Date(a.updated_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"})!== (a.published_at?new Date(a.published_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"}):"") && <span>Updated <time dateTime={a.updated_at}>{new Date(a.updated_at).toLocaleDateString("en-MY",{year:"numeric",month:"short",day:"numeric",timeZone:"Asia/Kuala_Lumpur"})}</time></span>}
           <span aria-hidden="true">·</span>
           <span>{Math.max(1, Math.ceil((a.body_md ?? "").trim().split(/\s+/).filter(Boolean).length / 200))} min read</span>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {a.editorial_assistance&&<span>Prepared with AI editorial assistance.</span>}
+          <Link to="/contact" className="underline underline-offset-4">Suggest a correction</Link>
         </div>
       </header>
       {a.hero_url && entitySocialImage(a.hero_url) !== "https://ilwirsports.app/og-default.jpg" && (
