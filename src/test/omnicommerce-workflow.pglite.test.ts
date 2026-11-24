@@ -24,7 +24,7 @@ const ctl = (op: string, body: object = {}) =>
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
- CREATE TABLE products(id uuid PRIMARY KEY,status text,is_active bool,catalog_visible bool,archived_at timestamptz);
+ CREATE TABLE products(id uuid PRIMARY KEY,status text,is_active bool,catalog_visible bool,archived_at timestamptz,early_access_until timestamptz,draft_of uuid);
  CREATE TABLE product_packages(id uuid PRIMARY KEY,product_id uuid,price_cents integer);
  CREATE TABLE product_variants(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid,stock integer,reserved integer,price_cents integer,package_id uuid);
  CREATE TABLE orders(id uuid PRIMARY KEY,status text,payment_mode text,created_at timestamptz,total_cents integer);
@@ -35,7 +35,7 @@ beforeAll(async () => {
  CREATE TABLE article_agent_memory(topic_key text PRIMARY KEY,kind text,state text,source_ids jsonb,last_action text,last_reason text);
  CREATE TABLE store_audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),action text,entity text,entity_id uuid,created_at timestamptz DEFAULT clock_timestamp());
  CREATE TABLE article_product_event_receipts(event_id uuid PRIMARY KEY,product_id uuid,consumed_at timestamptz,outcome text);
- INSERT INTO products VALUES ('22222222-2222-4222-8222-222222222222','published',true,true,null);`);
+ INSERT INTO products VALUES ('22222222-2222-4222-8222-222222222222','published',true,true,null,null,null);`);
   await db.exec(sql);
 });
 afterAll(async () => {

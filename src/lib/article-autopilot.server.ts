@@ -193,7 +193,24 @@ export async function runAutopilotTick(
   // Reconcile committed product publication audits into the existing editorial
   // research memory. Receipt means consumption, never article publication.
   // Agent 5 enables only after applying the forward migration.
-  if (policy.dryRun || env.ILWIR_AGENT_PRODUCT_EVENT_RECONCILIATION !== "1") {
+  const canonicalEvents = env.ILWIR_OMNI_CANONICAL_EVENTS_ENABLED === "1";
+  if (!policy.dryRun && canonicalEvents) {
+    try {
+      const { data, error } = await db.rpc("omni_growth_claim_events" as never, { p_limit: 20 } as never);
+      if (error || !data || typeof data !== "object") out.productEvents = { state: "unavailable" };
+      else {
+        const batch = data as { state?: string; claims?: Array<{ event_id: string; lease_token: string }> };
+        const receipts: unknown[] = [];
+        for (const claim of (batch.claims ?? []).slice(0,20)) {
+          try {
+            const result = await db.rpc("omni_growth_dispatch_event" as never,{p_event_id:claim.event_id,p_lease_token:claim.lease_token} as never);
+            receipts.push(result.error ? {state:"unavailable",event_id:claim.event_id} : result.data);
+          } catch { receipts.push({state:"unavailable",event_id:claim.event_id}); }
+        }
+        out.productEvents = { state: batch.state, receipts, source:"canonical_audit_v1" };
+      }
+    } catch { out.productEvents = { state:"unavailable" }; }
+  } else if (policy.dryRun || env.ILWIR_AGENT_PRODUCT_EVENT_RECONCILIATION !== "1") {
     out.productEvents = { state: policy.dryRun ? "dry_run" : "disabled" };
   } else {
     try {
@@ -206,7 +223,7 @@ export async function runAutopilotTick(
     out.workflows={state:policy.dryRun?"dry_run":"disabled"};
   } else {
     try {
-      const {data,error}=await db.rpc("omni_workflow_tick" as never,{p_limit:20} as never);
+      const {data,error}=await db.rpc("omni_workflow_tick" as never,{p_limit:20,p_legacy_events:!canonicalEvents} as never);
       out.workflows=error?{state:"unavailable"}:data;
     } catch {out.workflows={state:"unavailable"};}
   }

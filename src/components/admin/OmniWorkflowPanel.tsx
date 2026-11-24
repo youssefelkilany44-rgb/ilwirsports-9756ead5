@@ -71,9 +71,9 @@ export function OmniWorkflowPanel() {
     <section className="mt-8 space-y-4 border-t border-border pt-6">
       <h2 className="text-xl font-semibold">Store workflows</h2>
       <p className="text-sm text-muted-foreground">
-        Scheduled or product-publication triggers; ordered, allow-listed actions. Test runs never
-        change article content or send messages. Activation requires the hosted scheduler to be
-        enabled.
+        Scheduled or canonical commerce triggers; ordered, allow-listed internal actions. Commerce
+        triggers require the canonical event runtime. Test runs never change article content or send
+        messages. Activation requires the hosted scheduler to be enabled.
       </p>
       {query.isPending ? (
         <p>Loading workflows…</p>
@@ -230,14 +230,20 @@ export function OmniWorkflowPanel() {
                   Edit
                 </button>
                 <button
-                  disabled={busy || (w.trigger_kind === "product.published" && !testProduct.trim())}
+                  disabled={
+                    busy ||
+                    ((w.condition_kind === "product_public" ||
+                      w.actions.includes("article_research")) &&
+                      !testProduct.trim())
+                  }
                   onClick={() =>
                     execute({
                       op: "test",
                       body: {
                         id: w.id,
                         version: w.version,
-                        ...(w.trigger_kind === "product.published"
+                        ...(w.condition_kind === "product_public" ||
+                        w.actions.includes("article_research")
                           ? { product_id: testProduct.trim() }
                           : {}),
                       },

@@ -17,3 +17,12 @@
 - [ ] T013 SC-002 (partial) independent full-chain Postgres concurrency, production acceptance, exact deploy SHA; no real customer campaigns in testing.
 
 - [x] T014 Convergence: actor-scoped command receipt lookup and same-request UI recovery; receipt SQL tests passed, UI E2E pending.
+
+## Round 3 convergence against Spec038 T009/T017
+- [x] Local workflow pagination, acknowledged failures, bounded retry, persistent MYT execution budget and diagnostic action registry.
+- [x] Store Brain captured/refund reconciliation, currency-separated comparable cohorts, returning buyers and unavailable-data state.
+- [x] Canonical consumer contract implementation, lease and stale-token fencing, duplicate suppression, same-transaction siblings and independent effect retry. Native contention regression passed.
+- [x] Fail closed on feed preview/diff source outage.
+- [ ] Agent05 allocate canonical producer/consumer migration versions; integrate real producer then consumer and verify committed chain (fixtures alone insufficient).
+- [ ] Complete source/media revision fence and causal article generation, public HTTP/sitemap receipts, automatic stale claim repair.
+- [ ] Complete remaining workflow actions, consent, external provider integrations, SEO, attribution, experiments and operational coverage; full integrated TypeScript and live browser/deployment acceptance.

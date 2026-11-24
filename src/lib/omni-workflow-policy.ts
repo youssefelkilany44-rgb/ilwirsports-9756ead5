@@ -1,5 +1,21 @@
 import { z } from "zod";
-export const triggers = ["daily", "weekly", "product.published"] as const;
+export const triggers = [
+  "daily",
+  "weekly",
+  "product.published",
+  "product.updated",
+  "product.unpublished",
+  "price.changed",
+  "inventory.changed",
+  "inventory.replenished",
+  "order.created",
+  "order.paid",
+  "order.refunded",
+  "payment.updated",
+  "refund.settled",
+  "entitlement.granted",
+  "entitlement.revoked",
+] as const;
 export const actions = [
   "catalog_snapshot",
   "article_snapshot",
@@ -108,8 +124,21 @@ export type WorkflowInventory = {
   attempts_today: number;
 };
 export function validateConfig(c: WorkflowConfig): boolean {
-  return (
-    c.trigger === "product.published" ||
-    (c.condition === "always" && !c.actions.includes("article_research"))
-  );
+  if (
+    c.condition === "product_public" &&
+    ![
+      "product.published",
+      "product.updated",
+      "price.changed",
+      "inventory.changed",
+      "inventory.replenished",
+    ].includes(c.trigger)
+  )
+    return false;
+  if (
+    c.actions.includes("article_research") &&
+    !["product.published", "product.updated"].includes(c.trigger)
+  )
+    return false;
+  return true;
 }

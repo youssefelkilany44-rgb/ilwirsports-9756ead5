@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout='5s';
 CREATE TABLE IF NOT EXISTS public.omni_workflows (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL CHECK(length(name) BETWEEN 1 AND 100),
- trigger_kind text NOT NULL CHECK(trigger_kind IN ('daily','weekly','product.published')),
+ trigger_kind text NOT NULL CHECK(trigger_kind IN ('daily','weekly','product.published','product.updated','product.unpublished','price.changed','inventory.changed','inventory.replenished','order.created','order.paid','order.refunded','payment.updated','refund.settled','entitlement.granted','entitlement.revoked')),
  condition_kind text NOT NULL CHECK(condition_kind IN ('always','product_public')),
  actions jsonb NOT NULL CHECK(jsonb_typeof(actions)='array' AND jsonb_array_length(actions) BETWEEN 1 AND 4),
  state text NOT NULL DEFAULT 'draft' CHECK(state IN ('draft','active','paused')),
@@ -110,12 +110,13 @@ BEGIN
  END IF;
  IF p_op IN ('create','edit') THEN
   n=trim(p_body->>'name'); t=p_body->>'trigger'; c=p_body->>'condition'; a=p_body->'actions';
-  IF n IS NULL OR length(n) NOT BETWEEN 1 AND 100 OR t IS NULL OR t NOT IN ('daily','weekly','product.published')
+  IF n IS NULL OR length(n) NOT BETWEEN 1 AND 100 OR t IS NULL OR t NOT IN ('daily','weekly','product.published','product.updated','product.unpublished','price.changed','inventory.changed','inventory.replenished','order.created','order.paid','order.refunded','payment.updated','refund.settled','entitlement.granted','entitlement.revoked')
     OR c IS NULL OR c NOT IN ('always','product_public') OR jsonb_typeof(a) IS DISTINCT FROM 'array'
     THEN RAISE EXCEPTION 'invalid_config'; END IF;
   IF jsonb_array_length(a) NOT BETWEEN 1 AND 4 OR EXISTS(SELECT 1 FROM jsonb_array_elements(a) x
     WHERE jsonb_typeof(x)<>'string' OR x#>>'{}' NOT IN ('catalog_snapshot','article_snapshot','article_research','inventory_snapshot','price_parity_snapshot','order_ledger_snapshot','article_job_snapshot'))
-    OR (t<>'product.published' AND (c='product_public' OR a ? 'article_research'))
+    OR (c='product_public' AND t NOT IN ('product.published','product.updated','price.changed','inventory.changed','inventory.replenished'))
+    OR (a ? 'article_research' AND t NOT IN ('product.published','product.updated'))
     THEN RAISE EXCEPTION 'invalid_config'; END IF;
   IF p_op='create' THEN
    IF (SELECT count(*) FROM public.omni_workflows)>=50 THEN RAISE EXCEPTION 'workflow_limit'; END IF;
@@ -136,7 +137,7 @@ BEGIN
   UPDATE public.omni_workflows SET state='paused',version=version+1,actor=p_actor,updated_at=now() WHERE id=w.id RETURNING * INTO w;
   UPDATE public.omni_workflow_runs SET state='cancelled',finished_at=now() WHERE workflow_id=w.id AND NOT test_mode AND state IN ('queued','retry_wait');
  ELSIF p_op='test' THEN
-  IF w.trigger_kind='product.published' AND p_body->>'product_id' IS NULL THEN RAISE EXCEPTION 'product_required'; END IF;
+  IF (w.condition_kind='product_public' OR w.actions ? 'article_research') AND p_body->>'product_id' IS NULL THEN RAISE EXCEPTION 'product_required'; END IF;
   IF (SELECT count(*) FROM public.omni_workflow_runs WHERE test_mode AND created_at>=now()-interval '1 hour')>=20 THEN RAISE EXCEPTION 'test_budget'; END IF;
   INSERT INTO public.omni_workflow_runs(workflow_id,workflow_version,event_key,product_id,condition_kind,actions,test_mode)
    VALUES(w.id,w.version,'test:'||gen_random_uuid(),(p_body->>'product_id')::uuid,w.condition_kind,w.actions,true) RETURNING * INTO j;
@@ -146,9 +147,9 @@ BEGIN
  RETURN to_jsonb(w)-'actor';
 END $$;
 
-CREATE OR REPLACE FUNCTION public.omni_workflow_tick(p_limit integer DEFAULT 20)
+CREATE OR REPLACE FUNCTION public.omni_workflow_tick(p_limit integer DEFAULT 20,p_legacy_events boolean DEFAULT true)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE w record; e record; j record; action_name text; receipts jsonb; result jsonb; is_public boolean;
+DECLARE w record; e record; j record; canonical_event record; action_name text; receipts jsonb; result jsonb; is_public boolean;
  n integer:=0; failed integer:=0; skipped integer:=0; completed integer:=0; queued integer:=0; added integer; k text; cap integer; budget_limit integer; tick_limit integer; spent integer; today date;
 BEGIN
  cap=greatest(1,least(coalesce(p_limit,20),20));
@@ -167,7 +168,7 @@ BEGIN
    INSERT INTO public.omni_workflow_runs(workflow_id,workflow_version,event_key,condition_kind,actions)
     VALUES(w.id,w.version,k,w.condition_kind,w.actions) ON CONFLICT(workflow_id,event_key) DO NOTHING;
    GET DIAGNOSTICS added=ROW_COUNT; queued=queued+added;
-  ELSE
+  ELSIF p_legacy_events AND w.trigger_kind='product.published' THEN
    FOR e IN SELECT r.event_id,r.product_id FROM public.article_product_event_receipts r JOIN public.store_audit_log a ON a.id=r.event_id AND a.entity_id=r.product_id AND a.action='product.publish' AND a.entity='products'
     WHERE a.created_at>=w.active_since AND NOT EXISTS(SELECT 1 FROM public.omni_workflow_runs q WHERE q.workflow_id=w.id AND q.event_key='product:'||r.event_id)
     ORDER BY a.created_at,r.event_id LIMIT 1
@@ -180,14 +181,28 @@ BEGIN
  END LOOP;
  -- All effects are transactional SQL; interrupted transactions roll back both steps and receipts.
  FOR j IN SELECT * FROM public.omni_workflow_runs WHERE state IN ('queued','retry_wait') AND next_attempt_at<=now()
+  AND (test_mode OR (p_legacy_events AND coalesce(source_event_key,event_key) NOT LIKE 'canonical:%') OR (NOT p_legacy_events AND coalesce(source_event_key,event_key) NOT LIKE 'product:%'))
   ORDER BY created_at,id LIMIT cap FOR UPDATE SKIP LOCKED LOOP
   n=n+1;
   BEGIN
    receipts='[]'; action_name=NULL;
    is_public=false;
    IF j.product_id IS NOT NULL THEN
-    PERFORM 1 FROM public.products WHERE id=j.product_id AND status='published' AND is_active IS TRUE AND catalog_visible IS TRUE AND archived_at IS NULL FOR SHARE;
+    PERFORM 1 FROM public.products WHERE id=j.product_id AND status='published' AND is_active IS TRUE AND catalog_visible IS TRUE AND archived_at IS NULL AND draft_of IS NULL AND (early_access_until IS NULL OR early_access_until<=now()) FOR SHARE NOWAIT;
     is_public=FOUND;
+   END IF;
+   IF NOT j.test_mode AND coalesce(j.source_event_key,j.event_key) LIKE 'canonical:%' THEN
+    SELECT aggregate_kind,aggregate_id INTO STRICT canonical_event FROM public.store_omni_events_v1
+      WHERE 'canonical:'||event_id=coalesce(j.source_event_key,j.event_key);
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('ilwir.omni.v1:'||canonical_event.aggregate_kind||':'||canonical_event.aggregate_id::text,0)) THEN
+     RAISE EXCEPTION 'source_revision_busy';
+    END IF;
+    IF NOT EXISTS(SELECT 1 FROM public.store_omni_events_v1 ce WHERE 'canonical:'||ce.event_id=coalesce(j.source_event_key,j.event_key)
+      AND (ce.aggregate_kind NOT IN ('product','product_media','variant','product_package') OR ce.transaction_identity=(
+       SELECT v.transaction_identity FROM public.store_omni_events_v1 v WHERE v.aggregate_kind=ce.aggregate_kind AND v.aggregate_id=ce.aggregate_id ORDER BY v.aggregate_revision DESC LIMIT 1))) THEN
+     UPDATE public.omni_workflow_runs SET state='skipped',finished_at=now(),last_error='stale_event',attempts=attempts+1 WHERE id=j.id;
+     skipped=skipped+1; CONTINUE;
+    END IF;
    END IF;
    IF NOT j.test_mode AND j.product_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.store_audit_log original JOIN public.store_audit_log newer
@@ -290,6 +305,6 @@ BEGIN
  INSERT INTO public.omni_workflow_commands(actor,request_id,operation,body,receipt) VALUES(p_actor,key,p_op,p_body,result);
  RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.omni_workflow_control(uuid,text,jsonb),public.omni_workflow_tick(integer) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.omni_workflow_control(uuid,text,jsonb),public.omni_workflow_tick(integer) TO service_role;
+REVOKE ALL ON FUNCTION public.omni_workflow_control(uuid,text,jsonb),public.omni_workflow_tick(integer,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.omni_workflow_control(uuid,text,jsonb),public.omni_workflow_tick(integer,boolean) TO service_role;
 COMMIT;
