@@ -20,6 +20,7 @@ const nodeSettings = z.object({
  spacing:z.enum(["compact","normal","roomy"]).default("normal"),
  maxItems:z.number().int().min(1).max(12).default(4),
  productSlugs:z.array(pageSlug).max(12).default([]),
+ articleSlugs:z.array(pageSlug).max(12).default([]),
  cells:z.array(z.string().max(160)).max(6).default([]),
 }).strict();
 export const visualNodeSchema = z.object({

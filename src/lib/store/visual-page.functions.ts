@@ -18,3 +18,5 @@ export const readLiveVisualPageFn=createServerFn({method:"GET"})
 export const getVisualCatalogFn=createServerFn({method:"GET"})
  .inputValidator((d:unknown)=>z.object({slugs:z.array(pageSlug).max(100),latest:z.boolean()}).strict().parse(d))
  .handler(async({data})=>(await import("./visual-catalog.server")).readVisualCatalog(data.slugs,data.latest));
+
+export const getVisualArticlesFn=createServerFn({method:"GET"}).inputValidator((d:unknown)=>z.object({slugs:z.array(pageSlug).max(100),latest:z.boolean()}).strict().parse(d)).handler(async({data})=>(await import("./visual-articles.server")).readVisualArticles(data.slugs,data.latest));

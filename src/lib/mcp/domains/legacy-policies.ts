@@ -113,3 +113,5 @@ add(["validate_component_schema","validate_theme","validate_theme_codeblocks","v
 add(["store_get_product_payment_rails","store_get_free_claim_summary"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"masked rail policy and aggregate verified free claims; no credentials or recipient identifiers"});
 
 add(["store_bulk_product_payment_rails"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"bounded signed per-product payment rail confirmations; no credential access"});
+
+add(["store_media_library_jobs","store_media_create_derivative","store_media_import_artwork"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"actor-owned jobs and verified public licensed artwork"});

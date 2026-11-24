@@ -1,3 +1,6 @@
+import listMediaJobsTool from "./tools/store-media-library-jobs";
+import createMediaDerivativeTool from "./tools/store-media-create-derivative";
+import importMediaArtworkTool from "./tools/store-media-import-artwork";
 import validateComponentSchemaTool from "./tools/validate-component-schema";
 import validateThemeTool from "./tools/validate-theme";
 import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
@@ -467,6 +470,9 @@ export default defineMcp({
     mutateVisualPageTool,
     visualPageReceiptTool,
     listMediaLibraryTool,
+    listMediaJobsTool,
+    createMediaDerivativeTool,
+    importMediaArtworkTool,
     createMediaUploadTool,
     mediaJobTool,
     editMediaLibraryTool,
