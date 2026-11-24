@@ -60,25 +60,58 @@ INSERT INTO public.store_media_reference_sources(source,id_column,revision_colum
  ('product_ai_drafts','id',NULL,ARRAY['snapshot']),
  ('store_audit_log','id',NULL,ARRAY['before','after']),
  ('store_media_uploads','id',NULL,ARRAY['origin_source_sha','origin_url']);
-CREATE FUNCTION public.sync_store_media_reference_row(p_source text,p_id uuid,p_revision integer,p_fields text[],p_row jsonb)
+-- Inspect only pinned typed fields. Text length is checked before JSON conversion;
+-- JSONB is detoasted for its binary bound, then only string keys/values are read.
+-- Do not serialize the source row: unrelated columns can be large or have casts.
+CREATE FUNCTION public.bounded_store_media_reference_value(p_value text)
+RETURNS TABLE(value text,oversized boolean) LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ SELECT CASE WHEN octet_length(p_value)<=2097152 THEN p_value END,
+        coalesce(octet_length(p_value)>2097152,false);
+$$;
+CREATE FUNCTION public.bounded_store_media_reference_value(p_value jsonb)
+RETURNS TABLE(value text,oversized boolean) LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$
+DECLARE extracted text;
+BEGIN
+ IF p_value IS NULL THEN RETURN QUERY SELECT NULL::text,false; RETURN; END IF;
+ -- An empty extraction path detoasts JSONB before pg_column_size. Testing the
+ -- stored/compressed datum alone would let a very large compressible value in.
+ IF pg_column_size(p_value #> '{}')>2097152 THEN
+  RETURN QUERY SELECT NULL::text,true; RETURN;
+ END IF;
+ -- Numeric/boolean/null values cannot contain a media path. Avoid converting
+ -- whole JSONB to text (a small binary numeric may expand to 131072 digits).
+ -- Strict recursive paths avoid lax-mode duplicate unwrapping of nested arrays.
+ SELECT coalesce(string_agg(parts.part,E'\n'),'') INTO extracted FROM (
+  SELECT v #>> '{}' AS part FROM jsonb_path_query(p_value,'strict $.** ? (@.type() == "string")') AS v
+  UNION ALL
+  SELECT v #>> '{}' AS part FROM jsonb_path_query(p_value,'strict $.** ? (@.type() == "object").keyvalue().key') AS v
+ ) parts;
+ IF octet_length(extracted)>2097152 THEN RETURN QUERY SELECT NULL::text,true;
+ ELSE RETURN QUERY SELECT extracted,false; END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.bounded_store_media_reference_value(text),public.bounded_store_media_reference_value(jsonb) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.sync_store_media_reference_row(p_source text,p_id uuid,p_revision integer,p_fields text[],p_row anyelement,p_deleted boolean DEFAULT false)
 RETURNS void LANGUAGE plpgsql SET search_path='' AS $$
-DECLARE f text; v text;
+DECLARE f text; v text; too_large boolean; derivative boolean;
 BEGIN
  DELETE FROM public.store_media_references WHERE source=p_source AND record_id=p_id AND record_revision=p_revision;
  DELETE FROM public.store_media_reference_gaps WHERE source=p_source AND record_id=p_id AND record_revision=p_revision;
- IF p_row IS NULL THEN RETURN; END IF;
+ IF p_deleted THEN RETURN; END IF;
  FOREACH f IN ARRAY p_fields LOOP
-  IF p_source='store_media_uploads' AND f='origin_source_sha' THEN
-   IF p_row->>'origin_kind'='derivative' AND p_row->>f ~ '^[0-9a-f]{64}$' THEN
-    INSERT INTO public.store_media_references VALUES(p_source,p_id,p_revision,f,p_row->>f) ON CONFLICT DO NOTHING;
-   END IF;
+  -- Identifier comes solely from the migration-owned allowlist; row data stays
+  -- in the typed parameter. The field helper rejects oversized values first.
+  EXECUTE format('SELECT value,oversized FROM public.bounded_store_media_reference_value(($1).%I)',f)
+   INTO v,too_large USING p_row;
+  IF too_large THEN
+   INSERT INTO public.store_media_reference_gaps VALUES(p_source,p_id,p_revision,f,'oversized') ON CONFLICT DO NOTHING;
    CONTINUE;
   END IF;
-  v:=p_row->>f;
   IF v IS NULL THEN CONTINUE; END IF;
-  -- Bounded trigger work; oversized input remains a visible coverage gap.
-  IF octet_length(v)>2097152 THEN
-   INSERT INTO public.store_media_reference_gaps VALUES(p_source,p_id,p_revision,f,'oversized') ON CONFLICT DO NOTHING;
+  IF p_source='store_media_uploads' AND f='origin_source_sha' THEN
+   EXECUTE 'SELECT ($1).origin_kind=''derivative''' INTO derivative USING p_row;
+   IF derivative AND v ~ '^[0-9a-f]{64}$' THEN
+    INSERT INTO public.store_media_references VALUES(p_source,p_id,p_revision,f,v) ON CONFLICT DO NOTHING;
+   END IF;
    CONTINUE;
   END IF;
   -- Count conservative path mentions regardless of host or URL query aliases.
@@ -88,33 +121,36 @@ BEGIN
    ON CONFLICT DO NOTHING;
  END LOOP;
 END $$;
-REVOKE ALL ON FUNCTION public.sync_store_media_reference_row(text,uuid,integer,text[],jsonb) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.sync_store_media_reference_row(text,uuid,integer,text[],anyelement,boolean) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.capture_store_media_reference_row() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE s public.store_media_reference_sources%ROWTYPE; a jsonb; b jsonb; old_id uuid; new_id uuid; old_rev integer:=0; new_rev integer:=0; f text; changed boolean:=false;
+DECLARE s public.store_media_reference_sources%ROWTYPE; old_id uuid; new_id uuid; old_rev integer:=0; new_rev integer:=0; comparison text; changed boolean:=false;
 BEGIN
  IF TG_TABLE_SCHEMA<>'public' THEN RAISE EXCEPTION 'media_reference_invalid_source'; END IF;
  SELECT * INTO STRICT s FROM public.store_media_reference_sources WHERE source=TG_TABLE_NAME;
  IF TG_OP<>'INSERT' THEN
-  a:=to_jsonb(OLD); old_id:=(a->>s.id_column)::uuid;
-  IF s.revision_column IS NOT NULL THEN old_rev:=(a->>s.revision_column)::integer; END IF;
+  EXECUTE format('SELECT ($1).%I',s.id_column) INTO old_id USING OLD;
+  IF s.revision_column IS NOT NULL THEN
+   EXECUTE format('SELECT ($1).%I',s.revision_column) INTO old_rev USING OLD;
+  END IF;
  END IF;
  IF TG_OP<>'DELETE' THEN
-  b:=to_jsonb(NEW); new_id:=(b->>s.id_column)::uuid;
-  IF s.revision_column IS NOT NULL THEN new_rev:=(b->>s.revision_column)::integer; END IF;
+  EXECUTE format('SELECT ($1).%I',s.id_column) INTO new_id USING NEW;
+  IF s.revision_column IS NOT NULL THEN
+   EXECUTE format('SELECT ($1).%I',s.revision_column) INTO new_rev USING NEW;
+  END IF;
  END IF;
  IF TG_OP='UPDATE' AND old_id=new_id AND old_rev=new_rev THEN
-  FOREACH f IN ARRAY s.fields LOOP
-   IF a->f IS DISTINCT FROM b->f THEN changed:=true; EXIT; END IF;
-  END LOOP;
-  IF s.source='store_media_uploads' AND a->'origin_kind' IS DISTINCT FROM b->'origin_kind' THEN changed:=true; END IF;
+  SELECT string_agg(format('($1).%1$I IS DISTINCT FROM ($2).%1$I',f),' OR ') INTO comparison
+   FROM unnest(s.fields||CASE WHEN s.source='store_media_uploads' THEN ARRAY['origin_kind'] ELSE ARRAY[]::text[] END) AS f;
+  EXECUTE 'SELECT '||comparison INTO changed USING OLD,NEW;
   IF NOT changed THEN RETURN NULL; END IF;
  END IF;
  IF TG_OP='DELETE' OR (TG_OP='UPDATE' AND (old_id IS DISTINCT FROM new_id OR old_rev IS DISTINCT FROM new_rev)) THEN
-  PERFORM public.sync_store_media_reference_row(s.source,old_id,old_rev,s.fields,NULL);
+  PERFORM public.sync_store_media_reference_row(s.source,old_id,old_rev,s.fields,OLD,true);
  END IF;
  IF TG_OP<>'DELETE' THEN
-  PERFORM public.sync_store_media_reference_row(s.source,new_id,new_rev,s.fields,b);
+  PERFORM public.sync_store_media_reference_row(s.source,new_id,new_rev,s.fields,NEW);
  END IF;
  RETURN NULL;
 END $$;
@@ -139,6 +175,11 @@ BEGIN
     RAISE EXCEPTION 'media_reference_missing_column: %.%',s.source,f;
    END IF;
   END LOOP;
+  -- Pin supported reference value types before installing any live trigger.
+  IF EXISTS(SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid=to_regclass(format('public.%I',s.source))
+    AND attname=ANY(s.fields) AND atttypid NOT IN ('text'::regtype,'jsonb'::regtype)) THEN
+   RAISE EXCEPTION 'media_reference_unsupported_field_type: %',s.source;
+  END IF;
   EXECUTE format('CREATE TRIGGER store_media_capture_ref AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.capture_store_media_reference_row()',s.source);
  END LOOP;
 END $$;
@@ -163,12 +204,16 @@ BEGIN
  END IF;
  IF NOT s.backfilled THEN
   IF s.revision_column IS NULL THEN
-   query:=format('SELECT t.%1$I AS id,0 AS rev,to_jsonb(t) AS payload FROM public.%2$I t WHERE ($1 IS NULL OR t.%1$I>$1) ORDER BY t.%1$I LIMIT $3 FOR UPDATE',s.id_column,s.source);
+   query:=format('SELECT t.%1$I AS id,0 AS rev FROM public.%2$I t WHERE ($1 IS NULL OR t.%1$I>$1) ORDER BY t.%1$I LIMIT $3 FOR UPDATE',s.id_column,s.source);
   ELSE
-   query:=format('SELECT t.%1$I AS id,t.%2$I AS rev,to_jsonb(t) AS payload FROM public.%3$I t WHERE ($1 IS NULL OR (t.%1$I,t.%2$I)>($1,$2)) ORDER BY t.%1$I,t.%2$I LIMIT $3 FOR UPDATE',s.id_column,s.revision_column,s.source);
+   query:=format('SELECT t.%1$I AS id,t.%2$I AS rev FROM public.%3$I t WHERE ($1 IS NULL OR (t.%1$I,t.%2$I)>($1,$2)) ORDER BY t.%1$I,t.%2$I LIMIT $3 FOR UPDATE',s.id_column,s.revision_column,s.source);
   END IF;
   FOR r IN EXECUTE query USING s.cursor_id,s.cursor_revision,p_limit LOOP
-   PERFORM public.sync_store_media_reference_row(s.source,r.id,r.rev,s.fields,r.payload);
+   -- The batch query already owns this row lock. Read its typed value in a
+   -- source-specific statement, avoiding cached heterogeneous record-field plans.
+   EXECUTE format('SELECT public.sync_store_media_reference_row($1,$2,$3,$4,t) FROM public.%I t WHERE t.%I=$2%s',
+     s.source,s.id_column,CASE WHEN s.revision_column IS NULL THEN '' ELSE format(' AND t.%I=$3',s.revision_column) END)
+    USING s.source,r.id,r.rev,s.fields;
    s.cursor_id:=r.id; s.cursor_revision:=r.rev; n:=n+1;
   END LOOP;
   UPDATE public.store_media_reference_sources SET cursor_id=s.cursor_id,cursor_revision=s.cursor_revision,backfilled=(n<p_limit),scanned=scanned+n,updated_at=clock_timestamp() WHERE source=s.source RETURNING * INTO s;
