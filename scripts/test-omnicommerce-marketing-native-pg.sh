@@ -40,13 +40,13 @@ u=00000000-0000-4000-8000-000000000002
 v=00000000-0000-4000-8000-000000000003
 w=00000000-0000-4000-8000-000000000004
 q -c "INSERT INTO auth.users VALUES('$admin','admin@example.invalid',now()),('$u','user@example.invalid',now()),('$v','other@example.invalid',now()),('$w','third@example.invalid',now()); INSERT INTO user_roles VALUES('$admin','admin'); INSERT INTO marketing_email_consent(user_id,opted_in,opted_in_at) VALUES('$u',true,now()),('$v',true,now()),('$w',true,now())" >/dev/null
-mk(){ q -c "SELECT omni_create_marketing_email_campaign('$admin','Kit launch','New kit','https://ilwirsports.app/store','{\"type\":\"all\"}','en',ARRAY[$1]::uuid[],now(),left(replace(gen_random_uuid()::text,'-',''),22),repeat('a',64))->>'campaign_id'"; }
+mk(){ q -c "SELECT omni_create_marketing_email_campaign('$admin','Kit launch','New kit','https://ilwirsports.app/store','{\"type\":\"all\"}','en',ARRAY[$1]::uuid[],now(),left(replace(gen_random_uuid()::text,'-',''),22),repeat('a',64),ARRAY[$1]::uuid[])->>'campaign_id'"; }
 if mk "'$u'" >"$tmp/disabled" 2>&1;then exit 1;fi
 grep -q marketing_campaign_disabled "$tmp/disabled"
 q -c 'UPDATE omni_marketing_email_policy SET enabled=true' >/dev/null
 if q -c "SET ROLE authenticated; SELECT omni_marketing_email_claim_next('$u')" >"$tmp/acl" 2>&1;then exit 1;fi
 grep -q 'permission denied' "$tmp/acl"
-if q -c "SELECT omni_create_marketing_email_campaign('$u','Title','Body',NULL,'{}','en',ARRAY['$u']::uuid[],now(),repeat('a',22),repeat('a',64))" >"$tmp/role" 2>&1;then exit 1;fi
+if q -c "SELECT omni_create_marketing_email_campaign('$u','Title','Body',NULL,'{}','en',ARRAY['$u']::uuid[],now(),repeat('a',22),repeat('a',64),ARRAY['$u']::uuid[])" >"$tmp/role" 2>&1;then exit 1;fi
 grep -q campaign_admin_required "$tmp/role"
 a="$(mk "'$u','$v'")"
 b="$(mk "'$u'")"
@@ -57,8 +57,8 @@ if q -c "UPDATE notification_campaigns SET body='changed' WHERE id='$a'" >"$tmp/
 grep -q marketing_campaign_immutable "$tmp/body"
 test "$(q -c "SELECT count(*) FROM omni_marketing_email_approvals")" = 3
 test "$(q -c "SELECT count(*) FROM mcp_confirm_token_uses")" = 3
-test "$(q -c "SELECT omni_create_marketing_email_campaign(actor_id,approved_payload->>'title',approved_payload->>'body',approved_payload->>'link',approved_payload->'audience',approved_payload->>'locale',approved_users,scheduled_for,approval_nonce,approval_fingerprint)->>'campaign_id' FROM omni_marketing_email_approvals WHERE campaign_id='$a'")" = "$a"
-if q -c "SELECT omni_create_marketing_email_campaign(actor_id,'Changed',approved_payload->>'body',approved_payload->>'link',approved_payload->'audience',approved_payload->>'locale',approved_users,scheduled_for,approval_nonce,approval_fingerprint) FROM omni_marketing_email_approvals WHERE campaign_id='$a'" >"$tmp/nonce" 2>&1;then exit 1;fi
+test "$(q -c "SELECT omni_create_marketing_email_campaign(actor_id,approved_payload->>'title',approved_payload->>'body',approved_payload->>'link',approved_payload->'audience',approved_payload->>'locale',approved_users,scheduled_for,approval_nonce,approval_fingerprint,approved_users)->>'campaign_id' FROM omni_marketing_email_approvals WHERE campaign_id='$a'")" = "$a"
+if q -c "SELECT omni_create_marketing_email_campaign(actor_id,'Changed',approved_payload->>'body',approved_payload->>'link',approved_payload->'audience',approved_payload->>'locale',approved_users,scheduled_for,approval_nonce,approval_fingerprint,approved_users) FROM omni_marketing_email_approvals WHERE campaign_id='$a'" >"$tmp/nonce" 2>&1;then exit 1;fi
 grep -q marketing_approval_replay_mismatch "$tmp/nonce"
 test "$(q -c "SELECT jsonb_array_length(omni_marketing_email_preview(ARRAY['$u','$v','$w']::uuid[])->'eligible_user_ids')")" = 3
 # An admin-inserted but unapproved channel row must not enter dispatch.
@@ -115,8 +115,8 @@ test "$(q -c "SELECT skipped FROM omni_marketing_email_approvals WHERE campaign_
 test "$(q -c "SELECT count(*) FROM promo_delivery_reservations")" = 2
 # Push first -> email cannot claim. Cancelled expired pre-send lease is reconciled.
 q -c "UPDATE promo_delivery_reservations SET reserved_at=now()-interval '2 days' WHERE user_id='$w'" >/dev/null
-test "$(q -c "SET request.jwt.claim.role='service_role'; SELECT reserve_promo_delivery_slots(ARRAY['$w']::uuid[],'push:first','campaign_dispatch')->0->>'allowed'" | tail -1)" = true
 d="$(mk "'$w'")"
+test "$(q -c "SET request.jwt.claim.role='service_role'; SELECT reserve_promo_delivery_slots(ARRAY['$w']::uuid[],'push:first','campaign_dispatch')->0->>'allowed'" | tail -1)" = true
 test "$(q -c "SELECT omni_marketing_email_claim_next('$d')->>'reason'")" = frequency_cap
 q -c "UPDATE promo_delivery_reservations SET reserved_at=now()-interval '2 days' WHERE user_id='$w'" >/dev/null
 e="$(mk "'$w'")"
@@ -128,5 +128,21 @@ test "$(q -c "SELECT omni_marketing_email_claim_next('$e')->>'state'")" = done
 test "$(q -c "SELECT ambiguous FROM omni_marketing_email_approvals WHERE campaign_id='$e'")" = 1
 test "$(q -c "SELECT status FROM notification_campaigns WHERE id='$e'")" = failed
 test "$(q -c "SELECT omni_marketing_email_claim_next('$e')->>'state'")" = idle
+# Confirm must reject a now-ineligible signed recipient and leave nonce unspent.
+if q -c "SELECT omni_create_marketing_email_campaign('$admin','Title','Body',NULL,'{}','en',ARRAY['$v']::uuid[],now(),repeat('z',22),repeat('b',64),ARRAY['$v']::uuid[])" >"$tmp/stale" 2>&1;then exit 1;fi
+grep -q marketing_audience_changed "$tmp/stale"
+test "$(q -c "SELECT count(*) FROM mcp_confirm_token_uses WHERE nonce=repeat('z',22)")" = 0
+# Cancellation after the provider starts: retain pending lease; expiry settles uncertainty.
+q -c "UPDATE promo_delivery_reservations SET reserved_at=now()-interval '2 days' WHERE user_id='$w'" >/dev/null
+g="$(mk "'$w'")"
+gt="$(q -c "SELECT omni_marketing_email_claim_next('$g')->>'lease_token'")"
+test "$(q -c "SELECT omni_marketing_email_validate_lease('$g','$gt','$w','third@example.invalid')")" = t
+test "$(q -c "SELECT omni_cancel_marketing_email_campaign('$g','$admin',(SELECT updated_at FROM notification_campaigns WHERE id='$g'))->>'in_flight_outcome_pending'")" = true
+q -c "UPDATE omni_marketing_email_approvals SET lease_until=now()-interval '1 second' WHERE campaign_id='$g'" >/dev/null
+test "$(q -c "SELECT omni_marketing_email_claim_next('$g')->>'state'")" = cancelled
+test "$(q -c "SELECT ambiguous FROM omni_marketing_email_approvals WHERE campaign_id='$g'")" = 1
+test "$(q -c "SELECT error_code FROM marketing_email_deliveries WHERE campaign_id='$g'")" = provider_outcome_unknown
+if q -c "SELECT omni_marketing_email_settle('$g','$gt','$w','accepted','late')" >"$tmp/late" 2>&1;then exit 1;fi
+grep -q marketing_lease_lost "$tmp/late"
 test "$(q -c "SELECT count(*) FROM marketing_email_deliveries WHERE status='sent'")" = 1
 echo 'PASS native consent/dedupe + email candidate: disabled policy, role/ACL, immutable approved copy/channel, actual clock gate, concurrent shared recipient, wrong address, single provider-start fence, receipt replay, opt-out, cancellation. Provider ID fixture only.'

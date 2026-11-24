@@ -283,9 +283,9 @@ END $$;
 REVOKE ALL ON FUNCTION public.omni_marketing_email_preview(uuid[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.omni_marketing_email_preview(uuid[]) TO service_role;
 
-CREATE FUNCTION public.omni_create_marketing_email_campaign(p_actor uuid,p_title text,p_body text,p_link text,p_audience jsonb,p_locale text,p_users uuid[],p_due timestamptz,p_nonce text,p_fingerprint text)
+CREATE FUNCTION public.omni_create_marketing_email_campaign(p_actor uuid,p_title text,p_body text,p_link text,p_audience jsonb,p_locale text,p_users uuid[],p_due timestamptz,p_nonce text,p_fingerprint text,p_candidates uuid[])
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE cid uuid; payload jsonb; prior public.omni_marketing_email_approvals;
+DECLARE cid uuid; payload jsonb; prior public.omni_marketing_email_approvals; candidate uuid; current_eligible uuid[];
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.omni_marketing_email_policy WHERE id AND enabled) THEN RAISE EXCEPTION 'marketing_campaign_disabled'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=p_actor AND role::text IN ('admin','super_admin')) THEN RAISE EXCEPTION 'campaign_admin_required'; END IF;
@@ -304,8 +304,16 @@ BEGIN
  OR cardinality(p_users)<>(SELECT count(DISTINCT x) FROM unnest(p_users) x)
  OR (p_link IS NOT NULL AND (length(p_link)>500 OR p_link !~ '^https://ilwirsports[.]app/[^[:space:]]*$'))
  THEN RAISE EXCEPTION 'invalid_marketing_campaign'; END IF;
- -- A new opt-out between preview and confirm invalidates the request.
- IF EXISTS(SELECT 1 FROM unnest(p_users) x WHERE NOT EXISTS(SELECT 1 FROM public.marketing_email_consent c WHERE c.user_id=x AND c.opted_in AND c.unsubscribed_at IS NULL)) THEN RAISE EXCEPTION 'marketing_audience_changed'; END IF;
+ -- The verified server-side confirmation binds candidate IDs, counts and exact eligible IDs.
+ -- Serialize with the reservation authority and take existing consent locks in deterministic order.
+ -- Never silently enlarge or shrink the confirmed recipient list.
+ IF p_candidates IS NULL OR cardinality(p_candidates) NOT BETWEEN 1 AND 500 OR EXISTS(SELECT 1 FROM unnest(p_candidates) x WHERE x IS NULL) OR cardinality(p_candidates)<>(SELECT count(DISTINCT x) FROM unnest(p_candidates) x) THEN RAISE EXCEPTION 'invalid_marketing_audience'; END IF;
+ FOR candidate IN SELECT x FROM unnest(p_candidates) x ORDER BY x LOOP
+  PERFORM pg_advisory_xact_lock(hashtextextended('ilwir.promo_delivery:'||candidate::text,0));
+  PERFORM 1 FROM public.marketing_email_consent WHERE user_id=candidate FOR SHARE;
+ END LOOP;
+ SELECT coalesce(array_agg(x ORDER BY x),'{}'::uuid[]) INTO current_eligible FROM unnest(p_candidates) x WHERE public.omni_marketing_email_eligibility(x,clock_timestamp()) IS NULL;
+ IF current_eligible IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(p_users) x) THEN RAISE EXCEPTION 'marketing_audience_changed'; END IF;
  payload=jsonb_build_object('title',p_title,'body',p_body,'link',p_link,'audience',p_audience,'locale',p_locale);
  -- Redeem the verified server-side HMAC nonce atomically with the campaign.
  INSERT INTO public.mcp_confirm_token_uses(nonce,actor_id,tool) VALUES(p_nonce,p_actor,'marketing_email_campaign');
@@ -455,6 +463,6 @@ BEGIN
  RETURN jsonb_build_object('state','cancelled','in_flight_outcome_pending',a.lease_token IS NOT NULL);
 END $$;
 
-REVOKE ALL ON FUNCTION public.omni_create_marketing_email_campaign(uuid,text,text,text,jsonb,text,uuid[],timestamptz,text,text),public.omni_marketing_email_claim_next(uuid),public.omni_marketing_email_validate_lease(uuid,uuid,uuid,text),public.omni_marketing_email_settle(uuid,uuid,uuid,text,text),public.omni_cancel_marketing_email_campaign(uuid,uuid,timestamptz) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.omni_create_marketing_email_campaign(uuid,text,text,text,jsonb,text,uuid[],timestamptz,text,text),public.omni_marketing_email_claim_next(uuid),public.omni_marketing_email_validate_lease(uuid,uuid,uuid,text),public.omni_marketing_email_settle(uuid,uuid,uuid,text,text),public.omni_cancel_marketing_email_campaign(uuid,uuid,timestamptz) TO service_role;
+REVOKE ALL ON FUNCTION public.omni_create_marketing_email_campaign(uuid,text,text,text,jsonb,text,uuid[],timestamptz,text,text,uuid[]),public.omni_marketing_email_claim_next(uuid),public.omni_marketing_email_validate_lease(uuid,uuid,uuid,text),public.omni_marketing_email_settle(uuid,uuid,uuid,text,text),public.omni_cancel_marketing_email_campaign(uuid,uuid,timestamptz) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.omni_create_marketing_email_campaign(uuid,text,text,text,jsonb,text,uuid[],timestamptz,text,text,uuid[]),public.omni_marketing_email_claim_next(uuid),public.omni_marketing_email_validate_lease(uuid,uuid,uuid,text),public.omni_marketing_email_settle(uuid,uuid,uuid,text,text),public.omni_cancel_marketing_email_campaign(uuid,uuid,timestamptz) TO service_role;
 COMMIT;

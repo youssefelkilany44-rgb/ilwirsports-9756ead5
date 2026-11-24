@@ -22,7 +22,7 @@ export function MarketingEmailCampaignPanel(){
   try{
    const r=await send({data:{...command(),confirm_token:confirm?preview?.confirm_token:undefined}});
    if(r.mode==="preview"){setPreview(r as Preview);}
-   else{setPreview(null);setNotice("Campaign queued. No email delivery is claimed.");await q.refetch();}
+   else{setPreview(null);setNotice("Queue receipt recorded. Check current campaign status below; no email delivery is claimed.");await q.refetch();}
   }catch{setPreview(null);setNotice("Operation not confirmed. Refresh receipts and request a new preview before retrying.");}
   finally{setBusy(false);}
  }
