@@ -60,8 +60,25 @@ describe("archive intent and restore receipt",()=>{
   expect((await confirmVisibilityChange({...input,diffHash:p.diffHash},ctx)).changed).toBe(false);
   a.omni_product_request.archived_at="2000-01-01T00:00:00Z";
   await expect(confirmVisibilityChange({...input,diffHash:p.diffHash},ctx)).rejects.toThrow("idempotency_conflict");
+  a.omni_product_request.archived_at=stamp;
+  a.after.is_active=true;
+  await expect(confirmVisibilityChange({...input,diffHash:p.diffHash},ctx)).rejects.toThrow("idempotency_conflict");
   h.allowed=false;
   await expect(confirmVisibilityChange({...input,diffHash:p.diffHash},ctx)).rejects.toThrow("Staff access required");
+ });
+ it("does not allow unpublish to restore an archived product or reuse an unrelated preview",async()=>{
+  const live=await previewVisibilityChange({productId,mode:"unpublish"},ctx);
+  Object.assign(h.row,{status:"archived",is_active:false,catalog_visible:false,archived_at:stamp});
+  await expect(previewVisibilityChange({productId,mode:"unpublish"},ctx)).rejects.toThrow("restore_required");
+  await expect(confirmVisibilityChange({productId,mode:"restore",diffHash:live.diffHash},ctx)).rejects.toThrow("stale_preview");
+  const restore=await previewVisibilityChange({productId,mode:"restore"},ctx);
+  await expect(confirmVisibilityChange({productId,mode:"unpublish",diffHash:restore.diffHash},ctx)).rejects.toThrow("restore_required");
+  expect(h.rpc).not.toHaveBeenCalled();
+ });
+ it("rejects arbitrary visibility patches and non-visibility stamps",async()=>{
+  await expect(previewMutation({productId,tool:"store_set_product_active",visibilityMode:"unpublish",patch:{is_active:true,status:"published",catalog_visible:true}},ctx)).rejects.toThrow("invalid_visibility_intent");
+  await expect(previewMutation({productId,tool:"store_set_product_active",patch:{status:"draft"}},ctx)).rejects.toThrow("visibility_intent_required");
+  expect(h.rpc).not.toHaveBeenCalled();
  });
  it("rejects generic payment rail preferences before preview",async()=>{
   await expect(previewMutation({productId,tool:"store_update_product_draft",patch:{payment_rails:{hitpay:false}}},ctx)).rejects.toThrow("protected_field");

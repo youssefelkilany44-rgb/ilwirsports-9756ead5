@@ -23,6 +23,7 @@ import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
+import { classifyOrderFamily } from "@/lib/store/order-family";
 import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
@@ -110,28 +111,49 @@ export async function storeGetOrder(ctx: ToolContext, input: { order_id: string 
   const { sb } = g;
   const { data: order, error } = await sb
     .from("orders")
-    .select("*, order_items(*)")
+    .select("id,created_at,status,subtotal_cents,shipping_cents,total_cents,currency,payment_mode,shipping_name,guest_email,shipping_phone,user_id,shipping_city,shipping_postcode,shipping_country,carrier,tracking_number,tracking_url,order_items(id,variant_id,product_title,variant_label,quantity,unit_price_cents),order_entitlements(id,kind),free_claims(id)")
     .eq("id", input.order_id)
     .maybeSingle();
   if (error) return fail("read_failed", "Could not read the order.");
   if (!order) return fail("not_found", "Order not found.");
 
-  const items = (order.order_items ?? []) as Array<Record<string, any>>;
+  // A missing or malformed binding is not evidence of an ordinary product order.
+  if (!Array.isArray(order.order_items) || !Array.isArray(order.free_claims) ||
+      !(Array.isArray(order.order_entitlements) || (order.order_entitlements && typeof order.order_entitlements === "object") || order.order_entitlements === null)) {
+    return fail("order_classification_unavailable", "Could not verify order source bindings.");
+  }
+  const embedded = Array.isArray(order.order_entitlements) ? order.order_entitlements : order.order_entitlements ? [order.order_entitlements] : [];
+  const items = order.order_items as Array<Record<string, any>>;
   const variantIds = [...new Set(items.map((i) => i.variant_id).filter(Boolean))];
-  const [variantsRes, paymentsRes, entRes, timelineRes, refundsRes] = await Promise.all([
+  const [variantsRes, paymentsRes, entRes, timelineRes, refundsRes, sourceRes] = await Promise.all([
     variantIds.length
       ? sb.from("product_variants").select("id, sku, size, color, product_id, products:product_id(title, slug, product_kind)").in("id", variantIds)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
     sb.from("payments").select("id, provider, provider_ref, status, amount_cents, currency, created_at").eq("order_id", input.order_id).order("created_at", { ascending: false }),
     sb.from("product_entitlements").select("id, product_id, status, downloads_used, revoked_reason, created_at").eq("order_id", input.order_id),
     sb.from("store_audit_log").select("action, after, created_at").eq("entity", "order").eq("entity_id", input.order_id).eq("action", "order_status_change").order("created_at", { ascending: true }),
     sb.from("refund_requests").select("status, amount_cents, provider_ref, rail_id, created_at").eq("order_id", input.order_id).order("created_at", { ascending: true }),
+    sb.from("order_entitlements").select("id,kind").eq("order_id", input.order_id),
   ]);
+  // PostgREST's to-one embedded relation legitimately returns null on absence.
+  // Verify that absence independently as an explicit array and refuse mismatch.
+  const bindingKeys = (rows: Record<string, any>[]) => rows.map(r => canonicalJson({id:r.id,kind:r.kind})).sort();
+  if (sourceRes.error || !Array.isArray(sourceRes.data) ||
+      canonicalJson(bindingKeys(embedded)) !== canonicalJson(bindingKeys(sourceRes.data))) {
+    return fail("order_classification_unavailable", "Could not verify consistent order source bindings.");
+  }
+  const source = classifyOrderFamily({...order,order_entitlements:sourceRes.data});
+  // Do not silently present an empty payment history after a failed read.
+  if ([variantsRes, paymentsRes, entRes, timelineRes, refundsRes].some(r => r.error || !Array.isArray(r.data))) {
+    return fail("read_failed", "Could not verify all order operational records.");
+  }
   const variants = new Map<string, Record<string, any>>(
     ((variantsRes.data ?? []) as Array<Record<string, any>>).map((v) => [v.id, v]),
   );
   return ok({
     id: order.id,
+    ...source,
+    source_entitlement_present: sourceRes.data.length > 0,
     created_at: order.created_at,
     status: order.status,
     allowed_next_statuses: allowedNextStatuses(order.status),
@@ -172,8 +194,8 @@ export async function storeGetOrder(ctx: ToolContext, input: { order_id: string 
       currency: p.currency,
       created_at: p.created_at,
     })),
-    entitlements: entRes.error ? null : (entRes.data ?? []),
-    refunds: refundsRes.error ? null : (refundsRes.data ?? []),
+    entitlements: entRes.data,
+    refunds: refundsRes.data,
     timeline: [
       { status: "created", at: order.created_at },
       ...((timelineRes.data ?? []) as Array<Record<string, any>>).map((r) => ({
