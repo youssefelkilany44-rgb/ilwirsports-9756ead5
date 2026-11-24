@@ -1,3 +1,9 @@
+## 2026-11-24 MYT — OmniCommerce Agent 05 baseline and coordination (NO-GO)
+
+- DID: created isolated integration/omnicommerce at 34a9ffd7c; active shared bus outside all worktrees: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce. Snapshot in docs/agentic/bus/omnicommerce/.
+- EVIDENCE: 170 unique manifest/registry names, 165 exposed per alias, both Echo failed; exact Lovable source matches baseline; live build unknown. Commerce disposable precheck passed 10+35 cases and public catalogue boundary; session core 39 assertions passed. No production mutation.
+- NOT DONE: exact master/4 assignments, complete scope mapping, lane merge, protected auth guard, migration reconciliation, full release gates, deployment and A-H acceptance. R-001 to R-005 in bus. NEXT: lane owners submit scoped commits and exact source assignments; independent tests; review migration with object-level proof. STATE: local coordination only, not main or live.
+
 ## 2026-11-24 MYT — Spec 037 Agent 4 merchant PDP sections and A31 extension
 
 - Existing draft PR #182 stacked on PR #177; working protected `/mcp` unchanged. Source audit for all 16 merchant families: `specs/037-store-commerce-reliability/agent4-merchant-16-family-source-audit-20261124.md`.
