@@ -130,7 +130,7 @@ export function buildProductArticleMessages(p: ProductArticleInput): {
     `Output STRICT JSON only — no prose, no code fences.`;
 
   const user = [
-    `Write a specific, sourced product guide. Length must reflect the verified product facts; do not pad to a word count.`,
+    `Write a specific, sourced product guide. For a substantive guide target 2,000–3,000 useful words when verified evidence supports it; a shorter answer is better than padding. Lead with a direct answer, use natural headings, practical guidance and verified FAQs; never add unverified claims or invented citations to reach length.`,
     ``,
     `Product: ${p.title}`,
     `Price: ${priceLabel(p)}`,

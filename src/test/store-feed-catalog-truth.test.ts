@@ -58,6 +58,7 @@ function publicProduct(overrides: Record<string, unknown> = {}) {
         size: "M",
         color: "Obsidian",
         stock: 2,
+        available: 2,
         price_cents: 12345,
         product_packages: null,
       },
@@ -152,7 +153,24 @@ describe("Store feed catalog truth", () => {
     expect(xml).not.toContain("missing-variants");
   });
 
-  it("uses variant price and stock for exported price and availability", async () => {
+  it("excludes free products even with an inconsistent positive variant; unknown stock is not out of stock", async () => {
+    const free = publicProduct({id:"free",billing_model:"free",price_cents:999});
+    const zero = publicProduct({id:"zero",price_cents:0});
+    const unknown = publicProduct({id:"unknown",product_variants:[{id:"v",price_cents:1000,stock:7,available:null}]});
+    const reserved = publicProduct({id:"reserved",product_variants:[{id:"v",price_cents:1000,stock:7,available:0}]});
+    mocks.from.mockReturnValue(createQueryMock({data:[free,zero,unknown,reserved],error:null}));
+    const result=await loadFeedItems();
+    expect(result.items.map(i=>[i.id,i.availability])).toEqual([["reserved:v","out_of_stock"]]);
+    expect(result.skipped.map(s=>s.reason)).toContain("free product excluded from commercial feed");
+    expect(result.skipped.map(s=>s.reason)).toContain("sellable availability unverified");
+    for(const text of [toGoogleXml(result.items),toMetaCsv(result.items),toTikTokCsv(result.items)]){
+      expect(text).not.toContain("free:");
+      expect(text).not.toContain("zero:");
+      expect(text).not.toContain("unknown:");
+    }
+  });
+
+  it("uses variant price and sellable stock for exported price and availability", async () => {
     const product = publicProduct({
       price_cents: 999,
       product_variants: [
@@ -163,6 +181,7 @@ describe("Store feed catalog truth", () => {
           size: "M",
           color: "Obsidian",
           stock: 4,
+          available: 4,
           price_cents: 1250,
           product_packages: null,
         },
@@ -173,6 +192,7 @@ describe("Store feed catalog truth", () => {
           size: "L",
           color: "Obsidian",
           stock: 0,
+          available: 0,
           price_cents: 1575,
           product_packages: null,
         },

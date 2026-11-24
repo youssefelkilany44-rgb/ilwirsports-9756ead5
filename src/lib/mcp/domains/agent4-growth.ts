@@ -1,4 +1,5 @@
 import brainFinance from "../tools/store-get-brain-finance";
+import articleSkills from "../tools/store-get-article-skills";
 import reconcileChannel from "../tools/store-reconcile-channel-prices";
 import listWorkflowRuns from "../tools/store-list-workflow-runs";
 import manageWorkflow from "../tools/store-manage-workflow";
@@ -7,6 +8,7 @@ export const agent4GrowthModule = {
   domain: "ai_operations",
   version: "1.0.0",
   tools: [
+    {tool:articleSkills,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Inspect executable editorial skills and review receipts",workflow:"article_skills"},
     {tool:reconcileChannel,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Reconcile explicitly mapped channel snapshots and preview Google Merchant ProductInputs",workflow:"channel_reconciliation"},
     {
       tool: brainFinance,

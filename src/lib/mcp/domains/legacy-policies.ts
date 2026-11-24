@@ -115,3 +115,4 @@ add(["store_get_product_payment_rails","store_get_free_claim_summary"], {domain:
 add(["store_bulk_product_payment_rails"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"bounded signed per-product payment rail confirmations; no credential access"});
 
 add(["store_media_library_jobs","store_media_create_derivative","store_media_import_artwork"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"actor-owned jobs and verified public licensed artwork"});
+add(["store_get_article_skills"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded editorial review receipts and local skill registry"});

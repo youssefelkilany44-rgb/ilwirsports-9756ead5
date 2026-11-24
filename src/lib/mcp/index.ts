@@ -1,3 +1,4 @@
+import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
 import listMediaJobsTool from "./tools/store-media-library-jobs";
 import createMediaDerivativeTool from "./tools/store-media-create-derivative";
 import importMediaArtworkTool from "./tools/store-media-import-artwork";
@@ -470,6 +471,7 @@ export default defineMcp({
     mutateVisualPageTool,
     visualPageReceiptTool,
     listMediaLibraryTool,
+    storeGetArticleSkillsTool,
     listMediaJobsTool,
     createMediaDerivativeTool,
     importMediaArtworkTool,

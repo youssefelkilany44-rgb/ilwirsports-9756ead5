@@ -10,6 +10,7 @@
  * page does NOT assert that Google indexed it.
  */
 import { readArticleSourceBinding,matchesArticleSourceBinding,type ArticleSourceBinding } from "@/lib/article-source-binding.server";
+import { recordArticleSkills, reviewNextArticleSkill } from "@/lib/article-skill-runner.server";
 import { verifyNextArticlePublication } from "@/lib/article-public-evidence.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
@@ -35,7 +36,7 @@ import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; productEvents?: unknown; workflows?: unknown; backfill?: unknown; publicEvidence?: unknown; memory: { stored: number; unavailable: number } };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; productEvents?: unknown; workflows?: unknown; backfill?: unknown; publicEvidence?: unknown; skillReview?: unknown; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -43,6 +44,7 @@ async function refreshProductDraft(
   article: AutoArticle & { id: string; updated_at?: string | null; seo_title?: string | null; meta_description?: string | null; excerpt?: string | null },
   dryRun: boolean,
   canonicalEvents=false,
+  skillReviewEnabled=false,
 ): Promise<{ published: string | null; reason: string | null }> {
   if (!article.product_id) return { published: null, reason: "missing_source_product_id" };
   // Even a blocked-reason write must not replace an owner's concurrent metadata.
@@ -153,6 +155,18 @@ async function refreshProductDraft(
     return { published: null, reason };
   }
   if (dryRun) return { published: null, reason: "dry_run_eligible" };
+  let skillReceiptId: string | undefined;
+  if (skillReviewEnabled) {
+    if (!canonicalEvents) return {published:null,reason:"skill_requires_canonical_source"};
+    try {
+      const current=await readArticleSourceBinding(product.id,db);
+      if (!current || !matchesArticleSourceBinding(ownership.source_binding,current))
+        return {published:null,reason:"article_bound_source_changed"};
+      const receipt=await recordArticleSkills(db,{article,product,articleVersion:article.updated_at,sourceFingerprint:current.fingerprint});
+      if(receipt.state!=="passed" || !receipt.id) return {published:null,reason:"article_skill_"+receipt.state};
+      skillReceiptId=receipt.id;
+    } catch { return {published:null,reason:"article_skill_unavailable"}; }
+  }
 
   const originalMeta = (article.metadata && typeof article.metadata === "object" &&
     !Array.isArray(article.metadata)) ? article.metadata as Record<string, unknown> : {};
@@ -190,6 +204,7 @@ async function refreshProductDraft(
       autopilot_status: "published",
       autopilot_checked_at: new Date().toISOString(),
       readiness_score: score,
+      ...(skillReceiptId?{article_skill_review_required:true,article_skill_receipt_id:skillReceiptId}:{}),
       product_source_updated_at: product.updated_at,
     },
   }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
@@ -232,6 +247,15 @@ export async function runAutopilotTick(
       const { data, error } = await db.rpc("reconcile_article_product_events" as never, { p_limit: 20 } as never);
       out.productEvents = error ? { state: "unavailable" } : data;
     } catch { out.productEvents = { state: "unavailable" }; }
+  }
+  const skillReviewEnabled=env.ILWIR_ARTICLE_SKILL_REVIEW_ENABLED==="1";
+  if(skillReviewEnabled&&canonicalEvents&&!policy.dryRun){
+    try {
+      out.skillReview=await reviewNextArticleSkill(db,env);
+      if((out.skillReview as {state:string}).state==="review_attempted"||(out.skillReview as {state:string}).state==="receipt_unavailable"){
+        out.budget="deferred_for_skill_review"; return out;
+      }
+    }catch{out.skillReview={state:"unavailable"};out.budget="deferred_for_skill_review";return out;}
   }
   let publicProbeAttempted=false;
   if(canonicalEvents&&!policy.dryRun){
@@ -448,7 +472,7 @@ export async function runAutopilotTick(
   if (pendingError) throw new Error("Agent could not inspect pending product articles");
   for (const row of pending ?? []) {
     out.checked++;
-    const action = await refreshProductDraft(db, row, policy.dryRun,canonicalEvents);
+    const action = await refreshProductDraft(db, row, policy.dryRun,canonicalEvents,skillReviewEnabled);
     if (action.published) {
       out.published.push(action.published);
       if (row.product_id) await remember("product", row.product_id, "published", "article_auto_published", null, action.published);
@@ -595,7 +619,7 @@ export async function runAutopilotTick(
       .select("id,status,title,slug,body_md,excerpt,seo_title,meta_description,hero_url,author_name,faq,metadata,product_id,updated_at")
       .eq("product_id", target.id).eq("slug", draft.slug).maybeSingle();
     if (created) {
-      const action = await refreshProductDraft(db, created, policy.dryRun,canonicalEvents);
+      const action = await refreshProductDraft(db, created, policy.dryRun,canonicalEvents,skillReviewEnabled);
       out.checked++;
       if (action.published) {
         out.published.push(action.published);
