@@ -6,6 +6,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { classifyToolError } from "../_telemetry";
+import { HomepagePatchSchema, validateHomepagePatch } from "@/lib/store/homepage-theme";
 
 function safeDatabaseError(operation: string, error: unknown) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
@@ -14,8 +15,6 @@ function safeDatabaseError(operation: string, error: unknown) {
   return errorResult(`draft_edit_store_section: ${mapped.message} — ${hint}`, mapped.code);
 }
 
-const ALLOWED_FIELDS = ["title", "sort", "kind", "status", "payload", "publish_at"] as const;
-
 export default defineTool({
   name: "draft_edit_store_section",
   title: "Draft: edit store homepage section",
@@ -23,9 +22,7 @@ export default defineTool({
     "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run.",
   inputSchema: {
     section_id: z.string().uuid(),
-    patch: z
-      .record(z.enum(ALLOWED_FIELDS), z.any())
-      .refine((p) => Object.keys(p).length > 0, "patch must not be empty"),
+    patch: HomepagePatchSchema,
     reason: z.string().max(400).optional(),
     dry_run: z.boolean().default(false),
     trace_id: z.string().max(128).optional().nullable(),
@@ -37,11 +34,17 @@ export default defineTool({
     const sb = supabaseServiceRole();
     const { data: section, error: readErr } = await sb
       .from("store_homepage_sections")
-      .select("id, title, sort, kind, status")
+      .select("id, title, sort, kind, status, payload, publish_at, updated_at")
       .eq("id", section_id)
       .maybeSingle();
     if (readErr) return safeDatabaseError("read the store section", readErr);
     if (!section) return errorResult("Store section not found", "not_found");
+    try {
+      const { updated_at: _updatedAt, ...current } = section;
+      validateHomepagePatch(current, patch);
+    } catch {
+      return errorResult("Section settings are invalid or unsupported. Check the typed section fields and public artwork/link URLs.", "invalid_section_settings");
+    }
     if (dry_run) {
       return jsonResult(
         {

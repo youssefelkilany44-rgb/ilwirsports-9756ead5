@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { HomepageSectionSchema } from "@/lib/store/homepage-theme";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -233,25 +234,10 @@ export const deleteCollection = createServerFn({ method: "POST" })
 
 // ============ HOMEPAGE SECTIONS ============
 
-const SECTION_KINDS = z.enum([
-  "hero_banner",
-  "featured_grid",
-  "drop_teaser",
-  "xp_reward_strip",
-  "countdown",
-  "collection_row",
-  "rich_text",
-]);
-
-const sectionSchema = z.object({
-  id: z.string().uuid().optional(),
-  kind: SECTION_KINDS,
-  title: z.string().max(120).nullable().optional(),
-  payload: z.record(z.string(), z.any()).default({}),
-  sort: z.number().int().min(0).max(9999).default(0),
-  status: STATUS.default("draft"),
-  publish_at: z.string().datetime().nullable().optional(),
-});
+const sectionSchema = HomepageSectionSchema.refine(
+  (section) => section.status !== "published",
+  "Stage the section as a draft, then publish an approved Store Version.",
+);
 
 export const listHomepageSections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
