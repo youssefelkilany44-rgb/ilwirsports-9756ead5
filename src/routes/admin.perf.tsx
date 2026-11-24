@@ -2,7 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Image as ImageIcon, MoveRight, Activity, RefreshCw } from "lucide-react";
+import {
+  Loader2,
+  Image as ImageIcon,
+  MoveRight,
+  Activity,
+  RefreshCw,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * Admin perf dashboard.
@@ -10,7 +17,7 @@ import { Loader2, Image as ImageIcon, MoveRight, Activity, RefreshCw } from "luc
  * Reads the three perf events emitted by `src/lib/perf.ts`
  *   - perf.image_load   (per surface)
  *   - perf.scroll_fps   (per surface)
- *   - perf.tab_switch_tti (per route pair)
+ *   - perf.tab_switch_tti (versioned route-to-frame or legacy route-effect timing)
  *
  * Aggregates p50 / p95 / count and renders simple bar charts so we can
  * compare release-over-release without reaching for a separate analytics
@@ -24,7 +31,7 @@ export const Route = createFileRoute("/admin/perf")({
   component: AdminPerfPage,
 });
 
-type Row = { name: string; props: any; created_at: string };
+type Row = { name: string; props: Record<string, unknown> | null; created_at: string };
 
 const RANGES = [
   { id: "1h", label: "Last hour", hours: 1 },
@@ -105,7 +112,11 @@ function AdminPerfPage() {
         if (typeof p.min_fps === "number") b.min.push(p.min_fps);
         if (typeof p.virt_ratio === "number") b.ratio.push(p.virt_ratio);
       } else if (r.name === "perf.tab_switch_tti") {
-        const key = `${p.from ?? "?"} → ${p.to ?? "?"}`;
+        const measurement =
+          p.measurement === "route_to_next_frame" && p.measurement_version === 2
+            ? "Next frame"
+            : "Legacy route effect";
+        const key = `${p.from ?? "?"} → ${p.to ?? "?"} · ${measurement}`;
         if (!tab.has(key)) tab.set(key, []);
         if (typeof p.ms === "number") tab.get(key)!.push(p.ms);
       }
@@ -153,7 +164,7 @@ function AdminPerfPage() {
       <AdminTabGuide
         title="Performance — real-user page speed"
         storageKey="perf"
-        summary="Real-device numbers emitted by the app itself: image decode time, scroll frame-rate, and tab-switch time-to-interactive. Compare release-over-release to catch regressions before users complain."
+        summary="Real-device numbers emitted by the app itself: image decode time, scroll frame-rate, and tab navigation timing. Compare release-over-release to catch regressions before users complain."
         bullets={[
           "p50 = typical user, p95 = worst 5% (the ones who churn).",
           "Red flags: image p95 > 1500ms, scroll min-fps < 45, tab-switch p95 > 800ms.",
@@ -234,7 +245,7 @@ function AdminPerfPage() {
                   key: "cacheRate",
                   label: "Cache",
                   numeric: true,
-                  format: (v: number) => `${Math.round(v * 100)}%`,
+                  format: (v) => `${Math.round(Number(v) * 100)}%`,
                 },
                 {
                   key: "formats",
@@ -283,8 +294,8 @@ function AdminPerfPage() {
 
           <Section
             icon={MoveRight}
-            title="Tab-switch TTI (perf.tab_switch_tti)"
-            subtitle="Wall-clock time from tab tap to next paint of the destination route."
+            title="Tab navigation timing"
+            subtitle="Click to the next animation frame after route commit; the callback precedes paint. Legacy route-effect samples are grouped separately. These are not TTI or Core Web Vitals."
           >
             <BarTable
               empty="No tab_switch_tti events in this range."
@@ -314,7 +325,7 @@ function AdminPerfPage() {
   );
 }
 
-function maxOf<T extends Record<string, any>>(rows: T[], key: string) {
+function maxOf<T extends Record<string, unknown>>(rows: T[], key: string) {
   return Math.max(1, ...rows.map((r) => Number(r[key]) || 0));
 }
 
@@ -324,7 +335,7 @@ function Section({
   subtitle,
   children,
 }: {
-  icon: any;
+  icon: LucideIcon;
   title: string;
   subtitle: string;
   children: React.ReactNode;
@@ -346,11 +357,19 @@ type Column = {
   label: string;
   numeric?: boolean;
   className?: string;
-  format?: (v: any) => string;
+  format?: (v: unknown) => string;
   bar?: { max: number; color?: "emerald" | "amber" };
 };
 
-function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; empty: string }) {
+function BarTable({
+  rows,
+  columns,
+  empty,
+}: {
+  rows: Record<string, unknown>[];
+  columns: Column[];
+  empty: string;
+}) {
   if (!rows.length) {
     return (
       <div className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">

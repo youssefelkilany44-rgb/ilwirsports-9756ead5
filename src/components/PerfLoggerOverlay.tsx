@@ -33,8 +33,8 @@ type FetchSample = { url: string; ms: number; ok: boolean };
  *
  * Shows:
  *  - live FPS (rolling rAF window)
- *  - last route render-to-paint duration (ms)
- *  - last tab-switch TTI (ms, from perf.tab_switch_tti)
+ *  - last route effect-to-frame interval (ms, a proxy before paint)
+ *  - last tab-to-frame duration (version 2 perf.tab_switch_tti)
  *  - last scroll-FPS summary (from perf.scroll_fps)
  *  - last 3 fetch timings (from PerformanceObserver on resource entries)
  *  - slow-transition warning when render > 250ms
@@ -43,12 +43,11 @@ export function PerfLoggerOverlay() {
   const [enabled, setEnabled] = useState(false);
   const [fps, setFps] = useState(0);
   const [routeMs, setRouteMs] = useState<number | null>(null);
-  const [lastTti, setLastTti] = useState<{ to: string; ms: number } | null>(null);
+  const [lastTabFrame, setLastTabFrame] = useState<{ to: string; ms: number } | null>(null);
   const [scrollFps, setScrollFps] = useState<{ avg: number; min: number } | null>(null);
   const [fetches, setFetches] = useState<FetchSample[]>([]);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const lastPath = useRef(path);
-  const navStart = useRef<number | null>(null);
 
   // Toggle subscription
   useEffect(() => {
@@ -58,22 +57,22 @@ export function PerfLoggerOverlay() {
     return () => window.removeEventListener("ilwir:perf-debug-toggle", onToggle);
   }, []);
 
-  // Route render→paint measurement
+  // Two frame callbacks provide a scheduling interval, not proof of a paint.
   useEffect(() => {
-    if (!enabled) return;
-    if (lastPath.current !== path) {
-      navStart.current = performance.now();
-      lastPath.current = path;
-      // Measure after the browser commits the next frame.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (navStart.current != null) {
-            setRouteMs(Math.round(performance.now() - navStart.current));
-            navStart.current = null;
-          }
-        });
+    const changed = lastPath.current !== path;
+    lastPath.current = path;
+    if (!enabled || !changed) return;
+    const started = performance.now();
+    let secondFrame: number | null = null;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        setRouteMs(Math.round(performance.now() - started));
       });
-    }
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      if (secondFrame !== null) cancelAnimationFrame(secondFrame);
+    };
   }, [path, enabled]);
 
   // Live FPS via rAF, sampled every 500ms
@@ -106,8 +105,18 @@ export function PerfLoggerOverlay() {
       const evt = (e as CustomEvent<AnalyticsEvent>).detail;
       if (!evt?.name) return;
       if (evt.name === "perf.tab_switch_tti") {
-        const p = evt.props as { to?: string; ms?: number } | undefined;
-        if (p?.ms != null) setLastTti({ to: String(p.to ?? ""), ms: p.ms });
+        const p = evt.props as
+          | { to?: string; ms?: number; measurement?: string; measurement_version?: number }
+          | undefined;
+        if (
+          p?.measurement === "route_to_next_frame" &&
+          p.measurement_version === 2 &&
+          typeof p.ms === "number" &&
+          Number.isFinite(p.ms) &&
+          p.ms >= 0
+        ) {
+          setLastTabFrame({ to: String(p.to ?? ""), ms: p.ms });
+        }
       } else if (evt.name === "perf.scroll_fps") {
         const p = evt.props as { avg_fps?: number; min_fps?: number } | undefined;
         if (p?.avg_fps != null && p?.min_fps != null) {
@@ -165,11 +174,15 @@ export function PerfLoggerOverlay() {
         </button>
       </div>
       <Row label="FPS" value={`${fps}`} warn={lowFps} />
-      <Row label="Render" value={routeMs != null ? `${routeMs}ms` : "—"} warn={slow} />
       <Row
-        label="Tab TTI"
-        value={lastTti ? `${lastTti.ms}ms → ${lastTti.to}` : "—"}
-        warn={!!lastTti && lastTti.ms > 350}
+        label="Route frame interval"
+        value={routeMs != null ? `${routeMs}ms` : "—"}
+        warn={slow}
+      />
+      <Row
+        label="Tab to frame"
+        value={lastTabFrame ? `${lastTabFrame.ms}ms → ${lastTabFrame.to}` : "—"}
+        warn={!!lastTabFrame && lastTabFrame.ms > 350}
       />
       <Row
         label="Scroll fps"

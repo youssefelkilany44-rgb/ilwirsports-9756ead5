@@ -10,8 +10,8 @@
  *  1. `logImageLoad`     — time-to-decode for a single <img> (via SmartImage).
  *  2. `useScrollFps`     — rolling FPS + virtualization effectiveness while a
  *                          virtualized list is mounted.
- *  3. `useTabSwitchTti`  — wall time between bottom-tab clicks and the next
- *                          paint where the destination route is rendered.
+ *  3. `useTabSwitchTti`  - click to the next frame after route commit.
+ *                          A route-to-frame proxy, not paint or Web Vitals.
  */
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
@@ -60,8 +60,29 @@ function getResourceTiming(url: string): PerformanceResourceTiming | null {
   // Prefer the latest resource entry; fall back to URL substring match if the
   // browser stores a slightly different normalized form.
   const last = list[list.length - 1] as PerformanceResourceTiming | undefined;
-  if (last && (last as any).initiatorType) return last;
+  if (last && last.initiatorType) return last;
   return null;
+}
+
+/** Coarse categories only: resource URLs may contain private paths or tokens. */
+function imageResourceKind(
+  raw: string,
+): "private_storage" | "public_storage" | "local" | "remote" | "other" {
+  try {
+    const origin = typeof location !== "undefined" ? location.origin : "https://ilwirsports.app";
+    const url = new URL(raw, origin);
+    if (!["http:", "https:"].includes(url.protocol)) return "other";
+    if (
+      /\/storage\/v1\/(?:object|render\/image)\/(?:sign|authenticated)\//.test(url.pathname) ||
+      url.pathname.includes("/gallery-media/")
+    )
+      return "private_storage";
+    if (/\/storage\/v1\/(?:object|render\/image)\/public\//.test(url.pathname))
+      return "public_storage";
+    return url.origin === origin ? "local" : "remote";
+  } catch {
+    return "other";
+  }
 }
 
 export function logImageLoad(args: {
@@ -79,8 +100,9 @@ export function logImageLoad(args: {
   const cacheHit = timing && timing.transferSize === 0 && (timing.decodedBodySize ?? 0) > 0;
   track("perf.image_load", {
     surface: args.surface ?? "unknown",
-    // Truncate URL to keep payload bounded; full URL not needed for stats.
-    url: args.url.slice(0, 240),
+    // Look up the original resource above, but never emit its URL, credentials,
+    // token query, fragment, or object path to buffers/subscribers/persistence.
+    resource_kind: imageResourceKind(args.url),
     ms: Math.round(args.ms),
     width: args.width,
     format: detectFormatHint(args.url),
@@ -169,38 +191,111 @@ export function useScrollFps(
   }, [surface]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-// ---------- 3. Tab-switch TTI ----------------------------------------------
+// ---------- 3. Tab-to-frame timing ----------------------------------------
 
-const TAB_PATHS = new Set(["/", "/sessions", "/clubs", "/deen", "/store", "/profile"]);
-let pendingTab: { from: string; to: string; t0: number } | null = null;
+// Only coarse, non-sensitive tab pairs are observable. In particular, do not
+// carry a worship or private-detail source into the next public route event.
+const TAB_PATHS = new Set(["/", "/sessions", "/clubs", "/store", "/profile"]);
+const MAX_TAB_SWITCH_MS = 15_000;
+type PendingTab = {
+  from: string;
+  to: string;
+  t0: number;
+  frame: number | null;
+  timeout: number | null;
+};
+let pendingTab: PendingTab | null = null;
 
-/** Call from a tab Link's onClick to mark t0 for the next navigation. */
+function clearPendingTab(sample = pendingTab) {
+  if (!sample) return;
+  if (sample.frame !== null) cancelAnimationFrame(sample.frame);
+  if (sample.timeout !== null) window.clearTimeout(sample.timeout);
+  sample.frame = null;
+  sample.timeout = null;
+  if (pendingTab === sample) pendingTab = null;
+}
+
+/** Call from a tab Link's onClick to mark the next same-document navigation. */
 export function markTabSwitchStart(to: string) {
-  if (typeof performance === "undefined") return;
-  pendingTab = { from: location.pathname, to, t0: performance.now() };
+  if (typeof window === "undefined" || typeof performance === "undefined") return;
+  clearPendingTab();
+  const from = window.location.pathname;
+  if (
+    document.visibilityState === "hidden" ||
+    from === to ||
+    !TAB_PATHS.has(from) ||
+    !TAB_PATHS.has(to)
+  )
+    return;
+  const sample: PendingTab = { from, to, t0: performance.now(), frame: null, timeout: null };
+  pendingTab = sample;
+  sample.timeout = window.setTimeout(() => clearPendingTab(sample), MAX_TAB_SWITCH_MS);
 }
 
 /**
- * Mount once near the router root. Whenever the resolved pathname matches a
- * pending tab nav, emit `perf.tab_switch_tti` with the wall-clock duration.
+ * Mount once at the router root. Measures click -> first animation-frame callback
+ * after the destination route is idle and committed. rAF runs BEFORE paint, so
+ * this is a route-to-frame proxy, not paint timing, TTI, INP or a Core Web Vital.
+ *
+ * Keep the legacy event name for the existing consent/sampling pipeline.
+ * Versioned metadata lets readers separate old pre-frame timings from this
+ * corrected measurement instead of mixing incompatible histories.
  */
 export function useTabSwitchTti() {
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { path, status } = useRouterState({
+    select: (state) => ({ path: state.location.pathname, status: state.status }),
+  });
   useEffect(() => {
-    if (!pendingTab) return;
-    if (!TAB_PATHS.has(path)) return;
-    if (path !== pendingTab.to) return;
-    const ms = performance.now() - pendingTab.t0;
+    const onPageHide = () => clearPendingTab();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") clearPendingTab();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      clearPendingTab();
+    };
+  }, []);
+
+  useEffect(() => {
     const sample = pendingTab;
-    pendingTab = null;
-    // Wait one frame so we measure actual paint, not just route resolution.
-    requestAnimationFrame(() => {
-      if (!sampled(SAMPLE.tabSwitch)) return;
+    if (!sample) return;
+    if (path !== sample.to) {
+      // A redirect or navigation elsewhere must not attach this click to a
+      // later unrelated visit of the original destination.
+      if (path !== sample.from) clearPendingTab(sample);
+      return;
+    }
+    if (status !== "idle") return;
+    if (
+      document.visibilityState === "hidden" ||
+      performance.now() - sample.t0 > MAX_TAB_SWITCH_MS
+    ) {
+      clearPendingTab(sample);
+      return;
+    }
+    sample.frame = requestAnimationFrame(() => {
+      if (pendingTab !== sample) return;
+      const ms = performance.now() - sample.t0;
+      clearPendingTab(sample);
+      if (
+        document.visibilityState === "hidden" ||
+        window.location.pathname !== sample.to ||
+        ms < 0 ||
+        ms > MAX_TAB_SWITCH_MS ||
+        !sampled(SAMPLE.tabSwitch)
+      )
+        return;
       track("perf.tab_switch_tti", {
         from: sample.from,
         to: sample.to,
         ms: Math.round(ms),
+        measurement: "route_to_next_frame",
+        measurement_version: 2,
       });
     });
-  }, [path]);
+    return () => clearPendingTab(sample);
+  }, [path, status]);
 }

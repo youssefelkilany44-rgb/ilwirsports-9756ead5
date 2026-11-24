@@ -27,7 +27,7 @@ type Props = Omit<
  *  - Generates Supabase render URL (returns WebP/AVIF when supported)
  *  - Emits a 1x/2x srcSet so the browser HTTP cache key is stable
  *  - Sets loading="lazy" + decoding="async" by default (browser caches reuse)
- *  - Memoized to prevent parent re-renders from causing src/srcset reset flicker
+ *  - Memoized with React's complete shallow prop comparison
  *  - Logs decode time via `logImageLoad` (sampled)
  */
 const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageInner(
@@ -91,22 +91,8 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
 });
 
 /**
- * Memo guard: SmartImage only needs to re-render when src / dimensions /
- * loading hints change. Parent list re-renders (which are common during
- * scroll, realtime updates, etc.) no longer reset the underlying <img>,
- * which is the main cause of perceived image flicker.
+ * Compare every prop, including callbacks, styles and accessibility attributes.
+ * Updating these props preserves the existing <img> node and source; ignoring
+ * them would leave stale behavior when an image is reused on another surface.
  */
-export const SmartImage = memo(SmartImageInner, (prev, next) => {
-  return (
-    prev.src === next.src &&
-    prev.width === next.width &&
-    prev.height === next.height &&
-    prev.quality === next.quality &&
-    prev.resizeMode === next.resizeMode &&
-    prev.sizes === next.sizes &&
-    prev.loading === next.loading &&
-    prev.fetchPriority === next.fetchPriority &&
-    prev.alt === next.alt &&
-    prev.className === next.className
-  );
-});
+export const SmartImage = memo(SmartImageInner);
