@@ -133,6 +133,7 @@ function ProductsPage() {
   const [mediaFor, setMediaFor] = useState<{
     title: string;
     thumbnailUrl: string | null;
+    posterUrl: string | null;
     videoUrl: string | null;
   } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -980,6 +981,7 @@ function ProductsPage() {
               title={mediaFor.title}
               videoUrl={mediaFor.videoUrl}
               thumbnailUrl={mediaFor.thumbnailUrl}
+              posterUrl={mediaFor.posterUrl}
             />
           )}
         </DialogContent>

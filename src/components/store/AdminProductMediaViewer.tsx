@@ -5,6 +5,7 @@ export type AdminProductMediaViewerProps = {
   title: string;
   thumbnailUrl: string | null;
   videoUrl: string | null;
+  posterUrl?: string | null;
 };
 
 /** The merchant viewer is read-only: playback is user-initiated, never list autoplay. */
@@ -12,6 +13,7 @@ export function AdminProductMediaViewer({
   title,
   thumbnailUrl,
   videoUrl,
+  posterUrl,
 }: AdminProductMediaViewerProps) {
   const [failedVideo, setFailedVideo] = useState(false);
   const [failedStill, setFailedStill] = useState(false);
@@ -21,7 +23,7 @@ export function AdminProductMediaViewer({
       {videoUrl && !failedVideo ? (
         <video
           src={videoUrl}
-          poster={thumbnailUrl ?? undefined}
+          poster={(posterUrl === undefined ? thumbnailUrl : posterUrl) ?? undefined}
           aria-label={`Product video preview for ${title}`}
           controls
           playsInline
