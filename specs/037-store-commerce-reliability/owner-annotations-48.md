@@ -42,3 +42,7 @@ UI/UX Pro Max installed skill: design system and UX search executed 24 Nov; use 
 - Live read via Lovable confirmed the Duas product has its five authored pillars but no metadata.benefits. Fixed client mapper dropping pillars, FAQ, image IDs and alt. No production DB writes required for these code changes.
 - Live merchant MCP echo failed internally before release; connector verification is still OPEN.
 - Full TypeScript check and live deployment must be verified separately.
+
+## Follow-up annotations A49–A50 (24 Nov)
+- A49: user-supplied emerald/gold Duas promotional artwork becomes primary thumbnail and social image, retain original PDF cover and preview pages. 4:5 WebP, preserve text and original resolution disclosure; source is 1122×1402, resized rendition must not be treated as a genuine high-resolution source. Asset upload / primary ordering and live acceptance remain open.
+- A50: native share supplies canonical URL once; clipboard/manual share appends it once; no raw storage image URL. Use canonical page OG image for social previews. Source fixed; acceptance pending live WhatsApp preview.

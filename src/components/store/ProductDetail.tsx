@@ -1036,8 +1036,6 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     price: priceReady
       ? `${product.currency.toUpperCase()} ${(price / 100).toFixed(2)}`
       : t("store.share.pricePending"),
-    url: canonicalUrl,
-    image: primaryImageUrl,
   });
   const manualShareText = `${shareCaption}\n${canonicalUrl}`;
   const handleShare = async () => {
@@ -1085,7 +1083,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       try {
-        await navigator.clipboard.writeText(shareCaption);
+        await navigator.clipboard.writeText(manualShareText);
         setShareState("copied");
         trackShareEvent("share_clicked", {
           channel: "product",
@@ -1102,7 +1100,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     try {
       if (typeof document !== "undefined" && document.body && typeof document.execCommand === "function") {
         const textarea = document.createElement("textarea");
-        textarea.value = shareCaption;
+        textarea.value = manualShareText;
         textarea.setAttribute("readonly", "");
         textarea.style.position = "fixed";
         textarea.style.opacity = "0";
@@ -2278,7 +2276,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {productCopy.features.length > 0 && (
             <div className="mt-6 border-t border-white/10 pt-5">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
-                <ListChecks className="h-4 w-4" /> {isDigitalDownload || isPowerUp || isExternalLink ? t("store.pdp.detailsThatMatter") : t("store.pdp.builtForMovement")}
+                <ListChecks className="h-4 w-4" /> {isDigitalDownload || kind === "power_up" || isExternalLink ? t("store.pdp.detailsThatMatter") : t("store.pdp.builtForMovement")}
               </div>
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {productCopy.features.map((feature) => (
