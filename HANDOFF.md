@@ -8436,3 +8436,5 @@ Agent01: 19 named developer contracts, 20 workflow choices, multi-role health/gu
 Agent01 legacy diagnostic contracts: 214/46/167; 43/43 focused tests, final independent review no P0/P1/P2. Report docs/omnicommerce/agent01-round5-legacy-diagnostics.md. Agent05 integrate/regenerate and gate.
 
 Agent01 Round6 import receipt/read contract: 65/65 focused + 20/20 signed SDK/manifest; independent corrective delta PASS. 214/47/167, zero orphan. Source-hash legacy boundary and concurrent replay read-back; alias disparity still open. See docs/omnicommerce/agent01-round6-import-receipts.md.
+
+Agent01 Round6 typed product audit list/export: 214/49/167, 35/35 combined source checks + final test-only 15/15; redacted JSON paths, exact count/cursor and null actor correctness. See docs/omnicommerce/agent01-round6-audit-read.md.

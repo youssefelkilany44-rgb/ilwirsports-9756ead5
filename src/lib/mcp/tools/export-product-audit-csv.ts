@@ -1,61 +1,27 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
-
-function csvEscape(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
+import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { auditCursorInput, auditTimeInput, productAuditExportSchema, readProductAuditPage, exportProductAuditPage, validateAuditRead } from "../product-audit-read.server";
 
 export default defineTool({
-  name: "export_product_audit_csv",
-  title: "Export product audit trail as CSV",
-  description:
-    "Export audit trail rows (restore + publish events) for a given product id and optional ISO date range as CSV text. Admin only.",
-  inputSchema: {
-    product_id: z.string().uuid(),
-    from: z.string().datetime().optional().describe("ISO 8601 lower bound (inclusive)."),
-    to: z.string().datetime().optional().describe("ISO 8601 upper bound (inclusive)."),
-    limit: z.number().int().min(1).max(5000).optional().default(1000),
+  name:"export_product_audit_csv",
+  title:"Export product audit trail as CSV",
+  description:"Admin only. Export selected persisted product audit receipts, safe details, and receipt IDs as CSV. One page capped at 500 rows; reuse date filters and next_before to continue. Not a complete mutation ledger.",
+  inputSchema:{
+    product_id:z.string().uuid(),from:auditTimeInput,to:auditTimeInput,
+    limit:z.number().int().min(1).max(5000).default(500),before:auditCursorInput,
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, from, to, limit }, ctx) => {
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let q = supabaseAdmin
-      .from("store_audit_log")
-      .select("id, created_at, actor, action, entity_id, after")
-      .in("entity", ["product", "products"])
-      .eq("entity_id", product_id)
-      .in("action", [
-        "draft_restored",
-        "product_published",
-        "store.product_publish",
-        "store.product_content_publish",
-        "draft_edit_fields",
-        "save_product_draft",
-        "draft.product_imported_from_url",
-        "draft.product_media_attached",
-      ])
-      .order("created_at", { ascending: false })
-      .limit(limit ?? 1000);
-    if (from) q = q.gte("created_at", from);
-    if (to) q = q.lte("created_at", to);
-    const { data, error } = await q;
-    if (error) return errorResult(error.message, "read_failed");
-    const header = ["timestamp", "action", "product_id", "actor", "details"];
-    const body = (data ?? []).map((r: any) => [
-      r.created_at,
-      r.action,
-      r.entity_id ?? "",
-      r.actor ?? "system",
-      r.after ? JSON.stringify(r.after) : "",
-    ]);
-    const csv = [header, ...body].map((row) => row.map(csvEscape).join(",")).join("\n");
-    return jsonResult(
-      { product_id, from: from ?? null, to: to ?? null, rows: body.length, csv },
-      "export",
-    );
+  outputSchema:{export:productAuditExportSchema},
+  annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
+  handler:async({product_id,from,to,limit,before},ctx)=>{
+    const guard=await requireAdmin(ctx);
+    if(!guard.ok)return guardError(guard);
+    const options={product_id,from,to,limit:limit??500,before};
+    const invalid=validateAuditRead(options);
+    if(invalid)return errorResult("Invalid audit cursor or date range.",invalid);
+    try{
+      const page=await readProductAuditPage(supabaseServiceRole(),options);
+      return jsonResult(exportProductAuditPage(page,from,to),"export");
+    }catch{return errorResult("Could not verify product audit export.","read_failed");}
   },
 });

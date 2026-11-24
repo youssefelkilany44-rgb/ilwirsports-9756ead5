@@ -5348,7 +5348,7 @@
       {
         "name": "list_product_audit_events",
         "title": "List product audit events",
-        "description": "List audit trail events (draft_restored, product_published, product_content_publish) for a given product id, newest first, with actor and timestamp. Admin only.",
+        "description": "Admin only. Read selected persisted product audit receipts with safe details, newest first. Bounded keyset pagination; not a complete mutation ledger or proof of publication.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5366,6 +5366,11 @@
               "minimum": 1,
               "maximum": 500,
               "default": 100
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
             }
           },
           "required": [
@@ -5374,12 +5379,176 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "events": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/properties/events/properties/product_id"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "actor": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/events/properties/product_id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "draft_restored",
+                          "product_published",
+                          "store.product_publish",
+                          "store.product_content_publish",
+                          "draft_edit_fields",
+                          "save_product_draft",
+                          "draft.product_imported_from_url",
+                          "draft.product_media_attached",
+                          "mcp.store_update_live_product"
+                        ]
+                      },
+                      "entity": {
+                        "type": "string",
+                        "enum": [
+                          "product",
+                          "products"
+                        ]
+                      },
+                      "entity_id": {
+                        "$ref": "#/properties/events/properties/product_id"
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "draft_id": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "new_draft_id": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "restored_from": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "scheduled",
+                                  "published",
+                                  "archived"
+                                ]
+                              },
+                              "is_active": {
+                                "type": "boolean"
+                              },
+                              "catalog_visible": {
+                                "type": "boolean"
+                              },
+                              "price_cents": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "row_count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "actor",
+                      "action",
+                      "entity",
+                      "entity_id",
+                      "after"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 500
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "effective_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 500
+                },
+                "source": {
+                  "type": "string",
+                  "const": "store_audit_log"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "events",
+                "count",
+                "has_more",
+                "next_before",
+                "effective_limit",
+                "source",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "events"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "export_product_audit_csv",
         "title": "Export product audit trail as CSV",
-        "description": "Export audit trail rows (restore + publish events) for a given product id and optional ISO date range as CSV text. Admin only.",
+        "description": "Admin only. Export selected persisted product audit receipts, safe details, and receipt IDs as CSV. One page capped at 500 rows; reuse date filters and next_before to continue. Not a complete mutation ledger.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5393,20 +5562,21 @@
               "format": "uuid"
             },
             "from": {
-              "type": "string",
-              "format": "date-time",
-              "description": "ISO 8601 lower bound (inclusive)."
+              "type": "string"
             },
             "to": {
-              "type": "string",
-              "format": "date-time",
-              "description": "ISO 8601 upper bound (inclusive)."
+              "$ref": "#/properties/from"
             },
             "limit": {
               "type": "integer",
               "minimum": 1,
               "maximum": 5000,
-              "default": 1000
+              "default": 500
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
             }
           },
           "required": [
@@ -5415,7 +5585,86 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "export": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "effective_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 500
+                },
+                "source": {
+                  "type": "string",
+                  "const": "store_audit_log"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/export/properties/from/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "csv": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "has_more",
+                "next_before",
+                "effective_limit",
+                "source",
+                "note",
+                "from",
+                "to",
+                "rows",
+                "csv"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "export"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_list_tables",

@@ -1929,9 +1929,9 @@
       "name": "list_product_audit_events",
       "file": "list-product-audit-events.ts",
       "handler_line": 15,
-      "source_sha256": "3c8944fb655845a4728d309c5bf793b9e7507c18fd45fe5f5255a391618ff86d",
-      "input_schema_sha256": "3ce05bfcf48f3620d9e95eb0b598faf94e1be4f1956358a75c4265bd39a62132",
-      "output_schema_sha256": null,
+      "source_sha256": "87ca37e3ec633ee0e20c5139465d0909e45624d71538cf5120d660e52c740907",
+      "input_schema_sha256": "5c3cef502f25539be49bcd81167165fbdb1a438f8e0d1771122a3cd0a1baa0c7",
+      "output_schema_sha256": "28229b00a52047b49059f472f17e499c906fd32f171b1cd61df7e6b86333306f",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -1957,17 +1957,17 @@
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "export_product_audit_csv",
       "file": "export-product-audit-csv.ts",
-      "handler_line": 22,
-      "source_sha256": "ca6a21c2e06bf72ac7dbf2361a75327876f9b2c1b3c4f6bb760cf7acf354b8d1",
-      "input_schema_sha256": "ffc22fca5ecc74260c2dea926adf387d114d0a45e0ea9f5034a1a009db7c3608",
-      "output_schema_sha256": null,
+      "handler_line": 16,
+      "source_sha256": "905b4b0cdd068f97c821e57e57a5a9d5080dca6c7677ed394e03cfa5fa01c808",
+      "input_schema_sha256": "cbfe67c900e511b841ea1a8030dccd27904c9efed855be18d663a2467be176d9",
+      "output_schema_sha256": "f541a7766fb08f963733cf368e3d37308b98d9afb5554ab105d27d78da090c80",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -1987,13 +1987,13 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 23
+          "line": 17
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
