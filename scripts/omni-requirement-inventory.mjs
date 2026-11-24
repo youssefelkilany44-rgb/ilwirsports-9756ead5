@@ -64,6 +64,13 @@ master.split(/\r?\n/).forEach((raw, index) => {
 assert.equal(new Set(rows.map(r=>r.requirement_id)).size, rows.length);
 assert.equal(rows.filter(r=>r.tool_name).length,484,"unexpected master tool inventory; review source change");
 assert.equal(new Set(rows.filter(r=>r.tool_name && r.master_spec_section.startsWith("6/Domain")).map(r=>r.master_spec_section.split(" line ")[0])).size,20);
+const round5=JSON.parse(readFileSync(resolve(dir,"round5-requirements.json"),"utf8"));
+for(const item of round5){
+  rows.push({...item,shopify_reference:null,tool_name:null,existing_implementation:null,handler_path:null,backend_service:null,frontend_interface:null,mcp_tool:null,status:"NOT_STARTED",database_dependency:null,test_path:null,review_evidence:null,commit_sha:null,integration_evidence:null,migration_evidence:null,deployment_receipt:null,live_acceptance_evidence:null,blocker:null,stages:{implementation:"NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"}});
+}
+assert.equal(rows.length,778);
+assert.equal(new Set(rows.map(r=>r.requirement_id)).size,778);
+for(const r of rows)for(const k of ["backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"])if(!(k in r))r[k]=k==="next_executable_task"?"Inspect authoritative existing implementation, establish evidence and complete assigned scope.":null;
 const target=resolve(dir,"requirements.json");
 if(existsSync(target)){
   const prior=JSON.parse(readFileSync(target,"utf8"));
@@ -72,7 +79,7 @@ if(existsSync(target)){
   for (const r of rows) {
     const old=prev.get(r.requirement_id);
     if(!old)continue;
-    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages"]) if(old[k]!=null)r[k]=old[k];
+    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages","backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"]) if(old[k]!=null)r[k]=old[k];
     if(["CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
   }
 }
