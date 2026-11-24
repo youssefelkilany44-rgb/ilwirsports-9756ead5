@@ -344,6 +344,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           freeShipping: res.freeShipping ?? false,
         });
         setRewardError(null);
+        if (String(res.code).startsWith("IFR-")) {
+          toast.info("Account reward verified. Checkout will confirm eligibility and the exact saving.");
+          return;
+        }
         toast.success(
           mode === "sandbox"
             ? t("store.checkout.rewardAppliedSandbox", {

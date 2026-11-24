@@ -37,7 +37,7 @@ function client(overrides: Record<string, any> = {}) {
     for (const method of ["select", "in", "eq", "order", "limit", "maybeSingle"]) query[method] = () => query;
     return query;
   });
-  return { from, rpc: vi.fn() };
+  return { from, rpc: vi.fn().mockImplementation(async (name: string) => { if(name==="commerce_free_reward_quote_v1") return {data:{status:"none",amount_cents:0},error:null}; throw new Error("Unexpected RPC "+name); }) };
 }
 
 function variantProduct(extra: Record<string, any> = {}): { data: Array<Record<string, any>>; error: null } {

@@ -49,6 +49,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: async (name:string)=>{if(name!=="commerce_free_reward_quote_v1")throw new Error("Unexpected RPC");return {data:{status:"none",amount_cents:0},error:null};},
     from: (table: string) => {
       const query: any = { fields: "" };
       query.select = (fields: string) => {

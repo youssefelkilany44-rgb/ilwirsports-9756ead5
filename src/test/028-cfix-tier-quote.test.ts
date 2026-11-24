@@ -65,6 +65,7 @@ function dbFor(options: {
     return q;
   });
   const rpc = vi.fn(async (name: string) => {
+    if(name==="commerce_free_reward_quote_v1") return {data:{status:"none",amount_cents:0},error:null};
     if (name !== "get_active_membership_tier") throw new Error(`Unexpected RPC ${name}`);
     return options.membershipError
       ? { data: null, error: { message: "membership unavailable" } }

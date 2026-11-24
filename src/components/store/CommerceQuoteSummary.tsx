@@ -37,7 +37,7 @@ export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) 
       </div>
       {[...quote.product_discounts, ...quote.order_discounts].map((discount, index) => (
         <div className="flex justify-between gap-4" key={`${discount.rule_id}:${index}`}>
-          <dt className="min-w-0 break-words">{t(labels[discount.source] ?? discount.source)}</dt>
+          <dt className="min-w-0 break-words">{discount.rule_id.startsWith("welcome:free-claim:") ? "Free-product account reward" : t(labels[discount.source] ?? discount.source)}</dt>
           <dd className="shrink-0 tabular-nums">-{money(discount.amount_cents)}</dd>
         </div>
       ))}

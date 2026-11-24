@@ -304,7 +304,7 @@ function quoteClient(variantPriceCents: number | null = null, variantId = VARIAN
     shipping_rates: { data: { region: "MY", rate_cents: 1000, free_above_cents: 25000, currency: "MYR" }, error: null },
   };
   return {
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (name: string) => ({ data: name==="commerce_free_reward_quote_v1"?{status:"none",amount_cents:0}:null, error: null }),
     from: (table: string) => {
       const query: any = {
         select: () => query,

@@ -191,7 +191,7 @@ function quoteClient() {
         Promise.resolve(results[table]).then(resolve, reject);
       return query;
     },
-    rpc: vi.fn(),
+    rpc: vi.fn().mockImplementation(async (name: string) => { if(name==="commerce_free_reward_quote_v1") return {data:{status:"none",amount_cents:0},error:null}; throw new Error("Unexpected RPC "+name); }),
   };
 }
 

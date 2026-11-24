@@ -158,7 +158,11 @@ export const getCart = createServerFn({ method: "GET" })
     let signup_pct = 0;
     try {
       const {readWelcomeEligibility}=await import("@/lib/store/welcome-eligibility.server");
-      if(subtotal>0&&await readWelcomeEligibility(supabaseAdmin as any,userId)){
+      const {readFreeRewardQuote}=await import("@/lib/store/free-reward-quote.server");
+      // The cart is not the canonical checkout quote. Do not show the legacy
+      // welcome percentage for an account with a specific (even expired) grant.
+      const reward = subtotal>0 ? await readFreeRewardQuote(supabaseAdmin as any,userId) : null;
+      if(subtotal>0&&reward?.status==="none"&&await readWelcomeEligibility(supabaseAdmin as any,userId)){
         signup_pct=10;
         signup_discount=Math.round((Math.max(0,subtotal-bundle_discount)*signup_pct)/100);
       }

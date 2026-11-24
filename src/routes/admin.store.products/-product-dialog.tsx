@@ -1,3 +1,4 @@
+import {FreeRewardControls} from "./-free-reward-controls";
 import {ProductRailControls} from "./-product-rail-controls";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -701,6 +702,7 @@ export function ProductDialog({
           {editing?.id ? <div className="sm:col-span-2"><ProductRailControls productId={editing.id}/></div> :
             <p className="text-xs text-muted-foreground sm:col-span-2">Save a new paid product as an inactive draft first. Then configure and confirm payment methods before publishing.</p>}
 
+          {editing?.id && editing.billing_model==="free" && <div className="sm:col-span-2"><FreeRewardControls productId={editing.id}/></div>}
           {/* Parcel data for marketplace batch upload (TikTok Shop / Shopee).
               Blank is honest: the exporter refuses an incomplete physical SKU
               instead of guessing a weight. Variants can override per SKU. */}
