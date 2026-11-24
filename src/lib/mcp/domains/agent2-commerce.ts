@@ -18,9 +18,12 @@ import productRails from "../tools/store-get-product-payment-rails";
 
 import freeClaims from "../tools/store-get-free-claim-summary";
 
+import bulkProductRails from "../tools/store-bulk-product-payment-rails";
+
 export const agent2CommerceModule = {
   domain:"merchant",version:"1.0.0",
   tools:[
+    {tool:bulkProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Preview and confirm a bounded batch of existing product payment preferences",workflow:"payment.bulk-product-rails"},
     {tool:freeClaims,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read committed free claims and recorded download attempts",workflow:"orders.free-claim-summary"},
     {tool:productRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read product and effective payment preferences",workflow:"payment.product-rails"},
     {tool:orderTimeline,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],

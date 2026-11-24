@@ -30,20 +30,29 @@ export async function readProductRailManagement(actor:string,id:string){
 function fingerprint(input:{product_id:string;payment_rails:RailFlags;revision:string;configuration_revision:string}){
  return hash(input);
 }
-export async function manageProductRails(actor:string,raw:unknown){
+export async function manageProductRails(actor:string,raw:unknown,scope:"single"|"bulk"="single"){
+ const tool=scope==="bulk"?"store_bulk_product_payment_rails":TOOL;
  await assertStaff(actor,STORE_WRITE_ROLES);
  const input=productRailCommandSchema.parse(raw);
  if(!input.confirm_token){
   if(input.revision||input.configuration_revision)throw new Error("Preview must not include a revision.");
   const current=await readView(input.product_id),proposed=await readView(input.product_id,input.payment_rails);
   if(current.revision!==proposed.revision||current.configuration_revision!==proposed.configuration_revision)throw new Error("Settings changed; preview again.");
+  if(scope==="bulk"){
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const {merchantBulkRailEligible}=await import("./merchant-product-index");
+    const {data,error}=await supabaseAdmin.from("products").select("id,title,slug,status,is_active,catalog_visible,archived_at,is_qa_fixture").eq("id",input.product_id).maybeSingle();
+    if(error||!data||!merchantBulkRailEligible(data))throw new Error("Product is not eligible for bulk changes.");
+    const checked=await snapshot(input.product_id);
+    if(checked.revision!==current.revision||checked.configuration_revision!==current.configuration_revision)throw new Error("Product or configuration changed; preview again.");
+  }
   const fp=fingerprint({product_id:input.product_id,payment_rails:input.payment_rails,revision:current.revision,configuration_revision:current.configuration_revision});
   return productRailResultSchema.parse({state:"preview",current,proposed,blockers:productRailBlockers(proposed),
-   confirm_token:issueConfirmToken({actorId:actor,tool:TOOL,target:input.product_id,fingerprint:fp})});
+   confirm_token:issueConfirmToken({actorId:actor,tool,target:input.product_id,fingerprint:fp})});
  }
  if(!input.revision||!input.configuration_revision)throw new Error("Preview revision required.");
  const fp=fingerprint({product_id:input.product_id,payment_rails:input.payment_rails,revision:input.revision,configuration_revision:input.configuration_revision});
- const verified=verifyConfirmToken({token:input.confirm_token,actorId:actor,tool:TOOL,target:input.product_id,fingerprint:fp});
+ const verified=verifyConfirmToken({token:input.confirm_token,actorId:actor,tool,target:input.product_id,fingerprint:fp});
  if(!verified.ok)throw new Error(verified.code);
  const key=hash({actor,nonce:verified.nonce});
  const current=await snapshot(input.product_id);
@@ -62,4 +71,31 @@ export async function manageProductRails(actor:string,raw:unknown){
  try{const v=await readView(input.product_id);read_back=v.revision===receipt.revision&&canonicalJson(v.saved)===canonicalJson(input.payment_rails)?"verified":"superseded";}
  catch{console.warn("Product rail receipt committed; read-back unavailable.");}
  return productRailResultSchema.parse({state:"confirmed",audit_id:receipt.audit_id,replayed:receipt.replayed,read_back});
+}
+
+
+/** Bulk is intentionally a series of independently signed, audited operations.
+ * No all-or-nothing claim and no invisible retry with a new operation key. */
+export async function manageBulkProductRails(actor:string,raw:unknown){
+ const {bulkProductRailInput,bulkProductRailResult}=await import("./product-rail-policy");
+ await assertStaff(actor,STORE_WRITE_ROLES);
+ const request=bulkProductRailInput.parse(raw);
+ const commands=request.phase==="preview"?request.product_ids.map(product_id=>({product_id,payment_rails:request.payment_rails})):request.commands;
+ if(new Set(commands.map(c=>c.product_id)).size!==commands.length)throw new Error("Duplicate products in batch.");
+ const items=[];
+ // Small bounded batches avoid a 50-row sequential Worker timeout.
+ for(let offset=0;offset<commands.length;offset+=3){
+  const batch=await Promise.all(commands.slice(offset,offset+3).map(async command=>{
+   try{
+    const result=await manageProductRails(actor,command,"bulk");
+    return {product_id:command.product_id,result,error:null};
+   }catch(error){
+    const detail=error instanceof Error?error.message:"";
+    const safe=/^Product is not eligible|^Product or configuration changed|^Product rail confirmation refused|^confirm_token_|^An active paid|^Boost XP|^Settings changed|^Product rail revision unavailable/.test(detail);
+    return {product_id:command.product_id,result:null,error:safe?detail:"Product operation unavailable; reconcile before retrying."};
+   }
+  }));
+  items.push(...batch);
+ }
+ return bulkProductRailResult.parse({phase:request.phase,items});
 }

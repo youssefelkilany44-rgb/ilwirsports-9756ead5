@@ -18,7 +18,6 @@ import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-regist
 import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
-import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 import { executeStaffCatalogRollback } from "@/lib/store/catalog-rollback.server";
 
 async function auditSafe(args: {
@@ -1721,12 +1720,6 @@ async function getCachedRegisteredEmails(): Promise<Set<string>> {
   return emails;
 }
 
-function isMissingColumnError(err: any, colName: string): boolean {
-  const code = String(err?.code ?? "");
-  const msg = `${err?.message ?? ""} ${err?.details ?? ""} ${err?.hint ?? ""}`;
-  return code === "42703" || code === "PGRST204" || msg.includes(colName);
-}
-
 export const setOrderProductionLock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
@@ -2093,142 +2086,18 @@ export const transitionOrder = createServerFn({ method: "POST" })
     };
   });
 
-// ============ T107 PER-PRODUCT PAYMENT RAILS ============
-
-export const updateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_id: z.string().uuid(),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    let prodRes = await supabaseAdmin
-      .from("products")
-      .select("id, title, product_kind, price_cents, is_active, payment_rails")
-      .eq("id", data.product_id)
-      .maybeSingle();
-
-    if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-      throw new Error(
-        "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-      );
-    }
-    const prod = prodRes.data;
-    if (prodRes.error || !prod) {
-      throw new Error(`[product_not_found] Product ${data.product_id} was not found — refresh catalog`);
-    }
-
-    const rails = { ...data.payment_rails };
-    if (prod.product_kind === "power_up") {
-      if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-        throw new Error(
-          "[rail_not_allowed_for_domain] Boost XP (power_up) products allow HitPay only — keep HitPay enabled and manual rails off",
-        );
-      }
-    }
-
-    const priceCents = prod.price_cents ?? 0;
-    if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-      throw new Error(
-        "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
-      );
-    }
-
-    await saveProductPaymentRails(supabaseAdmin, userId, data.product_id, rails);
-
-    return { ok: true, product_id: data.product_id, payment_rails: rails };
-  });
-
-export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_ids: z.array(z.string().uuid()).min(1).max(200),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    const results: { product_id: string; ok: boolean; error?: string }[] = [];
-
-    for (const pid of data.product_ids) {
-      try {
-        const prodRes = await supabaseAdmin
-          .from("products")
-          .select("id, product_kind, price_cents, is_active, payment_rails")
-          .eq("id", pid)
-          .maybeSingle();
-
-        if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-          throw new Error(
-            "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-          );
-        }
-        const prod = prodRes.data;
-        if (!prod) {
-          results.push({ product_id: pid, ok: false, error: "[product_not_found]" });
-          continue;
-        }
-
-        let rails = { ...data.payment_rails };
-        if (prod.product_kind === "power_up") {
-          if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-            results.push({
-              product_id: pid,
-              ok: false,
-              error: "[rail_not_allowed_for_domain] Boost XP allows HitPay only",
-            });
-            continue;
-          }
-          rails = { hitpay: true, whatsapp: false, duitnow: false };
-        }
-
-        const priceCents = prod.price_cents ?? 0;
-        if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-          results.push({ product_id: pid, ok: false, error: "[product_needs_a_rail]" });
-          continue;
-        }
-
-        await saveProductPaymentRails(supabaseAdmin, userId, pid, rails);
-
-        results.push({ product_id: pid, ok: true });
-      } catch (err: any) {
-        if (String(err?.message ?? "").includes("[feature_pending_migration]")) {
-          throw err;
-        }
-        results.push({ product_id: pid, ok: false, error: err.message });
-      }
-    }
-
-    return {
-      ok: true,
-      updated_count: results.filter((r) => r.ok).length,
-      total_requested: data.product_ids.length,
-      results,
-    };
-  });
+// Legacy clients must not write unfenced product preferences.
+export const updateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_id:z.string().uuid(),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound Product Payment Methods.");
+ });
+export const bulkUpdateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_ids:z.array(z.string().uuid()).min(1).max(200),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound bulk payment preview.");
+ });

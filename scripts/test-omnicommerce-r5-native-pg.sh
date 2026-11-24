@@ -71,3 +71,9 @@ report="$(q -c "$service SELECT public.admin_free_claim_summary_v1('$a');")"
 echo "$report"
 [[ "$(q -c "SELECT (public.admin_free_claim_summary_v1('$a')->>'verified_free_claims')::int=1 AND (public.admin_free_claim_summary_v1('$a')->>'review_claim_records')::int=1 AND (public.admin_free_claim_summary_v1('$a')->>'allowed_download_attempts')::int=1;")" = t ]]
 echo 'PASS free claims exclude contradictory paid records and count attempts separately'
+
+if q -c "$service SELECT public.admin_set_product_payment_rails_atomic('$a','$p','$alt'::jsonb);" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q 'permission denied' "$tmp/denied"
+if q -c "$service UPDATE public.products SET payment_rails='$alt'::jsonb WHERE id='$p';" >"$tmp/denied" 2>&1; then exit 1; fi
+grep -q product_rail_confirmation_required "$tmp/denied"
+echo 'PASS old unfenced RPC and direct table preference update refused'

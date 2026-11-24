@@ -61,7 +61,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       let update: Record<string, unknown> | null = null;
       const q: MockQuery = {
         select: () => q,
-        eq: () => q,
+        eq: () => table==="order_entitlements" ? Promise.resolve({data:[],error:null}) as unknown as MockQuery : q,
         update: (value: Record<string, unknown>) => {
           update = value;
           h.writes.push(value);
@@ -131,44 +131,21 @@ describe("product rail audit boundary", () => {
       data: { ...(bulk ? { product_ids: [PRODUCT] } : { product_id: PRODUCT }), payment_rails: rails },
     });
 
-  it.each(["admin", "super_admin", "store_manager"])(
-    "allows the UI's explicit %s edit role through to the atomic authority",
-    async (role) => {
-      h.roles = [role];
-      await expect(call(false)).resolves.toMatchObject({ ok: true });
-      expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-        p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-      });
-    },
-  );
-
-  it("blocks a view-only moderator before the product or audit mutation", async () => {
-    h.roles = ["moderator"];
+  it.each(["admin","super_admin","store_manager"])("refuses unsigned legacy single and bulk writes even for %s",async role=>{
+    h.roles=[role];
+    await expect(call(false)).rejects.toThrow(/preview_required/);
+    await expect(call(true)).rejects.toThrow(/preview_required/);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.writes).toEqual([]);
+  });
+  it("denies a view-only moderator before any write",async()=>{
+    h.roles=["moderator"];
     await expect(call(false)).rejects.toThrow(/not authorized.*edit/i);
+    await expect(call(true)).rejects.toThrow(/not authorized.*edit/i);
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.writes).toEqual([]);
   });
 
-  it.each([false, true])("uses the atomic audit RPC for product rails (bulk=%s)", async (bulk) => {
-    await expect(call(bulk)).resolves.toMatchObject({ ok: true });
-    expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-      p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-    });
-    expect(h.writes).toEqual([]);
-  });
-
-  it("does not report a single or bulk rail update as successful when atomic audit fails", async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: "audit_missing" } });
-    await expect(call(false)).rejects.toThrow(/product_rails_update_failed/i);
-    await expect(call(true)).resolves.toMatchObject({ updated_count: 0, results: [{ product_id: PRODUCT, ok: false }] });
-    expect(h.writes).toEqual([]);
-  });
-
-  it("surfaces the paid-variant refusal as product_needs_a_rail", async () => {
-    h.product.price_cents = 0;
-    h.rpc.mockResolvedValue({ data: null, error: { message: "product_needs_a_rail" } });
-    await expect(call(false, { hitpay: false, whatsapp: false, duitnow: false })).rejects.toThrow(/\[product_needs_a_rail\]/i);
-  });
 });
 
 describe("generic order transition payment boundary", () => {

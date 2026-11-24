@@ -1,3 +1,4 @@
+import {merchantStockState, merchantPhysicalInventory, MERCHANT_STOCK_COPY} from "@/lib/store/merchant-product-index";
 import { InventoryAdjustmentControl } from "./-inventory-adjustment";
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -471,16 +472,12 @@ export function ProductDetails({ product }: { product: any }) {
                 className={`${inputCls} max-w-[130px]`}
               />
               {product.product_kind === "physical" ? (
-                <InventoryAdjustmentControl variantId={v.id} stock={v.stock ?? 0} onChanged={refresh} />
+                merchantPhysicalInventory({...product,product_variants:[v]}) ? <InventoryAdjustmentControl variantId={v.id} stock={v.stock} onChanged={refresh} /> : <span className="text-xs text-amber-200">Inventory requires review</span>
               ) : <span className="text-xs text-muted-foreground">Not physical stock</span>}
-              {(v.reserved ?? 0) > 0 && (
-                <span
-                  className="self-center whitespace-nowrap text-[10px] text-amber-200/80"
-                  title="Units held by in-flight checkouts. available = stock − reserved; a hold is released on payment failure, cancellation, or after the reservation TTL."
-                >
-                  {Math.max((v.stock ?? 0) - (v.reserved ?? 0), 0)} avail · {v.reserved} held
-                </span>
-              )}
+              <span className="self-center text-[10px] text-muted-foreground">
+                {MERCHANT_STOCK_COPY[merchantStockState(product,v)]}
+                {merchantPhysicalInventory({...product,product_variants:[v]}) && <> ? {v.stock} on hand ? {v.reserved} reserved ? {v.stock-v.reserved} available (snapshot)</>}
+              </span>
               <input
                 type="number"
                 defaultValue={v.price_cents ?? ""}

@@ -55,9 +55,9 @@ describe("029 MCP rails discovery", () => {
       "utf8",
     );
     // The write goes through the single server authority that owns rail rules.
-    expect(src).toContain('from "@/lib/store/product-payment-rails.server"');
+    expect(src).toContain('import("@/lib/store/product-rail-management.server")');
     // And it is staff-gated with the store role set.
-    expect(src).toContain("requireStaff(ctx, STORE_ROLES)");
+    expect(src).toContain("requireStaff(ctx,STORE_ROLES)");
     expect(src).toContain("confirm_token");
   });
 });
