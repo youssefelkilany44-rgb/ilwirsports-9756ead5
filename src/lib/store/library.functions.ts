@@ -26,6 +26,8 @@ export type LibraryItem = {
     download_limit: number | null;
     product_images?: { url: string | null; position?: number | null }[] | null;
   } | null;
+  /** Public promotional cover only; never the purchased file or signed URL. */
+  coverUrl?: string|null;
   /** Current digital asset version, or null when no asset is attached yet. */
   version: number | null;
   downloadsLeft: number | null;
@@ -86,6 +88,13 @@ export const listMyLibrary = createServerFn({ method: "GET" })
       ]),
     );
 
+    const {getPublicStoreClient}=await import("@/lib/store-public-client.server");
+    const {readPublicMediaSlots}=await import("./product-media-slots-reader.server");
+    const {resolveProductMedia}=await import("./product-media-resolver");
+    const {publicRasterArtwork}=await import("./article-artwork-policy");
+    // Only IDs obtained from the caller's active entitlement read. Missing
+    // projection is non-critical; the library still works using legacy artwork.
+    const media=await Promise.resolve().then(()=>readPublicMediaSlots(getPublicStoreClient(),productIds)).catch(()=>new Map());
     const items: LibraryItem[] = rows.map((r) => {
       const product = productById.get(r.product_id) ?? null;
       const limit = Number(product?.download_limit ?? 0);
@@ -93,6 +102,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
       return {
         entitlementId: r.id,
         product,
+        coverUrl:product?publicRasterArtwork(resolveProductMedia({...product,media_slots:media.get(r.product_id)}).digitalCover):null,
         version: versionByProduct.get(r.product_id) ?? null,
         downloadsLeft: Number.isSafeInteger(limit) && limit > 0 && Number.isSafeInteger(used) && used >= 0
           ? Math.max(0, limit - used)

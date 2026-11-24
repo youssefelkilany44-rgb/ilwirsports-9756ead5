@@ -12,7 +12,7 @@
  * Evidence class: LOCAL_TESTED. The Edge rendering itself is UNVERIFIED here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -29,7 +29,8 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/lib/query-client", () => ({ withAuthFallback: (fn: any) => fn }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) }));
+const auth=vi.hoisted(()=>({user:{id:"u-1"},authConfirmed:true,actorRevision:1}));
+vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@/components/AuthLapseEmpty", () => ({ AuthLapseEmpty: () => React.createElement("div", null, "Sign in") }));
 vi.mock("@/components/navigation/BackButton", () => ({
   BackButton: () => React.createElement("button", { type: "button" }, "Back"),
@@ -66,6 +67,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  auth.user={id:"u-1"};auth.actorRevision=1;
   getLibraryDownloadUrlMock.mockReset();
   mockQuery = { data: { items: [ITEM] }, isLoading: false, isError: false, refetch: () => undefined };
 });
@@ -167,4 +169,23 @@ describe("C2-03: startSignedDownload only ever hands over an https link, in the 
     expect(clickSpy).not.toHaveBeenCalled();
     clickSpy.mockRestore();
   });
+});
+
+
+it("discards a pending download when the actor switches A to B to A",async()=>{
+ let finish!:(value:unknown)=>void;
+ getLibraryDownloadUrlMock.mockImplementation(()=>new Promise(resolve=>{finish=resolve}));
+ const clickSpy=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>undefined);
+ try{
+  const view=renderPage();
+  fireEvent.click(screen.getByTestId("library-download"));
+  expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(1);
+  auth.user={id:"u-2"};auth.actorRevision=2;
+  view.rerender(<LocaleStoreProvider initial="en"><LibraryPage/></LocaleStoreProvider>);
+  auth.user={id:"u-1"};auth.actorRevision=3;
+  view.rerender(<LocaleStoreProvider initial="en"><LibraryPage/></LocaleStoreProvider>);
+  await act(async()=>finish({ok:true,url:SIGNED,expiresIn:60}));
+  expect(clickSpy).not.toHaveBeenCalled();
+  expect((screen.getByTestId("library-download") as HTMLButtonElement).disabled).toBe(false);
+ }finally{clickSpy.mockRestore();}
 });

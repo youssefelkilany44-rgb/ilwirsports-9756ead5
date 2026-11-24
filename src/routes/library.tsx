@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
+import { publicRasterArtwork } from "@/lib/store/article-artwork-policy";
 import { Download, FileText, LibraryBig, LifeBuoy, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -26,14 +28,20 @@ export const Route = createFileRoute("/library")({
   component: LibraryPage,
 });
 
-export function LibraryPage() {
+export function LibraryPage(){
+ const {user,authConfirmed,actorRevision}=useAuth();
+ // Scope query and local download state to the confirmed actor epoch, not
+ // merely the ID: A -> B -> A cannot revive a pending request from old A.
+ return <ScopedLibraryPage key={authConfirmed?(user?.id??"guest")+":"+actorRevision:"unconfirmed"}/>;
+}
+function ScopedLibraryPage() {
   const { t } = useI18n();
   const fn = useServerFn(listMyLibrary);
   const authLapsed = useIsAuthLapsed();
-  const { user, authConfirmed } = useAuth();
+  const { user, authConfirmed, actorRevision } = useAuth();
   const lapsed = authLapsed || (authConfirmed && !user);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["my-library"],
+    queryKey: ["my-library",user?.id??null,actorRevision],
     queryFn: withAuthFallback(() => fn() as any),
     enabled: !lapsed && authConfirmed && !!user,
   });
@@ -46,12 +54,16 @@ export function LibraryPage() {
     null,
   );
 
+  const mounted=useRef(true),inFlight=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
   const startDownload = async (entitlementId: string) => {
-    if (downloadingId) return;
+    if (inFlight.current || lapsed || !authConfirmed || !user) return;
+    inFlight.current=true;
     setDownloadingId(entitlementId);
     setDownloadFailure(null);
     try {
       const res = await downloadFn({ data: { entitlementId } });
+      if (!mounted.current) return;
       if (res.ok) {
         if (!startSignedDownload(res.url)) {
           setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
@@ -65,9 +77,10 @@ export function LibraryPage() {
       else setDownloadFailure({ id: entitlementId, reason: res.reason });
       void refetch();
     } catch {
-      setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
+      if(mounted.current)setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
     } finally {
-      setDownloadingId(null);
+      inFlight.current=false;
+      if(mounted.current)setDownloadingId(null);
     }
   };
 
@@ -190,10 +203,7 @@ export function LibraryPage() {
             {items.map((it) => {
               const title = it.product?.title?.trim() || "Digital product";
               const access = libraryAccessPresentation(it);
-              const art = (it.product?.product_images ?? [])
-                .slice()
-                .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-                .find((img) => typeof img.url === "string" && img.url.length > 0)?.url;
+              const art = publicRasterArtwork(it.coverUrl)??publicRasterArtwork(resolveProductMedia(it.product??{}).digitalCover);
               return (
                 <li
                   key={it.entitlementId}
