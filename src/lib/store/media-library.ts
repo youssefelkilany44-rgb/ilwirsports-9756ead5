@@ -28,3 +28,4 @@ export type MediaAsset={id:string;sha256:string;path:string;mime:MediaMime;bytes
 export type MediaJob={id:string;state:"pending"|"processing"|"ready"|"failed"|"cancelled";attempts:number;failure:string|null;asset_id:string|null;expires_at:string};
 
 export const mediaJobsListSchema=z.object({offset:z.number().int().min(0).max(10000).default(0)}).strict();
+export const mediaImportSchema=z.object({url:z.string().trim().max(2048),folder:folderSchema.default("imports"),publicLicensed:z.literal(true)}).strict();

@@ -3,7 +3,7 @@ import {isRasterMime,mediaTransformSchema} from "./media-raster";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
-import {MEDIA_MAX,detectMediaMime,mediaPath,mediaCreateSchema,mediaListSchema,mediaEditSchema,mediaJobsListSchema,type MediaAsset,type MediaJob,type MediaMime} from "./media-library";
+import {MEDIA_MAX,detectMediaMime,mediaPath,mediaCreateSchema,mediaListSchema,mediaEditSchema,mediaJobsListSchema,mediaImportSchema,type MediaAsset,type MediaJob,type MediaMime} from "./media-library";
 const db=supabaseAdmin as unknown as SupabaseClient;
 const staging=supabaseAdmin.storage.from("store-media-staging");
 const published=supabaseAdmin.storage.from("store-assets");
@@ -51,7 +51,7 @@ export async function readVerifiedMediaAsset(actor:string,id:string,selectable=t
  return a;
 }
 export async function mediaUploadStatus(actor:string,id:string){
- await staff(actor);const j=await getJob(actor,id);return {id:j.id,state:j.state,attempts:j.attempts,failure:j.failure,asset:j.asset_id?await getAsset(j.asset_id):null,expiresAt:j.expires_at};
+ await staff(actor);const j=await getJob(actor,id);return {id:j.id,state:j.state,attempts:j.attempts,failure:j.failure,asset:j.asset_id?await readVerifiedMediaAsset(actor,j.asset_id,false):null,expiresAt:j.expires_at};
 }
 export async function finalizeMediaUpload(actor:string,id:string){
  await staff(actor);const j=await getJob(actor,id);
@@ -78,7 +78,8 @@ export async function finalizeMediaUpload(actor:string,id:string){
   if(current.lease!==lease||current.state!=="processing"||Date.parse(current.lease_until??"")<=Date.now())throw new Error("Upload lease lost.");
   const sha=await digest(bytes);
   const derivativeHash=/^Derivative [a-f0-9-]{36} (?:crop|contain) [0-9]+x[0-9]+ ([a-f0-9]{64})\.webp$/.exec(j.name)?.[1];
-  if(derivativeHash&&sha!==derivativeHash)throw new Error("Derived file does not match its requested checksum.");
+  const importHash=/^Import [a-f0-9]{64} ([a-f0-9]{64})\.(?:jpg|png|webp)$/.exec(j.name)?.[1];
+  if((derivativeHash&&sha!==derivativeHash)||(importHash&&sha!==importHash))throw new Error("Generated file does not match its requested checksum.");
   const path=mediaPath(sha,mime);
   await published.upload(path,bytes,{contentType:mime,upsert:false,cacheControl:"31536000"});
   const {data:storedInfo,error:storedInfoError}=await published.info(path);
@@ -157,4 +158,32 @@ export async function createMediaDerivative(actor:string,input:unknown){
  const result=await finalizeMediaUpload(actor,id);
  if(result.asset.sha256!==sha)throw new Error("Derivative receipt checksum mismatch.");
  return {...result,sourceId:source.id,sourceSha256:source.sha256,width:output.width,height:output.height};
+}
+export async function importMediaArtwork(actor:string,input:unknown){
+ await staff(actor);
+ const d=mediaImportSchema.parse(input);
+ const source=await (await import("./media-import.server")).fetchTrustedArtwork(d.url,process.env.SUPABASE_URL);
+ await (await import("./media-raster.server")).verifyRaster(source.bytes);
+ const bytes=Uint8Array.from(source.bytes).buffer,sha=await digest(bytes);
+ const sourceKey=await digest(new TextEncoder().encode(source.url).buffer);
+ const key=await digest(new TextEncoder().encode(JSON.stringify([actor,sourceKey,sha,d.folder])).buffer);
+ const id=key.slice(0,8)+"-"+key.slice(8,12)+"-4"+key.slice(13,16)+"-8"+key.slice(17,20)+"-"+key.slice(20,32);
+ const name="Import "+sourceKey+" "+sha+"."+mediaPath(sha,source.mime).split(".").pop();
+ const job=await ensureJob(actor,{requestId:id,name,folder:d.folder,mime:source.mime,bytes:bytes.byteLength,publicLicensed:true});
+ if(job.state==="ready"&&job.asset_id){
+  const existing=await readVerifiedMediaAsset(actor,job.asset_id,false);
+  if(existing.sha256!==sha)throw new Error("Import receipt checksum mismatch.");
+  return {asset:existing,sourceUrl:source.url,replayed:true};
+ }
+ if(job.state==="cancelled"||job.attempts>=3||Date.parse(job.expires_at)<=Date.now())throw new Error("Import job is cancelled, expired or exhausted.");
+ const path=actor+"/"+id;
+ await staging.upload(path,bytes,{contentType:source.mime,upsert:false,cacheControl:"0"});
+ const {data:staged,error}=await staging.download(path);
+ if(error||!staged||staged.size!==bytes.byteLength||await digest(await staged.arrayBuffer())!==sha){
+  const current=await getJob(actor,id);
+  if(current.state!=="ready"||!current.asset_id)throw new Error("Import staging checksum mismatch.");
+ }
+ const result=await finalizeMediaUpload(actor,id);
+ if(result.asset.sha256!==sha)throw new Error("Import receipt checksum mismatch.");
+ return {...result,sourceUrl:source.url};
 }

@@ -3,7 +3,7 @@ import {useAuth} from "@/lib/auth";
 import {isRasterMime} from "@/lib/store/media-raster";
 import {useEffect,useRef,useState} from "react";
 import {useServerFn} from "@tanstack/react-start";
-import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn} from "@/lib/store/media-library.functions";
+import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn,importMediaArtworkFn} from "@/lib/store/media-library.functions";
 import {mediaMimes,publicUploadMimes,MEDIA_MAX,type MediaAsset,type MediaMime} from "@/lib/store/media-library";
 const button="min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
 const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
@@ -15,7 +15,8 @@ export function MediaLibrary(props:LibraryProps){
 }
 function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:LibraryProps&{actor:string;accessToken:string}){
  const list=useServerFn(listMediaAssetsFn),create=useServerFn(createMediaUploadFn),finalize=useServerFn(finalizeMediaUploadFn),status=useServerFn(mediaUploadStatusFn),cancel=useServerFn(cancelMediaUploadFn),edit=useServerFn(editMediaAssetFn);
- const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn);
+ const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn),importArtwork=useServerFn(importMediaArtworkFn);
+ const [sourceUrl,setSourceUrl]=useState("");
  const [jobs,setJobs]=useState<Awaited<ReturnType<typeof listMediaJobsFn>>["items"]>([]),[jobNext,setJobNext]=useState<number|null>(0),[showArchived,setShowArchived]=useState(false);
  const [width,setWidth]=useState(1200),[height,setHeight]=useState(630),[mode,setMode]=useState<"contain"|"crop">("contain");
  const [usage,setUsage]=useState<Awaited<ReturnType<typeof getMediaUsageFn>>|null>(null);
@@ -57,12 +58,15 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={licensed} onChange={e=>setLicensed(e.target.checked)}/> I own or have permission to publish this file, and it contains no private or paid originals.</label>
    <label className="text-sm">Upload folder<input className={field} value={uploadFolder} onChange={e=>setUploadFolder(e.target.value)}/></label>
    <label className="block text-sm">Choose file (up to 20 MB)<input type="file" className="block w-full" accept={publicUploadMimes.filter(m=>!imagesOnly||m.startsWith("image/")).join(",")} disabled={busy||!licensed} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(()=>upload(file))}}/></label>
+   <label className="block text-sm">Import existing ILWIR artwork URL<input className={field} type="url" value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} placeholder="https://ilwirsports.app/store/..." /></label>
+   <p className="text-xs text-muted-foreground">Direct public JPEG, PNG or WebP only, from ILWIR store or configured public artwork storage. No signed or arbitrary external URLs.</p>
+   <button className={button} type="button" disabled={busy||!licensed||!sourceUrl.trim()} onClick={()=>void run(async()=>{setPhase("Importing and verifying artwork");const result=await importArtwork({data:{url:sourceUrl,folder:uploadFolder||"imports",publicLicensed:true}});setSelected(result.asset);setPhase("Verified import");setSourceUrl("");await load();await loadJobs()})}>Import artwork</button>
    {phase&&<div role="status" className="text-sm">{phase}{busy&&<progress aria-label="Media operation in progress" className="block w-full" value={progress??undefined} max={100}/>}</div>}
 
    {busy&&progress!==null&&<button className={button} type="button" onClick={()=>transfer.current?.abort()}>Stop transfer</button>}
    {job&&<div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={busy} onClick={()=>void run(async()=>{const result=await status({data:{id:job}});setPhase(result.state+(result.failure?": "+result.failure:""));if(result.asset){if(!imagesOnly||result.asset.mime.startsWith("image/"))setSelected(result.asset);setJob(null);await load()}})}>Check status</button><button className={button} type="button" disabled={busy} onClick={()=>void run(()=>finish(job))}>Retry verification</button><button className={button} type="button" disabled={busy} onClick={()=>void run(async()=>{await cancel({data:{id:job}});setJob(null);setPhase("Cancelled");await loadJobs()})}>Cancel upload</button></div>}
   </div>
-  <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold">My upload and derivative jobs</summary>
+  <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold">My upload, import and derivative jobs</summary>
    <button type="button" className={button} disabled={busy} onClick={()=>void run(()=>loadJobs())}>Refresh jobs</button>
    <ul className="space-y-2">{jobs.map(j=><li key={j.id} className="min-w-0 rounded border p-2 text-xs"><p className="break-all font-medium">{j.name}</p><p>{j.state} · {j.attempts}/3 attempts</p>{j.failure&&<p role="status">{j.failure}</p>}<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const r=await status({data:{id:j.id}});setPhase(r.state);setJob(r.state==="ready"||r.state==="cancelled"?null:j.id);if(r.asset&&(!imagesOnly||r.asset.mime.startsWith("image/")))setSelected(r.asset)})}>Inspect job</button></li>)}</ul>
    {jobNext!==null&&<button type="button" className={button} disabled={busy} onClick={()=>void run(()=>loadJobs(jobNext))}>More jobs</button>}

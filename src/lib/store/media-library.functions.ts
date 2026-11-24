@@ -1,7 +1,7 @@
 import {mediaTransformSchema} from "./media-raster";
 import {createServerFn} from "@tanstack/react-start";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
-import {mediaCreateSchema,mediaJobSchema,mediaListSchema,mediaEditSchema,mediaJobsListSchema} from "./media-library";
+import {mediaCreateSchema,mediaJobSchema,mediaListSchema,mediaEditSchema,mediaJobsListSchema,mediaImportSchema} from "./media-library";
 export const createMediaUploadFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaCreateSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).createMediaUpload(context.userId,data));
 export const finalizeMediaUploadFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).finalizeMediaUpload(context.userId,data.id));
 export const mediaUploadStatusFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).mediaUploadStatus(context.userId,data.id));
@@ -13,3 +13,4 @@ export const getMediaUsageFn=createServerFn({method:"GET"}).middleware([requireS
 
 export const listMediaJobsFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobsListSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).listMediaJobs(context.userId,data));
 export const createMediaDerivativeFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaTransformSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).createMediaDerivative(context.userId,data));
+export const importMediaArtworkFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaImportSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).importMediaArtwork(context.userId,data));
