@@ -125,12 +125,13 @@ describe("Own notifications: complete vs bounded read-back",()=>{
     expect(r.structuredContent).toMatchObject({marked_read:200,selection_complete:false,unread_counts:{total:1}});
   });
   it("reports bounded bucket scan even if no matching row was selected",async()=>{
-    vi.spyOn(admin,"supabaseForUser").mockReturnValue(makeClient({notifications:[success(Array(501).fill({id,type:"session_reminder",created_at:notice.created_at})),success([])]}));
+    const rows=Array.from({length:501},(_,i)=>({id:"84091a15-d2af-4db1-aa0c-"+i.toString(16).padStart(12,"0"),type:"session_reminder",created_at:notice.created_at}));
+    vi.spyOn(admin,"supabaseForUser").mockReturnValue(makeClient({notifications:[success(rows),success([])]}));
     const r=await result(markRead,{bucket:"clubs"});validate(markRead,r);
     expect(r.structuredContent.selection_complete).toBe(false);expect(r.structuredContent.marked_read).toBe(0);expect(r.structuredContent.next_after).toBeTruthy();
     expect(calls.some(c=>c.method==="update")).toBe(false);
-    vi.spyOn(admin,"supabaseForUser").mockReturnValue(makeClient({notifications:[success([{id,type:"club_join",created_at:notice.created_at}]),success([{id}]),success([])]}));
+    const laterId=rows[500].id; vi.spyOn(admin,"supabaseForUser").mockReturnValue(makeClient({notifications:[success([{id:laterId,type:"club_join",created_at:notice.created_at}]),success([{id:laterId}]),success([])]}));
     const continued=await result(markRead,{bucket:"clubs",after:r.structuredContent.next_after});validate(markRead,continued);
-    expect(continued.structuredContent).toMatchObject({marked_read:1,selection_complete:true,next_after:null});expect(calls.some(c=>c.method==="or")).toBe(true);
+    expect(continued.structuredContent).toMatchObject({marked_read:1,selection_complete:true,next_after:null});expect(calls).toContainEqual({table:"notifications",method:"or",args:["created_at.gt."+notice.created_at+",and(created_at.eq."+notice.created_at+",id.gt."+rows[499].id+")"]});
   });
 });
