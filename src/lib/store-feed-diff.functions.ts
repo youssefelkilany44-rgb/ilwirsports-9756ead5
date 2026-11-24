@@ -25,7 +25,8 @@ export const getFeedDiff = createServerFn({ method: "GET" })
     await assertAdmin(supabase, userId);
     const { loadFeedItems } = await import("@/lib/store-feed.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { items, skipped } = await loadFeedItems();
+    const { items, skipped, error: feedError } = await loadFeedItems();
+    if (feedError) throw new Error("Public catalogue feed is unavailable; no reconciliation was performed.");
 
     // D3-F6: itemGroupId is `<productUuid>:<packageCode>` for packaged products
     // (store-feed.server.ts). Passing the composite string into products.id made

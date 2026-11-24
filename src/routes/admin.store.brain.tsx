@@ -102,6 +102,7 @@ function StoreBrainPanel() {
         end: (data as any).windowEnd,
       },
       kpi: data.kpi,
+      finance: data.finance,
       revenueDeltaPct: data.revenueDeltaPct,
       topProducts: data.topProducts,
       lowPerformers: data.lowPerformers,
@@ -361,6 +362,25 @@ function StoreBrainPanel() {
           )}
 
           <p role="note" className="text-xs text-amber-200/90">Payment values and ratios below come from separate event counts, NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">Reconciled order finance · Malaysia calendar week</h2>
+            <p className="text-xs text-muted-foreground">Orders created in the selected calendar week; refunds as recorded at this read. This is net captured order value, not merchandise net sales or cash-flow accounting. Prior week uses equal elapsed time. Profit is unavailable without verified historical costs.</p>
+            <p className="text-xs">{new Date(data.finance.window.start).toLocaleString("en-MY",{timeZone:"Asia/Kuala_Lumpur"})} – {new Date(data.finance.window.end).toLocaleString("en-MY",{timeZone:"Asia/Kuala_Lumpur"})} MYT</p>
+            {data.finance.state==="unavailable" ? <p role="alert">Finance unavailable: {data.finance.reason}</p> : data.finance.rows.map(row=><div key={row.currency} className="space-y-2">
+              <h3 className="text-xs font-medium">{row.currency}</h3>
+              {row.state==="unavailable"?<p role="alert">Reconcile payment and refund records before reporting this currency.</p>:<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <Kpi label="Gross captured" value={money(row.grossCents!,row.currency)}/>
+                <Kpi label="Confirmed refunds" value={money(row.refundCents!,row.currency)}/>
+                <Kpi label="Net captured value" value={money(row.netCents!,row.currency)}/>
+                <Kpi label="Gross captured AOV" value={row.aovCents===null?"Unavailable":money(row.aovCents,row.currency)}/>
+                <Kpi label="Captured orders" value={String(row.paidOrders)}/>
+                <Kpi label="Prior-week net" value={money(row.previousNetCents!,row.currency)}/>
+                <Kpi label="Repeat registered buyers" value={String(row.repeatAccountBuyers)}/>
+                <Kpi label="Returning registered buyers" value={pct(row.returningRate)}/>
+              </div>}
+            </div>)}
+            <p className="text-xs text-muted-foreground">Returning buyer rate = current registered buyers with a qualifying purchase in the comparable prior week / current registered buyers. Guests excluded from account retention; sandbox and free orders excluded from finance.</p>
+          </section>
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">

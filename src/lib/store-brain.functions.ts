@@ -107,6 +107,8 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const weeksAgo = data.weeksAgo;
+    const { readStoreBrainFinance } = await import("@/lib/store-brain-finance.server");
+    const finance = await readStoreBrainFinance(weeksAgo, supabaseAdmin);
     const now = Date.now();
     const windowEnd = new Date(now - weeksAgo * 7 * 86400_000).toISOString();
     const since = new Date(now - (weeksAgo + 1) * 7 * 86400_000).toISOString();
@@ -304,6 +306,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
 
     return {
       generatedAt: new Date().toISOString(),
+      finance,
       windowDays: 7,
       weeksAgo,
       windowStart: since,

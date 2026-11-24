@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { heroAutoEligible } from "@/lib/article-hero-autopilot.server";
+import { heroAutoEligible, HERO_LEASE_MS, staleHeroProcessing } from "@/lib/article-hero-autopilot.server";
 
 const base = {
   id: "d8c677d1-f938-499e-a4bc-e3aa117798d8",
@@ -17,6 +17,7 @@ const base = {
   sport_slug: "football",
   city: "Kuala Lumpur",
   metadata: {},
+  updated_at: new Date().toISOString(),
 };
 
 describe("Spec036 R18 autonomous hero maintenance", () => {
@@ -37,6 +38,16 @@ describe("Spec036 R18 autonomous hero maintenance", () => {
     expect(heroAutoEligible({ ...base, status: "published" })).toBe(false);
     expect(heroAutoEligible({ ...base, hero_job_status: "processing" })).toBe(false);
   });
+  it("identifies expired processing leases without touching active or completed jobs", () => {
+    const now = Date.parse("2026-11-24T09:00:00Z");
+    const at = (age: number) => new Date(now - age).toISOString();
+    expect(staleHeroProcessing("processing", at(HERO_LEASE_MS - 1), now)).toBe(false);
+    expect(staleHeroProcessing("processing", at(HERO_LEASE_MS), now)).toBe(true);
+    expect(staleHeroProcessing("processing", null, now)).toBe(true);
+    expect(staleHeroProcessing("processing", "invalid", now)).toBe(true);
+    expect(staleHeroProcessing("completed", null, now)).toBe(false);
+    expect(staleHeroProcessing("failed", at(HERO_LEASE_MS + 1), now)).toBe(false);
+  });
   it("uses the authenticated publisher, daily private hero claim, CAS and original product photos", () => {
     const job = readFileSync(resolve(__dirname, "../lib/article-hero-autopilot.server.ts"), "utf8");
     const tick = readFileSync(resolve(__dirname, "../lib/article-autopilot.server.ts"), "utf8");
@@ -48,6 +59,9 @@ describe("Spec036 R18 autonomous hero maintenance", () => {
     expect(job).toContain('.eq("hero_job_started_at", startedAt)');
     expect(job).toContain('.is("hero_url", null)');
     expect(job).toContain("hero_auto_attempts: attempt");
+    expect(job).toContain('.eq("id", row.id).eq("updated_at", row.updated_at)');
+    expect(job).toContain("expired_hero_lease");
+    expect(job).toContain('.eq("updated_at", claimedRow.updated_at)');
     expect(migration).toContain("'hero'");
     expect(migration).not.toMatch(/(?:TRUNCATE|DELETE FROM)\s+public\.(?:articles|session_reviews)/i);
   });

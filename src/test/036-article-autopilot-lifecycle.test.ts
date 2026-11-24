@@ -21,7 +21,7 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     const productWriter = readFileSync(resolve(__dirname, "../lib/product-article.functions.ts"), "utf8");
     expect(src).toContain("needsSourceRewrite");
     expect(src).toContain("m.manual_lock !== true");
-    expect(src).toContain("m.auto !== false");
+    expect(src).toContain("m.auto === true");
     expect(src).toContain("repairExistingProductArticle(target.id, existingDraftId");
     expect(productWriter).toContain('"article_agent_revisions"');
     expect(productWriter).toContain('revision_reason: "autonomous_source_rewrite"');
@@ -47,6 +47,10 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
   });
   it("withdraws an unsellable article without touching manually locked copy", () => {
     expect(src).toContain('if (meta.manual_lock === true) continue;');
+    expect(src).toContain('reason: "manual_content_protected"');
+    expect(src).toContain('reason: "article_version_unavailable"');
+    expect(src).toContain('reason: "blocker_receipt_write_failed"');
+    expect(src).toContain("withdrawal_conflict");
     expect(src).toContain('status: "draft",');
     expect(src).toContain('published_at: null,');
     expect(src).toContain('indexable: false,');

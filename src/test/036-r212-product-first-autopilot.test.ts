@@ -65,11 +65,17 @@ describe("Spec036 R212 product-first SEO autopilot without editor adoption", () 
     expect(preflight).not.toContain("claimDailyArticleSlot(");
   });
   it("uses only ONE AI lane in a tick, not paid hero + guide + product concurrency", () => {
-    expect(engine).toContain("eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay)");
+    expect(engine).toContain("eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay, backfillIds)");
     expect(engine).toContain('state: "deferred_for_product"');
     expect(engine).toContain('out.budget = "product_generation_deferred_for_hero"');
     expect(engine).toContain('out.budget = "product_generation_deferred_for_editorial"');
     expect(engine).toContain('claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay)');
+  });
+  it("uses eligible backfill identities outside the recent window and respects deferred candidates", () => {
+    expect(engine).toContain('rpc("omni_article_backfill_candidates"');
+    expect(engine).toContain('backfillIds.filter(id=>!catalog.has(id))');
+    expect(engine).toContain('backfillIds && !backfillIds.includes(product.id)');
+    expect(preflight).toContain('if (backfillIds?.length === 0) return null');
   });
   it("never adopts legacy human drafts merely because manual_lock was unspecified", () => {
     expect(engine).toContain('m.auto === true && m.article_agent === "product"');

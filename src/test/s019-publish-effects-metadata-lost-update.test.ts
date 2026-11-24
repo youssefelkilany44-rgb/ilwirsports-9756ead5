@@ -198,12 +198,22 @@ describe("S-019 Phase C: publish effects must not erase the SEO metadata they ju
       currency: "MYR",
       status: "published",
       is_active: true,
+      catalog_visible: true,
+      archived_at: null,
       metadata: { owner_note: "keep me" },
       faq: null,
       pillars: null,
     };
   });
 
+  it.each([{catalog_visible:false}, {is_active:false}, {status:"draft"}, {archived_at:"2026-11-24"}])("refuses effects for nonpublic source %j", async (patch) => {
+    db.product = { ...db.product, ...patch };
+    const { onProductPublished } = await import("@/lib/store/publish-effects.server");
+    const result = await onProductPublished(String(db.product!.id));
+    expect(result.failed).toContain("not_public");
+    expect(db.productUpdates).toHaveLength(0);
+    expect(db.notifyCalls).toBe(0);
+  });
   it("final metadata keeps the SEO fill AND the launch stamp AND pre-existing keys", async () => {
     const { onProductPublished } = await import("@/lib/store/publish-effects.server");
     await onProductPublished(String(db.product!.id));

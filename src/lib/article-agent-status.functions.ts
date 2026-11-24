@@ -92,7 +92,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         };
       }),
       // Read-only observations of older product drafts. The hourly worker may
-      // revise those drafts only after preserving their private original.
+      // revise only explicitly agent-owned unlocked drafts; these are protected.
       manualDraftMonitoringAvailable: !manualDrafts.error,
       manualDrafts: (manualDrafts.data ?? []).flatMap((draft) => {
         const m = draft.metadata && typeof draft.metadata === "object" && !Array.isArray(draft.metadata)
@@ -101,7 +101,7 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         return [{
           id: draft.id, title: draft.title, slug: draft.slug,
           reason: m.manual_lock === true ? "Editor lock protects this draft"
-            : "Eligible for source-backed autonomous correction after a private backup, if all source and readiness gates pass",
+            : "Manual or legacy draft protected from autonomous body edits and publication",
         }];
       }).slice(0, 20),
       heroMonitoringAvailable: !heroJobs.error,
