@@ -6,6 +6,7 @@
  *  - Preview -> actor-bound 15-min single-use `confirm_token` -> send
  *  - Campaign logging to `notification_campaigns`
  */
+import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit } from "@/lib/admin-audit.server";
 import { AudienceSchema, resolveAudienceUserIds, type AudienceInput } from "@/lib/campaigns.functions";
@@ -139,7 +140,13 @@ export async function runCompliantEmailCampaign(args:{
  const due=schedule.scheduledAt??now.toISOString();
  const created=await supabaseAdmin.rpc("omni_create_marketing_email_campaign" as never,{p_actor:args.actorId,p_title:args.title,p_body:args.body,p_link:url,p_audience:audience,p_locale:args.locale,p_users:users,p_due:due,p_nonce:redeemed.nonce,p_fingerprint:fingerprint,p_candidates:[...candidateIds].sort()} as never);
  if(created.error||!created.data)throw new Error("email_campaign_queue_unavailable");
- const receipt=created.data as {campaign_id:string;status:"queued";approved_recipients:number;scheduled_for:string;replayed?:boolean};
+ const receiptResult=z.object({
+  campaign_id:z.string().uuid(),status:z.literal("queued"),
+  approved_recipients:z.number().int().min(1).max(500),
+  scheduled_for:z.string().datetime({offset:true}),replayed:z.boolean().optional()
+ }).strict().safeParse(created.data);
+ if(!receiptResult.success||receiptResult.data.approved_recipients!==users.length)throw new Error("email_campaign_queue_receipt_unavailable");
+ const receipt=receiptResult.data;
  // Commit receipt is authoritative; audit failure does not pretend queue failed.
  let audit_failed=false;
  try{if(!receipt.replayed)await recordAdminAudit({actorId:args.actorId,action:"campaign.email_queued",resourceType:"notification_campaign",resourceId:receipt.campaign_id,metadata:{approved_recipients:receipt.approved_recipients,scheduled_for:receipt.scheduled_for}});}catch{audit_failed=true;}

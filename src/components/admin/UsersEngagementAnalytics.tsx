@@ -1,11 +1,11 @@
 import { csvSafeCell } from "@/lib/csv-safe";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { toast } from "sonner";
 import { Bell, Mail, Ticket, Loader2, Download, Search } from "lucide-react";
-import { getAdminUserEngagement, adminUserAction } from "@/lib/admin-user-engagement.functions";
+import { getAdminUserEngagement } from "@/lib/admin-user-engagement.functions";
+import { EngagementActionReview } from "@/components/admin/EngagementActionReview";
 
 type Tier = "VIP" | "Active" | "Churning" | "New" | "Dormant";
 type Channel = "push" | "email" | "discount";
@@ -50,8 +50,6 @@ function downloadCsv(filename: string, rows: (string | number | null | undefined
 
 export function UsersEngagementAnalytics() {
   const fetcher = useServerFn(getAdminUserEngagement);
-  const actionFn = useServerFn(adminUserAction);
-  const qc = useQueryClient();
 
   const q = useQuery({
     queryKey: ["admin-user-engagement"],
@@ -59,57 +57,13 @@ export function UsersEngagementAnalytics() {
     staleTime: 60_000,
   });
 
-  // Track per-row pending so the right button shows a spinner and we can
-  // de-dupe rapid taps. Key: `${userId}:${channel}`.
-  const [pendingKeys, setPendingKeys] = useState<Set<string>>(new Set());
-
-  const action = useMutation({
-    mutationFn: async (vars: { userId: string; channel: Channel }) => {
-      const key = `${vars.userId}:${vars.channel}`;
-      setPendingKeys((s) => new Set(s).add(key));
-      const tId = toast.loading(
-        vars.channel === "discount"
-          ? "Issuing discount…"
-          : vars.channel === "email"
-            ? "Sending email…"
-            : "Sending push…",
-      );
-      try {
-        const res: any = await actionFn({ data: vars });
-        if (vars.channel === "discount" && res?.code) {
-          toast.success(`Discount ${res.code} issued`, { id: tId });
-        } else {
-          toast.success(vars.channel === "email" ? "Email queued" : "Push queued", { id: tId });
-        }
-        return res;
-      } catch (e: any) {
-        toast.error(e?.message ?? "Action failed", {
-          id: tId,
-          action: {
-            label: "Retry",
-            onClick: () => action.mutate(vars),
-          },
-        });
-        throw e;
-      } finally {
-        setPendingKeys((s) => {
-          const n = new Set(s);
-          n.delete(key);
-          return n;
-        });
-      }
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-user-engagement"] });
-    },
-  });
-
+  const [review, setReview] = useState<{ userId: string; channel: Channel } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const fire = (userId: string, channel: Channel) => {
-    const key = `${userId}:${channel}`;
-    if (pendingKeys.has(key)) return;
-    action.mutate({ userId, channel });
+    if (!actionBusy) setReview({ userId, channel });
   };
-  const isPending = (userId: string, channel: Channel) => pendingKeys.has(`${userId}:${channel}`);
+  const isPending = (userId: string, channel: Channel) =>
+    actionBusy && review?.userId === userId && review.channel === channel;
 
   // --- Filters / search / pagination state for the full user list ---
   const [tierFilter, setTierFilter] = useState<"All" | Tier>("All");
@@ -196,6 +150,8 @@ export function UsersEngagementAnalytics() {
 
   return (
     <div className="space-y-6">
+      {review && <EngagementActionReview key={review.userId + ":" + review.channel} userId={review.userId} channel={review.channel} onClose={() => setReview(null)} onPendingChange={setActionBusy} />}
+
       {/* Stickiness — real DAU/WAU/MAU from session views + presence heartbeats */}
       <section>
         <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
@@ -524,7 +480,7 @@ function PainPoint({
               />
               <ActionBtn
                 icon={Ticket}
-                label="Discount"
+                label="Reward"
                 pending={isPending(u.id, "discount")}
                 onClick={() => onAction(u.id, "discount")}
               />
@@ -627,7 +583,7 @@ function UserTable({
                     />
                     <ActionBtn
                       icon={Ticket}
-                      label="Discount"
+                      label="Reward"
                       pending={isPending(u.id, "discount")}
                       onClick={() => onAction(u.id, "discount")}
                     />
@@ -658,7 +614,7 @@ function ActionBtn({
       onClick={onClick}
       disabled={pending}
       title={label}
-      className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-100 hover:bg-emerald-950/40 disabled:opacity-50"
+      className="inline-flex min-h-11 items-center gap-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-100 hover:bg-emerald-950/40 disabled:opacity-50"
     >
       {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icon className="h-3 w-3" />}
       {label}

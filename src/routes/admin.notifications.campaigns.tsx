@@ -31,21 +31,7 @@ import {
 } from "@/lib/campaigns.functions";
 import { ALL_DEEP_LINK_TYPES, type DeepLinkTargetType, resolveDeepLink } from "@/lib/deep-link";
 
-type CampaignSearch = { productSlug?: string; productTitle?: string };
-
-function validateCampaignSearch(search: Record<string, unknown>): CampaignSearch {
-  const rawSlug = search.productSlug;
-  const productSlug =
-    typeof rawSlug === "string" && rawSlug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)
-      ? rawSlug
-      : undefined;
-  const rawTitle = search.productTitle;
-  const productTitle =
-    productSlug && typeof rawTitle === "string" && rawTitle.trim().length <= 160
-      ? rawTitle.trim()
-      : undefined;
-  return { productSlug, productTitle };
-}
+import { validateCampaignSearch } from "@/lib/campaign-search";
 
 export const Route = createFileRoute("/admin/notifications/campaigns")({
   head: () => ({ meta: [{ title: "Campaign Center · ILWIR Admin" }] }),
@@ -341,26 +327,26 @@ function CampaignCenter() {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("general");
   const [scheduledAt, setScheduledAt] = useState("");
-  const [audienceType, setAudienceType] = useState<AudienceType>("all");
-  const [raw, setRaw] = useState(initialRaw());
+  const [audienceType, setAudienceType] = useState<AudienceType>(search.recipientId ? "tokens" : "all");
+  const [raw, setRaw] = useState(() => ({ ...initialRaw(), tokens: search.recipientId ?? "" }));
   const [deepLinkType, setDeepLinkType] = useState<DeepLinkTargetType>("notifications");
   const [deepLinkId, setDeepLinkId] = useState("");
   const [preview, setPreview] = useState<{ users: number | null; devices: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!search.productSlug) return;
+    if (!search.productSlug && !search.recipientId) return;
     setEditingId(null);
     setTitle("");
     setBody("");
     setCategory("promos");
     setScheduledAt("");
-    setAudienceType("store_buyers");
-    setRaw(initialRaw());
+    setAudienceType(search.recipientId ? "tokens" : "store_buyers");
+    setRaw({ ...initialRaw(), tokens: search.recipientId ?? "" });
     setDeepLinkType("store");
-    setDeepLinkId(search.productSlug);
+    setDeepLinkId(search.productSlug ?? "");
     setPreview(null);
-  }, [search.productSlug]);
+  }, [search.productSlug, search.recipientId]);
 
   const resolvedUrl = useMemo(() => {
     try {
@@ -374,10 +360,10 @@ function CampaignCenter() {
     setEditingId(null);
     setTitle("");
     setBody("");
-    setCategory("general");
+    setCategory(search.recipientId ? "promos" : "general");
     setScheduledAt("");
-    setAudienceType("all");
-    setRaw(initialRaw());
+    setAudienceType(search.recipientId ? "tokens" : "all");
+    setRaw({ ...initialRaw(), tokens: search.recipientId ?? "" });
     setDeepLinkType("notifications");
     setDeepLinkId("");
     setPreview(null);
@@ -395,6 +381,10 @@ function CampaignCenter() {
 
   function loadForEdit(c: EditingCampaign) {
     if (!c) return;
+    if (search.recipientId && (c.audience.type !== "tokens" || c.audience.user_ids.length !== 1 || c.audience.user_ids[0] !== search.recipientId)) {
+      toast.error("Open Campaign Center without the selected-account link to edit a different audience.");
+      return;
+    }
     setEditingId(c.id);
     setTitle(c.title);
     setBody(c.body);
@@ -410,7 +400,7 @@ function CampaignCenter() {
   }
 
   async function runPreview() {
-    const audience = buildAudience(audienceType, raw);
+    const audience: AudienceInput | null = search.recipientId ? { type: "tokens", user_ids: [search.recipientId] } : buildAudience(audienceType, raw);
     if (!audience) return toast.error("Audience inputs are incomplete");
     try {
       const r = await previewFn({ data: { audience } });
@@ -423,7 +413,7 @@ function CampaignCenter() {
   async function save(mode: "draft" | "schedule" | "now") {
     if (!title.trim() || !body.trim()) return toast.error("Title and body are required");
     if (!resolvedUrl) return toast.error("Deep link is invalid (missing id?)");
-    const audience = buildAudience(audienceType, raw);
+    const audience: AudienceInput | null = search.recipientId ? { type: "tokens", user_ids: [search.recipientId] } : buildAudience(audienceType, raw);
     if (!audience) return toast.error("Audience inputs are incomplete");
     const scheduledIso = mode === "schedule" ? localInputToIso(scheduledAt) : null;
     if (mode === "schedule") {
@@ -699,7 +689,9 @@ function CampaignCenter() {
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <h2 className="font-display text-lg font-bold text-foreground">Audience</h2>
+        {search.recipientId && <p role="status" className="break-all text-sm">Exact selected account: {search.recipientId}. This campaign is limited to this account; current permission and delivery policy still apply.</p>}
         <select
+          disabled={Boolean(search.recipientId)}
           value={audienceType}
           onChange={(e) => {
             setAudienceType(e.target.value as AudienceType);
@@ -807,6 +799,7 @@ function CampaignCenter() {
           <textarea
             placeholder="User IDs (uuid), one per line or comma separated"
             value={raw.tokens}
+            readOnly={Boolean(search.recipientId)}
             onChange={(e) => setRaw({ ...raw, tokens: e.target.value })}
             rows={3}
             className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"

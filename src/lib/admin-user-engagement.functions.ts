@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { engagementActionInput } from "@/lib/admin-user-engagement-action-contract";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { fetchAllRows } from "@/lib/admin-exact-reads.server";
@@ -7,10 +7,11 @@ import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 // 021 T026 — the one admin check. Admin authority is admin + super_admin; the private
 // copy that asked only for "admin" refused a super_admin (the duplicate is removed).
 async function assertAdmin(supabase: any, userId: string) {
+  if (!userId) throw new Error("Forbidden");
   for (const role of ADMIN_AUTHORITY_ROLES) {
     const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
     if (error) throw new Error("Role check failed.");
-    if (data) return;
+    if (data === true) return;
   }
   throw new Error("Forbidden");
 }
@@ -333,53 +334,17 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
     };
   });
 
-const ActionInput = z.object({
-  userId: z.string().uuid(),
-  channel: z.enum(["push", "email", "discount"]),
-  title: z.string().min(1).max(120).optional(),
-  body: z.string().max(500).optional(),
-  discountPercent: z.number().int().min(1).max(90).optional(),
-});
-
+/**
+ * Admin engagement shortcuts use the existing campaign and commerce authorities.
+ * Email requires an exact audience/content preview and confirmation. Rewards are
+ * existing account-bound receipts. Push continues in the campaign center.
+ */
 export const adminUserAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ActionInput.parse(d))
+  .inputValidator((d: unknown) => engagementActionInput.parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    if (data.channel === "discount") {
-      const pct = data.discountPercent ?? 10;
-      const code = `VIP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-      const { error } = await supabaseAdmin.from("discount_codes").insert({
-        code,
-        kind: "percent" as any,
-        value: pct,
-        max_uses: 1,
-        status: "published" as any,
-        notes: `Personal offer for ${data.userId}`,
-        created_by: userId,
-      });
-      if (error) throw new Error(error.message);
-      await supabaseAdmin.from("notifications").insert({
-        user_id: data.userId,
-        type: "discount",
-        title: data.title ?? `Your ${pct}% off code`,
-        body: data.body ?? `Use code ${code} at checkout.`,
-        link: "/store",
-      });
-      return { ok: true, code };
-    }
-
-    const type = data.channel === "email" ? "email" : "push";
-    const { error } = await supabaseAdmin.from("notifications").insert({
-      user_id: data.userId,
-      type,
-      title: data.title ?? (type === "email" ? "We miss you" : "Come back to ILWIR"),
-      body: data.body ?? "There are new sessions waiting for you.",
-      link: "/",
-    });
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    const { runEngagementAction } = await import("@/lib/admin-user-engagement-actions.server");
+    return runEngagementAction(userId, data);
   });
