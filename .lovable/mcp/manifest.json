@@ -10701,6 +10701,270 @@
         "outputSchema": null
       },
       {
+        "name": "get_tool_help",
+        "title": "Get help for an authorized ILWIR tool",
+        "description": "Read-only. Inspect a registered tool's role eligibility, input fields, declared output coverage and action guidance. Use the exact MCP tools/list inputSchema for parameter types; this never grants resource access or executes the tool.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "access": {
+                  "type": "string"
+                },
+                "risk": {
+                  "type": "string"
+                },
+                "read_only": {
+                  "type": "boolean"
+                },
+                "input_fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "output_schema_declared": {
+                  "type": "boolean"
+                },
+                "authority": {
+                  "type": "string"
+                },
+                "resource_scope": {
+                  "type": "string"
+                },
+                "confirmation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "idempotency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "description",
+                "domain",
+                "access",
+                "risk",
+                "read_only",
+                "input_fields",
+                "output_schema_declared",
+                "authority",
+                "resource_scope",
+                "confirmation",
+                "idempotency",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_tool_payload",
+        "title": "Validate arguments without executing an ILWIR tool",
+        "description": "Read-only preflight for a role-visible registered tool. Pass the proposed arguments as a JSON object string (up to 16000 characters). Checks the actual input shape and rejects unknown top-level fields; never executes, echoes values, approves a mutation, or verifies business rules.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            },
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "name",
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "name",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_my_permissions",
+        "title": "Inspect your verified ILWIR role eligibility",
+        "description": "Read-only. Resolve the caller's current staff roles and host eligibility using the existing authenticated RLS and role resolver. Reports role-visible tool count, not access to any particular order, session, payment or private record.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "staff_roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "host_eligible": {
+                  "type": "boolean"
+                },
+                "visible_tool_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "staff_roles",
+                "host_eligible",
+                "visible_tool_count",
+                "checked_at",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "omni_discover_capabilities",
         "title": "Discover ILWIR registered MCP capabilities for your role",
         "description": "Read-only. Enumerate source-registered MCP tools in stable pages with safe role-filtered guidance and required authorization class. First discover, then inspect a tool schema in your MCP client tools/list, and finally call its own protected handler. A listed tool is NOT proof its role check, remote client, provider or deployment works.",

@@ -1,3 +1,6 @@
+import getToolHelpTool from "./tools/get-tool-help";
+import validateToolPayloadTool from "./tools/validate-tool-payload";
+import getMyPermissionsTool from "./tools/get-my-permissions";
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
@@ -411,6 +414,9 @@ export default defineMcp({
     hostGetPaymentReceiptTool,
     getSessionLineupTool,
     pickMyLineupSpotTool,
+    getToolHelpTool,
+    validateToolPayloadTool,
+    getMyPermissionsTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
     omniGetErrorPlaybookTool,
