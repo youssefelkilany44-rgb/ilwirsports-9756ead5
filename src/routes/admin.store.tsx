@@ -1,3 +1,4 @@
+import { InventoryAvailabilityPanel } from "@/components/admin/InventoryAvailabilityPanel";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -492,6 +493,7 @@ function InventoryMatrix() {
           ))}
         </div>
       </StoreAdminSurfaceState>
+      <InventoryAvailabilityPanel />
     </div>
   );
 }

@@ -106,6 +106,11 @@ type MutationPreview = {
   diffHash: string;
 };
 
+function productMutationHash(input: StoreMutationInput, ctx: ProductAuthorityContext, before: Record<string, unknown>) {
+  return createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
+    tool: input.tool, before, patch: input.patch })).digest("hex");
+}
+
 async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityContext) {
   await assertStaff(ctx);
   for (const key of Object.keys(input.patch)) {
@@ -126,8 +131,7 @@ async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityCont
   }
   const diff = Object.fromEntries(Object.entries(input.patch).filter(([key, value]) =>
     canonicalJson(before[key]) !== canonicalJson(value)).map(([key, value]) => [key, { before: before[key] ?? null, after: value }]));
-  const diffHash = createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
-    tool: input.tool, before, patch: input.patch })).digest("hex");
+  const diffHash = productMutationHash(input, ctx, before);
   return { before, diff, diffHash };
 }
 
@@ -148,9 +152,14 @@ export async function confirmMutation(
     // A successful retry has a different current row: consult durable operation identity
     // before declaring stale, but never before rechecking this caller's current role.
     const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
-      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+      .select("id,actor,action,entity_id,before").eq("idempotency_key" as never, key).maybeSingle();
     if (error) throw new Error(error.message);
     if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId && prior.action === `mcp.${input.tool}`) {
+      const original = prior.before;
+      if (!original || typeof original !== "object" || Array.isArray(original)
+          || productMutationHash(input, ctx, original as Record<string, unknown>) !== input.diffHash) {
+        throw new Error("idempotency_conflict");
+      }
       return { mode: "applied" as const, changed: false, audit_id: prior.id };
     }
     throw new Error("stale_preview");
@@ -498,10 +507,15 @@ export async function confirmVariants(request: VariantsRequest & { diffHash: str
   if (variantSetHash(ctx, request, before) !== request.diffHash) {
     // A successful retry has already moved the set, so consult the durable operation identity before stale.
     const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
-      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+      .select("id,actor,action,entity_id,before").eq("idempotency_key" as never, key).maybeSingle();
     if (error) throw new Error(error.message);
     if (prior && prior.actor === ctx.userId && prior.entity_id === request.productId
       && prior.action === `mcp.${VARIANTS_TOOL}`) {
+      const original = prior.before;
+      if (!Array.isArray(original) || !original.every(row => row && typeof row === "object" && !Array.isArray(row))
+          || variantSetHash(ctx, request, original as Record<string, unknown>[]) !== request.diffHash) {
+        throw new Error("idempotency_conflict");
+      }
       return { mode: "applied" as const, changed: false, audit_id: prior.id };
     }
     throw new Error("stale_preview");
