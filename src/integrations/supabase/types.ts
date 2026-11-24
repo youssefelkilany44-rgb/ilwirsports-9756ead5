@@ -12366,56 +12366,148 @@ export type Database = {
         }
         Relationships: []
       }
+      store_gwp_claims: {
+        Row: {
+          created_at: string
+          gift_variant_id: string
+          offer_id: string
+          order_id: string
+          quantity: number
+          state: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          gift_variant_id: string
+          offer_id: string
+          order_id: string
+          quantity: number
+          state?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          gift_variant_id?: string
+          offer_id?: string
+          order_id?: string
+          quantity?: number
+          state?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_gwp_claims_gift_variant_id_fkey"
+            columns: ["gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_claims_gift_variant_id_fkey"
+            columns: ["gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_claims_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "store_gwp_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_gwp_offers: {
         Row: {
           active: boolean
           barakah_amount_cents: number | null
+          campaign_limit: number | null
           copy_progress: string | null
           copy_unlocked: string | null
           created_at: string
           created_by: string | null
           currency: string
+          ends_at: string | null
           gift_product_id: string | null
+          gift_quantity: number
           gift_variant_id: string | null
           gift_variant_rotation: string[]
           id: string
+          membership_tiers: string[]
+          min_quantity: number
+          per_customer_limit: number | null
           reward_type: string
+          selection_mode: string
+          starts_at: string | null
           threshold_cents: number
           title: string
+          trigger_collection_ids: string[]
+          trigger_product_ids: string[]
           updated_at: string
         }
         Insert: {
           active?: boolean
           barakah_amount_cents?: number | null
+          campaign_limit?: number | null
           copy_progress?: string | null
           copy_unlocked?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
+          ends_at?: string | null
           gift_product_id?: string | null
+          gift_quantity?: number
           gift_variant_id?: string | null
           gift_variant_rotation?: string[]
           id?: string
+          membership_tiers?: string[]
+          min_quantity?: number
+          per_customer_limit?: number | null
           reward_type: string
+          selection_mode?: string
+          starts_at?: string | null
           threshold_cents: number
           title?: string
+          trigger_collection_ids?: string[]
+          trigger_product_ids?: string[]
           updated_at?: string
         }
         Update: {
           active?: boolean
           barakah_amount_cents?: number | null
+          campaign_limit?: number | null
           copy_progress?: string | null
           copy_unlocked?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
+          ends_at?: string | null
           gift_product_id?: string | null
+          gift_quantity?: number
           gift_variant_id?: string | null
           gift_variant_rotation?: string[]
           id?: string
+          membership_tiers?: string[]
+          min_quantity?: number
+          per_customer_limit?: number | null
           reward_type?: string
+          selection_mode?: string
+          starts_at?: string | null
           threshold_cents?: number
           title?: string
+          trigger_collection_ids?: string[]
+          trigger_product_ids?: string[]
           updated_at?: string
         }
         Relationships: [
@@ -12498,6 +12590,90 @@ export type Database = {
             columns: ["draft_of"]
             isOneToOne: false
             referencedRelation: "store_homepage_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_import_jobs: {
+        Row: {
+          actor_id: string
+          attempt_count: number
+          attempts: Json
+          created_at: string
+          draft_authorized: boolean
+          draft_id: string | null
+          extractor: string | null
+          last_error_code: string | null
+          last_error_stage: string | null
+          last_error_summary: string | null
+          max_attempts: number
+          next_retry_at: string | null
+          request_id: string
+          source_fingerprint: string
+          source_host: string | null
+          source_kind: string
+          source_provider: string
+          source_url: string | null
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          attempt_count?: number
+          attempts?: Json
+          created_at?: string
+          draft_authorized?: boolean
+          draft_id?: string | null
+          extractor?: string | null
+          last_error_code?: string | null
+          last_error_stage?: string | null
+          last_error_summary?: string | null
+          max_attempts?: number
+          next_retry_at?: string | null
+          request_id: string
+          source_fingerprint: string
+          source_host?: string | null
+          source_kind: string
+          source_provider?: string
+          source_url?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          attempt_count?: number
+          attempts?: Json
+          created_at?: string
+          draft_authorized?: boolean
+          draft_id?: string | null
+          extractor?: string | null
+          last_error_code?: string | null
+          last_error_stage?: string | null
+          last_error_summary?: string | null
+          max_attempts?: number
+          next_retry_at?: string | null
+          request_id?: string
+          source_fingerprint?: string
+          source_host?: string | null
+          source_kind?: string
+          source_provider?: string
+          source_url?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_import_jobs_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_import_jobs_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -13505,6 +13681,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ucp_agent_carts: {
+        Row: {
+          client_request_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          lines: Json
+          request_hash: string
+          revision: number
+          shipping_country: string
+          status: string
+          token_hash: string
+          updated_at: string
+        }
+        Insert: {
+          client_request_id: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          lines?: Json
+          request_hash: string
+          revision?: number
+          shipping_country?: string
+          status?: string
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          client_request_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          lines?: Json
+          request_hash?: string
+          revision?: number
+          shipping_country?: string
+          status?: string
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       user_achievements: {
         Row: {
@@ -17524,6 +17742,10 @@ export type Database = {
       }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
+      rollback_store_version_as_staff: {
+        Args: { _actor_user_id: string; _version_id: string }
+        Returns: Json
+      }
       save_store_product_input_draft: {
         Args: {
           _actor_user_id: string
@@ -17621,6 +17843,48 @@ export type Database = {
         }[]
       }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      spec037_authorize_import_job_draft: {
+        Args: {
+          _actor_id: string
+          _request_id: string
+          _source_fingerprint: string
+        }
+        Returns: boolean
+      }
+      spec037_claim_import_job: {
+        Args: {
+          _actor_id: string
+          _authorize_draft?: boolean
+          _extractor: string
+          _request_id: string
+          _source_fingerprint: string
+          _source_host: string
+          _source_kind: string
+          _source_provider: string
+          _source_url: string
+        }
+        Returns: {
+          attempt_number: number
+          claimed: boolean
+          existing_draft_id: string
+          job_state: string
+          retry_after: string
+        }[]
+      }
+      spec037_finish_import_job: {
+        Args: {
+          _actor_id: string
+          _attempt_number: number
+          _details: Json
+          _draft_id: string
+          _error_code: string
+          _error_stage: string
+          _error_summary: string
+          _outcome: string
+          _request_id: string
+        }
+        Returns: string
+      }
       split_halves_qr_path_is_locked: {
         Args: { p_path: string }
         Returns: boolean
@@ -17662,6 +17926,10 @@ export type Database = {
       store_inputs_match_config: {
         Args: { _config: Json; _values: Json }
         Returns: boolean
+      }
+      store_merchandise_sales_snapshot_v1: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
       }
       store_public_product_metadata: {
         Args: { kind: string; raw: Json }
