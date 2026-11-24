@@ -540,8 +540,9 @@ export const getScheduleInfo = createServerFn({ method: "GET" })
   });
 
 /** Server-owned scheduler: never change product visibility outside the readiness authority. */
-async function processDueStoreReleases() {
-  const { publishScheduledProduct } = await import("@/lib/store/product-authority.server");
+async function processDueStoreReleases(
+  publishScheduledProduct: typeof import("@/lib/store/product-authority.server").publishScheduledProduct,
+) {
   const { data: due, error: readError } = await supabaseAdmin
     .from("products")
     .select("id")
@@ -576,7 +577,8 @@ export const publishScheduledNow = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "deploy");
-    return processDueStoreReleases();
+    const { publishScheduledProduct } = await import("@/lib/store/product-authority.server");
+    return processDueStoreReleases(publishScheduledProduct);
   });
 
 // ============ AUDIT LOG ============
@@ -651,7 +653,8 @@ export const retryScheduledPublishes = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "deploy");
-    return processDueStoreReleases();
+    const { publishScheduledProduct } = await import("@/lib/store/product-authority.server");
+    return processDueStoreReleases(publishScheduledProduct);
   });
 
 // ============ VERSION DIFF ============
