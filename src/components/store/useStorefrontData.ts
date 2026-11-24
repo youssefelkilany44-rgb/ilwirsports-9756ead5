@@ -130,6 +130,7 @@ export type StorefrontSection = {
   image_url?: string | null;
   cta_label?: string | null;
   cta_href?: string | null;
+  featured_product_id?: string | null;
   sort?: number | null;
   body?: string;
   ends_at?: string;
@@ -159,6 +160,7 @@ export function normalizeSection(s: any): StorefrontSection {
     image_url: safeThemeMedia(p.image_url || p.hero_url || s.image_url),
     cta_label: text(p.cta_label ?? s.cta_label, 60),
     cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
+    featured_product_id: typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id) ? p.featured_product_id : null,
     sort: s.sort ?? null,
     ...(endsAt ? { ends_at: endsAt } : {}),
     ...(mobileImage ? { mobile_image_url: mobileImage } : {}),

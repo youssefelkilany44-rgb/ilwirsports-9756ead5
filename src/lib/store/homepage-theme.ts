@@ -38,6 +38,7 @@ const common = { theme_version: z.literal(1).optional() };
 const hero = z.object({
   ...common, eyebrow: copy(80), headline: copy(120), sub: copy(500), subtitle: copy(500),
   image_url: media, hero_url: media, mobile_image_url: media,
+  featured_product_id: z.string().uuid().nullable().optional(),
   cta_label: copy(60), cta_url: link, cta_href: link,
   alignment: z.enum(["left", "center", "right"]).optional(),
 }).strict();
@@ -105,7 +106,7 @@ export function projectReleasedHomepageSections(snapshot: unknown): HomepageSect
         section.payload.theme_version !== 1 ||
         (section.publish_at != null && Date.parse(section.publish_at) > Date.now()) || /^\s*\[qa\]/i.test(section.title ?? "") ||
         !["hero_banner", "countdown", "rich_text"].includes(section.kind)) continue;
-    if (section.kind === "hero_banner" && !section.payload.headline && !section.title) continue;
+    if (section.kind === "hero_banner" && !section.payload.headline && !section.title && !section.payload.featured_product_id) continue;
     if (section.kind === "rich_text" && !String(section.payload.body ?? "").trim()) continue;
     if (section.kind === "countdown" && !section.payload.ends_at) continue;
     seen.add(section.id);

@@ -23,7 +23,7 @@ const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
 describe("store grids collapse below 360px", () => {
   it("product grids are single-column base with a 360px two-column step", () => {
     const src = read("src/components/store/Storefront.tsx");
-    const grids = src.match(/grid grid-cols-1 min-\[360px\]:grid-cols-2 gap-3/g) ?? [];
+    const grids = src.match(/grid grid-cols-1 min-\[360px\]:grid-cols-2(?: lg:grid-cols-3)? gap-3/g) ?? [];
     // Four product grids + the loading skeleton share the rule.
     expect(grids.length).toBeGreaterThanOrEqual(5);
     // No bare two-column product grid remains (pillar strip is exempt: it

@@ -21,7 +21,7 @@ const fingerprint = (section_id:string, expected_updated_at:string, patch:unknow
 export default defineTool({
   name: TOOL,
   title: "Draft: edit store homepage section",
-  description: "Admin only. operation=proposal (default) retains the legacy audit-only proposal. operation=preview validates the exact working-copy patch and returns a confirm_token and expected_updated_at. operation=confirm with identical patch, token and version atomically stages the change and returns its durable audit receipt; the active published Store Version is unchanged. dry_run never writes.",
+  description: "Admin only. operation=proposal (default) retains the legacy audit-only proposal. operation=preview validates the exact working-copy patch and returns a confirm_token and expected_updated_at. operation=confirm with identical patch, token and version atomically stages the change and returns its durable audit receipt; the active published Store Version is unchanged. Use payload.featured_product_id for an eligible catalog product; preserve other payload fields. dry_run never writes.",
   inputSchema: {
     section_id: z.string().uuid(),
     patch: HomepagePatchSchema,

@@ -29,6 +29,7 @@ import {
   mayMentionShipping,
   orderHasBoostLine,
   orderHasDownloadLine,
+  isSimpleFreeDownloadReceipt,
   type QuoteLineLike,
 } from "@/lib/store/order-fulfilment";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
@@ -558,6 +559,7 @@ function SuccessPage() {
             orderId={order_id}
             isPaid={isPaid}
             isFreeOrder={isFreeOrder}
+            showReceiptQr={!isSimpleFreeDownloadReceipt(isFreeOrder, quoteLines)}
             status={signedInStatus}
             isGuest={false}
             viewerKey={authConfirmed ? user?.id ?? null : null}
@@ -750,6 +752,7 @@ function GuestReceiptView({
             guestToken={token}
             isPaid={isGuestPaid}
             isFreeOrder={isGuestFreeOrder}
+            showReceiptQr={!isSimpleFreeDownloadReceipt(isGuestFreeOrder, guestQuoteLines)}
             status={guestStatus}
             isGuest={!o?.accountLinked}
             viewerKey={viewerKey}

@@ -8483,3 +8483,7 @@ Source 3e14bdab0 / 108c16855 / b73bbbb02 / c4ed7c449 / 085512d58 pushed. HTML5 s
 
 ### Slice D follow-up - shared suppression fence
 - Marketing candidate supersedes prior SHA: 24AB1DEC1A8B1698028334E06D0ADD0570A5C9DAFADD3F06EA20C785EAB10D13. Existing public.suppressed_emails is now checked using normalized verified address in shared eligibility (preview/confirm/claim) and last provider-start fence. Case-insensitive suppression fixture rejects signed audience and start, preserves unstarted lease. Both exact candidate native marketing and combined wishlist regressions exit0. Wishlist SQL hash unchanged. No external provider send or activation; residual network race remains. Agent05 use latest bytes if not applied, otherwise forward repair only; verify actual suppression schema and integrated test before activation.
+### 2026-11-25 Spec037 A64-A70
+Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted storage renditions, adaptive featured/gallery frames, free-price display, QR policy, MCP media guidance. Fixed stale receipt mock and narrow skeleton. No migrations or payment changes. Release gate and deployment receipts remain separate.
+
+2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
