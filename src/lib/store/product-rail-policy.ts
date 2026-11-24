@@ -39,3 +39,12 @@ export function productRailBlockers(view:ProductRailView):string[]{
  if(view.active&&view.paid&&!view.rails.some(r=>r.effective))blockers.push("An active paid product requires a usable payment rail. Change global readiness or select another eligible rail.");
  return blockers;
 }
+
+/** Allowlisted, user-actionable errors. Never expose raw database or provider details. */
+export class ProductRailError extends Error {
+ constructor(readonly code: string, message: string) { super(message); this.name="ProductRailError"; }
+}
+export function productRailFailure(error: unknown): {code:string;message:string} {
+ if (error instanceof ProductRailError) return {code:error.code,message:error.message};
+ return {code:"product_rails_update_failed",message:"Product rail confirmation refused; preview again and reconcile any prior audit receipt."};
+}

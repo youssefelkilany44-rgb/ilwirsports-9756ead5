@@ -15,12 +15,14 @@ import paymentHistory from "../tools/store-get-payment-settings-history";
 import orderTimeline from "../tools/store-get-order-timeline";
 
 import productRails from "../tools/store-get-product-payment-rails";
+import setProductRails from "../tools/admin-set-product-payment-rails";
 
 import freeClaims from "../tools/store-get-free-claim-summary";
 
 export const agent2CommerceModule = {
   domain:"merchant",version:"1.0.0",
   tools:[
+    {tool:setProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Revision-bound product rail confirmation and durable receipt",workflow:"payment.product-rails"},
     {tool:freeClaims,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read committed free claims and recorded download attempts",workflow:"orders.free-claim-summary"},
     {tool:productRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read product and effective payment preferences",workflow:"payment.product-rails"},
     {tool:orderTimeline,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],

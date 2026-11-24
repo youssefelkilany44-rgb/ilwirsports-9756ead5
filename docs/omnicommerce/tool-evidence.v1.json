@@ -4098,7 +4098,7 @@
       "name": "admin_set_product_payment_rails",
       "file": "admin-set-product-payment-rails.ts",
       "handler_line": 9,
-      "source_sha256": "3457d5e60f11ba5a088b5c63788fce1ac2bb88dd4c6f7626a5f216c124c47745",
+      "source_sha256": "02e3c56686b77c9d4e490f919a88ef4ed08e1bdac89942402787e6401aa5c9f8",
       "input_schema_sha256": "330faccda828458a6a990b887422e47c9588ad5db28cbcf32c7e4eac0d7bc93d",
       "output_schema_sha256": "826eba3ff4ad89fa2ee5aabde050883b0f058479d0b2424eeaa086ca5d0c55b2",
       "policy": {

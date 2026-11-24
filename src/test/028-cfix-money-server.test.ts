@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
     guest_email: null,
   },
   writes: [] as Record<string, unknown>[],
+  entitlements: [] as {id:string;kind:string}[],
+  entitlementError: null as {message:string}|null,
   settings: null as Record<string, unknown> | null,
   settingsError: null as { message: string } | null,
   settingsThrows: false,
@@ -58,6 +60,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: h.rpc,
     from(table: string) {
+      if(table==="order_entitlements")return {select:()=>({eq:async()=>({data:h.entitlements,error:h.entitlementError})})};
       let update: Record<string, unknown> | null = null;
       const q: MockQuery = {
         select: () => q,
@@ -112,6 +115,7 @@ beforeEach(() => {
   h.roles = ["admin"];
   h.order = { id: ORDER, status: "refund_requested", user_id: null, guest_email: null };
   h.writes = [];
+  h.entitlements=[]; h.entitlementError=null;
   h.settings = {
     duitnow_enabled: true,
     duitnow_qr_verified_at: "2026-11-01T00:00:00Z",
@@ -194,6 +198,14 @@ describe("generic order transition payment boundary", () => {
     expect(h.writes).toEqual([]);
   });
 
+  it("refuses a competition entitlement and a failed classification read before fulfillment",async()=>{
+    h.order.status="paid";
+    h.entitlements=[{id:"entry",kind:"flex_entry"}];
+    await expect(invoke("packed","paid")).rejects.toThrow(/cannot enter the store parcel workflow/);
+    h.entitlements=[];h.entitlementError={message:"unavailable"};
+    await expect(invoke("packed","paid")).rejects.toThrow(/order_classification_unavailable/);
+    expect(h.writes).toEqual([]);
+  });
   it("still permits a legitimate fulfilment transition and refuses a moderator", async () => {
     h.order.status = "paid";
     await expect(invoke("packed", "paid")).resolves.toMatchObject({
