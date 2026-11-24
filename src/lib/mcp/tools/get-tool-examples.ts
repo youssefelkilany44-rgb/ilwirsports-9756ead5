@@ -8,6 +8,17 @@ const examples:Readonly<Record<string,readonly unknown[]>>={
  introspect_store_schema:[{name:"echo"}],fetch_full_docs:[{id:"tool:echo"}],
  validate_tool_payload:[{name:"echo",payload_json:'{"text":"connection-check"}'}],
  omni_discover_capabilities:[{domain:"merchant",limit:5}],omni_get_error_playbook:[{code:"timeout"}],
+ store_remote_health:[{include_capabilities:false}],store_operations_health:[{limit:5}],
+ admin_list_products:[{limit:5}],store_list_orders:[{limit:5}],store_list_articles:[{limit:5}],
+ store_list_pages:[{offset:0,search:""}],store_list_section_types:[{}],store_media_library_list:[{offset:0,search:""}],
+ store_get_inventory_levels:[{limit:5}],store_list_low_stock:[{limit:5,threshold:10}],
+ store_get_brain_finance:[{weeks_ago:0}],store_list_workflow_runs:[{}],
+ admin_payments_health:[{reason:"Read-only payment readiness check"}],admin_article_agent_status:[{limit:5}],
+ validate_store_schema:[{payload_json:'{"title":"Validation example","product_kind":"digital_download","billing_model":"free"}'}],
+ validate_theme:[{payload_json:'{"title":"Validation example"}',require_publishable:false}],
+ validate_component_schema:[{kind:"homepage_section",payload_json:'{"kind":"rich_text","payload":{"body":"Validation example"}}'}],
+ validate_theme_codeblocks:[{language:"json",kind:"visual_document",code:'{"title":"Validation example"}'}],
+ omni_get_workflow_guide:[{workflow:"media_library"},{workflow:"visual_page"},{workflow:"inventory"},{workflow:"workflow_automation"}],
 };
 export default defineTool({
  name:"get_tool_examples",title:"Get schema-validated safe argument examples",
