@@ -1,3 +1,4 @@
+import {promotionRpc,readEmailPolicy,emailPreviewSchema,emailQueueReceiptSchema} from "./forward-promotion-db.server";
 /**
  * Spec 028 T092 — Campaign compliance server guardrails:
  *  - Consented-only audience filtering (`marketing_email_consent.opted_in = true`)
@@ -98,9 +99,9 @@ export async function loadConsentedMarketingRecipients(
   }
 
   if (candidateIds.length>500) throw new Error("email_audience_over_500");
-  const result=await supabaseAdmin.rpc("omni_marketing_email_preview" as never,{p_users:candidateIds} as never);
+  const result=await promotionRpc("omni_marketing_email_preview",{p_users:candidateIds});
   if(result.error||!result.data)throw new Error("email_eligibility_unavailable");
-  const r=result.data as {consented_recipients:number;frequency_cap_suppressed:number;other_suppressed:number;eligible_user_ids:string[]};
+  const r=emailPreviewSchema.parse(result.data);
   const counts=[r.consented_recipients,r.frequency_cap_suppressed,r.other_suppressed];
   if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||!Array.isArray(r.eligible_user_ids)||r.eligible_user_ids.some(id=>!candidateIds.includes(id))||new Set(r.eligible_user_ids).size!==r.eligible_user_ids.length||r.consented_recipients!==r.frequency_cap_suppressed+r.other_suppressed+r.eligible_user_ids.length||r.consented_recipients>candidateIds.length)throw new Error("email_eligibility_invalid");
   return {candidateIds,consentedCount:r.consented_recipients,cappedCount:r.frequency_cap_suppressed,otherSuppressed:r.other_suppressed,eligibleIds:r.eligible_user_ids};
@@ -124,8 +125,8 @@ export async function runCompliantEmailCampaign(args:{
  const {candidateIds,consentedCount,cappedCount,otherSuppressed,eligibleIds}=await loadConsentedMarketingRecipients(audience);
  const users=[...eligibleIds].sort();
  const fingerprint=fingerprintConfirmState({action:CONFIRM_TOOL,title:args.title,body:args.body,url,audience,locale:args.locale,requested:args.scheduledAt??null,deferred:schedule.deferred,scheduled: schedule.scheduledAt,candidate_users:[...candidateIds].sort(),consented_count:consentedCount,capped_count:cappedCount,other_suppressed:otherSuppressed,approved_users:users});
- const policy=await supabaseAdmin.from("omni_marketing_email_policy" as never).select("enabled").eq("id",true).maybeSingle();
- const active=process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"&&!policy.error&&(policy.data as {enabled?:boolean}|null)?.enabled===true;
+ const policy=await readEmailPolicy();
+ const active=process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"&&policy;
  if(!args.confirmToken){
   return {mode:"preview" as const,requires_confirmation:true as const,confirm_token:issueConfirmToken({actorId:args.actorId,tool:CONFIRM_TOOL,target:CONFIRM_TARGET,fingerprint}),
    preview:{title:args.title,body:args.body,url,audience_type:audience.type,locale:args.locale,consented_recipients:consentedCount,daily_cap_suppressed:cappedCount,other_suppressed:otherSuppressed,eligible_recipients:users.length,
@@ -137,9 +138,10 @@ export async function runCompliantEmailCampaign(args:{
  const redeemed=verifyConfirmToken({actorId:args.actorId,tool:CONFIRM_TOOL,token:args.confirmToken,target:CONFIRM_TARGET,fingerprint});
  if(!redeemed.ok)throw new Error("campaign_confirmation_"+redeemed.code);
  const due=schedule.scheduledAt??now.toISOString();
- const created=await supabaseAdmin.rpc("omni_create_marketing_email_campaign" as never,{p_actor:args.actorId,p_title:args.title,p_body:args.body,p_link:url,p_audience:audience,p_locale:args.locale,p_users:users,p_due:due,p_nonce:redeemed.nonce,p_fingerprint:fingerprint,p_candidates:[...candidateIds].sort()} as never);
+ const created=await promotionRpc("omni_create_marketing_email_campaign",{p_actor:args.actorId,p_title:args.title,p_body:args.body,p_link:url,p_audience:audience,p_locale:args.locale,p_users:users,p_due:due,p_nonce:redeemed.nonce,p_fingerprint:fingerprint,p_candidates:[...candidateIds].sort()});
  if(created.error||!created.data)throw new Error("email_campaign_queue_unavailable");
- const receipt=created.data as {campaign_id:string;status:"queued";approved_recipients:number;scheduled_for:string;replayed?:boolean};
+ const receipt=emailQueueReceiptSchema.parse(created.data);
+ if(receipt.approved_recipients!==users.length)throw new Error("email_campaign_receipt_invalid");
  // Commit receipt is authoritative; audit failure does not pretend queue failed.
  let audit_failed=false;
  try{if(!receipt.replayed)await recordAdminAudit({actorId:args.actorId,action:"campaign.email_queued",resourceType:"notification_campaign",resourceId:receipt.campaign_id,metadata:{approved_recipients:receipt.approved_recipients,scheduled_for:receipt.scheduled_for}});}catch{audit_failed=true;}

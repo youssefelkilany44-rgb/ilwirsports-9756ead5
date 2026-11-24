@@ -1,3 +1,4 @@
+import {promotionRpc,emailSettleReceiptSchema} from "./forward-promotion-db.server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { marketingTransport } from "@/lib/email/marketing-transport.server";
@@ -67,9 +68,9 @@ export async function dispatchMarketingCampaign(id:string){
  if(!process.env.LOVABLE_API_KEY||!process.env.SIGNED_ACTION_SECRET||process.env.SIGNED_ACTION_SECRET.length<32)return {state:"provider_unavailable"};
  return processMarketingCampaignRecipient(id,{
   secret:process.env.SIGNED_ACTION_SECRET,transport:marketingTransport,
-  async claim(campaignId){const r=await supabaseAdmin.rpc("omni_marketing_email_claim_next" as never,{p_id:campaignId} as never);if(r.error||!r.data)throw new Error("marketing_claim_unavailable");return r.data;},
+  async claim(campaignId){const r=await promotionRpc("omni_marketing_email_claim_next",{p_id:campaignId});if(r.error||!r.data)throw new Error("marketing_claim_unavailable");return r.data;},
   async verifiedEmail(userId){const r=await supabaseAdmin.auth.admin.getUserById(userId);if(r.error)throw new Error("marketing_address_unavailable");return r.data.user?.email_confirmed_at?r.data.user.email??null:null;},
-  async begin(campaignId,token,userId,email){const r=await supabaseAdmin.rpc("omni_marketing_email_validate_lease" as never,{p_id:campaignId,p_token:token,p_user:userId,p_email:email} as never);if(r.error)throw new Error("marketing_start_unavailable");return r.data===true;},
-  async settle(campaignId,token,userId,outcome,providerId){const r=await supabaseAdmin.rpc("omni_marketing_email_settle" as never,{p_id:campaignId,p_token:token,p_user:userId,p_outcome:outcome,p_provider_id:providerId} as never);if(r.error||!r.data)throw new Error("marketing_receipt_unavailable");}
+  async begin(campaignId,token,userId,email){const r=await promotionRpc("omni_marketing_email_validate_lease",{p_id:campaignId,p_token:token,p_user:userId,p_email:email});if(r.error)throw new Error("marketing_start_unavailable");return r.data===true;},
+  async settle(campaignId,token,userId,outcome,providerId){const r=await promotionRpc("omni_marketing_email_settle",{p_id:campaignId,p_token:token,p_user:userId,p_outcome:outcome,p_provider_id:providerId});if(r.error)throw new Error("marketing_receipt_unavailable");const receipt=emailSettleReceiptSchema.parse(r.data);if(receipt.provider_accepted!==(outcome==="accepted"))throw new Error("marketing_receipt_mismatch");}
  });
 }

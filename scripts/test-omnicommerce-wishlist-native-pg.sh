@@ -27,7 +27,7 @@ u=00000000-0000-4000-8000-000000000021
 w=00000000-0000-4000-8000-000000000031
 g=00000000-0000-4000-8000-000000000032
 q -c "INSERT INTO products VALUES('$p','kit','Kit','MYR',1000,'one_time','physical',false,false,true,NULL); INSERT INTO product_variants VALUES('$v','$p',NULL,'M','Green',NULL,12,12); INSERT INTO auth.users VALUES('$u','user@example.invalid',now()); INSERT INTO wishlists(id,user_id,product_id,created_at) VALUES('$w','$u','$p',now()-interval '1 hour'); INSERT INTO wishlists(id,guest_email,user_id,product_id,created_at) VALUES('$g','guest@example.invalid',NULL,'$p',now()-interval '1 hour'); INSERT INTO marketing_email_consent(user_id,opted_in,opted_in_at) VALUES('$u',true,now()); INSERT INTO wishlist_alert_events(kind,product_id,old_value,new_value,event_key) VALUES('price_drop','$p',1200,1000,'legacy')" >/dev/null
-q -f specs/omnicommerce-agent04-growth/wishlist-alert-delivery.sql >/dev/null
+q -f supabase/migrations/20261124224700_omnicommerce_wishlist_alert_delivery.sql >/dev/null
 test "$(q -c "SELECT delivery_state FROM wishlist_alert_events WHERE event_key='legacy'")" = legacy_unverified
 test "$(q -c "SELECT omni_wishlist_alert_claim()->>'state'")" = disabled
 if q -c "SET ROLE authenticated; SELECT omni_wishlist_alert_claim()" >"$tmp/acl" 2>&1;then exit 1;fi

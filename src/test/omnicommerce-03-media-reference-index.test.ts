@@ -28,7 +28,7 @@ beforeAll(async()=>{
  CREATE TYPE public.app_role AS ENUM('admin','super_admin','store_manager');
  CREATE FUNCTION public.has_role(uuid,public.app_role) RETURNS boolean LANGUAGE SQL AS 'SELECT $1 = ''${actor}''::uuid AND $2 = ''admin''::public.app_role';`);
  await db.exec(readFileSync("supabase/migrations/20261124223100_omnicommerce_media_library.sql","utf8"));
- await db.exec(readFileSync("specs/omnicommerce-agent03-media/media-lineage.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20261124223750_omnicommerce_media_lineage.sql","utf8"));
  await db.query("INSERT INTO public.store_media_assets(id,sha256,path,mime,bytes,name,folder,actor) VALUES($1,$2,$3,'image/png',12,'approved','',$4)",[asset,sha,"library/"+sha+".png",actor]);
  for(const [table,key,fields,rev] of sources){
   const columns=fields.map(f=>'"'+f+'" text').join(",");
@@ -37,7 +37,7 @@ beforeAll(async()=>{
  // Existing rows have no trigger capture until transactional backfill.
  await db.query("INSERT INTO public.products(id,thumb_url,metadata) VALUES($1,$2,$3),($4,$5,$6)",[id(10),path(),JSON.stringify({x:path()}),id(20),path(other),JSON.stringify({x:path()})]);
  await db.query("INSERT INTO public.store_visual_page_revisions(page_id,revision,document) VALUES($1,1,$2),($1,2,$3)",[id(30),path(),path()]);
- await db.exec(readFileSync("specs/omnicommerce-agent03-media/media-reference-index.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20261124224600_omnicommerce_media_reference_index.sql","utf8"));
 },30000);
 afterAll(()=>db.close());
 describe("transactional known-source media index",()=>{

@@ -1,8 +1,8 @@
+import {promotionRpc} from "@/lib/email/forward-promotion-db.server";
 /** Durable wishlist promotion worker. Uses the existing event/log tables and
  * shared marketing transport; never converts a wishlist save into consent.
  * Candidate migration and explicit operator activation required. */
 import {z} from "zod";
-import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {marketingTransport} from "@/lib/email/marketing-transport.server";
 import {marketingFooter,MARKETING_PURPOSE,type MarketingTransport} from "@/lib/email/marketing-send";
 import {marketingMailHeaders,signUnsubscribeToken,unsubscribeUrlFor} from "@/lib/email/marketing-consent";
@@ -87,16 +87,13 @@ export async function drainWishlistAlerts(limit=3):Promise<DrainResult>{
  const out:DrainResult={events:0,sent:0,skipped:0,failed:0,ambiguous:0,state:"idle",basis:"events_are_steps_sent_is_provider_acceptance",inbox_delivered:null};
  if(process.env.ILWIR_OMNI_WISHLIST_ALERTS_ENABLED!=="1")return {...out,state:"disabled"};
  if(!process.env.LOVABLE_API_KEY||!process.env.SIGNED_ACTION_SECRET||process.env.SIGNED_ACTION_SECRET.length<32)return {...out,state:"provider_unavailable",failed:1};
- async function rpc(name:string,args:Record<string,unknown>={}){
-  const r=await supabaseAdmin.rpc(name as never,args as never);
-  if(r.error||!r.data)throw new Error("alert_database_unavailable");return r.data;
- }
+ const required=async(p:PromiseLike<{data:unknown;error:unknown}>)=>{const r=await p;if(r.error||!r.data)throw new Error("alert_database_unavailable");return r.data;};
  const deps:WishlistWorkerDeps={
   secret:process.env.SIGNED_ACTION_SECRET,transport:marketingTransport,
-  claim:()=>rpc("omni_wishlist_alert_claim"),
-  begin:(id,token,userId)=>rpc("omni_wishlist_alert_begin",{p_id:id,p_token:token,p_user:userId}),
-  retry:(id,token)=>rpc("omni_wishlist_alert_retry",{p_id:id,p_token:token}),
-  settle:(id,token,outcome,providerId)=>rpc("omni_wishlist_alert_settle",{p_id:id,p_token:token,p_outcome:outcome,p_provider_id:providerId}),
+  claim:()=>required(promotionRpc("omni_wishlist_alert_claim",{})),
+  begin:(id,token,userId)=>required(promotionRpc("omni_wishlist_alert_begin",{p_id:id,p_token:token,p_user:userId})),
+  retry:(id,token)=>required(promotionRpc("omni_wishlist_alert_retry",{p_id:id,p_token:token})),
+  settle:(id,token,outcome,providerId)=>required(promotionRpc("omni_wishlist_alert_settle",{p_id:id,p_token:token,p_outcome:outcome,p_provider_id:providerId})),
  };
  for(let i=0;i<Math.min(3,Math.max(1,Number.isFinite(limit)?Math.floor(limit):1));i++){
   try{

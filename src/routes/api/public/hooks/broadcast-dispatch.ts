@@ -45,10 +45,12 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
         // convert an approved email into an admin announcement.
         const emailResults: Array<{id:string;state:string}>=[];
         if(process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"){
-          const {data:emailDue,error:emailErr}=await supabaseAdmin.rpc("omni_marketing_email_due_campaigns" as never,{p_limit:3} as never);
-          if(emailErr||!Array.isArray(emailDue)||!emailDue.every(id=>typeof id==="string"))return Response.json({processed:results.length,results,email_state:"query_failed"},{status:503});
+          const {promotionRpc,emailDueSchema}=await import("@/lib/email/forward-promotion-db.server");
+          const {data:emailDue,error:emailErr}=await promotionRpc("omni_marketing_email_due_campaigns",{p_limit:3});
+          const parsedDue=emailDueSchema.safeParse(emailDue);
+          if(emailErr||!parsedDue.success)return Response.json({processed:results.length,results,email_state:"query_failed"},{status:503});
           const {dispatchMarketingCampaign}=await import("@/lib/email/marketing-campaign-worker.server");
-          for(const id of emailDue as string[]){
+          for(const id of parsedDue.data){
             try{const r=await dispatchMarketingCampaign(id);emailResults.push({id,state:r.state});}
             catch{emailResults.push({id,state:"receipt_unavailable"});}
           }
