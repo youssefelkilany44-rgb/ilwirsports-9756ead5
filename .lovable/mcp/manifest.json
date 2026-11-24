@@ -16726,6 +16726,25 @@
                 "buyer_resource": {
                   "type": "string"
                 },
+                "buyer_guidance_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "merchant_guidance_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tool_manifest_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "steps": {
                   "type": "array",
                   "items": {
@@ -16764,6 +16783,9 @@
                 "visible_tools",
                 "merchant_resource",
                 "buyer_resource",
+                "buyer_guidance_url",
+                "merchant_guidance_url",
+                "tool_manifest_url",
                 "steps",
                 "aliases",
                 "note"

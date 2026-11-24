@@ -11,6 +11,8 @@ import { privateMerchantResponse as privateResponse, merchantFailure as failure,
 import { configuredBindingPolicy, resolveVerifiedPrincipal, verifyClientBinding,
   type ClientBindingPolicy, type OmniVerifiedPrincipal } from "./principal.server";
 
+import { hasMerchantGuidanceAccess, MERCHANT_GUIDANCE } from "./merchant-guidance";
+
 type Mcp = ReturnType<typeof defineMcp>;
 type Options = NonNullable<Parameters<typeof createTanStackMcpHandler>[1]>;
 type RequestCtx = {request:Request};
@@ -71,7 +73,7 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
   const originalMcp=createTanStackMcpHandler(empty,options);
   const originalList=createTanStackListToolsHandler(empty,options);
   const originalInvoke=createTanStackInvokeToolHandler(empty,options);
-  async function scope(request:Request,full:boolean|(()=>Promise<boolean>)):Promise<{ok:true;definition:Mcp}|{ok:false;response:Response}>{
+  async function scope(request:Request,full:boolean|(()=>Promise<boolean>)):Promise<{ok:true;definition:Mcp;principal:OmniVerifiedPrincipal}|{ok:false;response:Response}>{
     let principal:OmniVerifiedPrincipal|undefined;
     let bindingDenied=false;
     // Closure state belongs to this request only. Probe response is never sent
@@ -98,7 +100,7 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
     const verified=principal as OmniVerifiedPrincipal;
     const allowed=new Set(getVisibleOmniTools(catalog,verified).map(t=>t.name));
     const tools=mcp.tools.filter(t=>allowed.has(t.name));
-    return {ok:true,definition:defineMcp({...mcp,tools,instructions:
+    return {ok:true,principal:verified,definition:defineMcp({...mcp,tools,instructions:
       verified.staffRoles.includes("admin")||verified.staffRoles.includes("super_admin")?mcp.instructions:scopedInstructions})};
   }
   const handlers = {
@@ -115,6 +117,16 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
       if(!scoped.ok)return privateResponse(scoped.response);
       if(!["GET","HEAD"].includes(ctx.request.method))return privateResponse(await originalList(ctx));
       return privateResponse(await createTanStackListToolsHandler(scoped.definition,options)(ctx));
+    },
+    async guidance(ctx:RequestCtx){
+      if(ctx.request.method==="OPTIONS")return privateResponse(await originalList(ctx));
+      const scoped=await scope(ctx.request,true);
+      if(!scoped.ok)return privateResponse(scoped.response);
+      if(!hasMerchantGuidanceAccess(scoped.principal))return privateResponse(failure(403,"forbidden"));
+      if(!["GET","HEAD"].includes(ctx.request.method))return privateResponse(new Response(null,{status:405,headers:{Allow:"GET, HEAD, OPTIONS"}}));
+      return privateResponse(new Response(ctx.request.method==="HEAD"?null:MERCHANT_GUIDANCE,{
+        headers:{"Content-Type":"text/markdown; charset=utf-8","X-Content-Type-Options":"nosniff"},
+      }));
     },
     async invoke(ctx:InvokeCtx){
       if(ctx.request.method==="OPTIONS")return privateResponse(await originalInvoke(ctx));
@@ -133,6 +145,7 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
   return {
     mcp:(ctx:RequestCtx)=>safely(()=>handlers.mcp(ctx)),
     list:(ctx:RequestCtx)=>safely(()=>handlers.list(ctx)),
+    guidance:(ctx:RequestCtx)=>safely(()=>handlers.guidance(ctx)),
     invoke:(ctx:InvokeCtx)=>safely(()=>handlers.invoke(ctx)),
   };
 }

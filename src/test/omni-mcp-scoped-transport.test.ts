@@ -70,6 +70,39 @@ async function json(response:Response){
   return JSON.parse(raw.startsWith("event:")||raw.startsWith("data:")?raw.split("\n").find(x=>x.startsWith("data:"))!.slice(5).trim():raw);
 }
 describe("actual SDK role-filtered MCP and companion transports",()=>{
+  it("serves guidance only to a signed resource-bound admin with no-store headers",async()=>{
+    const url="https://ilwirsports.app/.mcp/merchant-guidance.md";
+    for(const sub of [CUSTOMER,MANAGER,HOST,DUAL]){
+      const r=await route.guidance({request:req("GET",url,await token(sub))});
+      expect(r.status).toBe(403);
+      expect(await r.text()).not.toContain("Authorized merchant agent guidance");
+      expect(r.headers.get("cache-control")).toBe("no-store");
+    }
+    const missing=await route.guidance({request:req("GET",url)});
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get("www-authenticate")).toBeTruthy();
+    const expired=await route.guidance({request:req("GET",url,await token(ADMIN,{exp:1}))});
+    expect(expired.status).toBe(401);
+    const other=await route.guidance({request:req("GET",url,await token(ADMIN,{resource:"https://other.example/mcp"}))});
+    expect(other.status).toBe(403);
+    const unavailable=await route.guidance({request:req("GET",url,await token(OUTAGE))});
+    expect(unavailable.status).toBe(503);
+    const t=await token(ADMIN);
+    const allowed=await route.guidance({request:req("GET",url,t)});
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("content-type")).toContain("text/markdown");
+    expect(allowed.headers.get("cache-control")).toBe("no-store");
+    expect(allowed.headers.get("vary")?.toLowerCase()).toContain("authorization");
+    expect(await allowed.text()).toContain("Authorized merchant agent guidance");
+    const head=await route.guidance({request:req("HEAD",url,t)});
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    const post=await route.guidance({request:req("POST",url,t,{})});
+    expect(post.status).toBe(405);
+    expect(await post.text()).toBe("");
+    const preflight=await route.guidance({request:req("OPTIONS",url)});
+    expect(await preflight.text()).not.toContain("Authorized merchant agent guidance");
+  });
   it("calls the actual contact tool via SDK with its published schema, default masking and structured failure",async()=>{
     const contact=(await import("@/lib/mcp/tools/get-my-account-contact-status")).default;
     const backend=await import("@/lib/mcp/tools/_admin");

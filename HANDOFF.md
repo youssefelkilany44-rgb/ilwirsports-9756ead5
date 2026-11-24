@@ -8438,3 +8438,5 @@ Agent01 legacy diagnostic contracts: 214/46/167; 43/43 focused tests, final inde
 Agent01 Round6 import receipt/read contract: 65/65 focused + 20/20 signed SDK/manifest; independent corrective delta PASS. 214/47/167, zero orphan. Source-hash legacy boundary and concurrent replay read-back; alias disparity still open. See docs/omnicommerce/agent01-round6-import-receipts.md.
 
 Agent01 Round6 typed product audit list/export: 214/49/167, 35/35 combined source checks + final test-only 15/15; redacted JSON paths, exact count/cursor and null actor correctness. See docs/omnicommerce/agent01-round6-audit-read.md.
+
+Agent01 Round6 guidance: docs/omnicommerce/agent01-round6-agent-guidance.md; buyer/merchant HTTP guidance, corrected advertised shopper schema, 46/46 tests and independent static PASS. Agent05 owns integration/release; no native resource/prompt claim.
