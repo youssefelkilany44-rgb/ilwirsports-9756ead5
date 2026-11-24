@@ -1,3 +1,10 @@
+import learnIlwirApiTool from "./tools/learn-ilwir-api";
+import searchDocsChunksTool from "./tools/search-docs-chunks";
+import fetchFullDocsTool from "./tools/fetch-full-docs";
+import introspectStoreSchemaTool from "./tools/introspect-store-schema";
+import getApiVersionTool from "./tools/get-api-version";
+import getDeprecationsTool from "./tools/get-deprecations";
+import getToolExamplesTool from "./tools/get-tool-examples";
 import getToolHelpTool from "./tools/get-tool-help";
 import validateToolPayloadTool from "./tools/validate-tool-payload";
 import getMyPermissionsTool from "./tools/get-my-permissions";
@@ -414,6 +421,13 @@ export default defineMcp({
     hostGetPaymentReceiptTool,
     getSessionLineupTool,
     pickMyLineupSpotTool,
+    learnIlwirApiTool,
+    searchDocsChunksTool,
+    fetchFullDocsTool,
+    introspectStoreSchemaTool,
+    getApiVersionTool,
+    getDeprecationsTool,
+    getToolExamplesTool,
     getToolHelpTool,
     validateToolPayloadTool,
     getMyPermissionsTool,

@@ -8406,3 +8406,6 @@ BLOCKED: Independent Agent 1 financial/RLS/refund review, target migration prefl
 
 ## 2026-11-24 OmniCommerce Agent01 developer preflight sub-lane
 Isolated feat/omnicommerce-01-developer-r3 from e2bf61f3b; see docs/omnicommerce/agent01-round3-developer-preflight.md. Three new read-only typed guidance tools, 176 registered, 6 output declarations. Source tests 42/42; no production changes or full acceptance. Coordinate with original Agent01 and Agent05 before integration.
+
+## 2026-11-24 Agent01 Round4 developer reference
+See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional real read-only tools, 183 source registrations, 13 output declarations, 41/41 regression. Merge through Agent05 and regenerate combined registry; no production acceptance.
