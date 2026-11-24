@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { matchesShippingReceipt } from "@/lib/store/merchant-audit-replay";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
@@ -63,14 +64,14 @@ export default defineTool({
       if (input.action === "confirm" && input.diff_hash) {
         const key = createHash("sha256").update("mcp-shipping-rate:" + input.diff_hash).digest("hex");
         const { data: prior, error } = await sb.from("store_audit_log")
-          .select("id,actor,action,entity").eq("idempotency_key", key).maybeSingle();
+          .select("id,actor,action,entity,after").eq("idempotency_key", key).maybeSingle();
         if (error) return errorResult("Could not verify past shipping changes.", "audit_read_failed");
         if (prior) {
           if (prior.actor === guard.userId && prior.action === "mcp.store_manage_shipping_policy" &&
-              prior.entity === "shipping_rates") {
+              prior.entity === "shipping_rates" && change && matchesShippingReceipt(prior.after, change)) {
             return jsonResult({ mode: "already_applied", changed: false, audit_id: prior.id }, "shipping_policy");
           }
-          return errorResult("Another operation used this key.", "idempotency_conflict");
+          return errorResult("This confirmation key was used for a different or unverifiable rate. Preview the requested rate again.", "idempotency_conflict");
         }
       }
       const snapshot = await readRates();
@@ -105,7 +106,11 @@ export default defineTool({
         p_rate_cents: change.rate_cents, p_free_above_cents: change.free_above_cents, p_key: key,
       });
       if (error) {
-        const stale = String(error.message ?? "").includes("MERCHANT_STALE");
+        const message = String(error.message ?? "");
+        if (message.includes("MERCHANT_IDEMPOTENCY_CONFLICT")) {
+          return errorResult("This confirmation key belongs to a different operation. Preview again.", "idempotency_conflict");
+        }
+        const stale = message.includes("MERCHANT_STALE");
         return errorResult(stale ? "Shipping rates changed; preview again." :
           "Could not apply shipping rate safely; no partial policy change was committed.",
           stale ? "stale_preview" : "apply_failed");

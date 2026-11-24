@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import priceTool, {kitPriceFingerprint,kitPricesFromInput} from "@/lib/mcp/tools/store-manage-kit-prices";
 import shippingTool, {shippingPolicyFingerprint} from "@/lib/mcp/tools/store-manage-shipping-policy";
 const P="fcab8016-5601-4470-92fe-851983087dfb";
@@ -107,6 +108,34 @@ describe("Merchant MCP tools: contract, role, and preview/confirm",()=>{
    expect(fail.structuredContent.error.code).toBe("missing_rate_details");
    const listed:any=await (shippingTool as any).handler({action:"list"},{} as any);
    expect(listed.structuredContent.shipping_policy.regions).toHaveLength(2);
+ });
+ it("kit replay only acknowledges the identical audited price target", async()=>{
+   const preview:any=await (priceTool as any).handler(priceArgs,{} as any);
+   const hash=preview.structuredContent.kit_prices.diff_hash;
+   G.records.store_audit_log=[{id:"a",actor:"actor-1",action:"mcp.store_manage_kit_prices",entity_id:P,
+     idempotency_key:createHash("sha256").update("mcp-kit-prices:"+hash).digest("hex"),after:{prices:kitPricesFromInput(prices)}}];
+   const confirm={...priceArgs,confirm:true,diff_hash:hash};
+   expect((await (priceTool as any).handler(confirm,{})).structuredContent.kit_prices.mode).toBe("already_applied");
+   const conflict=await (priceTool as any).handler({...confirm,prices:{...prices,match_kit_cents:7600}},{});
+   expect(conflict.structuredContent.error.code).toBe("idempotency_conflict");
+   G.records.store_audit_log[0].after=null;
+   expect((await (priceTool as any).handler(confirm,{})).structuredContent.error.code).toBe("idempotency_conflict");
+   expect(G.rpc).not.toHaveBeenCalled();
+ });
+ it("shipping replay binds region, amount, threshold and currency",async()=>{
+   const preview:any=await (shippingTool as any).handler(shippingArgs,{});
+   const hash=preview.structuredContent.shipping_policy.diff_hash;
+   G.records.store_audit_log=[{id:"a",actor:"actor-1",action:"mcp.store_manage_shipping_policy",entity:"shipping_rates",
+     idempotency_key:createHash("sha256").update("mcp-shipping-rate:"+hash).digest("hex"),
+     after:{updated_rate:{region:"MY",currency:"MYR",rate_cents:0,free_above_cents:null}}}];
+   const confirm={...shippingArgs,action:"confirm",diff_hash:hash};
+   expect((await (shippingTool as any).handler(confirm,{})).structuredContent.shipping_policy.mode).toBe("already_applied");
+   for(const changed of [{region:"SG"},{rate_cents:500},{free_above_cents:1000}]){
+     expect((await (shippingTool as any).handler({...confirm,...changed},{})).structuredContent.error.code).toBe("idempotency_conflict");
+   }
+   G.records.store_audit_log[0].after.updated_rate.currency="USD";
+   expect((await (shippingTool as any).handler(confirm,{})).structuredContent.error.code).toBe("idempotency_conflict");
+   expect(G.rpc).not.toHaveBeenCalled();
  });
  it("safety annotations match actual capability categories",()=>{
    expect((priceTool as any).name).toBe("store_manage_kit_prices");

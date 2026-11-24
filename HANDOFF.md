@@ -8394,3 +8394,7 @@ BLOCKED: Independent Agent 1 financial/RLS/refund review, target migration prefl
 - Verified R6: 23/23 Spec037 suites 115/115 PASS; 8GB standalone tsc exit0; five-file scoped ESLint exit0; review-diff 69 files 0 findings; protected `pre-push-main-guard.cjs` exit0; staged whitespace check clean. No local production build per owner restriction.
 - Read-only production Chrome 5 widths on public Store/PDP: HTTP200, document no overflow, 10 screenshots in untracked `.agent2-evidence/r6-live-guest/`, but seven request failures and one page error, PDP heading not established, admin route unauthenticated. It is BASELINE not R6 acceptance. Local Vite preview failed native OOM before listening on 4175. No authenticated admin/member/video-error interaction verification.
 - No financial/stock/payment/shipping/publication/database writes, no Agent3 Storefront edits, no release or live acceptance. Continue from Agent2 lane `docs/agentic/bus/lanes/SPEC037_AGENT2.md`, preserve scratch/evidence and ask Agent5 to coordinate reviewed merge after protected CI/release clearance.
+
+
+## OmniCommerce Agent 02 ? 2026-11-24
+See docs/agentic/omnicommerce/agent02-commerce-handoff.md for isolated commerce replay hardening, QA evidence and Agent 5 migration instructions. Partial scope only; no production DDL or deployment.
