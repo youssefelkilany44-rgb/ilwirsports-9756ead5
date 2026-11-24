@@ -24,6 +24,11 @@ const equivalents = new Map([
   ["diagnose_tool_error", "omni_get_error_playbook"],
   ["get_tool_examples", "omni_get_workflow_guide"],
 ]);
+const curated=JSON.parse(readFileSync(resolve(dir,"candidate-equivalents.v1.json"),"utf8").replace(/^\uFEFF/,""));
+for(const [name, entry] of Object.entries(curated)){
+  assert.ok(names.has(entry.tool), "unknown candidate handler "+entry.tool);
+  equivalents.set(name,entry.tool);
+}
 const rows = [];
 let section=0, domain=0;
 // Domain 20 is cross-lane: concrete owners rather than an unowned catch-all.
@@ -42,7 +47,7 @@ const row = (id, lineNo, text, name=null) => {
   const present = candidate && names.has(candidate);
   return { requirement_id:id, master_spec_section: domain ? `6/Domain ${domain} line ${lineNo}` : `${section} line ${lineNo}`,
     requirement_text:text, shopify_reference:reference(), assigned_agent:owner(name), tool_name:name,
-    existing_implementation:present ? `Candidate source registration: ${candidate}; semantic and permission coverage requires review` : null,
+    existing_implementation:present ? `Candidate source registration: ${candidate}; semantic and permission coverage requires review${curated[name]?.scope ? "; "+curated[name].scope : ""}` : null,
     handler_path:present ? handlers.get(candidate) ?? null : null,
     status:present ? "IN_PROGRESS" : "NOT_STARTED", database_dependency:null,test_path:null,commit_sha:null,
     deployment_receipt:null,live_acceptance_evidence:null,blocker:null, stages:{implementation:present ? "IN_PROGRESS" : "NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"} };
@@ -80,6 +85,7 @@ if(existsSync(target)){
     const old=prev.get(r.requirement_id);
     if(!old)continue;
     for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages","backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"]) if(old[k]!=null)r[k]=old[k];
+    if(r.existing_implementation && r.stages.implementation==="NOT_STARTED")r.stages.implementation="IN_PROGRESS";
     if(["CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
   }
 }
