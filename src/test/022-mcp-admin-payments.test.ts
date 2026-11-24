@@ -1,5 +1,5 @@
 import type { ToolContext } from "@lovable.dev/mcp-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import adminPaymentsActionTool from "@/lib/mcp/tools/admin-payments-action";
 import adminPaymentsHealthTool from "@/lib/mcp/tools/admin-payments-health";
 
@@ -122,7 +122,10 @@ const PAYOUT_ID = "55555555-5555-4555-8555-555555555555";
 const ORDER_ID = "66666666-6666-4666-8666-666666666666";
 
 describe("T065 MCP admin_payments_action & admin_payments_health", () => {
+  afterEach(()=>vi.unstubAllEnvs());
   beforeEach(() => {
+    for(const name of ["HITPAY_SANDBOX_API_KEY","HITPAY_SANDBOX_SALT","HITPAY_SANDBOX_WEBHOOK_SALT"])vi.stubEnv(name,"fixture-present");
+    for(const name of ["HITPAY_LIVE_API_KEY","HITPAY_LIVE_SALT","HITPAY_LIVE_WEBHOOK_SALT"])vi.stubEnv(name,"");
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
     state.usedNonces = new Set();
@@ -338,13 +341,33 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
         HITPAY_SANDBOX_WEBHOOK_SALT: true,
       },
       live: {
-        HITPAY_LIVE_API_KEY: false,
+        HITPAY_LIVE_API_KEY: true,
         HITPAY_LIVE_SALT: false,
         HITPAY_LIVE_WEBHOOK_SALT: false,
       },
     });
   });
 
+  it("validates diagnostic shape, strips unexpected credential fields and labels fingerprints as environment-only",async()=>{
+    state.saltCandidateReport.mockResolvedValue([{name:"HITPAY_SANDBOX_WEBHOOK_SALT",fingerprint:"a1b2c3",length:32,value:"PRIVATE_SALT"}]);
+    const r=await invokePaymentsHealthTool({reason:"Check local configuration metadata"});
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent.salt_fingerprint_scope).toBe("environment_only");
+    expect(r.structuredContent.salt_fingerprints.event).toEqual([{name:"HITPAY_SANDBOX_WEBHOOK_SALT",fingerprint:"a1b2c3",length:32}]);
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_SALT");
+    state.saltCandidateReport.mockResolvedValue([{name:"PRIVATE_SALT",fingerprint:"not-valid",length:32}]);
+    const denied=await invokePaymentsHealthTool({reason:"Check invalid diagnostic metadata"});
+    expect(denied.structuredContent.error.code).toBe("backend_unavailable");
+    expect(JSON.stringify(denied)).not.toContain("PRIVATE_SALT");
+  });
+  it("distinguishes exact variable presence, unavailable probes and private audit text",async()=>{
+    for(const name of ["HITPAY_SANDBOX_API_KEY","HITPAY_SANDBOX_SALT","HITPAY_SANDBOX_WEBHOOK_SALT"])vi.stubEnv(name,"");
+    const r=await invokePaymentsHealthTool({reason:"PRIVATE_REQUEST_TEXT"});
+    expect(r.structuredContent.secret_names.sandbox).toEqual({HITPAY_SANDBOX_API_KEY:false,HITPAY_SANDBOX_SALT:false,HITPAY_SANDBOX_WEBHOOK_SALT:false});
+    expect(r.structuredContent.environments.sandbox.apiKey).toBe(true);
+    expect(r.structuredContent.runtime.live).toEqual({state:"unavailable",ready:false,credential_source:null});
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_REQUEST_TEXT");
+  });
   it("uses actual owner settings and Vault readiness over stale sandbox environment", async () => {
     state.resolveHitpayCurrentMode.mockResolvedValue({
       mode: "live", modeSource: "settings",
@@ -362,7 +385,7 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     expect(body.environment_mode).toBe("sandbox");
     expect(body.environment_ready).toBe(true);
     expect(body.runtime.mode_source).toBe("settings");
-    expect(body.runtime.live).toEqual({ready:true,credential_source:"vault"});
+    expect(body.runtime.live).toEqual({state:"resolved",ready:true,credential_source:"vault"});
     expect(body.secret_names.live.HITPAY_LIVE_API_KEY).toBe(false);
     expect(body.credential_presence_scope).toBe("environment_only");
     expect(JSON.stringify(body)).not.toContain(FAKE_LIVE_KEY);
