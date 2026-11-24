@@ -4098,7 +4098,7 @@
       "name": "admin_set_product_payment_rails",
       "file": "admin-set-product-payment-rails.ts",
       "handler_line": 9,
-      "source_sha256": "02e3c56686b77c9d4e490f919a88ef4ed08e1bdac89942402787e6401aa5c9f8",
+      "source_sha256": "0ea5f0f6b0d5487d544ba0a4b67a90a471fa4c166808157cdd2fb85602c12b29",
       "input_schema_sha256": "330faccda828458a6a990b887422e47c9588ad5db28cbcf32c7e4eac0d7bc93d",
       "output_schema_sha256": "826eba3ff4ad89fa2ee5aabde050883b0f058479d0b2424eeaa086ca5d0c55b2",
       "policy": {
@@ -6836,6 +6836,44 @@
         }
       ],
       "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_bulk_product_payment_rails",
+      "file": "store-bulk-product-payment-rails.ts",
+      "handler_line": 10,
+      "source_sha256": "034adeb46685376e607fd8b5f74b4d597b52509cd10baad288baacaff5e4b664",
+      "input_schema_sha256": "ae6f8687111773b5b146f081d7fe7b0eb333787ec8b670e405fcf5994de2eb81",
+      "output_schema_sha256": "6e7174a8029124826fa927a65acecfd799ecebd7765a0629272df063cd9a6120",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "bounded signed per-product payment rail confirmations; no credential access",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 10
+        }
+      ],
+      "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
       "schema_status": "declared_output",

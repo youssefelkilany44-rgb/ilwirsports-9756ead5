@@ -111,3 +111,5 @@ add(["store_reconcile_channel_prices"], {domain:"ai_operations",access:"admin",a
 add(["validate_component_schema","validate_theme","validate_theme_codeblocks","validate_workflow"],{domain:"developer",access:"admin",audience:ADMIN,authority:"verified caller role and owning tool visibility; no target execution",resource_scope:"canonical visual page, homepage and workflow validation only"});
 
 add(["store_get_product_payment_rails","store_get_free_claim_summary"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"masked rail policy and aggregate verified free claims; no credentials or recipient identifiers"});
+
+add(["store_bulk_product_payment_rails"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"bounded signed per-product payment rail confirmations; no credential access"});

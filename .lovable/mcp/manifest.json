@@ -7291,7 +7291,7 @@
       {
         "name": "admin_set_product_payment_rails",
         "title": "Preview and confirm product payment rails",
-        "description": "Staff only. Preview exact product and global configuration revisions, saved and effective rails, and blockers. Confirm with identical rails, both revisions and the actor-bound token after explicit user approval. Durable audit receipt; no credentials. Active paid products require an effective rail; boost XP HitPay only.",
+        "description": "Staff only. Preview exact product and global configuration revisions, saved and effective rails, and blockers. Confirm with identical rails, both revisions and the actor-bound confirm_token after explicit user approval. Durable audit receipt; no credentials. Active paid products require an effective rail; boost XP HitPay only.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -13407,6 +13407,326 @@
                 "revoked_entitlements",
                 "allowed_download_attempts",
                 "denied_download_attempts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_bulk_product_payment_rails",
+        "title": "Preview and confirm selected product payment rails",
+        "description": "Staff only. Preview at most 10 published non-QA products; return each product's effective rails, blockers and signed token. After explicit approval, confirm exact eligible product commands with both revisions and token. Independent transactions and per-product receipts; partial success is possible. No payment or secret changes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "enum": [
+                "preview",
+                "confirm"
+              ]
+            },
+            "product_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 10
+            },
+            "payment_rails": {
+              "type": "object",
+              "properties": {
+                "hitpay": {
+                  "type": "boolean"
+                },
+                "whatsapp": {
+                  "type": "boolean"
+                },
+                "duitnow": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ],
+              "additionalProperties": false
+            },
+            "commands": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "payment_rails": {
+                    "$ref": "#/properties/payment_rails"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  },
+                  "configuration_revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  },
+                  "confirm_token": {
+                    "type": "string",
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "payment_rails"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 10
+            }
+          },
+          "required": [
+            "phase"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "preview",
+                    "confirm"
+                  ]
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "result": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "const": "preview"
+                                  },
+                                  "current": {
+                                    "type": "object",
+                                    "properties": {
+                                      "product_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "revision": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{32}$"
+                                      },
+                                      "configuration_revision": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{32}$"
+                                      },
+                                      "paid": {
+                                        "type": "boolean"
+                                      },
+                                      "active": {
+                                        "type": "boolean"
+                                      },
+                                      "boost": {
+                                        "type": "boolean"
+                                      },
+                                      "saved": {
+                                        "type": "object",
+                                        "properties": {
+                                          "hitpay": {
+                                            "type": "boolean"
+                                          },
+                                          "whatsapp": {
+                                            "type": "boolean"
+                                          },
+                                          "duitnow": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "hitpay",
+                                          "whatsapp",
+                                          "duitnow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "rails": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "rail": {
+                                              "type": "string",
+                                              "enum": [
+                                                "hitpay",
+                                                "whatsapp",
+                                                "duitnow"
+                                              ]
+                                            },
+                                            "saved": {
+                                              "type": "boolean"
+                                            },
+                                            "global_enabled": {
+                                              "type": "boolean"
+                                            },
+                                            "provider_configured": {
+                                              "type": "boolean"
+                                            },
+                                            "domain_allowed": {
+                                              "type": "boolean"
+                                            },
+                                            "effective": {
+                                              "type": "boolean"
+                                            },
+                                            "reason": {
+                                              "type": "string",
+                                              "enum": [
+                                                "available",
+                                                "free_claim",
+                                                "global_disabled",
+                                                "provider_not_configured",
+                                                "domain_restricted",
+                                                "product_disabled"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "rail",
+                                            "saved",
+                                            "global_enabled",
+                                            "provider_configured",
+                                            "domain_allowed",
+                                            "effective",
+                                            "reason"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "product_id",
+                                      "revision",
+                                      "configuration_revision",
+                                      "paid",
+                                      "active",
+                                      "boost",
+                                      "saved",
+                                      "rails"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "proposed": {
+                                    "$ref": "#/properties/result/properties/items/items/properties/result/anyOf/0/anyOf/0/properties/current"
+                                  },
+                                  "blockers": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "confirm_token": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state",
+                                  "current",
+                                  "proposed",
+                                  "blockers",
+                                  "confirm_token"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "const": "confirmed"
+                                  },
+                                  "audit_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "replayed": {
+                                    "type": "boolean"
+                                  },
+                                  "read_back": {
+                                    "type": "string",
+                                    "enum": [
+                                      "verified",
+                                      "superseded",
+                                      "unavailable"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "state",
+                                  "audit_id",
+                                  "replayed",
+                                  "read_back"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "error": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "product_id",
+                      "result",
+                      "error"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "phase",
+                "items"
               ],
               "additionalProperties": false
             }

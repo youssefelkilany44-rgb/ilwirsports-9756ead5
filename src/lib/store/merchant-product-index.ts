@@ -1,3 +1,5 @@
+import { resolveProductCapabilities, type ProductCapabilityInput } from "@/lib/product-capabilities";
+import { LOW_STOCK_THRESHOLD } from "@/lib/store-badges";
 import { isInternalQaCatalogDraft } from "@/lib/store/catalog-draft-classification";
 
 /**
@@ -17,7 +19,7 @@ export interface MerchantVariantSummary {
   reserved?: number | null;
 }
 
-export interface MerchantProductSummary {
+export interface MerchantProductSummary extends ProductCapabilityInput {
   id?: string;
   title?: string | null;
   slug?: string | null;
@@ -131,3 +133,19 @@ export function sortMerchantProducts<T extends MerchantProductSummary>(
 export function merchantBulkRailEligible(product: MerchantProductSummary): boolean {
   return merchantProductVisibility(product) === "published";
 }
+
+export type MerchantStockState = "unknown" | "not_stock_gated" | "preorder" | "out_of_stock" | "low_stock" | "available";
+export function merchantStockState(product: MerchantProductSummary, variant?: MerchantVariantSummary): MerchantStockState {
+  const caps = resolveProductCapabilities(product);
+  if (!caps.supported || caps.refused) return "unknown";
+  if (caps.inventoryPolicy === "preorder" || (caps.inventoryPolicy == null && product.preorder === true)) return "preorder";
+  if (!caps.needsStockGate) return "not_stock_gated";
+  const inventory = merchantPhysicalInventory(variant ? {...product, product_variants:[variant]} : product);
+  if (!inventory) return "unknown";
+  if (inventory.availableSnapshot === 0) return "out_of_stock";
+  return inventory.availableSnapshot < LOW_STOCK_THRESHOLD ? "low_stock" : "available";
+}
+export const MERCHANT_STOCK_COPY: Record<MerchantStockState,string> = {
+  unknown:"Inventory requires review", not_stock_gated:"Not stock-gated", preorder:"Preorder ? stock is not a checkout limit",
+  out_of_stock:"No available units", low_stock:"Low available stock", available:"Available stock"
+};

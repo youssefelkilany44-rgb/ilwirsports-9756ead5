@@ -79,7 +79,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.admin_set_product_payment_rails_atomic(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_set_product_payment_rails_atomic(uuid, uuid, jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.admin_set_product_payment_rails_atomic(uuid, uuid, jsonb) FROM service_role;
 
 CREATE FUNCTION public.admin_confirm_product_payment_rails_v1(p_actor uuid,p_product_id uuid,p_rails jsonb,p_revision text,p_configuration_revision text,p_key text,p_effective jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -122,4 +122,24 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_confirm_product_payment_rails_v1(uuid,uuid,jsonb,text,text,text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_confirm_product_payment_rails_v1(uuid,uuid,jsonb,text,text,text,jsonb) TO service_role;
+-- Reject direct table and generic product-RPC preference changes. The old
+-- implementation is now owner-only and called solely by the fenced wrapper.
+CREATE FUNCTION public.guard_product_rail_authority_v1() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE operation jsonb;
+BEGIN
+ IF NEW.payment_rails IS NOT DISTINCT FROM OLD.payment_rails THEN RETURN NEW; END IF;
+ BEGIN operation:=nullif(current_setting('ilwir.store_mutation',true),'')::jsonb;
+ EXCEPTION WHEN invalid_text_representation THEN RAISE EXCEPTION 'product_rail_confirmation_required'; END;
+ IF operation->>'action' IS DISTINCT FROM 'store.product_payment_rails_updated'
+    OR operation->>'product_id' IS DISTINCT FROM NEW.id::text
+    OR coalesce(operation->>'idempotency_key','') NOT LIKE 'product-rails:%' THEN
+   RAISE EXCEPTION 'product_rail_confirmation_required' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_product_rail_authority_v1() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER guard_product_rail_authority_v1 BEFORE UPDATE OF payment_rails ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.guard_product_rail_authority_v1();
 COMMIT;

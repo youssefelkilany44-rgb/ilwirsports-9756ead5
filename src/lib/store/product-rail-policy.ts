@@ -48,3 +48,10 @@ export function productRailFailure(error: unknown): {code:string;message:string}
  if (error instanceof ProductRailError) return {code:error.code,message:error.message};
  return {code:"product_rails_update_failed",message:"Product rail confirmation refused; preview again and reconcile any prior audit receipt."};
 }
+export const bulkProductRailInput = z.discriminatedUnion("phase", [
+ z.object({phase:z.literal("preview"),product_ids:z.array(z.string().uuid()).min(1).max(10),payment_rails:railFlagsSchema}).strict(),
+ z.object({phase:z.literal("confirm"),commands:z.array(productRailCommandSchema.extend({confirm_token:z.string().min(1).max(512),revision:z.string().regex(/^[a-f0-9]{32}$/),configuration_revision:z.string().regex(/^[a-f0-9]{32}$/)})).min(1).max(10)}).strict()
+]);
+export const bulkProductRailResult = z.object({phase:z.enum(["preview","confirm"]),items:z.array(z.object({product_id:z.string().uuid(),result:productRailResultSchema.nullable(),error:z.string().nullable()}))});
+export type BulkProductRailInput=z.input<typeof bulkProductRailInput>;
+export type BulkProductRailResult=z.infer<typeof bulkProductRailResult>;

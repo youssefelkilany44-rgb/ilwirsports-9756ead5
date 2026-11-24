@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   })),
   rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
   railRevision: "a".repeat(32),
+  railActive:true,
   railConfigRevision: "b".repeat(32),
   railSaved: {hitpay:true,whatsapp:true,duitnow:true},
   railError: null as {message:string;code?:string}|null,
@@ -78,9 +79,9 @@ beforeEach(() => {
   h.directError = null;
   h.productPrice = 1000;
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","unit-test-only-not-a-production-credential");
-  h.railRevision="a".repeat(32);h.railConfigRevision="b".repeat(32);h.railSaved={hitpay:true,whatsapp:true,duitnow:true};h.railError=null;
+  h.railActive=true;h.railRevision="a".repeat(32);h.railConfigRevision="b".repeat(32);h.railSaved={hitpay:true,whatsapp:true,duitnow:true};h.railError=null;
   h.railRpc.mockReset().mockImplementation(async(name,args)=>{
-    if(name==="admin_product_rail_snapshot_v1")return {data:{product_id:product,revision:h.railRevision,configuration_revision:h.railConfigRevision,paid:true,active:true,boost:false,saved:h.railSaved},error:null};
+    if(name==="admin_product_rail_snapshot_v1")return {data:{product_id:product,revision:h.railRevision,configuration_revision:h.railConfigRevision,paid:true,active:h.railActive,boost:false,saved:h.railSaved},error:null};
     if(name==="admin_confirm_product_payment_rails_v1"){
       if(h.railError)return {data:null,error:h.railError};
       h.railSaved=args.p_rails as typeof h.railSaved;h.railRevision="c".repeat(32);
@@ -90,6 +91,7 @@ beforeEach(() => {
   });
   h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
   h.setVariants.mockReset().mockResolvedValue({});
+  h.createDraft.mockImplementation(async()=>{h.railActive=false;return {id:product,slug:"test-product"};});
 });
 
 afterEach(()=>vi.unstubAllEnvs());
@@ -166,7 +168,7 @@ describe("MCP product rail audit boundary", () => {
   });
   it("leaves a recoverable inactive draft and never publishes or claims rails when saving rails fails", async () => {
     h.directError = { message: "database unavailable" };
-    h.rpc.mockResolvedValue({ data: null, error: { message: "database unavailable" } });
+    h.railError={message:"database unavailable"};
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
@@ -186,9 +188,12 @@ describe("MCP product rail audit boundary", () => {
     }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails });
-    expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", { p_actor: actor, p_product_id: product, p_rails: rails });
+    expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails}));
+    expect(h.rpc).not.toHaveBeenCalled();
     expect(h.publish).toHaveBeenCalledTimes(1);
-    expect(h.rpc.mock.invocationCallOrder[0]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    const writeIndex=h.railRpc.mock.calls.findIndex(c=>c[0]==="admin_confirm_product_payment_rails_v1");
+    expect(writeIndex).toBeGreaterThanOrEqual(0);
+    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
   });
 
   it("preserves the draft and refuses publication when variant save fails", async () => {

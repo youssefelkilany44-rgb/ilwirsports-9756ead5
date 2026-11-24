@@ -1,3 +1,5 @@
+import {manageBulkProductRailManagement} from "@/lib/store/product-rail-management.functions";
+import type {BulkProductRailResult, BulkProductRailInput} from "@/lib/store/product-rail-policy";
 import {ProductRailControls} from "./admin.store.products/-product-rail-controls";
 /**
  * Admin — STORE PASS H product management.
@@ -46,13 +48,13 @@ import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceStat
 import { AdminProductThumbnail } from "@/components/store/AdminProductThumbnail";
 import { AdminProductMediaViewer } from "@/components/store/AdminProductMediaViewer";
 import { resolveAdminProductMedia } from "@/lib/store/admin-product-media";
-import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
+import { getMyStorePerms } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   filterMerchantProducts, formatListedProductPrice, merchantProductVisibility,
-  merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts,
+  merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts, merchantStockState, MERCHANT_STOCK_COPY,
   merchantBulkRailEligible,
 } from "@/lib/store/merchant-product-index";
 import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/merchant-product-index";
@@ -152,7 +154,9 @@ function ProductsPage() {
     whatsapp: true,
     duitnow: true,
   });
-  const bulkUpdateRailsFn = useServerFn(bulkUpdateProductPaymentRails);
+  const bulkUpdateRailsFn = useServerFn(manageBulkProductRailManagement);
+  const [bulkPreview,setBulkPreview]=useState<BulkProductRailResult|null>(null);
+  const [bulkReceipt,setBulkReceipt]=useState<BulkProductRailResult|null>(null);
   const paymentMethods = useRealtimePaymentMethods();
   const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
   const whatsappReady = Boolean(
@@ -165,30 +169,25 @@ function ProductsPage() {
   );
 
   const bulkRailsMutation = useMutation({
-    mutationFn: () =>
-      bulkUpdateRailsFn({
-        data: {
-          product_ids: eligibleBulkIds,
-          payment_rails: bulkRails,
-        },
-      }),
-    throwOnError: false,
-    onSuccess: (res: any) => {
-      qc.invalidateQueries({ queryKey: ["admin-products"] });
-      qc.invalidateQueries({ queryKey: ["storefront"] });
-      const refused = (res.results ?? []).filter((item: { ok: boolean }) => !item.ok);
-      if (refused.length) {
-        toast.warning(`Updated ${res.updated_count} of ${res.total_requested} products; ${refused.length} refused by server. Review each item's eligibility.`);
-      } else {
-        toast.success(`Updated payment rails for ${res.updated_count} product(s).`);
-      }
-      setSelected(new Set());
-      setBulkRailsOpen(false);
+    mutationFn: (input:BulkProductRailInput)=>bulkUpdateRailsFn({data:input}),
+    throwOnError:false,
+    onSuccess: (res:BulkProductRailResult)=>{
+      if(res.phase==="preview"){setBulkPreview(res);return;}
+      setBulkReceipt(res);
+      qc.invalidateQueries({queryKey:["admin-products"]});
+      qc.invalidateQueries({queryKey:["storefront"]});
+      qc.invalidateQueries({queryKey:["product-rail-management"]});
     },
-    onError: (err: any) => {
-      toast.error(err?.message ?? "Failed to update payment rails in bulk");
-    },
+    onError:(err:Error)=>toast.error(err.message||"Bulk operation unavailable. Reconcile before retrying.")
   });
+  function submitBulkRails(){
+    if(!bulkPreview){bulkRailsMutation.mutate({phase:"preview",product_ids:eligibleBulkIds,payment_rails:bulkRails});return;}
+    const commands=bulkPreview.items.flatMap(item=>{
+      const result=item.result;
+      return result?.state==="preview"&&result.blockers.length===0?[{product_id:item.product_id,payment_rails:result.proposed.saved,revision:result.current.revision,configuration_revision:result.current.configuration_revision,confirm_token:result.confirm_token}]:[];
+    });
+    if(commands.length)bulkRailsMutation.mutate({phase:"confirm",commands});
+  }
   const [exporting, setExporting] = useState(false);
   const [parcelExporting, setParcelExporting] = useState<null | "tiktok" | "shopee">(null);
   const [parcelSummary, setParcelSummary] = useState<string | null>(null);
@@ -557,7 +556,7 @@ function ProductsPage() {
               <span>{selected.size} selected</span>
               {canEdit && <button
                 type="button"
-                onClick={() => setBulkRailsOpen(true)}
+                onClick={() => {setBulkPreview(null);setBulkReceipt(null);setBulkRailsOpen(true);}}
                 disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0}
                 className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/25 disabled:opacity-40"
               >
@@ -718,13 +717,14 @@ function ProductsPage() {
                               </summary>
                               <ul className="max-h-44 space-y-1 overflow-y-auto text-[11px]">
                                 {(p.product_variants ?? []).map((variant: any, index: number) => (
-                                  <li key={variant.id ?? index}>{merchantVariantLabel(variant)}</li>
+                                  <li key={variant.id ?? index}>{merchantVariantLabel(variant)} ? {MERCHANT_STOCK_COPY[merchantStockState(p,variant)]}</li>
                                 ))}
                               </ul>
                             </details>
                           )}
                           {p.product_kind === "physical" && (
                             <span className="mt-1 block text-[11px]">
+                              {MERCHANT_STOCK_COPY[merchantStockState(p)]}<br/>
                               {merchantPhysicalInventory(p)
                                 ? `${merchantPhysicalInventory(p)!.onHand} on hand · ${merchantPhysicalInventory(p)!.reserved} reserved · ${merchantPhysicalInventory(p)!.availableSnapshot} unreserved (snapshot)`
                                 : "Inventory snapshot unavailable"}
@@ -1058,6 +1058,7 @@ function ProductsPage() {
                 <input
                   type="checkbox"
                   checked={bulkRails.hitpay}
+                  disabled={!!bulkPreview||bulkRailsMutation.isPending}
                   onChange={(e) => setBulkRails({ ...bulkRails, hitpay: e.target.checked })}
                   className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
@@ -1077,6 +1078,7 @@ function ProductsPage() {
                 <input
                   type="checkbox"
                   checked={bulkRails.whatsapp}
+                  disabled={!!bulkPreview||bulkRailsMutation.isPending}
                   onChange={(e) => setBulkRails({ ...bulkRails, whatsapp: e.target.checked })}
                   className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
@@ -1096,12 +1098,20 @@ function ProductsPage() {
                 <input
                   type="checkbox"
                   checked={bulkRails.duitnow}
+                  disabled={!!bulkPreview||bulkRailsMutation.isPending}
                   onChange={(e) => setBulkRails({ ...bulkRails, duitnow: e.target.checked })}
                   className="h-5 w-5 rounded border-border accent-emerald-500"
                 />
               </label>
             </div>
 
+            {eligibleBulkIds.length>10&&<p role="alert" className="text-xs text-amber-200">Select at most 10 products per batch.</p>}
+            {(bulkReceipt?[...bulkReceipt.items,...(bulkPreview?.items??[]).filter(item=>!bulkReceipt.items.some(receipt=>receipt.product_id===item.product_id))]:bulkPreview?.items)?.map(item=><div key={item.product_id} className="mt-2 rounded border p-2 text-xs break-words">
+              <strong>{rawProducts.find(p=>p.id===item.product_id)?.title??item.product_id}</strong>
+              {item.error&&<p role="alert">{item.error}</p>}
+              {item.result?.state==="preview"&&<><p>{item.result.proposed.rails.filter(r=>r.effective).map(r=>r.rail).join(", ")||"No effective rails"}</p>{item.result.blockers.map(b=><p key={b} role="alert">{b}</p>)}</>}
+              {item.result?.state==="confirmed"&&<p>Audit {item.result.audit_id} ? {item.result.read_back}</p>}
+            </div>)}
             <div className="mt-6 flex items-center justify-end gap-2">
               <button
                 type="button"
@@ -1113,12 +1123,12 @@ function ProductsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => bulkRailsMutation.mutate()}
-                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0 || !canEdit}
+                onClick={submitBulkRails}
+                disabled={bulkRailsMutation.isPending || eligibleBulkIds.length === 0 || eligibleBulkIds.length>10 || !canEdit || !!bulkReceipt || (!!bulkPreview&&!bulkPreview.items.some(i=>i.result?.state==="preview"&&i.result.blockers.length===0))}
                 className="rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50 flex items-center gap-1.5"
               >
                 {bulkRailsMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Apply to {eligibleBulkIds.length} eligible items
+                {bulkReceipt?"Completed":bulkPreview?"Confirm eligible changes":"Preview selected products"}
               </button>
             </div>
           </DialogContent>
