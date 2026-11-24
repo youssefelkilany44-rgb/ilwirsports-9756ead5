@@ -8412,3 +8412,7 @@ BLOCKED: Independent Agent 1 financial/RLS/refund review, target migration prefl
 
 ## OmniCommerce Agent 02 ? 2026-11-24
 See docs/agentic/omnicommerce/agent02-commerce-handoff.md for isolated commerce replay hardening, QA evidence and Agent 5 migration instructions. Partial scope only; no production DDL or deployment.
+
+## 2026-11-24 — OmniCommerce Agent 03 checkpoint
+
+Isolated `feat/omnicommerce-03-theme-media` at `D:/app/ilwir-omnicommerce-agent03`. Theme authoring/released snapshot projection, responsive hero, countdown and rich text, editor staging and typed MCP proposal implemented in source; 77/77 focused tests passed, including 21 new contract tests and 5 auth race tests. Restored exact prior A-B-A guard from 03ff8f83e to pass mandatory reviewer. No production mutation, migration, or deployment. Registry-count mismatch (150 expected vs 170 baseline) assigned to Agent 01; no registry edits. Full scope/live acceptance remains OPEN; Agent 05 owns integration. See `specs/037-store-commerce-reliability/agent03-omnicommerce-theme-media-handoff-20261124.md` for file manifest and remaining requirements.

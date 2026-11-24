@@ -178,8 +178,10 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
         .maybeSingle();
       const snap: any = ver?.snapshot ?? null;
       if (snap) {
-        // One-product launch lock: stale frozen versions must not revive old catalog content.
-        return { sections: [], collections: [] };
+        // Launch lock: stale frozen versions must not revive old catalog content.
+        // Opt-in typed theme rows only; no products or collections from snapshots.
+        const { projectReleasedHomepageSections } = await import("@/lib/store/homepage-theme");
+        return { sections: projectReleasedHomepageSections(snap), collections: [] };
       }
     }
 
