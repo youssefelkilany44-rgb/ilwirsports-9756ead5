@@ -294,7 +294,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const themeSections = useMemo(() => sections
     .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
     .slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)), [sections]);
-  const releasedHeroProduct = (s:StorefrontSection) => products.find(p => p.id === s.featured_product_id && !isPowerUp(p));
+  const sectionProducts = useMemo(
+    () => [...(data?.sectionProducts ?? []), ...products],
+    [data?.sectionProducts, products],
+  );
+  const releasedHeroProduct = (s: StorefrontSection) =>
+    sectionProducts.find((p) => p.id === s.featured_product_id && !isPowerUp(p));
   const hasAuthoredHero = themeSections.some((s) => (s.kind === "hero" || s.kind === "hero_banner") && (!s.featured_product_id || !!releasedHeroProduct(s)));
 
   const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
@@ -435,8 +440,10 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       {!filtering && themeSections.map((section) => (
         <Reveal key={section.id} reduced={reduced}>
           {section.kind === "hero" || section.kind === "hero_banner" ? (
-            section.featured_product_id ? (releasedHeroProduct(section) ? <HeroBanner section={null} fallback={releasedHeroProduct(section)} source={source} reduced={reduced} /> : null) : <HeroBanner section={section} fallback={undefined} source={source} reduced={reduced}
-              linkedProduct={products.find((product) => section.cta_href === "/product/" + product.slug)} />
+            section.featured_product_id && !releasedHeroProduct(section) ? null : (
+              <HeroBanner section={section} fallback={releasedHeroProduct(section)} source={source} reduced={reduced}
+                linkedProduct={sectionProducts.find((product) => section.cta_href === "/product/" + product.slug)} />
+            )
           ) : section.kind === "countdown" ? (
             <CountdownSection s={section} />
           ) : section.body ? (
@@ -687,9 +694,12 @@ function HeroBanner({
   const image = section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
   const heroIsDigital = fallback?.product_kind === "digital_download";
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
-  const sub = section ? (section.sub ?? "") : (fallback ? "Explore the product details and available options." : "");
+  const sub =
+    section?.sub ?? (fallback ? "Explore the product details and available options." : "");
   const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
-  const ctaSlug = linkedProduct?.slug ?? fallback?.slug;
+  // An authored destination takes precedence; an unavailable product link must
+  // never silently become a link to a different featured product.
+  const ctaSlug = section?.cta_href ? linkedProduct?.slug : fallback?.slug;
   const authoredHref = section?.cta_href && !section.cta_href.startsWith("/product/")
     ? section.cta_href : null;
 
