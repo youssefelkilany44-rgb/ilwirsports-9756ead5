@@ -149,6 +149,7 @@ describe("Spec037 bounded failed-import telemetry", () => {
     expect(state.calls).toContainEqual({ method: "eq", args: ["ok", false] });
     expect(state.calls).toContainEqual({ method: "limit", args: [21] });
     expect(result.structuredContent.import_failures.failures[0].error_code).toBe("unclassified_error");
+    expect(importFailures.outputSchema?.import_failures.safeParse(result.structuredContent.import_failures).success).toBe(true);
     expect(JSON.stringify(result)).not.toContain("PRIVATE_URL");
   });
   it("rejects nonadmin attempts to read all staff telemetry", async () => {
@@ -176,6 +177,7 @@ describe("Spec037 bounded failed-import telemetry", () => {
     const result = await (importFailures as any).handler({ days: 2, limit: 5, scope: "all_staff" }, {});
     expect(state.calls.some((c) => c.method === "eq" && c.args[0] === "user_id")).toBe(false);
     expect(result.structuredContent.import_failures.failures[0].error_code).toBe("unclassified_error");
+    expect(importFailures.outputSchema?.import_failures.safeParse(result.structuredContent.import_failures).success).toBe(true);
     expect(JSON.stringify(result)).not.toContain("secret.example");
   });
 });

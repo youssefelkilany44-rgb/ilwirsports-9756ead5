@@ -8409,3 +8409,6 @@ Isolated feat/omnicommerce-01-developer-r3 from e2bf61f3b; see docs/omnicommerce
 
 ## 2026-11-24 Agent01 Round4 developer reference
 See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional real read-only tools, 183 source registrations, 13 output declarations, 41/41 regression. Merge through Agent05 and regenerate combined registry; no production acceptance.
+
+## 2026-11-24 Agent01 Round4 continuation
+See docs/omnicommerce/agent01-round4b-validation.md: real canonical product preflight, three existing typed diagnostic outputs, 58/58 focused tests, 184 registered / 17 outputs. Preserve Agent05 heavy guard lease; combined integration remains required.

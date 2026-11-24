@@ -18,6 +18,24 @@ export default defineTool({
   inputSchema: {
     include_capabilities: z.boolean().default(true),
   },
+  outputSchema: { remote_health: z.object({
+    schema_version: z.literal("1.0.0"),
+    result: z.literal("authenticated_staff_remote_handler_executed"),
+    checked_at_utc: z.string().datetime(),
+    resource: z.literal("https://ilwirsports.app/mcp"),
+    actor_role: z.string(),
+    oauth_role_check: z.literal("passed"),
+    granted_oauth_scopes: z.array(z.string()).max(30),
+    scope_enforcement: z.literal("ROLE_ONLY_CURRENTLY; PER_FAMILY_SCOPE_CONTRACT_NOT_PROVEN"),
+    connectivity_scope: z.literal("THIS_TOOL_ONLY"),
+    hosted_pc_off_acceptance: z.literal("NOT_TESTED"),
+    capabilities: z.array(z.object({
+      family: z.string(), source_tool_examples: z.array(z.string()),
+      source_defined: z.boolean(), remote_write_verified: z.literal(false),
+      pc_off_execution_verified: z.literal(false), remaining_acceptance: z.string(),
+    })).optional(),
+    next_steps: z.object({other_tools:z.string(),alias_error:z.string(),high_risk:z.string()}),
+  }) },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ include_capabilities }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);

@@ -1,3 +1,4 @@
+import validateStoreSchemaTool from "./tools/validate-store-schema";
 import learnIlwirApiTool from "./tools/learn-ilwir-api";
 import searchDocsChunksTool from "./tools/search-docs-chunks";
 import fetchFullDocsTool from "./tools/fetch-full-docs";
@@ -430,6 +431,7 @@ export default defineMcp({
     getToolExamplesTool,
     getToolHelpTool,
     validateToolPayloadTool,
+    validateStoreSchemaTool,
     getMyPermissionsTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
