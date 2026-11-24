@@ -122,7 +122,7 @@ describe("Merchant feed hardening", () => {
     expect(tiktokCsv.split("\n")).toHaveLength(1); // Header row only
   });
 
-  it("(c) availability mapping: stock>0 -> in_stock, stock 0 -> out_of_stock", async () => {
+  it("(c) availability mapping: sellable>0 -> in_stock, sellable 0 -> out_of_stock", async () => {
     const products = [
       {
         id: "prod-1",
@@ -150,6 +150,7 @@ describe("Merchant feed hardening", () => {
             size: "S",
             color: "Gold",
             stock: 5,
+            available: 5,
             price_cents: 15000,
             product_packages: null,
           },
@@ -161,6 +162,7 @@ describe("Merchant feed hardening", () => {
             size: "M",
             color: "Gold",
             stock: 0,
+            available: 0,
             price_cents: 15000,
             product_packages: null,
           },
@@ -224,6 +226,7 @@ describe("Merchant feed hardening", () => {
             size: "S",
             color: "Gold",
             stock: 5,
+            available: 5,
             price_cents: 0,
             product_packages: null,
           },
@@ -235,6 +238,7 @@ describe("Merchant feed hardening", () => {
             size: "M",
             color: "Gold",
             stock: 5,
+            available: 5,
             price_cents: null,
             product_packages: null,
           },
@@ -246,6 +250,7 @@ describe("Merchant feed hardening", () => {
             size: "L",
             color: "Gold",
             stock: 5,
+            available: 5,
             price_cents: 15000,
             product_packages: null,
           },
@@ -277,6 +282,7 @@ describe("Merchant feed hardening", () => {
             size: "S",
             color: "Black",
             stock: 5,
+            available: 5,
             price_cents: null,
             product_packages: null,
           },
@@ -363,6 +369,7 @@ describe("Merchant feed hardening", () => {
             size: "L",
             color: "Black",
             stock: 10,
+            available: 10,
             price_cents: 9900,
             product_packages: null,
           },
@@ -394,6 +401,7 @@ describe("Merchant feed hardening", () => {
             size: "XL",
             color: "Gold",
             stock: 3,
+            available: 3,
             price_cents: 19900,
             product_packages: null,
           },
@@ -527,6 +535,7 @@ describe("Merchant feed hardening", () => {
             size: "M",
             color: "Gold",
             stock: 0,
+            available: 0,
             price_cents: 14900,
             product_packages: null,
           },
@@ -558,6 +567,7 @@ describe("Merchant feed hardening", () => {
             size: "L",
             color: "Gold",
             stock: 0,
+            available: 0,
             price_cents: 14900,
             product_packages: null,
           },
@@ -589,6 +599,7 @@ describe("Merchant feed hardening", () => {
             size: "XL",
             color: "Gold",
             stock: 0,
+            available: 0,
             price_cents: 14900,
             product_packages: null,
           },

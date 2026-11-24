@@ -13,6 +13,7 @@ import {
   readPublicProductRows,
   PUBLIC_PRODUCTS_VIEW,
 } from "@/lib/store-public-catalogue.server";
+import { commercialProductExclusion, commercialOfferPrice, commercialAvailability } from "@/lib/store-commercial-feed-policy";
 import { isMerchantFeedEligibleKind } from "@/lib/store-feed-kind";
 import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 
@@ -159,6 +160,8 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       continue;
     }
 
+    const excluded = commercialProductExclusion(p);
+    if (excluded) { skipped.push({id:p.id,slug:p.slug,title:p.title,reason:excluded}); continue; }
     const catalog = jsonRecord(p.metadata);
     let preorderAvailabilityDate: string | undefined = undefined;
     if (p.preorder === true) {
@@ -265,6 +268,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       size: string | null;
       color: string | null;
       stock: number | null;
+      available?: number | null;
       price_cents: number | null;
       is_active?: boolean | null;
       deleted_at?: string | null;
@@ -286,8 +290,8 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           continue;
         }
 
-        const rawPrice = v.price_cents ?? p.price_cents;
-        if (rawPrice == null || Number(rawPrice) <= 0) {
+        const rawPrice = commercialOfferPrice(v.price_cents, null, p.price_cents);
+        if (rawPrice == null) {
           skipped.push({
             id: catalogVariantItemId(p.id, v.id)!,
             slug: p.slug,
@@ -296,7 +300,8 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           });
           continue;
         }
-        const stock = Number(v.stock ?? 0);
+        const availability = commercialAvailability(p.preorder === true,v.available,preorderAvailabilityDate);
+        if (!availability) { skipped.push({id:catalogVariantItemId(p.id,v.id)!,slug:p.slug,title:p.title,reason:"sellable availability unverified"}); continue; }
         any = true;
         items.push({
           id: catalogVariantItemId(p.id, v.id)!,
@@ -306,7 +311,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           link,
           imageLink: primaryImage,
           additionalImages: images.slice(1, 11),
-          availability: p.preorder === true ? "preorder" : stock > 0 ? "in_stock" : "out_of_stock",
+          availability,
           availabilityDate: preorderAvailabilityDate,
           price: money(rawPrice, p.currency),
           condition: "new",
