@@ -8,14 +8,16 @@
 import type { RecoveryAction } from "@/lib/product-source-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeDatabaseError } from "./_telemetry";
+import { hashImportSource,validImportHash } from "@/lib/import-receipt";
 
 export type ImportStatus = {
   found: boolean;
   request_id: string;
   draft_id: string | null;
   draft_slug: string | null;
-  status: "draft" | "published" | "not_found";
+  status: "draft" | "scheduled" | "published" | "archived" | "unknown" | "not_found";
   published: boolean;
+  active: boolean | null;
   extraction: Record<string, unknown> | null;
   publish_blockers: string[];
   variant_save_confirmed: boolean | null;
@@ -61,6 +63,7 @@ export async function importStatusFor(
         draft_slug: null,
         status: "not_found",
         published: false,
+        active: null,
         extraction: null,
         publish_blockers: [],
         variant_save_confirmed: null,
@@ -68,32 +71,34 @@ export async function importStatusFor(
       },
     };
   }
+  if(typeof data?.id!=="string"||data.id.toLowerCase()!==requestId.toLowerCase())
+    return {ok:false,error:{code:"backend_contract_error",message:"Could not verify import row identity.",sqlstate:null}};
   const metadata =
     typeof data.metadata === "object" && data.metadata !== null
       ? (data.metadata as Record<string, unknown>)
       : null;
   const imported =
-    typeof metadata?.import === "object" && metadata.import !== null
+    typeof metadata?.import === "object" && metadata.import !== null && !Array.isArray(metadata.import)
       ? (metadata.import as Record<string, unknown>)
       : null;
   const receipt =
-    typeof metadata?.import_request === "object" && metadata.import_request !== null
+    typeof metadata?.import_request === "object" && metadata.import_request !== null && !Array.isArray(metadata.import_request)
       ? (metadata.import_request as Record<string, unknown>)
       : null;
   const receiptActor = receipt?.actor_id;
   const sourceUrl = imported?.source_url;
-  const hasBinding = receipt?.version === 1 && typeof receiptActor === "string" && typeof sourceUrl === "string";
+  const hasBinding = receipt?.version === 1 && typeof receiptActor === "string" && typeof sourceUrl === "string" &&
+    validImportHash(receipt.payload_hash) && validImportHash(receipt.source_url_hash);
+  // Historical metadata without the additive source hash stays unverified.
+  // The full payload hash cannot be reconstructed from later edited products.
   const replayMatches = replay && hasBinding
-    ? receiptActor === replay.actorId && sourceUrl === replay.sourceUrl
+    ? receiptActor === replay.actorId && sourceUrl === replay.sourceUrl &&
+      receipt.source_url_hash === await hashImportSource(replay.sourceUrl)
     : null;
   let variantsConfirmed: boolean | null = null;
   if (Array.isArray(imported?.variant_claims) && (!replay || replayMatches === true)) {
-    if (imported.variant_claims.length === 0) {
-      variantsConfirmed = true;
-    } else {
-      const { verifyImportDraftVariants } = await import("@/lib/import-draft.server");
-      variantsConfirmed = await verifyImportDraftVariants(supabaseAdmin, requestId, imported.variant_claims);
-    }
+    const { verifyImportDraftVariants } = await import("@/lib/import-draft.server");
+    variantsConfirmed = await verifyImportDraftVariants(supabaseAdmin, requestId, imported.variant_claims);
   }
   return {
     ok: true,
@@ -102,8 +107,9 @@ export async function importStatusFor(
       request_id: requestId,
       draft_id: data.id,
       draft_slug: data.slug,
-      status: data.status === "published" ? "published" : "draft",
-      published: Boolean(data.is_active),
+      status: data.status === "draft" || data.status === "scheduled" || data.status === "published" || data.status === "archived" ? data.status : "unknown",
+      published: data.status === "published" && data.is_active === true,
+      active: typeof data.is_active === "boolean" ? data.is_active : null,
       extraction: imported,
       variant_save_confirmed: variantsConfirmed,
       replay_matches: replayMatches,

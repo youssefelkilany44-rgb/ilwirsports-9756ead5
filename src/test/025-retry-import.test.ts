@@ -5,16 +5,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import retry from "@/lib/mcp/tools/store-retry-import";
+import {hashImportSource} from "@/lib/import-receipt";
 
 const h = vi.hoisted(() => ({
   products: [] as Array<Record<string, any>>,
+  variants: [] as Array<Record<string, any>>,
   extract: vi.fn(),
   persist: vi.fn(),
   requireAdmin: vi.fn(async (): Promise<any> => ({ ok: true, userId: "admin-1" })),
 }));
 
 vi.mock("@/lib/product-import.functions", () => ({ extractProductImportPreview: h.extract }));
-vi.mock("@/lib/import-draft.server", () => ({ persistImportDraft: h.persist }));
+vi.mock("@/lib/import-draft.server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/import-draft.server")>(),
+  persistImportDraft:h.persist,
+}));
 
 vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/mcp/tools/_admin")>();
@@ -34,6 +39,7 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
           id = v;
           return c;
         };
+        c.order = async () => ({data:table==="product_variants"?h.variants.filter(r=>r.product_id===id):[],error:null});
         c.maybeSingle = async () => {
           const rows = table === "products" ? h.products : [];
           return { data: rows.find((r) => r.id === id) ?? null, error: null };
@@ -45,6 +51,7 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
 });
 
 const URL_ = "https://brand.example/products/boot";
+const receipt=async()=>({version:1,actor_id:"admin-1",payload_hash:"a".repeat(64),source_url_hash:await hashImportSource(URL_)});
 const RETRY_ID = "44444444-4444-4444-8444-444444444444";
 const ORIGINAL_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -89,6 +96,7 @@ async function run(input: Record<string, unknown>) {
 
 beforeEach(() => {
   h.products = [];
+  h.variants = [];
   h.extract.mockReset();
   h.extract.mockResolvedValue(preview);
   h.persist.mockReset();
@@ -113,7 +121,7 @@ describe("025 S007 store_retry_import", () => {
       slug: "existing-boot",
       status: "draft",
       is_active: false,
-      metadata: { import_request: { version: 1, actor_id: "admin-1" }, import: { source_url: URL_, variant_claims: [] } },
+      metadata: { import_request: await receipt(), import: { source_url: URL_, variant_claims: [] } },
     });
 
     const result = await run({ original_request_id: ORIGINAL_ID, retry_request_id: RETRY_ID });
@@ -153,13 +161,21 @@ describe("025 S007 store_retry_import", () => {
     expect(h.extract.mock.calls[0][1]).toEqual({ preferredExtractor: "direct_html" });
   });
 
+  it("refuses replay when empty recorded claims disagree with persisted variants",async()=>{
+    h.products.push({id:RETRY_ID,slug:"again",status:"draft",is_active:false,metadata:{import_request:await receipt(),import:{source_url:URL_,variant_claims:[]}}});
+    h.variants.push({product_id:RETRY_ID,size:"M",sort:0});
+    const result=await run({retry_request_id:RETRY_ID});
+    expect(result.structuredContent.error.code).toBe("draft_variants_unconfirmed");
+    expect(h.extract).not.toHaveBeenCalled();
+    expect(h.persist).not.toHaveBeenCalled();
+  });
   it("when the retry id is already a draft, the import replays it and writes nothing new", async () => {
     h.products.push({
       id: RETRY_ID,
       slug: "again",
       status: "draft",
       is_active: false,
-      metadata: { import_request: { version: 1, actor_id: "admin-1" }, import: { source_url: URL_, variant_claims: [] } },
+      metadata: { import_request: await receipt(), import: { source_url: URL_, variant_claims: [] } },
     });
 
     const result = await run({ retry_request_id: RETRY_ID });

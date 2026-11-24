@@ -3641,7 +3641,7 @@
       {
         "name": "store_get_import_status",
         "title": "Check the status of a product import",
-        "description": "Admin-only, read-only. Reports whether an import request produced a private draft, and what still blocks publishing.",
+        "description": "Admin-only, read-only. Reads a persisted product-row observation for a request ID, redacted extraction summary and historical blockers. Does not verify original request identity or current publication readiness.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -3662,7 +3662,284 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "draft_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "draft_slug": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "scheduled",
+                "published",
+                "archived",
+                "unknown",
+                "not_found"
+              ]
+            },
+            "published": {
+              "type": "boolean"
+            },
+            "active": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "extraction": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "aliexpress",
+                            "shopee",
+                            "amazon",
+                            "lazada",
+                            "tiktok",
+                            "pinduoduo",
+                            "temu",
+                            "generic"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "extractor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "direct_html",
+                            "public_reader",
+                            "apify_actor",
+                            "apify_dataset",
+                            "firecrawl_product"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fetched_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "supplier_price_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "extraction_confidence": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "needs_review": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "currency_needs_review": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "staged_image_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "variant_claim_count": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stock_signal_claim": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "in_stock",
+                            "out_of_stock"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warning_count": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "extractor",
+                    "fetched_at",
+                    "supplier_price_cents",
+                    "extraction_confidence",
+                    "needs_review",
+                    "currency_needs_review",
+                    "staged_image_count",
+                    "variant_claim_count",
+                    "stock_signal_claim",
+                    "warning_count"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "import_metadata_present": {
+              "type": "boolean"
+            },
+            "publish_blockers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "supplier_cost_review",
+                  "retail_price_review",
+                  "image_rights_review",
+                  "stored_image_required",
+                  "verified_stock_required",
+                  "description_review",
+                  "brand_review",
+                  "currency_review",
+                  "imported_variation_stock_review",
+                  "other_review_required"
+                ]
+              }
+            },
+            "recorded_blocker_count": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/extraction/anyOf/0/properties/staged_image_count/anyOf/0"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "variant_save_confirmed": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "replay_matches": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "publication_verified": {
+              "type": "boolean",
+              "const": false
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "found",
+            "request_id",
+            "draft_id",
+            "draft_slug",
+            "status",
+            "published",
+            "active",
+            "extraction",
+            "import_metadata_present",
+            "publish_blockers",
+            "recorded_blocker_count",
+            "variant_save_confirmed",
+            "replay_matches",
+            "publication_verified",
+            "note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_retry_import",

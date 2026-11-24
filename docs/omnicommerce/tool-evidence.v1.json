@@ -1334,8 +1334,8 @@
     {
       "name": "store_import_marketplace_product",
       "file": "store-import-marketplace-product.ts",
-      "handler_line": 50,
-      "source_sha256": "86513553850da94d7b8b1d8df5b769c40ee70d78daa6544f0ddb4c8a48ce8ab2",
+      "handler_line": 51,
+      "source_sha256": "88768a762d5f3e61b75e614f86e5bd549b8b8da097e1a85236d17f2b108137cd",
       "input_schema_sha256": "3c3da01bffd3abe73e32a7d7011e5b0cbb1d06cc2d245a0e7e783b1f0a539a05",
       "output_schema_sha256": null,
       "policy": {
@@ -1358,7 +1358,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 51
+          "line": 52
         }
       ],
       "risk": "operation_specific_review_required",
@@ -1371,10 +1371,10 @@
     {
       "name": "store_get_import_status",
       "file": "store-get-import-status.ts",
-      "handler_line": 18,
-      "source_sha256": "236b32a336377671ffe12f245ba009eb05ff9768f8c7956a51a23640e816ace1",
+      "handler_line": 20,
+      "source_sha256": "a45967694ccf1f8c4956febdbe59b19dc30d1382321c9244a99ebb894bbec24b",
       "input_schema_sha256": "d4ddf024d589454e8f429f7af16fc6bd0daae18704659573c38f24031b55c682",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "e0d63df62d9d8f83e3d652ab7afa378080fc51f4863f79bae4530ab258787ce7",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -1395,21 +1395,21 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 19
+          "line": 21
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "store_retry_import",
       "file": "store-retry-import.ts",
-      "handler_line": 35,
-      "source_sha256": "90fbefa4a2797425b14d6bc30fad3b623d4d49bce65bee0706ac571ad71e61ec",
+      "handler_line": 36,
+      "source_sha256": "f94b5d2af3db7e8e5ef1b9df109f88732498f507fc5400a5208d7a12cf0594e3",
       "input_schema_sha256": "ce6f71e5ea270730e467fc2e50a0573321ae6041436a9c2a7304e18a6abeb1f7",
       "output_schema_sha256": null,
       "policy": {
@@ -1432,7 +1432,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 39
+          "line": 40
         }
       ],
       "risk": "operation_specific_review_required",

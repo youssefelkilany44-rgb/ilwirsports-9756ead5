@@ -6,6 +6,7 @@
  * untouched so an operator's edits cannot be silently replaced.
  */
 import { defineTool } from "@lovable.dev/mcp-js";
+import { projectImportRead } from "@/lib/mcp/import-read-contract.server";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { importStatusFor } from "@/lib/mcp/import-status.server";
@@ -57,7 +58,8 @@ export default defineTool({
         if (prior.value.variant_save_confirmed !== true) {
           return errorResult(`Draft ${original_request_id} exists, but its current variants could not be verified against the original import — open the draft and review its variants before publishing or retrying.`, "draft_variants_unconfirmed");
         }
-        return jsonResult({ ...prior.value, retried: false, reason: "draft_already_exists" });
+        try{return jsonResult({ ...projectImportRead(prior.value), retried: false, reason: "draft_already_exists" });}
+        catch{return errorResult("Could not verify the existing import observation.","backend_contract_error");}
       }
     }
 
