@@ -140,6 +140,7 @@ vi.mock("@/lib/store-public-client.server", () => ({
           (h.publicQueries.push({ table, op: "not", column, operator, value }), query),
         order: (column: string) => (h.publicQueries.push({ table, op: "order", column }), query),
         limit: () => query,
+        range: async (from:number,to:number)=>{const rows=table === "store_public_products" && h.product.is_active && h.product.status === "published" && h.product.catalog_visible && !h.product.archived_at ? [h.product] : [];return {data:rows.slice(from,to+1),count:rows.length,error:null};},
         maybeSingle: async () => ({ data: null, error: null }),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
           Promise.resolve({
@@ -160,7 +161,7 @@ vi.mock("@/lib/store-public-catalogue.server", () => ({
   isPublicCatalogueEligible: (row: { slug?: string | null } | null | undefined) =>
     Boolean(row?.slug) && !["qa-free-dua-card", "qa-ramadan-training-plan"].includes(String(row?.slug).toLowerCase()),
   readPublicProductRows: vi.fn(async (build?: (columns: string) => unknown) => {
-    build?.("id, title, price_cents");
+    if(build) await build("id, title, price_cents");
     return h.product.is_active && h.product.status === "published" && h.product.catalog_visible && !h.product.archived_at
       ? [h.product]
       : [];
@@ -346,7 +347,7 @@ function product(kind: string, overrides: Record<string, unknown> = {}) {
       { id: "image-1", url: IMAGE, alt: "ILWIR match jersey", position: 0 },
       { id: "image-2", url: "https://cdn.ilwirsports.app/jersey-back.webp", alt: "Jersey back", position: 1 },
     ],
-    product_variants: [{ id: VARIANT, size: "M", color: "black", stock: 4, price_cents: null }],
+    product_variants: [{ id: VARIANT, size: "M", color: "black", stock: 4, available: 4, price_cents: null }],
     product_digital_assets: kind === "digital_download" ? [{ storage_path: "digital/lesson.pdf", is_current: true }] : [],
     ...overrides,
   };
@@ -409,7 +410,7 @@ beforeEach(() => {
   });
   h.previewVariants.mockReset().mockResolvedValue({ diff: {}, diffHash: "valid-variants-preview-hash-0001" });
   h.confirmVariants.mockReset().mockImplementation(async (input: Record<string, any>) => {
-    h.product = { ...h.product, product_variants: input.variants };
+    h.product = { ...h.product, product_variants: input.variants.map((v:any)=>({...v,available:Math.max(0,(v.stock??0)-(v.reserved??0))})) };
     h.auditRows.push({ source: "authority", action: "store.product_variants_replace" });
     return { changed: 1, audit_id: "variants-audit-1" };
   });

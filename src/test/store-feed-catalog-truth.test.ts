@@ -34,7 +34,7 @@ function createQueryMock(result: { data: unknown[] | null; error: Error | null }
   return {
     select: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockResolvedValue(result),
+    range: vi.fn().mockImplementation(async (from:number,to:number)=>({...result,data:result.data?.slice(from,to+1)??null,count:result.data?.length??null})),
   };
 }
 
@@ -108,6 +108,7 @@ describe("Store feed catalog truth", () => {
     // adds them has not been applied). Either way it is an explicit column
     // list — never `select *`.
     const selectArg = (query.select as unknown as { mock: { calls: string[][] } }).mock.calls[0][0];
+    expect(query.select).toHaveBeenCalledWith(PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES,{count:"exact"});
     expect(selectArg).toBe(PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES);
     expect(selectArg).toContain(PUBLIC_PRODUCT_COLUMNS);
     expect(selectArg).not.toBe("*");

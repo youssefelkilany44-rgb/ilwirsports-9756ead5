@@ -43,7 +43,7 @@ function createQueryMock(result: { data: any[] | null; error: Error | null }) {
     eq: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockResolvedValue(result),
+    range: vi.fn().mockImplementation(async (from:number,to:number)=>({...result,data:result.data?.slice(from,to+1)??null,count:result.data?.length??null})),
   };
   return queryBuilder;
 }

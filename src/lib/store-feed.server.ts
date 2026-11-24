@@ -14,6 +14,7 @@ import {
   PUBLIC_PRODUCTS_VIEW,
 } from "@/lib/store-public-catalogue.server";
 import { commercialProductExclusion, commercialOfferPrice, commercialAvailability } from "@/lib/store-commercial-feed-policy";
+import { readCompleteFeedRows, completeFeedChildClient } from "@/lib/store-feed-complete.server";
 import { isMerchantFeedEligibleKind } from "@/lib/store-feed-kind";
 import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
 
@@ -90,11 +91,11 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
   let error: { message?: string } | null = null;
   try {
     data = await readPublicProductRows<any>((columns) =>
-      publicClient
+      readCompleteFeedRows((from,to)=>publicClient
         .from(PUBLIC_PRODUCTS_VIEW)
-        .select(columns)
-        .order("updated_at", { ascending: false })
-        .limit(5000),
+        .select(columns,{count:"exact"})
+        .order("id")
+        .range(from,to)),
     );
   } catch (e) {
     error = { message: (e as Error).message };
@@ -110,7 +111,11 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
 
   let products: any[];
   try {
-    products = (await hydratePublicProductChildren(publicClient, data as any[])) as any[];
+    products=[];
+    const childClient=completeFeedChildClient(publicClient);
+    for(let offset=0;offset<data.length;offset+=50){
+      products.push(...await hydratePublicProductChildren(childClient,data.slice(offset,offset+50)));
+    }
   } catch (childError) {
     return {
       items,
