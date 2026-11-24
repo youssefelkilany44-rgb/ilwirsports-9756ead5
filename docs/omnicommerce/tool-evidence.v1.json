@@ -480,8 +480,8 @@
     {
       "name": "store_manage_kit_prices",
       "file": "store-manage-kit-prices.ts",
-      "handler_line": 96,
-      "source_sha256": "baafc0aa31217b0404ae8239a8e8805d56eab6c64ad4cfedbad791e5ea19de81",
+      "handler_line": 97,
+      "source_sha256": "d1efd710bae25fd1add9a5a7b7bd295192e4e5143f8c929dfb887a3d065c8713",
       "input_schema_sha256": "51b649e1f8cec29a62c0896fdfb1652d9ead5d3256d0e79356b8c8c21e5afd24",
       "output_schema_sha256": null,
       "policy": {
@@ -505,7 +505,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 97
+          "line": 98
         }
       ],
       "risk": "operation_specific_review_required",
@@ -518,8 +518,8 @@
     {
       "name": "store_manage_shipping_policy",
       "file": "store-manage-shipping-policy.ts",
-      "handler_line": 46,
-      "source_sha256": "22969d4ecc33fa63e90a015d3ee6593009e2dc5b10280c45db13d28c161b54fe",
+      "handler_line": 47,
+      "source_sha256": "2b8949c32fb628deea516867f5f8aa01d0e2855c84a23f294ea41aacb1293752",
       "input_schema_sha256": "d2bd2a7c6e80cd7b68335946f175a643f159a31700e7746b9a8f833a830fbea1",
       "output_schema_sha256": null,
       "policy": {
@@ -543,7 +543,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 47
+          "line": 48
         }
       ],
       "risk": "operation_specific_review_required",
@@ -1110,7 +1110,7 @@
       "file": "store-update-product-draft.ts",
       "handler_line": 50,
       "source_sha256": "93f4d4d4967da421f1e68810a8ff278f9912b7d245010c8c4cc02749057fb8cf",
-      "input_schema_sha256": "9ba39c347ac819e77079d2fb655c546fcd15d0c89c6b78a9e61ff5bdb327b5ae",
+      "input_schema_sha256": "c2e8989b523c14172d4c1d0d08f4d0e12888e5918b915128f6b8e7ea6b502aef",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -1147,7 +1147,7 @@
       "name": "store_set_variants",
       "file": "store-set-variants.ts",
       "handler_line": 43,
-      "source_sha256": "5c363e96bcc8081eddf55ef645b0d7df0ee85e22b693da1559ce2fec5ec9c5ba",
+      "source_sha256": "256495f5bac04a7f19dd822040857f5e376a387e5c8c325d3f135b7c4a6b4b24",
       "input_schema_sha256": "203fea992a76a6eaa272de7b621198a75568dacdbac2882f79580640a7345f22",
       "output_schema_sha256": null,
       "policy": {
@@ -1838,9 +1838,9 @@
     {
       "name": "draft_edit_store_section",
       "file": "draft-edit-store-section.ts",
-      "handler_line": 34,
-      "source_sha256": "35f528b9477d35f3eb8cb95d22f09062c4e1657e12bf39ec18b9d54a714f1436",
-      "input_schema_sha256": "b5c43ed4e596b94c2f5217aa3e33989dd13cc12de8ccac015fb1d538aab34803",
+      "handler_line": 36,
+      "source_sha256": "e57c0f571338536ea060db0116d19e594b11c29aae644641063fc06a9e08cb69",
+      "input_schema_sha256": "17ca7300848b2b950e409aa516762b105a888c83b80874256f26d68a1aa998c9",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -1861,7 +1861,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 35
+          "line": 37
         }
       ],
       "risk": "operation_specific_review_required",
@@ -3662,9 +3662,9 @@
     {
       "name": "store_manage_product_media",
       "file": "store-manage-product-media.ts",
-      "handler_line": 60,
-      "source_sha256": "f4cf0899363f3e851ad5451e9489cbd015ab0adb25e8f5a41c83ee53c6f8c3df",
-      "input_schema_sha256": "2ee8e35b5a151f2d74eb7ab1b7243e9034116390a9851d59196cb95ceb422952",
+      "handler_line": 62,
+      "source_sha256": "9167d31ae5503084733abd5defc86918d2976ad0fe0b9744dac67274c6280286",
+      "input_schema_sha256": "71752ed7ee5ac3b0cdda87031a2a0f2d35eaa7427ec5ee5690a79982f7a39889",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -3686,7 +3686,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 61
+          "line": 63
         }
       ],
       "risk": "operation_specific_review_required",
@@ -6218,6 +6218,118 @@
         }
       ],
       "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "output_schema_missing",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_adjust_inventory",
+      "file": "store-adjust-inventory.ts",
+      "handler_line": 11,
+      "source_sha256": "c0f92a4269c009b5f2435973886e48af25c0eb0669c9b7c39a42e0fa6ca9ce8e",
+      "input_schema_sha256": "f64cf0a6dc4a2c2cd90021cde46239c6fda004ea7126ab7d2db68538f3f81a30",
+      "output_schema_sha256": "5168734d6f9d65c8bc28ba73249c4cd05bfc657def42899784cd8af332ebbb70",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 12
+        }
+      ],
+      "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_inventory_history",
+      "file": "store-get-inventory-history.ts",
+      "handler_line": 11,
+      "source_sha256": "998e13d6dc2bd6f2cdf7f50895d583415b78b0e161c9cc86698fffaf32aa3d57",
+      "input_schema_sha256": "06281b37804b8befff7df1b94789bb5a2b73901f75d8fcba7283daf25e1e86b8",
+      "output_schema_sha256": "e4fd49c5f74a5320f1bf5207b2e99eb49de5d7d83749df6727deef288d5da0e4",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 12
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_preview_tax",
+      "file": "store-preview-tax.ts",
+      "handler_line": 11,
+      "source_sha256": "8e10a3c7ec42ec5d045a4eff8ee784b2231468999e4a11bef56eabc053279bb5",
+      "input_schema_sha256": "e3d66d7993f1e9870f231a83aee5d34d07fc312f746b0b83d9c43028a4648fb8",
+      "output_schema_sha256": null,
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 12
+        }
+      ],
+      "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
       "schema_status": "output_schema_missing",

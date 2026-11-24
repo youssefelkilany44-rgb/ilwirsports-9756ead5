@@ -26,17 +26,26 @@ const equivalents = new Map([
 ]);
 const rows = [];
 let section=0, domain=0;
-const owner = () => domain ? (domain <= 4 || (domain >= 8 && domain <= 14) ? 2 : domain <= 7 ? 3 : 4) : [4,5,7,8].includes(section) ? 1 : 5;
+// Domain 20 is cross-lane: concrete owners rather than an unowned catch-all.
+const owner = (name) => {
+  if (domain === 20) {
+    if (name && /^(store_(list_integrations|get_integration_status|validate_integration))$/.test(name)) return 1;
+    if (name && /^(store_manage_metafield_definitions|store_manage_metafields|store_manage_metaobjects)$/.test(name)) return 3;
+    if (name && /webhook|extension|background_jobs/.test(name)) return 4;
+    return 5;
+  }
+  return domain ? (domain <= 4 || (domain >= 8 && domain <= 14) ? 2 : domain <= 7 ? 3 : 4) : [4,5,7,8].includes(section) ? 1 : 5;
+};
 const reference = () => domain === 10 ? "https://shopify.dev/docs/agents/ucp" : domain === 6 ? "https://shopify.dev/docs/storefronts/themes" : domain === 14 ? "https://shopify.dev/docs/apps/build/customer-accounts-mcp" : domain ? "https://shopify.dev/docs/api/admin-graphql" : null;
 const row = (id, lineNo, text, name=null) => {
   const candidate = name && (names.has(name) ? name : equivalents.get(name));
   const present = candidate && names.has(candidate);
   return { requirement_id:id, master_spec_section: domain ? `6/Domain ${domain} line ${lineNo}` : `${section} line ${lineNo}`,
-    requirement_text:text, shopify_reference:reference(), assigned_agent:owner(), tool_name:name,
+    requirement_text:text, shopify_reference:reference(), assigned_agent:owner(name), tool_name:name,
     existing_implementation:present ? `Candidate source registration: ${candidate}; semantic and permission coverage requires review` : null,
     handler_path:present ? handlers.get(candidate) ?? null : null,
     status:present ? "IN_PROGRESS" : "NOT_STARTED", database_dependency:null,test_path:null,commit_sha:null,
-    deployment_receipt:null,live_acceptance_evidence:null,blocker:null };
+    deployment_receipt:null,live_acceptance_evidence:null,blocker:null, stages:{implementation:present ? "IN_PROGRESS" : "NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"} };
 };
 master.split(/\r?\n/).forEach((raw, index) => {
   const line = raw.trim(); const lineNo=index+1;
@@ -63,8 +72,8 @@ if(existsSync(target)){
   for (const r of rows) {
     const old=prev.get(r.requirement_id);
     if(!old)continue;
-    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker"]) if(old[k]!=null)r[k]=old[k];
-    if(["CODED","TESTED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
+    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages"]) if(old[k]!=null)r[k]=old[k];
+    if(["CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
   }
 }
 writeFileSync(target, JSON.stringify(rows,null,2)+"\n");

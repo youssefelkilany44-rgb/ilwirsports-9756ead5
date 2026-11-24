@@ -1,5 +1,10 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
+import { composeOmniDomainModules } from "./domains/registry";
+import { agent2CommerceModule } from "./domains/agent2-commerce";
+import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
+import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
+import storePreviewTaxTool from "./tools/store-preview-tax";
 import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
 import omniGetWorkflowGuideTool from "./tools/omni-get-workflow-guide";
 import omniGetErrorPlaybookTool from "./tools/omni-get-error-playbook";
@@ -223,6 +228,9 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
 
+// Register explicit domain contracts before wrapping the canonical tool array.
+composeOmniDomainModules([agent2CommerceModule]);
+
 export default defineMcp({
   name: "ilwir-mcp",
   title: "ILWIR Sports",
@@ -411,6 +419,9 @@ export default defineMcp({
     hostGetPaymentReceiptTool,
     getSessionLineupTool,
     pickMyLineupSpotTool,
+    storeAdjustInventoryTool,
+    storeGetInventoryHistoryTool,
+    storePreviewTaxTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
     omniGetErrorPlaybookTool,

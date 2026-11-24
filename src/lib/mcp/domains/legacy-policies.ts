@@ -86,3 +86,7 @@ add(["admin_staff_recovery"],
   {domain:"merchant",access:"staff",audience:["admin","super_admin","tournament_manager","moderator"],authority:"requireStaff([...COMPETITION_ROLES, moderator])",resource_scope:"specific recovery action checks"});
 add(["admin_article_agent_status","admin_article_agent_plan","admin_article_editorial_overview","admin_article_generate_hero"],
   {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin",resource_scope:"authorized editorial/AI operation; existing action/confirmation constraints"});
+
+// Explicit source inventory parity for Agent02; module metadata supplies runtime risk/confirmation.
+add(["store_adjust_inventory","store_get_inventory_history","store_preview_tax"],
+  {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"canonical staff inventory or quote service; signed adjustment confirmation and receipt"});
