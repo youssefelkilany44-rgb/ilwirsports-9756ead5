@@ -1,0 +1,1882 @@
+{
+  "at": "2026-11-24T19:37:47.479Z",
+  "origin": "https://ilwirsports.app",
+  "source": "public catalogue views (anonymous)",
+  "pages": [
+    {
+      "table": "store_public_products",
+      "offset": 0,
+      "count": 5
+    },
+    {
+      "table": "store_public_product_images",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_images",
+      "offset": 0,
+      "count": 4
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_images",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_images",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 0,
+      "count": 1
+    },
+    {
+      "table": "store_public_product_images",
+      "offset": 0,
+      "count": 4
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 0,
+      "count": 25
+    },
+    {
+      "table": "store_public_product_variants",
+      "offset": 25,
+      "count": 5
+    }
+  ],
+  "products": [
+    {
+      "id": "18bf34c7-7f67-4fa5-a441-c554d8d2fefc",
+      "slug": "relentless-3x-xp-30-days",
+      "title": "Relentless — 3× XP · 30 Days",
+      "type": "power_up",
+      "publicUrl": "https://ilwirsports.app/product/relentless-3x-xp-30-days",
+      "updatedAt": "2026-11-02T10:25:35.129335+00:00",
+      "grid": null,
+      "primary": {
+        "url": "https://ilwirsports.app/icon-512.png",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "gallery": [
+        {
+          "id": "3ae55a18-a114-4520-83d2-1e46af2cc521",
+          "position": 0,
+          "alt": "Relentless — 3× XP · 30 Days — ILWIR SPORTS Power-Up",
+          "asset": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "63f9a4bc-9836-4783-b630-898601788581",
+          "size": null,
+          "color": null,
+          "packageId": null,
+          "sort": 0
+        }
+      ],
+      "primaryMedia": "image",
+      "video": null,
+      "poster": null,
+      "publicMetadataKeys": [
+        "benefits",
+        "power_up",
+        "seo_title",
+        "seo_description"
+      ],
+      "views": [
+        {
+          "width": 320,
+          "status": 200,
+          "pdp": true,
+          "title": "Relentless — 3× XP · 30 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/relentless-3x-xp-30-days",
+          "client": 320,
+          "scroll": 320,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Relentless — 3× XP · 30 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 375,
+          "status": 200,
+          "pdp": true,
+          "title": "Relentless — 3× XP · 30 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/relentless-3x-xp-30-days",
+          "client": 375,
+          "scroll": 375,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Relentless — 3× XP · 30 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 768,
+          "status": 200,
+          "pdp": true,
+          "title": "Relentless — 3× XP · 30 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/relentless-3x-xp-30-days",
+          "client": 768,
+          "scroll": 768,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Relentless — 3× XP · 30 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 1280,
+          "status": 200,
+          "pdp": true,
+          "title": "Relentless — 3× XP · 30 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/relentless-3x-xp-30-days",
+          "client": 1280,
+          "scroll": 1280,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Relentless — 3× XP · 30 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "af7fc8ea-5a65-4c5b-8440-3eb90d4bfb45",
+      "slug": "25-quranic-duas-for-kids-easy-to-master",
+      "title": "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
+      "type": "digital_download",
+      "publicUrl": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+      "updatedAt": "2026-11-24T11:20:19.247694+00:00",
+      "grid": {
+        "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+        "ownership": "ILWIR public storage",
+        "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+      },
+      "primary": {
+        "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+        "ownership": "ILWIR public storage",
+        "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+      },
+      "gallery": [
+        {
+          "id": "9f9843f1-a543-46ee-a6bc-b6b111fce60b",
+          "position": 0,
+          "alt": "Emerald and gold promotional artwork for 25 Quranic Duas for Kids, free digital PDF with five learning levels and 30 pages.",
+          "asset": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+          }
+        },
+        {
+          "id": "336153dd-7653-4da4-8efa-6dfb3e56aab9",
+          "position": 1,
+          "alt": "Cover and a sample page of the 25 Qur'anic Duas for Kids PDF, showing the Mercy for My Parents dua in Arabic, Easy Read and English meaning, under the headline Help your child memorise 25 Qur'anic duas",
+          "asset": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-hero.jpg"
+          }
+        },
+        {
+          "id": "d5ba9e82-d0b7-4b45-8fac-e072e9e53d65",
+          "position": 2,
+          "alt": "The 3-2-1 Memory Mission page from the PDF: read and listen three times, cover and recall twice, say the meaning once, plus the spaced review trail",
+          "asset": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-memory.jpg"
+          }
+        },
+        {
+          "id": "45ed013d-986e-43fd-9b7b-05d7364390c1",
+          "position": 3,
+          "alt": "Four pages from the PDF: the five learning levels from Starter to Master and three Starter duas with Arabic, Easy Read and meanings",
+          "asset": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-inclusions.jpg"
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "4393c5da-94d7-45ff-abf3-673527da51eb",
+          "size": null,
+          "color": null,
+          "packageId": null,
+          "sort": 0
+        }
+      ],
+      "primaryMedia": "image",
+      "video": null,
+      "poster": null,
+      "publicMetadataKeys": [
+        "seo_title",
+        "seo_description"
+      ],
+      "views": [
+        {
+          "width": 320,
+          "status": 200,
+          "pdp": true,
+          "title": "25 Qur’anic Duas for Kids – Free Easy-to-Memorise PDF",
+          "og": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+          },
+          "canonical": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+          "client": 320,
+          "scroll": 320,
+          "images": [
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "Emerald and gold promotional artwork for 25 Quranic Duas for Kids, free digital PDF with five learning levels and 30 pages.",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 375,
+          "status": 200,
+          "pdp": true,
+          "title": "25 Qur’anic Duas for Kids – Free Easy-to-Memorise PDF",
+          "og": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+          },
+          "canonical": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+          "client": 375,
+          "scroll": 375,
+          "images": [
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "Emerald and gold promotional artwork for 25 Quranic Duas for Kids, free digital PDF with five learning levels and 30 pages.",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 768,
+          "status": 200,
+          "pdp": true,
+          "title": "25 Qur’anic Duas for Kids – Free Easy-to-Memorise PDF",
+          "og": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+          },
+          "canonical": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+          "client": 768,
+          "scroll": 768,
+          "images": [
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "Emerald and gold promotional artwork for 25 Quranic Duas for Kids, free digital PDF with five learning levels and 30 pages.",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 1280,
+          "status": 200,
+          "pdp": true,
+          "title": "25 Qur’anic Duas for Kids – Free Easy-to-Memorise PDF",
+          "og": {
+            "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+            "ownership": "ILWIR public storage",
+            "storagePath": "store-assets/products/af7fc8ea-duas-promo-1600x2000.webp"
+          },
+          "canonical": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+          "client": 1280,
+          "scroll": 1280,
+          "images": [
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "Emerald and gold promotional artwork for 25 Quranic Duas for Kids, free digital PDF with five learning levels and 30 pages.",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+              "alt": "",
+              "loaded": true,
+              "width": 1600,
+              "height": 2000,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            },
+            {
+              "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg",
+              "alt": "",
+              "loaded": true,
+              "width": 1200,
+              "height": 1500,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "caaa35cb-5b47-430b-954a-8806807fa64a",
+      "slug": "momentum-2x-xp-24h",
+      "title": "Momentum — 2× XP · 24 Hours",
+      "type": "power_up",
+      "publicUrl": "https://ilwirsports.app/product/momentum-2x-xp-24h",
+      "updatedAt": "2026-11-02T10:25:35.129335+00:00",
+      "grid": null,
+      "primary": {
+        "url": "https://ilwirsports.app/icon-512.png",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "gallery": [
+        {
+          "id": "a1fbcecf-e50b-4e56-9cd0-0d9720a3fafc",
+          "position": 0,
+          "alt": "Momentum — 2× XP · 24 Hours — ILWIR SPORTS Power-Up",
+          "asset": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "5c8e3f9b-9f97-41c5-a402-2e4900694859",
+          "size": null,
+          "color": null,
+          "packageId": null,
+          "sort": 0
+        }
+      ],
+      "primaryMedia": "image",
+      "video": null,
+      "poster": null,
+      "publicMetadataKeys": [
+        "benefits",
+        "power_up",
+        "seo_title",
+        "seo_description"
+      ],
+      "views": [
+        {
+          "width": 320,
+          "status": 200,
+          "pdp": true,
+          "title": "Momentum — 2× XP · 24 Hours — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/momentum-2x-xp-24h",
+          "client": 320,
+          "scroll": 320,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Momentum — 2× XP · 24 Hours — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 375,
+          "status": 200,
+          "pdp": true,
+          "title": "Momentum — 2× XP · 24 Hours — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/momentum-2x-xp-24h",
+          "client": 375,
+          "scroll": 375,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Momentum — 2× XP · 24 Hours — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 768,
+          "status": 200,
+          "pdp": true,
+          "title": "Momentum — 2× XP · 24 Hours — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/momentum-2x-xp-24h",
+          "client": 768,
+          "scroll": 768,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Momentum — 2× XP · 24 Hours — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 1280,
+          "status": 200,
+          "pdp": true,
+          "title": "Momentum — 2× XP · 24 Hours — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/momentum-2x-xp-24h",
+          "client": 1280,
+          "scroll": 1280,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Momentum — 2× XP · 24 Hours — ILWIR SPORTS Power-Up",
+              "loaded": false,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "eb2b627f-fadf-46e5-9692-81752ccaea8a",
+      "slug": "ascend-2x-xp-7-days",
+      "title": "Ascend — 2× XP · 7 Days",
+      "type": "power_up",
+      "publicUrl": "https://ilwirsports.app/product/ascend-2x-xp-7-days",
+      "updatedAt": "2026-11-02T10:25:35.129335+00:00",
+      "grid": null,
+      "primary": {
+        "url": "https://ilwirsports.app/icon-512.png",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "gallery": [
+        {
+          "id": "129421aa-c353-44de-85c3-69ae038c7519",
+          "position": 0,
+          "alt": "Ascend — 2× XP · 7 Days — ILWIR SPORTS Power-Up",
+          "asset": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "3205360e-fe1f-4208-bf29-3183ef0652e1",
+          "size": null,
+          "color": null,
+          "packageId": null,
+          "sort": 0
+        }
+      ],
+      "primaryMedia": "image",
+      "video": null,
+      "poster": null,
+      "publicMetadataKeys": [
+        "benefits",
+        "power_up",
+        "seo_title",
+        "seo_description"
+      ],
+      "views": [
+        {
+          "width": 320,
+          "status": 200,
+          "pdp": true,
+          "title": "Ascend — 2× XP · 7 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ascend-2x-xp-7-days",
+          "client": 320,
+          "scroll": 320,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Ascend — 2× XP · 7 Days — ILWIR SPORTS Power-Up",
+              "loaded": false,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 375,
+          "status": 200,
+          "pdp": true,
+          "title": "Ascend — 2× XP · 7 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ascend-2x-xp-7-days",
+          "client": 375,
+          "scroll": 375,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Ascend — 2× XP · 7 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 768,
+          "status": 200,
+          "pdp": true,
+          "title": "Ascend — 2× XP · 7 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ascend-2x-xp-7-days",
+          "client": 768,
+          "scroll": 768,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Ascend — 2× XP · 7 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 1280,
+          "status": 200,
+          "pdp": true,
+          "title": "Ascend — 2× XP · 7 Days — ILWIR",
+          "og": {
+            "url": "https://ilwirsports.app/icon-512.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ascend-2x-xp-7-days",
+          "client": 1280,
+          "scroll": 1280,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/icon-512.png",
+              "alt": "Ascend — 2× XP · 7 Days — ILWIR SPORTS Power-Up",
+              "loaded": true,
+              "width": 512,
+              "height": 512,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "fcab8016-5601-4470-92fe-851983087dfb",
+      "slug": "ilwir-obsidian-energy",
+      "title": "ILWIR Obsidian Energy",
+      "type": "physical",
+      "publicUrl": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+      "updatedAt": "2026-11-08T17:58:44.310586+00:00",
+      "grid": null,
+      "primary": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "gallery": [
+        {
+          "id": "57af6e56-84e5-48e8-a56b-62c9b4fbbae0",
+          "position": 0,
+          "alt": "Front view of the black, emerald and gold ILWIR SPORTS Signal Jersey",
+          "asset": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        },
+        {
+          "id": "612044f9-01ec-4894-87ea-e4f14fa744c9",
+          "position": 1,
+          "alt": "Front and back views of the ILWIR SPORTS jersey with matching shorts",
+          "asset": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        },
+        {
+          "id": "3187cec8-d31f-4dc4-8733-121774ae9765",
+          "position": 2,
+          "alt": "ILWIR SPORTS Complete Player System kit and included accessories",
+          "asset": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        },
+        {
+          "id": "7f4faae6-72f9-43d1-a0ce-802d2f55cf96",
+          "position": 3,
+          "alt": "Compression leg sleeves, shin guards, anti-slip socks, sports tape and drawstring bag",
+          "asset": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories.png",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "0565dcda-6e03-4698-8cee-c6aec599e36a",
+          "size": "L",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "0d7cef3b-c5ed-4414-8be0-c86e16187d0c",
+          "size": "XS",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "127465ec-4a88-46d0-aae3-8bbf2a9448be",
+          "size": "L",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "15dcfd47-4813-4a83-94a8-d9068592df5d",
+          "size": "2XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "1eece681-c17b-4de6-a8cc-e3b806e7d223",
+          "size": "5XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "213ec175-606e-480b-a8b1-b2c15eb69276",
+          "size": "XS",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "2c89321a-dd5a-49d4-84af-0599a6bd2ea0",
+          "size": "XS",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "300c8911-93d4-408a-a23d-34648d25c70b",
+          "size": "3XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "36a7dcbf-10bd-4572-b3bf-bf3d5129bf0b",
+          "size": "4XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "3f10c310-e6d7-4a25-82a8-80731a629fb2",
+          "size": "3XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "3f70ec0d-9cbf-48ca-8c96-4abdd596273b",
+          "size": "M",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "4d058089-29fe-438b-857d-dbd2eee4f633",
+          "size": "2XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "556bd8f0-259c-4d10-99b3-03820103c86b",
+          "size": "XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "580d45c3-593c-4bd6-aa2c-7763c355bd9c",
+          "size": "M",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "5d302f7b-9688-463e-b378-78533e448df6",
+          "size": "S",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "5f067743-f27b-4d98-8f03-bfc891469a9a",
+          "size": "6XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "6420040d-8a32-466e-816a-c6b69d86134f",
+          "size": "5XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "78603c0c-9d94-4c8f-8881-cc797af58141",
+          "size": "2XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "79a3ef9a-cef9-4900-9e53-38593a1f6630",
+          "size": "S",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "ac79b723-6fa9-47e2-bb18-e20dc59ab5dc",
+          "size": "L",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "b6350f25-5462-4867-aa1e-6818ba3f90e8",
+          "size": "5XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "b750efa0-9c20-4ff4-87a9-9ec0fd66bd7c",
+          "size": "4XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "bc6f2d7a-f1e6-407d-b79c-496689cf56c3",
+          "size": "6XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "c73cfa1a-d7bc-412c-a9b2-61c6a34f7b19",
+          "size": "XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "c8646308-4807-4f2b-86fd-a33431d3f5d6",
+          "size": "S",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "cb815020-6487-4509-b11a-0eea3bbd6bb9",
+          "size": "6XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "dccf943e-de77-49bf-bcaa-c437113cc345",
+          "sort": 30
+        },
+        {
+          "id": "d3122ff6-2016-4194-81ec-2780050b17e2",
+          "size": "4XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "da450083-d616-484a-9b6f-1b825bfe331c",
+          "size": "XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        },
+        {
+          "id": "f1a8a666-f5f8-4532-91e1-060eec5e0aa8",
+          "size": "3XL",
+          "color": "Black / Emerald / Gold",
+          "packageId": "c0e1ad23-6a81-45a0-b1d2-4e27758caa3c",
+          "sort": 20
+        },
+        {
+          "id": "ffaf9f2a-bd06-4d8a-bef4-69055f96346f",
+          "size": "M",
+          "color": "Black / Emerald / Gold",
+          "packageId": "b7c1737c-de21-4f24-8617-069adac2a002",
+          "sort": 10
+        }
+      ],
+      "primaryMedia": "video",
+      "video": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-film.mp4",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "poster": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+        "ownership": "ILWIR origin",
+        "storagePath": null
+      },
+      "publicMetadataKeys": [
+        "benefits",
+        "category",
+        "product_type",
+        "identifier_exists"
+      ],
+      "views": [
+        {
+          "width": 320,
+          "status": 200,
+          "pdp": true,
+          "title": "ILWIR Obsidian Energy — gear",
+          "og": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+          "client": 320,
+          "scroll": 320,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-320.avif",
+              "alt": "Front view of the black, emerald and gold ILWIR SPORTS Signal Jersey",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+              "alt": "",
+              "loaded": true,
+              "width": 720,
+              "height": 1280,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 375,
+          "status": 200,
+          "pdp": true,
+          "title": "ILWIR Obsidian Energy — gear",
+          "og": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+          "client": 375,
+          "scroll": 375,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-480.avif",
+              "alt": "Front view of the black, emerald and gold ILWIR SPORTS Signal Jersey",
+              "loaded": true,
+              "width": 375,
+              "height": 375,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 375,
+              "height": 375,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 375,
+              "height": 375,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 375,
+              "height": 375,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+              "alt": "",
+              "loaded": true,
+              "width": 720,
+              "height": 1280,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 768,
+          "status": 200,
+          "pdp": true,
+          "title": "ILWIR Obsidian Energy — gear",
+          "og": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+          "client": 768,
+          "scroll": 768,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-480.avif",
+              "alt": "Front view of the black, emerald and gold ILWIR SPORTS Signal Jersey",
+              "loaded": true,
+              "width": 384,
+              "height": 384,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 384,
+              "height": 384,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 384,
+              "height": 384,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-480.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 384,
+              "height": 384,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+              "alt": "",
+              "loaded": true,
+              "width": 720,
+              "height": 1280,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        },
+        {
+          "width": 1280,
+          "status": 200,
+          "pdp": true,
+          "title": "ILWIR Obsidian Energy — gear",
+          "og": {
+            "url": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+            "ownership": "ILWIR origin",
+            "storagePath": null
+          },
+          "canonical": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+          "client": 1280,
+          "scroll": 1280,
+          "images": [
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-640.avif",
+              "alt": "Front view of the black, emerald and gold ILWIR SPORTS Signal Jersey",
+              "loaded": true,
+              "width": 640,
+              "height": 640,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-640.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 640,
+              "height": 640,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-640.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 640,
+              "height": 640,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories.png",
+              "alt": "",
+              "loaded": false,
+              "width": 0,
+              "height": 0,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+              "alt": "",
+              "loaded": true,
+              "width": 720,
+              "height": 1280,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/match-kit-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            },
+            {
+              "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif",
+              "alt": "",
+              "loaded": true,
+              "width": 320,
+              "height": 320,
+              "visible": true
+            }
+          ],
+          "videos": [],
+          "errors": []
+        }
+      ]
+    }
+  ],
+  "store": [
+    {
+      "width": 320,
+      "status": 200,
+      "links": [
+        "/product/ilwir-obsidian-energy",
+        "/product/25-quranic-duas-for-kids-easy-to-master"
+      ],
+      "scroll": 320,
+      "images": [
+        {
+          "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/render/image/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp?width=320&quality=70",
+          "alt": "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
+          "loaded": true,
+          "width": 320,
+          "height": 2000
+        }
+      ]
+    },
+    {
+      "width": 375,
+      "status": 200,
+      "links": [
+        "/product/ilwir-obsidian-energy",
+        "/product/25-quranic-duas-for-kids-easy-to-master"
+      ],
+      "scroll": 375,
+      "images": [
+        {
+          "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/render/image/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp?width=320&quality=70",
+          "alt": "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
+          "loaded": false,
+          "width": 320,
+          "height": 2000
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "status": 200,
+      "links": [
+        "/product/ilwir-obsidian-energy",
+        "/product/25-quranic-duas-for-kids-easy-to-master"
+      ],
+      "scroll": 768,
+      "images": [
+        {
+          "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/render/image/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp?width=320&quality=70",
+          "alt": "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
+          "loaded": false,
+          "width": 320,
+          "height": 2000
+        },
+        {
+          "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+          "alt": "ILWIR Obsidian Energy",
+          "loaded": false,
+          "width": 0,
+          "height": 0
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "status": 200,
+      "links": [
+        "/product/ilwir-obsidian-energy",
+        "/product/25-quranic-duas-for-kids-easy-to-master"
+      ],
+      "scroll": 1280,
+      "images": [
+        {
+          "src": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/render/image/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp?width=320&quality=70",
+          "alt": "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
+          "loaded": false,
+          "width": 320,
+          "height": 2000
+        },
+        {
+          "src": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+          "alt": "ILWIR Obsidian Energy",
+          "loaded": false,
+          "width": 0,
+          "height": 0
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "https://ilwirsports.app/icon-512.png": {
+      "status": 200,
+      "mime": "image/png",
+      "length": null,
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 512,
+        "height": 512,
+        "duration": null
+      },
+      "aspect": 1
+    },
+    "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp": {
+      "status": 200,
+      "mime": "image/webp",
+      "length": "508624",
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 1600,
+        "height": 2000,
+        "duration": null
+      },
+      "aspect": 0.8
+    },
+    "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg": {
+      "status": 200,
+      "mime": "image/jpeg",
+      "length": "115728",
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 1200,
+        "height": 1500,
+        "duration": null
+      },
+      "aspect": 0.8
+    },
+    "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-memory.jpg": {
+      "status": 200,
+      "mime": "image/jpeg",
+      "length": "111972",
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 1200,
+        "height": 1500,
+        "duration": null
+      },
+      "aspect": 0.8
+    },
+    "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-inclusions.jpg": {
+      "status": 200,
+      "mime": "image/jpeg",
+      "length": "127242",
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 1200,
+        "height": 1500,
+        "duration": null
+      },
+      "aspect": 0.8
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png": {
+      "status": 200,
+      "mime": "image/png",
+      "length": null,
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 1254,
+        "height": 1254,
+        "duration": null
+      },
+      "aspect": 1
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/home-kit-film.mp4": {
+      "status": 200,
+      "mime": "video/mp4",
+      "length": null,
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 720,
+        "height": 1280,
+        "duration": 15.041667
+      },
+      "aspect": 0.5625
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp": {
+      "status": 200,
+      "mime": "image/webp",
+      "length": null,
+      "decode": {
+        "ok": true,
+        "error": null,
+        "width": 720,
+        "height": 1280,
+        "duration": null
+      },
+      "aspect": 0.5625
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png": {
+      "status": 200,
+      "mime": "image/png",
+      "length": null,
+      "decode": {
+        "ok": false,
+        "error": "timeout",
+        "width": 1254,
+        "height": 1254,
+        "duration": null
+      },
+      "aspect": 1
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/complete-player-system.png": {
+      "status": 200,
+      "mime": "image/png",
+      "length": null,
+      "decode": {
+        "ok": false,
+        "error": "timeout",
+        "width": 1254,
+        "height": 1254,
+        "duration": null
+      },
+      "aspect": 1
+    },
+    "https://ilwirsports.app/store/ilwir-home-kit/system-accessories.png": {
+      "status": 200,
+      "mime": "image/png",
+      "length": null,
+      "decode": {
+        "ok": false,
+        "error": "timeout",
+        "width": 1254,
+        "height": 1254,
+        "duration": null
+      },
+      "aspect": 1
+    }
+  },
+  "errors": [],
+  "build": {
+    "build": "unknown",
+    "build_source": "unknown",
+    "timestamp": 1794845522,
+    "branch": "edit/edt-e15e0be5-630f-4db7-b2ae-bfc08e056287",
+    "repo_owner": null,
+    "repo_name": null,
+    "source_integrity": {
+      "status": "complete",
+      "scheme": "ilwir-runtime-source-v1",
+      "algorithm": "sha256",
+      "digest": "99e52f6a07ed457102836fccefe180db1250131d29e4f03ab750dadfd52d25a0",
+      "files": 2368
+    }
+  },
+  "excludedQaCount": 0,
+  "catalogueCount": 5,
+  "completed": true,
+  "flagshipInteractions": [
+    {
+      "width": 320,
+      "accessories": {
+        "loaded": true,
+        "width": 320,
+        "height": 320,
+        "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-320.avif"
+      },
+      "video": {
+        "playing": false,
+        "error": "play rejected",
+        "poster": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb"
+      }
+    },
+    {
+      "width": 375,
+      "accessories": {
+        "loaded": true,
+        "width": 375,
+        "height": 375,
+        "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-480.avif"
+      },
+      "video": {
+        "playing": false,
+        "error": "play rejected",
+        "poster": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb"
+      }
+    },
+    {
+      "width": 768,
+      "accessories": {
+        "loaded": true,
+        "width": 384,
+        "height": 384,
+        "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-480.avif"
+      },
+      "video": {
+        "playing": false,
+        "error": "play rejected",
+        "poster": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb"
+      }
+    },
+    {
+      "width": 1280,
+      "accessories": {
+        "loaded": true,
+        "width": 640,
+        "height": 640,
+        "src": "https://ilwirsports.app/store/ilwir-home-kit/system-accessories-640.avif"
+      },
+      "video": {
+        "playing": false,
+        "error": "play rejected",
+        "poster": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb"
+      }
+    }
+  ]
+}
