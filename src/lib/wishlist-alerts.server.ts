@@ -46,7 +46,7 @@ function formatPrice(cents: number | null | undefined, currency = "MYR") {
 
 export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
   const out: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 0 };
-  const empty: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 0 };
+  const empty: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 1 };
 
   let events;
   try {
@@ -56,6 +56,7 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
       .is("processed_at", null)
       .order("created_at", { ascending: true })
       .limit(limit);
+    if (res.error) throw new Error("queue_read_failed");
     events = res.data;
   } catch (err) {
     // A construction-time throw (missing service key) or DB outage must not
@@ -71,21 +72,23 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
   for (const ev of list) {
     try {
       // Product context (for the email)
-      const { data: product } = await supabaseAdmin
+      const { data: product, error: productError } = await supabaseAdmin
         .from("products")
-        .select("id, slug, title, price_cents, currency")
+        .select("id, slug, title, price_cents, currency, status, is_active, catalog_visible, archived_at, draft_of, early_access_until")
         .eq("id", ev.product_id)
         .maybeSingle();
-      if (!product) {
+      if (productError) throw new Error("product_read_failed");
+      if (!product || product.status !== "published" || !product.is_active || !product.catalog_visible || product.archived_at || product.draft_of || (product.early_access_until && !(Date.parse(product.early_access_until) <= Date.now()))) {
         await markProcessed(ev.id);
         continue;
       }
 
       // Wishlist subscribers for this product (both members + guests)
-      const { data: rows } = await supabaseAdmin
+      const { data: rows, error: subscriberError, count } = await supabaseAdmin
         .from("wishlists")
-        .select("id, user_id, guest_email, alert_prefs, unsubscribe_token")
-        .eq("product_id", ev.product_id);
+        .select("id, user_id, guest_email, alert_prefs, unsubscribe_token", { count: "exact" })
+        .eq("product_id", ev.product_id).limit(1000);
+      if (subscriberError || count == null || count !== rows?.length) throw new Error("subscriber_read_incomplete");
 
       const subs = (rows ?? []) as Array<{
         id: string;
@@ -100,15 +103,16 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
       const emailByUser = new Map<string, string>();
       for (const uid of memberIds) {
         try {
-          const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+          const { data: u, error } = await supabaseAdmin.auth.admin.getUserById(uid);
+          if (error) throw new Error("member_email_read_failed");
           if (u?.user?.email) emailByUser.set(uid, u.user.email);
         } catch {
-          /* skip */
+          throw new Error("member_email_read_failed");
         }
       }
 
       for (const sub of subs) {
-        if (!sub.alert_prefs?.[ev.kind]) {
+        if (sub.alert_prefs?.[ev.kind] !== true || !sub.unsubscribe_token) {
           out.skipped++;
           continue;
         }
@@ -118,11 +122,12 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
           continue;
         }
         // Suppression
-        const { data: sup } = await supabaseAdmin
+        const { data: sup, error: suppressionError } = await supabaseAdmin
           .from("suppressed_emails")
           .select("email")
           .eq("email", email.toLowerCase())
           .maybeSingle();
+        if (suppressionError) throw new Error("suppression_read_failed");
         if (sup) {
           out.skipped++;
           continue;
@@ -138,6 +143,7 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
           recipient_email: email,
           status: "pending",
         });
+        if (logErr && logErr.code !== "23505") throw new Error("alert_claim_failed");
         if (logErr) {
           // Unique violation → this subscriber already got this event.
           out.skipped++;
@@ -160,7 +166,7 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
               : formatPrice((product as any).price_cents, (product as any).currency),
           stockLeft: ev.kind === "low_stock" ? ev.new_value : undefined,
           unsubscribeUrl: sub.unsubscribe_token
-            ? `https://ilwirsports.app/wishlist/manage?token=${sub.unsubscribe_token}`
+            ? `https://ilwirsports.app/wishlist/manage?token=${encodeURIComponent(sub.unsubscribe_token!)}`
             : "https://ilwirsports.app",
         };
 
@@ -202,17 +208,17 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
       await markProcessed(ev.id);
     } catch (err) {
       out.failed++;
-      // Mark processed anyway so a poisoned row doesn't block the queue.
-      await markProcessed(ev.id);
-      console.error("[wishlist-alerts] event failed", ev.id, err);
+      // A failed read or claim is not permission to discard a pending event.
+      console.error("[wishlist-alerts] event failed; retained for inspection", ev.id);
     }
   }
   return out;
 }
 
 async function markProcessed(id: number) {
-  await supabaseAdmin
+  const {error} = await supabaseAdmin
     .from("wishlist_alert_events")
     .update({ processed_at: new Date().toISOString() })
     .eq("id", id);
+  if (error) throw new Error("alert_event_ack_failed");
 }
