@@ -15,7 +15,7 @@
   "mcp": {
     "server": {
       "name": "ilwir-mcp",
-      "version": "0.1.1",
+      "version": "0.1.4",
       "title": "ILWIR Sports"
     },
     "tools": [
@@ -39,6 +39,202 @@
           },
           "required": [
             "text"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_remote_health",
+        "title": "Store remote MCP connection and capability health",
+        "description": "Staff-only read-only check of the connected remote MCP server, current actor's merchant role and the 16 source capability families. Use this after Echo or connector reconnection. A successful result proves only this authenticated tool invocation; family tool names are source-level candidates, NOT promises that other clients have installed them, that writes work or that PC-off acceptance passed. For 401 reconnect OAuth, 403 obtain an authorized merchant role; for connector-internal errors refresh/reinstall only the failing connector alias, preserving the working ilwir connection.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "include_capabilities": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_remote_product_receipts",
+        "title": "Read verified product audit receipts for your own merchant actions",
+        "description": "Merchant staff read-only. List persisted product audit receipts for a specific product, restricted to actions by the currently authenticated actor. Returns receipt ID, timestamp, action and an allowlisted before/after product-state summary. Never returns raw audit JSON, customer data, tokens or service-role credentials. Supports bounded pagination. A missing receipt is NOT proof a mutation did not happen; inspect the product itself before retrying a write.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_remote_import_failures",
+        "title": "Show failed authenticated merchant import calls without exposing supplier data",
+        "description": "Merchant staff read-only. List bounded failures recorded by hosted MCP telemetry for four canonical import tools, newest first, with safe error codes and timestamps. By default shows ONLY the requesting actor; admins/super-admins can explicitly choose all_staff to inspect store-level failures, never raw payloads. This is NOT a comprehensive asynchronous provider-job queue; absence here does not prove every import succeeded.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 7
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all_staff"
+              ],
+              "default": "own"
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_collection_drafts",
+        "title": "List collections and create a private collection draft",
+        "description": "Merchant staff. action=list calls the existing authorized admin collection service and returns bounded non-sensitive collection metadata. action=preview_create returns an actor/slug/content-bound 15-minute confirm_token, without writing. action=create_private_draft requires the token, fresh slug check and backend permission check; the backend forces status=draft and is responsible for persistence/audit. Never publishes, updates existing collections, adds external media or modifies products. A duplicate slug is not overwritten. Use a separate approved catalog publication workflow for going live.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "preview_create",
+                "create_private_draft"
+              ]
+            },
+            "draft": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 120
+                },
+                "subtitle": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 240
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sort": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9999,
+                  "default": 0
+                }
+              },
+              "required": [
+                "slug",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "scheduled",
+                "published",
+                "archived"
+              ]
+            }
+          },
+          "required": [
+            "action"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -1878,7 +2074,7 @@
       {
         "name": "save_product_draft",
         "title": "Save new product AI draft version",
-        "description": "Staff/Admin. Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned.",
+        "description": "Staff/Admin. Save a private product AI draft. For product-page sections, provide page_sections as an ordered array of typed blocks (text, highlights, existing image ID, existing video, FAQ); call dry_run to inspect, then save with a unique idempotency_key. No public product changes; publication/rollback goes through publish_product_page. Older snapshots beyond 20 per product are pruned.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -1894,7 +2090,104 @@
             "snapshot": {
               "type": "object",
               "additionalProperties": {},
+              "default": {},
               "description": "Draft JSON payload (title, description, faq, pillars, etc.)."
+            },
+            "page_sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "highlights",
+                      "image",
+                      "video",
+                      "faq"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 2400
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 220
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  },
+                  "image_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "faqs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 180
+                        },
+                        "answer": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 900
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "answer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  },
+                  "hidden": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12,
+              "description": "Complete ordered product-page sections. Array order is display order; use managed image IDs, never external embeds. Empty [] removes custom sections only when later published."
+            },
+            "base_updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Optimistic product updated_at from a previous preview; stale versions are refused."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "idempotency_key": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Required for page_sections draft saves; a stable UUID per intended save, reused on retry."
             },
             "note": {
               "type": "string",
@@ -1902,8 +2195,7 @@
             }
           },
           "required": [
-            "product_id",
-            "snapshot"
+            "product_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -1937,11 +2229,12 @@
       },
       {
         "name": "publish_product_page",
-        "title": "Publish product page content (FAQ + pillars)",
-        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use store_publish_product_with_confirmation for that. Admin only.",
+        "title": "Preview, publish or roll back approved product page sections/SEO",
+        "description": "Admin only. Existing product AI draft snapshots from save_product_draft can hold rearrangeable custom PDP sections. Supply draft_id, or rollback_audit_id from a prior audited page release; omit both for the existing FAQ/pillars product_seo_drafts path. First preview is read-only and returns an actor/product/source/state-bound short-lived confirm_token plus diff_hash. A consequential publish requires confirm=true, reason >=8 chars, matching diff_hash and confirm_token; uses the exact product authority transaction and returns audit/read-back. This copies content only; activation remains store_publish_product_with_confirmation. QA/private products never become visible from this operation.",
         "annotations": {
           "readOnlyHint": false,
-          "idempotentHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -1951,9 +2244,32 @@
               "type": "string",
               "format": "uuid"
             },
+            "draft_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A saved product_ai_drafts id from save_product_draft.page_sections. Uses exact order of sections."
+            },
+            "rollback_audit_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "An earlier store_audit_log receipt from this product's audited layout release."
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Why the owner approved this page release or rollback; at least 8 characters on confirmation."
+            },
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
             }
           },
           "required": [
@@ -4956,6 +5272,48 @@
         "outputSchema": null
       },
       {
+        "name": "store_upload_digital_asset_inline",
+        "title": "Upload a small PDF or digital file directly from an AI agent",
+        "description": "Authenticated store staff: provide the complete Base64 bytes of an owned PDF/asset (max 4 MiB), product_id, filename and optional SHA-256 checksum. The tool verifies actual file signatures, writes to private store-digital storage and attaches via canonical audited product authority; does not publish. For bigger files use store_create_digital_upload, then store_attach_digital_asset with storage_path. Never upload a path or a guessed URL as file bytes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "filename": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 255
+            },
+            "file_base64": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 5600000
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$"
+            }
+          },
+          "required": [
+            "product_id",
+            "filename",
+            "file_base64"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "store_manage_product_packages",
         "title": "Store: link or unlink a package on product variants",
         "description": "Staff only. action=list shows the product's packages and each variant's current package. action=link sets the package on the named variants (variant_ids) to one package of this product (package_id). action=unlink clears the package on the named variants; it is refused for a product that requires a package. Changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. Each change writes one audit row.",
@@ -5474,11 +5832,12 @@
       },
       {
         "name": "store_manage_promo_code",
-        "title": "Store: create, edit, publish or pause a promo code",
-        "description": "Staff only. action=list shows existing codes with usage. action=upsert creates or edits a code: kind percent (value 1–100), amount (value in MYR, e.g. 10 = RM10 off) or free_shipping; optional min_spend_myr, max_uses, starts_at/ends_at. New codes are saved as draft unless status='published' AND confirm=true. action=pause sets a code back to draft. Never invent a code the owner didn't ask for.",
+        "title": "Store: create, edit, preview, publish or pause a promo code",
+        "description": "Staff list/draft editing; admin/super_admin approval for live activation and pausing live offers. action=upsert with status=draft saves an inactive draft. status=published first returns an actor-bound, short-lived preview token; activation requires confirm=true AND the exact confirm_token, consumed once before writing. Published-code edits and pause operations also require preview/confirm. Uses existing discount table and checkout authority without duplicating pricing. Never invent discounts or claim revenue from orders in an unverified payment mode.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -5536,7 +5895,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 40
+                  "format": "date-time"
                 },
                 {
                   "type": "null"
@@ -5547,7 +5906,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 40
+                  "format": "date-time"
                 },
                 {
                   "type": "null"
@@ -5568,6 +5927,10 @@
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
             }
           },
           "required": [
@@ -6772,8 +7135,8 @@
       },
       {
         "name": "store_get_order",
-        "title": "Store: order detail",
-        "description": "Staff only. Full detail of one order: items with variant/SKU and product kind, payments (provider + reference), digital entitlements, refunds, the status timeline and the statuses it can move to next. Contact data masked; address reduced to city + postcode.",
+        "title": "Store: order detail with fail-closed merchandise/entitlement actions",
+        "description": "Staff only. Full bounded detail of one order (masked contact data) with domain classification before advertising parcel stages. Competition entitlements and mixed baskets may NOT be packed/shipped/delivered as ordinary merchandise; unknown classification also suppresses parcel recommendations. The existing guarded store_update_order_status authority independently validates every write. Never treat sandbox paid orders as verified live captured revenue.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -9181,7 +9544,7 @@
       {
         "name": "admin_feature_flags",
         "title": "ILWIR Admin: feature flags (list & preview/confirm set)",
-        "description": "Admin-only feature flag tool. 'list' reads current feature_flags rows; 'set' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use), delegates writes to setFeatureFlags in feature-flags.functions.ts, and records an audit entry.",
+        "description": "Admin-only feature flag tool. 'list' reads current feature_flags rows and exposes known A31 store_early_access_promo policy (missing row means OFF). 'set' uses actor-bound preview -> single-use confirm_token, delegates through the existing setFeatureFlags service and records audit. A31 is promotional visibility only; product eligibility, quotes, payment and publication are never changed.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
