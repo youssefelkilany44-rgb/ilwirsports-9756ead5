@@ -10,6 +10,7 @@ import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visib
 import { APP_ORIGIN, APP_BRAND, brandedUrl } from "@/lib/routes";
 import {
   buildBreadcrumbJsonLd,
+  buildFounderPersonNode,
   FOUNDER_EDUCATION,
   FOUNDER_JOB_TITLE,
   FOUNDER_LANGUAGES,
@@ -116,6 +117,7 @@ const listAuthorArticles = createServerFn({ method: "GET" })
       .from("articles")
       .select("slug, title, excerpt, published_at, hero_url")
       .eq("status", "published")
+      .lte("published_at", new Date().toISOString())
       .or(excludesNonIndexableSessionArticles)
       .in("author_name", data.author_names)
       .order("published_at", { ascending: false })
@@ -165,7 +167,7 @@ export const Route = createFileRoute("/authors/$slug")({
           "@id": `${url}#profile`,
           url,
           name: title,
-          mainEntity: {
+          mainEntity: a.slug === FOUNDER_PROFILE_SLUG ? buildFounderPersonNode() : {
             "@type": a.slug === "ilwir-editorial" ? "Organization" : "Person",
             "@id": `${url}#${a.slug === "ilwir-editorial" ? "organization" : "person"}`,
             name: a.name,

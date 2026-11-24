@@ -13,9 +13,14 @@ function readShareHead(html:string):Record<string,string[]>|null{
  const root=doc.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="html");
  const head=root?.childNodes.find((n):n is HeadElement=>"tagName" in n&&n.tagName==="head");
  if(!head?.sourceCodeLocation?.startTag||!head.sourceCodeLocation.endTag)return null;
+ const start=head.sourceCodeLocation.startTag.endOffset,end=head.sourceCodeLocation.endTag.startOffset;
  const tags:Record<string,string[]>={};
  for(const node of head.childNodes){
   if(!("tagName" in node)||(node.tagName!=="meta"&&node.tagName!=="link"))continue;
+  // HTML5 may reparent metadata appearing after the explicit head. Only
+  // accept tags actually authored between the source head boundaries.
+  const location=node.sourceCodeLocation;
+  if(!location||location.startOffset<start||location.endOffset>end)continue;
   const attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value.slice(0,2048)]));
   const key=node.tagName==="link"?attrs.rel?.toLowerCase()==="canonical"?"canonical":"":(attrs.property??attrs.name??"").toLowerCase();
   const value=key==="canonical"?attrs.href:attrs.content;
@@ -55,7 +60,7 @@ export async function checkShare(input:ShareInput,eligible:boolean,storageBase?:
   if(first("canonical")!==canonical||first("og:url")!==canonical)result.issues.push("Canonical URL or og:url mismatch.");
   if(!result.title||!result.description||!first("og:type"))result.issues.push("Missing core Open Graph tags.");
   if(tags.robots?.some(v=>/\bnoindex\b/i.test(v))||/\bnoindex\b/i.test(response.headers.get("x-robots-tag")??""))result.issues.push("Page declares noindex.");
-  for(const key of ["canonical","og:title","og:description","og:url","og:image","og:image:secure_url","og:image:type","og:type","twitter:card","twitter:title","twitter:image"]){
+  for(const key of ["canonical","og:title","og:description","og:url","og:image","og:image:secure_url","og:image:type","og:type","twitter:card","twitter:title","twitter:description","twitter:image"]){
    if(new Set(tags[key]??[]).size>1)result.issues.push("Conflicting "+key+" values.");
   }
   const img=first("og:image"),secure=first("og:image:secure_url");
@@ -78,7 +83,7 @@ export async function checkShare(input:ShareInput,eligible:boolean,storageBase?:
    }
    if(secure&&secure!==img)result.issues.push("OG secure image differs from the primary image.");
   }
-  if(!["summary","summary_large_image"].includes(first("twitter:card")??"")||first("twitter:image")!==img||first("twitter:title")!==result.title)result.issues.push("X card metadata is missing or differs from Open Graph.");
+  if(!["summary","summary_large_image"].includes(first("twitter:card")??"")||first("twitter:image")!==img||first("twitter:title")!==result.title||first("twitter:description")!==result.description)result.issues.push("X card metadata is missing or differs from Open Graph.");
   result.verified=result.issues.length===0;
   if(result.verified&&result.title)result.links=shareDestinations(d,result.title.replace(/\s*\|\s*ILWIR SPORTS$/i,""));
  }catch{result.issues.push("Public preview fetch or bounded verification failed.");}

@@ -1,3 +1,4 @@
+import backfillMediaReferenceTool from "../tools/store-media-reference-backfill";
 import getMediaLineageTool from "../tools/store-get-media-lineage";
 import inspectStoreShareTool from "../tools/store-share-diagnostics";
 import listMediaJobsTool from "../tools/store-media-library-jobs";
@@ -12,6 +13,7 @@ import getMediaUsageTool from "../tools/store-get-media-usage";
 
 const base={domain:"merchant",audience:["admin","super_admin"],enforcement:"handler",ownerLane:"agent3",version:"1.0.0"} as const;
 export const mediaLibraryDomainModule={domain:"merchant",version:"1.0.0",tools:[
+ {...base,tool:backfillMediaReferenceTool,risk:"reversible_write",confirmation:"none",idempotency:"operation_key",description:"Bounded known-source reference index maintenance"},
  {...base,tool:getMediaLineageTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"Read immutable source receipts"},
  {...base,tool:inspectStoreShareTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"Verify public share"},
  {...base,tool:listMediaJobsTool,risk:"read",confirmation:"none",idempotency:"read_only",description:"List actor-owned jobs"},

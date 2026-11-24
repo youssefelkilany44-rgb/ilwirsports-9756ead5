@@ -58,7 +58,8 @@ export async function readVerifiedMediaAsset(actor:string,id:string,selectable=t
  if(!a||a.path!==mediaPath(a.sha256,a.mime)||a.bytes<12||a.bytes>MEDIA_MAX||(selectable&&a.archived))throw new Error("Asset is not available.");
  const {data:info,error:infoError}=await published.info(a.path);
  if(infoError||!info||info.size!==a.bytes)throw new Error("Asset storage verification failed.");
- await verifyPublicBytes(a);
+ const raw=await verifyPublicBytes(a);
+ if(a.mime==="video/mp4"||a.mime==="video/webm")await (await import("./media-video.server")).verifyVideoContainer(raw,a.mime);
  return a;
 }
 export async function mediaUploadStatus(actor:string,id:string){
@@ -84,6 +85,7 @@ export async function finalizeMediaUpload(actor:string,id:string){
   const bytes=await blob.arrayBuffer();const mime=detectMediaMime(new Uint8Array(bytes));
   if(mime!==j.mime)throw new Error("Uploaded bytes do not match the declared supported format.");
   if(mime==="image/gif")verifyGif(new Uint8Array(bytes));
+   if(mime==="video/mp4"||mime==="video/webm")await (await import("./media-video.server")).verifyVideoContainer(new Uint8Array(bytes),mime);
   if(isRasterMime(mime))await (await import("./media-raster.server")).verifyRaster(new Uint8Array(bytes));
   await staff(actor);
   const current=await getJob(actor,id);

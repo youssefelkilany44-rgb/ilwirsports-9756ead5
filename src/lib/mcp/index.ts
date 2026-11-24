@@ -1,3 +1,4 @@
+import backfillMediaReferenceTool from "./tools/store-media-reference-backfill";
 import storeGetRecentErrorsTool from "./tools/store-get-recent-errors";
 import listEmailCampaignsTool from "./tools/store-list-email-campaigns";
 import manageEmailCampaignTool from "./tools/store-manage-email-campaign";
@@ -516,6 +517,7 @@ export default defineMcp({
     storeGetPaymentSettingsTool,
     storeGetPaymentSettingsHistoryTool,
     storeManagePaymentConfigurationTool,
+    backfillMediaReferenceTool,
     getMediaLineageTool,
     inspectStoreShareTool,
     getMediaAssetTool,

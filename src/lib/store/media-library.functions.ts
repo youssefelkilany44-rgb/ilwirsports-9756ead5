@@ -1,3 +1,4 @@
+import {mediaReferenceBackfillSchema} from "./media-reference-index";
 import {mediaTransformSchema} from "./media-raster";
 import {createServerFn} from "@tanstack/react-start";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
@@ -16,3 +17,5 @@ export const createMediaDerivativeFn=createServerFn({method:"POST"}).middleware(
 export const importMediaArtworkFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaImportSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).importMediaArtwork(context.userId,data));
 
 export const getMediaLineageFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).getMediaLineage(context.userId,data.id));
+
+export const backfillMediaReferenceSourceFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaReferenceBackfillSchema.parse(d)).handler(async({context,data})=>(await import("./media-usage.server")).backfillMediaReferenceSource(context.userId,data));

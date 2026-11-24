@@ -11,7 +11,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
-import { displayArticleAuthor } from "@/lib/article-author-identity";
+import { displayArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
 import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
 import { getPublicArticleProductLink } from "@/lib/article-product-cta";
 import {
@@ -85,7 +85,7 @@ function firstArticlePayload(attemptId: string) {
     status: "draft" as const,
     featured: false,
     faq: [],
-    author_name: "ILWIR Editorial",
+    author_name: newArticleAuthor(undefined),
   };
 }
 
@@ -910,6 +910,7 @@ export const upsertArticle = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
     const payload: any = { ...data };
+    if (!payload.id && payload.author_name === undefined) payload.author_name = newArticleAuthor(undefined);
     if (payload.status === "published" || payload.status === "scheduled") {
       const report = await buildReadinessReport(payload);
       if (report.verdict === "block") {
@@ -1154,6 +1155,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       hero_source_revision:artwork.sourceRevision,
       author_byline,
       author_title,
+      editorial_assistance: editorialDisclosure(articleMeta),
       product_link,
       is_unenriched_product_article,
       is_session_article_noindex,

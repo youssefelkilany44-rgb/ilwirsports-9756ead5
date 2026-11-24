@@ -1,0 +1,5 @@
+import {defineTool} from "@lovable.dev/mcp-js";
+import {requireAdmin,guardError,jsonResult,errorResult} from "./_admin";
+import {mediaReferenceBackfillSchema} from "@/lib/store/media-reference-index";
+const refusal=()=>errorResult("Media reference maintenance refused.","media_operation_failed");
+export default defineTool({name:"store_media_reference_backfill",title:"Backfill a known media reference source",description:"Admin only. Process a bounded batch for a pinned source, returning durable coverage progress. Reuse the request ID on retries. Never deletes or changes any media or source records.",inputSchema:mediaReferenceBackfillSchema.shape,annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false,idempotentHint:true},handler:async(input,ctx)=>{const g=await requireAdmin(ctx);if(!g.ok)return guardError(g);try{return jsonResult(await (await import("@/lib/store/media-usage.server")).backfillMediaReferenceSource(g.userId,input),"referenceBackfill");}catch{return refusal();}}});
