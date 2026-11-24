@@ -22,7 +22,7 @@ describe("public Store feed HEAD metadata", () => {
     expect(source).toContain("HEAD: async ({ request })");
     expect(source).toContain(`"Content-Type": "${contentType}"`);
     expect(source).toContain("ETag: etag");
-    expect(source).toContain('"Last-Modified": lastModified');
+    expect(source).not.toContain('"Last-Modified": lastModified');
     expect(source).toContain("...FEED_CACHE_HEADERS");
     expect(source).toContain("new Response(null");
   });

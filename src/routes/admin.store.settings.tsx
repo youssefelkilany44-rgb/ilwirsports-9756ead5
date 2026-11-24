@@ -508,7 +508,7 @@ function FeedPreview() {
             <span className="truncate">
               ETag: <code>{data.etag}</code>
             </span>
-            <span>Last-Modified: {data.lastModified}</span>
+            <span>Latest included product update (not a feed revision): {data.lastModified}</span>
           </div>
           {data.sample.length > 0 && (
             <div className="mt-3 overflow-x-auto">

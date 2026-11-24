@@ -507,7 +507,23 @@ describe("Merchant feed hardening", () => {
     expect(res200).toBeNull();
   });
 
-  it("(g) preorder WITH valid metadata.availability_date -> emitted with that date; WITHOUT/malformed -> emitted with a derived ~14-day availability_date (ships within 14 days)", async () => {
+  it("actual GET and HEAD use only the safe body validator on all three routes",async()=>{
+    mockSupabase.from.mockReturnValue(createQueryMock({data:[],error:null}));
+    for(const route of [GoogleRoute,MetaRoute,TikTokRoute]){
+      const handlers=route.options.server!.handlers as any;
+      const url="https://ilwirsports.app/api/public/store-feed/example";
+      for(const method of ["GET","HEAD"]){
+        const first=await handlers[method]({request:new Request(url,{method})});
+        expect(first.status).toBe(200);expect(first.headers.get("last-modified")).toBeNull();
+        const etag=first.headers.get("etag")!;
+        const fresh=await handlers[method]({request:new Request(url,{method,headers:{"If-None-Match":'"changed"',"If-Modified-Since":"Fri, 01 Jan 2038 00:00:00 GMT"}})});
+        expect(fresh.status).toBe(200);
+        const cached=await handlers[method]({request:new Request(url,{method,headers:{"If-None-Match":etag}})});
+        expect(cached.status).toBe(304);expect(cached.headers.get("last-modified")).toBeNull();
+      }
+    }
+  });
+  it("(g) preorder requires an explicit future shipping date; missing or malformed is excluded", async () => {
     const products = [
       {
         id: "prod-preorder-valid",
@@ -524,7 +540,7 @@ describe("Merchant feed hardening", () => {
         draft_of: null,
         updated_at: "2026-08-01T10:00:00Z",
         video_poster_url: null,
-        metadata: { availability_date: "2026-10-01T00:00:00Z" },
+        metadata: { availability_date: new Date(Date.now()+7*86400000).toISOString() },
         product_images: [{ url: "https://example.com/img-preorder.jpg", position: 0 }],
         product_variants: [
           {
@@ -617,36 +633,16 @@ describe("Merchant feed hardening", () => {
     const { items, skipped, error } = await loadFeedItems();
     expect(error).toBe(false);
 
-    // New behavior: preorder always exports. Explicit date wins; missing/malformed
-    // date falls back to a derived ~14-day availability date ("ships within 14 days").
-    expect(items).toHaveLength(3);
-    expect(skipped).toHaveLength(0);
-
-    const byId = Object.fromEntries(items.map((it) => [it.id, it]));
-    const valid = byId["prod-preorder-valid:v-pre-1"];
-    const noDate = byId["prod-preorder-invalid:v-pre-2"];
-    const malformed = byId["prod-preorder-malformed-date:v-pre-3"];
-
-    for (const it of [valid, noDate, malformed]) {
-      expect(it.availability).toBe("preorder");
-    }
-    // Explicit date is preserved verbatim
-    expect(valid.availabilityDate).toBe("2026-10-01T00:00:00Z");
-    // Missing/malformed dates derive a valid ISO (YYYY-MM-DD) ~14 days out
-    const derivedExpected = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    for (const it of [noDate, malformed]) {
-      expect(it.availabilityDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(it.availabilityDate).toBe(derivedExpected);
-    }
-
-    // Google XML verification
-    const xml = toGoogleXml(items);
+    expect(items).toHaveLength(1);
+    expect(skipped).toHaveLength(2);
+    expect(skipped.every(s=>s.reason.includes("preorder shipping date"))).toBe(true);
+    expect(items[0].availability).toBe("preorder");
+    expect(items[0].availabilityDate).toBe(products[0].metadata.availability_date);
+    const xml=toGoogleXml(items);
     expect(xml).toContain("<g:availability>preorder</g:availability>");
-    expect(xml).toContain("<g:availability_date>2026-10-01T00:00:00Z</g:availability_date>");
-    expect(xml).toContain(`<g:availability_date>${derivedExpected}</g:availability_date>`);
-
+    expect(xml).toContain("<g:availability_date>"+items[0].availabilityDate+"</g:availability_date>");
+    expect(xml).not.toContain("prod-preorder-invalid");
+    expect(xml).not.toContain("prod-preorder-malformed");
     // Meta CSV verification
     const metaCsv = toMetaCsv(items);
     expect(metaCsv).toContain("preorder");

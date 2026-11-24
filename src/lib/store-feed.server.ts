@@ -7,6 +7,8 @@
  * the public child views with size/color; availability comes from real stock.
  */
 import { productUrl } from "@/lib/product-urls";
+import { createHash } from "node:crypto";
+import { verifiedPreorderDate } from "@/lib/store-preorder-date";
 import { getPublicStoreClient } from "@/lib/store-public-client.server";
 import {
   hydratePublicProductChildren,
@@ -168,20 +170,14 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
     const excluded = commercialProductExclusion(p);
     if (excluded) { skipped.push({id:p.id,slug:p.slug,title:p.title,reason:excluded}); continue; }
     const catalog = jsonRecord(p.metadata);
-    let preorderAvailabilityDate: string | undefined = undefined;
-    if (p.preorder === true) {
-      const rawDate = catalog.availability_date;
-      const validDate =
-        typeof rawDate === "string" && rawDate.trim() && Number.isFinite(Date.parse(rawDate.trim()))
-          ? rawDate.trim()
-          : null;
-      // "Ships within 14 days of order": when no explicit availability_date is set,
-      // derive a rolling date from the default lead time so the preorder still
-      // exports to Google/Meta/TikTok. Recomputed every generation → never stale.
-      const PREORDER_DEFAULT_LEAD_DAYS = 14;
-      preorderAvailabilityDate =
-        validDate ??
-        new Date(now + PREORDER_DEFAULT_LEAD_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    let preorderAvailabilityDate: string | undefined;
+    if(p.preorder===true){
+      const date=verifiedPreorderDate(catalog.availability_date,now);
+      if(!date){
+        skipped.push({id:p.id,slug:p.slug,title:p.title,reason:"preorder shipping date missing, expired or unverified"});
+        continue;
+      }
+      preorderAvailabilityDate=date;
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
       .slice()
@@ -547,15 +543,7 @@ export const FEED_CACHE_HEADERS = {
   "Cache-Control": "public, max-age=0, s-maxage=0, must-revalidate",
 };
 
-/** Fast, dependency-free hash \u2014 enough to key ETag on catalog content. */
-function fnv1a(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
-}
+function contentDigest(s:string):string { return createHash("sha256").update(s,"utf8").digest("hex"); }
 
 function itemFullSignature(i: FeedItem): string {
   return [
@@ -613,63 +601,58 @@ export function feedMeta(
   const lastModifiedDate = latest > 0 ? new Date(latest) : new Date(0);
   let contentHash: string;
   if (typeof body === "string") {
-    contentHash = fnv1a(body);
+    contentHash = contentDigest(body);
   } else if (variant === "google-xml") {
-    contentHash = fnv1a(toGoogleXml(items));
+    contentHash = contentDigest(toGoogleXml(items));
   } else if (variant === "meta-csv") {
-    contentHash = fnv1a(toMetaCsv(items));
+    contentHash = contentDigest(toMetaCsv(items));
   } else if (variant === "tiktok-csv") {
-    contentHash = fnv1a(toTikTokCsv(items));
+    contentHash = contentDigest(toTikTokCsv(items));
   } else {
-    contentHash = fnv1a(items.map(itemFullSignature).join("\n"));
+    contentHash = contentDigest(items.map(itemFullSignature).join("\n"));
   }
 
   const sig = `${variant}:${items.length}:${latest}:${contentHash}`;
   return {
-    etag: `W/"${fnv1a(sig)}-${items.length}"`,
+    etag: `W/"${contentDigest(sig)}-${items.length}"`,
     lastModified: lastModifiedDate.toUTCString(),
   };
 }
 
-/**
- * Returns a 304 Response when the client's conditional headers match,
- * otherwise null (caller renders the body). Honors both `If-None-Match`
- * and `If-Modified-Since`.
+/** The body digest is the only safe validator. Product updated_at is not
+ * a representation revision: reservations, child edits and removals can
+ * change the feed without changing that timestamp. RFC 9110: INM wins.
+ * Retain the previous function signature for callers; do not use date-only
+ * validators until the catalogue has a transactional revision.
  */
 export function notModifiedResponse(
-  request: Request,
-  etag: string,
-  lastModified: string,
-  variant?: string,
-): Response | null {
-  const isDev = process.env.NODE_ENV !== "production";
-  const tag = variant ? `[store-feed:${variant}]` : "[store-feed]";
-  const inm = request.headers.get("if-none-match");
-  if (inm) {
-    const hit = inm.split(",").some((t) => t.trim() === etag);
-    if (hit) {
-      if (isDev) console.log(`${tag} 304 (If-None-Match hit) etag=${etag}`);
-      return new Response(null, {
-        status: 304,
-        headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
-      });
+  request:Request,
+  etag:string,
+  _lastModified:string,
+  _variant?:string,
+):Response|null {
+  if(request.method!=="GET"&&request.method!=="HEAD")return null;
+  const inm=request.headers.get("if-none-match");
+  if(inm===null)return null;
+  // RFC entity-tag opaque values may contain commas. Parse quoted members
+  // rather than splitting inside a tag; malformed lists never validate.
+  const entityTag=/(?:W\/)?"([\x21\x23-\x7e\x80-\xff]*)"/y;
+  const current=/^(?:W\/)?"([\x21\x23-\x7e\x80-\xff]*)"$/.exec(etag)?.[1];
+  let hit=inm.trim()==="*";
+  if(!hit&&current!==undefined){
+    let i=0,matched=false,valid=true;
+    while(i<inm.length){
+      while(i<inm.length&&/[ \t,]/.test(inm[i]))i++;
+      if(i===inm.length)break;
+      entityTag.lastIndex=i;
+      const tag=entityTag.exec(inm);
+      if(!tag){valid=false;break;}
+      matched ||= tag[1]===current;
+      i=entityTag.lastIndex;
+      while(i<inm.length&&/[ \t]/.test(inm[i]))i++;
+      if(i<inm.length&&inm[i]!==","){valid=false;break;}
     }
-    if (isDev) console.log(`${tag} ETag mismatch: client=${inm.trim()} server=${etag}`);
+    hit=valid&&matched;
   }
-  const ims = request.headers.get("if-modified-since");
-  if (ims) {
-    const since = Date.parse(ims);
-    const mod = Date.parse(lastModified);
-    if (Number.isFinite(since) && Number.isFinite(mod) && mod <= since) {
-      if (isDev) console.log(`${tag} 304 (If-Modified-Since) lastModified=${lastModified}`);
-      return new Response(null, {
-        status: 304,
-        headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
-      });
-    }
-    if (isDev)
-      console.log(`${tag} Last-Modified mismatch: since=${ims} lastModified=${lastModified}`);
-  }
-  if (isDev) console.log(`${tag} 200 (fresh body) etag=${etag}`);
-  return null;
+  return hit?new Response(null,{status:304,headers:{ETag:etag,...FEED_CACHE_HEADERS}}):null;
 }

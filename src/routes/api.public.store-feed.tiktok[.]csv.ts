@@ -32,7 +32,6 @@ export const Route = createFileRoute("/api/public/store-feed/tiktok.csv")({
           headers: {
             "Content-Type": "text/csv; charset=utf-8",
             ETag: etag,
-            "Last-Modified": lastModified,
             ...FEED_CACHE_HEADERS,
           },
         });
@@ -55,7 +54,6 @@ export const Route = createFileRoute("/api/public/store-feed/tiktok.csv")({
           headers: {
             "Content-Type": "text/csv; charset=utf-8",
             ETag: etag,
-            "Last-Modified": lastModified,
             ...FEED_CACHE_HEADERS,
           },
         });

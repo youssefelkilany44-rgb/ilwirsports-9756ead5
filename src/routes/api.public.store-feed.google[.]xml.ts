@@ -32,7 +32,6 @@ export const Route = createFileRoute("/api/public/store-feed/google.xml")({
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             ETag: etag,
-            "Last-Modified": lastModified,
             ...FEED_CACHE_HEADERS,
           },
         });
@@ -55,7 +54,6 @@ export const Route = createFileRoute("/api/public/store-feed/google.xml")({
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             ETag: etag,
-            "Last-Modified": lastModified,
             ...FEED_CACHE_HEADERS,
           },
         });
