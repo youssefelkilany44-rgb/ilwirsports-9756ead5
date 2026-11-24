@@ -7,6 +7,7 @@
 import { defineMcp, defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { createTanStackMcpHandler, createTanStackInvokeToolHandler, createTanStackListToolsHandler } from "@lovable.dev/mcp-js/stacks/tanstack";
 import { getVisibleOmniTools, type OmniRuntimeTool } from "./registry";
+import { privateMerchantResponse as privateResponse, merchantFailure as failure } from "../merchant-response";
 import { configuredBindingPolicy, resolveVerifiedPrincipal, verifyClientBinding,
   type ClientBindingPolicy, type OmniVerifiedPrincipal } from "./principal.server";
 
@@ -55,11 +56,6 @@ async function requiresFullScope(request:Request,catalog:readonly OmniRuntimeToo
   }catch{return true;}
   finally{if(reader)void reader.cancel().catch(()=>{});}
 }
-function failure(status:number,code:string){
-  return Response.json({error:code,request_id:crypto.randomUUID()},{status,
-    headers:{"cache-control":"no-store","access-control-allow-origin":"*",
-      "access-control-expose-headers":"WWW-Authenticate"}});
-}
 export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTool[],deps:Dependencies={}){
   if(!mcp.auth||!mcp.auth.resource)throw new Error("Scoped merchant transport requires canonical SDK OAuth");
   const options=deps.options??defaultOptions;
@@ -105,16 +101,7 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
     return {ok:true,definition:defineMcp({...mcp,tools,instructions:
       verified.staffRoles.includes("admin")||verified.staffRoles.includes("super_admin")?mcp.instructions:scopedInstructions})};
   }
-  // Never let a CDN cache another account's role-scoped tool catalog.
-  function privateResponse(response:Response){
-    const headers=new Headers(response.headers);
-    headers.set("cache-control","no-store");
-    const vary=(headers.get("vary")??"").split(",").map(v=>v.trim()).filter(Boolean);
-    if(!vary.some(v=>v.toLowerCase()==="authorization"||v==="*"))vary.push("Authorization");
-    headers.set("vary",vary.join(", "));
-    return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
-  }
-  return {
+  const handlers = {
     async mcp(ctx:RequestCtx){
       if(ctx.request.method==="OPTIONS")return privateResponse(await originalMcp(ctx));
       const scoped=await scope(ctx.request,ctx.request.method==="POST"?()=>requiresFullScope(ctx.request,catalog):false);
@@ -136,5 +123,14 @@ export function createOmniScopedTransport(mcp:Mcp,catalog:readonly OmniRuntimeTo
       if(ctx.request.method!=="POST")return privateResponse(await originalInvoke(ctx));
       return privateResponse(await createTanStackInvokeToolHandler(scoped.definition,options)(ctx));
     },
+  };
+  async function safely(run:()=>Promise<Response>){
+    try{return await run();}
+    catch{return failure(503,"merchant_transport_unavailable");}
+  }
+  return {
+    mcp:(ctx:RequestCtx)=>safely(()=>handlers.mcp(ctx)),
+    list:(ctx:RequestCtx)=>safely(()=>handlers.list(ctx)),
+    invoke:(ctx:InvokeCtx)=>safely(()=>handlers.invoke(ctx)),
   };
 }

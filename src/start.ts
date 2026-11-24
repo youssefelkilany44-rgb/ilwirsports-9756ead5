@@ -10,6 +10,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuthHeader } from "./integrations/supabase/server-fn-headers";
 import { normalizeMcpToolErrorResponse } from "./lib/mcp/_protocol-errors";
 import { merchantRoute } from "./lib/mcp/merchant-route";
+import { privateMerchantResponse, merchantFailure } from "./lib/mcp/merchant-response";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Email/cron/webhook routes self-authenticate and must bypass the error
@@ -23,14 +24,16 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Canonical route modules own the scoped SDK transport. Noncanonical
   // merchant aliases are denied here as defense in depth.
   const route = request ? merchantRoute(new URL(request.url).pathname) : null;
-  if (route?.kind === "reject") return Response.json({error:"noncanonical_merchant_route"}, {status:404,headers:{"cache-control":"no-store"}});
+  if (route?.kind === "reject") return merchantFailure(404,"noncanonical_merchant_route");
   try {
     const response = await next();
-    if (request && response instanceof Response && route?.kind === "mcp") {
-      return normalizeMcpToolErrorResponse(request, response);
+    if (request && response instanceof Response && route) {
+      return privateMerchantResponse(route.kind === "mcp"
+        ? await normalizeMcpToolErrorResponse(request, response) : response);
     }
     return response;
   } catch (error) {
+    if (route) return merchantFailure(503,"merchant_transport_unavailable");
     // Structured logging for `requireSupabaseAuth` failures and any other
     // thrown Response. Surfaces the exact status / headers / body that the
     // client only sees as the opaque "[object Response]" error message.

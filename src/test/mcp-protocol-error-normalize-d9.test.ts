@@ -63,6 +63,8 @@ describe("D9 protocol normalisation of SDK input-validation errors", () => {
     const start = readFileSync("src/start.ts", "utf8");
     expect(start).toContain("merchantRoute(new URL(request.url).pathname)");
     expect(start).toContain("normalizeMcpToolErrorResponse(request, response)");
+    expect(start).toContain("privateMerchantResponse");
+    expect(start).toContain('merchantFailure(503,"merchant_transport_unavailable")');
     expect(readFileSync("src/routes/mcp.ts","utf8")).toContain("merchantMcpTransport.mcp");
     expect(readFileSync("src/routes/[.mcp]/list-tools.ts","utf8")).toContain("merchantMcpTransport.list");
     expect(readFileSync("src/routes/[.mcp]/invoke-tool/$tool.ts","utf8")).toContain("merchantMcpTransport.invoke");
