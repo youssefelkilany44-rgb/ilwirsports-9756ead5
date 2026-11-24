@@ -37,7 +37,7 @@ const order_id = "62128b1b-fbcf-4083-9519-fd67af6777f2";
 const base = {
   id: order_id, status: "paid", payment_mode: "sandbox",
   allowed_next_statuses: ["packed", "cancelled", "refund_requested"],
-  items: [] as any[], entitlements: [],
+  items: [] as any[], entitlements: [], source_entitlement_present: false,
 };
 beforeEach(() => {
   state.role = { ok: true, role: "store_manager", userId: "actor" };
@@ -52,6 +52,8 @@ beforeEach(() => {
 describe("Spec037 MCP order domain projection (P0 shipping-entitlement safety)", () => {
   it("hides every parcel next status for a paid sandbox competition entitlement", async () => {
     state.refusal = { code: "entitlement_only_not_shippable", message: "Not a parcel" };
+    state.detail.data.source_entitlement_present = true;
+    state.detail.data.order_family = "flex_league";
     const res = await (getOrderTool as any).handler({ order_id }, {});
     const order = res.structuredContent.order;
     expect(order.business_domain).toBe("competition_entitlement");
@@ -59,6 +61,7 @@ describe("Spec037 MCP order domain projection (P0 shipping-entitlement safety)",
     expect(order.parcel_fulfilment_allowed).toBe(false);
     expect(order.line_kinds).toContain("competition_entitlement");
     expect(order.payment_mode).toBe("sandbox");
+    expect(order.order_family).toBe("flex_league");
     expect(order.finance_note).toMatch(/not a captured live/);
     expect(state.classificationCalls).toBe(1);
   });
@@ -108,6 +111,16 @@ describe("Spec037 MCP order domain projection (P0 shipping-entitlement safety)",
     const out = await (getOrderTool as any).handler({ order_id }, {});
     expect(out.structuredContent.error.code).toBe("not_found");
     expect(state.classificationCalls).toBe(0);
+  });
+  it("refuses when two authoritative entitlement reads disagree", async () => {
+    state.detail.data.source_entitlement_present = true;
+    const out = await (getOrderTool as any).handler({ order_id }, {});
+    expect(out.structuredContent.error.code).toBe("order_classification_unavailable");
+  });
+  it("does not recommend parcel actions for an unresolved zero-value order", () => {
+    const out = projectOrderFulfilment({...base,order_family:"review",items:[{product:{kind:"physical"}}]},false);
+    expect(out.parcel_fulfilment_allowed).toBe(false);
+    expect(out.classification_complete).toBe(false);
   });
   it("exposes a strict UUID schema, not arbitrary order identifiers", () => {
     expect((getOrderTool as any).inputSchema.order_id.safeParse("not an order").success).toBe(false);
