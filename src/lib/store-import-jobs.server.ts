@@ -3,7 +3,6 @@
  * Never expose service-role writes, raw source URLs or raw provider diagnostics
  * in browser responses. Requires reviewed SQL migration before feature enable.
  */
-import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { detectSourceProvider, type ImportAttempt } from "@/lib/product-source-types";
 import {
@@ -31,8 +30,10 @@ export function importJobAutoRetryEnabled(): boolean {
   return importJobLedgerEnabled() && process.env["ILWIR_IMPORT_JOB_AUTO_RETRY_ENABLED"] === "1";
 }
 
-export function fingerprintImportSource(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
+export async function fingerprintImportSource(value: string): Promise<string> {
+  // Web Crypto only: node:crypto is unavailable in the browser bundle and workerd.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function beginImportJob(args: {
@@ -48,7 +49,7 @@ export async function beginImportJob(args: {
     ? safeImportJobUrl(args.sourceUrl) : null;
   if (args.sourceKind === "url" && !safeUrl) throw new Error("IMPORT_JOB_SOURCE_REQUIRED");
   const source = safeUrl ? new URL(safeUrl) : null;
-  const digest = args.fingerprint ?? fingerprintImportSource(safeUrl ?? "");
+  const digest = args.fingerprint ?? await fingerprintImportSource(safeUrl ?? "");
   const { data, error } = await supabaseAdmin.rpc("spec037_claim_import_job" as never, {
     _request_id: args.requestId,
     _actor_id: args.userId,
@@ -111,7 +112,7 @@ export async function assertImportPreviewReady(
   const row: any = data;
   if (row.actor_id !== userId || row.source_kind !== "url" ||
       row.source_url !== safeUrl ||
-      row.source_fingerprint !== fingerprintImportSource(safeUrl)) {
+      row.source_fingerprint !== await fingerprintImportSource(safeUrl)) {
     throw new Error("IMPORT_JOB_REQUEST_CONFLICT");
   }
   if (row.state !== "preview_ready" && row.state !== "completed") {
@@ -126,7 +127,7 @@ export async function authorizeImportPreviewDraft(
   const safeUrl = safeImportJobUrl(sourceUrl);
   const { data, error } = await supabaseAdmin.rpc("spec037_authorize_import_job_draft" as never, {
     _request_id: requestId, _actor_id: userId,
-    _source_fingerprint: fingerprintImportSource(safeUrl),
+    _source_fingerprint: await fingerprintImportSource(safeUrl),
   } as never);
   if (error || data !== true) throw new Error("IMPORT_JOB_DRAFT_AUTHORIZATION_FAILED");
 }
@@ -143,7 +144,7 @@ export async function completePreviewImportJob(
   const row: any = data;
   if (row.actor_id !== userId || row.source_kind !== "url" ||
       row.source_url !== safeUrl ||
-      row.source_fingerprint !== fingerprintImportSource(safeUrl)) {
+      row.source_fingerprint !== await fingerprintImportSource(safeUrl)) {
     throw new Error("IMPORT_JOB_REQUEST_CONFLICT");
   }
   if (row.state === "completed" && row.draft_id === draftId) return;
