@@ -180,6 +180,8 @@ function normalizeCollection(c: any): StorefrontCollection {
 
 export type StorefrontHomePayload = {
   products: StorefrontProduct[];
+  /** Current public products referenced by released heroes, outside the grid cap. */
+  sectionProducts?: StorefrontProduct[];
   collections: StorefrontCollection[];
   sections: StorefrontSection[];
 };
@@ -191,13 +193,14 @@ export function normalizeLiveStorefrontHome(
 ): StorefrontHomePayload {
   const home = content && typeof content === "object" &&
     !Array.isArray(content) ? content as {
-      collections?: unknown; sections?: unknown;
+      collections?: unknown; sections?: unknown; section_products?: unknown;
     } : {};
   const productRows = Array.isArray(rows) ? rows : [];
   const collections = Array.isArray(home.collections) ? home.collections : [];
   const sections = Array.isArray(home.sections) ? home.sections : [];
   return {
     products: productRows.map(normalizeProduct),
+    ...(Array.isArray(home.section_products) ? { sectionProducts: home.section_products.map(normalizeProduct) } : {}),
     collections: collections.map(normalizeCollection),
     sections: sections.map(normalizeSection),
   };
@@ -205,9 +208,9 @@ export function normalizeLiveStorefrontHome(
 
 /**
  * Combined storefront home payload: products + collections + sections.
- * Preview reads from getPreviewStorefront (draft/pinned). Live reads products
- * only — collections/sections come back empty until a public-facing fn ships,
- * so the shared <Storefront> renders gracefully in both modes.
+ * Preview reads from getPreviewStorefront (draft/pinned). Live combines the
+ * public catalog grid with released sections and their current public product
+ * references, using the same payload normalization for SSR and the browser.
  */
 export function useStorefrontHome(source: StorefrontSource, initialHome?: StorefrontHomePayload | null) {
   const live = useServerFn(listProducts);
@@ -215,11 +218,7 @@ export function useStorefrontHome(source: StorefrontSource, initialHome?: Storef
   const preview = useServerFn(getPreviewStorefront);
   return useQuery({
     queryKey: ["storefront", source, "home"],
-    queryFn: async (): Promise<{
-      products: StorefrontProduct[];
-      collections: StorefrontCollection[];
-      sections: StorefrontSection[];
-    }> => {
+    queryFn: async (): Promise<StorefrontHomePayload> => {
       if (source === "preview") {
         const res: any = await preview();
         return {

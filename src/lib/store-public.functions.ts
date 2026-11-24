@@ -181,7 +181,66 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
         // Launch lock: stale frozen versions must not revive old catalog content.
         // Opt-in typed theme rows only; no products or collections from snapshots.
         const { projectReleasedHomepageSections } = await import("@/lib/store/homepage-theme");
-        return { sections: projectReleasedHomepageSections(snap), collections: [] };
+        const sections = projectReleasedHomepageSections(snap);
+        // The released projection contains at most 24 sections. Resolve only
+        // their product references, independently of the latest-40 catalog.
+        // Never trust products frozen into a theme snapshot: visibility,
+        // artwork and price must come from the current public catalog views.
+        const heroes = sections.filter((section) => section.kind === "hero_banner");
+        const ids = [
+          ...new Set(
+            heroes.flatMap((section) =>
+              typeof section.payload.featured_product_id === "string"
+                ? [section.payload.featured_product_id]
+                : [],
+            ),
+          ),
+        ];
+        const slugs = [
+          ...new Set(
+            heroes.flatMap((section) => {
+              const href = section.payload.cta_url || section.payload.cta_href;
+              return typeof href === "string" && href.startsWith("/product/")
+                ? [href.slice("/product/".length)]
+                : [];
+            }),
+          ),
+        ];
+        if (!ids.length && !slugs.length) return { sections, collections: [] };
+        const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+        const { PUBLIC_PRODUCTS_VIEW, readPublicProductRows, hydratePublicProductChildren } =
+          await import("@/lib/store-public-catalogue.server");
+        const publicClient = getPublicStoreClient();
+        type ReferencedPublicProduct = { id: string; [key: string]: unknown };
+        const [byId, bySlug] = await Promise.all([
+          ids.length
+            ? readPublicProductRows<ReferencedPublicProduct>((columns) =>
+                publicClient
+                  .from(PUBLIC_PRODUCTS_VIEW)
+                  .select(columns)
+                  .in("id", ids)
+                  .limit(ids.length)
+                  .returns<ReferencedPublicProduct[]>(),
+              )
+            : [],
+          slugs.length
+            ? readPublicProductRows<ReferencedPublicProduct>((columns) =>
+                publicClient
+                  .from(PUBLIC_PRODUCTS_VIEW)
+                  .select(columns)
+                  .in("slug", slugs)
+                  .limit(slugs.length)
+                  .returns<ReferencedPublicProduct[]>(),
+              )
+            : [],
+        ]);
+        const rows = [
+          ...new Map(
+            [...byId, ...bySlug].map((product) => [product.id, product]),
+          ).values(),
+        ];
+        const sectionProducts = await hydratePublicProductChildren(publicClient, rows);
+        return { sections, collections: [], section_products: sectionProducts };
       }
     }
 
