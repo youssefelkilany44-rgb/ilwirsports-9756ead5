@@ -33,6 +33,12 @@ const fake=(name:string)=>({name,title:name,description:"Safe domain tool inform
 const ctx=()=>({isAuthenticated:()=>auth.authenticated,
   getUserId:()=>auth.authenticated?"verified":null,
   getToken:()=>null,getScopes:()=>[]}) as any;
+// SDK's ShapeOutput includes optional Zod keys as explicit undefined fields.
+function discover(input:Partial<Parameters<typeof discovery.handler>[0]>,
+  context:Parameters<typeof discovery.handler>[1]){
+  return discovery.handler({domain:undefined,query:undefined,cursor:undefined,
+    limit:20,...input},context);
+}
 beforeEach(()=>{
   auth.role="none";auth.authenticated=false;
   registerOmniRuntimeTools(["echo","get_my_profile","admin_select",
@@ -41,45 +47,45 @@ beforeEach(()=>{
 });
 describe("OmniCommerce Domain 5 registered tools and security",()=>{
   it("guest discovery cannot expose merchant or customer-private names",async()=>{
-    const r=await discovery.handler({limit:40},ctx()) as any;
+    const r=await discover({limit:40},ctx()) as any;
     const names=r.structuredContent.result.items.map((x:any)=>x.name);
     expect(names).toEqual(["echo","omni_discover_capabilities","omni_get_workflow_guide","omni_get_error_playbook"]);
     expect(JSON.stringify(r)).not.toContain("admin_select");
   });
   it("authenticated customer sees only self and public tools",async()=>{
     auth.authenticated=true;
-    const r=await discovery.handler({limit:40},ctx()) as any;
+    const r=await discover({limit:40},ctx()) as any;
     expect(r.structuredContent.result.items.map((x:any)=>x.name)).toContain("get_my_profile");
     expect(JSON.stringify(r)).not.toContain("store_manage_kit_prices");
   });
   it("store manager sees merchant tools but not admin generic SQL",async()=>{
     auth.authenticated=true;auth.role="store_manager";
-    const r=await discovery.handler({limit:40},ctx()) as any;
+    const r=await discover({limit:40},ctx()) as any;
     expect(r.structuredContent.result.items.map((x:any)=>x.name)).toContain("store_manage_kit_prices");
     expect(JSON.stringify(r)).not.toContain("admin_select");
   });
   it("invalid cursor fails as structured invalid_input and skips pagination",async()=>{
-    const r=await discovery.handler({cursor:"../../../../",limit:2},ctx()) as any;
+    const r=await discover({cursor:"../../../../",limit:2},ctx()) as any;
     expect(r.isError).toBe(true);
     expect(r.structuredContent.error.code).toBe("invalid_input");
   });
   it("page cursors are bounded and make next page available",async()=>{
-    const first=await discovery.handler({limit:2},ctx()) as any;
+    const first=await discover({limit:2},ctx()) as any;
     expect(first.structuredContent.result.items).toHaveLength(2);
     const next=first.structuredContent.result.next_cursor;
     expect(next).toMatch(/^omni-v1:/);
-    const second=await discovery.handler({cursor:next,limit:2},ctx()) as any;
+    const second=await discover({cursor:next,limit:2},ctx()) as any;
     expect(second.structuredContent.result.complete).toBe(true);
     expect(new Set([...first.structuredContent.result.items,
       ...second.structuredContent.result.items].map((x:any)=>x.name)).size).toBe(4);
   });
   it("rejects cursor reuse after a filter or role change and impossible offsets",async()=>{
-    const first=await discovery.handler({limit:2},ctx()) as any;
+    const first=await discover({limit:2},ctx()) as any;
     const cursor=first.structuredContent.result.next_cursor;
-    expect((await discovery.handler({limit:2,cursor,query:"echo"},ctx()) as any).isError).toBe(true);
-    expect((await discovery.handler({limit:2,cursor:cursor.replace(/:[0-9]+$/,":99999")},ctx()) as any).isError).toBe(true);
+    expect((await discover({limit:2,cursor,query:"echo"},ctx()) as any).isError).toBe(true);
+    expect((await discover({limit:2,cursor:cursor.replace(/:[0-9]+$/,":99999")},ctx()) as any).isError).toBe(true);
     auth.authenticated=true;auth.role="store_manager";
-    expect((await discovery.handler({limit:2,cursor},ctx()) as any).isError).toBe(true);
+    expect((await discover({limit:2,cursor},ctx()) as any).isError).toBe(true);
   });
   it("refuses merchant workflow for a customer without exposing internal tools",async()=>{
     auth.authenticated=true;
