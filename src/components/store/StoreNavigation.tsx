@@ -121,7 +121,7 @@ export function StoreNavigation({
     // An offline or hanging refresh cannot leave withdrawn links indefinitely.
     const timer = setTimeout(
       () => setExpired(snapshot),
-      Math.max(0, 30_000 - (Date.now() - snapshot.checkedAt)),
+      Math.min(30_000, Math.max(0, 30_000 - (Date.now() - snapshot.checkedAt))),
     );
     return () => clearTimeout(timer);
   }, [query.data]);

@@ -56,7 +56,7 @@ async function eligibleNavigation(document: unknown) {
   articles.forEach((p) => eligible.add("/blog/" + p.slug));
   collections.forEach((p) => eligible.add("/collections/" + p.slug));
   pages.forEach((p) => {
-    if (p?.kind === "landing") eligible.add("/pages/" + p.slug);
+    if (p && p.kind !== "template") eligible.add("/pages/" + p.slug);
   });
   return filterStoreNavigation(nav, eligible);
 }

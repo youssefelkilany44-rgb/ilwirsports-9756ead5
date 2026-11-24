@@ -111,6 +111,21 @@ describe("released navigation server rendering and hydration", () => {
     });
     expect(screen.queryByRole("link", { name: "Shop" })).toBeNull();
   });
+  it("expires within thirty seconds even when the server clock is an hour ahead", async () => {
+    vi.useFakeTimers();
+    read.mockImplementation(() => new Promise(() => {}));
+    const data = { ...snapshot(), checkedAt: Date.now() + 3_600_000 };
+    render(
+      <QueryClientProvider client={client()}>
+        <StoreNavigation placement="header" initialNavigation={data} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Shop" })).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_001);
+    });
+    expect(screen.queryByRole("link", { name: "Shop" })).toBeNull();
+  });
   it("omits groups with no links at the preview viewport and hides their public shell", () => {
     const doc = defaultStoreNavigation(),
       group = newNode("group", doc.nodes[0].id),

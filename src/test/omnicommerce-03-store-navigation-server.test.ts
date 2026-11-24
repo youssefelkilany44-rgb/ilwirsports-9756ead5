@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   reads: 0,
   change: false,
   publicProduct: true,
+  pageKind: "landing",
 }));
 vi.mock("@/lib/store/visual-page.server", () => ({
   readLiveVisualPage: async (slug: string) => {
@@ -35,7 +36,9 @@ vi.mock("@/lib/store/visual-page.server", () => ({
           }
         : null;
     }
-    return slug === "published-page" ? { slug, kind: "landing", document: {}, revision: 1 } : null;
+    return slug === "published-page"
+      ? { slug, kind: state.pageKind, document: {}, revision: 1 }
+      : null;
   },
 }));
 vi.mock("@/lib/store-public-client.server", () => ({
@@ -69,6 +72,7 @@ beforeEach(() => {
   state.reads = 0;
   state.change = false;
   state.publicProduct = true;
+  state.pageKind = "landing";
   guard.mockReset().mockResolvedValue(undefined);
 });
 function add(label: string, href: string) {
@@ -102,6 +106,16 @@ describe("released navigation authority", () => {
     expect(navigationLinks(result.navigation)).toHaveLength(8);
     expect(JSON.stringify(result)).not.toContain("/draft");
   });
+  for (const kind of ["campaign", "faq", "policy"]) {
+    it("keeps a released " + kind + " page eligible", async () => {
+      state.pageKind = kind;
+      add("Published page", "/pages/published-page");
+      const result = await readReleasedStoreNavigation();
+      expect(navigationLinks(result.navigation).map((link) => link.href)).toContain(
+        "/pages/published-page",
+      );
+    });
+  }
   it("fails closed if navigation revision changes during target checks", async () => {
     state.change = true;
     expect(await readReleasedStoreNavigation()).toEqual({
