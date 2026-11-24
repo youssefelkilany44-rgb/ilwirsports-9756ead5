@@ -5,7 +5,7 @@ import {merchantStockState} from "@/lib/store/merchant-product-index";
 const h=vi.hoisted(()=>({rpc:vi.fn(),staff:vi.fn(),getProduct:vi.fn(),settings:vi.fn()}));
 vi.mock("@/lib/staff-guard.server",()=>({assertStaff:h.staff,STORE_WRITE_ROLES:["admin","store_manager"]}));
 vi.mock("@/lib/hitpay-runtime.server",()=>({supabaseRuntimeDb:()=>({rpc:h.rpc}),resolvePaymentRailSettings:h.settings}));
-vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:()=>({select:()=>({eq:(_col:string,id:string)=>({maybeSingle:()=>h.getProduct(id)})})})}}));
+vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:()=>({select:(columns:string)=>({eq:(_col:string,id:string)=>({maybeSingle:()=>h.getProduct(id,columns)})})})}}));
 import {manageProductRails,manageBulkProductRails} from "@/lib/store/product-rail-management.server";
 import {saveProductPaymentRails} from "@/lib/store/product-payment-rails.server";
 import type {ProductRailResult} from "@/lib/store/product-rail-policy";
@@ -23,7 +23,10 @@ beforeEach(()=>{
  for(const id of [product,draft])snapshots.set(id,{product_id:id,revision:rev,configuration_revision:cfg,active:id===product,paid:true,boost:false,saved:all});
  h.staff.mockReset().mockResolvedValue(["admin"]);
  h.settings.mockReset().mockResolvedValue({hitpayEnabled:true,whatsappEnabled:false,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES});
- h.getProduct.mockReset().mockImplementation(async(id:string)=>({data:{id,status:id===product?"published":"draft",is_active:id===product,catalog_visible:true},error:null}));
+ h.getProduct.mockReset().mockImplementation(async(id:string,columns:string)=>{
+   if(columns.split(",").some(c=>!["id","title","slug","status","is_active","catalog_visible","archived_at"].includes(c)))return {data:null,error:{message:"column does not exist"}};
+   return {data:{id,title:id===product?"Match jersey":"Draft",slug:id===product?"match-jersey":"draft",status:id===product?"published":"draft",is_active:id===product,catalog_visible:true},error:null};
+ });
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_rail_snapshot_v1")return {data:structuredClone(s),error:null};
@@ -74,6 +77,13 @@ describe("revision-bound product rail management",()=>{
   const r=await manageBulkProductRails(actor,{phase:"confirm",commands:[c]});
   expect(r.items[0].result).toMatchObject({state:"confirmed",read_back:"verified"});
   await expect(manageBulkProductRails(actor,{phase:"preview",product_ids:[product,product],payment_rails:rails})).rejects.toThrow(/Duplicate/);
+ });
+ it("bulk QA exclusion uses the real catalog slug and title, not a nonexistent column",async()=>{
+  h.getProduct.mockResolvedValueOnce({data:{id:product,title:"[QA] private fixture",slug:"qa-fixture",status:"published",is_active:true,catalog_visible:true},error:null});
+  const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product],payment_rails:rails});
+  expect(p.items[0].error).toMatch(/not eligible/);
+  expect(h.getProduct.mock.calls[0][1]).toBe("id,title,slug,status,is_active,catalog_visible,archived_at");
+  expect(mutations()).toHaveLength(0);
  });
  it("creation bridge refuses active existing products and verifies draft receipt",async()=>{
   await expect(saveProductPaymentRails(null,actor,product,rails)).rejects.toThrow(/Draft rail initialization refused/);
