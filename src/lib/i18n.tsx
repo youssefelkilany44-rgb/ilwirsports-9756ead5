@@ -6770,6 +6770,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.pdp.addSandbox": ["Add to sandbox", "Tambah ke kotak pasir", "أضف إلى بيئة الاختبار", "Tambahkan ke sandbox", "Kum havuzuna ekle", "سینڈ باکس میں شامل کریں", "Ajouter au test"],
   "store.pdp.buyNow": ["Buy now", "Beli sekarang", "اشترِ الآن", "Beli sekarang", "Şimdi al", "ابھی خریدیں", "Acheter maintenant"],
   "store.pdp.addToCart": ["Add to cart", "Tambah ke troli", "أضف إلى السلة", "Tambahkan ke keranjang", "Sepete ekle", "کارٹ میں شامل کریں", "Ajouter au panier"],
+  "store.price.free": ["Free", "Percuma", "مجاني", "Gratis", "Ücretsiz", "مفت", "Gratuit"],
   "store.pdp.getItFree": ["Get it free", "Dapatkannya percuma", "احصل عليه مجانًا", "Dapatkan gratis", "Ücretsiz al", "مفت حاصل کریں", "L’obtenir gratuitement"],
   "store.pdp.instantDownload": ["Instant download after payment", "Muat turun segera selepas pembayaran", "تنزيل فوري بعد الدفع", "Unduh instan setelah pembayaran", "Ödeme sonrası anında indirme", "ادائیگی کے بعد فوری ڈاؤن لوڈ", "Téléchargement immédiat après paiement"],
   "store.pdp.instantDownloadFree": ["Free · instant download once claimed", "Percuma · muat turun segera selepas dituntut", "مجاني · تنزيل فوري بعد المطالبة", "Gratis · unduh instan setelah diklaim", "Ücretsiz · talep edince anında indirme", "مفت · کلیم کرتے ہی فوری ڈاؤن لوڈ", "Gratuit · téléchargement immédiat après réclamation"],

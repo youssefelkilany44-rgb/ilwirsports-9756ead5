@@ -748,7 +748,7 @@ function HeroBanner({
             )}
             {fallback && (
               <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
-                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact />
+                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined} />
               </div>
             )}
           </div>
@@ -1027,7 +1027,7 @@ export function StorefrontProductCard({
   const kindLabel = kindDisplayLabel(cardKind);
   const nonParcelDirect = cardKind === "digital_download" || cardKind === "external_link";
   const needsProductPage = nonParcelDirect || p.customer_input_schema != null;
-  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
+  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" && p.price_cents === 0 ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1145,7 +1145,7 @@ export function StorefrontProductCard({
               {kindLabel}
             </p>
           )}
-          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
+          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined} />
           {hasSale && (
             <p className="mt-0.5 text-[10px] text-mist line-through">
               {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}

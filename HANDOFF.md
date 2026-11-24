@@ -8397,3 +8397,5 @@ BLOCKED: Independent Agent 1 financial/RLS/refund review, target migration prefl
 
 ### 2026-11-25 Spec037 A64-A70
 Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted storage renditions, adaptive featured/gallery frames, free-price display, QR policy, MCP media guidance. Fixed stale receipt mock and narrow skeleton. No migrations or payment changes. Release gate and deployment receipts remain separate.
+
+2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
