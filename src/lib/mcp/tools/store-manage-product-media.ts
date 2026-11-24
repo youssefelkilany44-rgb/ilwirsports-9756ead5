@@ -13,6 +13,7 @@ import {
 import {
   MEDIA_PROTOCOL_ACTIONS,
   mediaPatchFor,
+  mediaArtworkInputSchema,
   mediaPrimaryInputSchema,
   mediaSpinFramesSchema,
   mediaVideoInputSchema,
@@ -42,10 +43,10 @@ export default defineTool({
   name: "store_manage_product_media",
   title: "Store: add, remove, reorder or label product photos",
   description:
-    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
+    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). set_grid_thumbnail and set_video_poster use artwork_url (public HTTPS artwork or null to clear); preview and confirm independently without changing gallery order or video URL. Only use images the owner has the rights to.",
   inputSchema: {
     product_id: z.string().uuid(),
-    action: z.enum(["list", "add", "remove", "set_alt", "reorder", "make_primary", "set_video", "set_spin", "set_primary_media"]),
+    action: z.enum(["list", "add", "remove", "set_alt", "reorder", "make_primary", "set_video", "set_spin", "set_primary_media", "set_grid_thumbnail", "set_video_poster"]),
     image_url: z.string().url().max(2048).optional(),
     image_id: z.string().uuid().optional(),
     image_ids: z.array(z.string().uuid()).max(30).optional(),
@@ -53,6 +54,7 @@ export default defineTool({
     video: mediaVideoInputSchema.optional(),
     spin_frames: mediaSpinFramesSchema.optional(),
     primary_media: mediaPrimaryInputSchema.optional(),
+    artwork_url: mediaArtworkInputSchema.optional(),
     confirm: z.boolean().default(false),
     diff_hash: z.string().min(16).max(128).optional(),
   },
@@ -95,6 +97,8 @@ export default defineTool({
       case "set_video":
       case "set_spin":
       case "set_primary_media":
+      case "set_grid_thumbnail":
+      case "set_video_poster":
         return mediaProtocol(input as ProtocolMediaInput, guard.userId, ctx, sb);
       case "list":
         return done();
@@ -218,6 +222,7 @@ type ProtocolMediaInput = {
   video?: z.infer<typeof mediaVideoInputSchema>;
   spin_frames?: string[];
   primary_media?: "image" | "video";
+  artwork_url?: string | null;
   confirm: boolean;
   diff_hash?: string;
 };
