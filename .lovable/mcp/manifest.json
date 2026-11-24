@@ -8,14 +8,15 @@
     "resource": "https://ilwirsports.app/mcp",
     "require_oauth_client_claim": true,
     "accepted_audiences": [
-      "authenticated"
+      "authenticated",
+      "https://ilwirsports.app/mcp"
     ],
     "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json"
   },
   "mcp": {
     "server": {
       "name": "ilwir-mcp",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "title": "ILWIR Sports"
     },
     "tools": [
@@ -10698,6 +10699,352 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "omni_discover_capabilities",
+        "title": "Discover ILWIR registered MCP capabilities for your role",
+        "description": "Read-only. Enumerate source-registered MCP tools in stable pages with safe role-filtered guidance and required authorization class. First discover, then inspect a tool schema in your MCP client tools/list, and finally call its own protected handler. A listed tool is NOT proof its role check, remote client, provider or deployment works.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "string",
+              "enum": [
+                "merchant",
+                "buyer",
+                "customer",
+                "developer",
+                "ai_operations"
+              ]
+            },
+            "query": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "cursor": {
+              "type": "string",
+              "maxLength": 96
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "default": 20
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source": {
+                  "type": "string",
+                  "const": "server_registered_handlers"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "access": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string"
+                      },
+                      "read_only": {
+                        "type": "boolean"
+                      },
+                      "idempotent": {
+                        "type": "boolean"
+                      },
+                      "source": {
+                        "type": "string",
+                        "const": "registered_handler"
+                      },
+                      "audience": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "confirmation": {
+                        "type": "string"
+                      },
+                      "idempotency": {
+                        "type": "string"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "title",
+                      "description",
+                      "domain",
+                      "access",
+                      "risk",
+                      "read_only",
+                      "idempotent",
+                      "source"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "source",
+                "complete",
+                "items",
+                "next_cursor",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "omni_get_workflow_guide",
+        "title": "Discover a safe ILWIR product, media, pricing, publishing or buyer workflow",
+        "description": "Read-only, source-checked workflow instructions for ILWIR MCP clients. Returns the existing registered tool names and required human/role confirmation; NEVER executes drafts, payments, refunds or publishing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "workflow": {
+              "type": "string",
+              "enum": [
+                "product_draft",
+                "product_media",
+                "page_sections",
+                "pricing_checkout",
+                "publishing",
+                "ai_jobs",
+                "oauth_reconnect",
+                "buyer_checkout"
+              ]
+            }
+          },
+          "required": [
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "workflow": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "registered_tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unavailable_tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "proof_boundary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "workflow",
+                "purpose",
+                "audience",
+                "steps",
+                "registered_tools",
+                "unavailable_tools",
+                "proof_boundary"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "omni_get_error_playbook",
+        "title": "Resolve MCP errors safely with stable codes and recovery steps",
+        "description": "Read-only. Return safe remediation guidance for documented ILWIR OmniCommerce MCP errors, including stale confirmation, timeout, unavailable payment, reconnect and incomplete totals. No retry or mutation is performed.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "unauthenticated",
+                "not_permitted",
+                "forbidden",
+                "invalid_input",
+                "not_found",
+                "conflict",
+                "backend_unavailable",
+                "timeout",
+                "rate_limited",
+                "confirmation_required",
+                "confirmation_stale",
+                "idempotency_conflict",
+                "incomplete_result",
+                "unavailable"
+              ]
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "unauthenticated",
+                    "not_permitted",
+                    "forbidden",
+                    "invalid_input",
+                    "not_found",
+                    "conflict",
+                    "backend_unavailable",
+                    "timeout",
+                    "rate_limited",
+                    "confirmation_required",
+                    "confirmation_stale",
+                    "idempotency_conflict",
+                    "incomplete_result",
+                    "unavailable"
+                  ]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "security_note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "code",
+                "retryable",
+                "steps",
+                "security_note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       }
     ]
   }

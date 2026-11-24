@@ -11,6 +11,7 @@
  * abuse protection alongside the DB audit trail.
  */
 import type { ToolDefinition, ToolContext } from "@lovable.dev/mcp-js";
+import { registerOmniRuntimeTools } from "./domains/registry";
 import { createClient } from "@supabase/supabase-js";
 
 const WINDOW_MS = 60_000;
@@ -443,5 +444,8 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
 }
 
 export function wrapTools<T extends ToolDefinition<any, any>>(tools: T[]): T[] {
-  return tools.map(wrapTool);
+  // Fail startup/manifest extraction on duplicate or malformed registrations.
+  // The discovery snapshot comes from the SAME actual tool array, not a stale
+  // generated manifest; this is metadata, not an authorization bypass.
+  return registerOmniRuntimeTools(tools).map(wrapTool);
 }

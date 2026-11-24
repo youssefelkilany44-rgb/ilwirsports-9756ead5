@@ -4,7 +4,7 @@
  * The contract is `[code] tool: message — hint`, so the route normalises that one case.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { normalizeMcpToolErrorResponse } from "@/lib/mcp/_protocol-errors";
 
 const SDK_VALIDATION_TEXT =
@@ -61,10 +61,45 @@ describe("D9 protocol normalisation of SDK input-validation errors", () => {
 
   it("the /mcp request middleware is wired through the normaliser (source pin)", () => {
     const start = readFileSync("src/start.ts", "utf8");
-    expect(start).toContain('url.pathname === "/mcp"');
+    expect(start).toContain("merchantRoute(new URL(request.url).pathname)");
     expect(start).toContain("normalizeMcpToolErrorResponse(request, response)");
-    const route = readFileSync("src/routes/mcp.ts", "utf8");
-    expect(route).toMatch(/^\/\/ AUTO-GENERATED/m);
+    expect(start).toContain("privateMerchantResponse");
+    expect(start).toContain('merchantFailure(503,"merchant_transport_unavailable")');
+    expect(readFileSync("src/routes/mcp.ts","utf8")).toContain("merchantMcpTransport.mcp");
+    expect(readFileSync("src/routes/[.mcp]/list-tools.ts","utf8")).toContain("merchantMcpTransport.list");
+    expect(readFileSync("src/routes/[.mcp]/invoke-tool/$tool.ts","utf8")).toContain("merchantMcpTransport.invoke");
+    expect(readFileSync("vite.config.ts","utf8")).toContain('routesDir: ".lovable/mcp/sdk-generated-routes"');
+  });
+
+  it("runs the installed Start request middleware with its real next() result shape", async () => {
+    vi.doMock("@/lib/error-capture", () => ({}));
+    vi.doMock("@/lib/tanstack-version-check", () => ({}));
+    vi.doMock("@/integrations/supabase/server-fn-headers", () => ({ attachSupabaseAuthHeader: {} }));
+    try {
+      const { startInstance } = await import("@/start");
+      const options = await startInstance.getOptions();
+      const middleware = options.requestMiddleware?.[0] as unknown as {
+        options: { server: (args: {request: Request; next: () => Promise<{request:Request;pathname:string;context:object;response:Response}>}) =>
+          Promise<{request:Request;pathname:string;context:object;response:Response}> }
+      };
+      const request = postRequest();
+      const context = { trace: "preserved" };
+      const original = sseResponse([{ jsonrpc: "2.0", id: 2, result: {
+        content: [{ type: "text", text: SDK_VALIDATION_TEXT }], isError: true,
+      } }], request);
+      const result = await middleware.options.server({
+        request, next: async () => ({ request, pathname: "/mcp", context, response: original }),
+      });
+      expect(result.context).toBe(context);
+      expect(result.request).toBe(request);
+      expect(result.response.headers.get("cache-control")).toBe("no-store");
+      expect(result.response.headers.get("vary")).toContain("Authorization");
+      expect(await result.response.text()).toContain("[invalid_input]");
+    } finally {
+      vi.doUnmock("@/lib/error-capture");
+      vi.doUnmock("@/lib/tanstack-version-check");
+      vi.doUnmock("@/integrations/supabase/server-fn-headers");
+    }
   });
 
   it("does not buffer non-POST responses (GET SSE streams stay live)", async () => {

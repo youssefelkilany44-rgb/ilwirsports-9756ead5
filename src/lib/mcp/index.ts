@@ -1,5 +1,8 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
+import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
+import omniGetWorkflowGuideTool from "./tools/omni-get-workflow-guide";
+import omniGetErrorPlaybookTool from "./tools/omni-get-error-playbook";
 import echoTool from "./tools/echo";
 import storeRemoteHealthTool from "./tools/store-remote-health";
 import storeRemoteProductReceiptsTool from "./tools/store-remote-product-receipts";
@@ -215,6 +218,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SESSION STORY: get_session_article returns a session's story article status (pending, live_noindex with reason, live_indexed, private_draft, none) and its public URL for the host, a player or staff. Staff regenerate one session story with admin_regenerate_session_article (preview -> confirm_token; locked prose is refused).",
   "AUTONOMOUS ARTICLE AGENT: Admins can ask what the AI publisher planned, published, blocked or last ran. Call admin_article_editorial_overview first to learn the actual ILWIR Journal categories (Session stories / Store & kits / Guides & tips), source-backed article counts, hero states, GSC snapshot and precise available MCP lifecycle controls. Call admin_article_agent_status (read-only) to report real ledger receipts, planning memory, weekly report receipts, published articles and GSC snapshot freshness; use admin_article_agent_plan only for an authenticated admin to queue a verified public product as editorial priority, not to bypass the publish gate; never claim the scheduler is active unless an actual run receipt or cron verification exists. An authenticated article manager can use store_create_article / store_update_article / store_set_article_status to create, edit, publish and unpublish while respecting readiness, authorship protection and preview/confirm. To generate an article hero from any connected MCP client, call admin_article_generate_hero(action=status) first, then action=generate for its cost-aware preview and return its single-use confirm_token only after owner approval; it generates one low/medium quality image for a draft/scheduled article without changing body or publishing. Google Analytics requires a separately authenticated connector. Google indexing cannot be guaranteed. No tool may bypass automatic source/quality gates.",
+  "OMNICOMMERCE DISCOVERY: omni_discover_capabilities provides role-scoped source-registered tool guidance and pagination; omni_get_workflow_guide gives safe product, media, page, pricing, publishing, OAuth and buyer workflows; omni_get_error_playbook explains recoverable error codes. Never treat source discovery as permission or deployed evidence; inspect actual tools/list schemas and use each protected handler. Buyer UCP is separate from merchant /mcp.",
   "TIMEOUTS: a [timeout] result means the response deadline passed; the operation may still finish. Check its status before retrying a write.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -222,12 +226,12 @@ const ILWIR_MCP_INSTRUCTIONS = [
 export default defineMcp({
   name: "ilwir-mcp",
   title: "ILWIR Sports",
-  version: "0.1.4",
+  version: "0.1.5",
   instructions: ILWIR_MCP_INSTRUCTIONS,
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
     resource: canonicalMcpResource,
-    acceptedAudiences: "authenticated",
+    acceptedAudiences: ["authenticated", canonicalMcpResource],
     // The official Supabase JWKS endpoint responds with ES256 signing keys.
     // Pinning it skips a live issuer-discovery dependency in token verification
     // while still fetching fresh signing keys on rotation. Never bypass JWKS.
@@ -407,6 +411,9 @@ export default defineMcp({
     hostGetPaymentReceiptTool,
     getSessionLineupTool,
     pickMyLineupSpotTool,
+    omniDiscoverCapabilitiesTool,
+    omniGetWorkflowGuideTool,
+    omniGetErrorPlaybookTool,
   ]),
 });
 

@@ -18,12 +18,14 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
  */
 // 021 G2 registers store_delete_product (T039): 107 -> 108. T043 adds store_create_digital_upload and T044 adds
 // C3-E adds the guarded season playoff-size tool; C3-E Task 2 adds the guarded lifecycle tool.
-describe("005/015: MCP registry is 150 tools, helpers unregistered", () => {
-  it("exactly 150 tool modules imported, none underscore-prefixed", () => {
+describe("005/015/OmniCommerce: MCP registry source parity, helpers unregistered", () => {
+  it("all tool modules imported exactly once, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(150);
+    const expected=readdirSync("src/lib/mcp/tools").filter(n=>n.endsWith(".ts")&&!n.startsWith("_")).map(n=>n.slice(0,-3)).sort();
+    expect([...imports].sort()).toEqual(expected);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
+    expect(new Set(imports).size).toBe(expected.length);
   });
 
   it("server-only import status helper exists outside the tool registry", () => {
