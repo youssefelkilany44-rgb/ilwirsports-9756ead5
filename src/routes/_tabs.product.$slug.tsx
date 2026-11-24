@@ -1,5 +1,6 @@
-import {StoreNavigation} from "@/components/store/StoreNavigation";
-import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
+import { loadStoreNavigation } from "@/lib/store/store-navigation.loader";
+import { StoreNavigation } from "@/components/store/StoreNavigation";
+import { entitySocialMeta, entitySocialImage } from "@/lib/store/entity-social-meta";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { RefreshCw, ArrowRight, ShoppingBag } from "lucide-react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -10,7 +11,10 @@ import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { withDeadline } from "@/lib/ssr-deadline";
-import { fetchLiveStorefrontProduct, storefrontProductKey } from "@/components/store/useStorefrontData";
+import {
+  fetchLiveStorefrontProduct,
+  storefrontProductKey,
+} from "@/components/store/useStorefrontData";
 
 /**
  * The SEO read FAILED (deadline or backend error), which is not the same as
@@ -23,10 +27,7 @@ export type SeoDegraded = typeof SEO_DEGRADED;
 export const isSeoDegraded = (v: unknown): v is SeoDegraded =>
   !!v && typeof v === "object" && (v as { __seoDegraded?: unknown }).__seoDegraded === true;
 
-type ProductMetaInput = Pick<
-  NonNullable<ProductSeo>,
-  "title" | "seo_title" | "seo_description"
-> &
+type ProductMetaInput = Pick<NonNullable<ProductSeo>, "title" | "seo_title" | "seo_description"> &
   Partial<
     Pick<
       NonNullable<ProductSeo>,
@@ -92,7 +93,6 @@ export function buildProductMeta(seo: ProductMetaInput): {
 // product-specific FAQ (Google rich-result guidelines forbid generic
 // fallback copy being advertised as product FAQ).
 
-
 export const Route = createFileRoute("/_tabs/product/$slug")({
   // 301: the flagship jersey's slug was renamed ilwir-home-kit ->
   // ilwir-obsidian-energy (migration 20260822010000). Permanently redirect the
@@ -117,6 +117,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     }
   },
   loader: async ({ params, context }) => {
+    const navigationRead = loadStoreNavigation();
     // The component renders ProductUnavailable for null, but a throw in the
     // backend (missing env key, DB outage) would bypass it to the root
     // error screen on a revenue surface. Degrade to null instead.
@@ -133,7 +134,9 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // In the browser, start the product read NOW, in parallel with SEO; the
     // PDP's useQuery (same key) picks up the in-flight request.
     if (typeof window !== "undefined") {
-      const qc = (context as { queryClient?: { prefetchQuery: (o: unknown) => Promise<void> } } | undefined)?.queryClient;
+      const qc = (
+        context as { queryClient?: { prefetchQuery: (o: unknown) => Promise<void> } } | undefined
+      )?.queryClient;
       void qc?.prefetchQuery({
         queryKey: storefrontProductKey("live", params.slug),
         queryFn: () => fetchLiveStorefrontProduct(params.slug),
@@ -141,18 +144,20 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       });
     }
     try {
-      return await withDeadline<ProductSeo, SeoDegraded>(
+      const seo = await withDeadline<ProductSeo, SeoDegraded>(
         getProductSeo({ data: { slug: params.slug } }),
         deadlineMs,
         SEO_DEGRADED,
         "product.$slug seo",
       );
+      return { seo, navigation: await navigationRead };
     } catch (err) {
       console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
-      return SEO_DEGRADED;
+      return { seo: SEO_DEGRADED, navigation: await navigationRead };
     }
   },
-  head: ({ params, loaderData }) => {
+  head: ({ params, loaderData: loaded }) => {
+    const loaderData = loaded?.seo;
     const url = `https://ilwirsports.app/product/${params.slug}`;
 
     // Degraded read: a neutral, indexable head. Never "Unavailable" + noindex
@@ -242,7 +247,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { property: "og:site_name", content: "ILWIR Store" },
       { property: "product:price:amount", content: price },
       { property: "product:price:currency", content: seo.currency },
-      ...entitySocialMeta({title,description,image:shareImage,alt:seo.title}),
+      ...entitySocialMeta({ title, description, image: shareImage, alt: seo.title }),
       { name: "robots", content: "index,follow" },
     ];
 
@@ -256,7 +261,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
 });
 
 function ProductRoute() {
-  const loaderData = Route.useLoaderData();
+  const { seo: loaderData, navigation } = Route.useLoaderData();
   const { slug } = Route.useParams();
   return (
     <FeatureGate feature="store">
@@ -267,10 +272,12 @@ function ProductRoute() {
         // the blank root error screen). The fallback surfaces error.message in
         // DEV builds so the exact throw is diagnosable, and the boundary
         // reports the stack — customers never see internal error text.
-        <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
-          <StoreNavigation placement="header"/>
+        <QueryErrorBoundary
+          fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}
+        >
+          <StoreNavigation initialNavigation={navigation} placement="header" />
           <ProductDetail slug={slug} source="live" mode="real" />
-          <StoreNavigation placement="footer"/>
+          <StoreNavigation initialNavigation={navigation} placement="footer" />
         </QueryErrorBoundary>
       )}
     </FeatureGate>

@@ -16,8 +16,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import React from "react";
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opts: any) => ({ ...opts, options: opts }),
-  Link: ({ children, to, ...props }: any) => React.createElement("a", { href: to, ...props }, children),
+  createFileRoute: () => (opts: Record<string, unknown>) => ({ ...opts, options: opts }),
+  Link: ({
+    children,
+    to,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string }) =>
+    React.createElement("a", { href: to, ...props }, children),
 }));
 vi.mock("@/lib/store/library.functions", () => ({
   listMyLibrary: "list",
@@ -27,11 +32,14 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: (name: string) => (input: unknown) =>
     name === "download" ? getLibraryDownloadUrlMock(input) : Promise.resolve({ items: [] }),
 }));
-vi.mock("@/lib/query-client", () => ({ withAuthFallback: (fn: any) => fn }));
+vi.mock("@/lib/query-client", () => ({ withAuthFallback: (fn: unknown) => fn }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
-const auth=vi.hoisted(()=>({user:{id:"u-1"},authConfirmed:true,actorRevision:1}));
+const auth = vi.hoisted(() => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 1 }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
-vi.mock("@/components/AuthLapseEmpty", () => ({ AuthLapseEmpty: () => React.createElement("div", null, "Sign in") }));
+vi.mock("@/lib/auth-boot", () => ({ authBoot: { getState: () => auth } }));
+vi.mock("@/components/AuthLapseEmpty", () => ({
+  AuthLapseEmpty: () => React.createElement("div", null, "Sign in"),
+}));
 vi.mock("@/components/navigation/BackButton", () => ({
   BackButton: () => React.createElement("button", { type: "button" }, "Back"),
 }));
@@ -62,14 +70,23 @@ const ITEM = {
 
 function renderPage() {
   return render(
-    <LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>,
+    <LocaleStoreProvider initial="en">
+      <LibraryPage />
+    </LocaleStoreProvider>,
   );
 }
 
 beforeEach(() => {
-  auth.user={id:"u-1"};auth.actorRevision=1;
+  auth.user = { id: "u-1" };
+  auth.actorRevision = 1;
+  auth.authConfirmed = true;
   getLibraryDownloadUrlMock.mockReset();
-  mockQuery = { data: { items: [ITEM] }, isLoading: false, isError: false, refetch: () => undefined };
+  mockQuery = {
+    data: { items: [ITEM] },
+    isLoading: false,
+    isError: false,
+    refetch: () => undefined,
+  };
 });
 afterEach(cleanup);
 
@@ -83,11 +100,11 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   it("a tap hands the signed link to the browser through a same-tab link, with no window.open", async () => {
     getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: SIGNED, expiresIn: 600 });
     const clicked: Array<{ href: string; target: string }> = [];
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, "click")
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        clicked.push({ href: this.href, target: this.target });
-      });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push({ href: this.href, target: this.target });
+    });
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     renderPage();
     fireEvent.click(screen.getByTestId("library-download"));
@@ -99,8 +116,14 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   });
 
   it("a link that is not https is never opened, and the page says so with a retry", async () => {
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: "javascript:alert(1)", expiresIn: 600 });
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    getLibraryDownloadUrlMock.mockResolvedValue({
+      ok: true,
+      url: "javascript:alert(1)",
+      expiresIn: 600,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
     renderPage();
     fireEvent.click(screen.getByTestId("library-download"));
     const alert = await screen.findByRole("alert");
@@ -116,7 +139,9 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/try again/i);
     getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: SIGNED, expiresIn: 600 });
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() => expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
@@ -156,36 +181,60 @@ describe("C2-03: startSignedDownload only ever hands over an https link, in the 
   });
 
   it("clicks a transient anchor in the same document and removes it", () => {
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
     expect(startSignedDownload(SIGNED)).toBe(true);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(document.querySelectorAll("a[href^='https://proj.supabase.co/storage']")).toHaveLength(0);
+    expect(document.querySelectorAll("a[href^='https://proj.supabase.co/storage']")).toHaveLength(
+      0,
+    );
     clickSpy.mockRestore();
   });
 
   it("returns false and clicks nothing for a refused scheme", () => {
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
     expect(startSignedDownload("javascript:alert(1)")).toBe(false);
     expect(clickSpy).not.toHaveBeenCalled();
     clickSpy.mockRestore();
   });
 });
 
-
-it("discards a pending download when the actor switches A to B to A",async()=>{
- let finish!:(value:unknown)=>void;
- getLibraryDownloadUrlMock.mockImplementation(()=>new Promise(resolve=>{finish=resolve}));
- const clickSpy=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>undefined);
- try{
-  const view=renderPage();
-  fireEvent.click(screen.getByTestId("library-download"));
-  expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(1);
-  auth.user={id:"u-2"};auth.actorRevision=2;
-  view.rerender(<LocaleStoreProvider initial="en"><LibraryPage/></LocaleStoreProvider>);
-  auth.user={id:"u-1"};auth.actorRevision=3;
-  view.rerender(<LocaleStoreProvider initial="en"><LibraryPage/></LocaleStoreProvider>);
-  await act(async()=>finish({ok:true,url:SIGNED,expiresIn:60}));
-  expect(clickSpy).not.toHaveBeenCalled();
-  expect((screen.getByTestId("library-download") as HTMLButtonElement).disabled).toBe(false);
- }finally{clickSpy.mockRestore();}
+it("discards a pending download when the actor switches A to B to A", async () => {
+  let finish!: (value: unknown) => void;
+  getLibraryDownloadUrlMock.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => undefined);
+  try {
+    const view = renderPage();
+    fireEvent.click(screen.getByTestId("library-download"));
+    expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(1);
+    auth.user = { id: "u-2" };
+    auth.actorRevision = 2;
+    view.rerender(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
+    auth.user = { id: "u-1" };
+    auth.actorRevision = 3;
+    view.rerender(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
+    await act(async () => finish({ ok: true, url: SIGNED, expiresIn: 60 }));
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect((screen.getByTestId("library-download") as HTMLButtonElement).disabled).toBe(false);
+  } finally {
+    clickSpy.mockRestore();
+  }
 });

@@ -1,4 +1,5 @@
-import {StoreNavigation} from "@/components/store/StoreNavigation";
+import { loadStoreNavigation } from "@/lib/store/store-navigation.loader";
+import { StoreNavigation } from "@/components/store/StoreNavigation";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -23,9 +24,13 @@ export const Route = createFileRoute("/_tabs/store")({
     const read = Promise.all([
       listProducts({ data: { sort: "new", limit: 40 } }),
       getLiveStorefrontContent().catch(() => ({ sections: [], collections: [] })),
-    ]).then(([rows, content]) => normalizeLiveStorefrontHome(rows, content))
+    ])
+      .then(([rows, content]) => normalizeLiveStorefrontHome(rows, content))
       .catch(() => null);
-    return withDeadline(read, SSR_LOADER_DEADLINE_MS, null, "public-storefront");
+    return Promise.all([
+      withDeadline(read, SSR_LOADER_DEADLINE_MS, null, "public-storefront"),
+      loadStoreNavigation(),
+    ]).then(([publicCatalog, navigation]) => ({ publicCatalog, navigation }));
   },
   validateSearch: (s: Record<string, unknown>) =>
     z
@@ -66,7 +71,8 @@ export const Route = createFileRoute("/_tabs/store")({
       { name: "twitter:title", content: "Official Store | ILWIR SPORTS" },
       {
         name: "twitter:description",
-        content: "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
+        content:
+          "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
       },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
@@ -98,7 +104,7 @@ export const Route = createFileRoute("/_tabs/store")({
     const { t } = useI18n();
     const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
     const search = Route.useSearch();
-    const publicCatalog = Route.useLoaderData();
+    const { publicCatalog, navigation } = Route.useLoaderData();
     return (
       <FeatureGate feature="store">
         {/*
@@ -124,7 +130,11 @@ export const Route = createFileRoute("/_tabs/store")({
               <MembershipInlineBanner
                 eyebrow={t("store.membershipBanner.eyebrow")}
                 title={t("store.membershipBanner.title")}
-                subtitle={earlyAccessPromoEnabled ? t("store.membershipBanner.subtitle") : "Explore your verified membership benefits"}
+                subtitle={
+                  earlyAccessPromoEnabled
+                    ? t("store.membershipBanner.subtitle")
+                    : "Explore your verified membership benefits"
+                }
               />
             </ReportingErrorBoundary>
           </div>
@@ -134,12 +144,15 @@ export const Route = createFileRoute("/_tabs/store")({
           <noscript>
             <style>{`[data-ilwir-store-reveal] { opacity: 1 !important; transform: none !important; }`}</style>
           </noscript>
-          <StoreNavigation placement="header"/>
+          <StoreNavigation initialNavigation={navigation} placement="header" />
           <Storefront
-            source="live" mode="real" initialHome={publicCatalog}
-            initialCategory={search?.c} initialQuery={search?.q}
+            source="live"
+            mode="real"
+            initialHome={publicCatalog}
+            initialCategory={search?.c}
+            initialQuery={search?.q}
           />
-          <StoreNavigation placement="footer"/>
+          <StoreNavigation initialNavigation={navigation} placement="footer" />
         </ReportingErrorBoundary>
       </FeatureGate>
     );

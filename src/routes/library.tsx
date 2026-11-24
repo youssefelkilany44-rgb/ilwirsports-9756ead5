@@ -1,3 +1,4 @@
+import { authBoot } from "@/lib/auth-boot";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -28,11 +29,15 @@ export const Route = createFileRoute("/library")({
   component: LibraryPage,
 });
 
-export function LibraryPage(){
- const {user,authConfirmed,actorRevision}=useAuth();
- // Scope query and local download state to the confirmed actor epoch, not
- // merely the ID: A -> B -> A cannot revive a pending request from old A.
- return <ScopedLibraryPage key={authConfirmed?(user?.id??"guest")+":"+actorRevision:"unconfirmed"}/>;
+export function LibraryPage() {
+  const { user, authConfirmed, actorRevision } = useAuth();
+  // Scope query and local download state to the confirmed actor epoch, not
+  // merely the ID: A -> B -> A cannot revive a pending request from old A.
+  return (
+    <ScopedLibraryPage
+      key={authConfirmed ? (user?.id ?? "guest") + ":" + actorRevision : "unconfirmed"}
+    />
+  );
 }
 function ScopedLibraryPage() {
   const { t } = useI18n();
@@ -41,8 +46,8 @@ function ScopedLibraryPage() {
   const { user, authConfirmed, actorRevision } = useAuth();
   const lapsed = authLapsed || (authConfirmed && !user);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["my-library",user?.id??null,actorRevision],
-    queryFn: withAuthFallback(() => fn() as any),
+    queryKey: ["my-library", user?.id ?? null, actorRevision],
+    queryFn: withAuthFallback(() => fn()),
     enabled: !lapsed && authConfirmed && !!user,
   });
   // An auth-fallback NULL is not an empty library. Treat it as restricted.
@@ -54,33 +59,47 @@ function ScopedLibraryPage() {
     null,
   );
 
-  const mounted=useRef(true),inFlight=useRef(false);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+  const mounted = useRef(true),
+    inFlight = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const startDownload = async (entitlementId: string) => {
     if (inFlight.current || lapsed || !authConfirmed || !user) return;
-    inFlight.current=true;
+    const actorId = user.id,
+      epoch = actorRevision;
+    inFlight.current = true;
     setDownloadingId(entitlementId);
     setDownloadFailure(null);
     try {
       const res = await downloadFn({ data: { entitlementId } });
-      if (!mounted.current) return;
+      const current = authBoot.getState();
+      if (!current.authConfirmed || current.user?.id !== actorId || current.actorRevision !== epoch)
+        return;
       if (res.ok) {
-        if (!startSignedDownload(res.url)) {
+        // Route unmount does not cancel a ticket already charged to this actor.
+        // Recheck the global epoch even when the old component no longer exists.
+        if (!startSignedDownload(res.url) && mounted.current) {
           setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
         }
         // The one-use ticket consumes the allowance atomically on issue, not
         // when the browser's download finishes. Always refetch server truth.
-        void refetch();
+        if (mounted.current) void refetch();
         return;
       }
+      if (!mounted.current) return;
       if (res.reason === "limit_reached") toast.error(t("library.limitReached"));
       else setDownloadFailure({ id: entitlementId, reason: res.reason });
       void refetch();
     } catch {
-      if(mounted.current)setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
+      if (mounted.current)
+        setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
     } finally {
-      inFlight.current=false;
-      if(mounted.current)setDownloadingId(null);
+      inFlight.current = false;
+      if (mounted.current) setDownloadingId(null);
     }
   };
 
@@ -118,7 +137,7 @@ function ScopedLibraryPage() {
   return (
     <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px)+3rem)]">
       {header}
-      <main className="px-4 py-6 sm:px-6">
+      <section className="px-4 py-6 sm:px-6">
         <section
           className="mb-5 rounded-2xl border border-border bg-card/70 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
           aria-label="Digital library overview"
@@ -203,7 +222,9 @@ function ScopedLibraryPage() {
             {items.map((it) => {
               const title = it.product?.title?.trim() || "Digital product";
               const access = libraryAccessPresentation(it);
-              const art = publicRasterArtwork(it.coverUrl)??publicRasterArtwork(resolveProductMedia(it.product??{}).digitalCover);
+              const art =
+                publicRasterArtwork(it.coverUrl) ??
+                publicRasterArtwork(resolveProductMedia(it.product ?? {}).digitalCover);
               return (
                 <li
                   key={it.entitlementId}
@@ -282,7 +303,7 @@ function ScopedLibraryPage() {
             })}
           </ul>
         )}
-      </main>
+      </section>
     </div>
   );
 }

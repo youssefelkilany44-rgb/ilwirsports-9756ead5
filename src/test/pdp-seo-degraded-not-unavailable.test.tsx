@@ -1,3 +1,10 @@
+vi.mock("@/lib/store/store-navigation.loader", () => ({
+  loadStoreNavigation: async () => ({
+    revision: null,
+    navigation: { header: [], footer: [] },
+    checkedAt: 0,
+  }),
+}));
 /**
  * Phase D v5 (2026-10-11, reproduced live in a signed-in Chrome): arriving on
  * /product/qa-ramadan-training-plan from the store showed "Piece unavailable —
@@ -17,27 +24,44 @@ const seo = vi.hoisted(() => ({ impl: (async () => null) as () => Promise<unknow
 vi.mock("@/lib/store-public.functions", () => ({
   getProductSeo: vi.fn(() => seo.impl()),
 }));
-const prod = vi.hoisted(() => ({ getProduct: vi.fn(async () => ({ product: { id: "p1", slug: "qa-ramadan-training-plan" }, reviews: [], related: [] })) }));
-vi.mock("@/lib/store.functions", async (orig) => ({ ...(await orig<Record<string, unknown>>()), getProduct: prod.getProduct }));
+const prod = vi.hoisted(() => ({
+  getProduct: vi.fn(async () => ({
+    product: { id: "p1", slug: "qa-ramadan-training-plan" },
+    reviews: [],
+    related: [],
+  })),
+}));
+vi.mock("@/lib/store.functions", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  getProduct: prod.getProduct,
+}));
 
 import { Route, SEO_DEGRADED, isSeoDegraded } from "@/routes/_tabs.product.$slug";
 
-const loader = (Route as unknown as { options: { loader: (a: unknown) => Promise<unknown> } }).options.loader;
-const head = (Route as unknown as { options: { head: (a: unknown) => { meta: Array<Record<string, string>> } } }).options.head;
+const loader = (Route as unknown as { options: { loader: (a: unknown) => Promise<unknown> } })
+  .options.loader;
+const head = (
+  Route as unknown as { options: { head: (a: unknown) => { meta: Array<Record<string, string>> } } }
+).options.head;
 const run = () => loader({ params: { slug: "qa-ramadan-training-plan" } });
 
 describe("PDP: a failed SEO read is not 'product unavailable'", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("a backend error degrades to the DEGRADED sentinel, not null", async () => {
-    seo.impl = async () => { throw new Error("backend unavailable"); };
-    const out = await run();
+    seo.impl = async () => {
+      throw new Error("backend unavailable");
+    };
+    const out = (await run()) as { seo: unknown };
     expect(out).not.toBeNull();
-    expect(isSeoDegraded(out)).toBe(true);
+    expect(isSeoDegraded(out.seo)).toBe(true);
   });
 
   it("a degraded read does not emit noindex or the 'Unavailable' title", () => {
-    const h = head({ params: { slug: "qa-ramadan-training-plan" }, loaderData: SEO_DEGRADED });
+    const h = head({
+      params: { slug: "qa-ramadan-training-plan" },
+      loaderData: { seo: SEO_DEGRADED },
+    });
     const flat = JSON.stringify(h.meta);
     expect(flat).not.toMatch(/noindex/);
     expect(flat).not.toMatch(/Unavailable/);
@@ -50,7 +74,7 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
     seo.impl = () => new Promise((r) => setTimeout(() => r({ title: "late" }), 3000));
     const t0 = Date.now();
     const out = await run();
-    expect(isSeoDegraded(out)).toBe(true);
+    expect(isSeoDegraded(out.seo)).toBe(true);
     expect(Date.now() - t0).toBeLessThan(1500);
   });
 
@@ -60,9 +84,15 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
   it("in the browser the product read starts immediately, in parallel with SEO", async () => {
     seo.impl = () => new Promise((r) => setTimeout(() => r({ title: "late" }), 3000));
     const prefetchQuery = vi.fn(async () => {});
-    const p = loader({ params: { slug: "qa-ramadan-training-plan" }, context: { queryClient: { prefetchQuery } } });
+    const p = loader({
+      params: { slug: "qa-ramadan-training-plan" },
+      context: { queryClient: { prefetchQuery } },
+    });
     expect(prefetchQuery).toHaveBeenCalledTimes(1);
-    const opts = (prefetchQuery.mock.calls[0] as unknown[])[0] as { queryKey: unknown[]; queryFn: () => Promise<unknown> };
+    const opts = (prefetchQuery.mock.calls[0] as unknown[])[0] as {
+      queryKey: unknown[];
+      queryFn: () => Promise<unknown>;
+    };
     expect(opts.queryKey).toEqual(["storefront", "live", "product", "qa-ramadan-training-plan"]);
     await opts.queryFn();
     expect(prod.getProduct).toHaveBeenCalledWith({ data: { slug: "qa-ramadan-training-plan" } });
@@ -74,8 +104,8 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
   it("a real not-found (no row) still returns null and noindex", async () => {
     seo.impl = async () => null;
     const out = await run();
-    expect(out).toBeNull();
-    const h = head({ params: { slug: "nope" }, loaderData: null });
+    expect(out.seo).toBeNull();
+    const h = head({ params: { slug: "nope" }, loaderData: { seo: null } });
     expect(JSON.stringify(h.meta)).toMatch(/noindex/);
   });
 });

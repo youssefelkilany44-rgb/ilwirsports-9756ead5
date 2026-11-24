@@ -1,31 +1,48 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+vi.mock("@/lib/store/store-navigation.functions", () => ({
+  getStoreNavigationSnapshotFn: async () => ({
+    revision: null,
+    navigation: { header: [], footer: [] },
+    checkedAt: Date.now(),
+  }),
+}));
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import React from "react";
 import { Route, buildProductMeta } from "@/routes/_tabs.product.$slug";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 
-let mockLoaderData: any = null;
+let mockLoaderData: unknown = null;
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opts: any) => {
+  createFileRoute: () => (opts: Record<string, unknown>) => {
     const routeObj = {
       ...opts,
       options: opts,
-      useLoaderData: () => mockLoaderData,
+      useLoaderData: () => ({
+        seo: mockLoaderData,
+        navigation: { revision: null, navigation: { header: [], footer: [] }, checkedAt: 0 },
+      }),
       useParams: () => ({ slug: "the-signal-jersey" }),
     };
     return routeObj;
   },
-  Link: ({ children, to, ...props }: any) =>
+  Link: ({
+    children,
+    to,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string }) =>
     React.createElement("a", { href: to, ...props }, children),
 }));
 
 vi.mock("@/components/feature/FeatureGate", () => ({
-  FeatureGate: ({ children }: any) => React.createElement(React.Fragment, null, children),
+  FeatureGate: ({ children }: React.PropsWithChildren) =>
+    React.createElement(React.Fragment, null, children),
 }));
 
 vi.mock("@/components/store/ProductDetail", () => ({
-  ProductDetail: (props: any) => React.createElement("div", { "data-testid": "product-detail", ...props }),
+  ProductDetail: (props: Record<string, unknown>) =>
+    React.createElement("div", { "data-testid": "product-detail", ...props }),
 }));
 
 vi.mock("@/lib/i18n", () => ({
@@ -75,9 +92,7 @@ describe("buildProductMeta helper", () => {
 
     const meta = buildProductMeta(seo);
     expect(meta.title).toBe("ILWIR Home Kit");
-    expect(meta.description).toBe(
-      "ILWIR Home Kit from ILWIR Sports. Shipped across Malaysia.",
-    );
+    expect(meta.description).toBe("ILWIR Home Kit from ILWIR Sports. Shipped across Malaysia.");
   });
 
   it("returns per-kind copy when seo_title/seo_description are empty or whitespace strings", () => {
@@ -89,9 +104,7 @@ describe("buildProductMeta helper", () => {
 
     const meta = buildProductMeta(seo);
     expect(meta.title).toBe("Obsidian Match Kit");
-    expect(meta.description).toBe(
-      "Obsidian Match Kit from ILWIR Sports. Shipped across Malaysia.",
-    );
+    expect(meta.description).toBe("Obsidian Match Kit from ILWIR Sports. Shipped across Malaysia.");
   });
 
   it("never reuses the retired hard-coded apparel string for a non-apparel kind", () => {
@@ -113,7 +126,9 @@ describe("ProductUnavailable component", () => {
   it("renders heading, body copy, and a link to /store without throwing", () => {
     render(<ProductUnavailable />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" }),
+    ).toBeTruthy();
     expect(screen.getByText("store.pdp.unavailableBody")).toBeTruthy();
 
     const link = screen.getByRole("link", { name: /store\.pdp\.browseStore/i });
@@ -136,18 +151,30 @@ describe("ProductRoute component", () => {
   it("renders ProductUnavailable when loaderData is null", () => {
     mockLoaderData = null;
     const Component = Route.options.component as React.ComponentType;
-    render(<Component />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Component />
+      </QueryClientProvider>,
+    );
 
-    expect(screen.getByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" }),
+    ).toBeTruthy();
     expect(screen.queryByTestId("product-detail")).toBeNull();
   });
 
   it("renders ProductDetail when loaderData is present", () => {
     mockLoaderData = { title: "Test Product", slug: "the-signal-jersey" };
     const Component = Route.options.component as React.ComponentType;
-    render(<Component />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Component />
+      </QueryClientProvider>,
+    );
 
     expect(screen.getByTestId("product-detail")).toBeTruthy();
-    expect(screen.queryByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "store.pdp.unavailableTitle" }),
+    ).toBeNull();
   });
 });

@@ -22,7 +22,11 @@ import OrderReceipt from "@/lib/email-templates/order-receipt";
 vi.mock("@/lib/store/library.functions", () => ({
   listMyLibrary: vi.fn(),
   // Phase C (C3): the button calls an auth-middleware server fn, not a bare link.
-  getLibraryDownloadUrl: vi.fn(async () => ({ ok: true, url: "https://signed.example/f", expiresIn: 600 })),
+  getLibraryDownloadUrl: vi.fn(async () => ({
+    ok: true,
+    url: "https://signed.example/f",
+    expiresIn: 600,
+  })),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -32,7 +36,11 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: unknown) => opts,
-  Link: ({ children, to, ...rest }: any) => (
+  Link: ({
+    children,
+    to,
+    ...rest
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string }) => (
     <a href={to} {...rest}>
       {children}
     </a>
@@ -41,13 +49,13 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
 // F-004 (2026-10-05): the library only reads for a confirmed signed-in user.
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 1 }),
 }));
 vi.mock("@/lib/query-client", () => ({
   // T085: the page uses the nullable object form (listMyLibrary resolves
   // { items }, which the array helper would coerce to []).
-  withAuthFallback: (fn: any) => fn,
-  withAuthFallbackArray: (fn: any) => fn,
+  withAuthFallback: (fn: unknown) => fn,
+  withAuthFallbackArray: (fn: unknown) => fn,
 }));
 vi.mock("@/components/navigation/BackButton", () => ({
   BackButton: () => <button type="button">Back</button>,
@@ -98,14 +106,27 @@ describe("T023 library i18n — 7 keys × 7 locales", () => {
 describe("T023 library page states", () => {
   it("renders loading skeletons", () => {
     queryState({ data: undefined, isLoading: true, isError: false });
-    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
+    render(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
     expect(screen.getByTestId("library-loading")).toBeDefined();
   });
 
   it("renders the failed state with a retry that refetches", () => {
     const refetch = vi.fn();
-    mockedQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch } as never);
-    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
+    mockedQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    } as never);
+    render(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
     expect(screen.getByTestId("library-failed")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -113,7 +134,11 @@ describe("T023 library page states", () => {
 
   it("renders the empty state with a store link", () => {
     queryState({ data: { items: [] }, isLoading: false, isError: false });
-    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
+    render(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
     expect(screen.getByTestId("library-empty")).toBeDefined();
     const browse = screen.getByRole("link", { name: /browse the store/i });
     expect(browse.getAttribute("href")).toBe("/store");
@@ -125,14 +150,26 @@ describe("T023 library page states", () => {
         items: [
           {
             entitlementId: "e-1",
-            product: { id: "p-1", title: "Guide PDF", slug: "guide", product_kind: "digital_download", download_limit: 3 },
+            product: {
+              id: "p-1",
+              title: "Guide PDF",
+              slug: "guide",
+              product_kind: "digital_download",
+              download_limit: 3,
+            },
             version: 2,
             downloadsLeft: 2,
             created_at: "2026-10-03T00:00:00Z",
           },
           {
             entitlementId: "e-2",
-            product: { id: "p-2", title: "Old pack", slug: "pack", product_kind: "digital_download", download_limit: 1 },
+            product: {
+              id: "p-2",
+              title: "Old pack",
+              slug: "pack",
+              product_kind: "digital_download",
+              download_limit: 1,
+            },
             version: 1,
             downloadsLeft: 0,
             created_at: "2026-10-02T00:00:00Z",
@@ -142,7 +179,11 @@ describe("T023 library page states", () => {
       isLoading: false,
       isError: false,
     });
-    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
+    render(
+      <LocaleStoreProvider initial="en">
+        <LibraryPage />
+      </LocaleStoreProvider>,
+    );
     expect(screen.getByTestId("library-list")).toBeDefined();
     // Phase C (C3): a bare <a href> sent no bearer token (session is in
     // localStorage) so signed-in downloads were 401. It is now a button that
@@ -209,8 +250,14 @@ describe("T023 admin resend/revoke + orders link shape", () => {
   }
 
   it("exposes three staff-guarded entitlement functions", () => {
-    for (const name of ["listOrderEntitlementsAdmin", "revokeOrderEntitlementAdmin", "resendOrderReceiptAdmin"]) {
-      expect(bodyOf(ADMIN, name)).toContain('assertStaff(supabase, userId, ["admin", "store_manager"])');
+    for (const name of [
+      "listOrderEntitlementsAdmin",
+      "revokeOrderEntitlementAdmin",
+      "resendOrderReceiptAdmin",
+    ]) {
+      expect(bodyOf(ADMIN, name)).toContain(
+        'assertStaff(supabase, userId, ["admin", "store_manager"])',
+      );
     }
   });
 
@@ -249,3 +296,7 @@ describe("T023 admin resend/revoke + orders link shape", () => {
     expect(orders).toContain('t("orders.myDownloads")');
   });
 });
+
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: { getState: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 1 }) },
+}));
