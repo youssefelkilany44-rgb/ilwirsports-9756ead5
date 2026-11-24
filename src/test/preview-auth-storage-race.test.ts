@@ -91,6 +91,38 @@ describe("preview auth storage response ordering", () => {
     expect(await read).toBeNull();
   });
 
+  it("does not resend a timed-out GET carrying the old account after logout", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    await vi.advanceTimersByTimeAsync(2000);
+    const remove = storage.removeItem(key);
+    reply(1);
+    await remove;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(sent.map((message) => message.type)).toEqual([
+      "lovable-preview-auth:get", "lovable-preview-auth:remove",
+    ]);
+    expect(await read).toBeNull();
+    expect(values.has(key)).toBe(false);
+  });
+
+  it("does not resend a timed-out GET after an A-B-A account switch", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    await vi.advanceTimersByTimeAsync(2000);
+    const b = storage.setItem(key, "account-b");
+    const a = storage.setItem(key, "account-a");
+    reply(1, "account-b");
+    reply(2, "account-a");
+    await Promise.all([a, b]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(sent.map((message) => message.type)).toEqual([
+      "lovable-preview-auth:get", "lovable-preview-auth:set", "lovable-preview-auth:set",
+    ]);
+    expect(await read).toBe("account-a");
+  });
   it("uses normal local storage outside framed preview hosts", () => {
     vi.stubGlobal("location", { hostname: "ilwirsports.app" });
     expect(brokeredPreviewStorage()).toBe(localStorage);

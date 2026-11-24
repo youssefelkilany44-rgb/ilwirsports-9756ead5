@@ -117,6 +117,11 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
+        // A timed-out read must not send its old session back to the editor after logout or account switch.
+        if (revision(key) !== startedAt || readLocal(key) !== local) {
+          firstGet = false;
+          return readLocal(key) ?? null;
+        }
         res = await request('lovable-preview-auth:get', key, local ?? undefined);
       }
       firstGet = false;
