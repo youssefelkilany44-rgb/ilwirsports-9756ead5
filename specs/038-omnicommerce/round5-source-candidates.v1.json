@@ -1,0 +1,64 @@
+﻿{
+  "R5-01": {
+    "backend_service": "src/lib/store/order-business-domain.ts",
+    "mcp_tool": "store_list_orders",
+    "scope": "Read-only store/competition/mixed/unclassified classification exists; membership/Flex/Team split remains open."
+  },
+  "R5-02": {
+    "backend_service": "src/lib/store/order-free.ts",
+    "mcp_tool": "store_list_orders",
+    "scope": "Free payment mode classification exists; claim filters, unique recipient and download proof remain open."
+  },
+  "R5-03": {
+    "backend_service": "src/lib/store-channel-reconciliation.server.ts",
+    "mcp_tool": "store_reconcile_channel_prices",
+    "test_path": "src/test/omnicommerce-channel-reconciliation.test.ts",
+    "scope": "Positive-price provider input validation and caller-supplied reconciliation; paid-only all-channel filters and actual provider receipt remain open."
+  },
+  "R5-04": {
+    "backend_service": "src/lib/store/product-payment-rails.server.ts",
+    "mcp_tool": "admin_set_product_payment_rails",
+    "scope": "Existing atomic per-product setter; quick controls, effective rail policy and publication event acceptance remain open."
+  },
+  "R5-08": {
+    "backend_service": "src/lib/store/inventory-levels.server.ts",
+    "mcp_tool": "store_get_inventory_levels",
+    "test_path": "src/test/omnicommerce-inventory-levels.test.ts",
+    "scope": "Global variant inventory projects on-hand/reserved/available and flags impossible rows; incoming quantities and alert acceptance remain open."
+  },
+  "R5-10": {
+    "backend_service": "src/lib/store/payment-configuration.server.ts",
+    "frontend_interface": "src/components/admin/payments/PaymentConfigurationPanel.tsx",
+    "mcp_tool": "store_get_payment_settings",
+    "test_path": "src/test/omnicommerce-payment-configuration.test.ts",
+    "scope": "Revision-bound masked configuration and policy foundation; effective master/domain/product/provider/free truth table acceptance remains open."
+  },
+  "R5-11": {
+    "backend_service": "src/lib/article-author-identity.ts",
+    "frontend_interface": "src/routes/authors.$slug.tsx",
+    "test_path": "src/test/seo-article-graph.test.ts",
+    "scope": "Honest editorial identity and verified founder projection; author administration and photo proof remain open."
+  },
+  "R5-12": {
+    "backend_service": "src/lib/store/article-artwork.ts",
+    "frontend_interface": "src/routes/blog.$slug.tsx",
+    "test_path": "src/test/omnicommerce-03-round5-social.test.ts",
+    "scope": "Read-only inheritance with editorial/manual locks; stable asset identity and durable event synchronization remain open."
+  },
+  "R5-13": {
+    "backend_service": "src/lib/store/entity-social-meta.ts",
+    "frontend_interface": "src/routes/blog.$slug.tsx",
+    "test_path": "src/test/omnicommerce-03-round5-social.test.ts",
+    "scope": "Entity-specific social metadata and public image handling; actual WhatsApp client and all routes remain open."
+  },
+  "R5-X1": {
+    "test_path": "scripts/mcp-public-health-probe.test.mjs",
+    "scope": "Public challenge/discovery/JWKS probe and guidance; authenticated alias refresh and soak are not verified."
+  },
+  "R5-X3": {
+    "backend_service": "src/lib/article-source-binding.server.ts",
+    "mcp_tool": "admin_article_agent_status",
+    "test_path": "src/test/omnicommerce-article-public-evidence.test.ts",
+    "scope": "Causal source fence and public evidence candidate; 24/7 autonomous runtime acceptance remains open."
+  }
+}

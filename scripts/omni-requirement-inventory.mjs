@@ -73,6 +73,17 @@ const round5=JSON.parse(readFileSync(resolve(dir,"round5-requirements.json"),"ut
 for(const item of round5){
   rows.push({...item,shopify_reference:null,tool_name:null,existing_implementation:null,handler_path:null,backend_service:null,frontend_interface:null,mcp_tool:null,status:"NOT_STARTED",database_dependency:null,test_path:null,review_evidence:null,commit_sha:null,integration_evidence:null,migration_evidence:null,deployment_receipt:null,live_acceptance_evidence:null,blocker:null,stages:{implementation:"NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"}});
 }
+const r5Evidence=JSON.parse(readFileSync(resolve(dir,"round5-source-candidates.v1.json"),"utf8").replace(/^\uFEFF/,""));
+for(const [id,e] of Object.entries(r5Evidence)){
+ const r=rows.find(x=>x.requirement_id===id);
+ assert.ok(r&&id.startsWith("R5-"),id);
+ for(const k of ["backend_service","frontend_interface","test_path"])if(e[k])assert.ok(existsSync(resolve(root,e[k])),e[k]);
+ if(e.mcp_tool)assert.ok(names.has(e.mcp_tool),e.mcp_tool);
+ for(const k of ["backend_service","frontend_interface","mcp_tool","test_path"])if(e[k])r[k]=e[k];
+ r.existing_implementation="Partial source evidence: "+e.scope;
+ r.status="IN_PROGRESS";
+ r.stages.implementation="IN_PROGRESS";
+}
 assert.equal(rows.length,778);
 assert.equal(new Set(rows.map(r=>r.requirement_id)).size,778);
 for(const r of rows)for(const k of ["backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"])if(!(k in r))r[k]=k==="next_executable_task"?"Inspect authoritative existing implementation, establish evidence and complete assigned scope.":null;
