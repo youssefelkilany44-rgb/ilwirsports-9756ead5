@@ -103,39 +103,11 @@ describe("HitPay panel — secrets are write-only", () => {
   });
 });
 
-describe("HitPay panel — the live switch cannot be pressed early", () => {
-  it("is disabled while the live key and salt are not both saved", () => {
+describe("Legacy credential panel cannot bypass revision-bound confirmation", () => {
+  it("has no legacy mode mutation controls, even with live credentials configured", () => {
+    h.view = view({ liveReady: true });
     render(<HitpaySettingsPanel />);
-    const button = screen.getByRole("button", { name: /switch to live/i });
-    expect(button).toBeDisabled();
-  });
-
-  it("opens the phrase step once live slots are saved, and still needs the exact phrase", async () => {
-    h.view = view({
-      liveReady: true,
-      slots: {
-        sandbox_api_key: unset,
-        sandbox_salt: unset,
-        live_api_key: { set: true, last4: "1a2b", setAt: "2026-10-27T04:00:00.000Z", setBy: "owner" },
-        live_salt: { set: true, last4: null, setAt: "2026-10-27T04:00:00.000Z", setBy: "owner" },
-      },
-    });
-    render(<HitpaySettingsPanel />);
-
-    fireEvent.click(screen.getByRole("button", { name: /switch to live/i }));
-
-    const confirm = await screen.findByLabelText("Confirmation");
-    const goLive = screen.getByRole("button", { name: /^switch to live$/i });
-    expect(goLive).toBeDisabled();
-
-    fireEvent.change(confirm, { target: { value: "go live" } });
-    expect(screen.getByRole("button", { name: /^switch to live$/i })).toBeDisabled();
-
-    fireEvent.change(confirm, { target: { value: "GO LIVE" } });
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /^switch to live$/i })).toBeEnabled(),
-    );
-    // The test stops here on purpose: never press the button, never reach HitPay.
+    expect(screen.queryByRole("button", {name:/switch to live/i})).toBeNull();
     expect(h.switchMode).not.toHaveBeenCalled();
   });
 });

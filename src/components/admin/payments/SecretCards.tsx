@@ -11,25 +11,13 @@ import {
   Copy,
   Check,
   Lock,
-  ArrowRightLeft,
-  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import {
   saveHitpayCredentials,
-  switchHitpayMode,
-  HITPAY_GO_LIVE_CONFIRMATION,
 } from "@/lib/hitpay-settings.functions";
 import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
@@ -42,7 +30,6 @@ interface SecretCardsProps {
 export function SecretCards({ settings }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
-  const switchMode = useServerFn(switchHitpayMode);
 
   // Form states - NEVER populated with saved secrets, cleared immediately on save
   const [sandboxApiKey, setSandboxApiKey] = useState("");
@@ -60,10 +47,6 @@ export function SecretCards({ settings }: SecretCardsProps) {
   const [showLiveStandby, setShowLiveStandby] = useState(false);
 
   const [copiedWebhook, setCopiedWebhook] = useState(false);
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [targetMode, setTargetMode] = useState<"sandbox" | "live">("sandbox");
-  const [confirmPhrase, setConfirmPhrase] = useState("");
 
   const saveMutation = useMutation({
     mutationFn: async (payload: {
@@ -95,21 +78,6 @@ export function SecretCards({ settings }: SecretCardsProps) {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to save credentials");
-    },
-  });
-
-  const switchModeMutation = useMutation({
-    mutationFn: async (payload: { target: "sandbox" | "live"; confirm_phrase?: string }) => {
-      return switchMode({ data: payload });
-    },
-    onSuccess: (_, vars) => {
-      toast.success(`Active mode switched to ${vars.target.toUpperCase()}`);
-      setDialogOpen(false);
-      setConfirmPhrase("");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Failed to switch payment mode");
     },
   });
 
@@ -154,28 +122,6 @@ export function SecretCards({ settings }: SecretCardsProps) {
     await saveMutation.mutateAsync(payload);
   };
 
-  const openSwitchDialog = (newMode: "sandbox" | "live") => {
-    if (newMode === "live" && !settings.liveReady) {
-      toast.error("Save both Live Production API Key and Webhook Salt in the vault first.");
-      return;
-    }
-    setTargetMode(newMode);
-    setConfirmPhrase("");
-    setDialogOpen(true);
-  };
-
-  const executeSwitchMode = async () => {
-    if (targetMode === "live" && confirmPhrase.trim() !== HITPAY_GO_LIVE_CONFIRMATION) {
-      const msg = `Type exactly "${HITPAY_GO_LIVE_CONFIRMATION}" to enable real money.`;
-      toast.error(msg);
-      throw new Error(msg);
-    }
-    await switchModeMutation.mutateAsync({
-      target: targetMode,
-      confirm_phrase: confirmPhrase.trim(),
-    });
-  };
-
   const currentMode = settings.active_mode ?? settings.mode;
   const webhookUrl =
     settings.webhook_urls?.[currentMode] ??
@@ -211,37 +157,7 @@ export function SecretCards({ settings }: SecretCardsProps) {
           </p>
         </div>
 
-        <div className="flex flex-col items-start gap-1 sm:items-end">
-          {currentMode === "sandbox" ? (
-            <>
-              <Button
-                variant="default"
-                size="sm"
-                disabled={!settings.liveReady}
-                onClick={() => openSwitchDialog("live")}
-                className="min-h-11 gap-1.5 border border-emerald-500/40 bg-emerald-600/90 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600 disabled:opacity-50"
-              >
-                <ArrowRightLeft className="h-3.5 w-3.5" />
-                Switch to LIVE (Real Money)
-              </Button>
-              {!settings.liveReady && (
-                <span className="text-[10px] text-amber-300/90">
-                  Save Live API key &amp; salt below to unlock
-                </span>
-              )}
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openSwitchDialog("sandbox")}
-              className="min-h-11 gap-1.5 border-amber-500/40 px-4 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              Switch to SANDBOX (Test Mode)
-            </Button>
-          )}
-        </div>
+        <p className="text-xs text-muted-foreground">Use Verified payment configuration above for a revision-bound mode change.</p>
       </div>
 
       {/* Webhook Configuration Strip */}
@@ -554,80 +470,6 @@ export function SecretCards({ settings }: SecretCardsProps) {
         </div>
       </div>
 
-      {/* Mode Switch Safety Confirmation Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md border-border bg-[#11151D] text-foreground">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-rose-400">
-              <ShieldAlert className="h-5 w-5" />
-              <DialogTitle className="text-lg font-bold">
-                {targetMode === "live" ? "Switch to Live Real Money?" : "Switch to Test Sandbox?"}
-              </DialogTitle>
-            </div>
-            <DialogDescription className="mt-2 text-xs text-muted-foreground">
-              {targetMode === "live" ? (
-                <>
-                  Switching to <strong>LIVE</strong> routes customer checkouts to the live HitPay
-                  gateway and charges real bank accounts. To confirm you intend to activate live
-                  settlement, type the exact phrase below.
-                </>
-              ) : (
-                <>
-                  Switching to <strong>SANDBOX</strong> routes payments to HitPay test sandbox. Live
-                  customers will not be charged.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          {targetMode === "live" && (
-            <div className="mt-3 space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
-                <AlertTriangle className="h-4 w-4" />
-                <span>Confirmation Phrase Required</span>
-              </div>
-              <p className="text-[11px] text-rose-200/90">
-                Type{" "}
-                <code className="rounded bg-black/40 px-1.5 py-0.5 font-bold text-rose-300">
-                  {HITPAY_GO_LIVE_CONFIRMATION}
-                </code>{" "}
-                to unlock:
-              </p>
-              <Input
-                aria-label="Confirmation phrase"
-                value={confirmPhrase}
-                onChange={(e) => setConfirmPhrase(e.target.value)}
-                placeholder={HITPAY_GO_LIVE_CONFIRMATION}
-                className="min-h-11 font-mono text-xs uppercase"
-              />
-            </div>
-          )}
-
-          <DialogFooter className="mt-4 flex flex-row justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11 px-4"
-              onClick={() => setDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <AsyncButton
-              variant={targetMode === "live" ? "destructive" : "default"}
-              size="sm"
-              className="min-h-11 px-4"
-              onClick={executeSwitchMode}
-              loading={switchModeMutation.isPending}
-              disabled={
-                targetMode === "live" &&
-                (!settings.liveReady || confirmPhrase.trim() !== HITPAY_GO_LIVE_CONFIRMATION)
-              }
-            >
-              {targetMode === "live" ? "Confirm & GO LIVE" : "Switch to Sandbox"}
-            </AsyncButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
