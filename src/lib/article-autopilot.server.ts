@@ -33,7 +33,7 @@ import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; productEvents?: unknown; memory: { stored: number; unavailable: number } };
+type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; productEvents?: unknown; workflows?: unknown; backfill?: unknown; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -50,11 +50,12 @@ async function refreshProductDraft(
   if (!article.updated_at) return { published: null, reason: "article_version_unavailable" };
   const { data: row, error: sourceError } = await db
     .from("products")
-    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,product_images(url,position)")
+    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,updated_at,product_images(url,position)")
     .eq("id", article.product_id)
     .maybeSingle();
   if (sourceError || !row) return { published: null, reason: "source_product_unavailable" };
   const product = row as AutoProduct;
+  if (!product.updated_at) return { published: null, reason: "source_version_unavailable" };
 
   // Safe deterministic correction of a known unsourced size-chart promise.
   // No fresh AI charges, no manual/locked content edits, no invented sizing
@@ -174,6 +175,7 @@ async function refreshProductDraft(
       autopilot_status: "published",
       autopilot_checked_at: new Date().toISOString(),
       readiness_score: score,
+      product_source_updated_at: product.updated_at,
     },
   }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
   update = update.eq("updated_at", article.updated_at);
@@ -199,6 +201,29 @@ export async function runAutopilotTick(
       out.productEvents = error ? { state: "unavailable" } : data;
     } catch { out.productEvents = { state: "unavailable" }; }
   }
+  // Existing authenticated hosted tick; workflow activation is independently gated.
+  if (policy.dryRun || env.ILWIR_OMNI_WORKFLOWS_ENABLED !== "1") {
+    out.workflows={state:policy.dryRun?"dry_run":"disabled"};
+  } else {
+    try {
+      const {data,error}=await db.rpc("omni_workflow_tick" as never,{p_limit:20} as never);
+      out.workflows=error?{state:"unavailable"}:data;
+    } catch {out.workflows={state:"unavailable"};}
+  }
+  // Read the oldest/priority eligible sources directly, independent of the
+  // recent catalog window. This plan does not reserve an AI budget slot.
+  let backfillIds: string[] | null = null;
+  if (env.ILWIR_AGENT_PRODUCT_BACKFILL_ENABLED === "1") {
+    try {
+      const {data,error}=await db.rpc("omni_article_backfill_candidates" as never,{p_limit:20} as never);
+      if (error || !Array.isArray(data)) out.backfill={state:"unavailable"};
+      else {
+        backfillIds=(data as Array<{product_id:string}>).map(row=>row.product_id)
+          .filter(id=>typeof id==="string"&&/^[0-9a-f-]{36}$/i.test(id));
+        out.backfill={state:"planned",candidate_ids:backfillIds};
+      }
+    } catch {out.backfill={state:"unavailable"};}
+  } else out.backfill={state:"disabled"};
   // Run the weekly summary even if the article source queue is empty. It
   // only targets confirmed admins, never players, and uses weekly DB receipts
   // plus a stable email-provider idempotency key to prevent duplicate mail.
@@ -254,7 +279,7 @@ export async function runAutopilotTick(
   if (!policy.dryRun && policy.maxProductsPerTick > 0 &&
       policy.maxAiGenerationsPerDay > 0 && !!env.LOVABLE_API_KEY &&
       out.hero?.budget !== "completed" && out.hero?.budget !== "failed") {
-    try { urgentProductId = await eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay); }
+    try { urgentProductId = await eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay, backfillIds); }
     catch { urgentProductId = null; }
   }
   // Keep separate paid AI calls sequential across hourly ticks: do not add a
@@ -439,9 +464,20 @@ export async function runAutopilotTick(
     if (planError) out.memory.unavailable++;
     const priority = new Set(((plannedSources ?? []) as Array<{ topic_key: string }>)
       .map((v) => v.topic_key.startsWith("product:") ? v.topic_key.slice(8) : ""));
+    const catalog = new Map(((products ?? []) as AutoProduct[]).map(p=>[p.id,p]));
+    if (backfillIds?.length) {
+      const missing=backfillIds.filter(id=>!catalog.has(id));
+      if (missing.length) {
+        const {data:older,error:olderError}=await db.from("products")
+          .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
+          .in("id",missing).eq("status","published").eq("is_active",true).eq("catalog_visible",true).is("archived_at",null);
+        if (olderError) throw new Error("Backfill source read failed");
+        for(const p of (older??[]) as AutoProduct[]) catalog.set(p.id,p);
+      }
+    }
     let target: AutoProduct | null = null;
     let existingDraftId: string | null = null;
-    const candidates = [...((products ?? []) as AutoProduct[])].sort((a, b) =>
+    const candidates = [...catalog.values()].sort((a, b) =>
       (Number(b.id === urgentProductId) - Number(a.id === urgentProductId)) * 2_000_000 +
       (Number(priority.has(b.id)) - Number(priority.has(a.id))) * 1_000_000 +
       priorityForProduct(b.title, searchSignals) - priorityForProduct(a.title, searchSignals));
@@ -462,7 +498,7 @@ export async function runAutopilotTick(
           m.autopilot_status === "blocked";
         if (!needsSourceRewrite) continue;
         existingDraftId = existing.data.id;
-      }
+      } else if (backfillIds && !backfillIds.includes(product.id)) continue;
       target = product;
       break;
     }
@@ -482,9 +518,10 @@ export async function runAutopilotTick(
     }
     const leaseId = claim.id;
     finish = async (status, detail) => {
-      await db.from("article_agent_runs" as never)
+      const {error:receiptError}=await db.from("article_agent_runs" as never)
         .update({ status, detail: detail.slice(0, 400), finished_at: new Date().toISOString() } as never)
         .eq("id", leaseId);
+      if(receiptError) throw new Error("Article generation receipt unavailable");
     };
     const draft = existingDraftId
       ? await repairExistingProductArticle(target.id, existingDraftId, { fromAutopilot: true })
@@ -492,6 +529,7 @@ export async function runAutopilotTick(
     if (!draft.created) {
       out.budget = "generation_skipped";
       out.blocked.push(`${target.slug}:${draft.reason}`);
+      if (!existingDraftId) await remember("product", target.id, "deferred", "generation_retry_backoff", draft.reason);
       await finish("failed", draft.reason);
       return out;
     }

@@ -1,3 +1,4 @@
+import { OmniWorkflowPanel } from "@/components/admin/OmniWorkflowPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -139,6 +140,7 @@ function AutomationPage() {
           </p>
         </StoreAdminSurfaceState>
       </div>
+      <OmniWorkflowPanel />
     </div>
   );
 }

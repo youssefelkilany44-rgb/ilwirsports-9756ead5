@@ -23,6 +23,7 @@ export type AutoProduct = {
   id: string;
   title: string;
   slug: string;
+  updated_at?: string | null;
   description?: string | null;
   status?: string | null;
   is_active?: boolean | null;
