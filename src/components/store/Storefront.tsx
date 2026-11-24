@@ -772,7 +772,6 @@ function HeroBanner({
             )}
           </div>
         </div>
-      </div>
     </section>
   );
 }
