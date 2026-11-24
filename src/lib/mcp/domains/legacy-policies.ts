@@ -109,3 +109,5 @@ add(["store_get_payment_settings","store_get_payment_settings_history","store_ma
 add(["store_media_library_get","store_get_media_usage"], {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"verified asset and bounded references"});
 add(["store_reconcile_channel_prices"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"channel reconciliation read-only"});
 add(["validate_component_schema","validate_theme","validate_theme_codeblocks","validate_workflow"],{domain:"developer",access:"admin",audience:ADMIN,authority:"verified caller role and owning tool visibility; no target execution",resource_scope:"canonical visual page, homepage and workflow validation only"});
+
+add(["store_get_product_payment_rails","store_get_free_claim_summary"], {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"masked rail policy and aggregate verified free claims; no credentials or recipient identifiers"});

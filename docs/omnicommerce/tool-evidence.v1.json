@@ -4097,10 +4097,10 @@
     {
       "name": "admin_set_product_payment_rails",
       "file": "admin-set-product-payment-rails.ts",
-      "handler_line": 31,
-      "source_sha256": "92b6bb13756db43461e29afe8ba2426436ed22fb906f206cd3985f8d5c1a3dc2",
-      "input_schema_sha256": "c35a8179d63f6c4ae4edc38a45b598e6f8dba2813b893fece0dcbd6f3a20fc4a",
-      "output_schema_sha256": null,
+      "handler_line": 9,
+      "source_sha256": "3457d5e60f11ba5a088b5c63788fce1ac2bb88dd4c6f7626a5f216c124c47745",
+      "input_schema_sha256": "330faccda828458a6a990b887422e47c9588ad5db28cbcf32c7e4eac0d7bc93d",
+      "output_schema_sha256": "826eba3ff4ad89fa2ee5aabde050883b0f058479d0b2424eeaa086ca5d0c55b2",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -4122,13 +4122,13 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 42
+          "line": 9
         }
       ],
       "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -4342,9 +4342,9 @@
     {
       "name": "store_list_orders",
       "file": "store-list-orders.ts",
-      "handler_line": 19,
-      "source_sha256": "0159f487550496ee21565cdff40c57eb4e9a662ad4881062daf420710510fb68",
-      "input_schema_sha256": "6301cf850c91efc4a5baac04319eab8826b8415fa2942e4a1ff5c4b830c73549",
+      "handler_line": 22,
+      "source_sha256": "99ac10950b3f836a98266563d578f7ba24555c8a019b96e5cca3fdc7235fdf63",
+      "input_schema_sha256": "5143f1008f55c40766e94a9ca6b61bc4d4c959dd6d572e0fc7c4486a7feb88f0",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -6759,6 +6759,80 @@
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
           "line": 9
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_product_payment_rails",
+      "file": "store-get-product-payment-rails.ts",
+      "handler_line": 9,
+      "source_sha256": "cb287849bc79e5f309e0d0a68b78f22bba27a5720c034c9589516d6dca6f54e4",
+      "input_schema_sha256": "72fdc559343c40be35ee3853b71730630b8f4507f88f834d40b10ee5379ba3e5",
+      "output_schema_sha256": "26e89520d68a31989601d84c5342d7f14298f39e6bf1e218695bf2309e0bb50b",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "masked rail policy and aggregate verified free claims; no credentials or recipient identifiers",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 9
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_free_claim_summary",
+      "file": "store-get-free-claim-summary.ts",
+      "handler_line": 8,
+      "source_sha256": "4c87e47a916457eaf94dcdadb0ffea68f789ae16e3930d61e85d56908ab41480",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "3b30e80a49f04e3b7214332f9245a647e087f167fa3e3206fc9c5ffcc9577dd0",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES)",
+        "resource_scope": "masked rail policy and aggregate verified free claims; no credentials or recipient identifiers",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 8
         }
       ],
       "risk": "read",

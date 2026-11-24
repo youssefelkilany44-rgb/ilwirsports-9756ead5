@@ -4051,8 +4051,8 @@
       "candidate": {
         "name": "store_list_orders",
         "source": "src/lib/mcp/tools/store-list-orders.ts",
-        "source_sha256": "0159f487550496ee21565cdff40c57eb4e9a662ad4881062daf420710510fb68",
-        "input_schema_sha256": "6301cf850c91efc4a5baac04319eab8826b8415fa2942e4a1ff5c4b830c73549",
+        "source_sha256": "99ac10950b3f836a98266563d578f7ba24555c8a019b96e5cca3fdc7235fdf63",
+        "input_schema_sha256": "5143f1008f55c40766e94a9ca6b61bc4d4c959dd6d572e0fc7c4486a7feb88f0",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",

@@ -257,6 +257,10 @@ export interface PaymentRailRuntime {
   hitpayReady: boolean;
   whatsappReady: boolean;
   duitnowReady: boolean;
+  /** Configuration presence is independent of the owner master switch. Not proof of provider settlement. */
+  hitpayConfigured: boolean;
+  whatsappConfigured: boolean;
+  duitnowConfigured: boolean;
   domainRules: PaymentDomainRules;
 }
 
@@ -320,6 +324,7 @@ export async function resolvePaymentRailSettings(
         hitpayReady: envCreds.ok,
         whatsappReady: false,
         duitnowReady: false,
+        hitpayConfigured:envCreds.ok,whatsappConfigured:false,duitnowConfigured:false,
         domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
       };
     }
@@ -331,24 +336,26 @@ export async function resolvePaymentRailSettings(
   const hitpayEnabled = row.hitpay_enabled !== false;
   const whatsappEnabled = row.whatsapp_enabled === true;
   const duitnowEnabled = row.duitnow_enabled !== false;
-  const mode: HitpayMode = row.mode === "live" ? "live" : "sandbox";
+  const mode: HitpayMode = row.mode === "live" || row.mode === "sandbox" ? row.mode : resolveHitpayMode(env.HITPAY_MODE);
   const slots = row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
   const hasLiveVault = Boolean(slots.live_api_key && slots.live_salt);
   const hasSandboxVault = Boolean(slots.sandbox_api_key && slots.sandbox_salt);
   const envCreds = resolveHitpayCredentials(mode, env);
-  const hitpayReady =
-    hitpayEnabled && (mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok);
+  const hitpayConfigured = mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok;
+  const hitpayReady = hitpayEnabled && hitpayConfigured;
 
   const hasVerifiedCol = "duitnow_qr_verified_at" in row;
-  const duitnowReady = computeDuitNowReady(
-    duitnowEnabled,
+  const duitnowConfigured = computeDuitNowReady(
+    true,
     row.duitnow_qr_image_url,
     row.duitnow_qr_verified_at,
     row.duitnow_account_name,
     row.duitnow_account_number,
     hasVerifiedCol,
   );
-  const whatsappReady = computeWhatsAppReady(whatsappEnabled, row.whatsapp_number);
+  const whatsappConfigured = computeWhatsAppReady(true, row.whatsapp_number);
+  const whatsappReady = whatsappEnabled && whatsappConfigured;
+  const duitnowReady = duitnowEnabled && duitnowConfigured;
 
   return {
     hitpayEnabled,
@@ -357,6 +364,7 @@ export async function resolvePaymentRailSettings(
     hitpayReady,
     whatsappReady,
     duitnowReady,
+    hitpayConfigured,whatsappConfigured,duitnowConfigured,
     domainRules: parseDomainRules(row.domain_rules),
   };
 }
@@ -367,6 +375,8 @@ export function railEnabled(
   rail: PaymentRail,
 ): boolean {
   if (isHitpayOnlyDomain(domain) && rail !== "hitpay") return false;
+  const enabled=rail==="hitpay"?settings.hitpayEnabled:rail==="whatsapp"?settings.whatsappEnabled:settings.duitnowEnabled;
+  if (!enabled) return false;
   const ready =
     rail === "hitpay"
       ? settings.hitpayReady

@@ -77,70 +77,28 @@ function shipTo(o: Record<string, any>) {
 // ============================================================================
 export async function storeListOrders(
   ctx: ToolContext,
-  input: { status?: string; payment_status?: string; since?: string; q?: string; limit?: number },
-): Promise<StoreOpResult> {
-  const g = await guardStore(ctx);
-  if (!g.ok) return g;
-  const { sb } = g;
-  const limit = Math.min(50, Math.max(1, input.limit ?? 20));
-  const q = input.q?.trim() ?? "";
-  const idPrefix = /^[0-9a-f-]{4,36}$/i.test(q) && !q.includes("@") ? q.toLowerCase() : null;
-
-  let query = sb
-    .from("orders")
-    .select(
-      "id, created_at, status, total_cents, currency, guest_email, shipping_name, shipping_phone, shipping_city, shipping_postcode, shipping_country, carrier, tracking_number, tracking_url, payment_mode, user_id, order_items(quantity)",
-    )
-    .order("created_at", { ascending: false });
-  if (input.status) query = query.eq("status", input.status);
-  if (input.since) query = query.gte("created_at", input.since);
-  if (q && !idPrefix) query = query.ilike("guest_email", `%${sanitizeLikeValue(q)}%`);
-  // uuid columns can't be LIKE-filtered through PostgREST: a prefix search
-  // scans the most recent 500 orders and says so.
-  const scanLimit = idPrefix || input.payment_status ? 500 : limit;
-  const { data, error } = await query.limit(scanLimit);
-  if (error) return fail("read_failed", "Could not read orders.");
-  let rows = (data ?? []) as Array<Record<string, any>>;
-  if (idPrefix) rows = rows.filter((r) => String(r.id).toLowerCase().startsWith(idPrefix));
-
-  const ids = rows.map((r) => r.id);
-  const payByOrder: Record<string, { provider: string; status: string }> = {};
-  if (ids.length) {
-    const { data: pays } = await sb
-      .from("payments")
-      .select("order_id, provider, status, created_at")
-      .in("order_id", ids)
-      .order("created_at", { ascending: false });
-    for (const p of (pays ?? []) as Array<Record<string, any>>) {
-      if (!payByOrder[p.order_id]) payByOrder[p.order_id] = { provider: p.provider, status: p.status };
-    }
-  }
-  if (input.payment_status) rows = rows.filter((r) => payByOrder[r.id]?.status === input.payment_status);
-  rows = rows.slice(0, limit);
-
-  return ok({
-    count: rows.length,
-    scope: idPrefix || input.payment_status ? "searched the 500 most recent matching orders" : null,
-    search_note: q && !idPrefix ? "Email search covers guest-checkout emails only." : null,
-    orders: rows.map((r) => ({
-      id: r.id,
-      created_at: r.created_at,
-      status: r.status,
-      total_cents: r.total_cents,
-      currency: r.currency,
-      item_count: ((r.order_items ?? []) as Array<{ quantity: number }>).reduce((s, i) => s + (i.quantity ?? 0), 0),
-      customer: {
-        name: r.shipping_name ?? null,
-        email: maskEmail(r.guest_email),
-        phone: maskPhone(r.shipping_phone),
-        member: !!r.user_id,
-      },
-      ship_to: shipTo(r),
-      fulfilment: { carrier: r.carrier ?? null, tracking_number: r.tracking_number ?? null, tracking_url: r.tracking_url ?? null },
-      payment: payByOrder[r.id] ?? null,
-      payment_mode: r.payment_mode ?? null,
-    })),
-  });
+  input: {status?:string;payment_status?:string;since?:string;q?:string;limit?:number;offset?:number;category?:string;payment_mode?:string},
+):Promise<StoreOpResult>{
+  const g=await guardStore(ctx);if(!g.ok)return g;
+  try{
+    const {readMerchantOrdersFiltered}=await import("@/lib/store/merchant-orders-query.server");
+    const {latestOrderPayment}=await import("@/lib/store/merchant-order-page");
+    const page=await readMerchantOrdersFiltered(g.userId,{
+      status:input.status,paymentStatus:input.payment_status,since:input.since,search:input.q??"",
+      limit:input.limit??20,offset:input.offset??0,category:input.category??"store_product",paymentMode:input.payment_mode??"all"
+    });
+    return ok({count:page.rows.length,total:page.total,offset:page.offset,limit:page.limit,
+      status_counts:page.status_counts,scope:"same complete bounded merchant-order query as admin; not a financial settlement report",
+      orders:page.rows.map(r=>{
+        const payment=latestOrderPayment(r.payments);
+        return {id:r.id,created_at:r.created_at,status:r.status,total_cents:r.total_cents,currency:r.currency,
+          item_count:(r.order_items??[]).reduce((n,i)=>n+i.quantity,0),
+          order_family:r.order_family,classification_reason:r.classification_reason,
+          customer:{name:r.shipping_name??null,email:maskEmail(r.guest_email),phone:maskPhone(r.shipping_phone),member:!!r.user_id},
+          ship_to:shipTo(r),fulfilment:{carrier:r.carrier,tracking_number:r.tracking_number,tracking_url:r.tracking_url},
+          payment:payment?{provider:payment.provider,status:payment.status}:null,payment_mode:r.payment_mode};
+      })});
+  }catch{return fail("read_failed","Merchant order query unavailable or exceeds safe scan; narrow filters and retry.");}
 }
 
 // ============================================================================

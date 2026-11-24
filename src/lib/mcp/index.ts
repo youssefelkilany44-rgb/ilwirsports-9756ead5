@@ -18,6 +18,8 @@ import { wrapTools } from "./_telemetry";
 import { composeOmniDomainModules } from "./domains/registry";
 import { agent2CommerceModule } from "./domains/agent2-commerce";
 import storeGetOrderTimelineTool from "./tools/store-get-order-timeline";
+import storeGetProductPaymentRailsTool from "./tools/store-get-product-payment-rails";
+import storeGetFreeClaimSummaryTool from "./tools/store-get-free-claim-summary";
 import storeGetPaymentSettingsTool from "./tools/store-get-payment-settings";
 import storeGetPaymentSettingsHistoryTool from "./tools/store-get-payment-settings-history";
 import storeManagePaymentConfigurationTool from "./tools/store-manage-payment-configuration";
@@ -473,6 +475,8 @@ export default defineMcp({
     storeListWorkflowRunsTool,
     storeManageWorkflowTool,
     storeGetOrderTimelineTool,
+    storeGetProductPaymentRailsTool,
+    storeGetFreeClaimSummaryTool,
     storeGetPaymentSettingsTool,
     storeGetPaymentSettingsHistoryTool,
     storeManagePaymentConfigurationTool,

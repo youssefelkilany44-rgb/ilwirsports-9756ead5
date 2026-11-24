@@ -7290,8 +7290,8 @@
       },
       {
         "name": "admin_set_product_payment_rails",
-        "title": "Admin: set product payment rails (preview & confirm)",
-        "description": "Staff only (admin/super_admin/store_manager). Two-step management of per-product payment rails (HitPay, WhatsApp, DuitNow QR). Power-up / Boost XP products are locked to HitPay only; active paid products must have at least one rail enabled. First call returns preview and 15-minute confirm_token; second call updates products.payment_rails and logs to store_audit_log.",
+        "title": "Preview and confirm product payment rails",
+        "description": "Staff only. Preview exact product and global configuration revisions, saved and effective rails, and blockers. Confirm with identical rails, both revisions and the actor-bound token after explicit user approval. Durable audit receipt; no credentials. Active paid products require an effective rail; boost XP HitPay only.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -7325,6 +7325,14 @@
               ],
               "additionalProperties": false
             },
+            "revision": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "configuration_revision": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
             "confirm_token": {
               "type": "string",
               "maxLength": 512
@@ -7337,7 +7345,189 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "current": {
+                      "type": "object",
+                      "properties": {
+                        "product_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "revision": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{32}$"
+                        },
+                        "configuration_revision": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{32}$"
+                        },
+                        "paid": {
+                          "type": "boolean"
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "boost": {
+                          "type": "boolean"
+                        },
+                        "saved": {
+                          "type": "object",
+                          "properties": {
+                            "hitpay": {
+                              "type": "boolean"
+                            },
+                            "whatsapp": {
+                              "type": "boolean"
+                            },
+                            "duitnow": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "hitpay",
+                            "whatsapp",
+                            "duitnow"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "rails": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "rail": {
+                                "type": "string",
+                                "enum": [
+                                  "hitpay",
+                                  "whatsapp",
+                                  "duitnow"
+                                ]
+                              },
+                              "saved": {
+                                "type": "boolean"
+                              },
+                              "global_enabled": {
+                                "type": "boolean"
+                              },
+                              "provider_configured": {
+                                "type": "boolean"
+                              },
+                              "domain_allowed": {
+                                "type": "boolean"
+                              },
+                              "effective": {
+                                "type": "boolean"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "available",
+                                  "free_claim",
+                                  "global_disabled",
+                                  "provider_not_configured",
+                                  "domain_restricted",
+                                  "product_disabled"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rail",
+                              "saved",
+                              "global_enabled",
+                              "provider_configured",
+                              "domain_allowed",
+                              "effective",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "product_id",
+                        "revision",
+                        "configuration_revision",
+                        "paid",
+                        "active",
+                        "boost",
+                        "saved",
+                        "rails"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "proposed": {
+                      "$ref": "#/properties/result/anyOf/0/properties/current"
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "current",
+                    "proposed",
+                    "blockers",
+                    "confirm_token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "audit_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "read_back": {
+                      "type": "string",
+                      "enum": [
+                        "verified",
+                        "superseded",
+                        "unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "audit_id",
+                    "replayed",
+                    "read_back"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_set_store_duitnow_qr",
@@ -7589,7 +7779,7 @@
       {
         "name": "store_list_orders",
         "title": "Store: list orders",
-        "description": "Staff only (admin/super_admin/store_manager). Lists recent store orders, newest first: id, date, status, total, item count, fulfilment/tracking and payment provider + status. Filter by order status, payment status, a since date, or q (order-id prefix or guest email). Emails/phones are masked and addresses are reduced to city + postcode. Real rows only.",
+        "description": "Staff only (admin/super_admin/store_manager). Default product orders only; explicit free claims, competition, league, membership and review categories retain financial history. Lists orders, newest first: id, date, status, total, item count, fulfilment/tracking and payment provider + status. Filter by order status, payment status, a since date, or q (order-id prefix or guest email). Emails/phones are masked and addresses are reduced to city + postcode. Real rows only.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7613,6 +7803,40 @@
                 "failed",
                 "abandoned"
               ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "all",
+                "store_product",
+                "paid_product",
+                "free_claim",
+                "competition",
+                "flex_league",
+                "team_league",
+                "membership",
+                "mixed",
+                "unclassified",
+                "review"
+              ],
+              "default": "store_product"
+            },
+            "payment_mode": {
+              "type": "string",
+              "enum": [
+                "all",
+                "live",
+                "sandbox",
+                "free",
+                "unknown"
+              ],
+              "default": "all"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 0
             },
             "payment_status": {
               "type": "string",
@@ -12958,6 +13182,231 @@
                 "events",
                 "truncated",
                 "scope"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_product_payment_rails",
+        "title": "Read effective product payment rails",
+        "description": "Staff only. Saved preference, global enablement, configured provider, domain policy and effective availability by rail. No credentials or banking data. Free claims bypass rails.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "configuration_revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "paid": {
+                  "type": "boolean"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "boost": {
+                  "type": "boolean"
+                },
+                "saved": {
+                  "type": "object",
+                  "properties": {
+                    "hitpay": {
+                      "type": "boolean"
+                    },
+                    "whatsapp": {
+                      "type": "boolean"
+                    },
+                    "duitnow": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ],
+                  "additionalProperties": false
+                },
+                "rails": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rail": {
+                        "type": "string",
+                        "enum": [
+                          "hitpay",
+                          "whatsapp",
+                          "duitnow"
+                        ]
+                      },
+                      "saved": {
+                        "type": "boolean"
+                      },
+                      "global_enabled": {
+                        "type": "boolean"
+                      },
+                      "provider_configured": {
+                        "type": "boolean"
+                      },
+                      "domain_allowed": {
+                        "type": "boolean"
+                      },
+                      "effective": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "available",
+                          "free_claim",
+                          "global_disabled",
+                          "provider_not_configured",
+                          "domain_restricted",
+                          "product_disabled"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rail",
+                      "saved",
+                      "global_enabled",
+                      "provider_configured",
+                      "domain_allowed",
+                      "effective",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "product_id",
+                "revision",
+                "configuration_revision",
+                "paid",
+                "active",
+                "boost",
+                "saved",
+                "rails"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_free_claim_summary",
+        "title": "Read free claim ledger totals",
+        "description": "Staff only. Committed free claims, verified zero-value orders, separate account and guest identities, entitlement status and recorded download attempts. No paid revenue or inferred delivery.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "committed_claim_records": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "verified_free_claims": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "verified_free_orders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "review_claim_records": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "distinct_account_holders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "distinct_guest_hashes": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "accepted_claim_orders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "delivered_order_records": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "active_entitlements": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "revoked_entitlements": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "allowed_download_attempts": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "denied_download_attempts": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                }
+              },
+              "required": [
+                "committed_claim_records",
+                "verified_free_claims",
+                "verified_free_orders",
+                "review_claim_records",
+                "distinct_account_holders",
+                "distinct_guest_hashes",
+                "accepted_claim_orders",
+                "delivered_order_records",
+                "active_entitlements",
+                "revoked_entitlements",
+                "allowed_download_attempts",
+                "denied_download_attempts"
               ],
               "additionalProperties": false
             }

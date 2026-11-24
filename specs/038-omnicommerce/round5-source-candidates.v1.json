@@ -1,13 +1,17 @@
-﻿{
+{
   "R5-01": {
-    "backend_service": "src/lib/store/order-business-domain.ts",
+    "backend_service": "src/lib/store/merchant-orders-query.server.ts",
+    "frontend_interface": "src/routes/admin.orders.tsx",
     "mcp_tool": "store_list_orders",
-    "scope": "Read-only store/competition/mixed/unclassified classification exists; membership/Flex/Team split remains open."
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Persisted order line and entitlement family classification, mixed/review preservation; membership linkage and all analytics/export parity not established"
   },
   "R5-02": {
-    "backend_service": "src/lib/store/order-free.ts",
-    "mcp_tool": "store_list_orders",
-    "scope": "Free payment mode classification exists; claim filters, unique recipient and download proof remain open."
+    "backend_service": "src/lib/store/free-claim-report.server.ts",
+    "frontend_interface": "src/components/admin/FreeClaimSummary.tsx",
+    "mcp_tool": "store_get_free_claim_summary",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Verified free claims and zero-value orders, entitlement counts and recorded download attempts; completed file delivery and production reporting not verified"
   },
   "R5-03": {
     "backend_service": "src/lib/store-channel-reconciliation.server.ts",
@@ -16,9 +20,11 @@
     "scope": "Positive-price provider input validation and caller-supplied reconciliation; paid-only all-channel filters and actual provider receipt remain open."
   },
   "R5-04": {
-    "backend_service": "src/lib/store/product-payment-rails.server.ts",
+    "backend_service": "src/lib/store/product-rail-management.server.ts",
+    "frontend_interface": "src/routes/admin.store.products/-product-rail-controls.tsx",
     "mcp_tool": "admin_set_product_payment_rails",
-    "scope": "Existing atomic per-product setter; quick controls, effective rail policy and publication event acceptance remain open."
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Signed actor/product/config revision-bound rail control and read-back; legacy bulk/create paths and actual providers still open"
   },
   "R5-08": {
     "backend_service": "src/lib/store/inventory-levels.server.ts",
@@ -27,11 +33,11 @@
     "scope": "Global variant inventory projects on-hand/reserved/available and flags impossible rows; incoming quantities and alert acceptance remain open."
   },
   "R5-10": {
-    "backend_service": "src/lib/store/payment-configuration.server.ts",
-    "frontend_interface": "src/components/admin/payments/PaymentConfigurationPanel.tsx",
-    "mcp_tool": "store_get_payment_settings",
-    "test_path": "src/test/omnicommerce-payment-configuration.test.ts",
-    "scope": "Revision-bound masked configuration and policy foundation; effective master/domain/product/provider/free truth table acceptance remains open."
+    "backend_service": "src/lib/store/product-rail-policy.ts",
+    "frontend_interface": "src/routes/admin.store.products/-product-rail-controls.tsx",
+    "mcp_tool": "store_get_product_payment_rails",
+    "test_path": "src/test/038-round5-order-rails.test.ts",
+    "scope": "Effective global/provider/domain/product intersection, free checkout bypass; deployed provider and checkout tests outstanding"
   },
   "R5-11": {
     "backend_service": "src/lib/article-author-identity.ts",

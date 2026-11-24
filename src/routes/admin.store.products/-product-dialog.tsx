@@ -1,3 +1,4 @@
+import {ProductRailControls} from "./-product-rail-controls";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -718,8 +719,8 @@ export function ProductDialog({
             )}
           </label>
 
-          {/* T107: Payment Rails */}
-          <fieldset className="rounded-xl border border-border/60 bg-card/60 p-3 sm:col-span-2">
+          {/* Existing products use the revision-bound authority. */}
+          {editing?.id ? <div className="sm:col-span-2"><ProductRailControls productId={editing.id}/></div> : <fieldset className="rounded-xl border border-border/60 bg-card/60 p-3 sm:col-span-2">
             <legend className="px-1 text-[11px] uppercase tracking-widest text-muted-foreground font-semibold">
               Payment Rails
             </legend>
@@ -840,7 +841,7 @@ export function ProductDialog({
                 )}
               </div>
             )}
-          </fieldset>
+          </fieldset>}
 
           {/* Parcel data for marketplace batch upload (TikTok Shop / Shopee).
               Blank is honest: the exporter refuses an incomplete physical SKU
@@ -1813,7 +1814,7 @@ export function ProductDialog({
                     : { ...formPaymentRails };
 
                 if (
-                  (rest.is_active || mode === "publish") &&
+                  !rest.id && (rest.is_active || mode === "publish") &&
                   !billing_free &&
                   v.price_cents > 0 &&
                   !effectiveRails.hitpay &&
@@ -1975,7 +1976,7 @@ export function ProductDialog({
                   });
                   productId = savedProductId;
 
-                  if (productId && !billing_free && v.price_cents > 0) {
+                  if (productId && !rest.id && !billing_free && v.price_cents > 0) {
                     try {
                       await updateRailsFn({
                         data: {
