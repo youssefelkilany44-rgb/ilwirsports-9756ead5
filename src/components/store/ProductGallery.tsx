@@ -356,7 +356,7 @@ export function ProductGallery({
           hero never changes with the selection — only the active frame does. */}
       <div
         ref={heroWrapRef}
-        className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
+        className="aspect-[4/5] w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
         data-testid={heroOverride ? "pdp-gallery-hero-video" : "pdp-gallery-hero-stills"}
       >
         {heroOverride ? (
@@ -408,7 +408,7 @@ export function ProductGallery({
                         fetchPriority={heroEager && i === 0 ? "high" : "auto"}
                         decoding="async"
                         draggable={false}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain"
                       />
                     </picture>
                   </button>
@@ -504,7 +504,7 @@ export function ProductGallery({
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               ) : (
                 <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
@@ -547,7 +547,7 @@ export function ProductGallery({
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 </picture>
               </button>

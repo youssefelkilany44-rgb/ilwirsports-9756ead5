@@ -174,10 +174,11 @@ function PostPurchaseRail({ enabled, items }: { enabled: boolean; items: Purchas
   });
   if (!enabled) return null;
   const picked = pickPostPurchaseSuggestions(data as SuggestionProduct[] | undefined, {
+    preferredDelivery: "download",
     variantIds: (items ?? []).map((item) => item.variant_id ?? "").filter(Boolean),
     titles: (items ?? []).map((item) => item.product_title ?? "").filter(Boolean),
   });
-  return <PostPurchaseSuggestionsRail products={picked} />;
+  return <PostPurchaseSuggestionsRail products={picked} heading="Explore more from ILWIR" eyebrow="You may also like" />;
 }
 
 export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] | null | undefined; currency: string }) {
@@ -237,14 +238,14 @@ function DigitalAccessCard({
         >
           <span className="flex items-center gap-2">
             <Download className="size-4" aria-hidden />
-            Download now
+            Open download library
           </span>
           <ArrowRight className="size-4" aria-hidden />
         </button>
         {email && (
           <p className="flex items-center gap-2 text-[11px] text-mist">
             <Mail className="size-3.5 shrink-0" aria-hidden />
-            <span className="min-w-0 truncate">Your receipt is sent to {email}.</span>
+            <span className="min-w-0 truncate">Receipt email: {email}.</span>
           </p>
         )}
       </div>
@@ -422,6 +423,7 @@ function SuccessPage() {
   if (needsSignIn) {
     return (
       <CompletionScene
+      calm
         open
         tone="emerald"
         eyebrow="Your order"
@@ -468,6 +470,7 @@ function SuccessPage() {
     purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "",
   ).toLowerCase();
   const isPaid = signedInStatus === "paid" || signedInStatus === "succeeded";
+  const isFreeOrder = isPaid && purchaseOrder?.total_cents === 0;
   const isFailed = signedInStatus === "failed" || signedInStatus === "cancelled";
   // D-117: getOrderReceiptStatus returns the latest payment row's status (null
   // when there is none). "Confirming" is only honest once an attempt exists;
@@ -486,7 +489,7 @@ function SuccessPage() {
       : isPaid
       ? // Phase E: a download has nothing "on its way", and neither has a
         // Power-Up. Name the real destination.
-        `Payment confirmed · Reference ${ref}. ${paidFulfilmentClause(quoteLines, "library")}`
+        `${isFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref}. ${paidFulfilmentClause(quoteLines, "library")}`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : hasPaymentAttempt
@@ -501,7 +504,7 @@ function SuccessPage() {
     : isPaid
     ? {
         tone: "gold" as const,
-        eyebrow: "Order received",
+        eyebrow: isFreeOrder ? "Free access confirmed" : "Order received",
         title: "Bismillah — your order is in.",
       }
     : isFailed
@@ -523,6 +526,7 @@ function SuccessPage() {
           };
   return (
     <CompletionScene
+      calm
       open
       tone={scene.tone}
       eyebrow={scene.eyebrow}
@@ -541,21 +545,22 @@ function SuccessPage() {
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
+        {orderHasDownload && isPaid && (
+          <DigitalAccessCard
+            email={user?.email ?? purchaseOrder?.guest_email ?? null}
+            onOpen={() => nav({ to: "/library" })}
+          />
+        )}
         {orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
           // ids are never treated as entitlement ids.
           <DigitalDeliveryCard
             orderId={order_id}
             isPaid={isPaid}
+            isFreeOrder={isFreeOrder}
             status={signedInStatus}
             isGuest={false}
             viewerKey={authConfirmed ? user?.id ?? null : null}
-          />
-        )}
-        {orderHasDownload && isPaid && (
-          <DigitalAccessCard
-            email={user?.email ?? purchaseOrder?.guest_email ?? null}
-            onOpen={() => nav({ to: "/library" })}
           />
         )}
         <PremiumButton
@@ -674,6 +679,7 @@ function GuestReceiptView({
   const isGuestFailed = guestHasRefundOrCancellation || [guestOrderStatus, guestPaymentStatus]
     .some((status) => status === "failed");
   const guestHasAttempt = o?.has_payment_attempt === true;
+  const isGuestFreeOrder = isGuestPaid && o?.total_cents === 0;
   /**
    * Review finding IMPORTANT 1 — this view promised a parcel for every paid
    * order: "shipping to <city>. Your order is on its way.", so the guest who
@@ -691,7 +697,7 @@ function GuestReceiptView({
   const guestStatusLine = !o
     ? null
     : isGuestPaid
-      ? `Payment confirmed · Reference ${ref_}. ${guestPaidClause}`
+      ? `${isGuestFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref_}. ${guestPaidClause}`
       : isGuestFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
         : guestHasAttempt
@@ -719,9 +725,10 @@ function GuestReceiptView({
   });
   return (
     <CompletionScene
+      calm
       open
       tone="gold"
-      eyebrow={receiptNotFound ? "Receipt not found" : "Order received"}
+      eyebrow={receiptNotFound ? "Receipt not found" : isGuestFreeOrder ? "Free access confirmed" : "Order received"}
       title={o ? `Bismillah — order #${ref_} is in.` : receiptNotFound ? "We couldn't find this receipt" : "Order received"}
       subtitle={
         o
@@ -742,6 +749,7 @@ function GuestReceiptView({
             orderId={orderId}
             guestToken={token}
             isPaid={isGuestPaid}
+            isFreeOrder={isGuestFreeOrder}
             status={guestStatus}
             isGuest={!o?.accountLinked}
             viewerKey={viewerKey}

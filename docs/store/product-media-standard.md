@@ -42,3 +42,11 @@ Dimensions and bytes are verified at validation/upload time (`validateProductIma
 fetches and parses headers). The publish gate judges only what the catalog row
 can prove offline: presence, alt, and format. A row that cannot prove a rule
 is not failed for it.
+
+## 6. Presentation across all product kinds (A32–A48)
+
+- Main gallery and collection cards use a consistent 4:5 frame. The whole product is visible: contain rather than cover/crop. Preserve text on educational covers and labels. Do not stretch a square master or crop out details.
+- Keep the source master; derive width-appropriate WebP/AVIF variants without upscaling. A legacy center-cropped thumbnail is not the primary image if an uncropped master exists.
+- Product video: use an accurate poster and visible controls, respect reduced motion, no unexpected audio. Do not hide the photo gallery.
+- All product facts, benefits, pillars, and purchase instructions must match the product's canonical kind and actual fulfillment. Missing facts are omitted rather than replaced with generic jersey claims.
+- Merchant agents read the current product before drafting and use existing preview/confirm authority for any edit. No price/stock/payment or visibility change implied by content edits.

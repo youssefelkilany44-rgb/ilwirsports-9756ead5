@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { authoredProductBenefits, authoredProductPillars, purchaseJourney } from "@/lib/store/merchandising-presentation";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
@@ -109,14 +110,6 @@ function FreeClaimField({
     </label>
   );
 }
-
-const DEFAULT_BENEFITS = [
-  { icon: Feather, labelKey: "store.pdp.benefit.lightweight" },
-  { icon: Wind, labelKey: "store.pdp.benefit.breathable" },
-  { icon: Droplets, labelKey: "store.pdp.benefit.quickDry" },
-  { icon: Trophy, labelKey: "store.pdp.benefit.eliteComfort" },
-  { icon: Snowflake, labelKey: "store.pdp.benefit.antiSweat" },
-] as const;
 
 const BENEFIT_ICONS: Record<string, typeof Feather> = {
   lightweight: Feather,
@@ -1343,23 +1336,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (typeof digitalAsset?.bytes === "number" && digitalAsset.bytes > 0
       ? `${Math.max(1, Math.round(digitalAsset.bytes / 1024))} KB`
       : null);
-  const authoredBenefits: string[] = Array.isArray(meta.benefits)
-    ? meta.benefits.filter((b: any) => typeof b === "string" && b.trim().length > 0)
-    : [];
-  const effectiveBenefits =
-    meta.benefits === undefined
-      ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: t(b.labelKey) }))
-      : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
+  const effectiveBenefits = authoredProductBenefits(meta).map((label) => ({ icon: iconFor(label), label }));
+  const productPillars = authoredProductPillars((product as { pillars?: unknown }).pillars);
+  const visiblePillars = DEFAULT_PILLARS.filter((p) => !!productPillars[p.key]);
+  const journeySteps = purchaseJourney({ ...product, product_kind: kind, billing_model: isFreeLine ? "free" : product.billing_model }, product.requires_package === true);
   // (Legacy `isLimited` removed — the storefront now uses honest, server-
   // computed badges from `product.badges` (see @/lib/store-badges).)
-  const reveal = reduced
-    ? { initial: false, animate: { opacity: 1, y: 0 } }
-    : {
-        initial: { opacity: 0, y: 16 },
-        whileInView: { opacity: 1, y: 0 },
-        viewport: { once: true, margin: "-60px" },
-        transition: { duration: 0.5, ease: "easeOut" as const },
-      };
+  const reveal = { initial: false as const, animate: { opacity: 1, y: 0 } };
 
   return (
     <div
@@ -1419,7 +1402,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <ProductGallery
               images={images.map((img, i) => ({
                 url: img.url,
-                alt: t("store.product.imageAlt", { title: displayTitle ?? product.title }),
+                alt: img.alt?.trim() || t("store.product.imageAlt", { title: displayTitle ?? product.title }),
               }))}
               title={displayTitle ?? product.title}
               webpSiblingOf={webpSiblingOf}
@@ -1496,7 +1479,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-pearl"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition-colors duration-150 hover:border-gold/50 hover:text-pearl active:bg-gold/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 motion-reduce:transition-none"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
               {t("store.share.button")}
@@ -2023,7 +2006,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   disabled={!membershipRequired && !signInToBuy && (!priceReady || (!isPurchasable && !canGuideToSize) || (!configuredPurchaseReady && !kitIncomplete && !retryKitQuote) || addFlow.isPending)}
                   aria-disabled={(!membershipRequired && (kitIncomplete || missingSize)) || undefined}
                   aria-describedby={!membershipRequired && kitIncomplete ? "pdp-kit-reason-inline" : undefined}
-                  className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
+                  className={`inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
                 >
@@ -2274,9 +2257,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </div>
 
           {productCopy.summary && (
-            <p className="mt-5 max-w-2xl whitespace-pre-line text-sm leading-6 text-pearl/75">
-              {productCopy.summary}
-            </p>
+            <div className="mt-5 max-w-2xl space-y-3 text-sm leading-7 text-pearl/85">
+              {productCopy.summary.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+            </div>
           )}
 
           {productCopy.specs.length > 0 && (
@@ -2295,7 +2278,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {productCopy.features.length > 0 && (
             <div className="mt-6 border-t border-white/10 pt-5">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
-                <ListChecks className="h-4 w-4" /> {t("store.pdp.builtForMovement")}
+                <ListChecks className="h-4 w-4" /> {isDigitalDownload || isPowerUp || isExternalLink ? t("store.pdp.detailsThatMatter") : t("store.pdp.builtForMovement")}
               </div>
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {productCopy.features.map((feature) => (
@@ -2393,15 +2376,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       />
 
       {/* === Story / pillars === */}
-      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+      {visiblePillars.length > 0 && <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           {t("store.pdp.builtOnPillars")}
         </h2>
         {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
         <div className="mt-5 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
-          {DEFAULT_PILLARS.map((p) => {
-            const custom = (product as any)?.pillars?.[p.key] as string | undefined;
-            const description = (custom && custom.trim()) || t(p.descriptionKey);
+          {visiblePillars.map((p) => {
+            const description = productPillars[p.key];
             return (
               <div
                 key={p.key}
@@ -2417,7 +2399,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             );
           })}
         </div>
-      </motion.section>
+      </motion.section>}
 
       {/* === Reviews (read-only list) === */}
       <motion.section {...reveal} data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
@@ -2553,36 +2535,22 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         {...reveal}
         className="relative mx-4 mt-10 grid gap-3 md:mx-10 md:grid-cols-3"
       >
-        {[
-          {
-            icon: ListChecks,
-            titleKey: "store.pdp.purchase.package.title",
-            descriptionKey: "store.pdp.purchase.package.description",
-          },
-          {
-            icon: PackageCheck,
-            titleKey: "store.pdp.purchase.review.title",
-            descriptionKey: "store.pdp.purchase.review.description",
-          },
-          {
-            icon: Shield,
-            titleKey: "store.pdp.purchase.order.title",
-            descriptionKey: "store.pdp.purchase.order.description",
-          },
-          ].map(({ icon: Icon, titleKey, descriptionKey }) => (
+        {journeySteps.map(({ title, description }, index) => {
+          const Icon = [ListChecks, PackageCheck, Shield][index] ?? Check;
+          return (
           <div
-            key={titleKey}
+            key={title}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
               <Icon className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-pearl">{t(titleKey)}</p>
-              <p className="mt-0.5 text-xs text-pearl/65">{t(descriptionKey)}</p>
+              <p className="text-sm font-semibold text-pearl">{title}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-pearl/75">{description}</p>
             </div>
           </div>
-        ))}
+        ); })}
       </motion.section>
 
       {/* === Related products === */}
@@ -2764,7 +2732,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       ? t("store.pdp.buyNow")
                       : t("store.pdp.addToCart")
             }
-            className={`shimmer-bar inline-flex order-3 min-h-[44px] min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx disabled:opacity-50 sm:order-2 sm:basis-0 ${
+            className={`inline-flex order-3 min-h-[44px] min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx disabled:opacity-50 sm:order-2 sm:basis-0 ${
               added ? "ilwir-buy-pop" : ""
             }`}
           >
@@ -3142,7 +3110,7 @@ function ExternalLinkCta({
       data-testid="pdp-external-cta"
       className={
         className ??
-        "shimmer-bar inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
+        "inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
       }
     >
       <ExternalLink className="h-4 w-4 shrink-0" />
