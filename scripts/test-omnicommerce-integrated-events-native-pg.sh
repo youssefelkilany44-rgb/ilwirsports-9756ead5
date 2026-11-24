@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Local disposable PostgreSQL. Actual integrated migration files, never production.
+set -euo pipefail
+unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGOPTIONS
+cd "$(dirname "$0")/.."
+db="omni_integrated_${BASHPID}_$(date +%s)"
+createdb "$db"
+trap 'dropdb --if-exists "$db"' EXIT
+q(){ psql -X -v ON_ERROR_STOP=1 -At -d "$db" "$@"; }
+q -f src/test/fixtures/omnicommerce-event-native-bootstrap.sql >/dev/null
+q <<'SQL' >/dev/null
+ALTER TABLE products ADD COLUMN early_access_until timestamptz;
+ALTER TABLE store_audit_log ADD COLUMN created_at timestamptz DEFAULT now();
+CREATE TABLE article_agent_memory(topic_key text PRIMARY KEY,kind text,state text,source_ids jsonb,last_action text,last_reason text);
+CREATE TABLE articles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id uuid,status text);
+SQL
+for f in 20261124102700_omnicommerce_article_product_event_receipts 20261124183050_omnicommerce_workflows 20261124223200_omnicommerce_canonical_event_producer 20261124223300_omnicommerce_canonical_event_consumer; do q -f "supabase/migrations/$f.sql" >/dev/null; done
+actor=11111111-1111-4111-8111-111111111111
+p=22222222-2222-4222-8222-222222222222
+w=$(q -c "SELECT omni_workflow_control('$actor','create',jsonb_build_object('request_id',gen_random_uuid(),'name','Integrated publication','trigger','product.published','condition','product_public','actions',jsonb_build_array('catalog_snapshot')))->>'id'")
+test -n "$w"
+q -c "SELECT omni_workflow_control('$actor','activate',jsonb_build_object('request_id',gen_random_uuid(),'id','$w','version',1))" >/dev/null
+q -c "INSERT INTO products(id,product_kind,status,is_active,catalog_visible,price_cents,currency,title) VALUES ('$p','physical','draft',false,false,1000,'MYR','fixture')" >/dev/null
+q -c "UPDATE products SET status='published',is_active=true,catalog_visible=true WHERE id='$p'" >/dev/null
+test "$(q -c "SELECT count(*) FROM store_omni_events_v1 WHERE event_type='product.published'")" = 1
+q -c "SELECT omni_growth_claim_events(20)" >/dev/null
+ev=$(q -c "SELECT event_id FROM omni_growth_event_deliveries WHERE event_type='product.published'")
+lease=$(q -c "SELECT lease_token FROM omni_growth_event_deliveries WHERE event_id='$ev'")
+test "$(q -c "SELECT omni_growth_dispatch_event('$ev','$lease')->>'state'")" = completed
+test "$(q -c "SELECT omni_growth_dispatch_event('$ev','$lease')->>'state'")" = lease_lost
+test "$(q -c "SELECT count(*) FROM article_agent_memory WHERE topic_key='product:$p'")" = 1
+test "$(q -c "SELECT count(*) FROM omni_workflow_runs WHERE workflow_id='$w'")" = 1
+test "$(q -c "SELECT omni_workflow_tick(20,false)->>'completed'")" = 1
+test "$(q -c "SELECT omni_workflow_tick(20,false)->>'completed'")" = 0
+before=$(q -c 'SELECT count(*) FROM store_omni_events_v1')
+q -c "BEGIN; UPDATE products SET price_cents=2000 WHERE id='$p'; ROLLBACK" >/dev/null
+test "$(q -c 'SELECT count(*) FROM store_omni_events_v1')" = "$before"
+test "$(q -c "SELECT has_function_privilege('authenticated','public.omni_growth_claim_events(integer)','EXECUTE')")" = f
+echo 'PASS integrated actual producer -> claim -> dispatch -> article research and workflow; replay, rollback, permission denial'

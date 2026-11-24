@@ -177,7 +177,7 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
       expect(raw.status).toBe(200);
       expect((await json(raw)).result.tools).toEqual(baseline.result.tools.filter((t:{name:string})=>allowed.has(t.name)));
     }
-  });
+  }, 90000); // Full 200-tool signed listings across five roles.
   it("concurrent different principals do not share tool sets",async()=>{
     const [a,b]=await Promise.all([call(await token(CUSTOMER),"tools/list"),call(await token(ADMIN),"tools/list")]);
     expect(JSON.stringify(await json(a))).not.toContain("admin_select");

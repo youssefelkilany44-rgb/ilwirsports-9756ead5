@@ -22,3 +22,13 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [ ] T016 Agent03: push reviewed theme/media source and provide atomic homepage confirmation and rollback evidence, without exposing draft data or applying SQL (FR-03).
 - [ ] T017 Agent04: reconcile product publication event receipts with the canonical event/revision contract, test stale publication/unpublication and republish handling, manual article protection and restart/replay, prove the feature flag path and controlled activation/read-back (FR-04).
 - [ ] T018 Agent05: independent native reviewer completion, exclusive full guard slot, protected main push, exact Lovable import/deploy and authenticated live acceptance; do not substitute focused checks for the full release guard (FR-05, SC-03).
+
+## Phase 4: Round 4 convergence and release split
+- [x] T019 Merge current Agent01/02/03/04 lane SHAs into integration; regenerate official SDK manifest, D9 table, AST policy evidence and route tree; 200 unique handlers, 17 output schemas, zero orphans. Evidence: integration 5632a1386 plus Round 4 follow-up.
+- [x] T020 Run native variant replay, refund, event producer and workflow contention regressions, then actual producer/consumer migration chain in disposable PostgreSQL. Evidence: scripts/test-omnicommerce-integrated-events-native-pg.sh and Round 4 receipt.
+- [x] T021 Enforce 760-row structural evidence gate and reject unsupported live claims; seven guard tests pass. No full acceptance inferred.
+- [ ] T022 Agent02: generic product RPC confirmation binding, including same-key/different-patch, server-stamp compatibility, native concurrent test; reserved 20261124223400. Complete inventory locations, procurement, promotion and logistics families with explicit requirement IDs.
+- [ ] T023 Agent01: review each remaining schema/role contract, resolve genuine OAuth resource/client binding with actual connected clients, reconnect/revoke and verify both aliases; 183 output schemas remain undeclared.
+- [ ] T024 Agent03: actual published-product image decode, visual-page/media library frontend and provider storage QA, private paid-file separation, theme/navigation and share rollback.
+- [ ] T025 Agent04: causal publication and durable provider/HTTP receipts, article manual-body safety, backfill/republish and controlled workflows; do not enable production flags before release evidence.
+- [ ] T026 Agent05: independent verdict and full exact guard for release-A; protected release and deployment, then exact production acceptance; separate integrated full guard and reviewed migration plan. No broad rollout until each gate passes.
