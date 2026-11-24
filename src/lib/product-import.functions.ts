@@ -1149,7 +1149,7 @@ export const saveStructuredAgentImportDraft = createServerFn({ method: "POST" })
     if (jobs.importJobLedgerEnabled()) {
       ticket = await jobs.beginImportJob({
         requestId: data.requestId, userId, sourceKind: "structured_json",
-        fingerprint: jobs.fingerprintImportSource(data.rawJson + "\\n" + data.rowIndex),
+        fingerprint: await jobs.fingerprintImportSource(data.rawJson + "\\n" + data.rowIndex),
         preferredExtractor: "structured_agent_json", authorizeDraft: true,
       });
       if (!ticket.claimed) {
