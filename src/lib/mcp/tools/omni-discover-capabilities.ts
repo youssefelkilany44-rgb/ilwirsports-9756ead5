@@ -18,15 +18,21 @@ const pageSchema = z.object({
     domain:z.string(),access:z.string(),risk:z.string(),
     read_only:z.boolean(),idempotent:z.boolean(),
     source:z.literal("registered_handler"),
+    audience:z.array(z.string()).optional(),
+    confirmation:z.string().optional(),idempotency:z.string().optional(),
   })),
   next_cursor:z.string().nullable(),
   note:z.string(),
 });
-function offsetFromCursor(cursor:string|undefined):number|null {
+async function fingerprint(value:unknown):Promise<string> {
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function offsetFromCursor(cursor:string|undefined,key:string,count:number):number|null {
   if(cursor===undefined)return 0;
-  const match=/^omni-v1:([0-9]{1,5})$/.exec(cursor);
-  if(!match)return null;
-  const n=Number(match[1]);return Number.isSafeInteger(n) && n>=0 && n<=99999?n:null;
+  const match=/^omni-v1:([a-f0-9]{64}):([0-9]{1,5})$/.exec(cursor);
+  if(!match||match[1]!==key)return null;
+  const n=Number(match[2]);return Number.isSafeInteger(n)&&n>0&&n<count?n:null;
 }
 export default defineTool({
   name:"omni_discover_capabilities",
@@ -35,14 +41,12 @@ export default defineTool({
   inputSchema:{
     domain:z.enum(["merchant","buyer","customer","developer","ai_operations"]).optional(),
     query:z.string().trim().max(80).optional(),
-    cursor:z.string().max(32).optional(),
+    cursor:z.string().max(96).optional(),
     limit:z.number().int().min(1).max(40).default(20),
   },
   outputSchema:{result:pageSchema},
   annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
   handler:async(input,ctx)=>{
-    const offset=offsetFromCursor(input.cursor);
-    if(offset===null)return errorResult("Use the returned cursor, not an invented offset.","invalid_input");
     const authenticated=ctx.isAuthenticated();
     let role:string|null=null;
     if(authenticated){
@@ -58,6 +62,10 @@ export default defineTool({
       const q=input.query.toLowerCase();
       items=items.filter(x=>(x.name+" "+x.title+" "+x.description).toLowerCase().includes(q));
     }
+    const key=await fingerprint([authenticated,role,input.domain??null,
+      input.query?.trim().toLowerCase()??"",items]);
+    const offset=offsetFromCursor(input.cursor,key,items.length);
+    if(offset===null)return errorResult("Cursor expired or filters changed. Restart discovery from the first page.","invalid_input");
     const page=items.slice(offset,offset+input.limit);
     const payload={
       schema_version:OMNI_CONTRACT_VERSION,
@@ -65,7 +73,7 @@ export default defineTool({
       source:"server_registered_handlers" as const,
       complete:offset+page.length>=items.length,
       items:page,
-      next_cursor:offset+page.length<items.length ? "omni-v1:"+(offset+page.length) : null,
+      next_cursor:offset+page.length<items.length ? "omni-v1:"+key+":"+(offset+page.length) : null,
       note:"Visibility is a conservative guide, not a grant. The SDK's tools/list and each server handler remain authoritative; check actual connected client and release SHA.",
     };
     const validated=pageSchema.safeParse(payload);

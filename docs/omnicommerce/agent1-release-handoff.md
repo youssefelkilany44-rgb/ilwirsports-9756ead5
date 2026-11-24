@@ -29,3 +29,9 @@
 - Existing MCP staff guards/confirmed actions/protocol error/generic write policy 50/50.
 - Real Lovable SDK local synthetic isolated JSON-RPC `initialize`, `tools/list`, `tools/call` and JWT (valid, invalid, expired, wrong audience) 6/6.
 - Actual independent provider token revocation, production remote raw tools/list and signed real merchant writes are still NOT TESTED.
+
+## Independent review continuation
+- Recovered fresh-context review result: no established P0/P1; four P2 findings: prefix-based discovery privileges, lost explicit financial metadata, stale/out-of-range pagination and reconnect/host guidance. Corrected explicit role policies against actual staff handler guards; unclassified legacy tools omitted from companion (still registered). Legacy writes with unverified risk now "unknown". Explicit domain composition preserves original audience/risk/confirmation/idempotency by tool identity. Cursor fingerprint binds visible catalog, role and normalized filters, rejects changed query/role or out-of-range offset. OAuth reconnect resolves staff eligibility. Owner-scoped host operations are NOT advertised without a verified resource/ownership policy; authenticated host search/options only. Host-resource discovery remains open. OAuth SDK signed missing-client-claim negative test returns 401.
+- Focused exact new source 26/26, exit 0. Official SDK extraction exit0, 173 tool files / 173 registered / 0 orphans. Full raw SDK tools/list policy and provider revocation remain distinct OPEN gates.
+
+Final combined 14-suite regression after independent-review corrections: 95/95 PASS, exit 0. Exact source/manifest parity extraction + D9 smoke check pass, 173 tool files, 173 registered, zero orphans. Full protected guard/push still pending at this record.

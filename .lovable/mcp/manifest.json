@@ -10727,7 +10727,7 @@
             },
             "cursor": {
               "type": "string",
-              "maxLength": 32
+              "maxLength": 96
             },
             "limit": {
               "type": "integer",
@@ -10792,6 +10792,18 @@
                       "source": {
                         "type": "string",
                         "const": "registered_handler"
+                      },
+                      "audience": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "confirmation": {
+                        "type": "string"
+                      },
+                      "idempotency": {
+                        "type": "string"
                       }
                     },
                     "required": [

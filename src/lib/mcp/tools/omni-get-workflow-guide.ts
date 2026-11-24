@@ -1,7 +1,7 @@
 /** Domain 5 source-backed workflows; guidance, never commerce mutations. */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireStaff, STORE_ROLES, guardStaffError } from "./_staff";
+import { requireStaff, STORE_ROLES, STAFF_ROLES, guardStaffError } from "./_staff";
 import { requireAdmin, guardError, jsonResult, errorResult } from "./_admin";
 import { getVisibleOmniTools, omniRegisteredSnapshot } from "../domains/registry";
 import { OMNI_CONTRACT_VERSION } from "../domains/contracts";
@@ -73,6 +73,9 @@ export default defineTool({
       const g=await requireAdmin(ctx);
       if(!g.ok)return guardError(g);
       staffRole="admin";
+    } else if(workflow==="oauth_reconnect"&&ctx.isAuthenticated()){
+      const g=await requireStaff(ctx,STAFF_ROLES);
+      if(g.ok)staffRole=g.role;
     }
     const registered=omniRegisteredSnapshot();
     const knownNames=new Set(registered.map(x=>x.name));
@@ -89,7 +92,9 @@ export default defineTool({
     const result={
       schema_version:OMNI_CONTRACT_VERSION,
       workflow,purpose:plan.purpose,audience:plan.audience,
-      steps:[...plan.steps],registered_tools:valid,unavailable_tools:unavailable,
+      steps:plan.steps.map(step=>workflow==="oauth_reconnect"&&step==="Use echo then staff health, then tool discovery"
+        ? (valid.includes("store_remote_health")?"Use echo, authorized staff health, then tool discovery":"Use echo and tool discovery; staff health requires a verified merchant role.")
+        : step),registered_tools:valid,unavailable_tools:unavailable,
       proof_boundary:"Registered source names are not actual remote tools/list, an approved payment, or a deployed build. Check handler schema and user authorization before tools/call.",
     };
     const parsed=output.safeParse(result);

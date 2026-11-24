@@ -73,6 +73,14 @@ describe("OmniCommerce Domain 5 registered tools and security",()=>{
     expect(new Set([...first.structuredContent.result.items,
       ...second.structuredContent.result.items].map((x:any)=>x.name)).size).toBe(4);
   });
+  it("rejects cursor reuse after a filter or role change and impossible offsets",async()=>{
+    const first=await discovery.handler({limit:2},ctx()) as any;
+    const cursor=first.structuredContent.result.next_cursor;
+    expect((await discovery.handler({limit:2,cursor,query:"echo"},ctx()) as any).isError).toBe(true);
+    expect((await discovery.handler({limit:2,cursor:cursor.replace(/:[0-9]+$/,":99999")},ctx()) as any).isError).toBe(true);
+    auth.authenticated=true;auth.role="store_manager";
+    expect((await discovery.handler({limit:2,cursor},ctx()) as any).isError).toBe(true);
+  });
   it("refuses merchant workflow for a customer without exposing internal tools",async()=>{
     auth.authenticated=true;
     const r=await guide.handler({workflow:"pricing_checkout"},ctx()) as any;
@@ -86,6 +94,14 @@ describe("OmniCommerce Domain 5 registered tools and security",()=>{
     expect(data.unavailable_tools).toEqual([]);
     expect(JSON.stringify(data)).not.toContain("admin_payments_health");
     expect(JSON.stringify(data)).not.toMatch(/secret_key|password/i);
+  });
+  it("reconnect guidance includes staff health only after role verification",async()=>{
+    registerOmniRuntimeTools(["echo","store_remote_health","omni_discover_capabilities"].map(fake) as any);
+    const guest=await guide.handler({workflow:"oauth_reconnect"},ctx()) as any;
+    expect(guest.structuredContent.result.registered_tools).not.toContain("store_remote_health");
+    auth.authenticated=true;auth.role="store_manager";
+    const manager=await guide.handler({workflow:"oauth_reconnect"},ctx()) as any;
+    expect(manager.structuredContent.result.registered_tools).toContain("store_remote_health");
   });
   it("errors are pure guidance and timeout does not tell an agent to repeat a write",async()=>{
     const r=await playbook.handler({code:"timeout"},ctx()) as any;

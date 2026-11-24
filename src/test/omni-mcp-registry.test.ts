@@ -51,6 +51,26 @@ describe("OmniCommerce MCP registry: fail closed and self-documenting",()=>{
       domain:"buyer",version:"1.0.0",tools:[{...highRisk,confirmation:"signed_one_use"}],
     }] as any)).toThrow(/domain mismatch/);
   });
+  it("never grants discovery by privileged-looking or developer prefixes",()=>{
+    const a=buildOmniRegistry(["omni_future_admin","staff_unknown","host_unknown","admin_unknown",
+      "staff_club_action","staff_flex_match_action"].map(n=>sample(n,false)) as any);
+    expect(getVisibleOmniTools(a,{authenticated:false,staffRole:null})).toEqual([]);
+    expect(getVisibleOmniTools(a,{authenticated:true,staffRole:"store_manager"}).map(x=>x.name)).toEqual(["staff_club_action"]);
+    expect(getVisibleOmniTools(a,{authenticated:true,staffRole:"tournament_manager"}).map(x=>x.name)).toEqual(["staff_club_action","staff_flex_match_action"]);
+    expect(a[0].risk).toBe("unknown");
+  });
+  it("retains explicit financial risk, audience and confirmation on composed tools",()=>{
+    const tool=sample("future_payment",false);
+    const tools=composeOmniDomainModules([{domain:"merchant",version:"1.0.0",tools:[{
+      tool,domain:"merchant",audience:["admin"],enforcement:"handler",risk:"financial",
+      confirmation:"signed_one_use",idempotency:"provider_ref",ownerLane:"agent2",
+      version:"1.0.0",description:"Payment contract",
+    }]}] as any);
+    const a=buildOmniRegistry(tools);
+    expect(a[0]).toMatchObject({risk:"financial",confirmation:"signed_one_use",audience:["admin"]});
+    expect(getVisibleOmniTools(a,{authenticated:true,staffRole:"store_manager"})).toEqual([]);
+    expect(getVisibleOmniTools(a,{authenticated:true,staffRole:"admin"})).toHaveLength(1);
+  });
   it("allows only explicitly safe public metadata in anonymous discovery",()=>{
     const a=buildOmniRegistry([sample("echo"),sample("admin_select"),
       sample("find_sessions"),sample("get_my_profile")] as any);

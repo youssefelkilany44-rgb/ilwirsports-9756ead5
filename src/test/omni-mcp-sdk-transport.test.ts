@@ -82,8 +82,8 @@ describe("OmniCommerce actual SDK JSON-RPC transport",()=>{
       return priorFetch(input,init);
     });
     vi.stubGlobal("fetch",fetchMock);
-    const sign=async(opts:{audience:string;expiry:number})=>
-      new SignJWT({sub:"12345678-1234-4234-8234-123456789012",client_id:"omni-test-client",role:"authenticated"})
+    const sign=async(opts:{audience:string;expiry:number;omitClient?:boolean})=>
+      new SignJWT({sub:"12345678-1234-4234-8234-123456789012",...(!opts.omitClient?{client_id:"omni-test-client"}:{}),role:"authenticated"})
         .setProtectedHeader({alg:"ES256",kid:"omni-local-key",typ:"JWT"})
         .setIssuer("https://example.supabase.co/auth/v1")
         .setAudience(opts.audience)
@@ -102,6 +102,9 @@ describe("OmniCommerce actual SDK JSON-RPC transport",()=>{
       const wrongAudience=await tokenRoute({request:makeRequest("tools/list",{},4,
         await sign({audience:"not-this-resource",expiry:Math.floor(Date.now()/1000)+3600}))});
       expect(wrongAudience.status).toBe(401);
+      const missingClient=await tokenRoute({request:makeRequest("tools/list",{},6,
+        await sign({audience:"authenticated",expiry:Math.floor(Date.now()/1000)+3600,omitClient:true}))});
+      expect(missingClient.status).toBe(401);
     } finally {
       vi.unstubAllGlobals();
     }

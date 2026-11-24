@@ -7,7 +7,7 @@ export const OMNI_CONTRACT_VERSION = "1.0.0" as const;
 export type OmniDomain = "merchant" | "buyer" | "customer" | "developer" | "ai_operations";
 export type OmniPrincipal = "anonymous" | "customer" | "host" | "store_manager" |
   "moderator" | "admin" | "super_admin" | "tournament_manager";
-export type OmniRisk = "read" | "draft" | "reversible_write" | "irreversible_write" | "financial";
+export type OmniRisk = "read" | "draft" | "reversible_write" | "irreversible_write" | "financial" | "unknown";
 export type OmniConfirmation = "none" | "preview_confirm" | "signed_one_use" | "external_handoff";
 export type OmniIdempotency = "read_only" | "operation_key" | "single_use_token" | "provider_ref";
 export interface OmniToolRegistration<T extends ToolDefinition<any, any> = ToolDefinition<any, any>> {
