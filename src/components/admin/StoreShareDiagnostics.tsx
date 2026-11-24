@@ -1,4 +1,5 @@
 import {useState,useRef} from "react";
+import {useAuth} from "@/lib/auth";
 import {useServerFn} from "@tanstack/react-start";
 import QRCode from "qrcode";
 import {inspectStoreShareFn} from "@/lib/store/share-diagnostics.functions";
@@ -34,4 +35,4 @@ function ScopedDiagnostics({kind,slug}:{kind:ShareInput["kind"];slug:string}){
   </div>}
  </details>;
 }
-export function StoreShareDiagnostics(props:{kind:ShareInput["kind"];slug:string}){return <ScopedDiagnostics key={props.kind+":"+props.slug} {...props}/>;}
+export function StoreShareDiagnostics(props:{kind:ShareInput["kind"];slug:string}){const {user,session,loading}=useAuth();if(loading||!user||!session||session.user.id!==user.id)return null;return <ScopedDiagnostics key={user.id+":"+props.kind+":"+props.slug} {...props}/>;}
