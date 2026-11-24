@@ -21,3 +21,6 @@ Release: PR188 merged GitHub main 9a562fa35246cd990d00a3a0719c71cdb20896c2; Lova
 ## Source checkpoint
 51/51 focused tests across six suites passed; after the free/nonphysical trust-copy change, 37/37 tests across four suites passed (overlap; not additive). Source diff review zero findings. Tests initially found a stale test mock and a prior icon-only CTA assertion; fixed the mock and replaced the old expectation with visible text, preserving mutation tests. Full TypeScript gate on final committed source and production checks remain required.
 A51–A56, A58–A62: source implementation; A57 reupload pending; A63 share source and OG consistency implemented, public share acceptance pending. All 13 remain OPEN for LIVE_ACCEPTED.
+
+## A64-A70 follow-up (25 November)
+A64: fix storage thumbnail distortion with width AND height at each DPR; A65: mobile grid, loading skeleton and honest zero price; A66-A68: full featured artwork with badges outside image and adaptive hero; A69: gallery aspect ratio follows primary artwork within safe bounds; A70: hide QR for confirmed free download-only receipts, retain paid/mixed/uncertain and existing authorization. MCP media list now returns presentation guidance. No schema changes. Source changes reviewed; regression evidence in 037-r70-retest.log and 037-r70-receipt-retest.log. Live acceptance remains open.

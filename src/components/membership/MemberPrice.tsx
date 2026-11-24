@@ -33,7 +33,7 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
 
   // A missing membership read is not evidence of the Free tier. Show only
   // the authoritative regular price until the current-user read resolves.
-  if (!isResolved || !tier) {
+  if (priceCents === 0 || !isResolved || !tier) {
     return (
       <div className={className}>
         <span
@@ -48,7 +48,7 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
   const pct = memberDiscountPct(tier);
   const memberCents = applyMemberPrice(priceCents, tier);
 
-  if (pct > 0) {
+  if (pct > 0 && memberCents < priceCents) {
     return (
       <div className={className}>
         {/* Compact = product-card context (~54–80px text zone beside the

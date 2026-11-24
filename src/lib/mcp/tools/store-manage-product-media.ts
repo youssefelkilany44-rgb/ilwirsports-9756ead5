@@ -18,6 +18,7 @@ import {
   mediaVideoInputSchema,
 } from "@/lib/store-media-input";
 import { classifyToolError } from "../_telemetry";
+import { PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
 
 function safeDatabaseError(operation: string, error: unknown) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
@@ -42,7 +43,7 @@ export default defineTool({
   name: "store_manage_product_media",
   title: "Store: add, remove, reorder or label product photos",
   description:
-    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
+    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position), recommended sizes and storefront fitting rules; use make_primary or reorder to select the card/featured artwork. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
   inputSchema: {
     product_id: z.string().uuid(),
     action: z.enum(["list", "add", "remove", "set_alt", "reorder", "make_primary", "set_video", "set_spin", "set_primary_media"]),
@@ -86,7 +87,7 @@ export default defineTool({
         return safeDatabaseError("verify the product media state", error);
       }
       return jsonResult(
-        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images, ...extra },
+        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images, media_guidance: PRODUCT_MEDIA_GUIDANCE, ...extra },
         "product_media",
       );
     };

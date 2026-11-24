@@ -665,6 +665,13 @@ function SectionHeader({
   );
 }
 
+/** Storage render failures must not strand a correctly uploaded master. */
+function restoreOriginalArtwork(img: HTMLImageElement, original: string) {
+  if (!original || img.getAttribute("src") === original && !img.srcset) return;
+  img.removeAttribute("srcset");
+  img.src = original;
+}
+
 function HeroBanner({
   section,
   fallback,
@@ -676,6 +683,7 @@ function HeroBanner({
 }) {
   const { t } = useI18n();
   const image = section?.image_url || (fallback ? pickImage(fallback) : "");
+  const heroIsDigital = fallback?.product_kind === "digital_download";
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
   const sub = section?.sub || (fallback ? "Explore the product details and available options." : "");
   const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
@@ -684,29 +692,34 @@ function HeroBanner({
   if (!image && !fallback) return null;
 
   return (
-    <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
-      <div className="relative aspect-[4/3] w-full bg-graphite sm:aspect-[16/9]">
+    <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-onyx shadow-gold-soft sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+      <div className="relative min-w-0 w-full overflow-hidden bg-onyx">
         {image ? (
-            <div className="absolute inset-0">
+            <div className="relative w-full">
               <SmartImage
                 src={image}
                 alt={headline}
                 width={1080}
-                height={1350}
+                height={heroIsDigital ? 1350 : 1080}
                 resizeMode="contain"
-                sizes="100vw"
+                quality={86}
+                sizes="(min-width: 640px) 50vw, 100vw"
                 loading="eager"
                 fetchPriority="high"
                 surface="store-hero"
-                className="h-full w-full object-contain"
+                className="block h-auto max-h-[560px] w-full object-contain"
+                style={{ backgroundColor: "transparent" }}
+                onError={(e) => restoreOriginalArtwork(e.currentTarget, image)}
               />
             </div>
         ) : (
-          <div className="h-full w-full bg-gradient-to-br from-graphite via-onyx to-card" />
+          <div className="aspect-square w-full bg-gradient-to-br from-onyx to-card" />
         )}
 
 
-        <div className="absolute left-5 top-5 flex items-center gap-2">
+      </div>
+        <div className="min-w-0 p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
             <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
           </span>
@@ -715,8 +728,6 @@ function HeroBanner({
           </span>
         </div>
 
-      </div>
-        <div className="p-5 sm:p-6">
           <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
             {headline}
           </h2>
@@ -736,10 +747,9 @@ function HeroBanner({
               </span>
             )}
             {fallback && (
-              <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
-                {(fallback.currency || "MYR").toUpperCase()}{" "}
-                {(fallback.price_cents / 100).toFixed(2)}
-              </span>
+              <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
+                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact />
+              </div>
             )}
           </div>
         </div>
@@ -947,7 +957,7 @@ function StorefrontSkeleton() {
       aria-label={t("store.loadingProducts")}
       className="mt-3 px-5 motion-reduce:animate-none"
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
@@ -1041,7 +1051,7 @@ export function StorefrontProductCard({
   const legacyLimited = isLimited && enabledBadges.limited !== false;
   const primary: ProductBadge | null = topBadge(visible) ?? (legacyLimited ? "limited" : null);
   const compareAt = p.compare_at_price_cents ?? null;
-  const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
+  const hasSale = p.price_cents > 0 && typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
     p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
@@ -1079,7 +1089,7 @@ export function StorefrontProductCard({
           })
         }
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
+        <div data-testid="store-card-artwork" className="relative aspect-[4/5] w-full overflow-hidden bg-onyx">
         {videoCover ? (
           <StorefrontVideoCover
             src={videoCover.src}
@@ -1092,19 +1102,20 @@ export function StorefrontProductCard({
             <SmartImage
               src={cardThumb}
               alt={p.title}
-              width={480}
-              height={600}
+              width={640}
+              height={800}
               resizeMode="contain"
               quality={86}
               sizes="(max-width: 640px) 50vw, 320px"
               surface="store-grid"
               className="h-full w-full object-contain"
+              style={{ backgroundColor: "transparent" }}
+              onError={(e) => restoreOriginalArtwork(e.currentTarget, cardThumb)}
             />
           </>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-onyx/70 via-transparent to-transparent" />
         {primary && (
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
@@ -1124,7 +1135,7 @@ export function StorefrontProductCard({
 
         <div className="flex min-h-[142px] flex-1 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="min-w-0">
-          <p className="line-clamp-3 min-h-[3.75rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl" title={p.title}>{p.title}</p>
+          <p className="line-clamp-4 min-h-[5rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl" title={p.title}>{p.title}</p>
           {kindLabel && (
             <p
               data-testid="store-card-kind"
