@@ -26,8 +26,25 @@ function normalizeDraft(draft: Draft) {
     hero_url: null,
   };
 }
+const collectionSchema=z.object({
+  id:z.string(),slug:z.string(),title:z.string(),subtitle:z.string().nullable(),
+  sort:z.number().int(),status:z.enum(["draft","scheduled","published","archived"]),
+  publish_at:z.string().nullable(),updated_at:z.string().nullable(),
+}).strict();
+const collectionOutput=z.union([
+  z.object({schema_version:z.literal("1.0"),collections:z.array(collectionSchema).max(50),returned:z.number().int().nonnegative(),total:z.number().int().nonnegative(),next_offset:z.number().int().nullable(),authority:z.literal("store-admin.functions.listCollections")}).strict(),
+  z.object({created:z.literal(false),existing:z.literal(true),collection:collectionSchema,message:z.string()}).strict(),
+  z.object({schema_version:z.literal("1.0"),preview:InputDraft.extend({subtitle:z.string().nullable(),status:z.literal("draft"),publish_at:z.null(),hero_url:z.null()}),mutation:z.literal(false),confirmation_required:z.literal(true),confirm_token:z.string(),expires_in_seconds:z.literal(900)}).strict(),
+  z.object({schema_version:z.literal("1.0"),created:z.literal(true),collection:collectionSchema,actor_user_id:z.string(),authority:z.literal("store-admin.functions.upsertCollection"),audit:z.discriminatedUnion("verified",[
+    z.object({verified:z.literal(true),receipt_id:z.string(),action:z.string(),at:z.string()}).strict(),
+    z.object({verified:z.literal(false),reason:z.enum(["audit_read_failed","no_receipt_found"])}).strict(),
+  ]),next_step:z.string()}).strict(),
+]);
+function collectionResult(payload:unknown) {
+  return jsonResult(collectionOutput.parse(payload),"collection_drafts");
+}
 function visibleCollection(row: Record<string, unknown>) {
-  return {
+  return collectionSchema.parse({
     id: row.id,
     slug: row.slug,
     title: row.title,
@@ -36,7 +53,7 @@ function visibleCollection(row: Record<string, unknown>) {
     status: row.status,
     publish_at: row.publish_at ?? null,
     updated_at: row.updated_at ?? null,
-  };
+  });
 }
 
 /**
@@ -57,6 +74,7 @@ export default defineTool({
     offset: z.number().int().min(0).max(10000).default(0),
     status: z.enum(["draft", "scheduled", "published", "archived"]).optional(),
   },
+  outputSchema:{collection_drafts:collectionOutput},
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ action, draft, confirm_token, limit, offset, status }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
@@ -70,14 +88,14 @@ export default defineTool({
         const filtered = status ? all.filter((row) => row.status === status) : all;
         const first = offset ?? 0;
         const max = limit ?? 20;
-        return jsonResult({
+        return collectionResult({
           schema_version: "1.0",
           collections: filtered.slice(first, first + max).map((row) => visibleCollection(row as Record<string, unknown>)),
           returned: Math.max(0, Math.min(max, filtered.length - first)),
           total: filtered.length,
           next_offset: first + max < filtered.length ? first + max : null,
           authority: "store-admin.functions.listCollections",
-        }, "collection_drafts");
+        });
       }
       if (!draft) return errorResult("draft fields are required.", "missing_draft");
 
@@ -86,13 +104,16 @@ export default defineTool({
       const existing = all.find((row) => row.slug === draft.slug);
       if (existing) {
         if (existing.created_by === guard.userId &&
-            existing.status === "draft" && existing.title === draft.title) {
-          return jsonResult({
+            existing.status === "draft" && existing.title === draft.title &&
+            (existing.subtitle??null)===(draft.subtitle??null) &&
+            (existing.sort??0)===(draft.sort??0) &&
+            existing.hero_url==null && existing.publish_at==null) {
+          return collectionResult({
             created: false,
             existing: true,
             collection: visibleCollection(existing as Record<string, unknown>),
             message: "A matching private draft already exists; no write occurred. Read its full admin history before another attempt.",
-          }, "collection_drafts");
+          });
         }
         return errorResult("This slug already belongs to another or changed collection; no write occurred.", "slug_conflict");
       }
@@ -104,14 +125,14 @@ export default defineTool({
         const token = issueConfirmToken({
           actorId: guard.userId, tool: TOOL, target, fingerprint,
         });
-        return jsonResult({
+        return collectionResult({
           schema_version: "1.0",
           preview: payload,
           mutation: false,
           confirmation_required: true,
           confirm_token: token,
           expires_in_seconds: 900,
-        }, "collection_drafts");
+        });
       }
 
       if (!confirm_token) return errorResult("Preview first and supply the confirmation token.", "confirm_token_required");
@@ -141,7 +162,7 @@ export default defineTool({
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      return jsonResult({
+      return collectionResult({
         schema_version: "1.0",
         created: true,
         collection: visibleCollection(created as Record<string, unknown>),
@@ -151,7 +172,7 @@ export default defineTool({
           audit.data ? { verified: true, receipt_id: audit.data.id, action: audit.data.action, at: audit.data.created_at } :
           { verified: false, reason: "no_receipt_found" },
         next_step: "Private draft only. Collection publication requires the separately authorized deployment workflow.",
-      }, "collection_drafts");
+      });
     } catch {
       return errorResult("Collection authority unavailable; no automatic retry. Check the catalog before repeating a confirmed call.", "backend_unavailable");
     }

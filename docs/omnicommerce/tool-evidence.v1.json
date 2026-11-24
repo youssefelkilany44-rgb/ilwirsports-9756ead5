@@ -72,10 +72,10 @@
     {
       "name": "store_remote_product_receipts",
       "file": "store-remote-product-receipts.ts",
-      "handler_line": 37,
-      "source_sha256": "7f8e68afe25c74de5fdd1b10a43017f7f197e957d13cd79b3364bb2f6d1ff216",
+      "handler_line": 52,
+      "source_sha256": "83e7224657c016d7190620060d4e82b8b96157e40155043e7bc767bbe43fe8c0",
       "input_schema_sha256": "bbf0c2609339bbe589124600bba7fb3ecbff52897df3cce085a0f59a2ff16b03",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "8d62bd6a83dded45052fc27a37fd5143a9cca9b3cbb4e188bb5f875f25f9cffa",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -97,13 +97,13 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 38
+          "line": 54
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -148,10 +148,10 @@
     {
       "name": "store_collection_drafts",
       "file": "store-collection-drafts.ts",
-      "handler_line": 61,
-      "source_sha256": "ca7657fd50713f8f60edd36441c154bf86d6b38a0eec39c5e550154b3be5f45d",
+      "handler_line": 79,
+      "source_sha256": "845aaf22ffe086a2efe54a6aecfa22e1655abdc4111ccb65215ed65dcf9d9211",
       "input_schema_sha256": "48f4f8f6f0fcc84b1d805dda6c1ce9db82c810ba13e37b4f0233e0312905dbf1",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "8312e77223c3292b49a96f1b691f1779c3000638b6f41cd9514677a3da38466f",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -173,23 +173,23 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 62
+          "line": 80
         }
       ],
       "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "get_my_profile",
       "file": "get-my-profile.ts",
-      "handler_line": 19,
-      "source_sha256": "71d4fb8ec1f49d65a3db29e532c8b2cf3b2885c6edc29f8398fb5aef0cf12a92",
+      "handler_line": 18,
+      "source_sha256": "0287e6436d03efcf0b40f42a180e79d90abcf2c54250c6fbc4152cb259f0964c",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "96dee9f299b30b08ede0f89935bd7854496da28cbd1d78261589f206e75039f1",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -206,25 +206,20 @@
       },
       "guard_evidence": [
         {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 19
+        },
+        {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
           "line": 20
-        },
-        {
-          "expression": "ctx.getUserId",
-          "arguments": "",
-          "line": 27
-        },
-        {
-          "expression": "ctx.getUserId",
-          "arguments": "",
-          "line": 33
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -301,10 +296,10 @@
     {
       "name": "list_my_orders",
       "file": "list-my-orders.ts",
-      "handler_line": 11,
-      "source_sha256": "b92e6b6c6c6758458d66d0a5193dca74f58f9d835e237d1ea29c1b2224748371",
+      "handler_line": 13,
+      "source_sha256": "0c8acda098fea9c2fcf80b7fca544598de05bd844c59ce4af45d151f25de80f1",
       "input_schema_sha256": "3c1b5ddddb0ca52a485e51db0e91613647baf07746188f99248107c9a69f7d3a",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "dfd55f5face79fd642edb2e9093e167506e301b261ce0e0c1f47be8cbff0ec1a",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -323,23 +318,33 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 12
+          "line": 14
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 14
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 17
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "get_my_store_rewards_or_boosts",
       "file": "get-my-store-rewards-or-boosts.ts",
-      "handler_line": 10,
-      "source_sha256": "b4a3da941a41042dbc7d20fc07aaed64b038f9c2cca729131a65f9382c4c5326",
+      "handler_line": 12,
+      "source_sha256": "54347efd511924ea25a55ac92a976835fb459d069f600b8b3c0662f9ce3ecca4",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "5fc32ab254110d351042a116c7166b017df6eb83ad67109372d2d91f0808a6e0",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -358,23 +363,33 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 11
+          "line": 13
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 13
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 17
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "get_my_notifications_summary",
       "file": "get-my-notifications-summary.ts",
-      "handler_line": 37,
-      "source_sha256": "fb0c341bf3ff33c3f30db57c557a7badf0573676b8fb97b8986e2f73bd9dfa54",
+      "handler_line": 18,
+      "source_sha256": "4d318642d21a0726f9527fe49cdc448d3156cab5123b0723c4c12ed969a4cd97",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "4c82177454374e6f3444ad9516f75846cc9809ee7a1bc84f67e05044b13f9bec",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -391,15 +406,20 @@
       },
       "guard_evidence": [
         {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 19
+        },
+        {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 38
+          "line": 20
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -1874,10 +1894,10 @@
     {
       "name": "get_my_profile_summary",
       "file": "get-my-profile-summary.ts",
-      "handler_line": 15,
-      "source_sha256": "50ab4036bdef4c2a0c110a2cf74b90b785bc2022bdd6a6ba431e368ce17f6684",
+      "handler_line": 22,
+      "source_sha256": "e12d8e85b4317b23d49a3d293cac390ba2a82f01f264a1c285eb8aa6ff2f339c",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "8fb339aafeddf38ab09a8d098f433deb2dd5546a459f89d4c9d24baebc766362",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -1896,18 +1916,23 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 16
+          "line": 23
         },
         {
           "expression": "ctx.getUserId",
           "arguments": "",
-          "line": 18
+          "line": 23
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 25
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -2259,10 +2284,10 @@
     {
       "name": "get_my_orders_and_boosts",
       "file": "get-my-orders-and-boosts.ts",
-      "handler_line": 11,
-      "source_sha256": "c8cd51c54d7fdc5a129d1feaf444a778b5295e61b735638c6dddff57638b4b66",
+      "handler_line": 12,
+      "source_sha256": "0ff4cd784c9d0576274e6f040109523de9047256be4c5e98e4bba7dee3494863",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "e00890781ed118fc2592cce971b7644aef3ca301ca87c2bef87f2ba1788d2754",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -2281,13 +2306,28 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 12
+          "line": 13
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 13
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 17
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 19
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -2334,10 +2374,10 @@
     {
       "name": "mark_notifications_read",
       "file": "mark-notifications-read.ts",
-      "handler_line": 39,
-      "source_sha256": "6c39a2b3287eab9c57d728e4bf698517b02ef5104d7c65ba2ff6da1a1f1bfa66",
-      "input_schema_sha256": "a2d06ddf47c2a380d786673b151dad2c2f727ef9b5362d186c7de046675d20a7",
-      "output_schema_sha256": null,
+      "handler_line": 22,
+      "source_sha256": "c7e5b5b86af0a5eeb506ee8335e19a6812254c2e5f028597708cc1b2a404f33d",
+      "input_schema_sha256": "ebe7c118da6098c3c575d1f27119f390b84234bb6262bf8fdc71106430551f5c",
+      "output_schema_sha256": "5d47791475a0f96dbbc6ab0f6ec25b92321531212a65ebd47202607774f83928",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -2349,20 +2389,25 @@
       },
       "annotations": {
         "readOnlyHint": false,
-        "idempotentHint": true,
+        "idempotentHint": false,
         "openWorldHint": false
       },
       "guard_evidence": [
         {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 23
+        },
+        {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 40
+          "line": 24
         }
       ],
       "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -2410,10 +2455,10 @@
     {
       "name": "get_my_account_contact_status",
       "file": "get-my-account-contact-status.ts",
-      "handler_line": 17,
-      "source_sha256": "3972f4d2c5cf5b73a764860fdd1e954a46f4cfe628e4c6ead9a79611000b7219",
+      "handler_line": 19,
+      "source_sha256": "1c27ef30101bdccd09dd7daf2745f8a0b386dcfb768361c7b06e37504ff60df3",
       "input_schema_sha256": "fefa2e5e4704c7faf69396081332e64d56a4f232d2bab96fea0fb3e39e65b598",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "75b82add5f2c3254061bd8524b3d50b7a1f05ef51a31bdea38802e51b09c24bd",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -2432,13 +2477,18 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 18
+          "line": 20
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 20
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },

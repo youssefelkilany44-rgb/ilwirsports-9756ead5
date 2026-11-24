@@ -8424,3 +8424,6 @@ See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional re
 
 ## 2026-11-25 Agent01 Round5
 See docs/omnicommerce/agent01-round5-connection-domain-validation.md; integrated base c6858ba83, recovered ccaff source, four canonical validators and redacted transport diagnostics, 76/76 focused tests, 205 registered /25 outputs. P0 alias disparity reproduced; no live fix or soak acceptance. Agent05 owns integration and deployment.
+
+## 2026-11-25 Agent01 Round5 customer/merchant contracts
+See docs/omnicommerce/agent01-round5-customer-contracts.md. Ten additional output contracts, canonical reward balance, owner-bound reads and bounded notification continuation. 63/63 final tests + local native PostgreSQL PASS. 205/35 source snapshot, no orphans. Alias disparity remains; Agent05 owns merge and release. Partial source only.
