@@ -53,7 +53,12 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
             catch{emailResults.push({id,state:"receipt_unavailable"});}
           }
         }
-        return Response.json({ processed: results.length, results, emailResults });
+        // Existing five-minute cron is the bounded recovery path for lost
+        // event notifications, expired leases and pre-start retries.
+        const wishlistResult=process.env.ILWIR_OMNI_WISHLIST_ALERTS_ENABLED==="1"
+          ? await (await import("@/lib/wishlist-alerts.server")).drainWishlistAlerts(1)
+          : {state:"disabled"};
+        return Response.json({ processed: results.length, results, emailResults, wishlistResult });
       },
     },
   },

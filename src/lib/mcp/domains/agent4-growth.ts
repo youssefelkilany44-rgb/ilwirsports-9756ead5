@@ -1,4 +1,5 @@
 import brainInsights from "../tools/store-get-brain-insights";
+import wishlistHealth from "../tools/store-get-wishlist-alert-health";
 import brainFinance from "../tools/store-get-brain-finance";
 import emailCampaign from "../tools/store-manage-email-campaign";
 import emailReceipts from "../tools/store-list-email-campaigns";
@@ -11,6 +12,7 @@ export const agent4GrowthModule = {
   domain: "ai_operations",
   version: "1.0.0",
   tools: [
+    {tool:wishlistHealth,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Read durable wishlist queue and sanitized delivery receipt health",workflow:"wishlist_alert_health"},
     {tool:brainInsights,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Shared Store Brain segmented weekly insight reader",workflow:"brain_insights"},
     {tool:emailCampaign,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"irreversible_write",confirmation:"signed_one_use",idempotency:"single_use_token",ownerLane:"agent4",version:"1.0.0",description:"Preview, approve and cancel consented email campaigns",workflow:"email_campaign_control"},
     {tool:emailReceipts,domain:"ai_operations",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent4",version:"1.0.0",description:"Read aggregate email campaign outcomes",workflow:"email_campaign_receipts"},
