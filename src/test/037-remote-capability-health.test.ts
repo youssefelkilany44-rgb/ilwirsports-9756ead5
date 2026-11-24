@@ -67,6 +67,7 @@ describe("Spec 037 remote merchant capability discovery", () => {
     expect(payload.oauth_role_check).toBe("passed");
     expect(payload.hosted_pc_off_acceptance).toBe("NOT_TESTED");
     expect(payload.capabilities).toHaveLength(16);
+    expect(remoteHealthTool.outputSchema?.remote_health.safeParse(payload).success).toBe(true);
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("private-user-id");
     expect(serialized).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
@@ -87,5 +88,6 @@ describe("Spec 037 remote merchant capability discovery", () => {
   it("allows bounded health output without capability details", async () => {
     const result = await (remoteHealthTool as any).handler({ include_capabilities: false }, {});
     expect(result.structuredContent.remote_health.capabilities).toBeUndefined();
+    expect(remoteHealthTool.outputSchema?.remote_health.safeParse(result.structuredContent.remote_health).success).toBe(true);
   });
 });

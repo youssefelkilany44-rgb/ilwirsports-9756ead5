@@ -8421,3 +8421,6 @@ Isolated feat/omnicommerce-01-developer-r3 from e2bf61f3b; see docs/omnicommerce
 
 ## 2026-11-24 Agent01 Round4 developer reference
 See docs/omnicommerce/agent01-round4-developer-reference.md; seven additional real read-only tools, 183 source registrations, 13 output declarations, 41/41 regression. Merge through Agent05 and regenerate combined registry; no production acceptance.
+
+## 2026-11-25 Agent01 Round5
+See docs/omnicommerce/agent01-round5-connection-domain-validation.md; integrated base c6858ba83, recovered ccaff source, four canonical validators and redacted transport diagnostics, 76/76 focused tests, 205 registered /25 outputs. P0 alias disparity reproduced; no live fix or soak acceptance. Agent05 owns integration and deployment.

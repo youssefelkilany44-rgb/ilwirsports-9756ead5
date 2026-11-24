@@ -96,6 +96,17 @@ export default defineTool({
     product_id: z.string().uuid().optional(),
     limit: z.number().int().min(1).max(25).default(10),
   },
+  outputSchema: { operations_health: z.object({
+    products: z.array(z.object({
+      id:z.string(),title:z.string(),status:z.string().nullable(),active:z.boolean(),preorder:z.boolean(),
+      product_kind:z.string().nullable(),variants:z.number().int().nonnegative(),
+      recorded_stock:z.number().nonnegative(),recorded_reserved:z.number().nonnegative(),available_units_estimate:z.number().nonnegative(),
+      packages:z.array(z.object({code:z.string().nullable(),title:z.string().nullable(),price_cents:z.number().nullable()})),
+      package_price_mismatches:z.number().int().nonnegative(),unknown_package_assignments:z.number().int().nonnegative(),warnings:z.array(z.string()),
+    })),
+    shipping:z.object({configured_regions:z.array(z.object({region:z.string(),label:z.string().nullable(),currency:z.string(),rate_cents:z.number(),free_above_cents:z.number().nullable()})),non_malaysia_regions:z.array(z.string()),malaysia_only_configured:z.boolean(),note:z.string()}),
+    read_only:z.literal(true),
+  }) },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);

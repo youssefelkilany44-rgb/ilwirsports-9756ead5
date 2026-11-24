@@ -101,3 +101,6 @@ add(["store_list_pages","store_get_page","store_list_section_types","store_visua
   {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized visual page and media operations; version and actor checks"});
 add(["store_get_brain_finance","store_list_workflow_runs","store_manage_workflow"],
   {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"authorized analytics and workflow controls; signed confirmation for workflow mutation"});
+add(["validate_store_schema"], {domain:"developer",access:"staff",audience:STORE,authority:"verified caller role and product draft tool visibility; no target execution",resource_scope:"canonical merchant product-create contract only"});
+
+add(["validate_component_schema","validate_theme","validate_theme_codeblocks","validate_workflow"],{domain:"developer",access:"admin",audience:ADMIN,authority:"verified caller role and owning tool visibility; no target execution",resource_scope:"canonical visual page, homepage and workflow validation only"});
