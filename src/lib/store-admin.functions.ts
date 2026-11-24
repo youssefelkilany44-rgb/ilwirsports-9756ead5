@@ -255,32 +255,48 @@ export const listHomepageSections = createServerFn({ method: "GET" })
 
 export const upsertHomepageSection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) => sectionSchema.parse(d))
+  .inputValidator((d: any) => {
+    const { expected_updated_at, ...section } = d;
+    const parsed = sectionSchema.parse(section);
+    const expected = z.string().datetime({ offset: true }).optional().parse(expected_updated_at);
+    if (parsed.id && !expected) throw new Error("Reload the working copy before editing this section.");
+    return { ...parsed, expected_updated_at: expected };
+  })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
-    const payload: any = { ...data, created_by: userId };
-    if (!payload.id) delete payload.id;
-    const beforeId = payload.id as string | undefined;
-    const { data: before } = beforeId
-      ? await supabaseAdmin
-          .from("store_homepage_sections")
-          .select("*")
-          .eq("id", beforeId)
-          .maybeSingle()
-      : { data: null as any };
+    const { id, expected_updated_at, ...patch } = data;
+    if (id) {
+      // The same atomic working-copy authority as MCP. Key is bound to the
+      // actor, target, expected revision and exact validated settings.
+      const bytes = new TextEncoder().encode(JSON.stringify({ userId, id, expected_updated_at, patch }));
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const key = "theme-section:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2,"0")).join("");
+      const { data: receipt, error } = await supabaseAdmin.rpc("confirm_store_homepage_section_edit" as never, {
+        p_actor: userId, p_section_id: id, p_expected_updated_at: expected_updated_at,
+        p_patch: patch, p_receipt_key: key,
+      } as never);
+      if (error) {
+        if (error.message.includes("theme_stale_preview")) throw new Error("Another editor changed this section. Reload the working copy and review your changes.");
+        throw new Error(error.message);
+      }
+      const result = receipt as unknown as { section?: Record<string, unknown>; audit_id?: string };
+      if (!result?.section || !result.audit_id) throw new Error("Section save receipt missing.");
+      return result.section;
+    }
+    const payload: any = { ...patch, created_by: userId };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
-      .upsert(payload)
+      .insert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
-      action: "store.homepage_update",
+      action: "store.homepage_create",
       targetTable: "store_homepage_sections",
-      targetId: row?.id ?? beforeId ?? null,
-      before,
+      targetId: row?.id ?? null,
+      before: null,
       after: row,
     });
     return row;

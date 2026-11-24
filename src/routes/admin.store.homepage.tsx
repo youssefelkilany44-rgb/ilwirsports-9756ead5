@@ -84,6 +84,7 @@ function HomepagePage() {
   const sections = data ?? [];
   const stageInput = (s: any, sort: number) => ({
     id: s.id, kind: s.kind, title: s.title, payload: s.payload ?? {},
+    expected_updated_at: s.updated_at,
     sort, status: s.status === "published" ? "draft" : s.status,
     publish_at: s.publish_at ?? null,
   });
@@ -271,7 +272,7 @@ function SectionDialog({
       setPayloadError(parsed.error.issues.map((issue) => issue.path.join(".") + ": " + issue.message).join("; "));
       return;
     }
-    onSave(parsed.data);
+    onSave({ ...parsed.data, ...(v.id ? { expected_updated_at: editing.updated_at } : {}) });
   }
 
   return (
