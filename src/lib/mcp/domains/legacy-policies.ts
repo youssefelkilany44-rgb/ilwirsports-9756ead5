@@ -104,3 +104,7 @@ add(["store_get_brain_finance","store_list_workflow_runs","store_manage_workflow
 add(["validate_store_schema"], {domain:"developer",access:"staff",audience:STORE,authority:"verified caller role and product draft tool visibility; no target execution",resource_scope:"canonical merchant product-create contract only"});
 
 add(["validate_component_schema","validate_theme","validate_theme_codeblocks","validate_workflow"],{domain:"developer",access:"admin",audience:ADMIN,authority:"verified caller role and owning tool visibility; no target execution",resource_scope:"canonical visual page, homepage and workflow validation only"});
+add(["store_list_integrations","store_get_integration_status","store_validate_integration"],
+  {domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",resource_scope:"role-filtered canonical feed and payment configuration; no secrets or provider mutation"});
+add(["store_get_feature_flags","store_get_webhook_deliveries"],
+  {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx); narrow persisted record projection",resource_scope:"authorized feature flags or redacted inbound HitPay webhook receipts only"});

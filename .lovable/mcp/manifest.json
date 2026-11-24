@@ -1841,6 +1841,910 @@
         "outputSchema": null
       },
       {
+        "name": "store_list_integrations",
+        "title": "List authorized integration diagnostics",
+        "description": "Read current canonical catalog-feed and authorized payment-rail configuration diagnostics. Limited supported registry, not a complete external app inventory; no provider acceptance implied.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integrations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_feed",
+                      "meta_feed",
+                      "tiktok_feed",
+                      "hitpay",
+                      "whatsapp",
+                      "duitnow"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "catalog_feed",
+                      "payment_rail"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "configured",
+                      "disabled",
+                      "not_ready",
+                      "empty",
+                      "unavailable"
+                    ]
+                  },
+                  "checked_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "authority": {
+                    "type": "string",
+                    "enum": [
+                      "public_catalog_feed",
+                      "payment_runtime"
+                    ]
+                  },
+                  "endpoint": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "included": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "skipped": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/integrations/items/properties/included/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "counts_complete": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sandbox",
+                          "live"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "credential_source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "vault",
+                          "env"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "ready": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "effective_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "validation": {
+                    "type": "string",
+                    "enum": [
+                      "source_read",
+                      "local_validation",
+                      "local_serialization",
+                      "configuration_read",
+                      "unavailable"
+                    ]
+                  },
+                  "serialized_bytes": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/integrations/items/properties/included/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "validation_issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "duplicate_item_id",
+                        "invalid_item"
+                      ]
+                    }
+                  },
+                  "provider_verified": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "state",
+                  "checked_at",
+                  "authority",
+                  "endpoint",
+                  "included",
+                  "skipped",
+                  "counts_complete",
+                  "mode",
+                  "credential_source",
+                  "enabled",
+                  "ready",
+                  "effective_domains",
+                  "validation",
+                  "serialized_bytes",
+                  "validation_issues",
+                  "provider_verified",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "coverage": {
+              "type": "string",
+              "const": "supported_diagnostics_only"
+            }
+          },
+          "required": [
+            "integrations",
+            "coverage"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_integration_status",
+        "title": "Read current integration status",
+        "description": "Read one supported feed or authorized payment rail from its canonical source. Payment diagnostics require admin. No secrets or external provider acceptance claims.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "google_feed",
+                "meta_feed",
+                "tiktok_feed",
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integration": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "google_feed",
+                    "meta_feed",
+                    "tiktok_feed",
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "catalog_feed",
+                    "payment_rail"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "configured",
+                    "disabled",
+                    "not_ready",
+                    "empty",
+                    "unavailable"
+                  ]
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "authority": {
+                  "type": "string",
+                  "enum": [
+                    "public_catalog_feed",
+                    "payment_runtime"
+                  ]
+                },
+                "endpoint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "included": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skipped": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "mode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "live"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "credential_source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "vault",
+                        "env"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "ready": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "effective_domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "validation": {
+                  "type": "string",
+                  "enum": [
+                    "source_read",
+                    "local_validation",
+                    "local_serialization",
+                    "configuration_read",
+                    "unavailable"
+                  ]
+                },
+                "serialized_bytes": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "validation_issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "duplicate_item_id",
+                      "invalid_item"
+                    ]
+                  }
+                },
+                "provider_verified": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "checked_at",
+                "authority",
+                "endpoint",
+                "included",
+                "skipped",
+                "counts_complete",
+                "mode",
+                "credential_source",
+                "enabled",
+                "ready",
+                "effective_domains",
+                "validation",
+                "serialized_bytes",
+                "validation_issues",
+                "provider_verified",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "integration"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_validate_integration",
+        "title": "Validate integration configuration or feed serialization",
+        "description": "Run the real canonical feed serializer or inspect authorized payment configuration. No mutation, real payment, outbound message, provider connection or acceptance test. An unavailable or empty result is not a passed provider validation.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "google_feed",
+                "meta_feed",
+                "tiktok_feed",
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integration": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "google_feed",
+                    "meta_feed",
+                    "tiktok_feed",
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "catalog_feed",
+                    "payment_rail"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "configured",
+                    "disabled",
+                    "not_ready",
+                    "empty",
+                    "unavailable"
+                  ]
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "authority": {
+                  "type": "string",
+                  "enum": [
+                    "public_catalog_feed",
+                    "payment_runtime"
+                  ]
+                },
+                "endpoint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "included": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skipped": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "mode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "live"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "credential_source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "vault",
+                        "env"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "ready": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "effective_domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "validation": {
+                  "type": "string",
+                  "enum": [
+                    "source_read",
+                    "local_validation",
+                    "local_serialization",
+                    "configuration_read",
+                    "unavailable"
+                  ]
+                },
+                "serialized_bytes": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "validation_issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "duplicate_item_id",
+                      "invalid_item"
+                    ]
+                  }
+                },
+                "provider_verified": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "checked_at",
+                "authority",
+                "endpoint",
+                "included",
+                "skipped",
+                "counts_complete",
+                "mode",
+                "credential_source",
+                "enabled",
+                "ready",
+                "effective_domains",
+                "validation",
+                "serialized_bytes",
+                "validation_issues",
+                "provider_verified",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "integration"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_feature_flags",
+        "title": "Read authoritative feature flags",
+        "description": "Admin-only persisted feature flag listing with stable key pagination. Missing rows are not a universal default; read the relevant feature contract. No flag changes or rollout claims.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "after_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "flags": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "enabled",
+                  "status",
+                  "title",
+                  "message",
+                  "updated_at"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100
+            },
+            "next_after_key": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "string",
+              "const": "feature_flags"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flags",
+            "next_after_key",
+            "has_more",
+            "source",
+            "note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_webhook_deliveries",
+        "title": "Read redacted HitPay webhook observations",
+        "description": "Admin-only read of the same HitPay observation ledger used by payment settings, including inbound requests and internal audit records. No raw payload, provider/payment/order IDs, secret values or error text. Stable pagination. This does not list outbound subscriptions or authorize replay.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "hitpay",
+              "default": "hitpay"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "deliveries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "event_type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "signature_valid": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "http_status": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 100,
+                        "maximum": 599
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "type": "string",
+                    "const": "unverified"
+                  }
+                },
+                "required": [
+                  "id",
+                  "created_at",
+                  "event_type",
+                  "signature_valid",
+                  "http_status",
+                  "origin"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_before": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "const": "webhook_events"
+            },
+            "direction": {
+              "type": "string",
+              "const": "inbound_and_internal_observations"
+            },
+            "provider": {
+              "type": "string",
+              "const": "hitpay"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "deliveries",
+            "has_more",
+            "next_before",
+            "source",
+            "direction",
+            "provider",
+            "note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "admin_get_recent_store_errors",
         "title": "Admin: recent store errors",
         "description": "Admin-only. Recent store-related client errors (sanitized: no stack traces, no PII).",

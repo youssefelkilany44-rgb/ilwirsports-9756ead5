@@ -722,6 +722,239 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "store_list_integrations",
+      "file": "store-list-integrations.ts",
+      "handler_line": 11,
+      "source_sha256": "945ef1a601ba18c86630970b0165ef77b3360de91d54a2473e6bce47b4e73369",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "bab57c75a61c3112be97976cae3bec893bb30c976c1825bd26d863ccaf1f1c83",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",
+        "resource_scope": "role-filtered canonical feed and payment configuration; no secrets or provider mutation",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 12
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 12
+        },
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 13
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_integration_status",
+      "file": "store-get-integration-status.ts",
+      "handler_line": 10,
+      "source_sha256": "a3d5c58349e992d50bffa254fa004cc1620e3d42b2d5016d1fd1fc0a8288b6ef",
+      "input_schema_sha256": "44ff6e5b478a984bfe253b4f8cadce6d0c2acf45ddbc520c5c60db3227a258a0",
+      "output_schema_sha256": "e016cb1741d896e66d1ed097ae9b4b43bbf3228e84b53c7f26b14e2de44ef82b",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",
+        "resource_scope": "role-filtered canonical feed and payment configuration; no secrets or provider mutation",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 11
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 11
+        },
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 12
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_validate_integration",
+      "file": "store-validate-integration.ts",
+      "handler_line": 10,
+      "source_sha256": "a977b9a692904a8c62896c70d0cdbc62676a54fb3a95b8df3b58ca69dcfa5c5b",
+      "input_schema_sha256": "44ff6e5b478a984bfe253b4f8cadce6d0c2acf45ddbc520c5c60db3227a258a0",
+      "output_schema_sha256": "e016cb1741d896e66d1ed097ae9b4b43bbf3228e84b53c7f26b14e2de44ef82b",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "requireStaff(ctx, STORE_ROLES); payment rail diagnostics admin/super_admin only",
+        "resource_scope": "role-filtered canonical feed and payment configuration; no secrets or provider mutation",
+        "audience": [
+          "admin",
+          "super_admin",
+          "store_manager"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 11
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 11
+        },
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 12
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_feature_flags",
+      "file": "store-get-feature-flags.ts",
+      "handler_line": 15,
+      "source_sha256": "b7d6d4221bd0dd5806ecfab0db5aeb257d37feb269fd1e2d1f99d9655311194f",
+      "input_schema_sha256": "f64dc1b88e1b7b5d620d40087069954157e2d8f3784e71322eede4aca6a127a3",
+      "output_schema_sha256": "14071d728891130d7e214f35020fb742af3b6deab4360fb0b0685d8037b0b5d5",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx); narrow persisted record projection",
+        "resource_scope": "authorized feature flags or redacted inbound HitPay webhook receipts only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 16
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 16
+        },
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 17
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_webhook_deliveries",
+      "file": "store-get-webhook-deliveries.ts",
+      "handler_line": 14,
+      "source_sha256": "ee161f2a276c5fb2d7bebaaf49e6156087bddfa48f104949078f47f851472c5f",
+      "input_schema_sha256": "abac7e8ab58be15775eca0da26e6c496f70f25bd88f4c1fbf0cd194db18e5e64",
+      "output_schema_sha256": "fd7064ec2df256414df484d89f889145c2a97132723a523215d484abb22b500c",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireAdmin(ctx); narrow persisted record projection",
+        "resource_scope": "authorized feature flags or redacted inbound HitPay webhook receipts only",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 15
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 15
+        },
+        {
+          "expression": "requireAdmin",
+          "arguments": "ctx",
+          "line": 16
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "admin_get_recent_store_errors",
       "file": "admin-get-recent-store-errors.ts",
       "handler_line": 12,
@@ -7070,8 +7303,8 @@
     {
       "name": "get_tool_examples",
       "file": "get-tool-examples.ts",
-      "handler_line": 29,
-      "source_sha256": "92d8ca747b224663193674c7ab60ec41f14447381bab09e432b7a27213655339",
+      "handler_line": 30,
+      "source_sha256": "8f23e20efa6113e9ceac5262e53539c56b7ef972c9d496c761528e0eb39a22ea",
       "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
       "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
       "policy": {

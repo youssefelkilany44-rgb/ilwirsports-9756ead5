@@ -8427,3 +8427,6 @@ See docs/omnicommerce/agent01-round5-connection-domain-validation.md; integrated
 
 ## 2026-11-25 Agent01 Round5 customer/merchant contracts
 See docs/omnicommerce/agent01-round5-customer-contracts.md. Ten additional output contracts, canonical reward balance, owner-bound reads and bounded notification continuation. 63/63 final tests + local native PostgreSQL PASS. 205/35 source snapshot, no orphans. Alias disparity remains; Agent05 owns merge and release. Partial source only.
+
+## 2026-11-25 Agent01 D20 integration diagnostics
+Five real typed operational readers; source 210/40, 59/59 final focused checks, 10/10 overflow rerun. See docs/omnicommerce/agent01-round5-integration-diagnostics.md. Partial D20; provider verification and provenance remain open. Agent05 merge/regenerate/guard/deploy.

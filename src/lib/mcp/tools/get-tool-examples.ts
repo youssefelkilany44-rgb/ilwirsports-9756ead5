@@ -13,6 +13,7 @@ const examples:Readonly<Record<string,readonly unknown[]>>={
  store_list_pages:[{offset:0,search:""}],store_list_section_types:[{}],store_media_library_list:[{offset:0,search:""}],
  store_get_inventory_levels:[{limit:5}],store_list_low_stock:[{limit:5,threshold:10}],
  store_get_brain_finance:[{weeks_ago:0}],store_list_workflow_runs:[{}],
+ store_list_integrations:[{}],store_get_integration_status:[{id:"google_feed"}],store_validate_integration:[{id:"google_feed"}],store_get_feature_flags:[{limit:10}],store_get_webhook_deliveries:[{provider:"hitpay",limit:10}],
  admin_payments_health:[{reason:"Read-only payment readiness check"}],admin_article_agent_status:[{limit:5}],
  validate_store_schema:[{payload_json:'{"title":"Validation example","product_kind":"digital_download","billing_model":"free"}'}],
  validate_theme:[{payload_json:'{"title":"Validation example"}',require_publishable:false}],
