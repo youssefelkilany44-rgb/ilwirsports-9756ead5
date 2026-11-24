@@ -6,6 +6,8 @@ import {
 } from "./store-analytics-revenue";
 import { malaysiaWeekWindows, summarizeBrainFinance, type BrainOrder } from "./store-brain-finance";
 const LIMIT = 10000;
+// Order lifecycle labels, distinct from payments.status (succeeded/refunded).
+const FINANCE_ORDER_STATUSES = ["paid", "packed", "shipped", "delivered", "refunded"] as const;
 export async function readStoreBrainFinance(
   weeksAgo: number,
   db = supabaseAdmin,
@@ -28,7 +30,7 @@ export async function readStoreBrainFinance(
           .select("id,status,total_cents,created_at,payment_mode,currency,user_id", {
             count: "exact",
           })
-          .in("status", ["paid", "packed", "shipped", "delivered", "refunded"])
+          .in("status", [...FINANCE_ORDER_STATUSES])
           .or("payment_mode.is.null,payment_mode.eq.live")
           .gte("created_at", window.previousStart)
           .lt("created_at", window.end)
