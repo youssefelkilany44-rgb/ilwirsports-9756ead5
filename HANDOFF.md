@@ -8402,3 +8402,6 @@ Isolated `feat/omnicommerce-03-theme-media` at `D:/app/ilwir-omnicommerce-agent0
 
 ## 2026-11-25 MYT - OmniCommerce Agent03 Round 5
 Source 5dcf58f76 / 262be8fa6, actual public catalogue and crawler baseline, entity OG metadata and editorial artwork/author identity safety, admin independent grid/poster; focused 113/113 and 18/18, normal feature pushes. See docs/agentic/bus/omnicommerce/LANE-03.md for evidence and exact gaps. No production release, full TS/build or Goldfish certification. T007/T016/T024 OPEN; Agent02 reward and payment authority, Agent04 article event contract, Agent05 integration and exclusive validation lease.
+
+## 2026-11-25 MYT - OmniCommerce Agent03 Round 6
+Three source packages 4a4d0ff5a / faa29b0a7 / ea1b40657 pushed; verified static raster transforms, actor job history/restore, restricted first-party import, verified public bytes, hidden visual subtree filtering and actual published article sections. Focused 15/15, 33/33, 11/11 overlapping media regression; four-width Chrome fixture; zero diff guard findings. See lane manifest for boundaries. No live storage acceptance, full TS/build, independent review certification or production mutation. T007/T016/T024 OPEN.
