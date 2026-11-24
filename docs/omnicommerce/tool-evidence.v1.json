@@ -387,7 +387,7 @@
       "name": "get_my_notifications_summary",
       "file": "get-my-notifications-summary.ts",
       "handler_line": 18,
-      "source_sha256": "4d318642d21a0726f9527fe49cdc448d3156cab5123b0723c4c12ed969a4cd97",
+      "source_sha256": "df8f148a59954da529985cfbb62efe57543a3c612bf5d0d72fa5f6ea40981790",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
       "output_schema_sha256": "4c82177454374e6f3444ad9516f75846cc9809ee7a1bc84f67e05044b13f9bec",
       "policy": {
@@ -2093,7 +2093,7 @@
       "file": "draft-edit-store-section.ts",
       "handler_line": 36,
       "source_sha256": "e57c0f571338536ea060db0116d19e594b11c29aae644641063fc06a9e08cb69",
-      "input_schema_sha256": "17ca7300848b2b950e409aa516762b105a888c83b80874256f26d68a1aa998c9",
+      "input_schema_sha256": "40b3b1fe7a519391594fdf409e3fe4a38dd85304abf6c5c0df3a854598d1de5f",
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
@@ -7816,7 +7816,7 @@
       "name": "get_tool_examples",
       "file": "get-tool-examples.ts",
       "handler_line": 30,
-      "source_sha256": "8f23e20efa6113e9ceac5262e53539c56b7ef972c9d496c761528e0eb39a22ea",
+      "source_sha256": "7ce1ee4bdf3bca539b4a9b9ccd78024cbd6196a66bb2902dbbf8f06e027b5b0a",
       "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
       "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
       "policy": {
