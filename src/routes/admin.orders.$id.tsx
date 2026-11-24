@@ -210,10 +210,11 @@ function OrderDetailPage() {
   });
 
   const noteMut = useMutation({
-    mutationFn: (v: { order_id: string; body: string; is_internal: boolean }) =>
+    mutationFn: (v: { order_id: string; operation_id: string; body: string; is_internal: boolean }) =>
       addNote({ data: v }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["order-operational-timeline", id] });
       toast.success("Note added");
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not add note"),
@@ -1114,8 +1115,9 @@ function OrderDetailPage() {
         <Section icon={<StickyNote className="h-4 w-4" />} title="Notes">
           <OrderNotes
             notes={notes}
-            onAdd={(body, isInternal) =>
-              noteMut.mutate({ order_id: id, body, is_internal: isInternal })
+            key={id}
+            onAdd={(body, isInternal, operationId) =>
+              noteMut.mutateAsync({ order_id: id, operation_id: operationId, body, is_internal: isInternal })
             }
             pending={noteMut.isPending}
           />
