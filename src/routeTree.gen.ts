@@ -234,6 +234,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
 import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
@@ -310,6 +311,7 @@ import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.
 import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
 import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
 import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
+import { Route as AdminStorePagesRouteImport } from './routes/admin.store.pages'
 import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
@@ -1591,6 +1593,11 @@ const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
   path: '/phone',
   getParentRoute: () => OnboardingRoute,
 } as any)
+const PagesSlugRoute = PagesSlugRouteImport.update({
+  id: '/pages/$slug',
+  path: '/pages/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
   path: '/qa/ai-plan',
@@ -1981,6 +1988,11 @@ const AdminStoreMcpControlRoute = AdminStoreMcpControlRouteImport.update({
 const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
   id: '/offers',
   path: '/offers',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStorePagesRoute = AdminStorePagesRouteImport.update({
+  id: '/pages',
+  path: '/pages',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStorePdpCheckRoute = AdminStorePdpCheckRouteImport.update({
@@ -2911,6 +2923,7 @@ export interface FileRoutesByFullPath {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2989,6 +3002,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -3338,6 +3352,7 @@ export interface FileRoutesByTo {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3416,6 +3431,7 @@ export interface FileRoutesByTo {
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -3769,6 +3785,7 @@ export interface FileRoutesById {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3848,6 +3865,7 @@ export interface FileRoutesById {
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -4202,6 +4220,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4280,6 +4299,7 @@ export interface FileRouteTypes {
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
@@ -4629,6 +4649,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4707,6 +4728,7 @@ export interface FileRouteTypes {
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -5059,6 +5081,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -5138,6 +5161,7 @@ export interface FileRouteTypes {
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
@@ -5390,6 +5414,7 @@ export interface RootRouteChildren {
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
   OgSportCityRoute: typeof OgSportCityRoute
+  PagesSlugRoute: typeof PagesSlugRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -7082,6 +7107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingPhoneRouteImport
       parentRoute: typeof OnboardingRoute
     }
+    '/pages/$slug': {
+      id: '/pages/$slug'
+      path: '/pages/$slug'
+      fullPath: '/pages/$slug'
+      preLoaderRoute: typeof PagesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/qa/ai-plan': {
       id: '/qa/ai-plan'
       path: '/qa/ai-plan'
@@ -7612,6 +7644,13 @@ declare module '@tanstack/react-router' {
       path: '/offers'
       fullPath: '/admin/store/offers'
       preLoaderRoute: typeof AdminStoreOffersRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/pages': {
+      id: '/admin/store/pages'
+      path: '/pages'
+      fullPath: '/admin/store/pages'
+      preLoaderRoute: typeof AdminStorePagesRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/pdp-check': {
@@ -8745,6 +8784,7 @@ interface AdminStoreRouteChildren {
   AdminStoreMcpAuditRoute: typeof AdminStoreMcpAuditRoute
   AdminStoreMcpControlRoute: typeof AdminStoreMcpControlRoute
   AdminStoreOffersRoute: typeof AdminStoreOffersRoute
+  AdminStorePagesRoute: typeof AdminStorePagesRoute
   AdminStorePdpCheckRoute: typeof AdminStorePdpCheckRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
@@ -8771,6 +8811,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreMcpAuditRoute: AdminStoreMcpAuditRoute,
   AdminStoreMcpControlRoute: AdminStoreMcpControlRoute,
   AdminStoreOffersRoute: AdminStoreOffersRoute,
+  AdminStorePagesRoute: AdminStorePagesRoute,
   AdminStorePdpCheckRoute: AdminStorePdpCheckRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
@@ -9331,6 +9372,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
   OgSportCityRoute: OgSportCityRoute,
+  PagesSlugRoute: PagesSlugRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,
