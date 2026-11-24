@@ -22,6 +22,13 @@ vi.mock("@/lib/mcp/tools/_admin",()=>({
   jsonResult:vi.fn((data,key)=>({content:[{type:"text",text:JSON.stringify(data)}],
     structuredContent:{[key]:data}})),
 }));
+vi.mock("@/lib/mcp/domains/principal.server",()=>({
+  resolveVerifiedPrincipal:vi.fn(async()=>({
+    authenticated:auth.authenticated,
+    staffRole:auth.role==="none"?null:auth.role,
+    staffRoles:auth.role==="none"?[]:[auth.role],isHost:false,
+  })),
+}));
 import discovery from "@/lib/mcp/tools/omni-discover-capabilities";
 import guide from "@/lib/mcp/tools/omni-get-workflow-guide";
 import playbook from "@/lib/mcp/tools/omni-get-error-playbook";

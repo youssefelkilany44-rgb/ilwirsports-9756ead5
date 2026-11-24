@@ -231,7 +231,7 @@ export default defineMcp({
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
     resource: canonicalMcpResource,
-    acceptedAudiences: "authenticated",
+    acceptedAudiences: ["authenticated", canonicalMcpResource],
     // The official Supabase JWKS endpoint responds with ES256 signing keys.
     // Pinning it skips a live issuer-discovery dependency in token verification
     // while still fetching fresh signing keys on rotation. Never bypass JWKS.

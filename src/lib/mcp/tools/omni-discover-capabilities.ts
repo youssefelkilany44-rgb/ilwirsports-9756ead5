@@ -4,7 +4,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { jsonResult, errorResult } from "./_admin";
-import { requireStaff, STAFF_ROLES } from "./_staff";
+import { resolveVerifiedPrincipal } from "../domains/principal.server";
 import { getVisibleOmniTools, omniRegisteredSnapshot } from "../domains/registry";
 import { OMNI_CONTRACT_VERSION } from "../domains/contracts";
 
@@ -20,6 +20,7 @@ const pageSchema = z.object({
     source:z.literal("registered_handler"),
     audience:z.array(z.string()).optional(),
     confirmation:z.string().optional(),idempotency:z.string().optional(),
+    authority:z.string().optional(),resource_scope:z.string().optional(),
   })),
   next_cursor:z.string().nullable(),
   note:z.string(),
@@ -48,21 +49,20 @@ export default defineTool({
   annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
   handler:async(input,ctx)=>{
     const authenticated=ctx.isAuthenticated();
-    let role:string|null=null;
+    let principal:Awaited<ReturnType<typeof resolveVerifiedPrincipal>>={
+      authenticated:false,staffRole:null,staffRoles:[],isHost:false,
+    };
     if(authenticated){
-      const guard=await requireStaff(ctx,STAFF_ROLES);
-      if(guard.ok)role=guard.role;
-      // A failed/forbidden staff check never promotes the caller.
+      try{principal=await resolveVerifiedPrincipal(ctx,true);}
+      catch{return errorResult("Current role/host permissions could not be verified. Retry discovery.","backend_unavailable");}
     }
-    const catalog=getVisibleOmniTools(omniRegisteredSnapshot(),{
-      authenticated,staffRole:role,
-    });
+    const catalog=getVisibleOmniTools(omniRegisteredSnapshot(),principal);
     let items=catalog.filter(x=>input.domain===undefined || x.domain===input.domain);
     if(input.query){
       const q=input.query.toLowerCase();
       items=items.filter(x=>(x.name+" "+x.title+" "+x.description).toLowerCase().includes(q));
     }
-    const key=await fingerprint([authenticated,role,input.domain??null,
+    const key=await fingerprint([authenticated,[...principal.staffRoles].sort(),principal.isHost,input.domain??null,
       input.query?.trim().toLowerCase()??"",items]);
     const offset=offsetFromCursor(input.cursor,key,items.length);
     if(offset===null)return errorResult("Cursor expired or filters changed. Restart discovery from the first page.","invalid_input");
@@ -74,7 +74,7 @@ export default defineTool({
       complete:offset+page.length>=items.length,
       items:page,
       next_cursor:offset+page.length<items.length ? "omni-v1:"+key+":"+(offset+page.length) : null,
-      note:"Visibility is a conservative guide, not a grant. The SDK's tools/list and each server handler remain authoritative; check actual connected client and release SHA.",
+      note:"Uses the same role/host policy as the merchant transport. Visibility never grants access to a specific resource or confirms deployment; each handler still enforces its own checks.",
     };
     const validated=pageSchema.safeParse(payload);
     if(!validated.success)return errorResult("The discovery result could not be validated.","backend_unavailable");

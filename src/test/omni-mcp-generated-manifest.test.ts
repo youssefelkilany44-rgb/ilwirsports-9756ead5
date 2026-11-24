@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const manifest=JSON.parse(readFileSync(".lovable/mcp/manifest.json","utf8"));
 const index=readFileSync("src/lib/mcp/index.ts","utf8");
@@ -16,8 +17,9 @@ describe("OmniCommerce SDK-generated committed MCP manifest",()=>{
     expect(manifest.auth.require_oauth_client_claim).toBe(true);
     expect(manifest.auth.accepted_audiences).toContain("authenticated");
   });
-  it("matches 173 unique committed tools and keeps the old tools",()=>{
-    expect(manifest.mcp.tools).toHaveLength(173);
+  it("matches exact source registrations and keeps the old tools",()=>{
+    expect(()=>execFileSync(process.execPath,["scripts/omni-mcp-inventory.mjs","--check"],
+      {encoding:"utf8",timeout:30000})).not.toThrow();
     const names=manifest.mcp.tools.map((t:any)=>t.name);
     expect(new Set(names).size).toBe(names.length);
     for(const n of ["echo","admin_select","store_manage_kit_prices",

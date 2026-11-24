@@ -61,10 +61,14 @@ describe("D9 protocol normalisation of SDK input-validation errors", () => {
 
   it("the /mcp request middleware is wired through the normaliser (source pin)", () => {
     const start = readFileSync("src/start.ts", "utf8");
-    expect(start).toContain('url.pathname === "/mcp"');
+    expect(start).toContain("merchantRoute(new URL(request.url).pathname)");
     expect(start).toContain("normalizeMcpToolErrorResponse(request, response)");
-    const route = readFileSync("src/routes/mcp.ts", "utf8");
-    expect(route).toMatch(/^\/\/ AUTO-GENERATED/m);
+    expect(start).toContain("privateMerchantResponse");
+    expect(start).toContain('merchantFailure(503,"merchant_transport_unavailable")');
+    expect(readFileSync("src/routes/mcp.ts","utf8")).toContain("merchantMcpTransport.mcp");
+    expect(readFileSync("src/routes/[.mcp]/list-tools.ts","utf8")).toContain("merchantMcpTransport.list");
+    expect(readFileSync("src/routes/[.mcp]/invoke-tool/$tool.ts","utf8")).toContain("merchantMcpTransport.invoke");
+    expect(readFileSync("vite.config.ts","utf8")).toContain('routesDir: ".lovable/mcp/sdk-generated-routes"');
   });
 
   it("does not buffer non-POST responses (GET SSE streams stay live)", async () => {
