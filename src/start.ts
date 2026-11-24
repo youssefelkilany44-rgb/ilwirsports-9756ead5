@@ -9,6 +9,7 @@ import "./lib/tanstack-version-check";
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuthHeader } from "./integrations/supabase/server-fn-headers";
 import { normalizeMcpToolErrorResponse } from "./lib/mcp/_protocol-errors";
+import { merchantRoute } from "./lib/mcp/merchant-route";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Email/cron/webhook routes self-authenticate and must bypass the error
@@ -19,15 +20,14 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
       return next();
     }
   }
+  // Canonical route modules own the scoped SDK transport. Noncanonical
+  // merchant aliases are denied here as defense in depth.
+  const route = request ? merchantRoute(new URL(request.url).pathname) : null;
+  if (route?.kind === "reject") return Response.json({error:"noncanonical_merchant_route"}, {status:404,headers:{"cache-control":"no-store"}});
   try {
     const response = await next();
-    // D9 (2026-10-20): src/routes/mcp.ts is plugin-generated, so the
-    // schema-invalid tool-call rewrite lives here at the request layer.
-    if (request && response instanceof Response) {
-      const url = new URL(request.url);
-      if (url.pathname === "/mcp") {
-        return normalizeMcpToolErrorResponse(request, response);
-      }
+    if (request && response instanceof Response && route?.kind === "mcp") {
+      return normalizeMcpToolErrorResponse(request, response);
     }
     return response;
   } catch (error) {

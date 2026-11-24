@@ -153,6 +153,7 @@ for (const identifier of registered) {
   // The description is written by the tool author and names the caller; the
   // guard is a fallback because some tools delegate the check to a server fn.
   const role =
+    name === "omni_get_workflow_guide" ? "Workflow-specific" :
     roleFromDescription(description) ??
     (/requireAdmin\(/.test(src) ? "Admin" : /requireStaff\(/.test(src) ? "Staff" : "User");
   const kind = /readOnlyHint:\s*true/.test(src) ? "Read" : "Write";

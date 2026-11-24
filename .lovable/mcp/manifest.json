@@ -8,7 +8,8 @@
     "resource": "https://ilwirsports.app/mcp",
     "require_oauth_client_claim": true,
     "accepted_audiences": [
-      "authenticated"
+      "authenticated",
+      "https://ilwirsports.app/mcp"
     ],
     "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json"
   },
@@ -10803,6 +10804,12 @@
                         "type": "string"
                       },
                       "idempotency": {
+                        "type": "string"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
                         "type": "string"
                       }
                     },

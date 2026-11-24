@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {collectInventory} from "./omni-mcp-inventory.mjs";
+const policy='const CUSTOMER=["customer"] as const; add(["echo"],{domain:"customer",access:"customer",authority:"ctx",resource_scope:"own",audience:CUSTOMER});';
+const source='export default defineTool({name:"echo",description:"test",handler:async()=>({})});';
+const fixture=()=>({indexSource:'import echo from "./tools/echo"; // import phantom from "./tools/phantom";\nwrapTools([echo]);',readTool:()=>source,files:["echo.ts"],manifest:{mcp:{tools:[{name:"echo",description:"test",inputSchema:{type:"object"}}]}},policySource:policy});
+test("exact names and explicit audience; no comment phantom",()=>{const x=collectInventory(fixture());assert.deepEqual(x.problems,[]);assert.deepEqual(x.tools[0].policy.audience,["customer"]);});
+test("equal count substituted name fails",()=>{const f=fixture();f.manifest.mcp.tools[0].name="other";assert.match(collectInventory(f).problems.join("\n"),/missing manifest tool: echo/);});
+test("duplicate registration fails",()=>{const f=fixture();f.indexSource=f.indexSource.replace("[echo]","[echo,echo]");assert.match(collectInventory(f).problems.join("\n"),/duplicate registrations/);});
+test("missing policy fails",()=>{const f=fixture();f.policySource="";assert.match(collectInventory(f).problems.join("\n"),/missing explicit audience policy/);});
+test("duplicate policy fails",()=>{const f=fixture();f.policySource+=policy.slice(policy.indexOf("add("));assert.match(collectInventory(f).problems.join("\n"),/duplicate policy/);});
+test("orphan source fails",()=>{const f=fixture();f.files.push("other.ts");assert.match(collectInventory(f).problems.join("\n"),/orphan tool/);});
+test("missing schema fails",()=>{const f=fixture();delete f.manifest.mcp.tools[0].inputSchema;assert.match(collectInventory(f).problems.join("\n"),/missing object input schema/);});

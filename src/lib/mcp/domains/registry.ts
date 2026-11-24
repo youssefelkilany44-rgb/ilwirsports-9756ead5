@@ -1,8 +1,9 @@
 /** Registered-handler discovery, not an authorization substitute. */
 import type { ToolDefinition } from "@lovable.dev/mcp-js";
 import type { OmniDomain, OmniRisk, OmniDomainModule, OmniToolRegistration, OmniPrincipal, OmniConfirmation, OmniIdempotency } from "./contracts";
+import { LEGACY_POLICIES, type OmniAccess } from "./legacy-policies";
+export type { OmniAccess } from "./legacy-policies";
 
-export type OmniAccess = "public" | "customer" | "staff" | "admin" | "host" | "unclassified";
 export interface OmniRuntimeTool {
   name:string; title:string; description:string; domain:OmniDomain;
   access:OmniAccess; risk:OmniRisk; read_only:boolean; idempotent:boolean;
@@ -10,43 +11,11 @@ export interface OmniRuntimeTool {
   audience?:readonly OmniPrincipal[];
   confirmation?:OmniConfirmation;
   idempotency?:OmniIdempotency;
+  authority?:string;
+  resource_scope?:string;
 }
 const TOOL_NAME=/^[a-z][a-z0-9_]{0,99}$/;
-const STAFF:readonly OmniPrincipal[]=["admin","super_admin","moderator","store_manager","tournament_manager"];
-const STORE:readonly OmniPrincipal[]=["admin","super_admin","store_manager"];
-const COMPETITION:readonly OmniPrincipal[]=["admin","super_admin","tournament_manager"];
-const ADMIN:readonly OmniPrincipal[]=["admin"];
-type Policy={domain:OmniDomain;access:OmniAccess;audience:readonly OmniPrincipal[]};
-const policies=new Map<string,Policy>();
-function add(names:string[],policy:Policy){for(const name of names)policies.set(name,policy);}
-add(["echo"],{domain:"buyer",access:"public",audience:["anonymous","customer"]});
-add(["omni_discover_capabilities","omni_get_workflow_guide","omni_get_error_playbook"],
-  {domain:"developer",access:"public",audience:["anonymous","customer"]});
-add(["find_sessions","get_session_brief","find_competitions","find_clubs",
-  "get_my_profile","get_my_profile_summary","list_my_upcoming_sessions","get_my_session_detail",
-  "list_my_orders","list_my_sessions","get_my_store_rewards_or_boosts",
-  "get_my_notifications_summary","get_my_progress","get_my_orders_and_boosts",
-  "get_my_qr_check_in_status","get_my_account_contact_status","mark_notifications_read",
-  "update_my_profile_contact","get_match_day_checklist","host_search_venue",
-  "host_session_options"],{domain:"customer",access:"customer",audience:["customer"]});
-add(["admin_list_products","store_manage_kit_prices","store_manage_shipping_policy",
-  "store_remote_health","store_remote_product_receipts","store_remote_import_failures",
-  "store_collection_drafts","store_create_product_draft","store_update_product_draft",
-  "store_manage_product_media","attach_product_media_with_confirmation","save_product_draft",
-  "store_manage_promo_code","store_set_article_status"],
-  {domain:"merchant",access:"staff",audience:STORE});
-add(["staff_club_action"],{domain:"merchant",access:"staff",audience:STAFF});
-add(["staff_team_league_action","staff_flex_match_action","staff_season_playoff_size",
-  "staff_manage_league_lifecycle","staff_close_flex_season"],
-  {domain:"merchant",access:"staff",audience:COMPETITION});
-add(["admin_select","admin_insert","admin_update","admin_delete","admin_payments_health",
-  "get_product_draft","list_product_drafts","draft_edit_store_section","publish_product_page",
-  "ilwir_generate_product_media_plan","store_get_import_status","store_retry_import"],
-  {domain:"merchant",access:"admin",audience:ADMIN});
-add(["admin_article_agent_status","admin_article_generate_hero"],
-  {domain:"ai_operations",access:"admin",audience:ADMIN});
-// No prefix grants: unknown legacy tools remain registered, but are omitted
-// from the companion until their actual handler policy has been reviewed.
+// Exact reviewed policy table; never classify by tool-name prefixes.
 const explicit=new WeakMap<object,OmniToolRegistration>();
 let current:readonly OmniRuntimeTool[]=Object.freeze([]);
 
@@ -59,7 +28,7 @@ export function buildOmniRegistry<T extends ToolDefinition<any,any>>(tools:reado
     seen.add(name);
     if(typeof tool.description!=="string" || !tool.description.trim())
       throw new Error("Omni MCP missing description: "+name);
-    const policy=policies.get(name);
+    const policy=LEGACY_POLICIES.get(name);
     const registration=explicit.get(tool);
     const audience=registration?.audience??policy?.audience??[];
     const readOnly=tool.annotations?.readOnlyHint===true;
@@ -72,6 +41,8 @@ export function buildOmniRegistry<T extends ToolDefinition<any,any>>(tools:reado
       read_only:readOnly,idempotent:tool.annotations?.idempotentHint===true,
       risk:registration?.risk??(readOnly?"read":"unknown"),
       ...(registration?{confirmation:registration.confirmation,idempotency:registration.idempotency}:{}),
+      authority:registration?.enforcement??policy?.authority??"unclassified",
+      resource_scope:registration?.enforcement??policy?.resource_scope??"unclassified",
       source:"registered_handler",
     }) as OmniRuntimeTool;
   });
@@ -81,14 +52,15 @@ export function registerOmniRuntimeTools<T extends ToolDefinition<any,any>>(tool
 }
 export function omniRegisteredSnapshot():readonly OmniRuntimeTool[]{return current;}
 export function getVisibleOmniTools(catalog:readonly OmniRuntimeTool[],
-  principal:{authenticated:boolean;staffRole:string|null;isHost?:boolean}):OmniRuntimeTool[]{
+  principal:{authenticated:boolean;staffRole:string|null;staffRoles?:readonly string[];isHost?:boolean}):OmniRuntimeTool[]{
   return catalog.filter(t=>{
     const a=t.audience??[];
     if(a.includes("anonymous"))return true;
     if(!principal.authenticated)return false;
     if(a.includes("customer"))return true;
     if(a.includes("host")&&principal.isHost===true)return true;
-    return principal.staffRole!==null&&a.includes(principal.staffRole as OmniPrincipal);
+    return (principal.staffRoles??(principal.staffRole?[principal.staffRole]:[]))
+      .some(role=>a.includes(role as OmniPrincipal));
   });
 }
 /** Preserve explicit policy on exact tool object identity, not its name.

@@ -36,8 +36,7 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 11 current internal underscore-prefixed helpers, never exposed as tools.
-    expect(helperFiles.length).toBe(11);
+    // Anchors detect missing helpers without pinning the total.
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_admin-pulse.ts");
     expect(helperFiles).toContain("_confirm-token.ts");
@@ -46,12 +45,9 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147/T183 adds 6 review/article tools: 138.
-  it("file count minus _-prefixed helpers strictly equals 173 registered tools", () => {
-    const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(173);
-    expect(netToolCount).toBe(173);
-    expect(registeredIdentifiers.length).toBe(173);
-    expect(new Set(registeredIdentifiers).size).toBe(173);
+  it("registered tools equal the non-helper source modules, with no duplicates", () => {
+    expect(registeredIdentifiers).toHaveLength(toolFiles.length);
+    expect(new Set(registeredIdentifiers).size).toBe(toolFiles.length);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {
