@@ -20,12 +20,12 @@ const advice:Record<OmniErrorCode,{retryable:boolean;steps:string[]}> = {
   incomplete_result:{retryable:false,steps:["Treat incomplete financial/order results as unavailable, never zero or collected revenue.","Check pagination/cap/permissions and retry an authorized complete snapshot."]},
   unavailable:{retryable:false,steps:["Check deployed source SHA, client tools/list and configured capability/rail.","Do not claim a feature exists merely because a file or tool name is present."]},
 };
-const codeSchema=z.enum([
+export const codeSchema=z.enum([
   "unauthenticated","not_permitted","forbidden","invalid_input","not_found",
   "conflict","backend_unavailable","timeout","rate_limited","confirmation_required",
   "confirmation_stale","idempotency_conflict","incomplete_result","unavailable",
 ]);
-const output=z.object({schema_version:z.literal(OMNI_CONTRACT_VERSION),
+export const errorPlaybookOutput=z.object({schema_version:z.literal(OMNI_CONTRACT_VERSION),
   code:codeSchema,retryable:z.boolean(),steps:z.array(z.string()),
   security_note:z.string()});
 export default defineTool({
@@ -33,12 +33,12 @@ export default defineTool({
   title:"Resolve MCP errors safely with stable codes and recovery steps",
   description:"Read-only. Return safe remediation guidance for documented ILWIR OmniCommerce MCP errors, including stale confirmation, timeout, unavailable payment, reconnect and incomplete totals. No retry or mutation is performed.",
   inputSchema:{code:codeSchema},
-  outputSchema:{result:output},
+  outputSchema:{result:errorPlaybookOutput},
   annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
   handler:({code})=>{
     const result={schema_version:OMNI_CONTRACT_VERSION,code,
       ...advice[code],security_note:"Never reveal secrets, bypass the OAuth issuer, claim completed money movement without signed provider receipts, or retry an uncertain write blindly."};
-    const parsed=output.safeParse(result);
+    const parsed=errorPlaybookOutput.safeParse(result);
     if(!parsed.success)return errorResult("Error playbook could not be validated.","backend_unavailable");
     return jsonResult(parsed.data,"result");
   },

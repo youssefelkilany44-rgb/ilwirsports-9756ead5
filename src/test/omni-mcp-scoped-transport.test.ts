@@ -95,6 +95,28 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
       expect(JSON.stringify(failed)).not.toContain("PRIVATE_DB");
     }finally{stub.mockRestore();}
   });
+  it("publishes and invokes the actual named health contract via signed SDK transport",async()=>{
+    const health=(await import("@/lib/mcp/tools/get-mcp-health")).default;
+    const principal=await import("@/lib/mcp/domains/principal.server");
+    const stub=vi.spyOn(principal,"resolveVerifiedPrincipal").mockImplementation(resolver);
+    try{
+      const actualServer=defineMcp({name:"health-contract",title:"Health",version:"1.0.0",instructions:"Health",metrics:false,auth:server.auth,tools:[health]});
+      const actualRoute=createOmniScopedTransport(actualServer,buildOmniRegistry([health]),{
+        resolve:resolver,binding:{resource:RESOURCE,exclusiveClients:["exclusive-ilwir-test"]},
+        options:{resourcePath:"/mcp",metadataPath:"/.well-known/oauth-protected-resource"}
+      });
+      const t=await token(CUSTOMER);
+      const listing=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/list"))}));
+      expect(listing.result.tools[0].outputSchema.properties.result).toBeDefined();
+      const r=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/call",{name:health.name,arguments:{}}))}));
+      expect(r.result.structuredContent.result).toMatchObject({connectivity:"this_invocation_only",other_connector_health:"not_tested",refresh_revocation:"not_tested",staff_roles:[]});
+      expect(JSON.stringify(r)).not.toContain(CUSTOMER);
+      stub.mockRejectedValueOnce(new Error("PRIVATE_DB"));
+      const failure=await json(await actualRoute.mcp({request:req("POST",RESOURCE,t,rpc("tools/call",{name:health.name,arguments:{}}))}));
+      expect(failure.result.structuredContent.error.code).toBe("backend_unavailable");
+      expect(JSON.stringify(failure)).not.toContain("PRIVATE_DB");
+    }finally{stub.mockRestore();}
+  });
   it("filters raw tools/list for each verified principal and never advertises probe",async()=>{
     const names=async(sub:string)=>{
       const r=await call(await token(sub),"tools/list");

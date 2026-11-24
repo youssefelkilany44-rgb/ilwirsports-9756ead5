@@ -8430,3 +8430,5 @@ See docs/omnicommerce/agent01-round5-customer-contracts.md. Ten additional outpu
 
 ## 2026-11-25 Agent01 D20 integration diagnostics
 Five real typed operational readers; source 210/40, 59/59 final focused checks, 10/10 overflow rerun. See docs/omnicommerce/agent01-round5-integration-diagnostics.md. Partial D20; provider verification and provenance remain open. Agent05 merge/regenerate/guard/deploy.
+
+Agent01: 19 named developer contracts, 20 workflow choices, multi-role health/guide corrections; evidence docs/omnicommerce/agent01-round5-named-developer.md. 94/94, 38/38, 28/28 focused checks; lane 214/44/167. Agent05 integrate/regenerate, exact guard, deploy only after acceptance.

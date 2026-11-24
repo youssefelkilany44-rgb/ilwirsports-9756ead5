@@ -25,13 +25,11 @@ export const REMOTE_MERCHANT_FAMILIES = [
   { family: "operations_audit", sourceTools: ["store_operations_health", "admin_get_recent_store_errors", "list_product_audit_events"], gap: "hosted queue, durable retries/dead-letter and independent client acceptance" },
 ] as const;
 
-export function merchantCapabilitySnapshot() {
-  return REMOTE_MERCHANT_FAMILIES.map(({ family, sourceTools, gap }) => ({
-    family,
-    source_tool_examples: [...sourceTools],
-    source_defined: sourceTools.length > 0,
-    remote_write_verified: false,
-    pc_off_execution_verified: false,
-    remaining_acceptance: gap,
-  }));
+export function merchantCapabilitySnapshot(visibleNames?:ReadonlySet<string>) {
+  return REMOTE_MERCHANT_FAMILIES.flatMap(({ family, sourceTools, gap }) => {
+    const tools=[...sourceTools].filter(name=>!visibleNames||visibleNames.has(name));
+    if(!tools.length)return [];
+    return [{family,source_tool_examples:tools,source_defined:true,
+      remote_write_verified:false,pc_off_execution_verified:false,remaining_acceptance:gap}];
+  });
 }

@@ -33,10 +33,170 @@
       "live_acceptance": "not_verified"
     },
     {
+      "name": "list_store_capabilities",
+      "file": "list-store-capabilities.ts",
+      "handler_line": 10,
+      "source_sha256": "f053da9bb827777d426f66cf41c65c1af8de06c63cb3732d485531de046ae791",
+      "input_schema_sha256": "3957d4216797839b7b4497c0d5a585b643019624207aeb6e6a4801119343f564",
+      "output_schema_sha256": "eb51f5130972baf4dd6ca94b2c82b97ba5cb9410bae33a08a90d42c1e92fa559",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+        "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 11
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 11
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "list_tools_by_domain",
+      "file": "list-tools-by-domain.ts",
+      "handler_line": 11,
+      "source_sha256": "1d9e2eb61b2b612f9fda91c351343cf9b57683c09235f381d3699293f9954165",
+      "input_schema_sha256": "bc096389ad87337efc3f48a6d889cbb40354812638aa2ce8a8ece4481cdf0a6e",
+      "output_schema_sha256": "eb51f5130972baf4dd6ca94b2c82b97ba5cb9410bae33a08a90d42c1e92fa559",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+        "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 12
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 12
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "diagnose_tool_error",
+      "file": "diagnose-tool-error.ts",
+      "handler_line": 9,
+      "source_sha256": "4680a70d5c06791397a7baefde4b7b5dc38aeb3a96dc56b8921b5d259e3b36e0",
+      "input_schema_sha256": "21b2f5635445a92be995a7b003b2bc858cab7339c5a3e4d7644836032f899ec8",
+      "output_schema_sha256": "501c41d61692514be64f51b19574f17bf5dc08bf687269513302df89f01c3554",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+        "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 10
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 10
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "get_mcp_health",
+      "file": "get-mcp-health.ts",
+      "handler_line": 22,
+      "source_sha256": "1d53c08c222420f4a9e8d265d1375805e32a402144fcafa1df46c14b741cd7e3",
+      "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
+      "output_schema_sha256": "da485680e2eaf134bd8bb8abb044045bde8489c02db8beac727a8741194a7de6",
+      "policy": {
+        "domain": "developer",
+        "access": "customer",
+        "authority": "verified identity and canonical role-filtered discovery/health; error-code guidance only",
+        "resource_scope": "caller-visible registered metadata, current invocation and documented recovery",
+        "audience": [
+          "customer"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 23
+        },
+        {
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 23
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
       "name": "store_remote_health",
       "file": "store-remote-health.ts",
-      "handler_line": 40,
-      "source_sha256": "9d80d7638098a889a5e5433b051b8c18e2b881edc17210c72e638cb3d4580712",
+      "handler_line": 42,
+      "source_sha256": "f898e8e99d586b8b4620f0c9fda13479682053da79cf4f03d49e00cb0d48f1fd",
       "input_schema_sha256": "01a30b9b3ed47e817cf0dc066c314c00d90e3565538403e4862a44c81496d4e5",
       "output_schema_sha256": "1ca5f006a0b44e22340ecb17001fa55604db0850f6d92d88d0b2f30f73fc281d",
       "policy": {
@@ -59,7 +219,7 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 41
+          "line": 43
         }
       ],
       "risk": "read",
@@ -7130,7 +7290,7 @@
       "name": "learn_ilwir_api",
       "file": "learn-ilwir-api.ts",
       "handler_line": 10,
-      "source_sha256": "da6bd791a7cf5447daa6ca6d1d3f0ee9baa0d1ccc76d9a5a38fa89086eec226c",
+      "source_sha256": "57c11b7937fc47b4e59ec88cdccabf7ec5cafa8db2cb2d7679a0db9b621ef686",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
       "output_schema_sha256": "ac6473d0e6c04449e4aefc6cec629b9290d30a377352d6e2b76593fc693168d6",
       "policy": {
@@ -7303,8 +7463,8 @@
     {
       "name": "get_tool_examples",
       "file": "get-tool-examples.ts",
-      "handler_line": 30,
-      "source_sha256": "8f23e20efa6113e9ceac5262e53539c56b7ef972c9d496c761528e0eb39a22ea",
+      "handler_line": 31,
+      "source_sha256": "06c39a8a0e1be97bd3a0976eef93431aff2020004ac918b982f2785993f9c1b0",
       "input_schema_sha256": "66b1dbc5ad6fdb7a5dc1ad45625747bc4ceb705f3a8e5856f0c950f7a56bb895",
       "output_schema_sha256": "8ccdd38da3d5c7a20f079b0727919950538a3ab29d12f4fe24b88701d061d75f",
       "policy": {
@@ -7570,8 +7730,8 @@
     {
       "name": "omni_discover_capabilities",
       "file": "omni-discover-capabilities.ts",
-      "handler_line": 50,
-      "source_sha256": "7cda692fec9098fb9c0e80b4626728b09c39d0a8645ee69ce7ca694e0d3dcf10",
+      "handler_line": 51,
+      "source_sha256": "6b343cee7d41f639c202a39ff333a13b3cdc45063b82344abc4ce3593fc36d45",
       "input_schema_sha256": "e6a153a0e14687a19a1ab84971fdde1313ce97fc19688fdacba5f37f0cba2d17",
       "output_schema_sha256": "eb51f5130972baf4dd6ca94b2c82b97ba5cb9410bae33a08a90d42c1e92fa559",
       "policy": {
@@ -7593,7 +7753,7 @@
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 51
+          "line": 52
         }
       ],
       "risk": "read",
@@ -7606,9 +7766,9 @@
     {
       "name": "omni_get_workflow_guide",
       "file": "omni-get-workflow-guide.ts",
-      "handler_line": 115,
-      "source_sha256": "ec05f7511644770de4c2986c4c5fb8d43308c641d01c0164895006ea49e12e04",
-      "input_schema_sha256": "d7b8d8fc2340577d4e9981e48209446288e0eca49c4dd333f0cecaa3dcfba514",
+      "handler_line": 126,
+      "source_sha256": "06f71abb62bb85de4bf679a863971b5c360235f8a16d69c407c2f8d34e651bb3",
+      "input_schema_sha256": "92b92c7020bae20f1f1e144e025defb618b9a0821d87eca0efe47ffb823bc843",
       "output_schema_sha256": "d41b5247b762d5c8a5ce3ac675226b0bc0b3d305d71c59bd41d90d7d7a46e191",
       "policy": {
         "domain": "developer",
@@ -7629,27 +7789,27 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
-          "line": 119
+          "line": 130
         },
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 123
+          "line": 134
         },
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 126
+          "line": 138
         },
         {
-          "expression": "requireStaff",
-          "arguments": "ctx, STAFF_ROLES",
-          "line": 127
+          "expression": "ctx.getUserId",
+          "arguments": "",
+          "line": 138
         },
         {
           "expression": "ctx.isAuthenticated",
           "arguments": "",
-          "line": 133
+          "line": 141
         }
       ],
       "risk": "read",
@@ -7663,7 +7823,7 @@
       "name": "omni_get_error_playbook",
       "file": "omni-get-error-playbook.ts",
       "handler_line": 38,
-      "source_sha256": "b2b3b336d35d4d4c7321e39dc0040ced0108a0aa6478d09e7d957df3fb7978ab",
+      "source_sha256": "12a90117e06c7e496665d1264a4ff54ca902334e84c81f7c568fd05e327ff2fa",
       "input_schema_sha256": "21b2f5635445a92be995a7b003b2bc858cab7339c5a3e4d7644836032f899ec8",
       "output_schema_sha256": "501c41d61692514be64f51b19574f17bf5dc08bf687269513302df89f01c3554",
       "policy": {

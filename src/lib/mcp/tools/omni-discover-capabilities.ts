@@ -8,7 +8,7 @@ import { resolveVerifiedPrincipal } from "../domains/principal.server";
 import { getVisibleOmniTools, omniRegisteredSnapshot } from "../domains/registry";
 import { OMNI_CONTRACT_VERSION } from "../domains/contracts";
 
-const pageSchema = z.object({
+export const pageSchema = z.object({
   schema_version:z.literal(OMNI_CONTRACT_VERSION),
   request_id:z.string().uuid(),
   source:z.literal("server_registered_handlers"),
@@ -35,16 +35,17 @@ function offsetFromCursor(cursor:string|undefined,key:string,count:number):numbe
   if(!match||match[1]!==key)return null;
   const n=Number(match[2]);return Number.isSafeInteger(n)&&n>0&&n<count?n:null;
 }
+export const discoveryInput={
+ domain:z.enum(["merchant","buyer","customer","developer","ai_operations"]).optional(),
+ query:z.string().trim().max(80).optional(),
+ cursor:z.string().max(96).optional(),
+ limit:z.number().int().min(1).max(40).default(20),
+};
 export default defineTool({
   name:"omni_discover_capabilities",
   title:"Discover ILWIR registered MCP capabilities for your role",
   description:"Read-only. Enumerate source-registered MCP tools in stable pages with safe role-filtered guidance and required authorization class. First discover, then inspect a tool schema in your MCP client tools/list, and finally call its own protected handler. A listed tool is NOT proof its role check, remote client, provider or deployment works.",
-  inputSchema:{
-    domain:z.enum(["merchant","buyer","customer","developer","ai_operations"]).optional(),
-    query:z.string().trim().max(80).optional(),
-    cursor:z.string().max(96).optional(),
-    limit:z.number().int().min(1).max(40).default(20),
-  },
+  inputSchema:discoveryInput,
   outputSchema:{result:pageSchema},
   annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
   handler:async(input,ctx)=>{
@@ -53,7 +54,7 @@ export default defineTool({
       authenticated:false,staffRole:null,staffRoles:[],isHost:false,
     };
     if(authenticated){
-      try{principal=await resolveVerifiedPrincipal(ctx,true);}
+      try{principal=await resolveVerifiedPrincipal(ctx,true);if(principal.authenticated!==true)throw new Error("unverified principal");}
       catch{return errorResult("Current role/host permissions could not be verified. Retry discovery.","backend_unavailable");}
     }
     const catalog=getVisibleOmniTools(omniRegisteredSnapshot(),principal);

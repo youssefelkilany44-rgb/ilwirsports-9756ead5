@@ -1,7 +1,8 @@
 /** Domain 5 source-backed workflows; guidance, never commerce mutations. */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireStaff, STORE_ROLES, STAFF_ROLES, guardStaffError } from "./_staff";
+import { requireStaff, STORE_ROLES, guardStaffError } from "./_staff";
+import { resolveVerifiedPrincipal, type OmniVerifiedPrincipal } from "../domains/principal.server";
 import { requireAdmin, guardError, jsonResult, errorResult } from "./_admin";
 import { getVisibleOmniTools, omniRegisteredSnapshot } from "../domains/registry";
 import { OMNI_CONTRACT_VERSION } from "../domains/contracts";
@@ -87,6 +88,16 @@ const workflows={
     tools:["store_collection_drafts","admin_list_products","admin_get_product_detail","store_remote_health"],
     steps:["Discover existing collection drafts and actual product IDs; use the current action schema.","Create or update private drafts only where supported; preview exact membership, order and visibility without inventing a collection ID.","Obtain approval for any supported publication operation, otherwise keep the draft private.","Read back the actual collection state and public catalog when released; never claim rules, rollback or publication support absent from current registered handlers."],
   },
+  integration_diagnostics:{
+    audience:"merchant",purpose:"Inspect registered integration configuration and bounded diagnostic evidence without provider mutations.",
+    tools:["store_list_integrations","store_get_integration_status","store_validate_integration","admin_get_channel_feed_status","store_get_feature_flags","store_get_webhook_deliveries"],
+    steps:["List integrations visible to the verified role; use a returned integration ID.","Read configuration and run only the registered local validation; a serialized feed is not provider acceptance.","For an authorized administrator, inspect persisted flags and bounded webhook observations. Mixed ledger rows have unverified provenance; do not count them as external deliveries.","Report unavailable configuration or incomplete evidence explicitly. Do not enable a payment rail, replay a webhook or send a provider request as a diagnostic."],
+  },
+  customer_account:{
+    audience:"customer",purpose:"Inspect only the authenticated customer's own account, orders, rewards and notifications.",
+    tools:["get_my_profile","get_my_profile_summary","get_my_account_contact_status","get_my_orders_and_boosts","get_my_notifications_summary","mark_notifications_read"],
+    steps:["Use the signed-in account only; never supply another user's ID.","Inspect profile and masked contact status; reveal contact details only on an explicit authorized request.","Read recent orders and authoritative reward balance; distinguish missing data from zero.","Inspect bounded notification counts and continuation; prefer specific IDs for an explicitly requested mark-read action. Bucket retries can include newly arrived notifications, so read back state before repeating."],
+  },
   oauth_reconnect:{
     audience:"developer",purpose:"Diagnose canonical OAuth resource connection without bypassing JWT verification.",
     tools:["echo","store_remote_health","omni_discover_capabilities"],
@@ -123,20 +134,26 @@ export default defineTool({
       const g=await requireAdmin(ctx);
       if(!g.ok)return guardError(g);
       staffRole="admin";
-    } else if(workflow==="oauth_reconnect"&&ctx.isAuthenticated()){
-      const g=await requireStaff(ctx,STAFF_ROLES);
-      if(g.ok)staffRole=g.role;
+    } else if(plan.audience==="customer"){
+      if(!ctx.isAuthenticated()||!ctx.getUserId())return errorResult("Sign in to use this account workflow.","unauthenticated");
+    }
+    let principal:OmniVerifiedPrincipal={authenticated:false,staffRole:null,staffRoles:[],isHost:false};
+    if(ctx.isAuthenticated()){
+      try{
+        principal=await resolveVerifiedPrincipal(ctx,true);
+        if(!principal.authenticated)throw new Error("unverified principal");
+        if(plan.audience==="merchant"&&(!staffRole||!principal.staffRoles.includes(staffRole)))throw new Error("role mismatch");
+        if(plan.audience==="admin"&&!principal.staffRoles.some(r=>r==="admin"||r==="super_admin"))throw new Error("role mismatch");
+      }catch{return errorResult("Current permissions could not be verified. Retry workflow guidance.","backend_unavailable");}
     }
     const registered=omniRegisteredSnapshot();
     const knownNames=new Set(registered.map(x=>x.name));
-    const allowed=new Set(getVisibleOmniTools(registered,{
-      authenticated:ctx.isAuthenticated(),staffRole,
-    }).map(x=>x.name));
+    const allowed=new Set(getVisibleOmniTools(registered,principal).map(x=>x.name));
     // Do not disclose restricted tools as even "unavailable" to lower roles.
     const valid=plan.tools.filter(name=>allowed.has(name));
     // Do not reveal unavailable-but-privileged names to store managers or
     // customers. Only admins can inspect the full missing-registration list.
-    const unavailable=(staffRole==="admin" || staffRole==="super_admin")
+    const unavailable=principal.staffRoles.some(r=>r==="admin"||r==="super_admin")
       ? plan.tools.filter(name=>!knownNames.has(name))
       : [];
     const result={

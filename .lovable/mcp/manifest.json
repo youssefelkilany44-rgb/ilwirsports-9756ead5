@@ -47,9 +47,527 @@
         "outputSchema": null
       },
       {
+        "name": "list_store_capabilities",
+        "title": "List role-visible merchant capabilities",
+        "description": "Enumerate the actual registered merchant tools visible to your verified role. Uses the canonical discovery cursor and filters; no operation execution or deployment claim.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "cursor": {
+              "type": "string",
+              "maxLength": 96
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "default": 20
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source": {
+                  "type": "string",
+                  "const": "server_registered_handlers"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "access": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string"
+                      },
+                      "read_only": {
+                        "type": "boolean"
+                      },
+                      "idempotent": {
+                        "type": "boolean"
+                      },
+                      "source": {
+                        "type": "string",
+                        "const": "registered_handler"
+                      },
+                      "audience": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "confirmation": {
+                        "type": "string"
+                      },
+                      "idempotency": {
+                        "type": "string"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "title",
+                      "description",
+                      "domain",
+                      "access",
+                      "risk",
+                      "read_only",
+                      "idempotent",
+                      "source"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "source",
+                "complete",
+                "items",
+                "next_cursor",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "list_tools_by_domain",
+        "title": "List tools by domain and verified role",
+        "description": "Read the actual registered tool catalog for one supported domain. Shares the canonical role-scoped discovery and cursor contract; does not grant permission to any resource.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "string",
+              "enum": [
+                "merchant",
+                "buyer",
+                "customer",
+                "developer",
+                "ai_operations"
+              ]
+            },
+            "query": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "cursor": {
+              "type": "string",
+              "maxLength": 96
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "default": 20
+            }
+          },
+          "required": [
+            "domain"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source": {
+                  "type": "string",
+                  "const": "server_registered_handlers"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "access": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string"
+                      },
+                      "read_only": {
+                        "type": "boolean"
+                      },
+                      "idempotent": {
+                        "type": "boolean"
+                      },
+                      "source": {
+                        "type": "string",
+                        "const": "registered_handler"
+                      },
+                      "audience": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "confirmation": {
+                        "type": "string"
+                      },
+                      "idempotency": {
+                        "type": "string"
+                      },
+                      "authority": {
+                        "type": "string"
+                      },
+                      "resource_scope": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "title",
+                      "description",
+                      "domain",
+                      "access",
+                      "risk",
+                      "read_only",
+                      "idempotent",
+                      "source"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "source",
+                "complete",
+                "items",
+                "next_cursor",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "diagnose_tool_error",
+        "title": "Diagnose a documented MCP error code",
+        "description": "Return the canonical safe recovery steps for a documented error code. This is code-based guidance, not a live incident trace. No retry, secret input or mutation is performed.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "unauthenticated",
+                "not_permitted",
+                "forbidden",
+                "invalid_input",
+                "not_found",
+                "conflict",
+                "backend_unavailable",
+                "timeout",
+                "rate_limited",
+                "confirmation_required",
+                "confirmation_stale",
+                "idempotency_conflict",
+                "incomplete_result",
+                "unavailable"
+              ]
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "unauthenticated",
+                    "not_permitted",
+                    "forbidden",
+                    "invalid_input",
+                    "not_found",
+                    "conflict",
+                    "backend_unavailable",
+                    "timeout",
+                    "rate_limited",
+                    "confirmation_required",
+                    "confirmation_stale",
+                    "idempotency_conflict",
+                    "incomplete_result",
+                    "unavailable"
+                  ]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "security_note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "code",
+                "retryable",
+                "steps",
+                "security_note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "get_mcp_health",
+        "title": "Check your current authenticated MCP connection",
+        "description": "Read-only diagnostic of the executing MCP handler, current verified identity, real RLS role/host lookup and caller-visible registry. No token, private identifier, external connector health or refresh/revocation assertion.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resource": {
+                  "type": "string",
+                  "const": "https://ilwirsports.app/mcp"
+                },
+                "authentication": {
+                  "type": "string",
+                  "const": "verified_sdk_identity"
+                },
+                "role_lookup": {
+                  "type": "string",
+                  "const": "passed"
+                },
+                "staff_roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "host_eligible": {
+                  "type": "boolean"
+                },
+                "visible_tools": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "typed_outputs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "granted_oauth_scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 30
+                },
+                "scope_enforcement": {
+                  "type": "string",
+                  "const": "role_and_handler_checks; per_family_scope_enforcement_unproven"
+                },
+                "connectivity": {
+                  "type": "string",
+                  "const": "this_invocation_only"
+                },
+                "other_connector_health": {
+                  "type": "string",
+                  "const": "not_tested"
+                },
+                "refresh_revocation": {
+                  "type": "string",
+                  "const": "not_tested"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "checked_at",
+                "resource",
+                "authentication",
+                "role_lookup",
+                "staff_roles",
+                "host_eligible",
+                "visible_tools",
+                "typed_outputs",
+                "granted_oauth_scopes",
+                "scope_enforcement",
+                "connectivity",
+                "other_connector_health",
+                "refresh_revocation",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_remote_health",
         "title": "Store remote MCP connection and capability health",
-        "description": "Staff-only read-only check of the connected remote MCP server, current actor's merchant role and the 16 source capability families. Use this after Echo or connector reconnection. A successful result proves only this authenticated tool invocation; family tool names are source-level candidates, NOT promises that other clients have installed them, that writes work or that PC-off acceptance passed. For 401 reconnect OAuth, 403 obtain an authorized merchant role; for connector-internal errors refresh/reinstall only the failing connector alias, preserving the working ilwir connection.",
+        "description": "Staff-only read-only check of the connected remote MCP server, current actor's merchant role and role-visible registered examples from the 16 source capability families. Use this after Echo or connector reconnection. A successful result proves only this authenticated tool invocation; family tool names are source-level candidates, NOT promises that other clients have installed them, that writes work or that PC-off acceptance passed. For 401 reconnect OAuth, 403 obtain an authorized merchant role; for connector-internal errors refresh/reinstall only the failing connector alias, preserving the working ilwir connection.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -16789,6 +17307,8 @@
                 "store_brain",
                 "marketing_campaign",
                 "collection_management",
+                "integration_diagnostics",
+                "customer_account",
                 "oauth_reconnect",
                 "buyer_checkout"
               ]

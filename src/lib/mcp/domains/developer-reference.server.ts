@@ -52,7 +52,7 @@ export const aliases = [
   { capability:"list_store_capabilities", tool:"omni_discover_capabilities", caveat:"Use domain=merchant; role-visible source registry only." },
   { capability:"list_tools_by_domain", tool:"omni_discover_capabilities", caveat:"Use domain and cursor; same registry." },
   { capability:"diagnose_tool_error", tool:"omni_get_error_playbook", caveat:"Stable code guidance, not a live incident diagnosis." },
-  { capability:"get_mcp_health", tool:"store_remote_health", caveat:"Merchant staff only; proves this invocation, not all connectors." },
+  { capability:"get_mcp_health", tool:"store_remote_health", caveat:"Legacy merchant-staff diagnostic; the named get_mcp_health is available to authenticated users and proves only its own invocation." },
 ] as const;
 export async function readDeveloper(ctx: ToolContext, run: (principal: Principal) => unknown | Promise<unknown>) {
   try {

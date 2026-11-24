@@ -1,18 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const auth=vi.hoisted(()=>({role:"none" as string,authenticated:false}));
-vi.mock("@/lib/mcp/tools/_staff",()=>({
-  STAFF_ROLES:["admin","super_admin","store_manager","moderator","tournament_manager"],
-  STORE_ROLES:["admin","super_admin","store_manager"],
-  requireStaff:vi.fn(async()=>{
-    const allowed=["admin","super_admin","store_manager","moderator","tournament_manager"];
-    return allowed.includes(auth.role)
-      ? {ok:true,userId:"user",role:auth.role}
-      : {ok:false,code:"forbidden",error:"Staff required"};
-  }),
-  guardStaffError:vi.fn((g)=>({isError:true,structuredContent:{error:{code:g.code}},
-    content:[{type:"text",text:g.error}]})),
-}));
+const auth=vi.hoisted(()=>({role:"none" as string,authenticated:false,extraRoles:[] as string[],unverified:false}));
+// Exercise the production requireStaff and STORE_ROLES, mocking only its RLS RPC.
 vi.mock("@/lib/mcp/tools/_admin",()=>({
+  supabaseForUser:()=>({rpc:vi.fn(async(_name:string,args:{_role:string})=>({
+    data:auth.authenticated&&[auth.role,...auth.extraRoles].includes(args._role),error:null,
+  }))}),
   requireAdmin:vi.fn(async()=>["admin","super_admin"].includes(auth.role)
     ? {ok:true,userId:"user"}:{ok:false,code:"forbidden",error:"Admin required"}),
   guardError:vi.fn((g)=>({isError:true,structuredContent:{error:{code:g.code}},
@@ -24,9 +16,9 @@ vi.mock("@/lib/mcp/tools/_admin",()=>({
 }));
 vi.mock("@/lib/mcp/domains/principal.server",()=>({
   resolveVerifiedPrincipal:vi.fn(async()=>({
-    authenticated:auth.authenticated,
+    authenticated:auth.authenticated&&!auth.unverified,
     staffRole:auth.role==="none"?null:auth.role,
-    staffRoles:auth.role==="none"?[]:[auth.role],isHost:false,
+    staffRoles:auth.role==="none"?[]:[auth.role,...auth.extraRoles],isHost:false,
   })),
 }));
 import discovery from "@/lib/mcp/tools/omni-discover-capabilities";
@@ -47,7 +39,7 @@ function discover(input:Partial<Parameters<typeof discovery.handler>[0]>,
     limit:20,...input},context);
 }
 beforeEach(()=>{
-  auth.role="none";auth.authenticated=false;
+  auth.role="none";auth.authenticated=false;auth.extraRoles=[];auth.unverified=false;
   registerOmniRuntimeTools(["echo","get_my_profile","admin_select",
     "store_manage_kit_prices","omni_discover_capabilities","omni_get_workflow_guide",
     "omni_get_error_playbook"].map(fake) as any);
@@ -142,6 +134,37 @@ describe("Round5 protected workflow guidance",()=>{
     expect(r.structuredContent.result.registered_tools).toEqual([name]);
     expect(r.structuredContent.result.steps.length).toBeGreaterThanOrEqual(4);
     expect(guide.outputSchema?.result.safeParse(r.structuredContent.result).success).toBe(true);
+  });
+  it("covers twenty workflows and scopes integration and account guidance",async()=>{
+    expect(guide.inputSchema.workflow.options).toHaveLength(20);
+    registerOmniRuntimeTools(["get_my_profile","get_my_orders_and_boosts","mark_notifications_read","store_list_integrations","store_get_webhook_deliveries","admin_select"].map(fake) as any);
+    expect((await guide.handler({workflow:"customer_account"},ctx()) as any).isError).toBe(true);
+    auth.authenticated=true;
+    const own=await guide.handler({workflow:"customer_account"},ctx()) as any;
+    expect(own.structuredContent.result.registered_tools).toEqual(["get_my_profile","get_my_orders_and_boosts","mark_notifications_read"]);
+    expect(JSON.stringify(own)).not.toContain("admin_select");
+    expect((await guide.handler({workflow:"integration_diagnostics"},ctx()) as any).isError).toBe(true);
+    auth.role="store_manager";
+    const integrations=await guide.handler({workflow:"integration_diagnostics"},ctx()) as any;
+    expect(integrations.structuredContent.result.registered_tools).toEqual(["store_list_integrations"]);
+    expect(JSON.stringify(integrations)).not.toContain("store_get_webhook_deliveries");
+    auth.extraRoles=["admin"];
+    const dual=await guide.handler({workflow:"integration_diagnostics"},ctx()) as any;
+    expect(dual.structuredContent.result.registered_tools).toEqual(["store_list_integrations","store_get_webhook_deliveries"]);
+    auth.role="moderator";auth.extraRoles=["store_manager"];
+    const secondary=await guide.handler({workflow:"integration_diagnostics"},ctx()) as any;
+    expect(secondary.structuredContent.result.registered_tools).toEqual(["store_list_integrations"]);
+    auth.extraRoles=[];
+    auth.role="admin";
+    expect((await guide.handler({workflow:"integration_diagnostics"},ctx()) as any).structuredContent.result.registered_tools).toEqual(["store_list_integrations","store_get_webhook_deliveries"]);
+    for(const role of ["moderator","tournament_manager"]){
+      auth.role=role;
+      expect((await guide.handler({workflow:"integration_diagnostics"},ctx()) as any).isError).toBe(true);
+    }
+    auth.role="admin";auth.unverified=true;
+    const denied=await guide.handler({workflow:"integration_diagnostics"},ctx()) as any;
+    expect(denied.structuredContent.error.code).toBe("backend_unavailable");
+    expect((await discover({},ctx()) as any).structuredContent.error.code).toBe("backend_unavailable");
   });
   it("denies the new merchant and admin workflows to a customer",async()=>{
     auth.authenticated=true;auth.role="none";
