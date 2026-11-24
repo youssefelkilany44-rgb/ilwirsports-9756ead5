@@ -18,9 +18,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-function signHitpayPayload(payload: Record<string, string>, salt: string): string {
+async function signHitpayPayload(payload: Record<string, string>, salt: string): Promise<string> {
   // Mirror verifyHmac in the webhook handler: sorted key+value concat, HMAC-SHA256, salt as key.
-  const { createHmac } = require("crypto") as typeof import("crypto");
+  // Dynamic import: `require` does not exist in the workerd server runtime.
+  const { createHmac } = await import("node:crypto");
   const keys = Object.keys(payload)
     .filter((k) => k !== "hmac")
     .sort();
@@ -91,7 +92,7 @@ export const replayHitpayCompletedWebhook = createServerFn({ method: "POST" })
       amount: amountStr,
       currency: String((order as any)?.currency ?? "SGD"),
     };
-    payload.hmac = signHitpayPayload(payload, salt);
+    payload.hmac = await signHitpayPayload(payload, salt);
 
     const url = `${origin.replace(/\/+$/, "")}/api/public/webhooks/hitpay`;
     const res = await fetch(url, {
