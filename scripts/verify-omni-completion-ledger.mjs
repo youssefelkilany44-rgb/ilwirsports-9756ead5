@@ -1,11 +1,19 @@
 import { readFileSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
+import {deriveMasterRequirements} from "./omni-master-requirements.mjs";
 import { resolve } from "node:path";
 const root=resolve(import.meta.dirname,"..");
 const stages=["implementation","tests","independent_review","integration","migration","deployment","live_acceptance"];
 const allowed=["NOT_STARTED","IN_PROGRESS","CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED","NOT_APPLICABLE"];
 const present=x=>typeof x==="string"&&x.trim().length>0;
 export function verify(rows,exists=path=>existsSync(resolve(root,path))) {
+ const master=deriveMasterRequirements(readFileSync(resolve(root,"specs/038-omnicommerce/master-specification.md"),"utf8"));
+ const actualById=new Map(rows.map(r=>[r.requirement_id,r]));
+ for(const expected of master){
+  const actual=actualById.get(expected.requirement_id);
+  assert.ok(actual,expected.requirement_id+" missing master obligation");
+  for(const key of ["requirement_text","master_spec_section","assigned_agent","tool_name","shopify_reference"])assert.equal(actual[key],expected[key],expected.requirement_id+" changed "+key);
+ }
  const r5=JSON.parse(readFileSync(resolve(root,"specs/038-omnicommerce/round5-requirements.json"),"utf8"));
  assert.equal(rows.length,778,"760 original plus 18 Round 5 obligations");
  assert.equal(rows.filter(r=>!r.requirement_id.startsWith("R5-")).length,760,"original master row count");

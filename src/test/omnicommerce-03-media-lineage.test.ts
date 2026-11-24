@@ -15,7 +15,7 @@ beforeAll(async()=>{
  await db.exec(readFileSync("supabase/migrations/20261124223100_omnicommerce_media_library.sql","utf8"));
  await db.query("INSERT INTO public.store_media_assets(id,sha256,path,mime,bytes,name,folder,actor) VALUES($1,$2,$3,'image/png',12,'approved','', $4)",[source,sourceSha,"library/"+sourceSha+".png",actor]);
  await db.query("INSERT INTO public.store_media_uploads(id,actor,name,folder,mime,bytes) VALUES($1,$2,'old','', 'image/png',12)",[id(5),actor]);
- await db.exec(readFileSync("specs/omnicommerce-agent03-media/media-lineage.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20261124223750_omnicommerce_media_lineage.sql","utf8"));
 },30000);
 afterAll(()=>db.close());
 const finish=(job:string,sha=resultSha,path="library/"+sha+".webp",user=actor)=>db.query("SELECT (public.finish_store_media_upload($1,$2,$3,$4,$5)).id AS id",[user,job,lease,sha,path]);

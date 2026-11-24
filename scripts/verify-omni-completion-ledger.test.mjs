@@ -12,3 +12,7 @@ test("false deployment fails",()=>{const r=fresh();r[0].stages.deployment="DEPLO
 test("false review fails",()=>{const r=fresh();r[0].stages.independent_review="REVIEWED";assert.throws(()=>verify(r));});
 
 test("round 5 ID replacement fails",()=>{const r=fresh();r.at(-1).requirement_id="R5-X99";assert.throws(()=>verify(r));});
+
+test("master ID substitution with unchanged total fails",()=>{const r=fresh();r[0].requirement_id="L999";assert.throws(()=>verify(r),/missing master obligation/);});
+test("master wording or owner alteration fails",()=>{const r=fresh();r[0].requirement_text="weakened";assert.throws(()=>verify(r),/changed requirement_text/);const q=fresh();q[0].assigned_agent=1;assert.throws(()=>verify(q),/changed assigned_agent/);});
+test("master capability renamed without count change fails",()=>{const r=fresh();r.find(x=>x.tool_name).tool_name="other_tool";assert.throws(()=>verify(r),/changed tool_name/);});

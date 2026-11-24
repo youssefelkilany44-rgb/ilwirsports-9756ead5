@@ -34,7 +34,7 @@ q -f "$old" >/dev/null
 sed '/^-- Keep the legacy enqueue path/,$d' supabase/migrations/20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql > "$tmp/promo.sql"
 q -f "$tmp/promo.sql" >/dev/null
 q -f supabase/migrations/20261022099000_mcp_confirm_token_uses.sql >/dev/null
-q -f specs/omnicommerce-agent04-growth/marketing-email-campaign.sql >/dev/null
+q -f supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql >/dev/null
 admin=00000000-0000-4000-8000-000000000001
 u=00000000-0000-4000-8000-000000000002
 v=00000000-0000-4000-8000-000000000003

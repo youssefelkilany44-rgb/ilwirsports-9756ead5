@@ -1,3 +1,4 @@
+import storeGetRecentErrorsTool from "./tools/store-get-recent-errors";
 import listEmailCampaignsTool from "./tools/store-list-email-campaigns";
 import manageEmailCampaignTool from "./tools/store-manage-email-campaign";
 import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
@@ -493,6 +494,7 @@ export default defineMcp({
     mutateVisualPageTool,
     visualPageReceiptTool,
     listMediaLibraryTool,
+    storeGetRecentErrorsTool,
     listEmailCampaignsTool,
     manageEmailCampaignTool,
     storeGetArticleSkillsTool,

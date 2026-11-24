@@ -124,3 +124,5 @@ add(["list_store_capabilities","list_tools_by_domain","diagnose_tool_error","get
   {domain:"developer",access:"customer",audience:CUSTOMER,authority:"verified identity and canonical role-filtered discovery/health; error-code guidance only",resource_scope:"caller-visible registered metadata, current invocation and documented recovery"});
 
 add(["store_list_email_campaigns","store_manage_email_campaign"], {domain:"ai_operations",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"consented campaign aggregates, actor-signed queue/cancel; never bypass provider policy"});
+
+add(["store_get_recent_errors"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded store error metadata with non-reflective redaction"});
