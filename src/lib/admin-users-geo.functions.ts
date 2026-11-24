@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { readCompleteUsersGeoSource } from "@/lib/admin-users-geo-source";
 import {
   resolveDeclaredCountry,
   COUNTRY_AGGREGATE_PRIVACY_MIN,
@@ -8,11 +10,16 @@ import {
 } from "@/lib/admin-country-coordinates";
 
 async function assertAdmin(supabase: any, userId: string) {
-  const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (error || !data) throw new Error("Forbidden");
+  if (!userId) throw new Error("Forbidden");
+  for (const role of ADMIN_AUTHORITY_ROLES) {
+    const { data, error } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: role,
+    });
+    if (error) throw new Error("Role check unavailable");
+    if (data === true) return;
+  }
+  throw new Error("Forbidden");
 }
 
 /**
@@ -45,64 +52,50 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [
-      profilesRes,
-      sportsRes,
-      prefsRes,
-      presenceRes,
-      classRes,
-      profilesCountRes,
-      realCountRes,
-      privatePrefsRes,
-    ] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
-      supabaseAdmin.from("sports").select("id, name"),
-      supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids").limit(50000),
-      supabaseAdmin
-        .from("user_presence")
-        .select("user_id, last_seen_at")
-        .gte("last_seen_at", d7)
-        .limit(50000),
-      supabaseAdmin.from("account_classifications").select("user_id, account_kind").limit(50000),
-      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
-      supabaseAdmin
-        .from("account_classifications")
-        .select("user_id", { count: "exact", head: true })
-        .eq("account_kind", "real"),
-      supabaseAdmin.from("profiles_private").select("id, preferred_country").limit(50000),
+    const [rawProfiles, sports, prefs, presence, classifications, privatePrefs] = await Promise.all([
+      readCompleteUsersGeoSource("profiles", (from, to) => supabaseAdmin
+        .from("profiles").select("id, city, created_at", { count: "exact" })
+        .order("id").range(from, to), (row) => row.id),
+      readCompleteUsersGeoSource("sports", (from, to) => supabaseAdmin
+        .from("sports").select("id, name", { count: "exact" })
+        .order("id").range(from, to), (row) => row.id),
+      readCompleteUsersGeoSource("sport_preferences", (from, to) => supabaseAdmin
+        .from("user_sport_prefs").select("user_id, favorite_sport_ids", { count: "exact" })
+        .order("user_id").range(from, to), (row) => row.user_id),
+      readCompleteUsersGeoSource("presence", (from, to) => supabaseAdmin
+        .from("user_presence").select("user_id, last_seen_at", { count: "exact" })
+        .gte("last_seen_at", d7).order("user_id").range(from, to), (row) => row.user_id),
+      readCompleteUsersGeoSource("account_classifications", (from, to) => supabaseAdmin
+        .from("account_classifications").select("user_id, account_kind", { count: "exact" })
+        .order("user_id").range(from, to), (row) => row.user_id),
+      readCompleteUsersGeoSource("declared_country", (from, to) => supabaseAdmin
+        .from("profiles_private").select("id, preferred_country", { count: "exact" })
+        .order("id").range(from, to), (row) => row.id),
     ]);
-    const totalProfilesCount = profilesCountRes.count ?? 0;
-    const totalRealCount = realCountRes.count ?? 0;
-
-    const rawProfiles = profilesRes.data ?? [];
     // T023 / FR-008 — orphan profile rows (no auth.users identity) are a
     // data-integrity condition, never an account kind. They are excluded from
     // every metric scope, including the widened internal/test scope, and are
     // never deleted or relabelled. The report is staff-gated and read-only; if
     // it is unavailable we say so rather than silently counting orphans as real.
     const orphanIds = new Set<string>();
-    let orphanScope: "excluded" | "unknown" = "excluded";
-    {
-      const { data: integrity, error: integrityErr } = await (supabase as any).rpc(
-        "get_profile_integrity_report",
-      );
-      if (integrityErr) {
-        orphanScope = "unknown";
-      } else {
-        for (const row of (integrity ?? []) as Array<{ profile_id?: string }>) {
-          if (row?.profile_id) orphanIds.add(row.profile_id);
-        }
-      }
-    }
+    let orphanScope: "excluded" | "unknown" = "unknown";
+    const integrity = await readCompleteUsersGeoSource<{ profile_id: string }>(
+      "profile_integrity",
+      (from, to) => supabase.rpc("get_profile_integrity_report", {}, { count: "exact" })
+        .order("profile_id").range(from, to),
+      (row) => row.profile_id,
+    );
+    for (const row of integrity) orphanIds.add(row.profile_id);
+    orphanScope = "excluded";
     // Default metric scope: `real` only. Internal/test/needs_classification and
     // unclassified (orphaned/no row) accounts are excluded unless the caller
     // explicitly passes includeInternalTest=true. Orphans stay excluded either
     // way — see admin-metric-scope.ts.
     const kindByUser = new Map<string, string>(
-      ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
+      classifications.map((row) => [row.user_id, row.account_kind]),
     );
     const preferredCountryByUser = new Map<string, string | null>(
-      (privatePrefsRes.data ?? []).map((row) => [row.id, row.preferred_country]),
+      privatePrefs.map((row) => [row.id, row.preferred_country]),
     );
     const profiles = selectMetricProfiles(
       rawProfiles,
@@ -114,20 +107,22 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const excludedOrphans = rawProfiles.filter((p: any) => orphanIds.has(p.id)).length;
 
     const sportsById = new Map<string, string>(
-      (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
+      sports.map((sport) => [sport.id, sport.name]),
     );
 
+    const metricProfileIds = new Set(profiles.map((profile) => profile.id));
     const userTopSport = new Map<string, string>();
-    for (const p of prefsRes.data ?? []) {
+    for (const p of prefs) {
+      if (!metricProfileIds.has(p.user_id)) continue;
       const ids: string[] = (p.favorite_sport_ids as any) ?? [];
       if (ids.length) userTopSport.set(p.user_id, sportsById.get(ids[0]) ?? "—");
     }
     // Kept "activeIds" name for local reuse below (7d bucket).
-    const activeIds = new Set<string>((presenceRes.data ?? []).map((r: any) => r.user_id));
+    const activeIds = new Set<string>(presence.map((row) => row.user_id));
     const onlineNowIds = new Set<string>(
-      (presenceRes.data ?? [])
-        .filter((r: any) => r.last_seen_at && r.last_seen_at >= online)
-        .map((r: any) => r.user_id),
+      presence
+        .filter((row) => row.last_seen_at && row.last_seen_at >= online)
+        .map((row) => row.user_id),
     );
 
     type Bucket = {
@@ -157,7 +152,10 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       if (onlineNowIds.has(p.id)) onlineNow++;
       if (activeIds.has(p.id)) active7d++;
       if (p.created_at) {
-        const key = p.created_at.slice(0, 7); // YYYY-MM
+        const created = Date.parse(p.created_at);
+        if (!Number.isFinite(created)) throw new Error("User analytics source unavailable: profile_timestamp");
+        // Malaysia calendar month, independent of the execution host timezone.
+        const key = new Date(created + 8 * 60 * 60 * 1000).toISOString().slice(0, 7);
         monthGrowth.set(key, (monthGrowth.get(key) ?? 0) + 1);
       }
       const coord = resolveCity(p.city);
@@ -250,7 +248,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       countryFallbacks: Array.from(countryFallbacks.values())
         .filter((bucket) => bucket.count >= minimumGroupCount),
       totals: {
-        users: includeInternalTest ? totalProfilesCount : totalRealCount,
+        users: profiles.length,
         countries: countrySet.size,
         topCity,
         onlineNow,
@@ -266,5 +264,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       },
       growth,
       topSports,
+      reportingTimezone: "Asia/Kuala_Lumpur" as const,
+      sourceCompleteness: "complete" as const,
     };
   });

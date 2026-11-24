@@ -22,6 +22,11 @@ vi.mock("@/lib/current-user", () => ({
   currentSession: async () => ({ access_token: "token-abcdefghijklmnop" }),
   currentUserId: async () => "user-1",
 }));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: {
+    getState: () => ({ authConfirmed: true, actorRevision: 0, user: { id: "user-1" } }),
+  },
+}));
 vi.mock("@/lib/server-fn-client-breadcrumb", () => ({
   getLastServerFnBreadcrumb: () => null,
 }));

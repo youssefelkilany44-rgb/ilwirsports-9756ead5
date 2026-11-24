@@ -10,6 +10,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: () => ({ insert: vi.fn(async () => ({ error: null })) }) },
 }));
 vi.mock("@/lib/current-user", () => ({ currentUserId: async () => null }));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: { getState: () => ({ authConfirmed: true, actorRevision: 0, user: null }) },
+}));
 
 import {
   __getPendingAnalyticsForTests,

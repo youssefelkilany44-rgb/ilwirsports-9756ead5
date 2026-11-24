@@ -6,7 +6,15 @@
  * `analytics_events` table in Supabase for funnel dashboards.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { currentUserId } from "@/lib/current-user";
+import { authBoot } from "@/lib/auth-boot";
+import {
+  analyticsActorStillCurrent,
+  captureAnalyticsContext,
+  readAnalyticsAdsConsent,
+  resetAnalyticsContextForTests,
+  type AnalyticsEmissionContext,
+} from "@/lib/analytics-emission-context";
+import { snapshotAnalyticsProps } from "@/lib/analytics-payload";
 import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
 import { isWorshipContext } from "@/lib/worship-privacy";
 import { emitGa4SessionConversion } from "@/lib/ga4-session-conversions";
@@ -33,31 +41,11 @@ export type AnalyticsEvent = {
   name: string;
   props?: Record<string, unknown>;
   ts: number;
+  context: Pick<AnalyticsEmissionContext, "auth" | "sessionId" | "path" | "advertisingConsent">;
 };
 
 const buffer: AnalyticsEvent[] = [];
 const MAX_BUFFER = 200;
-
-// Per-tab session id used to dedupe / group events.
-let sessionId: string | null = null;
-function getSessionId() {
-  if (typeof window === "undefined") return "ssr";
-  if (sessionId) return sessionId;
-  try {
-    const k = "ilwir.analytics.sid";
-    let s = sessionStorage.getItem(k);
-    if (!s) {
-      s =
-        (crypto.randomUUID?.() as string) ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      sessionStorage.setItem(k, s);
-    }
-    sessionId = s;
-    return s;
-  } catch {
-    sessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    return sessionId;
-  }
-}
 
 // Idempotency guard: event keys that should only ever fire once per browser.
 // Two-layer guard:
@@ -111,6 +99,9 @@ export function track(name: string, props?: Record<string, unknown>) {
   // log and persistence, so no downstream subscriber can observe the visit.
   if (typeof location !== "undefined" && isWorshipContext(location.pathname)) return;
   if (isWorshipEvent(name, props)) return;
+  // Synchronous, before callbacks or awaits: later auth changes must never
+  // relabel an event or resurrect an old A -> B -> A batch.
+  const context = captureAnalyticsContext(authBoot.getState());
   // Optional short-window dedupe: caller can pass `__dedupe_key` (and optional
   // `__dedupe_ms`) to suppress a duplicate fired within the window. Used to
   // ride out races between realtime push + polling refetch.
@@ -118,7 +109,7 @@ export function track(name: string, props?: Record<string, unknown>) {
     const dk = (props as any).__dedupe_key as string | undefined;
     if (dk) {
       const ms = ((props as any).__dedupe_ms as number | undefined) ?? 1500;
-      if (isRecentDuplicate(`${name}::${dk}`, ms)) return;
+      if (isRecentDuplicate(`${context.sessionId}:${name}::${dk}`, ms)) return;
     }
   }
   // Strip internal hints before persisting so they don't leak into storage.
@@ -129,7 +120,15 @@ export function track(name: string, props?: Record<string, unknown>) {
     void __dedupe_ms;
     cleanProps = rest;
   }
-  const event: AnalyticsEvent = { name, props: cleanProps, ts: Date.now() };
+  cleanProps = snapshotAnalyticsProps(cleanProps);
+  const event: AnalyticsEvent = Object.freeze({
+    name, props: cleanProps, ts: Date.now(),
+    // Window subscribers and debug buffers do not need the private actor id.
+    context: Object.freeze({
+      auth: context.auth, sessionId: context.sessionId,
+      path: context.path, advertisingConsent: context.advertisingConsent,
+    }),
+  });
   buffer.push(event);
   if (buffer.length > MAX_BUFFER) buffer.shift();
 
@@ -150,9 +149,14 @@ export function track(name: string, props?: Record<string, unknown>) {
     // Only confirmed join/host outcomes become privacy-minimal GA4 signals.
     // This is downstream of worship exclusion and short-window dedupe, and
     // does not include session, venue, user, phone or payment identifiers.
-    emitGa4SessionConversion(name, cleanProps);
+    // First-party operational analytics and advertising permission are
+    // distinct. A future consent grant cannot authorize an older event.
+    if (context.advertisingConsent === "granted" &&
+        readAnalyticsAdsConsent() === "granted") {
+      emitGa4SessionConversion(name, cleanProps);
+    }
     // Batched, fire-and-forget persistence. Never block the UI or surface errors.
-    enqueuePersist(event);
+    enqueuePersist(event, context);
   }
 }
 
@@ -177,6 +181,9 @@ type PendingRow = {
   props: Record<string, unknown>;
   session_id: string;
   path: string | null;
+  user_id: string | null;
+  created_at: string;
+  context: AnalyticsEmissionContext;
 };
 
 const FLUSH_INTERVAL_MS = 15_000;
@@ -191,6 +198,14 @@ let pending: PendingRow[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let pausedUntil = 0;
 let lifecycleBound = false;
+let flushInFlight: Promise<void> | null = null;
+const persistenceHealth = {
+  persisted: 0,
+  droppedStaleActor: 0,
+  droppedUnconfirmedActor: 0,
+  droppedOverflow: 0,
+  failedBatches: 0,
+};
 
 function shouldPersist(name: string): boolean {
   if (DROP_PERSIST.has(name)) return false;
@@ -220,48 +235,92 @@ function scheduleFlush() {
   }, FLUSH_INTERVAL_MS);
 }
 
-function enqueuePersist(event: AnalyticsEvent) {
+function enqueuePersist(event: AnalyticsEvent, context: AnalyticsEmissionContext) {
   if (!shouldPersist(event.name)) return;
   // 021 FR-042 — second gate: even an event emitted from another surface that
   // carries a worship path must never reach the database.
-  const path = typeof location !== "undefined" ? location.pathname : null;
+  const path = event.context.path;
   if (path && isWorshipContext(path)) return;
   bindLifecycle();
   pending.push({
     name: event.name,
     props: event.props ?? {},
-    session_id: getSessionId(),
+    session_id: context.sessionId,
+    user_id: context.userId,
+    created_at: new Date(event.ts).toISOString(),
+    context,
     path,
   });
-  if (pending.length > MAX_PENDING) pending.splice(0, pending.length - MAX_PENDING);
+  if (pending.length > MAX_PENDING) {
+    persistenceHealth.droppedOverflow += pending.length - MAX_PENDING;
+    pending.splice(0, pending.length - MAX_PENDING);
+  }
   if (pending.length >= FLUSH_AT) void flushAnalytics();
   else scheduleFlush();
 }
 
-/** Flush queued analytics rows as ONE array insert. Never throws. */
-export async function flushAnalytics(): Promise<void> {
+/**
+ * Flush only rows from the current, confirmed actor tenure. Do not reattribute
+ * stale rows or retry an ambiguous failed insert. Existing RLS remains the
+ * final boundary if the SDK token changes while the request is in flight.
+ */
+export function flushAnalytics(): Promise<void> {
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
-  if (pending.length === 0) return;
+  if (flushInFlight) return flushInFlight;
+  if (pending.length === 0) return Promise.resolve();
   if (Date.now() < pausedUntil) {
     scheduleFlush();
-    return;
+    return Promise.resolve();
   }
-  const batch = pending;
+  const actor = authBoot.getState();
+  const batch = pending.filter((row) => {
+    if (row.context.auth === "unconfirmed") {
+      persistenceHealth.droppedUnconfirmedActor++;
+      return false;
+    }
+    if (!analyticsActorStillCurrent(row.context, actor)) {
+      persistenceHealth.droppedStaleActor++;
+      return false;
+    }
+    return true;
+  });
   pending = [];
-  try {
-    const uid = await currentUserId();
-    const { error } = await supabase
-      .from("analytics_events")
-      .insert(batch.map((r) => ({ ...r, props: r.props as any, user_id: uid })));
-    if (error) pausedUntil = Date.now() + FAILURE_PAUSE_MS;
-  } catch {
-    // Analytics must never break the app. Batch is dropped.
-    pausedUntil = Date.now() + FAILURE_PAUSE_MS;
-  }
-  if (pending.length > 0) scheduleFlush();
+  if (batch.length === 0) return Promise.resolve();
+  flushInFlight = (async () => {
+    try {
+      const rows = batch.map(({ context, ...row }) => ({
+        ...row,
+        props: {
+          ...row.props,
+          __analytics: {
+            version: 2,
+            timestamp_basis: "client_emitted",
+            auth: context.auth,
+            advertising_consent: context.advertisingConsent,
+          },
+        },
+      }));
+      const { error } = await supabase.from("analytics_events").insert(rows as any);
+      if (error) throw error;
+      persistenceHealth.persisted += rows.length;
+    } catch {
+      // Nonblocking and bounded; an unknown insert outcome is not safe to retry.
+      persistenceHealth.failedBatches++;
+      pausedUntil = Date.now() + FAILURE_PAUSE_MS;
+    }
+  })().finally(() => {
+    flushInFlight = null;
+    if (pending.length > 0) scheduleFlush();
+  });
+  return flushInFlight;
+}
+
+/** Aggregate diagnostics only; no actor ids, payloads or private paths. */
+export function getAnalyticsPersistenceHealth() {
+  return { ...persistenceHealth, pending: pending.length, inFlight: flushInFlight !== null };
 }
 
 export function __getPendingAnalyticsForTests(): readonly PendingRow[] {
@@ -280,6 +339,10 @@ export function __resetAnalyticsBufferForTests() {
   buffer.length = 0;
   pending = [];
   pausedUntil = 0;
+  resetAnalyticsContextForTests();
+  for (const key of Object.keys(persistenceHealth) as (keyof typeof persistenceHealth)[]) {
+    persistenceHealth[key] = 0;
+  }
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;

@@ -29,7 +29,25 @@ export function UsersAnalytics() {
     );
   }
 
-  const totals = q.data?.totals;
+  if (q.isError || !q.data?.totals) {
+    return (
+      <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-foreground">
+        <p className="font-semibold">User analytics could not be loaded</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Counts are unavailable until the data request succeeds.
+        </p>
+        <button
+          type="button"
+          onClick={() => void q.refetch()}
+          className="mt-3 min-h-11 rounded-lg border border-rose-300/40 px-4 font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const totals = q.data.totals;
   const growth = q.data?.growth ?? [];
   const topSports = q.data?.topSports ?? [];
   const topCities = (q.data?.cities ?? [])
@@ -40,11 +58,11 @@ export function UsersAnalytics() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Stat label="Total users" value={totals?.users ?? 0} />
-        <Stat label="Countries" value={totals?.countries ?? 0} />
-        <Stat label="Online now" value={(totals as any)?.onlineNow ?? 0} />
-        <Stat label="Active (7d)" value={(totals as any)?.active7d ?? totals?.activeNow ?? 0} />
-        <Stat label="Unmapped city" value={totals?.unmapped ?? 0} />
+        <Stat label="Total users" value={totals.users} />
+        <Stat label="Countries" value={totals.countries} />
+        <Stat label="Online now" value={totals.onlineNow} />
+        <Stat label="Active (7d)" value={totals.active7d} />
+        <Stat label="Unmapped city" value={totals.unmapped} />
       </div>
 
       <Card title="Signups per month">
@@ -124,11 +142,11 @@ export function UsersAnalytics() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+function Stat({ label, value }: { label: string; value: number | string | null | undefined }) {
   return (
     <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/30 p-3">
       <div className="text-[10px] uppercase tracking-wide text-emerald-200/50">{label}</div>
-      <div className="mt-1 text-lg font-semibold text-emerald-50">{value}</div>
+      <div className="mt-1 text-lg font-semibold text-emerald-50">{value ?? "Unavailable"}</div>
     </div>
   );
 }
