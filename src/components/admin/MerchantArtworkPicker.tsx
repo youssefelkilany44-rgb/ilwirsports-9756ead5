@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { uploadMerchantArtwork, listMerchantArtwork } from "@/lib/store/merchant-artwork.functions";
+import {MediaLibrary} from "./MediaLibrary";
 import { captureVideoFrame } from "@/lib/store/capture-video-frame";
 
 type Props={label:string;value:string|null;onChange:(url:string|null)=>void;videoUrl?:string|null};
@@ -10,6 +11,7 @@ export function MerchantArtworkPicker({label,value,onChange,videoUrl}:Props){
  const [assets,setAssets]=useState<{path:string;publicUrl:string}[]>([]);
  const [next,setNext]=useState<number|null>(0);
  const [open,setOpen]=useState(false);
+ const [shared,setShared]=useState(false);
  const [licensed,setLicensed]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState<string|null>(null);
@@ -42,6 +44,8 @@ export function MerchantArtworkPicker({label,value,onChange,videoUrl}:Props){
    <button type="button" disabled={busy} onClick={()=>void run(()=>load(0))} className="min-h-11 rounded-lg border px-3 text-sm">Browse artwork</button>
    <button type="button" disabled={busy||!value} onClick={()=>onChange(null)} className="min-h-11 rounded-lg border px-3 text-sm">Clear reference</button>
   </div>
+  <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setShared(v=>!v)}>{shared?"Close shared library":"Open shared library"}</button>
+  {shared&&<MediaLibrary imagesOnly onSelect={a=>{onChange(a.publicUrl);setShared(false)}}/>}
   {open&&<div className="space-y-2">
    {assets.length===0&&<p className="text-xs">No uploaded artwork found.</p>}
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{assets.map(asset=><button key={asset.path} type="button" disabled={busy} onClick={()=>{onChange(asset.publicUrl);setOpen(false)}} className="min-w-0 rounded-lg border p-1" aria-label={"Choose "+asset.path}><img src={asset.publicUrl} alt="" loading="lazy" className="h-24 w-full object-contain"/><span className="block truncate text-xs">{asset.path.split("/").pop()}</span></button>)}</div>
