@@ -21,7 +21,14 @@ vi.mock("@/lib/store-preview.functions", () => ({
   addPreviewCartItem: mocks.addPreview,
   getPreviewCart: mocks.getPreviewCart,
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: () => ({}), validator: () => ({ server: () => ({}) }) }),
+  createServerFn: () => {
+    const chain = { middleware: () => chain, inputValidator: () => chain, validator: () => chain, handler: () => vi.fn().mockResolvedValue(null) };
+    return chain;
+  },
+}));
 vi.mock("@/lib/store-boosts.functions", () => ({
   getMyActiveBoost: () => Promise.resolve(null),
 }));
@@ -84,13 +91,13 @@ const product = (variants: Array<Record<string, unknown>>, extra: Record<string,
 
 function renderCard(
   variants: Array<Record<string, unknown>>,
-  props: { source?: "live" | "preview"; mode?: "real" | "sandbox"; preorder?: boolean } = {},
+  props: { source?: "live" | "preview"; mode?: "real" | "sandbox"; preorder?: boolean; extra?: Record<string, unknown> } = {},
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <StorefrontProductCard
-        p={product(variants, { preorder: props.preorder ?? false }) as any}
+        p={product(variants, { preorder: props.preorder ?? false, ...props.extra }) as any}
         source={props.source ?? "live"}
         mode={props.mode ?? "real"}
       />
@@ -110,6 +117,13 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("store quick add", () => {
+  it("routes a free digital product to its details rather than claiming or charging from the grid", () => {
+    renderCard([], { extra: { title: "Free workbook", product_kind: "digital_download", billing_model: "free", price_cents: 0 } });
+    fireEvent.click(screen.getByRole("button", { name: "Get it free: Free workbook" }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/product/$slug", params: { slug: "alpha" } });
+    expect(mocks.addLive).not.toHaveBeenCalled();
+    expect(screen.queryByText("store.quickAdd.soldOut")).toBeNull();
+  });
   it("directly adds a single live variant without navigating to the PDP", async () => {
     renderCard([{ id: "variant-1", size: "M", stock: 2 }]);
 
@@ -208,12 +222,12 @@ describe("store quick add", () => {
     resolve({ ok: true });
   });
 
-  it("renders a round gold button with + icon and aria-label instead of text label", () => {
+  it("renders a visible labelled action with icon and accessible name", () => {
     renderCard([{ id: "variant-1", size: "M", stock: 2 }]);
     const button = screen.getByRole("button", { name: "store.quickAdd.add" });
     expect(button).toBeTruthy();
     expect(button.querySelector("svg")).toBeTruthy();
-    expect(button.textContent).toBe("");
+    expect(button.textContent).toBe("Add to bag");
   });
 
   it("renders header cart link with data-cart-fly-target and cart count badge", async () => {

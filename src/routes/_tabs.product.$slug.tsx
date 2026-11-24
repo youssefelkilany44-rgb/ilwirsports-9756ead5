@@ -262,6 +262,9 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { property: "product:price:amount", content: price },
       { property: "product:price:currency", content: seo.currency },
       { property: "og:image", content: shareImage },
+      { property: "og:image:secure_url", content: shareImage },
+      { property: "og:image:alt", content: seo.title },
+      { name: "twitter:image:alt", content: seo.title },
       ...(shareImageType ? [{ property: "og:image:type", content: shareImageType }] : []),
       { name: "twitter:image", content: shareImage },
       // Video-as-cover: emit og:video + twitter:player so FB/Twitter can

@@ -291,8 +291,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   }, [isLoading, isFetching, isError, products.length]);
 
   const heroSection = useMemo<StorefrontSection | null>(() => {
-    const hero = sections.find((s) => (s.kind ?? "").toLowerCase() === "hero");
-    return hero ?? sections[0] ?? null;
+    return sections.find((s) => ["hero", "hero_banner"].includes((s.kind ?? "").toLowerCase())) ?? null;
   }, [sections]);
 
   // CH2: real countdown section (kind === "countdown"). The section already
@@ -305,7 +304,8 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
   const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
   const heroCandidates = jerseys.length > 0 ? jerseys : eligibleHeroProducts;
-  const heroProduct = heroCandidates.find(p => heroSection?.cta_href === "/product/" + p.slug) ?? heroCandidates[0];
+  const explicitlyFeatured = physical.find(p => p.id === heroSection?.featured_product_id);
+  const heroProduct = explicitlyFeatured ?? heroCandidates.find(p => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
   const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
@@ -436,7 +436,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       {/* Search/filter results start at the top rather than below a full hero. */}
       {!filtering && <Reveal reduced={reduced}>
         <HeroBanner
-          section={heroProduct && heroSection?.cta_href === ("/product/" + heroProduct.slug) ? heroSection : null}
+          section={heroProduct && heroSection?.featured_product_id === heroProduct.id ? null : heroProduct && heroSection?.cta_href === ("/product/" + heroProduct.slug) ? heroSection : null}
           fallback={heroProduct}
           source={source}
         />
@@ -692,6 +692,8 @@ function HeroBanner({
                 src={image}
                 alt={headline}
                 width={1080}
+                height={1350}
+                resizeMode="contain"
                 sizes="100vw"
                 loading="eager"
                 fetchPriority="high"
@@ -1013,6 +1015,9 @@ export function StorefrontProductCard({
   // read off the row directly. Never a badge and never a price.
   const cardKind = (p as { product_kind?: string | null }).product_kind ?? null;
   const kindLabel = kindDisplayLabel(cardKind);
+  const nonParcelDirect = cardKind === "digital_download" || cardKind === "external_link";
+  const needsProductPage = nonParcelDirect || p.customer_input_schema != null;
+  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1060,11 +1065,11 @@ export function StorefrontProductCard({
   };
 
   return (
-    <div className="group relative h-full overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-colors duration-150 hover:border-gold/40 focus-within:border-gold/60 motion-reduce:transition-none">
+    <div className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-colors duration-150 hover:border-gold/40 focus-within:border-gold/60 motion-reduce:transition-none">
       <ProductLink
         source={source}
         slug={p.slug}
-        className="block"
+        className="flex min-w-0 flex-1 flex-col"
         onNavigate={() =>
           trackSelectItem({
             item_id: p.id,
@@ -1087,7 +1092,10 @@ export function StorefrontProductCard({
             <SmartImage
               src={cardThumb}
               alt={p.title}
-              width={320}
+              width={480}
+              height={600}
+              resizeMode="contain"
+              quality={86}
               sizes="(max-width: 640px) 50vw, 320px"
               surface="store-grid"
               className="h-full w-full object-contain"
@@ -1114,14 +1122,14 @@ export function StorefrontProductCard({
         )}
         </div>
 
-        <div className="flex min-h-[118px] items-start justify-between gap-2 p-3 pe-14">
+        <div className="flex min-h-[142px] flex-1 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="min-w-0">
-          <p className="line-clamp-2 min-h-[2.5rem] font-display text-[13px] leading-5 font-semibold text-pearl">{p.title}</p>
+          <p className="line-clamp-3 min-h-[3.75rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl" title={p.title}>{p.title}</p>
           {kindLabel && (
             <p
               data-testid="store-card-kind"
               data-kind={cardKind}
-              className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80"
+              className="mt-1 break-words text-[11px] font-medium leading-4 text-mist"
             >
               {kindLabel}
             </p>
@@ -1132,7 +1140,7 @@ export function StorefrontProductCard({
               {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
             </p>
           )}
-          {purchasableVariants.length === 0 && (
+          {!nonParcelDirect && purchasableVariants.length === 0 && (
             <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
               {t("store.quickAdd.soldOut")}
             </p>
@@ -1143,8 +1151,9 @@ export function StorefrontProductCard({
       <div className="absolute end-2 top-2 z-10">
         <WishlistButton productId={p.id} variant="overlay" />
       </div>
-      {purchasableVariants.length === 0 ? (
-        <div className="absolute bottom-3 end-3 z-10">
+      <div className="flex min-h-[56px] items-center justify-end gap-2 border-t border-border/60 px-3 py-2">
+      {!nonParcelDirect && purchasableVariants.length === 0 ? (
+        <div>
           <WishlistButton productId={p.id} variant="inline" notify />
         </div>
       ) : (
@@ -1152,11 +1161,15 @@ export function StorefrontProductCard({
           ref={triggerRef}
           type="button"
           disabled={isPending}
-          aria-label={p.customer_input_schema != null ? `Configure ${p.title}` : t("store.quickAdd.add")}
+          aria-label={needsProductPage ? cardActionLabel + ": " + p.title : t("store.quickAdd.add")}
           aria-busy={isPending}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (needsProductPage) {
+              navigate({ to: (source === "preview" ? "/admin/store/preview/product/$slug" : "/product/$slug") as any, params: { slug: p.slug } } as never);
+              return;
+            }
             const rect = event.currentTarget.getBoundingClientRect();
             // Quick-add always drops the default (first available) variant
             // straight into the cart — no chooser on the grid. Shoppers who
@@ -1165,7 +1178,7 @@ export function StorefrontProductCard({
               void selectVariant(purchasableVariants[0], rect);
             }
           }}
-          className="absolute bottom-3 end-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-2 text-xs font-semibold text-onyx transition-colors focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1174,8 +1187,10 @@ export function StorefrontProductCard({
               ? <PencilLine className="h-4 w-4" />
               : <Plus className="h-4 w-4 stroke-[2.5]" />
           )}
+          <span>{cardActionLabel}</span>
         </button>
       )}
+      </div>
     </div>
   );
 }
@@ -1239,11 +1254,11 @@ function StorefrontVideoCover({
   // an early return placed above a hook changes the hook count between renders
   // and throws React #300 ("rendered fewer hooks than expected").
   if (failed && stillImg) {
-    return <img src={stillImg} alt={alt} className="h-full w-full object-cover" />;
+    return <img src={stillImg} alt={alt} className="h-full w-full object-contain" />;
   }
   if (reduced || !src) {
     return poster ? (
-      <img src={poster} alt={alt} className="h-full w-full object-cover" />
+      <img src={poster} alt={alt} className="h-full w-full object-contain" />
     ) : (
       <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
     );
@@ -1273,7 +1288,7 @@ function StorefrontVideoCover({
         preload="metadata"
         aria-label={alt}
         onError={() => setFailed(true)}
-        className="relative h-full w-full object-cover"
+        className="relative h-full w-full object-contain"
       />
     </div>
   );

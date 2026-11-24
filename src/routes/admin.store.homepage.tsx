@@ -11,6 +11,7 @@ import { Plus, Trash2, X, Image as ImageIcon, LayoutGrid, Award, Timer, ListOrde
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
+import { listProducts } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/store/homepage")({ component: HomepagePage });
 
@@ -213,6 +214,9 @@ function SectionDialog({
     sort: editing.sort ?? 0,
     status: editing.status || "draft",
   });
+  const getProducts = useServerFn(listProducts);
+  const { data: catalog, isLoading: catalogLoading, error: catalogError } = useQuery({ queryKey: ["admin-products"], queryFn: () => getProducts(), enabled: v.kind === "hero_banner" });
+  const featuredChoices = (catalog ?? []).filter((p) => p.is_active === true && p.status !== "archived" && p.status !== "draft");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [payloadText, setPayloadText] = useState(JSON.stringify(v.payload, null, 2));
   const [payloadError, setPayloadError] = useState<string | null>(null);
@@ -235,7 +239,7 @@ function SectionDialog({
       }
     }
     // Friendly required-field validation
-    if (v.kind === "hero_banner" && !((finalPayload as any).headline || v.title)) {
+    if (v.kind === "hero_banner" && !((finalPayload as any).headline || v.title || (finalPayload as any).featured_product_id)) {
       setPayloadError("Add a headline (or an internal title) so shoppers see something.");
       return;
     }
@@ -285,6 +289,14 @@ function SectionDialog({
           {/* Kind-specific structured fields */}
           {v.kind === "hero_banner" && (
             <div className="grid gap-3">
+              <Field label="Featured product (published catalog)">
+                <select className={inputCls} value={v.payload.featured_product_id ?? ""} onChange={e => setField("featured_product_id", e.target.value || null)} disabled={catalogLoading || !!catalogError}>
+                  <option value="">Default: ILWIR Obsidian Energy</option>
+                  {featuredChoices.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">Uses the selected product’s current title, image, price and link when the homepage version is published. Draft and unavailable items are excluded.</p>
+                {catalogError && <p role="alert" className="text-xs text-red-300">Could not load products. Try reopening the editor.</p>}
+              </Field>
               <Field label="Eyebrow (small tag above headline)">
                 <input
                   value={v.payload.eyebrow ?? ""}

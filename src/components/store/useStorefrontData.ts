@@ -128,6 +128,7 @@ export type StorefrontSection = {
   image_url?: string | null;
   cta_label?: string | null;
   cta_href?: string | null;
+  featured_product_id?: string | null;
   sort?: number | null;
 };
 
@@ -148,7 +149,8 @@ function normalizeSection(s: any): StorefrontSection {
     sub: p.sub ?? p.subtitle ?? s.sub ?? null,
     image_url: p.image_url ?? p.hero_url ?? s.image_url ?? null,
     cta_label: p.cta_label ?? s.cta_label ?? null,
-    cta_href: p.cta_href ?? s.cta_href ?? null,
+    cta_href: p.cta_href ?? p.cta_url ?? s.cta_href ?? null,
+    featured_product_id: typeof p.featured_product_id === 'string' ? p.featured_product_id : null,
     sort: s.sort ?? null,
   };
 }
