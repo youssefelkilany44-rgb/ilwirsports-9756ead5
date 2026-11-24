@@ -70,8 +70,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             wrapper keeps the responsive width ramp + bottom padding but is a
             plain div; the comment on the class ramp is preserved below. */}
         <div
+          id="app-shell-content"
+          tabIndex={-1}
           data-testid="app-shell-content"
-          className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl flex-1"
+          className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl flex-1 scroll-mt-24"
           style={{ paddingBottom: isProductDetail
             ? "var(--kb-inset, 0px)"
             : "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}

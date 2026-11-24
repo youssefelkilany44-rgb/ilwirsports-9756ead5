@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { SkipToContent } from "@/components/navigation/SkipToContent";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
 import { MonetagDirectLinkCard, isMonetagPublicFooterRoute } from "@/components/ads/MonetagDirectLinkCard";
@@ -923,6 +924,7 @@ function RootComponent() {
       {/* One place, app-wide: honour the OS "reduce motion" preference for
           every framer-motion animation that doesn't check it itself. */}
       <MotionConfig reducedMotion="user">
+      <SkipToContent />
       <FeatureFlagsProvider>
         <RegionProvider>
           <PlayerIdentityProvider>
@@ -995,7 +997,7 @@ function RootComponent() {
                   );
                 }}
               >
-                <main id="main-content" className="min-w-0 overflow-x-hidden">
+                <main id="main-content" tabIndex={-1} className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
                 {pathname === "/" && <MonetagVignetteLive enabled={adNetwork.enabledProviders.includes("monetag") && adNetwork.monetagAccountApproved === true} />}
