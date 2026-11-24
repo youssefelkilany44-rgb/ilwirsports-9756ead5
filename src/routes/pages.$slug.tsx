@@ -1,3 +1,4 @@
+import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 import {createFileRoute,notFound} from "@tanstack/react-router";
 import {readLiveVisualPageFn,getVisualCatalogFn} from "@/lib/store/visual-page.functions";
 import {VisualPageRenderer} from "@/components/store/VisualPageRenderer";
@@ -17,9 +18,9 @@ export const Route=createFileRoute("/pages/$slug")({
   if(!loaderData)return {meta:[{name:"robots",content:"noindex,nofollow"}]};
   const {page}=loaderData,doc=page.document;
   const canonical=brandedUrl("/pages/"+page.slug);
-  const image=doc.ogImage?(doc.ogImage.startsWith("/")?brandedUrl(doc.ogImage):doc.ogImage):brandedUrl("/og-default.jpg");
+  const image=entitySocialImage(doc.ogImage);
   const title=doc.title+" | "+APP_BRAND;
-  return {meta:[{title},{name:"description",content:doc.description},{name:"robots",content:"index,follow"},{property:"og:title",content:title},{property:"og:description",content:doc.description},{property:"og:url",content:canonical},{property:"og:image",content:image},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"},{name:"twitter:image",content:image}],links:[{rel:"canonical",href:canonical}]};
+  return {meta:[{title},{name:"description",content:doc.description},{name:"robots",content:"index,follow"},{property:"og:title",content:title},{property:"og:description",content:doc.description},{property:"og:url",content:canonical},{property:"og:type",content:"website"},...entitySocialMeta({title,description:doc.description,image})],links:[{rel:"canonical",href:canonical}]};
  },
  component:()=>{const {page,products}=Route.useLoaderData();return <main className="mx-auto max-w-7xl px-2 py-4 sm:px-6"><nav aria-label="Store navigation" className="mb-4 flex items-center justify-between px-2"><a href="/store" className="min-h-11 py-3 text-sm font-semibold">ILWIR SPORTS · Store</a></nav><VisualPageRenderer document={page.document} products={products}/></main>;},
 });

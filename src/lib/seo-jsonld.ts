@@ -45,7 +45,7 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
     dateModified: i.dateModified ?? i.datePublished,
     mainEntityOfPage: { "@type": "WebPage", "@id": i.url },
     author: {
-      "@type": i.authorName ? "Person" : "Organization",
+      "@type": i.authorName && i.authorName !== "ILWIR Editorial" ? "Person" : "Organization",
       name: i.authorName ?? APP_BRAND,
       url:
         i.authorName === "ILWIR Editorial" ? `${APP_ORIGIN}/authors/ilwir-editorial` : APP_ORIGIN,
@@ -62,7 +62,7 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
 // ---- E-E-A-T graph nodes (Phase-5 authority) -----------------------------
 
 export const ORG_ID = `${APP_ORIGIN}#organization`;
-export const EDITORIAL_PERSON_ID = `${APP_ORIGIN}/authors/ilwir-editorial#person`;
+export const EDITORIAL_ORGANIZATION_ID = `${APP_ORIGIN}/authors/ilwir-editorial#organization`;
 export const EDITORIAL_PROFILE_ID = `${APP_ORIGIN}/authors/ilwir-editorial#profile`;
 
 export function buildOrganizationNode() {
@@ -80,15 +80,15 @@ export function buildOrganizationNode() {
   };
 }
 
-export function buildEditorialPersonNode() {
+export function buildEditorialOrganizationNode() {
   const profileUrl = `${APP_ORIGIN}/authors/ilwir-editorial`;
   return {
-    "@type": "Person",
-    "@id": EDITORIAL_PERSON_ID,
+    "@type": "Organization",
+    "@id": EDITORIAL_ORGANIZATION_ID,
     name: "ILWIR Editorial",
     url: profileUrl,
     mainEntityOfPage: { "@id": EDITORIAL_PROFILE_ID },
-    worksFor: { "@id": ORG_ID },
+    parentOrganization: { "@id": ORG_ID },
     knowsAbout: [
       "Sports community building",
       "Futsal",
@@ -180,7 +180,7 @@ export function buildArticleGraph(input: {
 }) {
   const article = buildArticleJsonLd(input.article) as any;
   const isEditorial = input.article.authorName === "ILWIR Editorial";
-  if (isEditorial) article.author = { "@id": EDITORIAL_PERSON_ID };
+  if (isEditorial) article.author = { "@id": EDITORIAL_ORGANIZATION_ID };
   article.publisher = { "@id": ORG_ID };
   delete article["@context"];
 
@@ -188,7 +188,7 @@ export function buildArticleGraph(input: {
   breadcrumb["@id"] = `${input.article.url}#breadcrumb`;
 
   const graph: unknown[] = [article, buildOrganizationNode(), breadcrumb];
-  if (isEditorial) graph.push(buildEditorialPersonNode());
+  if (isEditorial) graph.push(buildEditorialOrganizationNode());
   // Do not misattribute articles by an independent writer to the founder.
   // Founder credentials belong only to an actual founder byline.
   if (!isEditorial && isVerifiedFounderByline(input.article.authorName)) {

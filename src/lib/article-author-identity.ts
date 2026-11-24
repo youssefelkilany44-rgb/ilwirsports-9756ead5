@@ -4,8 +4,8 @@ import { FOUNDER_PROFILE_SLUG, isVerifiedFounderByline } from "@/lib/seo-jsonld"
  * A blank/unknown byline must NEVER silently become the founder. */
 export function displayArticleAuthor(byline: string | null | undefined) {
   const name = byline?.trim() || "ILWIR Editorial";
-  if (name === "ILWIR Editorial") return { byline: name, title: "Editor, ILWIR Sports" };
-  return { byline: name, title: isVerifiedFounderByline(name) ? "Founder, ILWIR Sports" : "Editor, ILWIR Sports" };
+  if (name === "ILWIR Editorial") return { byline: name, title: "ILWIR Editorial team" };
+  return { byline: name, title: isVerifiedFounderByline(name) ? "Founder, ILWIR Sports" : "Contributor" };
 }
 
 /** The visible CMS byline must match a real public author identity.
