@@ -3,7 +3,6 @@
 set -euo pipefail
 unset PGHOST PGHOSTADDR PGPORT PGUSER PGPASSWORD PGDATABASE PGSERVICE PGSERVICEFILE PGOPTIONS
 cd "$(dirname "$0")/.."
-producer="${1:-/mnt/d/app/ilwir-omnicommerce-02}"
 db="omni_article_skills_$$"
 createdb "$db"
 tmp="$(mktemp -d)"
@@ -16,7 +15,7 @@ DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF;
 END $$;
 SQL
-q -f "$producer/src/test/fixtures/omnicommerce-event-native-bootstrap.sql" >/dev/null
+q -f src/test/fixtures/omnicommerce-event-native-bootstrap.sql >/dev/null
 q <<'SQL'
 ALTER TABLE store_audit_log ADD COLUMN created_at timestamptz DEFAULT now();
 ALTER TABLE products ADD COLUMN slug text,ADD COLUMN description text,ADD COLUMN thumb_url text,ADD COLUMN primary_media text,ADD COLUMN early_access_until timestamptz;
@@ -30,10 +29,10 @@ SQL
 q -f supabase/migrations/20261124102700_omnicommerce_article_product_event_receipts.sql >/dev/null
 q -f supabase/migrations/20261124183050_omnicommerce_workflows.sql >/dev/null
 q -f supabase/migrations/20261124183100_omnicommerce_article_backfill_receipts.sql >/dev/null
-q -f "$producer/docs/agentic/omnicommerce/canonical-event-producer-candidate.sql" >/dev/null
-q -f specs/omnicommerce-agent04-growth/canonical-consumer.sql >/dev/null
-q -f specs/omnicommerce-agent04-growth/article-source-fence.sql >/dev/null
-q -f specs/omnicommerce-agent04-growth/article-skill-receipts.sql >/dev/null
+q -f supabase/migrations/20261124223200_omnicommerce_canonical_event_producer.sql >/dev/null
+q -f supabase/migrations/20261124223300_omnicommerce_canonical_event_consumer.sql >/dev/null
+q -f supabase/migrations/20261124223600_omnicommerce_article_source_fence.sql >/dev/null
+q -f supabase/migrations/20261124223900_omnicommerce_article_skill_receipts.sql >/dev/null
 a=00000000-0000-4000-8000-000000000001
 b=00000000-0000-4000-8000-000000000002
 p=00000000-0000-4000-8000-000000000003

@@ -1142,9 +1142,9 @@
       "candidate": {
         "name": "store_collection_drafts",
         "source": "src/lib/mcp/tools/store-collection-drafts.ts",
-        "source_sha256": "ca7657fd50713f8f60edd36441c154bf86d6b38a0eec39c5e550154b3be5f45d",
+        "source_sha256": "845aaf22ffe086a2efe54a6aecfa22e1655abdc4111ccb65215ed65dcf9d9211",
         "input_schema_sha256": "48f4f8f6f0fcc84b1d805dda6c1ce9db82c810ba13e37b4f0233e0312905dbf1",
-        "output_schema_sha256": null,
+        "output_schema_sha256": "8312e77223c3292b49a96f1b691f1779c3000638b6f41cd9514677a3da38466f",
         "policy": {
           "domain": "merchant",
           "access": "staff",
@@ -1182,9 +1182,9 @@
       "candidate": {
         "name": "store_collection_drafts",
         "source": "src/lib/mcp/tools/store-collection-drafts.ts",
-        "source_sha256": "ca7657fd50713f8f60edd36441c154bf86d6b38a0eec39c5e550154b3be5f45d",
+        "source_sha256": "845aaf22ffe086a2efe54a6aecfa22e1655abdc4111ccb65215ed65dcf9d9211",
         "input_schema_sha256": "48f4f8f6f0fcc84b1d805dda6c1ce9db82c810ba13e37b4f0233e0312905dbf1",
-        "output_schema_sha256": null,
+        "output_schema_sha256": "8312e77223c3292b49a96f1b691f1779c3000638b6f41cd9514677a3da38466f",
         "policy": {
           "domain": "merchant",
           "access": "staff",
@@ -1636,7 +1636,7 @@
         "name": "store_media_library_list",
         "source": "src/lib/mcp/tools/store-media-library-list.ts",
         "source_sha256": "d3cdeede4e699e44645a80b4f9849cbfa14f6d32d2b57e470783dceeb624bb62",
-        "input_schema_sha256": "838db1721b2d7f6c8efdbc1303635e2cb514e0df20eaa9154d8ce8e87a9ecb92",
+        "input_schema_sha256": "42126ed316f21ef03b37f580a6c47c85692659c73372984e6c8e68ed7e702055",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2223,7 +2223,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2251,7 +2251,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2290,7 +2290,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2318,7 +2318,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2346,7 +2346,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",
@@ -2374,7 +2374,7 @@
         "name": "store_visual_page_mutate",
         "source": "src/lib/mcp/tools/store-visual-page-mutate.ts",
         "source_sha256": "c986d2a988a2bedcb7de8e9e5b1c4fcab1fc0259e59b8226a6adcbeb6b4c9114",
-        "input_schema_sha256": "5d37711e8822404e4d84ce3ddba18da3de192134443ca1b83f2bea9540a63aa4",
+        "input_schema_sha256": "5637c6bf2b3b97b82372c7541375659505ad754f097ab208dd3ca839dcebbf15",
         "output_schema_sha256": null,
         "policy": {
           "domain": "merchant",

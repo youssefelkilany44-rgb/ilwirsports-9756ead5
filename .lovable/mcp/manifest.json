@@ -12875,6 +12875,14 @@
                                 "maxItems": 12,
                                 "default": []
                               },
+                              "articleSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/request/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
                               "cells": {
                                 "type": "array",
                                 "items": {
@@ -13000,8 +13008,155 @@
               "minimum": 0,
               "maximum": 10000,
               "default": 0
+            },
+            "archived": {
+              "type": "boolean",
+              "default": false
             }
           },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_article_skills",
+        "title": "Article Brain: versioned skills and review receipts",
+        "description": "Admin only. Lists actual local executable Article Brain skills and bounded review receipts. Separate model review, not a human endorsement or public publication.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_library_jobs",
+        "title": "List my media jobs",
+        "description": "Admin only. Actor-scoped durable upload and derivative job history, including failed and cancelled jobs. No signed tokens.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_create_derivative",
+        "title": "Create optimized or focal-cropped artwork copy",
+        "description": "Admin only. Exact verified asset ID, bounded geometry, preserves original and references. Returns actual new asset and dimensions; deduplicated by content. Do not use for paid originals.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "idempotentHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 2048
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "contain",
+                "crop"
+              ]
+            },
+            "focalX": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5
+            },
+            "focalY": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5
+            }
+          },
+          "required": [
+            "id",
+            "width",
+            "height",
+            "mode"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_media_import_artwork",
+        "title": "Import existing public ILWIR artwork",
+        "description": "Admin only. Import direct first-party raster artwork with explicit public rights; never fetch arbitrary external hosts, signed URLs or paid originals.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "idempotentHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$",
+              "default": "imports"
+            },
+            "publicLicensed": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "url",
+            "publicLicensed"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
