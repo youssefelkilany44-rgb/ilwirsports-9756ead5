@@ -1,4 +1,5 @@
 import {readCappedResponseBody} from "@/lib/capped-response-body.server";
+import {verifyGif,MAX_GIF_BYTES} from "./media-gif";
 import {isRasterMime,mediaTransformSchema} from "./media-raster";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
@@ -22,7 +23,7 @@ async function verifyPublicBytes(a:{path:string;mime:string;bytes:number;sha256:
 }
 function check(error:unknown){if(error)throw new Error("Media library unavailable. Check database and storage setup.")}
 async function ensureJob(actor:string,input:unknown){
- await staff(actor);const d=mediaCreateSchema.parse(input);ensurePublishable(d.mime);await privateStaging();const id=d.requestId;
+ await staff(actor);const d=mediaCreateSchema.parse(input);ensurePublishable(d.mime);if(d.mime==="image/gif"&&d.bytes>MAX_GIF_BYTES)throw new Error("GIF must be at most 4 MB.");if(isRasterMime(d.mime)&&d.bytes>8*1024*1024)throw new Error("Raster must be at most 8 MB.");await privateStaging();const id=d.requestId;
  const {error}=await db.from("store_media_uploads").insert({id,actor,name:d.name,folder:d.folder,mime:d.mime,bytes:d.bytes});
  if(error&&error.code!=="23505")check(error);
  const job=await getJob(actor,id);
@@ -72,6 +73,7 @@ export async function finalizeMediaUpload(actor:string,id:string){
   if(readError||!blob||blob.size!==j.bytes)throw new Error("Private staging read-back failed.");
   const bytes=await blob.arrayBuffer();const mime=detectMediaMime(new Uint8Array(bytes));
   if(mime!==j.mime)throw new Error("Uploaded bytes do not match the declared supported format.");
+  if(mime==="image/gif")verifyGif(new Uint8Array(bytes));
   if(isRasterMime(mime))await (await import("./media-raster.server")).verifyRaster(new Uint8Array(bytes));
   await staff(actor);
   const current=await getJob(actor,id);

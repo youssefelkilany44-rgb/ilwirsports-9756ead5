@@ -1,15 +1,25 @@
 import {artworkMime} from "./merchant-artwork";
 import {z} from "zod";
-export const MAX_RASTER_PIXELS=8_000_000;
-export const MAX_RASTER_SIDE=8192;
+export const MAX_RASTER_PIXELS=4_000_000;
+export const MAX_RASTER_SIDE=4096;
 export const rasterMimes=["image/jpeg","image/png","image/webp"] as const;
 export function isRasterMime(mime:string):boolean{return rasterMimes.some(m=>m===mime)}
 export function rasterSize(b:Uint8Array){
+ if(b.byteLength>8*1024*1024)throw new Error("Raster exceeds 8 MB processing limit.");
  const v=new DataView(b.buffer,b.byteOffset,b.byteLength), mime=artworkMime(b);
  const tag=(i:number,n:number)=>String.fromCharCode(...b.subarray(i,i+n));
  let width=0,height=0;
  if(mime==="image/png"&&b.length>=33&&tag(12,4)==="IHDR"&&v.getUint32(8)===13){
   width=v.getUint32(16);height=v.getUint32(20);
+  let ended=false;
+  for(let i=8;i+12<=b.length;){
+   const len=v.getUint32(i),kind=tag(i+4,4),end=i+12+len;
+   if(end>b.length)throw new Error("Malformed PNG chunk.");
+   if(["acTL","fcTL","fdAT"].includes(kind))throw new Error("Animated PNG is not supported; use a bounded GIF.");
+   if(kind==="IEND"){if(len!==0||end!==b.length)throw new Error("Malformed PNG end.");ended=true;break}
+   i=end;
+  }
+  if(!ended)throw new Error("Incomplete PNG.");
  }else if(mime==="image/jpeg"){
   for(let i=2;i+4<=b.length;){
    if(b[i++]!==255)break;
@@ -47,7 +57,7 @@ export function rasterSize(b:Uint8Array){
   }
   if(canvas&&(canvas.width!==width||canvas.height!==height))throw new Error("WebP canvas does not match image frame.");
  }
- if(!width||!height||width>MAX_RASTER_SIDE||height>MAX_RASTER_SIDE||width*height>MAX_RASTER_PIXELS)throw new Error("Invalid or oversized raster dimensions (maximum 8 megapixels).");
+ if(!width||!height||width>MAX_RASTER_SIDE||height>MAX_RASTER_SIDE||width*height>MAX_RASTER_PIXELS)throw new Error("Invalid or oversized raster dimensions (maximum 4 megapixels).");
  return {width,height};
 }
 export const mediaTransformSchema=z.object({
