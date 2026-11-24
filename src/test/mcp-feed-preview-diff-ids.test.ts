@@ -26,42 +26,27 @@ vi.mock("@/lib/store-feed.server", () => ({
   loadFeedItems: mocks.loadFeedItems,
 }));
 
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: () => ({
-      select: () => ({
-        in: (column: string, ids: string[]) => {
-          mocks.productsIn(column, ids);
-          // Mirror Postgres: a non-uuid value in a uuid column is an error.
-          if (ids.some((id) => !UUID.test(id))) {
-            return Promise.resolve({ data: null, error: { message: "invalid input syntax for type uuid" } });
-          }
-          return Promise.resolve({
-            data: [{
-              id: PRODUCT_ID,
-              slug: "ilwir-obsidian-energy",
-              title: "ILWIR Obsidian Energy",
-              price_cents: 7900,
-              currency: "MYR",
-              product_variants: [
-                { id: "5d302f7b-9688-463e-b378-78533e448df6", stock: 0, price_cents: null },
-                { id: "0d7cef3b-c5ed-4414-8be0-c86e16187d0c", stock: 0, price_cents: 11900 },
-              ],
-            }],
-            error: null,
-          });
-        },
-      }),
-    }),
-  },
-}));
-
+const SHIPPING_DATE=new Date(Date.now()+7*86400000).toISOString();
+vi.mock("@/lib/store-public-client.server",()=>({getPublicStoreClient:()=>({
+ from:(table:string)=>{
+  if(table!=="store_public_products")throw new Error("Unexpected table "+table);
+  let ids:string[]=[];
+  const q:any={select:()=>q,in:(col:string,values:string[])=>{ids=values;mocks.productsIn(col,values);return q;},order:()=>q,range:async()=>{
+   if(ids.some(id=>!UUID.test(id)))return {data:null,error:{message:"invalid uuid"},count:null};
+   return {data:[{id:PRODUCT_ID,slug:"ilwir-obsidian-energy",title:"ILWIR Obsidian Energy",price_cents:7900,currency:"MYR",preorder:true,metadata:{availability_date:SHIPPING_DATE},product_variants:[{id:"5d302f7b-9688-463e-b378-78533e448df6",stock:7,available:0,price_cents:null,package_id:"s",product_packages:{code:"signal-jersey"}},{id:"0d7cef3b-c5ed-4414-8be0-c86e16187d0c",stock:0,available:0,price_cents:11900,package_id:"m",product_packages:{code:"match-kit"}}]}],error:null,count:1};
+  }};return q;
+ }
+})}));
+vi.mock("@/lib/store-public-catalogue.server",async(importOriginal)=>{
+ const actual=await importOriginal<typeof import("@/lib/store-public-catalogue.server")>();
+ return {...actual,hydratePublicProductChildren:async(_client:unknown,rows:unknown[])=>rows};
+});
 const feedItem = {
   id: `${PRODUCT_ID}:5d302f7b-9688-463e-b378-78533e448df6`,
   itemGroupId: `${PRODUCT_ID}:signal-jersey`,
   title: "ILWIR Obsidian Energy · The Signal Jersey · S · Black / Emerald / Gold",
   price: "79.00 MYR",
-  availability: "preorder",
+  availability: "preorder", availabilityDate:SHIPPING_DATE,
   imageLink: "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png",
 };
 

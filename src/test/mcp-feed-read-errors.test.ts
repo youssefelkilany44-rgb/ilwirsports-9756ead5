@@ -34,6 +34,7 @@ vi.mock("@/lib/store-feed.server", () => ({
   loadFeedItems: mocks.loadFeedItems,
 }));
 
+vi.mock("@/lib/store-public-client.server",()=>({getPublicStoreClient:()=>({from:mocks.from})}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: mocks.from },
 }));
@@ -47,7 +48,9 @@ const context = {
 function productQuery(result: { data: unknown; error: unknown }) {
   const query = {
     select: vi.fn().mockReturnThis(),
-    in: vi.fn().mockResolvedValue(result),
+    in: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    range:vi.fn().mockResolvedValue({...result,count:Array.isArray(result.data)?result.data.length:null}),
   };
   mocks.from.mockReturnValue(query);
   return query;

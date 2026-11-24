@@ -21,7 +21,7 @@ export const Route = createFileRoute("/admin/store/feed-diff")({
 type FilterMode = "all" | "mismatches" | "errors";
 type FieldFilter = "all" | "title" | "price" | "availability" | "image";
 
-const ERROR_KEYWORDS = ["> 150", "Missing image", "differs"];
+const ERROR_KEYWORDS = ["> 150", "Missing image", "differs", "unavailable", "unverified"];
 
 function FeedDiffPage() {
   const load = useServerFn(getFeedDiff);
@@ -58,8 +58,8 @@ function FeedDiffPage() {
         <div>
           <h1 className="font-display text-2xl text-pearl">Feed vs Storefront</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Side-by-side view of every product row shipping to Google Merchant, Meta Catalog, and
-            TikTok Shop — with mismatches vs the live storefront highlighted.
+            Side-by-side preview of generated rows for Google Merchant, Meta Catalog, and
+            TikTok Catalog — with mismatches vs the current public storefront highlighted. This is not a channel ingestion receipt; excluded products are listed separately.
           </p>
         </div>
         <button
@@ -148,7 +148,7 @@ function FeedDiffPage() {
                     ? "Google Merchant"
                     : channel === "meta"
                       ? "Meta Catalog"
-                      : "TikTok Shop";
+                      : "TikTok Catalog";
                 const rowsForChannel = filteredRows.filter((r) =>
                   r.warnings.length === 0 ? mode === "all" : true,
                 );
@@ -257,18 +257,18 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
           {r.storefront ? (
             <>
               <Field label="Title" value={r.storefront.title} />
-              <Field label="Price" value={r.storefront.price} />
-              <Field label="Stock" value={r.storefront.stock} />
+              <Field label="Price" value={r.storefront.price??"Unverified"} />
+              <Field label="Sellable stock" value={r.storefront.stock??"Unverified"} />
             </>
           ) : (
-            <div className="text-amber-200">Product no longer live</div>
+            <div className="text-amber-200">Public product or exact variant unavailable</div>
           )}
         </Col>
         {channels.map((k) => (
           <Col
             key={k}
             label={
-              k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"
+              k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Catalog"
             }
           >
             <Field
@@ -282,6 +282,7 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
               mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)}
             />
             <Field label="Availability" value={r[k].availability} />
+            {r[k].availabilityDate&&<Field label="Shipping date" value={r[k].availabilityDate}/>}
           </Col>
         ))}
       </div>

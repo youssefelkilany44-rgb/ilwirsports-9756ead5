@@ -31,38 +31,26 @@ vi.mock("@/lib/store-feed.server", async () => ({
 // PostgREST double. `products.id` is a uuid column: feeding it the composite
 // "<uuid>:<packageCode>" makes it reject the whole read. The pre-fix code did
 // exactly that, so this double reproduces the production failure faithfully.
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: (table: string) => {
-      if (table !== "products") throw new Error(`Unexpected table ${table}`);
-      return {
-        select: (_cols: string) => ({
-          in: (_col: string, ids: string[]) => {
-            fixture.inArgs.push(ids);
-            if (fixture.productsError) {
-              return Promise.resolve({ data: null, error: fixture.productsError });
-            }
-            const bad = ids.find((id) => String(id).includes(":"));
-            if (bad) {
-              return Promise.resolve({
-                data: null,
-                error: { message: `invalid input syntax for type uuid: "${bad}"` },
-              });
-            }
-            return Promise.resolve({
-              data: fixture.products.filter((p) => ids.includes(String(p.id))),
-              error: null,
-            });
-          },
-        }),
-      };
-    },
-  },
-}));
-
+vi.mock("@/lib/store-public-client.server",()=>({getPublicStoreClient:()=>({
+ from:(table:string)=>{
+  if(table!=="store_public_products")throw new Error("Unexpected table "+table);
+  let ids:string[]=[];
+  const q:any={select:(_cols:string,opts:{count:string})=>{expect(opts.count).toBe("exact");return q;},in:(_col:string,values:string[])=>{ids=values;fixture.inArgs.push(ids);return q;},order:()=>q,range:async(from:number,to:number)=>{
+   if(fixture.productsError)return {data:null,error:fixture.productsError,count:null};
+   if(ids.some(id=>id.includes(":")))return {data:null,error:{message:"invalid uuid"},count:null};
+   const rows=fixture.products.filter(p=>ids.includes(String(p.id)));
+   return {data:rows.slice(from,to+1),error:null,count:rows.length};
+  }};return q;
+ }
+})}));
+vi.mock("@/lib/store-public-catalogue.server",async(importOriginal)=>{
+ const actual=await importOriginal<typeof import("@/lib/store-public-catalogue.server")>();
+ return {...actual,hydratePublicProductChildren:async(_client:unknown,rows:unknown[])=>rows};
+});
+const SHIPPING_DATE=new Date(Date.now()+7*86400000).toISOString();
 function feedItem(groupId: string, title: string) {
   return {
-    id: groupId,
+    id: groupId.split(":")[0]+":default-variant",
     itemGroupId: groupId,
     title,
     price: "120.00 MYR",
@@ -95,8 +83,8 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
         title: "Pro Jersey",
         description: "d",
         price_cents: 12000,
-        currency: "myr",
-        product_variants: [{ stock: 3 }],
+        currency: "MYR",
+        product_variants: [{ id:"default-variant", stock: 9,available:3,package_id:"pkg",product_packages:{code:"PKG-STD"} }],
       },
     ];
     const { getFeedDiff } = await import("@/lib/store-feed-diff.functions");
@@ -143,7 +131,7 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
     const { getFeedDiff } = await import("@/lib/store-feed-diff.functions");
     await expect(
       (getFeedDiff as any)({ context: { supabase: adminClient(), userId: "u1" } }),
-    ).rejects.toThrow("connection terminated unexpectedly");
+    ).rejects.toThrow("Current public catalogue read failed");
   });
 
   it("compares a package variant row with its own price and stock, not the product base", async () => {
@@ -153,18 +141,18 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
         ...feedItem(`${PRODUCT_ID}:PKG-PRO`, "Pro Jersey · The Match Kit · M"),
         id: `${PRODUCT_ID}:${VARIANT_ID}`,
         price: "119.00 MYR",
-        availability: "preorder",
+        availability: "preorder", availabilityDate:SHIPPING_DATE,
       },
     ];
     fixture.products = [
       {
         id: PRODUCT_ID,
         title: "Pro Jersey",
-        price_cents: 7900,
+        price_cents: 7900, preorder:true,metadata:{availability_date:SHIPPING_DATE},
         currency: "MYR",
         product_variants: [
-          { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", stock: 5, price_cents: null },
-          { id: VARIANT_ID, stock: 0, price_cents: 11900 },
+          { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", stock: 5, available:5, price_cents: null },
+          { id: VARIANT_ID, stock: 0, available:0, price_cents: 11900,package_id:"pkg",product_packages:{code:"PKG-PRO"} },
         ],
       },
     ];
@@ -188,7 +176,7 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
         title: "Pro Jersey",
         price_cents: 12000,
         currency: "MYR",
-        product_variants: [{ id: VARIANT_ID, stock: 2, price_cents: 9900 }],
+        product_variants: [{ id: VARIANT_ID, stock: 2, available:2, price_cents: 9900,package_id:"pkg",product_packages:{code:"PKG-PRO"} }],
       },
     ];
     const { getFeedDiff } = await import("@/lib/store-feed-diff.functions");

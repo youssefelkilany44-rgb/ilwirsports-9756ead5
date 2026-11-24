@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { feedTitleMatchesStorefront } from "@/lib/store-feed-storefront";
 
 const view=readFileSync(join(process.cwd(),"src/routes/admin.store.feed-diff.tsx"),"utf8");
-const backend=readFileSync(join(process.cwd(),"src/lib/store-feed-diff.functions.ts"),"utf8");
+const backend=readFileSync(join(process.cwd(),"src/lib/store-feed-diff.server.ts"),"utf8");
 describe("Spec 036 feed vs storefront title honesty",()=>{
  it("accepts variant package/size/color suffixes without flagging storefront mismatch",()=>{
    expect(feedTitleMatchesStorefront(
