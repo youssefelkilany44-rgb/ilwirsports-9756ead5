@@ -32,7 +32,7 @@ export function buildWishlistMarketingMessage(r:z.infer<typeof startedSchema>,un
  if(r.kind==="price_drop"){
   if(p.old_price===null||p.new_price===null||p.old_price<=p.new_price)throw new Error("invalid_alert_price");
   subject="Price drop on a saved item";
-  body=title+": listed price changed from "+money(p.old_price,p.currency)+" to "+money(p.new_price,p.currency)+".";
+  body=`${title}: listed price changed from ${money(p.old_price,p.currency)} to ${money(p.new_price,p.currency)}.`;
  }else{
   if(p.available===null||!Number.isSafeInteger(p.available)||p.available<=0)throw new Error("invalid_alert_stock");
   if(r.kind==="low_stock"&&p.available>=10)throw new Error("invalid_alert_stock");
