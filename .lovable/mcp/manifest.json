@@ -8450,7 +8450,114 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "share_links": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "null"
+                    },
+                    "session_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "join_url": {
+                      "type": "null"
+                    },
+                    "note": {
+                      "type": "string",
+                      "const": "This session has no public slug yet, so only the id-based link is available."
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "slug",
+                    "session_url",
+                    "join_url",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "$ref": "#/properties/share_links/anyOf/0/properties/session_id"
+                    },
+                    "slug": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([a-z0-9-]{1,178})[a-z0-9]$"
+                    },
+                    "visibility": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "public",
+                            "private",
+                            "club",
+                            "unlisted"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "session_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "join_url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "Private, club and unlisted sessions are shared with an invite code from the app, not a /join link."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "slug",
+                    "visibility",
+                    "session_url",
+                    "join_url",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "share_links"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_update_live_product",
@@ -15339,7 +15446,183 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_lineup": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "sport": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "formation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "team_count": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 4
+                },
+                "teams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "filled": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "open_slots": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z][A-Z0-9]{0,7}$"
+                        },
+                        "maxItems": 200
+                      },
+                      "spots": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "user_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "team_index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            },
+                            "slot": {
+                              "$ref": "#/properties/session_lineup/properties/teams/items/properties/open_slots/items"
+                            },
+                            "player": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "tick": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "Host",
+                                    "Confirmed",
+                                    "Paid",
+                                    "Awaiting payment",
+                                    "Pending host approval",
+                                    "Payment check needed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "user_id",
+                            "team_index",
+                            "slot",
+                            "player",
+                            "tick"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 200
+                      }
+                    },
+                    "required": [
+                      "index",
+                      "name",
+                      "filled",
+                      "open_slots",
+                      "spots"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 2,
+                  "maxItems": 4
+                },
+                "bench": {
+                  "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "starters_needed": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    },
+                    "filled": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    },
+                    "open_starting_spots": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    }
+                  },
+                  "required": [
+                    "starters_needed",
+                    "filled",
+                    "open_starting_spots"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "session_id",
+                "enabled",
+                "sport",
+                "format",
+                "formation",
+                "team_count",
+                "teams",
+                "bench",
+                "counts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "session_lineup"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "host_set_lineup",

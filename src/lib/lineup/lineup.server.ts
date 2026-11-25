@@ -99,6 +99,185 @@ const KNOWN_CODES = Object.keys(MESSAGES).sort((a, b) => b.length - a.length);
 
 type Row = Record<string, any>;
 
+/** Optional MCP integrity checks; existing browser callers keep their read behavior. */
+export type LineupReadOptions = { integrity: "mcp"; expectedHostId?: string };
+const MCP_PAYMENT_READ_LIMIT = 1_000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PARTICIPANT_STATES = new Set(["joined", "attended", "waitlist", "left", "kicked"]);
+const PAYMENT_STATES = new Set([
+  "pending",
+  "approved",
+  "rejected",
+  "refund_requested",
+  "refunded",
+  "reupload_requested",
+]);
+const OCR_STATES = new Set(["idle", "queued", "running", "done", "failed"]);
+const REVIEW_STATES = new Set(["none", "needs_review", "reviewed"]);
+const RECEIPT_BOOLEAN_FLAGS = [
+  "suspicious",
+  "amount_mismatch",
+  "looks_ai_generated",
+  "tamper_suspected",
+  "low_confidence",
+];
+
+function incompleteLineupRead(): never {
+  throw new Error("LINEUP_READ_INCOMPLETE");
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function recordId(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+function nullableText(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+/** A successful bounded read proves that a REST row cap did not hide evidence. */
+function completeRows(
+  result: { data: unknown; error: unknown; count?: unknown },
+  maximum: number,
+): Array<Record<string, unknown>> {
+  if (
+    result.error !== null ||
+    !Array.isArray(result.data) ||
+    !result.data.every(record) ||
+    result.data.length > maximum ||
+    !Number.isSafeInteger(result.count) ||
+    result.count !== result.data.length
+  ) {
+    return incompleteLineupRead();
+  }
+  return result.data;
+}
+
+/** Exact microsecond ordering for the strict branch, including zoned timestamps. */
+function paymentTimestamp(value: unknown): bigint | null {
+  if (typeof value !== "string") return null;
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(
+      value,
+    );
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const zone = match[8];
+  if (
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > days[month - 1] ||
+    Number(match[4]) > 23 ||
+    Number(match[5]) > 59 ||
+    Number(match[6]) > 59 ||
+    (zone !== "Z" && (Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4, 6)) > 59))
+  )
+    return null;
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) return null;
+  return BigInt(milliseconds) * 1_000n + BigInt((match[7] ?? "").padEnd(6, "0").slice(3));
+}
+
+function completeProfileRows(result: Parameters<typeof completeRows>[0], userIds: string[]) {
+  const wanted = new Set(userIds.map((id) => id.toLowerCase()));
+  const seen = new Set<string>();
+  const rows = completeRows(result, MAX_SESSION_CAPACITY).map((row) => {
+    if (
+      !recordId(row.id) ||
+      !wanted.has(row.id.toLowerCase()) ||
+      seen.has(row.id.toLowerCase()) ||
+      !nullableText(row.display_name) ||
+      !nullableText(row.avatar_url) ||
+      !nullableText(row.display_tier)
+    ) {
+      return incompleteLineupRead();
+    }
+    seen.add(row.id.toLowerCase());
+    return { ...row, id: row.id.toLowerCase() };
+  });
+  if (seen.size !== wanted.size) return incompleteLineupRead();
+  return rows;
+}
+
+function completeParticipantRows(
+  result: Parameters<typeof completeRows>[0],
+  sessionId: string,
+  userIds: string[],
+) {
+  const wanted = new Set(userIds.map((id) => id.toLowerCase()));
+  const seen = new Set<string>();
+  const rows = completeRows(result, MAX_SESSION_CAPACITY).map((row) => {
+    if (
+      !recordId(row.session_id) ||
+      row.session_id.toLowerCase() !== sessionId.toLowerCase() ||
+      !recordId(row.user_id) ||
+      !wanted.has(row.user_id.toLowerCase()) ||
+      seen.has(row.user_id.toLowerCase()) ||
+      typeof row.status !== "string" ||
+      !PARTICIPANT_STATES.has(row.status)
+    )
+      return incompleteLineupRead();
+    seen.add(row.user_id.toLowerCase());
+    return { ...row, user_id: row.user_id.toLowerCase() };
+  });
+  if (seen.size !== wanted.size) return incompleteLineupRead();
+  return rows;
+}
+
+function completePaymentRows(
+  result: Parameters<typeof completeRows>[0],
+  sessionId: string,
+  userIds: string[],
+) {
+  const wanted = new Set(userIds.map((id) => id.toLowerCase()));
+  const seen = new Set<string>();
+  const instants = new Set<string>();
+  return completeRows(result, MCP_PAYMENT_READ_LIMIT).map((row) => {
+    const instant = paymentTimestamp(row.created_at);
+    if (
+      !recordId(row.id) ||
+      seen.has(row.id.toLowerCase()) ||
+      !recordId(row.session_id) ||
+      row.session_id.toLowerCase() !== sessionId.toLowerCase() ||
+      !recordId(row.user_id) ||
+      !wanted.has(row.user_id.toLowerCase()) ||
+      typeof row.status !== "string" ||
+      !PAYMENT_STATES.has(row.status) ||
+      !nullableText(row.receipt_path) ||
+      !nullableText(row.receipt_url) ||
+      typeof row.receipt_ocr_status !== "string" ||
+      !OCR_STATES.has(row.receipt_ocr_status) ||
+      typeof row.manual_review_status !== "string" ||
+      !REVIEW_STATES.has(row.manual_review_status) ||
+      !(row.receipt_flags === null || record(row.receipt_flags)) ||
+      instant === null
+    )
+      return incompleteLineupRead();
+    const flags = row.receipt_flags;
+    if (
+      record(flags) &&
+      RECEIPT_BOOLEAN_FLAGS.some((key) => key in flags && typeof flags[key] !== "boolean")
+    ) {
+      return incompleteLineupRead();
+    }
+    const userId = row.user_id.toLowerCase();
+    const key = `${userId}:${instant}`;
+    if (instants.has(key)) return incompleteLineupRead();
+    instants.add(key);
+    seen.add(row.id.toLowerCase());
+    return { ...row, user_id: userId };
+  });
+}
+
 function fail(code: string, message?: string): LineupFailure {
   return { ok: false, code, message: message ?? MESSAGES[code] ?? FALLBACK_MESSAGE };
 }
@@ -140,13 +319,45 @@ async function readSession(client: any, sessionId: string): Promise<SessionRow |
  * A missing row still returns null; a read error throws so the query surfaces
  * its error state instead of a false empty lineup.
  */
-async function readSessionStrict(client: any, sessionId: string): Promise<SessionRow | null> {
+async function readSessionStrict(
+  client: any,
+  sessionId: string,
+  complete = false,
+): Promise<SessionRow | null> {
   const { data, error } = await client
     .from("sessions")
     .select("id,host_id,visibility,access,fee_cents,capacity,play_format,sport_id")
     .eq("id", sessionId)
     .maybeSingle();
-  if (error) throw new Error("LINEUP_SESSION_READ_FAILED");
+  if (error || (complete && error !== null)) throw new Error("LINEUP_SESSION_READ_FAILED");
+  if (complete && data !== null) {
+    if (
+      !record(data) ||
+      !recordId(data.id) ||
+      data.id.toLowerCase() !== sessionId.toLowerCase() ||
+      !recordId(data.host_id) ||
+      !nullableText(data.visibility) ||
+      !nullableText(data.access) ||
+      !nullableText(data.play_format) ||
+      !(data.sport_id === null || recordId(data.sport_id)) ||
+      !(
+        data.capacity === null ||
+        (Number.isSafeInteger(data.capacity) &&
+          Number(data.capacity) >= 2 &&
+          Number(data.capacity) <= MAX_SESSION_CAPACITY)
+      ) ||
+      !(
+        data.fee_cents === null ||
+        (Number.isSafeInteger(data.fee_cents) && Number(data.fee_cents) >= 0)
+      )
+    )
+      return incompleteLineupRead();
+    return {
+      ...data,
+      id: data.id.toLowerCase(),
+      host_id: data.host_id.toLowerCase(),
+    } as SessionRow;
+  }
   return (data as SessionRow | null) ?? null;
 }
 
@@ -176,13 +387,67 @@ async function readSettings(client: any, sessionId: string): Promise<SettingsRow
 }
 
 /** Read-path variant: a missing row is still null, a read error is not. */
-async function readSettingsStrict(client: any, sessionId: string): Promise<SettingsRow | null> {
+async function readSettingsStrict(
+  client: any,
+  sessionId: string,
+  complete = false,
+): Promise<SettingsRow | null> {
   const { data, error } = await client
     .from("session_lineup_settings")
-    .select("enabled,team_count,formation,position_limits,teams")
+    .select(
+      complete
+        ? "session_id,enabled,team_count,formation,position_limits,teams"
+        : "enabled,team_count,formation,position_limits,teams",
+    )
     .eq("session_id", sessionId)
     .maybeSingle();
-  if (error) throw new Error("LINEUP_SETTINGS_READ_FAILED");
+  if (error || (complete && error !== null)) throw new Error("LINEUP_SETTINGS_READ_FAILED");
+  if (complete && data !== null) {
+    if (
+      !record(data) ||
+      !recordId(data.session_id) ||
+      data.session_id.toLowerCase() !== sessionId.toLowerCase() ||
+      typeof data.enabled !== "boolean" ||
+      !Number.isSafeInteger(data.team_count) ||
+      Number(data.team_count) < 2 ||
+      Number(data.team_count) > 4 ||
+      typeof data.formation !== "string" ||
+      !data.formation ||
+      data.formation.length > 20 ||
+      !record(data.position_limits) ||
+      !Array.isArray(data.teams) ||
+      data.teams.length > 4
+    )
+      return incompleteLineupRead();
+    if (
+      Object.entries(data.position_limits).some(
+        ([key, value]) =>
+          !SLOT_KEY.test(key) ||
+          !Number.isSafeInteger(value) ||
+          Number(value) < 0 ||
+          Number(value) > MAX_SESSION_CAPACITY,
+      )
+    )
+      return incompleteLineupRead();
+    const indexes = new Set<number>();
+    for (const team of data.teams) {
+      if (
+        !record(team) ||
+        !Number.isInteger(team.index) ||
+        Number(team.index) < 0 ||
+        Number(team.index) >= Number(data.team_count) ||
+        typeof team.name !== "string" ||
+        !team.name.trim() ||
+        team.name.trim().length > TEAM_NAME_MAX ||
+        (team.color !== undefined &&
+          (typeof team.color !== "string" || !TEAM_COLORS.has(team.color))) ||
+        indexes.has(Number(team.index))
+      ) {
+        return incompleteLineupRead();
+      }
+      indexes.add(Number(team.index));
+    }
+  }
   return (data as SettingsRow | null) ?? null;
 }
 
@@ -191,11 +456,13 @@ async function actorCanEdit(
   client: any,
   session: SessionRow,
   actorId: string | null,
+  complete = false,
 ): Promise<{ allowed: boolean; error: boolean }> {
   if (!actorId) return { allowed: false, error: false };
   if (session.host_id === actorId) return { allowed: true, error: false };
   const { data, error } = await client.rpc("has_role", { _user_id: actorId, _role: "admin" });
-  if (error) return { allowed: false, error: true };
+  if (error || (complete && (error !== null || typeof data !== "boolean")))
+    return { allowed: false, error: true };
   return { allowed: data === true, error: false };
 }
 
@@ -232,15 +499,20 @@ async function profilePublic(
   client: any,
   userIds: string[],
   strict = false,
+  complete = false,
 ): Promise<Map<string, PublicProfile>> {
   const profiles = new Map<string, PublicProfile>();
   if (userIds.length === 0) return profiles;
-  const { data, error } = await client
+  let query = client
     .from("profiles")
-    .select("id,display_name,avatar_url,display_tier")
+    .select("id,display_name,avatar_url,display_tier", complete ? { count: "exact" } : undefined)
     .in("id", userIds);
+  if (complete) query = query.limit(MAX_SESSION_CAPACITY + 1);
+  const result = await query;
+  const { data, error } = result;
   if (strict && error) throw new Error("TEAM_SHEET_PROFILES_READ_FAILED");
-  for (const row of (data ?? []) as Row[]) {
+  const rows = complete ? completeProfileRows(result, userIds) : ((data ?? []) as Row[]);
+  for (const row of rows) {
     const name = String(row.display_name ?? "").trim();
     const avatar =
       typeof row.avatar_url === "string" && row.avatar_url ? row.avatar_url : undefined;
@@ -265,31 +537,51 @@ async function participantState(
   client: any,
   sessionId: string,
   userIds: string[],
+  complete = false,
 ): Promise<ParticipantState> {
   const statusByUser = new Map<string, string>();
   const paymentByUser = new Map<string, Row>();
   if (userIds.length === 0) return { statusByUser, paymentByUser };
 
-  const participants = await client
+  let participantQuery = client
     .from("session_participants")
-    .select("user_id,status")
-    .eq("session_id", sessionId)
-    .in("user_id", userIds);
-  for (const row of (participants.data ?? []) as Row[]) {
-    statusByUser.set(String(row.user_id), String(row.status));
-  }
-
-  const payments = await client
-    .from("participant_payments")
     .select(
-      "user_id,status,receipt_path,receipt_url,receipt_ocr_status,receipt_flags,manual_review_status,created_at",
+      complete ? "session_id,user_id,status" : "user_id,status",
+      complete ? { count: "exact" } : undefined,
     )
     .eq("session_id", sessionId)
     .in("user_id", userIds);
-  for (const row of (payments.data ?? []) as Row[]) {
+  if (complete) participantQuery = participantQuery.limit(MAX_SESSION_CAPACITY + 1);
+  const participants = await participantQuery;
+  const participantRows = complete
+    ? completeParticipantRows(participants, sessionId, userIds)
+    : ((participants.data ?? []) as Row[]);
+  for (const row of participantRows) {
+    statusByUser.set(String(row.user_id), String(row.status));
+  }
+
+  let paymentQuery = client
+    .from("participant_payments")
+    .select(
+      `${complete ? "id,session_id," : ""}user_id,status,receipt_path,receipt_url,receipt_ocr_status,receipt_flags,manual_review_status,created_at`,
+      complete ? { count: "exact" } : undefined,
+    )
+    .eq("session_id", sessionId)
+    .in("user_id", userIds);
+  if (complete) paymentQuery = paymentQuery.limit(MCP_PAYMENT_READ_LIMIT + 1);
+  const payments = await paymentQuery;
+  const paymentRows = complete
+    ? completePaymentRows(payments, sessionId, userIds)
+    : ((payments.data ?? []) as Row[]);
+  for (const row of paymentRows) {
     const id = String(row.user_id);
     const previous = paymentByUser.get(id);
-    if (!previous || String(row.created_at ?? "") > String(previous.created_at ?? "")) {
+    const newer =
+      previous &&
+      (complete
+        ? paymentTimestamp(row.created_at)! > paymentTimestamp(previous.created_at)!
+        : String(row.created_at ?? "") > String(previous.created_at ?? ""));
+    if (!previous || newer) {
       paymentByUser.set(id, row);
     }
   }
@@ -326,12 +618,49 @@ async function readSpotRows(client: any, sessionId: string): Promise<SpotRow[]> 
 }
 
 /** Read-path variant: an empty result is real, a read error is not. */
-async function readSpotRowsStrict(client: any, sessionId: string): Promise<SpotRow[]> {
-  const { data, error } = await client
+async function readSpotRowsStrict(
+  client: any,
+  sessionId: string,
+  complete = false,
+): Promise<SpotRow[]> {
+  let query = client
     .from("session_lineup_spots")
-    .select("team_index,slot_key,user_id")
+    .select(
+      complete ? "session_id,team_index,slot_key,user_id" : "team_index,slot_key,user_id",
+      complete ? { count: "exact" } : undefined,
+    )
     .eq("session_id", sessionId);
+  if (complete) query = query.limit(MAX_SESSION_CAPACITY + 1);
+  const result = await query;
+  const { data, error } = result;
   if (error) throw new Error("LINEUP_SPOTS_READ_FAILED");
+  if (complete) {
+    const users = new Set<string>();
+    const slots = new Set<string>();
+    return completeRows(result, MAX_SESSION_CAPACITY).map((row) => {
+      if (
+        !recordId(row.session_id) ||
+        row.session_id.toLowerCase() !== sessionId.toLowerCase() ||
+        !recordId(row.user_id) ||
+        users.has(row.user_id.toLowerCase()) ||
+        !Number.isInteger(row.team_index) ||
+        Number(row.team_index) < 0 ||
+        Number(row.team_index) > 3 ||
+        typeof row.slot_key !== "string" ||
+        !SLOT_KEY.test(row.slot_key)
+      )
+        return incompleteLineupRead();
+      const slot = `${row.team_index}:${row.slot_key}`;
+      if (row.slot_key !== "SUB" && slots.has(slot)) return incompleteLineupRead();
+      users.add(row.user_id.toLowerCase());
+      slots.add(slot);
+      return {
+        team_index: Number(row.team_index),
+        slot_key: row.slot_key,
+        user_id: row.user_id.toLowerCase(),
+      };
+    });
+  }
   return (data ?? []) as SpotRow[];
 }
 
@@ -346,14 +675,28 @@ export async function loadSessionLineup(
   viewerId: string | null,
   /** Trusted service client: for PUBLIC session commitment summaries only; never for private sessions. */
   publicStatusClient?: any,
+  options?: LineupReadOptions,
 ): Promise<LineupView | null> {
-  const session = await readSessionStrict(client, sessionId);
+  const complete = options?.integrity === "mcp";
+  const session = await readSessionStrict(client, sessionId, complete);
   if (!session) return null;
+  if (
+    complete &&
+    options?.expectedHostId !== undefined &&
+    (!recordId(options.expectedHostId) || session.host_id !== options.expectedHostId.toLowerCase())
+  )
+    return incompleteLineupRead();
 
-  const { allowed: canEdit } = await actorCanEdit(client, session, viewerId);
-  const settings = await readSettingsStrict(client, sessionId);
+  const { allowed: canEdit, error: roleReadFailed } = await actorCanEdit(
+    client,
+    session,
+    viewerId,
+    complete,
+  );
+  if (complete && roleReadFailed) return incompleteLineupRead();
+  const settings = await readSettingsStrict(client, sessionId, complete);
   const teamCount = settings ? Number(settings.team_count) : 2;
-  const sport = await readSportName(client, session);
+  const sport = await readSportName(client, session, complete);
   const base = {
     sessionId,
     sport,
@@ -369,14 +712,28 @@ export async function loadSessionLineup(
     return { ...base, enabled: false, spots: [], mySpot: null };
   }
 
-  const spotRows = await readSpotRowsStrict(client, sessionId);
+  const spotRows = await readSpotRowsStrict(client, sessionId, complete);
+  if (complete) {
+    const formation = formationsFor(sport, session.play_format).find(
+      (candidate) => candidate.name.toLowerCase() === settings.formation.trim().toLowerCase(),
+    );
+    const slotKeys = new Set(formation?.slots.map((slot) => slot.key) ?? []);
+    if (
+      spotRows.some(
+        (row) =>
+          row.team_index >= teamCount || (row.slot_key !== "SUB" && !slotKeys.has(row.slot_key)),
+      )
+    )
+      return incompleteLineupRead();
+  }
   const userIds = [...new Set(spotRows.map((row) => row.user_id))];
   const [profiles, state] = await Promise.all([
-    profilePublic(client, userIds),
+    profilePublic(client, userIds, complete, complete),
     participantState(
-      isPublicSession(session) && publicStatusClient ? publicStatusClient : client,
+      !complete && isPublicSession(session) && publicStatusClient ? publicStatusClient : client,
       sessionId,
       userIds,
+      complete,
     ),
   ]);
   const sessionIsFree = Number(session.fee_cents ?? 0) <= 0;
@@ -542,13 +899,27 @@ function buildTeams(
 }
 
 /** The session's sport name (for example "Football"), or null when the session has no sport. */
-async function readSportName(client: any, session: SessionRow): Promise<string | null> {
+async function readSportName(
+  client: any,
+  session: SessionRow,
+  complete = false,
+): Promise<string | null> {
   if (!session.sport_id) return null;
-  const { data } = await client
+  const { data, error } = await client
     .from("sports")
-    .select("name")
+    .select(complete ? "id,name" : "name")
     .eq("id", session.sport_id)
     .maybeSingle();
+  if (
+    complete &&
+    (error !== null ||
+      !record(data) ||
+      !recordId(data.id) ||
+      data.id.toLowerCase() !== session.sport_id.toLowerCase() ||
+      typeof data.name !== "string" ||
+      !data.name.trim())
+  )
+    return incompleteLineupRead();
   return data?.name ? String(data.name) : null;
 }
 

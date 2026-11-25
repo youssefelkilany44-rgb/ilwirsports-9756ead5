@@ -33,6 +33,11 @@ import { toMalaysiaIso } from "@/lib/format-datetime";
 
 const HOST_SESSION_SELECT =
   "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, description, joins_locked, status, slug, visibility";
+const HOST_RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isHostRecordId = (value: unknown): value is string =>
+  typeof value === "string" && HOST_RECORD_ID.test(value);
+const isHostRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** Statuses that occupy a roster spot (capacity floor). */
 const ROSTER_STATUSES = ["joined", "attended"] as const;
@@ -134,23 +139,67 @@ function fmtMoney(cents: number, currency: string) {
  * sessions.host_id compared to the caller) and additionally admits admins.
  */
 export async function requireSessionHost(ctx: ToolContext, sessionId: string): Promise<HostGuard> {
-  if (!ctx.isAuthenticated()) {
-    return fail("unauthenticated", "Sign in to ILWIR to manage your sessions.");
+  const unauthenticated = () =>
+    fail("unauthenticated", "Sign in to ILWIR to manage your sessions.");
+  let userId: string;
+  try {
+    if (ctx.isAuthenticated() !== true) return unauthenticated();
+    const identity = ctx.getUserId();
+    const token = ctx.getToken();
+    if (!isHostRecordId(identity) || typeof token !== "string" || !token.trim())
+      return unauthenticated();
+    userId = identity.toLowerCase();
+  } catch {
+    // A malformed/throwing transport context must not reach a service-role
+    // client or expose a token/provider exception in the tool result.
+    return unauthenticated();
   }
-  const userId = ctx.getUserId() as string;
-  const sb = supabaseServiceRole() as any;
-  const { data, error } = await sb
-    .from("sessions")
-    .select(HOST_SESSION_SELECT)
-    .eq("id", sessionId)
-    .maybeSingle();
-  if (error) return fail("read_failed", "Could not read the session.");
-  if (!data) return fail("not_found", "This session is no longer available.");
-  const session = data as HostSession;
+  if (!isHostRecordId(sessionId))
+    return fail("invalid_input", "A valid session identity is required.");
+
+  let sb: ReturnType<typeof supabaseServiceRole>;
+  let session: HostSession;
+  try {
+    sb = supabaseServiceRole();
+    const { data, error } = await sb
+      .from("sessions")
+      .select(HOST_SESSION_SELECT)
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (error) return fail("read_failed", "Could not read the session.");
+    if (data === null) return fail("not_found", "This session is no longer available.");
+    if (
+      !isHostRecord(data) ||
+      !isHostRecordId(data.id) ||
+      !isHostRecordId(data.host_id) ||
+      data.id.toLowerCase() !== sessionId.toLowerCase()
+    ) {
+      return fail("read_failed", "Could not verify session ownership.");
+    }
+    session = {
+      ...data,
+      id: data.id.toLowerCase(),
+      host_id: data.host_id.toLowerCase(),
+    } as HostSession;
+  } catch {
+    return fail("read_failed", "Could not read the session.");
+  }
   if (session.host_id === userId) return { ok: true, userId, asAdmin: false, session, sb };
-  const admin = await requireAdmin(ctx);
-  if (admin.ok) return { ok: true, userId, asAdmin: true, session, sb };
-  if (admin.code === "role_check_failed") return fail(admin.code, admin.error);
+  try {
+    const admin = await requireAdmin(ctx);
+    if (admin?.ok === true) {
+      if (!isHostRecordId(admin.userId) || admin.userId.toLowerCase() !== userId) {
+        return fail("role_check_failed", "Could not verify admin role.");
+      }
+      return { ok: true, userId, asAdmin: true, session, sb };
+    }
+    if (admin?.ok !== false || admin.code === "role_check_failed") {
+      return fail("role_check_failed", "Could not verify admin role.");
+    }
+    if (admin.code === "unauthenticated") return unauthenticated();
+  } catch {
+    return fail("role_check_failed", "Could not verify admin role.");
+  }
   return fail("forbidden", "Only the session host (or an ILWIR admin) can do that.");
 }
 
@@ -1152,6 +1201,53 @@ export async function hostMarkRefund(
 // ============================================================================
 // 10. Remove a player — port of host-ops removeParticipant (+ refund choice).
 // ============================================================================
+type HostRemovalTransition =
+  | {
+      updated: true;
+      status: "kicked";
+      previous_status: "joined" | "waitlist";
+      promoted_user_id: string | null;
+    }
+  | { updated: false; status: string | null; promoted_user_id: null };
+
+/** Validate the service-only RPC receipt before any follow-up side effect. */
+function parseHostRemovalTransition(
+  value: unknown,
+  removedUserId: string,
+): HostRemovalTransition | null {
+  if (!isHostRecord(value) || typeof value.updated !== "boolean" || !isHostRecordId(removedUserId))
+    return null;
+  if (value.updated === false) {
+    // The SQL returns no previous_status on a no-op and never promotes a
+    // waiter in that branch. A false flag cannot accompany a promotion.
+    const validStatus =
+      value.status === null ||
+      ["joined", "waitlist", "left", "kicked", "attended"].some(
+        (status) => status === value.status,
+      );
+    if (!validStatus || value.promoted_user_id !== null || "previous_status" in value) return null;
+    return { updated: false, status: value.status as string | null, promoted_user_id: null };
+  }
+  if (
+    value.status !== "kicked" ||
+    (value.previous_status !== "joined" && value.previous_status !== "waitlist")
+  )
+    return null;
+  const promotedId = value.promoted_user_id;
+  if (promotedId !== null && !isHostRecordId(promotedId)) return null;
+  if (
+    promotedId !== null &&
+    (value.previous_status !== "joined" || promotedId.toLowerCase() === removedUserId.toLowerCase())
+  )
+    return null;
+  return {
+    updated: true,
+    status: "kicked",
+    previous_status: value.previous_status,
+    promoted_user_id: promotedId === null ? null : promotedId.toLowerCase(),
+  };
+}
+
 export async function hostRemovePlayer(
   ctx: ToolContext,
   input: {
@@ -1241,35 +1337,42 @@ export async function hostRemovePlayer(
     });
   }
 
-  const { data: transitionData, error: transitionError } = await sb.rpc(
-    "release_session_participant_and_promote_waitlist",
-    {
+  let transitionData: unknown;
+  try {
+    const result = await sb.rpc("release_session_participant_and_promote_waitlist", {
       p_session_id: input.session_id,
       p_user_id: p.user_id,
       p_rsvp_at: new Date().toISOString(),
       p_actor_id: userId,
       p_action: "host_kick",
-    },
-  );
-  if (transitionError) {
-    if (transitionError.code === "55P03") {
-      return fail("session_busy_retry", "This session is being updated. Retry the removal.");
+    });
+    if (result.error) {
+      if (result.error.code === "55P03") {
+        return fail("session_busy_retry", "This session is being updated. Retry the removal.");
+      }
+      return fail("update_failed", "Could not remove the player.");
     }
-    return fail("update_failed", "Could not remove the player.");
+    transitionData = result.data;
+  } catch {
+    return fail(
+      "update_failed",
+      "Could not verify the removal result. Refresh the roster before retrying.",
+    );
   }
-  const transition = transitionData as {
-    updated?: boolean;
-    status?: string | null;
-    previous_status?: string | null;
-    promoted_user_id?: unknown;
-  } | null;
-  if (!transition?.updated) {
-    if (transition?.status === "left" || transition?.status === "kicked") {
+  const transition = parseHostRemovalTransition(transitionData, p.user_id);
+  if (transition === null) {
+    return fail(
+      "update_failed",
+      "The removal receipt could not be verified. Refresh the roster before retrying.",
+    );
+  }
+  if (transition.updated === false) {
+    if (transition.status === "left" || transition.status === "kicked") {
       return ok({ session_id: input.session_id, unchanged: true, status: transition.status });
     }
     return fail("update_failed", "The player's seat changed. Refresh the roster and retry.");
   }
-  const prevStatus = transition.previous_status ?? p.status;
+  const prevStatus = transition.previous_status;
   await sb.from("attendance_audit_log").insert({
     session_id: input.session_id,
     participant_id: p.id,

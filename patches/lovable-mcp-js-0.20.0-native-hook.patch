@@ -1,0 +1,74 @@
+diff --git a/dist/authorize-BMeXd_Sh.d.ts b/dist/authorize-BMeXd_Sh.d.ts
+index 45c02e6278cc0083f4e456181c31b60ba56bc1fb..f5178d12bde00fc5461e4c14943da68a2869f878 100644
+--- a/dist/authorize-BMeXd_Sh.d.ts
++++ b/dist/authorize-BMeXd_Sh.d.ts
+@@ -1,3 +1,6 @@
++import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
++import type { k as ToolContext } from './types-CPkhCRxc.js';
++
+ interface McpRuntimeOptions {
+     /**
+      * Public MCP protocol path. REST companion handlers pass this so OAuth
+@@ -20,4 +23,14 @@ interface McpRuntimeOptions {
+      * only behind a proxy that overwrites the header (see `core/forwarded.ts`).
+      */
+     trustForwardedHost?: boolean;
++    /**
++     * Configure this request's fresh MCP server after configured authorization
++     * succeeds and tools are registered, before the transport is connected.
++     * The context carries the same verified auth as tool callbacks; it is
++     * unauthenticated when the definition does not configure auth.
++     * Register native resources/prompts here. Async registration is awaited.
++     * Do not retain the server or context across requests. This hook is only
++     * used by the MCP protocol handler, not the REST companion handlers.
++     */
++    configureServer?: (server: McpServer, ctx: ToolContext) => void | Promise<void>;
+ }
+diff --git a/dist/chunk-WW7NRRCJ.js b/dist/chunk-WW7NRRCJ.js
+index b1b16e4d8599e8517135a07a5c4c1b100e51b066..0af29a26c67c4dfe47af7faa80bee3c332a00919 100644
+--- a/dist/chunk-WW7NRRCJ.js
++++ b/dist/chunk-WW7NRRCJ.js
+@@ -74,6 +74,7 @@ function createMcpProtocolHandler(mcp, options = {}) {
+           adaptToolToSdkCallback(tool, authResult.auth, recorder)
+         );
+       }
++      await options.configureServer?.(server, new ToolContext(authResult.auth));
+       const transport = new WebStandardStreamableHTTPServerTransport({
+         sessionIdGenerator: void 0
+       });
+diff --git a/dist/protocols/mcp/index.cjs b/dist/protocols/mcp/index.cjs
+index 7bfcc00b38bd10b597ff5755a94d8428557dc68f..f6fe070a1511d6de3f1912a3422b0eb059469131 100644
+--- a/dist/protocols/mcp/index.cjs
++++ b/dist/protocols/mcp/index.cjs
+@@ -683,6 +683,7 @@ function createMcpProtocolHandler(mcp, options = {}) {
+           adaptToolToSdkCallback(tool, authResult.auth, recorder)
+         );
+       }
++      await options.configureServer?.(server, new ToolContext(authResult.auth));
+       const transport = new import_webStandardStreamableHttp.WebStandardStreamableHTTPServerTransport({
+         sessionIdGenerator: void 0
+       });
+diff --git a/dist/stacks/supabase/index.cjs b/dist/stacks/supabase/index.cjs
+index c5a54e07b77fce9ebdd17f9994c27e6483c4ff97..2aaf7c93dc46833c74aca89f4f5339f5a7c9f869 100644
+--- a/dist/stacks/supabase/index.cjs
++++ b/dist/stacks/supabase/index.cjs
+@@ -956,6 +956,7 @@ function createMcpProtocolHandler(mcp, options = {}) {
+           adaptToolToSdkCallback(tool, authResult.auth, recorder)
+         );
+       }
++      await options.configureServer?.(server, new ToolContext(authResult.auth));
+       const transport = new import_webStandardStreamableHttp.WebStandardStreamableHTTPServerTransport({
+         sessionIdGenerator: void 0
+       });
+diff --git a/dist/stacks/tanstack/index.cjs b/dist/stacks/tanstack/index.cjs
+index a41b4bb0e989958fe3c188d6d3611cddd1b9e57e..dec39b40ea2f6fa2f589aeeddb17a7e939937749 100644
+--- a/dist/stacks/tanstack/index.cjs
++++ b/dist/stacks/tanstack/index.cjs
+@@ -959,6 +959,7 @@ function createMcpProtocolHandler(mcp, options = {}) {
+           adaptToolToSdkCallback(tool, authResult.auth, recorder)
+         );
+       }
++      await options.configureServer?.(server, new ToolContext(authResult.auth));
+       const transport = new import_webStandardStreamableHttp.WebStandardStreamableHTTPServerTransport({
+         sessionIdGenerator: void 0
+       });
