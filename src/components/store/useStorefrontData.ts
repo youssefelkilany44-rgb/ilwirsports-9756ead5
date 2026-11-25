@@ -6,6 +6,7 @@ import { listProducts, getProduct } from "@/lib/store.functions";
 import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.functions";
 import { getLiveStorefrontContent } from "@/lib/store-public.functions";
 import { parsePublishedProductInput } from "@/lib/product-personalization";
+import { safeThemeLink, safeThemeMedia } from "@/lib/store/homepage-theme";
 import type {
   StorefrontProduct,
   StorefrontRelated,
@@ -130,6 +131,10 @@ export type StorefrontSection = {
   cta_href?: string | null;
   featured_product_id?: string | null;
   sort?: number | null;
+  body?: string;
+  ends_at?: string;
+  mobile_image_url?: string;
+  alignment?: "left" | "center" | "right";
 };
 
 export type StorefrontCollection = {
@@ -140,18 +145,26 @@ export type StorefrontCollection = {
   sort?: number | null;
 };
 
-function normalizeSection(s: any): StorefrontSection {
+export function normalizeSection(s: any): StorefrontSection {
   const p = s?.payload && typeof s.payload === "object" ? s.payload : {};
+  const text = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : null;
+  const endsAt = text(p.ends_at ?? s.ends_at, 64);
+  const mobileImage = safeThemeMedia(p.mobile_image_url);
+  const body = text(p.body, 2400);
   return {
     id: s.id,
     kind: s.kind ?? p.kind ?? null,
-    headline: p.headline ?? s.headline ?? s.title ?? null,
-    sub: p.sub ?? p.subtitle ?? s.sub ?? null,
-    image_url: p.image_url ?? p.hero_url ?? s.image_url ?? null,
-    cta_label: p.cta_label ?? s.cta_label ?? null,
-    cta_href: p.cta_href ?? p.cta_url ?? s.cta_href ?? null,
-    featured_product_id: typeof p.featured_product_id === 'string' ? p.featured_product_id : null,
+    headline: text(p.headline ?? p.title ?? s.headline ?? s.title, 120),
+    sub: text(p.subtitle ?? p.sub ?? s.sub, 500),
+    image_url: safeThemeMedia(p.image_url || p.hero_url || s.image_url),
+    cta_label: text(p.cta_label ?? s.cta_label, 60),
+    cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
+    featured_product_id: typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id) ? p.featured_product_id : null,
     sort: s.sort ?? null,
+    ...(endsAt ? { ends_at: endsAt } : {}),
+    ...(mobileImage ? { mobile_image_url: mobileImage } : {}),
+    ...(body ? { body } : {}),
+    ...(["left", "center", "right"].includes(p.alignment) ? { alignment: p.alignment } : {}),
   };
 }
 
