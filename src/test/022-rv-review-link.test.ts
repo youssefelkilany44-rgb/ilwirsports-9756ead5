@@ -5,17 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   authenticated: true,
-  userId: "host-183",
+  userId: "22222222-2222-4222-8222-222222222183",
   roles: [] as string[],
   session: {
     id: "11111111-1111-4111-8111-111111111183",
     title: "Sunday Night Padel",
     slug: "sunday-night-padel",
-    host_id: "host-183",
+    host_id: "22222222-2222-4222-8222-222222222183",
+    end_at: null,
+    status: "completed",
   } as Record<string, unknown> | null,
   participants: [
-    { session_id: "11111111-1111-4111-8111-111111111183", user_id: "player-183", status: "attended" },
+    {
+      session_id: "11111111-1111-4111-8111-111111111183",
+      user_id: "33333333-3333-4333-8333-333333333183",
+      status: "attended",
+    },
   ] as Array<Record<string, unknown>>,
+  reviews: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (tool: unknown) => tool }));
@@ -38,8 +45,24 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
   const makeDb = () => ({
     from: (table: string) => {
       const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+      let head = false;
+      let exactCount = false;
+      const rows = () =>
+        table === "sessions"
+          ? h.session
+            ? [h.session]
+            : []
+          : table === "session_participants"
+            ? h.participants
+            : table === "session_reviews"
+              ? h.reviews
+              : [];
       const q: any = {
-        select: () => q,
+        select: (_columns: string, options?: { head?: boolean; count?: string }) => {
+          head = options?.head === true;
+          exactCount = options?.count === "exact";
+          return q;
+        },
         eq: (col: string, val: unknown) => {
           filters.push((row) => row[col] === val);
           return q;
@@ -59,6 +82,14 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
             return { data: match, error: null };
           }
           return { data: null, error: null };
+        },
+        then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
+          const data = rows().filter((row) => filters.every((keep) => keep(row)));
+          return Promise.resolve({
+            data: head ? null : data,
+            count: exactCount ? data.length : null,
+            error: null,
+          }).then(resolve, reject);
         },
       };
       return q;
@@ -96,16 +127,21 @@ const ctx = {
 
 beforeEach(() => {
   h.authenticated = true;
-  h.userId = "host-183";
+  h.userId = "22222222-2222-4222-8222-222222222183";
   h.roles = [];
+  h.reviews = [];
   h.participants = [
-    { session_id: "11111111-1111-4111-8111-111111111183", user_id: "player-183", status: "attended" },
+    {
+      session_id: "11111111-1111-4111-8111-111111111183",
+      user_id: "33333333-3333-4333-8333-333333333183",
+      status: "attended",
+    },
   ];
   h.session = {
     id: sessionId,
     title: "Sunday Night Padel",
     slug: "sunday-night-padel",
-    host_id: "host-183",
+    host_id: "22222222-2222-4222-8222-222222222183",
     // The session ended two hours ago, so reviews are open and the link is returned.
     end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     status: "completed",
@@ -138,7 +174,7 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
     expect(hostResult.structuredContent.whatsapp_text).toContain("Sunday Night Padel");
 
     // Participant can also request the link
-    h.userId = "player-183";
+    h.userId = "33333333-3333-4333-8333-333333333183";
     const playerResult: any = await (getSessionReviewLink as any).handler(
       { session_id: sessionId },
       ctx,
@@ -150,21 +186,29 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
 
   it("M8: a waitlisted participant may get the link, a cancelled one may not", async () => {
     h.participants = [
-      { session_id: sessionId, user_id: "wait-183", status: "waitlist" },
-      { session_id: sessionId, user_id: "gone-183", status: "cancelled" },
+      {
+        session_id: sessionId,
+        user_id: "44444444-4444-4444-8444-444444444183",
+        status: "waitlist",
+      },
+      {
+        session_id: sessionId,
+        user_id: "55555555-5555-4555-8555-555555555183",
+        status: "cancelled",
+      },
     ];
-    h.userId = "wait-183";
+    h.userId = "44444444-4444-4444-8444-444444444183";
     const waitlisted: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     expect(waitlisted.isError).toBeUndefined();
 
-    h.userId = "gone-183";
+    h.userId = "55555555-5555-4555-8555-555555555183";
     const cancelled: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     expect(cancelled.isError).toBe(true);
     expect(cancelled.structuredContent.error.code).toBe("session_not_found");
   });
 
   it("M8: a stranger gets the same error as a missing session", async () => {
-    h.userId = "stranger-183";
+    h.userId = "66666666-6666-4666-8666-666666666183";
     const stranger: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     h.session = null;
     const missing: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
@@ -174,7 +218,7 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
   });
 
   it("M8: staff (moderator) may get the link for a session they neither host nor joined", async () => {
-    h.userId = "mod-183";
+    h.userId = "77777777-7777-4777-8777-777777777183";
     h.roles = ["moderator"];
     const res: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     expect(res.isError).toBeUndefined();
@@ -182,7 +226,7 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
   });
 
   it("M8: a store_manager who is not a session staff role is refused", async () => {
-    h.userId = "store-183";
+    h.userId = "88888888-8888-4888-8888-888888888183";
     h.roles = ["store_manager"];
     const res: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     expect(res.isError).toBe(true);
@@ -208,12 +252,28 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
     expect(missing.structuredContent.error.code).toBe("session_not_found");
   });
 
+  it("keeps the guest form hidden until review eligibility is established", () => {
+    render(
+      createElement(SessionReviewDeepLinkSheet, {
+        sessionId,
+        sessionTitle: "Sunday Night Padel",
+        signedIn: false,
+        canReview: false,
+      }),
+    );
+
+    expect(screen.getByRole("heading", { name: "Sunday Night Padel" })).toBeInTheDocument();
+    expect(screen.queryByTestId("guest-review-badge")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/your name/i)).not.toBeInTheDocument();
+  });
+
   it("lands signed-out viewers directly on the guest review form with the calm sign-in nudge", () => {
     render(
       createElement(SessionReviewDeepLinkSheet, {
         sessionId,
         sessionTitle: "Sunday Night Padel",
         signedIn: false,
+        canReview: true,
       }),
     );
 

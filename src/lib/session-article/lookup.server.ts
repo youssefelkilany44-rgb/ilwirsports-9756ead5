@@ -16,6 +16,7 @@ export type SessionArticleSummary = {
 
 export type SessionArticleRow = {
   id?: unknown;
+  session_id?: unknown;
   slug?: unknown;
   title?: unknown;
   excerpt?: unknown;
@@ -24,9 +25,90 @@ export type SessionArticleRow = {
 };
 
 /** Anything with a `from(table)` builder: the caller's own client (RLS applies) or the service client. */
-export type SessionArticleClient = { from: (table: string) => any };
+export type SessionArticleClient = {
+  from(table: string): {
+    select(columns: string): {
+      eq(column: string, value: string): { maybeSingle(): PromiseLike<unknown> };
+    };
+  };
+};
 
 const ARTICLE_COLUMNS = "id, slug, title, excerpt, status, metadata";
+const STRICT_ARTICLE_COLUMNS = "id, session_id, slug, title, excerpt, status, metadata";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** MCP reads must distinguish a complete absence from a failed/partial receipt.
+ * The default UI lookup and all article status/indexing rules stay unchanged.
+ */
+function strictArticleRow(value: unknown, sessionId: string): SessionArticleRow | null {
+  if (
+    !isRecord(value) ||
+    !["id", "session_id", "slug", "title", "excerpt", "status", "metadata"].every((key) =>
+      Object.hasOwn(value, key),
+    )
+  )
+    return null;
+  if (
+    typeof value.id !== "string" ||
+    !UUID.test(value.id) ||
+    typeof value.session_id !== "string" ||
+    !UUID.test(value.session_id) ||
+    value.session_id.toLowerCase() !== sessionId.toLowerCase()
+  )
+    return null;
+  for (const [key, limit] of [
+    ["slug", 500],
+    ["title", 1000],
+    ["excerpt", 10000],
+  ] as const) {
+    const field = value[key];
+    if (key === "excerpt" && field === null) continue;
+    if (typeof field !== "string" || field.length > limit) return null;
+  }
+  if ([".", ".."].includes((value.slug as string).trim())) return null;
+  if (
+    typeof value.status !== "string" ||
+    !["draft", "published", "scheduled", "archived"].includes(value.status)
+  )
+    return null;
+  if (value.metadata !== null && !isRecord(value.metadata)) return null;
+  const metadata = value.metadata;
+  if (isRecord(metadata)) {
+    if (
+      Object.hasOwn(metadata, "indexable") &&
+      metadata.indexable !== null &&
+      typeof metadata.indexable !== "boolean"
+    )
+      return null;
+    for (const [key, limit] of [
+      ["ai_status", 100],
+      ["index_reason", 1000],
+    ] as const) {
+      if (
+        Object.hasOwn(metadata, key) &&
+        metadata[key] !== null &&
+        (typeof metadata[key] !== "string" || metadata[key].length > limit)
+      )
+        return null;
+    }
+  }
+  return {
+    id: value.id,
+    session_id: value.session_id,
+    slug: value.slug,
+    title: value.title,
+    excerpt: value.excerpt,
+    status: value.status,
+    metadata:
+      metadata === null
+        ? null
+        : Object.fromEntries(
+            ["indexable", "ai_status", "index_reason"]
+              .filter((key) => Object.hasOwn(metadata, key))
+              .map((key) => [key, metadata[key]]),
+          ),
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,13 +166,24 @@ export type SessionArticleLookup =
 export async function loadSessionArticleRowOutcome(
   client: SessionArticleClient,
   sessionId: string,
+  options: { integrity?: "mcp" } = {},
 ): Promise<SessionArticleLookup> {
   try {
-    const { data, error } = await client
+    const strict = options.integrity === "mcp";
+    if (strict && (typeof sessionId !== "string" || !UUID.test(sessionId)))
+      return { state: "failed" };
+    const receipt = await client
       .from("articles")
-      .select(ARTICLE_COLUMNS)
+      .select(strict ? STRICT_ARTICLE_COLUMNS : ARTICLE_COLUMNS)
       .eq("session_id", sessionId)
       .maybeSingle();
+    const { data, error } = receipt as { data: unknown; error: unknown };
+    if (strict) {
+      if (error !== null) return { state: "failed" };
+      if (data === null) return { state: "absent" };
+      const row = strictArticleRow(data, sessionId);
+      return row ? { state: "found", row } : { state: "failed" };
+    }
     if (error) return { state: "failed" };
     if (!isRecord(data)) return { state: "absent" };
     return { state: "found", row: data as SessionArticleRow };

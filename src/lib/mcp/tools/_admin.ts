@@ -56,7 +56,7 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
     const sb = supabaseForUser(ctx);
     for (const role of ["admin", "super_admin"] as const) {
       const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: role });
-      if (error || typeof data !== "boolean") return unavailable;
+      if (error !== null || typeof data !== "boolean") return unavailable;
       if (data === true) return { ok: true, userId };
     }
     return {

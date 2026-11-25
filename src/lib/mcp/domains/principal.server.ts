@@ -2,6 +2,21 @@ import type { ToolContext } from "@lovable.dev/mcp-js";
 import { supabaseForUser } from "../tools/_admin";
 import { STAFF_ROLES } from "../tools/_staff";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isActorHostRow(value: unknown, actorId: string): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as { id?: unknown; host_id?: unknown };
+  return (
+    typeof row.id === "string" &&
+    row.id.length === 36 &&
+    UUID.test(row.id) &&
+    typeof row.host_id === "string" &&
+    row.host_id.length === 36 &&
+    UUID.test(row.host_id) &&
+    row.host_id.toLowerCase() === actorId.toLowerCase()
+  );
+}
+
 export interface OmniVerifiedPrincipal {
   authenticated: boolean;
   staffRole: string | null;
@@ -52,14 +67,25 @@ export async function resolveVerifiedPrincipal(ctx:ToolContext,full:boolean):Pro
     Promise.all(STAFF_ROLES.map(async role=>{
       try {
         const {data,error}=await sb.rpc("has_role",{_user_id:userId,_role:role}).abortSignal(signal);
-        if(error||typeof data!=="boolean")throw new Error();
+          if (error !== null || typeof data !== "boolean") throw new Error();
         return data===true?role:null;
       } catch { throw new Error("role resolution unavailable"); }
     })),
     (async()=>{
       try {
-        const host=await sb.from("sessions").select("id").eq("host_id",userId).limit(1).abortSignal(signal);
-        if(host.error||!Array.isArray(host.data)||host.data.some(row=>!row||typeof row.id!=="string"||!row.id.trim()))throw new Error();
+        const host = await sb
+          .from("sessions")
+          .select("id, host_id")
+          .eq("host_id", userId)
+          .limit(1)
+          .abortSignal(signal);
+        if (
+          host.error !== null ||
+          !Array.isArray(host.data) ||
+          host.data.length > 1 ||
+          (host.data.length === 1 && !isActorHostRow(host.data[0], userId))
+        )
+          throw new Error();
         return host.data;
       } catch { throw new Error("host resolution unavailable"); }
     })(),
