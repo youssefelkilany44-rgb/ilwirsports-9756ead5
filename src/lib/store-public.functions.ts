@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { sumAvailable } from "@/lib/store-availability";
 import type { HomepageSection } from "@/lib/store/homepage-theme";
+import type { Database } from "@/integrations/supabase/types";
 
 export type ProductSeoReview = {
   rating: number;
@@ -167,6 +168,34 @@ export type LiveStorefrontContentError = {
   stage: "deployment" | "version" | "references" | "transport";
 };
 
+type PublicStoreViews = Database["public"]["Views"];
+type PublicReferenceRow = PublicStoreViews["store_public_products"]["Row"];
+type PublicReferenceVariant = PublicStoreViews["store_public_product_variants"]["Row"];
+type OptionalPublicCapability =
+  | "fulfillment_type"
+  | "billing_model"
+  | "inventory_policy"
+  | "delivery_method"
+  | "payment_policy"
+  | "external_url"
+  | "requires_package"
+  | "free_claim_limit"
+  | "download_limit";
+
+/** The explicit public projection and its hydrated children contain DB JSON/scalars.
+ * Capability columns and variant availability remain optional for the catalogue
+ * reader's existing missing-column fallbacks; no unknown fields cross ServerFn. */
+type ReferencedPublicProduct = Omit<PublicReferenceRow, OptionalPublicCapability> &
+  Partial<Pick<PublicReferenceRow, OptionalPublicCapability>> & {
+    product_images?: PublicStoreViews["store_public_product_images"]["Row"][];
+    product_variants?: Array<
+      Omit<PublicReferenceVariant, "available"> & {
+        available?: PublicReferenceVariant["available"];
+        product_packages: PublicStoreViews["store_public_product_packages"]["Row"] | null;
+      }
+    >;
+  };
+
 export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handler(async () => {
   let stage: LiveStorefrontContentError["stage"] = "deployment";
   let sections: HomepageSection[] = [];
@@ -231,7 +260,6 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
         const { PUBLIC_PRODUCTS_VIEW, readPublicProductRows, hydratePublicProductChildren } =
           await import("@/lib/store-public-catalogue.server");
         const publicClient = getPublicStoreClient();
-        type ReferencedPublicProduct = { id: string; [key: string]: unknown };
         const [byId, bySlug] = await Promise.all([
           ids.length
             ? readPublicProductRows<ReferencedPublicProduct>((columns) =>
