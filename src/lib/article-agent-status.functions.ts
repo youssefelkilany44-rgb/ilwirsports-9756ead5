@@ -7,12 +7,15 @@ import { summarizeGscSnapshotEvidence, type GscSnapshotEvidenceRow } from "@/lib
 import { reconcileEditorialIndexEvidence, type ArticleEvidenceRow, type InspectionEvidenceRow } from "@/lib/seo-editorial-evidence-policy";
 import { malaysiaDate } from "@/lib/article-agent-budget.server";
 import { summarizeHubDayReceipts, editorialLimitForHealth, type HubRunReceipt } from "@/lib/article-run-evidence-policy";
+import { parseArticlePublicationDay, parseArticlePipelinePolicy, parseArticlePipelineDiagnostics } from "@/lib/article-pipeline-policy";
 
 export const getArticleAgentStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin((context as { userId: string }).userId);
-    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly, indexInspections, articleInventory, completeInspections, todayHubRuns] = await Promise.all([
+    const today = malaysiaDate();
+    const previousDay = malaysiaDate(new Date(Date.now() - 86_400_000));
+    const [runs, recent, signals, heroJobs, manualDrafts, memory, weekly, indexInspections, articleInventory, completeInspections, todayHubRuns, publicationToday, publicationYesterday, pipelinePolicy] = await Promise.all([
       supabaseAdmin.from("article_agent_runs" as never)
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(24),
@@ -53,6 +56,9 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
         .select("run_day,kind,status,detail", { count: "exact" })
         .eq("kind", "hub").eq("run_day", malaysiaDate())
         .order("claimed_at", { ascending: false }).limit(11),
+      supabaseAdmin.rpc("omni_article_publication_day" as never, { p_day: today } as never),
+      supabaseAdmin.rpc("omni_article_publication_day" as never, { p_day: previousDay } as never),
+      supabaseAdmin.from("omni_article_skill_policy" as never).select("pipeline_enabled,pipeline_policy,pipeline_last_outcome,pipeline_last_diagnostics,pipeline_last_finished_at").eq("id", true).maybeSingle(),
     ]);
     const gscEvidence = summarizeGscSnapshotEvidence((signals.data ?? []) as GscSnapshotEvidenceRow[]);
     const editorialCoverageAvailable = !articleInventory.error && !completeInspections.error
@@ -74,6 +80,13 @@ export const getArticleAgentStatus = createServerFn({ method: "GET" })
           editorialLimitForHealth(process.env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT))
       : null;
     return {
+      publicationToday: publicationToday.error ? null : parseArticlePublicationDay(publicationToday.data),
+      publicationYesterday: publicationYesterday.error ? null : parseArticlePublicationDay(publicationYesterday.data),
+      pipelinePolicy: pipelinePolicy.error ? null : parseArticlePipelinePolicy((pipelinePolicy.data as { pipeline_policy?: unknown } | null)?.pipeline_policy),
+      pipelineDatabaseEnabled: pipelinePolicy.error ? null : (pipelinePolicy.data as { pipeline_enabled?: boolean } | null)?.pipeline_enabled === true,
+      pipelineRuntimeEnabled: process.env.ILWIR_ARTICLE_PIPELINE_ENABLED === "1",
+      pipelineLatest: pipelinePolicy.error ? null : parseArticlePipelineDiagnostics((pipelinePolicy.data as { pipeline_last_diagnostics?: unknown } | null)?.pipeline_last_diagnostics),
+      pipelineLastFinishedAt: pipelinePolicy.error ? null : (pipelinePolicy.data as { pipeline_last_finished_at?: string | null } | null)?.pipeline_last_finished_at ?? null,
       ledgerAvailable: !runs.error,
       ledgerError: runs.error ? "Agent ledger is not installed or unavailable." : null,
       // A table read alone cannot prove the deployed pg_cron job is active.

@@ -123,6 +123,6 @@ describe("Spec036 R221: truthful published article SEO/AEO/GEO evidence",()=>{
     expect(editorialLimitForHealth("11")).toBe(10);
     expect(worker).toContain("if (value === undefined) return 5");
     expect(status).toContain('editorialLimitForHealth(process.env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT)');
-    expect(admin).toContain("Today's editorial publisher");
+    expect(admin).toContain("Article Brain · ten first publications per MYT day");
   });
 });

@@ -52,7 +52,7 @@ describe("Spec036 R18 autonomous hero maintenance", () => {
     const job = readFileSync(resolve(__dirname, "../lib/article-hero-autopilot.server.ts"), "utf8");
     const tick = readFileSync(resolve(__dirname, "../lib/article-autopilot.server.ts"), "utf8");
     const migration = readFileSync(resolve(__dirname, "../../supabase/migrations/20261110031000_article_auto_hero_budget.sql"), "utf8");
-    expect(tick).toContain("await maintainArticleHeroAssets(db, env)");
+    expect(tick).toContain("await maintainArticleHeroAssets(db, env, globalThis.fetch, work)");
     expect(job).toContain('kind: "hero"');
     expect(job).toContain("verifiedProductHero(source)");
     expect(job).toContain('hero_source: "verified_product_gallery"');

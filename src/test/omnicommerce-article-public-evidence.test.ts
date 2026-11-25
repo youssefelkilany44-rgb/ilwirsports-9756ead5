@@ -40,6 +40,16 @@ describe("public article evidence", () => {
       );
     }
   });
+  it("requires the exact first-publication hero reference when the policy supplies it", async () => {
+    const hero = "https://ilwirsports.app/og/cards/padel.png";
+    const missing = await observeArticlePublicEvidence("kit-guide", "Kit guide", request(html()), hero);
+    expect(missing).toMatchObject({ verified: false, hero_observed: false });
+    const page = html().replace("</body>", `<img src="${hero}" alt="Padel court"></body>`);
+    expect(await observeArticlePublicEvidence("kit-guide", "Kit guide", request(page), hero))
+      .toMatchObject({ verified: true, hero_observed: true });
+    expect(await observeArticlePublicEvidence("kit-guide", "Kit guide", request(page), hero + "?changed=1"))
+      .toMatchObject({ verified: false, hero_observed: false });
+  });
   it("blocks arbitrary paths before making a network request", async () => {
     const fetcher = vi.fn();
     await expect(observeArticlePublicEvidence("../admin", "Kit guide", fetcher)).rejects.toThrow(

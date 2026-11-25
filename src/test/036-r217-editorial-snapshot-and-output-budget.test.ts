@@ -59,7 +59,7 @@ describe("Spec036 R217 verifiable information gain and bounded provider output",
   });
   it("reads verified information before paid claim and attaches it to both draft and CMS score", () => {
     const evidence = worker.indexOf("readEditorialPublicSessionEvidence(db, candidate.sport)");
-    const claim = worker.indexOf('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
+    const claim = worker.indexOf('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit');
     expect(evidence).toBeGreaterThan(0);
     expect(claim).toBeGreaterThan(evidence);
     expect(worker).toContain('empty("source_unavailable")');

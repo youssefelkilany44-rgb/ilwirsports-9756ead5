@@ -10,7 +10,7 @@ export type HubDayEvidence = {
   unresolvedCompleted: number; remainingSlots: number;
   caveat: string;
 };
-/** Matches the active editorial worker: default 5, hard maximum 10. */
+/** Legacy per-kind ledger only; the activated pipeline uses its combined DB policy. */
 export function editorialLimitForHealth(value: string | undefined): number {
   if (value === undefined) return 5;
   if (!/^[0-9]+$/.test(value.trim())) return 0;

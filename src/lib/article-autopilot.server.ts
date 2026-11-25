@@ -1,8 +1,9 @@
 /**
  * ILWIR Article Autopilot — request-bound recurring worker.
  *
- * Up to ten product AI generation claims per MY date (durably claimed in Postgres), with
- * retries on later dates. No staff click needed for a passing article.
+ * Activated pipeline: ten distinct qualified first publications per MYT day,
+ * separate writing/review/hero allowances, one paid stage per leased tick.
+ * The legacy path remains bounded until the new policy is activated.
  * Session articles have their existing automatic authoring + IndexNow pipeline.
  *
  * This service publishes source-verified, agent-owned drafts. It must never adopt or rewrite a legacy/owner-written product draft merely because the editor did not set a lock; only agent-owned blocked drafts are eligible for bounded repair.
@@ -29,7 +30,9 @@ import { fillEmptyArticleMetadata } from "@/lib/article-autofix-safe";
 import { readSearchSignals, priorityForProduct, submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
 import { selectEditorialTopics } from "@/lib/article-editorial-opportunities";
 import { maintainArticleHeroAssets, type HeroMaintenanceResult } from "@/lib/article-hero-autopilot.server";
-import { malaysiaDate, claimDailyArticleSlot } from "@/lib/article-agent-budget.server";
+import { malaysiaDate, claimDailyArticleSlot, startArticleProviderAttempt, finishArticlePipelineAttempt, articleProviderUsage, type ArticleProviderUsage } from "@/lib/article-agent-budget.server";
+import { articleStageFits, type ArticlePipelineWork } from "@/lib/article-pipeline-policy";
+import { publishReviewedEditorialDrafts, recoverEditorialReviewQueue } from "@/lib/article-editorial-review.server";
 import { rememberArticleDecision, topicKey } from "@/lib/article-agent-memory.server";
 import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-agent-weekly.server";
 import { sha256Hex } from "@/lib/sha256";
@@ -217,8 +220,15 @@ async function refreshProductDraft(
 export async function runAutopilotTick(
   db: Database = supabaseAdmin,
   env: Record<string, string | undefined> = process.env,
+  work?: ArticlePipelineWork,
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
+  if (work) {
+    // The activated versioned policy is authoritative for both writing lanes;
+    // stale legacy per-kind environment limits cannot silently halve capacity.
+    policy.maxProductsPerTick = work.policy.maxPublicationsPerTick;
+    policy.maxAiGenerationsPerDay = work.policy.generationAttempts;
+  }
   const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null, weekly: null, memory: { stored: 0, unavailable: 0 } };
   // Reconcile committed product publication audits into the existing editorial
   // research memory. Receipt means consumption, never article publication.
@@ -249,17 +259,17 @@ export async function runAutopilotTick(
     } catch { out.productEvents = { state: "unavailable" }; }
   }
   const skillReviewEnabled=env.ILWIR_ARTICLE_SKILL_REVIEW_ENABLED==="1";
-  if(skillReviewEnabled&&canonicalEvents&&!policy.dryRun){
+  if(skillReviewEnabled&&canonicalEvents&&!policy.dryRun&&(!work||work.stage==="review")){
     try {
-      out.skillReview=await reviewNextArticleSkill(db,env);
-      if((out.skillReview as {state:string}).state==="review_attempted"||(out.skillReview as {state:string}).state==="receipt_unavailable"){
+      out.skillReview=await reviewNextArticleSkill(db,env,globalThis.fetch,work);
+      if(!work&&((out.skillReview as {state:string}).state==="review_attempted"||(out.skillReview as {state:string}).state==="receipt_unavailable")){
         out.budget="deferred_for_skill_review"; return out;
       }
-    }catch{out.skillReview={state:"unavailable"};out.budget="deferred_for_skill_review";return out;}
+    }catch{out.skillReview={state:"unavailable"};if(!work){out.budget="deferred_for_skill_review";return out;}}
   }
   let publicProbeAttempted=false;
-  if(canonicalEvents&&!policy.dryRun){
-    try{const receipt=await verifyNextArticlePublication(db,env);out.publicEvidence=receipt;publicProbeAttempted=receipt.state!=="idle"&&receipt.state!=="unavailable";}
+  if(canonicalEvents&&!policy.dryRun&&articleStageFits(work,10000)){
+    try{const receipt=await verifyNextArticlePublication(db,env,work);out.publicEvidence=receipt;publicProbeAttempted=receipt.state!=="idle"&&receipt.state!=="unavailable";}
     catch{out.publicEvidence={state:"unavailable"};publicProbeAttempted=true;}
   }
   // Existing authenticated hosted tick; workflow activation is independently gated.
@@ -325,7 +335,7 @@ export async function runAutopilotTick(
   // durable one-per-day spending claim. Failures remain observable and do not
   // disable the rest of the autonomous publisher.
   try {
-    if (!publicProbeAttempted) out.hero = await maintainArticleHeroAssets(db, env);
+    if ((!publicProbeAttempted || work) && articleStageFits(work, 2000)) out.hero = await maintainArticleHeroAssets(db, env, globalThis.fetch, work);
   } catch (error) {
     out.hero = {
       checked: 0, restored: [], generated: [], failed: ["hero_maintenance_unavailable"], skipped: [],
@@ -339,20 +349,23 @@ export async function runAutopilotTick(
   let urgentProductId: string | null = null;
   if (!policy.dryRun && policy.maxProductsPerTick > 0 &&
       policy.maxAiGenerationsPerDay > 0 && !!env.LOVABLE_API_KEY &&
-      out.hero?.budget !== "completed" && out.hero?.budget !== "failed") {
+      (!work || (work.stage === "generation" && work.generationKind === "product")) &&
+      (work || (out.hero?.budget !== "completed" && out.hero?.budget !== "failed"))) {
     try { urgentProductId = await eligibleUnwrittenProductId(db, policy.maxAiGenerationsPerDay, backfillIds); }
     catch { urgentProductId = null; }
   }
-  // Keep separate paid AI calls sequential across hourly ticks: do not add a
+  // Keep separate paid AI calls sequential across scheduled ticks: do not add a
   // long-form guide request to a tick that already spent time generating a hero.
-  if (publicProbeAttempted || out.hero?.budget === "completed" || out.hero?.budget === "failed") {
+  if ((work && work.stage !== "generation") || !articleStageFits(work, 70000)) {
+    out.editorial = { state: "deferred_for_stage", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
+  } else if (!work && (publicProbeAttempted || out.hero?.budget === "completed" || out.hero?.budget === "failed")) {
     out.editorial = { state: "deferred_for_hero", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
   } else if (urgentProductId) {
     out.editorial = { state: "deferred_for_product", slug: null, readiness: null,
       blockers: [], sitemap: "not_requested", attempted: false };
   } else {
     try {
-      out.editorial = await runEditorialPublishingTick(db, env, globalThis.fetch, searchSignals);
+      out.editorial = await runEditorialPublishingTick(db, env, globalThis.fetch, searchSignals, work);
     } catch (error) {
       out.editorial = { state: "failed", slug: null, readiness: null, blockers: ["editorial_lane_unavailable"], sitemap: "not_requested", attempted: false };
       console.error("[article-autopilot] editorial lane unavailable", error instanceof Error ? error.name : "unknown");
@@ -392,6 +405,7 @@ export async function runAutopilotTick(
     .limit(80);
   if (liveAutoError) throw new Error("Agent could not verify live linked articles");
   for (const article of liveAuto ?? []) {
+    if (!articleStageFits(work, 2000)) { out.blocked.push("lifecycle_time_budget_remaining_work"); break; }
     if (!article.product_id) continue;
     const { data: source, error } = await db.from("products")
       .select("id,slug,status,is_active,catalog_visible,archived_at,draft_of,early_access_until")
@@ -459,18 +473,28 @@ export async function runAutopilotTick(
   }
 
   // Publish previously grounded agent-owned drafts with no further AI cost.
-  if (policy.maxProductsPerTick === 0) {
+  if (policy.maxProductsPerTick === 0 && !work) {
     out.budget = "disabled_by_limit";
     return out;
   }
-  const { data: pending, error: pendingError } = await db.from("articles")
-    .select("id,status,title,slug,body_md,excerpt,seo_title,meta_description,hero_url,author_name,faq,metadata,product_id,updated_at")
-    .eq("status", "draft")
-    .contains("metadata", { auto: true, article_agent: "product" })
-    .order("updated_at", { ascending: true })
-    .limit(policy.maxProductsPerTick);
+  if (work && articleStageFits(work, 3000)) {
+    const recovery = await recoverEditorialReviewQueue(db, work);
+    if (recovery.unavailable) out.blocked.push("editorial_review_recovery_unavailable");
+    const hubs = await publishReviewedEditorialDrafts(db, work);
+    out.published.push(...hubs.published);
+    out.blocked.push(...hubs.blocked);
+  }
+  const { data: pending, error: pendingError } = work
+    ? await db.rpc("omni_article_pipeline_pending_products" as never, { p_limit: Math.min(policy.maxProductsPerTick, Math.max(0, work.policy.maxPublicationsPerTick - out.published.length)) } as never)
+    : await db.from("articles")
+      .select("id,status,title,slug,body_md,excerpt,seo_title,meta_description,hero_url,author_name,faq,metadata,product_id,updated_at")
+      .eq("status", "draft")
+      .contains("metadata", { auto: true, article_agent: "product" })
+      .order("updated_at", { ascending: true })
+      .limit(policy.maxProductsPerTick);
   if (pendingError) throw new Error("Agent could not inspect pending product articles");
-  for (const row of pending ?? []) {
+  for (const row of (pending ?? []) as Array<AutoArticle & { id: string; updated_at: string; slug: string }>) {
+    if (!articleStageFits(work, 2000)) break;
     out.checked++;
     const action = await refreshProductDraft(db, row, policy.dryRun,canonicalEvents,skillReviewEnabled);
     if (action.published) {
@@ -491,7 +515,9 @@ export async function runAutopilotTick(
     out.budget = "dry_run";
     return out;
   }
-  if(publicProbeAttempted){out.budget="product_generation_deferred_for_public_probe";return out;}
+  if(work && work.stage!=="generation"){out.budget=work.stage+"_stage_completed";return out;}
+  if(!articleStageFits(work,73000)){out.budget="generation_deferred_for_tick_time_budget";return out;}
+  if(!work&&publicProbeAttempted){out.budget="product_generation_deferred_for_public_probe";return out;}
   if (!env.LOVABLE_API_KEY) {
     out.budget = "ai_gateway_not_configured";
     return out;
@@ -506,7 +532,7 @@ export async function runAutopilotTick(
   // Never spend a product AI call on the same request as a completed/failed
   // hero generation attempt; this prevents overlapping provider timeouts
   // exceeding the cron limit. Previously only the editorial lane deferred.
-  if (out.hero?.budget === "completed" || out.hero?.budget === "failed") {
+  if (!work && (out.hero?.budget === "completed" || out.hero?.budget === "failed")) {
     out.budget = "product_generation_deferred_for_hero";
     return out;
   }
@@ -590,20 +616,27 @@ export async function runAutopilotTick(
     // The per-day multi-slot UNIQUE claim is the concurrency and spending
     // boundary, not an agent prompt. Each provider attempt consumes a slot,
     // and there are no claims during empty candidate discovery.
-    const claim = await claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay);
+    const claim = work
+      ? await claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay, {work,stage:existingDraftId?"revision":"generation"})
+      : await claimDailyArticleSlot(db, "product", malaysiaDate(), policy.maxAiGenerationsPerDay);
     if (!claim) {
       out.budget = "daily_generation_limit_reached";
       return out;
     }
     const leaseId = claim.id;
+    let generatedArticleId: string | null = null;
+    let providerUsage: ArticleProviderUsage | null = null;
     finish = async (status, detail) => {
+      if (work) return finishArticlePipelineAttempt(db, work, leaseId, status, detail, generatedArticleId, providerUsage);
       const {error:receiptError}=await db.from("article_agent_runs" as never)
         .update({ status, detail: detail.slice(0, 400), finished_at: new Date().toISOString() } as never)
         .eq("id", leaseId);
       if(receiptError) throw new Error("Article generation receipt unavailable");
     };
     const terms=searchSignals.state==="available"?searchSignals.keywords.filter(k=>priorityForProduct(target!.title,{...searchSignals,keywords:[k]})>0).slice(0,5).map(k=>k.query):[];
-    const generationOptions={fromAutopilot:true as const,sourceBinding:targetBinding,searchTerms:terms};
+    const generationOptions={fromAutopilot:true as const,sourceBinding:targetBinding,searchTerms:terms,
+      beforeProvider:work?()=>startArticleProviderAttempt(db,work,leaseId):undefined,
+      onUsage:(usage:unknown)=>{providerUsage=articleProviderUsage(usage);}};
     const draft = existingDraftId
       ? await repairExistingProductArticle(target.id, existingDraftId, generationOptions)
       : await maybeAutoDraftProductArticle(target.id, generationOptions);
@@ -619,6 +652,9 @@ export async function runAutopilotTick(
       .select("id,status,title,slug,body_md,excerpt,seo_title,meta_description,hero_url,author_name,faq,metadata,product_id,updated_at")
       .eq("product_id", target.id).eq("slug", draft.slug).maybeSingle();
     if (created) {
+      generatedArticleId = created.id;
+    }
+    if (created && (!work || out.published.length < work.policy.maxPublicationsPerTick)) {
       const action = await refreshProductDraft(db, created, policy.dryRun,canonicalEvents,skillReviewEnabled);
       out.checked++;
       if (action.published) {

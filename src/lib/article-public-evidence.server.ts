@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { canonicalBlogSitemapUrls } from "@/lib/seo-index-monitor-policy";
 import { parseHtmlSeoAudit } from "@/lib/mcp/tools/seo-route-audit";
 import { submitArticleSitemap } from "@/lib/article-autopilot-gsc.server";
+import type { ArticlePipelineWork } from "@/lib/article-pipeline-policy";
 const ORIGIN = "https://ilwirsports.app";
 const MAX = 1_500_000;
 async function boundedText(response: Response) {
@@ -36,6 +37,7 @@ export async function observeArticlePublicEvidence(
   slug: string,
   title: string,
   request: typeof fetch = fetch,
+  expectedHero?: string,
 ) {
   if (!/^[a-z0-9][a-z0-9-]{0,159}$/.test(slug)) throw new Error("invalid_article_slug");
   const url = ORIGIN + "/blog/" + slug;
@@ -46,6 +48,7 @@ export async function observeArticlePublicEvidence(
     article_heading: false,
     article_schema: false,
     meta_description: false,
+    hero_observed: false,
     noindex: null as boolean | null,
     sitemap_http_status: null as number | null,
     sitemap_member: null as boolean | null,
@@ -73,6 +76,10 @@ export async function observeArticlePublicEvidence(
           ["Article", "BlogPosting", "NewsArticle"].includes(t),
         );
         result.meta_description = Boolean(audit.meta_description);
+        result.hero_observed = !!expectedHero && [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].some(match => {
+          try { return new URL(match[1].replace(/&amp;/gi, "&"), ORIGIN).href === expectedHero; }
+          catch { return false; }
+        });
         result.noindex =
           audit.noindex || /\bnone\b/i.test(audit.robots ?? "") || /noindex|\bnone\b/i.test(res.headers.get("x-robots-tag") ?? "");
       } catch {
@@ -99,24 +106,30 @@ export async function observeArticlePublicEvidence(
     result.article_schema &&
     result.meta_description &&
     result.noindex === false &&
-    result.sitemap_member === true;
+    result.sitemap_member === true &&
+    (!expectedHero || result.hero_observed);
   result.reason = result.verified
     ? "public_render_and_sitemap_observed"
     : "public_render_or_sitemap_not_verified";
   return result;
 }
-export async function verifyNextArticlePublication(db = supabaseAdmin, env = process.env) {
-  const { data, error } = await db.rpc("omni_article_next_public_probe" as never, {} as never);
+export async function verifyNextArticlePublication(db = supabaseAdmin, env = process.env, work?: ArticlePipelineWork) {
+  const { data, error } = work
+    ? await db.rpc("omni_article_pipeline_next_public_probe" as never, { p_lease: work.lease } as never)
+    : await db.rpc("omni_article_next_public_probe" as never, {} as never);
   if (error) return { state: "unavailable" };
-  if (!data) return { state: "idle" };
-  const job = data as { id: string; slug: string; title: string; attempt: number };
-  const evidence = await observeArticlePublicEvidence(job.slug, job.title);
+  // Historic product observations remain independent of the new first-publish
+  // denominator. An old CMS receipt must never become a new daily publication.
+  if (!data) return work ? verifyNextArticlePublication(db, env) : { state: "idle" };
+  const job = data as { id: string; slug: string; title: string; attempt: number; lease?: string; hero_url?: string };
+  const evidence = await observeArticlePublicEvidence(job.slug, job.title, globalThis.fetch, job.hero_url);
   const submission = evidence.verified ? await submitArticleSitemap(env) : "not_requested";
   const saved = await db.rpc(
-    "omni_article_record_public_probe" as never,
+    (work ? "omni_article_pipeline_record_public_probe" : "omni_article_record_public_probe") as never,
     {
       p_id: job.id,
       p_attempt: job.attempt,
+      ...(work ? { p_lease: job.lease } : {}),
       p_evidence: { ...evidence, sitemap_submission: submission },
     } as never,
   );

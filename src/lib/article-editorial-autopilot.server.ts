@@ -1,15 +1,18 @@
 /**
  * Spec036 R186 — finite, quality-first sports-guide publisher.
  *
- * One attempt per hourly tick, max 5 per Malaysia day by default (0–10
- * configurable). The daily generation cap is NOT a guaranteed publication
- * quota. Only curated distinct intents and pre-verified in-app source links.
+ * One writing attempt per leased tick, from the versioned pipeline's shared
+ * daily allowance. Only curated distinct intents and verified source links.
+ * The legacy fallback retains its old cap while the new policy is disabled.
  *
  * This service only inserts its own new articles. It never updates a
  * pre-existing manual draft, author prose, session story or product page.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { claimDailyArticleSlot, malaysiaDate } from "@/lib/article-agent-budget.server";
+import { claimDailyArticleSlot, malaysiaDate, startArticleProviderAttempt, finishArticlePipelineAttempt, articleProviderUsage, type ArticleProviderUsage } from "@/lib/article-agent-budget.server";
+import { articleStageFits, type ArticlePipelineWork } from "@/lib/article-pipeline-policy";
+import { humanizeArticleDraft } from "@/lib/article-style-policy";
+import { enqueueEditorialReview, type EditorialReviewRow } from "@/lib/article-editorial-review.server";
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
@@ -25,8 +28,8 @@ import {
 
 type Db = typeof supabaseAdmin;
 export type EditorialPublishingResult = {
-  state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero" | "deferred_for_product"
-    | "generated_and_published" | "quality_blocked_draft" | "failed" | "provider_unavailable" | "source_unavailable";
+  state: "disabled" | "dry_run" | "gateway_missing" | "no_new_topic" | "daily_budget_full" | "deferred_for_hero" | "deferred_for_product" | "deferred_for_stage"
+    | "generated_and_published" | "generated_pending_review" | "quality_blocked_draft" | "failed" | "provider_unavailable" | "source_unavailable";
   slug: string | null;
   readiness: number | null;
   blockers: string[];
@@ -37,7 +40,7 @@ const empty = (state: EditorialPublishingResult["state"]): EditorialPublishingRe
   ({ state, slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false });
 
 export function editorialDailyLimit(value: string | undefined): number {
-  if (value === undefined) return 5;
+  if (value === undefined) return 5; // legacy only; activated work uses the combined DB policy
   if (!/^[0-9]+$/.test(value.trim())) return 0; // invalid config fails closed
   return Math.max(0, Math.min(10, Number(value)));
 }
@@ -78,16 +81,19 @@ export async function runEditorialPublishingTick(
   env: Record<string, string | undefined> = process.env,
   providerFetch: typeof fetch = globalThis.fetch,
   searchSignals?: SearchSignals,
+  work?: ArticlePipelineWork,
 ): Promise<EditorialPublishingResult> {
-  const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
+  const dailyLimit = work?.policy.generationAttempts ?? editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
   if (dailyLimit <= 0) return empty("disabled");
   if (env.ILWIR_AGENT_DRY_RUN === "1") return empty("dry_run");
   if (!env.LOVABLE_API_KEY) return empty("gateway_missing");
   // Read all title/slug identities, INCLUDING manual content and drafts.
   // Never adopt, rewrite, change authorship or auto-publish any existing row.
-  const { data: existing, error: listError } = await db.from("articles")
-    .select("slug,title").order("created_at", { ascending: false }).limit(800);
+  const { data: existing, error: listError } = work
+    ? await db.rpc("omni_article_editorial_inventory" as never, {} as never)
+    : await db.from("articles").select("slug,title").order("created_at", { ascending: false }).limit(800);
   if (listError) throw new Error("Editorial deduplication inventory unavailable");
+  if (!Array.isArray(existing)) throw new Error("Editorial deduplication inventory incomplete");
   const inventory = (existing ?? []) as { slug: string; title: string }[];
   // Prefer real eligible first-party Google intent before curated evergreen
   // seeds. The GSC queue only emits safe, predetermined educational facets;
@@ -123,10 +129,15 @@ export async function runEditorialPublishingTick(
     return { ...empty("provider_unavailable"), blockers: ["editorial_provider_recent_failure_backoff"] };
   }
 
-  const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit);
+  if (!articleStageFits(work, 70_000)) return empty("deferred_for_product");
+  const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit,
+    work ? { work, stage: "generation" } : undefined);
   if (!claim) return empty("daily_budget_full");
   const result: EditorialPublishingResult = { ...empty("failed"), slug: candidate.slug, attempted: true };
+  let generatedArticleId: string | null = null;
+  let providerUsage: ArticleProviderUsage | null = null;
   const finish = async (status: "completed" | "skipped" | "failed", detail: string) => {
+    if (work) return finishArticlePipelineAttempt(db, work, claim.id, status, detail, generatedArticleId, providerUsage);
     const { error } = await db.from("article_agent_runs" as never)
       .update({ status, finished_at: new Date().toISOString(), detail: detail.slice(0, 400) } as never)
       .eq("id", claim.id).eq("kind", "hub");
@@ -134,6 +145,8 @@ export async function runEditorialPublishingTick(
   };
   try {
     const instructions = editorialPrompt(candidate);
+    if (instructions.system.length + instructions.user.length > 100_000) throw new Error("editorial_prompt_limit");
+    if (work) await startArticleProviderAttempt(db, work, claim.id);
     const response = await providerFetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + env.LOVABLE_API_KEY, "Content-Type": "application/json" },
@@ -158,6 +171,7 @@ export async function runEditorialPublishingTick(
     // Validate provider finish reason, framing and schema before touching CMS.
     // A truncated JSON response must NEVER become an agent-owned draft.
     const payload: unknown = await response.json();
+    providerUsage = articleProviderUsage((payload as { usage?: unknown } | null)?.usage);
     let generated: GeneratedGuide;
     try {
       generated = parseEditorialGatewayCompletion(payload);
@@ -173,7 +187,10 @@ export async function runEditorialPublishingTick(
       await finish("failed", (code + ";" + diagnosis).slice(0, 400));
       return result;
     }
+    const language = humanizeArticleDraft(generated.body_md);
+    generated = { ...generated, body_md: language.body };
     const problems = editorialGuideGate(candidate, generated);
+    if (language.receipt.flags.length) problems.push("article_style_flags_remaining");
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.
     const auditedAuthorities = reviewedEditorialAuthorities(candidate.sport);
@@ -183,6 +200,7 @@ export async function runEditorialPublishingTick(
     const proof = {
       auto: true, article_agent: "hub", generated_with_ai: true,
       manual_lock: false, intent_key: candidate.slug,
+      editorial_brief: candidate,
       sources: [...candidate.links, ...citedAuthorities.map(a => a.url)],
       approved_reference_ids: auditedAuthorities.map(a => a.id),
       source_kind: citedAuthorities.length ? "verified_public_platform_and_cited_official_guidance" : "verified_public_platform_pages",
@@ -206,7 +224,8 @@ export async function runEditorialPublishingTick(
     };
     const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
     if (!generated || typeof generated.body_md !== "string") throw new Error("Invalid generated article");
-    const enrichedBody = generated.body_md + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence);
+    const enriched = humanizeArticleDraft(generated.body_md + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence));
+    const enrichedBody = enriched.body;
     const heroUrl = "https://ilwirsports.app/og/cards/" + candidate.sport + ".png";
     // Always save as an agent-owned draft first; never mutate a manually owned
     // row or attempt to bypass the CMS readiness gate.
@@ -224,7 +243,7 @@ export async function runEditorialPublishingTick(
       meta_description: String(generated.meta_description ?? "").slice(0, 165),
       faq: Array.isArray(generated.faq) ? generated.faq : [],
       status: "draft",
-      metadata: { ...proof, autopilot_status: "reviewing" },
+      metadata: { ...proof, article_style: enriched.receipt, autopilot_status: "reviewing" },
     }).select("id,updated_at").maybeSingle();
     if (insertError?.code === "23505") {
       result.state = "quality_blocked_draft";
@@ -233,6 +252,7 @@ export async function runEditorialPublishingTick(
       return result;
     }
     if (insertError || !saved) throw new Error("Agent-owned editorial draft could not be saved");
+    generatedArticleId = saved.id;
     let score = 0;
     let readinessBlocked = true;
     try {
@@ -253,10 +273,27 @@ export async function runEditorialPublishingTick(
       result.state = "quality_blocked_draft";
       result.blockers = [...new Set(problems)];
       await db.from("articles").update({
-        metadata: { ...proof, autopilot_status: "blocked", autopilot_blockers: result.blockers.join(",").slice(0, 800), readiness_score: score },
+        metadata: { ...proof, article_style: enriched.receipt, autopilot_status: "blocked", autopilot_blockers: result.blockers.join(",").slice(0, 800), readiness_score: score },
       }).eq("id", saved.id).eq("status", "draft").eq("updated_at", saved.updated_at)
         .contains("metadata", { auto: true, article_agent: "hub" });
       await finish("skipped", JSON.stringify({ slug: candidate.slug, published: false, blocked: result.blockers }).slice(0, 400));
+      return result;
+    }
+    if (work) {
+      // The writing request ends here. A later leased REVIEW stage must review
+      // this exact revision before a later maintenance pass may publish it.
+      const queued = await db.from("articles").update({ metadata: {
+        ...proof, article_style: enriched.receipt, readiness_score: score,
+        autopilot_status: "queued_independent_review", article_skill_review_required: true,
+        pipeline_policy_version: work.policy.version,
+      } as never }).eq("id", saved.id).eq("status", "draft").eq("updated_at", saved.updated_at)
+        .contains("metadata", { auto: true, article_agent: "hub", manual_lock: false })
+        .select("id,status,updated_at,slug,title,body_md,excerpt,seo_title,meta_description,hero_url,faq,metadata").maybeSingle();
+      if (queued.error || !queued.data) throw new Error("editorial_review_revision_conflict");
+      const receipt = await enqueueEditorialReview(db, queued.data as EditorialReviewRow);
+      result.state = "generated_pending_review";
+      result.blockers = receipt.state === "queued" || receipt.state === "passed" ? [] : ["editorial_review_" + receipt.state];
+      await finish("completed", JSON.stringify({ slug: candidate.slug, generated: true, published: false, review: receipt.state }));
       return result;
     }
     // CAS + agent identity guard; a person or another worker can safely take
@@ -266,6 +303,7 @@ export async function runEditorialPublishingTick(
         status: "published", published_at: new Date().toISOString(),
         metadata: {
           ...proof, autopilot_status: "published", indexable: true,
+          article_style: enriched.receipt,
           readiness_score: score, autopilot_checked_at: new Date().toISOString(),
         },
       })

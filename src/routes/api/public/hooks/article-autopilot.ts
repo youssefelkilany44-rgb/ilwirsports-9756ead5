@@ -1,7 +1,7 @@
 /** Spec 036 Article Autopilot. pg_cron is the caller; browser sessions are not. */
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
-import { runAutopilotTick } from "@/lib/article-autopilot.server";
+import { runArticlePipelineTick } from "@/lib/article-pipeline.server";
 
 export const Route = createFileRoute("/api/public/hooks/article-autopilot")({
   server: {
@@ -10,8 +10,11 @@ export const Route = createFileRoute("/api/public/hooks/article-autopilot")({
         const denied = await requireCronAuth(request);
         if (denied) return denied;
         try {
-          const result = await runAutopilotTick();
-          return Response.json({ ok: true, mode: "autonomous", ...result }, {
+          const result = await runArticlePipelineTick();
+          const pipeline = "pipeline" in result ? result.pipeline : null;
+          const unavailable = pipeline === "unavailable" || pipeline === "blocked";
+          return Response.json({ ok: !unavailable, mode: "autonomous", ...result }, {
+            status: unavailable ? 503 : 200,
             headers: { "Cache-Control": "no-store" },
           });
         } catch (error) {

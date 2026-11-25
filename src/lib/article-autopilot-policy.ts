@@ -1,3 +1,4 @@
+import { articleStyleFlags } from "@/lib/article-style-policy";
 /**
  * Autonomous publisher policy, Spec 036.
  *
@@ -11,6 +12,9 @@ export type AutoArticle = {
   title?: string | null;
   slug?: string | null;
   body_md?: string | null;
+  excerpt?: string | null;
+  seo_title?: string | null;
+  meta_description?: string | null;
   hero_url?: string | null;
   author_name?: string | null;
   faq?: unknown;
@@ -149,6 +153,7 @@ export function shouldAutoPublishProduct(
   if (!(article.author_name ?? "").trim()) reasons.push("author_not_attributed");
   if (!verifiedProductHero(product) || !/^https:\/\//i.test(article.hero_url ?? "")) reasons.push("missing_real_hero");
   const body = article.body_md ?? "";
+  if (articleStyleFlags([article.title, body, article.excerpt, article.seo_title, article.meta_description, JSON.stringify(article.faq)].join("\n")).length) reasons.push("article_style_flags_remaining");
   // Product guides may be concise when catalogue facts are limited;
   // never require filler purely to reach a word-count target.
   if (body.split(/\s+/).filter(Boolean).length < 300) reasons.push("thin_article");

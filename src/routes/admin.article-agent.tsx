@@ -74,7 +74,7 @@ function ArticleAgentAdmin() {
             <section className="rounded-2xl border border-border bg-card/60 p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Publisher</p>
               <p className="mt-3 text-lg font-bold text-pearl">Automatic when eligible</p>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">Hourly inspection, up to ten private AI product-generation claims per MY date when verified sources qualify; existing session-story processing is separate.</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">The versioned policy targets ten distinct first publications per Malaysia day. Writing, independent review, publication and public verification have separate receipts and bounded allowances.</p>
             </section>
             <section className="rounded-2xl border border-border bg-card/60 p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Database ledger</p>
@@ -95,8 +95,71 @@ function ArticleAgentAdmin() {
             </section>
           </div>
 
-          <section className="space-y-3" aria-label="Today's editorial publication receipts">
-            <h2 className="font-display text-xl font-semibold text-pearl">Today's editorial publisher · Malaysia date</h2>
+          <section className="space-y-3" aria-label="Daily first publication target and reconciliation">
+            <h2 className="font-display text-xl font-semibold text-pearl">Article Brain · ten first publications per MYT day</h2>
+            {!data.publicationToday || !data.pipelinePolicy ? (
+              <p role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm text-amber-200">
+                The versioned publication policy or daily receipts are unavailable. A scheduled or empty cron result cannot confirm the target.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {data.publicationToday.day} · Asia/Kuala_Lumpur · target {data.publicationToday.target} distinct product or guide articles first published today.
+                  {" "}Republishing, metadata edits, historic rows with unknown first-publication history and session stories do not add to this count.
+                </p>
+                {(!data.pipelineDatabaseEnabled || !data.pipelineRuntimeEnabled) && (
+                  <p role="status" className="text-sm text-amber-200">Pipeline activation is incomplete. Database policy and hosted runtime must both be enabled before staged work can run.</p>
+                )}
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {[
+                    { label: "Generation calls started", value: data.publicationToday.attempted },
+                    { label: "Drafts generated or revised", value: data.publicationToday.generated },
+                    { label: "Quality rejected articles", value: data.publicationToday.rejected },
+                    { label: "First publications", value: data.publicationToday.published },
+                    { label: "Publicly verified", value: data.publicationToday.publiclyVerified },
+                    { label: "Publication shortfall", value: data.publicationToday.shortfall },
+                  ].map(metric => (
+                    <div key={metric.label} className="rounded-xl border border-border bg-card/60 p-4">
+                      <p className="text-xs text-muted-foreground">{metric.label}</p>
+                      <p className="mt-2 text-2xl font-bold tabular-nums text-pearl">{metric.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {data.publicationToday.verifiedBacklog} current reviewed drafts ready for publication; {data.publicationToday.reviewableBacklog} current drafts awaiting review.
+                  {" "}{data.publicationToday.generationRemaining} writing reservations and {data.publicationToday.reviewRemaining} review reservations remain today.
+                  {" "}Revisions use the same {data.pipelinePolicy.generationAttempts} writing allowance, with at most {data.pipelinePolicy.revisionAttempts} revisions; hero generation has its own {data.pipelinePolicy.heroAttempts} attempt allowance.
+                </p>
+                {data.publicationToday.alert !== "none" && (
+                  <p role="status" className="rounded-xl border border-amber-400/30 p-4 text-sm leading-6 text-amber-200">
+                    {data.publicationToday.shortfall} more first publications and {data.publicationToday.publicVerificationShortfall} more verified public pages are needed today.
+                    {" "}Even if every remaining attempt passes, at least {data.publicationToday.minimumGenerationDeficit} additional qualified drafts and {data.publicationToday.minimumReviewDeficit} additional review reservations are needed beyond the current capacity.
+                    {" "}Failed quality or source checks remain blockers; they do not lower the publication standard.
+                  </p>
+                )}
+                <p className="text-xs leading-6 text-muted-foreground">
+                  Public verification checks the canonical page, title, description, Article schema, hero reference and article sitemap.
+                  {" "}Provider token usage is saved when returned; a monetary spend total is unavailable. Paid, failed and uncertain attempts consume their reservation.
+                  {" "}Policy {data.pipelinePolicy.version}. Today remains an incomplete observation window.
+                  {" "}Acceptance also requires the policy to have remained active for a complete MYT day.
+                </p>
+                {data.pipelineLatest && (
+                  <p className="text-xs leading-6 text-muted-foreground">
+                    Latest worker result: {Object.entries(data.pipelineLatest).map(([key, value]) => `${key}: ${value.replaceAll("_", " ")}`).join(" · ")}.
+                    {data.pipelineLastFinishedAt && ` Recorded ${new Date(data.pipelineLastFinishedAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT.`}
+                  </p>
+                )}
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {data.publicationYesterday
+                    ? `${data.publicationYesterday.day} completed MYT day: ${data.publicationYesterday.published}/${data.publicationYesterday.target} first publications; ${data.publicationYesterday.publiclyVerified} publicly verified. ${data.publicationYesterday.accepted ? "Daily target verified." : !data.publicationYesterday.fullDayObserved ? "A full day of active policy has not been observed." : `Target not verified; public verification shortfall ${data.publicationYesterday.publicVerificationShortfall}.`}`
+                    : "The previous complete MYT day has no available reconciliation; acceptance remains unverified."}
+                </p>
+              </>
+            )}
+          </section>
+
+          {!data.pipelineRuntimeEnabled && <section className="space-y-3" aria-label="Today's editorial publication receipts">
+            <h2 className="font-display text-xl font-semibold text-pearl">Hub attempt ledger · Malaysia date</h2>
             {!data.hubDayLedgerAvailable || !data.hubToday ? (
               <p role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm text-amber-200">
                 Today's Article Brain receipts are unavailable or incomplete. Cron scheduling does not prove publication.
@@ -131,7 +194,7 @@ function ArticleAgentAdmin() {
                 <p className="text-xs leading-6 text-muted-foreground">{data.hubToday.caveat}</p>
               </>
             )}
-          </section>
+          </section>}
 
           <section className="space-y-4" aria-label="Published article SEO AEO GEO evidence">
             <h2 className="font-display text-xl font-semibold text-pearl">Article SEO / AEO / GEO evidence</h2>
@@ -287,7 +350,7 @@ function ArticleAgentAdmin() {
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><ImageIcon className="h-5 w-5 text-gold" aria-hidden /> Automatic article hero monitoring</h2>
             <p className="text-xs leading-6 text-muted-foreground">
-              Actual persisted image jobs, source-photo repairs and failed attempts. The hourly publisher automatically attaches verified catalog images and retries supported editorial illustrations within its daily AI budget. Failures are not hidden or treated as published images.
+              Actual persisted image jobs, source-photo repairs and failed attempts. The scheduled publisher automatically attaches verified catalog images and retries supported editorial illustrations within its daily AI budget. Failures are not hidden or treated as published images.
             </p>
             {!data.heroMonitoringAvailable && (
               <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-200">

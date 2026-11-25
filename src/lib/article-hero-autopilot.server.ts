@@ -10,6 +10,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifiedProductHero, type AutoProduct } from "@/lib/article-autopilot-policy";
 import { runArticleHeroJob } from "@/lib/article-hero-job.server";
+import { claimDailyArticleSlot, startArticleProviderAttempt, finishArticlePipelineAttempt } from "@/lib/article-agent-budget.server";
+import { articleStageFits, type ArticlePipelineWork } from "@/lib/article-pipeline-policy";
 
 type Db = typeof supabaseAdmin;
 type HeroRow = {
@@ -72,6 +74,7 @@ export async function maintainArticleHeroAssets(
   db: Db = supabaseAdmin,
   env: Record<string, string | undefined> = process.env,
   providerFetch: typeof fetch = globalThis.fetch,
+  work?: ArticlePipelineWork,
 ): Promise<HeroMaintenanceResult> {
   const report: HeroMaintenanceResult = {
     checked: 0, restored: [], generated: [], failed: [], skipped: [], budget: "not_used",
@@ -172,11 +175,17 @@ export async function maintainArticleHeroAssets(
     report.budget = "ai_gateway_not_configured";
     return report;
   }
+  if (work && (work.stage !== "hero" || !articleStageFits(work, 75_000))) {
+    report.budget = "generation_deferred_for_stage";
+    return report;
+  }
   // Claim a day only for real image-generation work. Never spend to discover
   // an empty list. The private table's UNIQUE(day,kind) is the race barrier.
-  const { data: lease, error: leaseError } = await db.from("article_agent_runs" as never)
-    .insert({ run_day: malaysiaDay(), kind: "hero", status: "claimed" } as never)
-    .select("id").maybeSingle();
+  const { data: lease, error: leaseError } = work
+    ? { data: await claimDailyArticleSlot(db, "hero", malaysiaDay(), work.policy.heroAttempts, { work, stage: "hero" }), error: null }
+    : await db.from("article_agent_runs" as never)
+      .insert({ run_day: malaysiaDay(), kind: "hero", status: "claimed" } as never)
+      .select("id").maybeSingle();
   if (leaseError?.code === "23505" || (!lease && !leaseError)) {
     report.budget = "daily_image_budget_claimed";
     return report;
@@ -189,6 +198,7 @@ export async function maintainArticleHeroAssets(
   const attempt = Number(targetMeta.hero_auto_attempts ?? 0) + 1;
   let claimedVersion: string | null = null;
   const finishLedger = async (status: "completed" | "failed" | "skipped", detail: string) => {
+    if (work) return finishArticlePipelineAttempt(db, work, leaseId, status, detail, target.id);
     const { error: updateError } = await db.from("article_agent_runs" as never).update({
       status, detail: detail.slice(0, 400), finished_at: new Date().toISOString(),
     } as never).eq("id", leaseId);
@@ -210,6 +220,7 @@ export async function maintainArticleHeroAssets(
       return report;
     }
     claimedVersion = claimedRow.updated_at;
+    if (work) await startArticleProviderAttempt(db, work, leaseId);
     const prompt = `Original editorial sports illustration for ILWIR SPORTS: ${target.title}. ${target.sport_slug ?? "Community sports"} in ${target.city ?? "Malaysia"}. Premium cinematic outdoor/indoor sports ambience, horizontal composition, realistic diversity of participants, modest sports clothing including compression bottoms fully covering the knees, no logos, no typography, no recognizable real people, no claims about an actual match or venue. Illustrative artwork, not documentary photography.`;
     const result = await runArticleHeroJob(prompt, "low", {
       apiKey: env.LOVABLE_API_KEY,
