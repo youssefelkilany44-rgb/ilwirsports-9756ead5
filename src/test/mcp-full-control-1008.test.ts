@@ -417,7 +417,7 @@ const reportWindow = {
 function addVerifiedLiveSale(overrides: Row = {}) {
   const id = overrides.id ?? "cccccccc-cccc-4ccc-8ccc-ccccccccccc2";
   const base = db.tables.orders[0];
-  const order = {
+  const order: Row = {
     ...base,
     id,
     payment_mode: "live",
