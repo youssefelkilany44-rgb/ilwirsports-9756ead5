@@ -13,7 +13,10 @@ export function artworkPolicyPatch(input:{metadata:Record<string,unknown>;mode:A
  if(input.mode==="inherit_product_thumbnail"){
   if(m.manual_lock===true)throw new Error("Article is manually protected; inheritance is refused.");
   if(!publicRasterArtwork(input.sourceUrl))throw new Error("No approved live product artwork is available.");
-  return {metadata:{...m,hero_mode:input.mode,manual_hero_lock:false},hero:input.storedHero};
+  if(input.storedHero!=null&&typeof input.storedHero!=="string")throw new Error("Saved article artwork is malformed. Reload before editing its policy.");
+  // Preserve the saved legacy text when enabling inheritance; the public hero
+  // still comes from the verified source. Only string/null crosses the wire.
+  return {metadata:{...m,hero_mode:input.mode,manual_hero_lock:false},hero:typeof input.storedHero==="string"?input.storedHero:null};
  }
  const hero=publicRasterArtwork(input.selectedHero??input.storedHero);
  if(!hero)throw new Error("Select approved public raster artwork before enabling override.");

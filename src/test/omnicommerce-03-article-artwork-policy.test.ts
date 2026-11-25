@@ -40,6 +40,12 @@ describe("article artwork revision and policy",()=>{
   expect(articleArtwork({hero:"/store/stale.jpg",metadata:{hero_mode:"inherit_product_thumbnail"},productImage:null})).toMatchObject({url:null,mode:"inherit_unavailable"});
   expect(articleArtworkPolicySchema.safeParse({...request,assetId:state.asset}).success).toBe(false);
  });
+ it("returns a serializable saved hero and refuses malformed stored values",()=>{
+  const input={metadata:{},mode:"inherit_product_thumbnail" as const,storedHero:undefined,sourceUrl:"/store/approved.jpg"};
+  expect(artworkPolicyPatch(input).hero).toBeNull();
+  expect(artworkPolicyPatch({...input,storedHero:"/store/legacy.jpg"}).hero).toBe("/store/legacy.jpg");
+  expect(()=>artworkPolicyPatch({...input,storedHero:{url:"/store/untrusted.jpg"}})).toThrow("malformed");
+ });
  it("authorizes admin only and binds the exact source revision before changing only artwork",async()=>{
   await expect(getArticleArtworkPolicy("outsider",state.id)).rejects.toThrow("denied");
   const preview=await previewArticleArtworkPolicy(state.actor,request);
