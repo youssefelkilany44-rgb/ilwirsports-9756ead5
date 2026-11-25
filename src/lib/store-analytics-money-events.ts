@@ -3,7 +3,7 @@ import { readStoreAnalyticsPages } from "@/lib/store-analytics-revenue";
 export type StoreAnalyticsMoneyEvent = {
   id: string;
   event: "checkout_start" | "payment_success" | "payment_failure";
-  mode: "live" | "preview";
+  mode: string | null;
   version_id: string | null;
   user_id: string | null;
   amount_cents: number | null;

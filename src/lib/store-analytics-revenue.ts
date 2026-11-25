@@ -4,6 +4,7 @@ export type StoreAnalyticsOrder = {
   total_cents: number | null;
   created_at: string;
   payment_mode?: string | null;
+  currency?: string | null;
   guest_email?: string | null;
   user_id?: string | null;
 };
@@ -90,13 +91,9 @@ const ORDER_ID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
 const MAX_CONCURRENT_BATCHES = 5;
 
-/** Shared production-mode predicate used by both Admin Analytics and MCP reports.
- * Legacy null mode is retained for the existing analytics compatibility policy;
- * the payment-capture reconciliation is a separate acceptance gate.
- */
+/** A capture does not establish the immutable original transaction mode. */
 export function isLiveOrder(order: StoreAnalyticsOrder): boolean {
-  const mode = String(order.payment_mode ?? "").toLowerCase();
-  return mode !== "free" && mode !== "sandbox";
+  return order.payment_mode === "live";
 }
 
 function isRevenueOrder(order: StoreAnalyticsOrder): boolean {

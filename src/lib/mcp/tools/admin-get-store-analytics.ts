@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import {
-  calculateStoreAnalyticsRevenue,
+  isLiveOrder,
   getStoreAnalyticsRefundUnknownMessage,
   readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
@@ -13,11 +13,20 @@ import {
 } from "@/lib/store-analytics-revenue";
 import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-registered-emails";
 import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
+import {
+  buildStoreAnalyticsFunnel,
+  buildStoreAnalyticsMetrics,
+  projectStoreAnalyticsFinance,
+  storeAnalyticsRatio,
+  type StoreAnalyticsFunnelEvent,
+} from "@/lib/store-analytics-report";
 
 const TOOL_NAME = "admin_get_store_analytics";
 
 let mcpAuthEmailCache: { expiresAt: number; emails: Set<string> } | null = null;
-async function getCachedRegisteredEmails(sb: any): Promise<Set<string>> {
+async function getCachedRegisteredEmails(
+  sb: ReturnType<typeof supabaseServiceRole>,
+): Promise<Set<string>> {
   const now = Date.now();
   if (mcpAuthEmailCache && mcpAuthEmailCache.expiresAt > now) {
     return mcpAuthEmailCache.emails;
@@ -31,19 +40,17 @@ async function getCachedRegisteredEmails(sb: any): Promise<Set<string>> {
 
 const rawInputShape = {
   time_range: z.enum(["24h", "7d", "30d", "all"]).default("7d"),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
 };
-
-function calcDeltaPct(curr: number, prev: number | null): number | null {
-  if (prev === null) return null;
-  if (prev === 0) return curr > 0 ? 100 : 0;
-  return Math.round(((curr - prev) / prev) * 1000) / 10;
-}
 
 export default defineTool({
   name: TOOL_NAME,
   title: "Admin: store analytics (read-only live SQL)",
   description:
-    "Admin only. Computes server-backed live SQL analytics matching getStoreAnalytics, with live funnel and separate preview_funnel rather than mixing preview with real-store conversions. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Incomplete legacy refund evidence returns an error instead of an estimated amount. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Important: checkout_start is a validated server-created order, NOT a checkout page visit; reached-checkout sessions are not measured by this tool. Strictly read-only; no confirm_token required.",
+    "Admin only. Computes server-backed live SQL analytics matching getStoreAnalytics, with live funnel and separate preview_funnel rather than mixing preview with real-store conversions. Gross GMV includes verified captured amounts for fully refunded orders; net GMV subtracts provider-confirmed refund ledger amounts once. Money is separated by currency; select currency when more than one is observed. Missing original mode/currency or incomplete capture/refund evidence makes that currency unavailable, never zero. Browser and server events are counted separately by live, preview/sandbox, free and unknown mode, with only server money events counted. A zero denominator or previous zero baseline returns null, not a fabricated percentage. Includes AOV, UPT, previous-period deltas, funnel counts, top products, low stock, and guest-to-registered counts for 24h/7d/30d/all. Important: checkout_start is a validated server-created order, NOT a checkout page visit; reached-checkout sessions are not measured by this tool. Strictly read-only; no confirm_token required.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {
@@ -91,10 +98,12 @@ export default defineTool({
       (from, to) => {
         let query = sb
           .from("orders")
-          .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
-            count: "exact",
-          })
-          .or("payment_mode.is.null,payment_mode.neq.sandbox");
+          .select(
+            "id, status, total_cents, created_at, payment_mode, currency, guest_email, user_id",
+            {
+              count: "exact",
+            },
+          );
 
         if (val.time_range !== "all") {
           query = query.gte("created_at", querySince);
@@ -116,7 +125,9 @@ export default defineTool({
 
     const allOrders = allOrdersRead.data ?? [];
     const currentOrders = allOrders.filter(
-      (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
+      (order) =>
+        new Date(order.created_at).getTime() >= currentSince.getTime() &&
+        new Date(order.created_at).getTime() <= now.getTime(),
     );
     const prevOrders =
       prevSince && prevUntil
@@ -130,7 +141,7 @@ export default defineTool({
     const refundOrderIds = Array.from(
       new Set(
         [...currentOrders, ...prevOrders]
-          .filter((order) => order.payment_mode !== "free" && order.payment_mode !== "sandbox")
+          .filter(isLiveOrder)
           .map((order) => order.id)
           .filter((id): id is string => Boolean(id)),
       ),
@@ -168,40 +179,26 @@ export default defineTool({
       );
     }
 
-    const revenue = calculateStoreAnalyticsRevenue(
+    const projection = projectStoreAnalyticsFinance(
       currentOrders,
       prevOrders,
       refundLedgerRes.data ?? [],
       capturedPaymentsRes.data ?? [],
+      val.currency,
     );
-    const refundUnknownMessage = getStoreAnalyticsRefundUnknownMessage(revenue);
-    if (refundUnknownMessage) {
-      return errorResult(refundUnknownMessage, "analytics_unverified_refunds");
-    }
-
-    const {
-      currentRevenueOrders,
-      prevRevenueOrders,
-      currentPaidGmv,
-      prevPaidGmv,
-      currentGmv,
-      prevGmv,
-      currentRefundCents,
-      prevRefundCents,
-      currentNetGmv,
-      prevNetGmv,
-    } = revenue;
-
-    const currentAov = currentRevenueOrders.length
-      ? Math.round(currentPaidGmv / currentRevenueOrders.length)
-      : 0;
-    const prevAov = prevRevenueOrders.length
-      ? Math.round(prevPaidGmv / prevRevenueOrders.length)
-      : 0;
+    const { finance, revenue } = projection;
+    const reconciliationIssue = getStoreAnalyticsRefundUnknownMessage(revenue);
+    if (reconciliationIssue)
+      return errorResult(reconciliationIssue, "analytics_unverified_refunds");
+    const { currentRevenueOrders, prevRevenueOrders } = revenue;
 
     // 2. Query order_items for UPT and Top Products
-    const currentPaidOrderIds = currentRevenueOrders.map((o: any) => o.id).filter(Boolean);
-    const prevPaidOrderIds = prevRevenueOrders.map((o: any) => o.id).filter(Boolean);
+    const currentPaidOrderIds = currentRevenueOrders
+      .map((order) => order.id)
+      .filter((id): id is string => Boolean(id));
+    const prevPaidOrderIds = prevRevenueOrders
+      .map((order) => order.id)
+      .filter((id): id is string => Boolean(id));
     const allPaidOrderIds = Array.from(new Set([...currentPaidOrderIds, ...prevPaidOrderIds]));
 
     const readOrderItemPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
@@ -216,9 +213,15 @@ export default defineTool({
       readStoreAnalyticsOrderItemRows(allPaidOrderIds, readOrderItemPage),
       sb
         .from("product_variants")
-        .select("sku, stock, products(title)")
+        .select("sku, stock, products!inner(title, preorder, product_kind, status, is_active)", {
+          count: "exact",
+        })
+        .eq("products.product_kind", "physical")
+        .eq("products.status", "published")
+        .eq("products.is_active", true)
         .lte("stock", 3)
         .order("stock", { ascending: true })
+        .order("sku", { ascending: true })
         .limit(20),
     ]);
     if (paidItemsRes.error) {
@@ -234,47 +237,11 @@ export default defineTool({
       );
     }
 
-    const currentOrderIdsSet = new Set(currentPaidOrderIds);
-    const prevOrderIdsSet = new Set(prevPaidOrderIds);
-
-    const currentItems = (paidItemsRes.data ?? []).filter((it: any) =>
-      currentOrderIdsSet.has(it.order_id),
+    const metrics = buildStoreAnalyticsMetrics(
+      projection,
+      paidItemsRes.data ?? [],
+      prevSince !== null,
     );
-    const prevItems = (paidItemsRes.data ?? []).filter((it: any) =>
-      prevOrderIdsSet.has(it.order_id),
-    );
-
-    const currentUnitsSold = currentItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
-    const prevUnitsSold = prevItems.reduce((n: number, it: any) => n + (it.quantity ?? 0), 0);
-
-    const currentUpt = currentRevenueOrders.length
-      ? Math.round((currentUnitsSold / currentRevenueOrders.length) * 10) / 10
-      : 0;
-    const prevUpt = prevRevenueOrders.length
-      ? Math.round((prevUnitsSold / prevRevenueOrders.length) * 10) / 10
-      : 0;
-
-    const productTotals = new Map<string, { units: number; revenue_cents: number }>();
-    for (const it of currentItems) {
-      const key = String((it as any).product_title ?? "Item");
-      const row = productTotals.get(key) ?? { units: 0, revenue_cents: 0 };
-      row.units += (it as any).quantity ?? 0;
-      row.revenue_cents += ((it as any).quantity ?? 0) * ((it as any).unit_price_cents ?? 0);
-      productTotals.set(key, row);
-    }
-    const topProducts = [...productTotals.entries()]
-      .map(([title, v]) => ({ title, ...v }))
-      .sort((a, b) => b.revenue_cents - a.revenue_cents)
-      .slice(0, 10);
-
-    // 3. Deltas
-    const deltas = {
-      gmv_pct: calcDeltaPct(currentGmv, prevSince ? prevGmv : null),
-      net_gmv_pct: calcDeltaPct(currentNetGmv, prevSince ? prevNetGmv : null),
-      orders_pct: calcDeltaPct(currentRevenueOrders.length, prevSince ? prevRevenueOrders.length : null),
-      aov_pct: calcDeltaPct(currentAov, prevSince ? prevAov : null),
-      upt_pct: calcDeltaPct(currentUpt, prevSince ? prevUpt : null),
-    };
 
     // 4. Funnel counts from analytics_events
     const eventNames = [
@@ -285,12 +252,6 @@ export default defineTool({
       "payment_success",
       "payment_failure",
     ];
-    type StoreAnalyticsFunnelEvent = {
-      id: string;
-      name: string;
-      created_at: string;
-      props?: { mode?: string } | null;
-    };
     const eventsRead = await readStoreAnalyticsPages<StoreAnalyticsFunnelEvent>(
       (from, to) => {
         let query = sb
@@ -313,17 +274,9 @@ export default defineTool({
         "analytics_read_failed",
       );
     }
-    const rawEvents = eventsRead.data ?? [];
-    const funnelCounts: Record<string, number> = {};
-    const previewFunnelCounts: Record<string, number> = {};
-    for (const n of eventNames) {
-      funnelCounts[n] = 0;
-      previewFunnelCounts[n] = 0;
-    }
-    for (const ev of rawEvents) {
-      const target = ev.props?.mode === "preview" ? previewFunnelCounts : funnelCounts;
-      if (Object.prototype.hasOwnProperty.call(target, ev.name)) target[ev.name] += 1;
-    }
+    const rawEvents = (eventsRead.data ?? []).filter(
+      (event) => new Date(event.created_at) >= currentSince && new Date(event.created_at) <= now,
+    );
 
     // Browser analytics provide views and cart additions only; checkout and
     // payment outcomes come from the same authoritative server ledger as the UI.
@@ -337,21 +290,19 @@ export default defineTool({
         "analytics_read_failed",
       );
     }
-    for (const name of ["checkout_start", "payment_success", "payment_failure"]) {
-      funnelCounts[name] = 0;
-      previewFunnelCounts[name] = 0;
-    }
-    for (const event of moneyRead.data ?? []) {
-      if (new Date(event.created_at).getTime() >= currentSince.getTime()) {
-        const target = event.mode === "preview" ? previewFunnelCounts : funnelCounts;
-        target[event.event] += 1;
-      }
-    }
+    const moneyEvents = (moneyRead.data ?? []).filter(
+      (event) => new Date(event.created_at) >= currentSince && new Date(event.created_at) <= now,
+    );
+    const eventReport = buildStoreAnalyticsFunnel(rawEvents, moneyEvents);
 
     // 5. Guest to registered count (emails live in auth.users, never public.profiles)
-    const guestOrders = currentOrders.filter((o: any) => !o.user_id && o.guest_email);
+    const guestOrders = currentOrders.filter(
+      (order) => isLiveOrder(order) && !order.user_id && order.guest_email,
+    );
     const uniqueGuestEmails = new Set(
-      guestOrders.map((o: any) => String(o.guest_email).trim().toLowerCase()).filter(Boolean),
+      guestOrders
+        .map((order) => order.guest_email?.trim().toLowerCase())
+        .filter((email): email is string => Boolean(email)),
     );
     let registeredCount: number | null = 0;
     let guestRegistrationState: "available" | "unavailable" = "available";
@@ -368,62 +319,31 @@ export default defineTool({
         registeredCount = null;
       }
     }
-    const conversionPct =
-      registeredCount !== null && uniqueGuestEmails.size > 0
-        ? Math.round((registeredCount / uniqueGuestEmails.size) * 1000) / 10
-        : registeredCount === null
-          ? null
-          : 0;
+    const conversionPct = storeAnalyticsRatio(registeredCount, uniqueGuestEmails.size);
     const abandonedCount = currentOrders.filter(
-      (o: any) => o.status === "abandoned" || o.status === "failed",
+      (order) => isLiveOrder(order) && (order.status === "abandoned" || order.status === "failed"),
     ).length;
 
     return jsonResult(
       {
         range: val.time_range,
         time_range: val.time_range,
-        revenue_cents: currentGmv,
-        paid_orders: currentRevenueOrders.length,
-        aov_cents: currentAov,
+        finance,
+        currency: finance.currency,
+        revenue_cents: metrics.gmv_cents,
+        paid_orders: metrics.paid_revenue_orders,
+        aov_cents: metrics.aov_cents,
         abandoned_orders: abandonedCount,
-        metrics: {
-          gmv_cents: currentGmv,
-          net_gmv_cents: currentNetGmv,
-          refund_cents: currentRefundCents,
-          aov_cents: currentAov,
-          units_per_transaction: currentUpt,
-          paid_orders_count: currentRevenueOrders.length,
-          units_sold: currentUnitsSold,
-        },
-        deltas,
-        funnel: {
-          store_view: funnelCounts.store_view,
-          product_view: funnelCounts.product_view,
-          cart_add: funnelCounts.cart_add,
-          checkout_start: funnelCounts.checkout_start,
-          payment_success: funnelCounts.payment_success,
-          payment_failure: funnelCounts.payment_failure,
-          store_to_paid_pct:
-            funnelCounts.store_view > 0
-              ? Math.round((funnelCounts.payment_success / funnelCounts.store_view) * 1000) / 10
-              : 0,
-        },
-        preview_funnel: {
-          store_view: previewFunnelCounts.store_view,
-          product_view: previewFunnelCounts.product_view,
-          cart_add: previewFunnelCounts.cart_add,
-          checkout_start: previewFunnelCounts.checkout_start,
-          payment_success: previewFunnelCounts.payment_success,
-          payment_failure: previewFunnelCounts.payment_failure,
-          store_to_paid_pct:
-            previewFunnelCounts.store_view > 0
-              ? Math.round(
-                  (previewFunnelCounts.payment_success / previewFunnelCounts.store_view) * 1000,
-                ) / 10
-              : 0,
-        },
-        top_products: topProducts,
-        low_stock: (lowStockRes.data ?? []).map((v: any) => ({
+        metrics: { ...metrics, paid_orders_count: metrics.paid_revenue_orders },
+        deltas: metrics.deltas,
+        funnel: eventReport.funnel.live,
+        preview_funnel: eventReport.funnel.preview,
+        free_funnel: eventReport.funnel.free,
+        unknown_funnel: eventReport.funnel.unknown,
+        guest_vs_authed_by_mode: eventReport.guest_vs_authed,
+        top_products: metrics.top_products,
+        low_stock_total: typeof lowStockRes.count === "number" ? lowStockRes.count : null,
+        low_stock: (lowStockRes.data ?? []).map((v) => ({
           sku: v.sku,
           stock: v.stock,
           product_title: v.products?.title ?? "Unknown Product",

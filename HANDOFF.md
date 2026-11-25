@@ -8454,3 +8454,10 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 ## Agent04 R10 current-main reconciliation
 
 Merged current protected main 6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f into the maintained growth lane. Preserved both handoff histories. Auth conflict uses the exact current-main previewAuthStorage.ts implementation, including trusted editor origins, A-B-A revision checks and the retry-delay guard; the older lane restore does not replace the newer reviewed broker. Focused auth/main-role checks and final lane guard remain separately recorded. No production mutation or release is implied.
+
+
+## Agent04 R10 analytics report truth follow-up (source candidate)
+
+Isolated child branch feat/omnicommerce-04-analytics-followup-r10 from c5430434c9af4acf9e5431e3f6d2199b4847b3fb. Shared source now requires immutable explicit live mode and one verified currency for scalar report money; dashboard/CSV/existing MCP use the same projection, expose unavailable/zero and separate free/sandbox/unknown event modes, keep authoritative server money-event deduplication and selected-currency capture/refund hard gates. Preview reads use exact-count pagination. No financial writes, migration, provider send, dependency change or deployment. Full contract/evidence: specs/omnicommerce-agent04-growth/r10-analytics-report-truth.md.
+
+Final functional verification:71/71 tests,seven unit/happy-dom suites,one worker,512MB,PID46700. New UI/MCP/CSV regressions plus original refund/pagination and stock guards pass; old synthetic fixtures now carry explicit MYR, assertions unchanged. Independent pinned review, parent integration/full guard, Agent01 typed schema alignment and Agent05 deployed browser/MCP acceptance remain OPEN. Shared bus R10-AGENT04-ANALYTICS-REPORT-* preserves exact logs and recovery state. This is not overall R10 completion.

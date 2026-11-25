@@ -323,7 +323,16 @@ function order(
   status = "paid",
   payment_mode: string | null = "live",
 ): TestOrder {
-  return { id, status, total_cents, created_at, payment_mode, guest_email: null, user_id: "buyer" };
+  return {
+    id,
+    status,
+    total_cents,
+    created_at,
+    payment_mode,
+    currency: "MYR",
+    guest_email: null,
+    user_id: "buyer",
+  };
 }
 
 function setRevenueFixture() {
