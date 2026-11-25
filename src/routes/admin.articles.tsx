@@ -14,6 +14,7 @@ import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 import { AdminNavButton } from "@/components/admin/AdminNavButton";
 import { AdminPager } from "@/components/admin/AdminPager";
+import { AuthorProfilesManager } from "@/components/admin/AuthorProfilesManager";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-articles", location.pathname),
@@ -279,7 +280,7 @@ function ArticlesList() {
   return (
     <div className="p-6 text-foreground">
       <SeoTabsQuickLinks current="/admin/articles" />
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">SEO Articles</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -298,6 +299,7 @@ function ArticlesList() {
         </AdminNavButton>
       </div>
 
+      <div className="mt-4"><AuthorProfilesManager /></div>
       <div className="mt-4 flex flex-wrap gap-2">
         {FILTERS.map((s) => (
           <button
