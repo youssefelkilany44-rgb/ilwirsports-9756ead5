@@ -19,6 +19,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { SessionReviewsSection } from "@/components/articles/SessionReviewsSection";
 import { ArticleProductBridge } from "@/components/articles/ArticleProductBridge";
 import { linkedArticleAuthor } from "@/lib/article-author-identity";
+import { loadPublicAuthorProfile } from "@/lib/article-author-profile.loader";
 
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
@@ -87,7 +88,7 @@ export const Route = createFileRoute("/blog/$slug")({
       throw notFound();
     }
     if (!article) throw notFound();
-    const [related, rails] = await Promise.all([
+    const [related, rails, authorResolution] = await Promise.all([
       withDeadline(
         getRelatedArticles({
           data: {
@@ -115,8 +116,9 @@ export const Route = createFileRoute("/blog/$slug")({
         null,
         "blog.$slug rails",
       ),
+      loadPublicAuthorProfile({ byline: article.author_name?.trim() || "ILWIR Editorial" }),
     ]);
-    return { ...article, related, rails, template: await templateRead };
+    return { ...article, related, rails, authorResolution, template: await templateRead };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -161,6 +163,7 @@ export const Route = createFileRoute("/blog/$slug")({
                 loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
               dateModified: loaderData.updated_at ?? undefined,
               authorName: loaderData.author_name ?? "ILWIR Editorial",
+              authorProfile: loaderData.authorResolution.status === "unavailable" ? undefined : loaderData.authorResolution.profile,
             },
             breadcrumbs: [
               { name: "Home", url: APP_ORIGIN },
@@ -318,7 +321,7 @@ function ArticleSocialBlock({ articleId }: { articleId: string }) {
 function BlogArticle() {
   const a = Route.useLoaderData();
   const visibleFaqs = normalizeArticleFaqs(a.faq);
-  const byline = linkedArticleAuthor(a.author_byline);
+  const byline = linkedArticleAuthor(a.author_byline, a.authorResolution);
 
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (

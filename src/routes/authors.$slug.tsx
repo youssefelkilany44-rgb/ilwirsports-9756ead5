@@ -22,8 +22,14 @@ import {
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
+import { loadPublicAuthorProfile } from "@/lib/article-author-profile.loader";
+import { buildPublicAuthorNode } from "@/lib/article-author-public";
+import type { PublicAuthorProfile } from "@/lib/article-author-profile";
+import { entitySocialMeta } from "@/lib/store/entity-social-meta";
 
 type Author = {
+  profile?: PublicAuthorProfile;
+  kind?: "person" | "organization";
   slug: string;
   name: string;
   /** Professional title under the name, and Person.jobTitle. */
@@ -135,7 +141,13 @@ export const Route = createFileRoute("/authors/$slug")({
   loader: async ({ params }) => {
     const legacySlug = LEGACY_AUTHOR_SLUGS[params.slug];
     if (legacySlug) throw redirect({ to: "/authors/$slug", params: { slug: legacySlug }, statusCode: 301 });
-    const author = AUTHORS[params.slug];
+    const resolution = await loadPublicAuthorProfile({ slug: params.slug });
+    const p = resolution.profile;
+    const author: Author | undefined = p ? {
+      profile: p, kind: p.kind, slug: p.slug, name: p.name, role: p.role || undefined, bio: p.bio,
+      expertise: p.expertise, sports: p.sports, education: p.education, languages: p.languages,
+      projects: p.projects, names: p.aliases, avatar: p.portraitUrl ?? undefined,
+    } : resolution.status === "unavailable" && Object.hasOwn(AUTHORS, params.slug) ? AUTHORS[params.slug] : undefined;
     if (!author) throw notFound();
     const [articles, rails] = await Promise.all([
       withDeadline(
@@ -154,7 +166,7 @@ export const Route = createFileRoute("/authors/$slug")({
     const url = brandedUrl(`/authors/${params.slug}`);
     const title = a.ownerReview
       ? `${a.name} | ${APP_BRAND}`
-      : `${a.name} — ${a.role ?? "Editorial team"} | ${APP_BRAND}`;
+      : `${a.name} — ${a.role || (a.kind === "person" ? "Contributor" : a.slug === "ilwir-editorial" ? "Editorial team" : "Author profile")} | ${APP_BRAND}`;
     // While a biography is under owner review the page is kept out of the
     // index, carries no description, and emits no Person/ProfilePage.
     const description = a.ownerReview ? undefined : a.bio?.slice(0, 155);
@@ -167,7 +179,7 @@ export const Route = createFileRoute("/authors/$slug")({
           "@id": `${url}#profile`,
           url,
           name: title,
-          mainEntity: a.slug === FOUNDER_PROFILE_SLUG ? buildFounderPersonNode() : {
+          mainEntity: a.profile ? buildPublicAuthorNode(a.profile) : a.slug === FOUNDER_PROFILE_SLUG ? buildFounderPersonNode() : {
             "@type": a.slug === "ilwir-editorial" ? "Organization" : "Person",
             "@id": `${url}#${a.slug === "ilwir-editorial" ? "organization" : "person"}`,
             name: a.name,
@@ -201,6 +213,7 @@ export const Route = createFileRoute("/authors/$slug")({
         ...(description ? [{ property: "og:description", content: description }] : []),
         { property: "og:type", content: "profile" },
         { property: "og:url", content: url },
+        ...entitySocialMeta({ title: a.name, description: description ?? "", image: a.avatar, alt: a.kind === "organization" || a.slug === "ilwir-editorial" ? a.name : "Portrait of " + a.name }),
       ],
       links: [{ rel: "canonical", href: url }],
       scripts: [
@@ -222,14 +235,14 @@ export const Route = createFileRoute("/authors/$slug")({
 function AuthorPage() {
   const { author, articles, rails } = Route.useLoaderData();
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10 text-foreground">
+    <article className="mx-auto max-w-3xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground">
         <Link to="/">Home</Link> / Authors
       </nav>
       <header className="mt-4 flex items-center gap-4">
-        {author.slug === FOUNDER_PROFILE_SLUG && author.avatar ? (
+        {author.avatar && (author.profile || author.slug === FOUNDER_PROFILE_SLUG) ? (
           <img src={author.avatar} width={64} height={64}
-            alt={`Portrait of ${author.name}`}
+            alt={author.kind === "organization" ? author.name : `Portrait of ${author.name}`}
             className="h-16 w-16 shrink-0 rounded-full border border-border object-cover"
             decoding="async" />
         ) : (
@@ -239,7 +252,7 @@ function AuthorPage() {
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="font-display text-4xl font-bold">{author.name}</h1>
+          <h1 className="break-words font-display text-3xl font-bold sm:text-4xl">{author.name}</h1>
           {author.role && <p className="mt-1 text-sm text-muted-foreground">{author.role}</p>}
         </div>
       </header>
@@ -311,6 +324,6 @@ function AuthorPage() {
         )}
       </section>
       <DiscoveryRails rails={rails} />
-    </main>
+    </article>
   );
 }

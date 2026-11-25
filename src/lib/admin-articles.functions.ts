@@ -640,19 +640,12 @@ export async function buildReadinessReport(p: ReadinessInput) {
     });
   }
 
-  // Article → Author edge (Person + ProfilePage JSON-LD)
+  // Article → Author edge comes from the currently approved immutable profile.
   const authorName = (p.author_name ?? "").trim();
-  const authorSlug = authorName.toLowerCase().replace(/\s+/g, "-");
-  let authorProfileOk = false;
-  let authorDetail = "No author set";
-  if (authorName) {
-    if (authorSlug === "ilwir-editorial" || authorName === "ILWIR Editorial") {
-      authorProfileOk = true;
-      authorDetail = "Linked to /authors/ilwir-editorial (Person + ProfilePage)";
-    } else {
-      authorDetail = `Author "${authorName}" has no /authors/${authorSlug} profile page`;
-    }
-  }
+  const { approvedAuthorReadiness } = await import("./article-author-readiness.server");
+  const authorProfile = await approvedAuthorReadiness(p.author_name);
+  const authorProfileOk = authorProfile.ok;
+  const authorDetail = authorProfile.detail;
   checks.push({
     key: "author_profile",
     label: "Author profile page (Article → Author)",
@@ -660,7 +653,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
     weight: 8,
     ok: authorProfileOk,
     detail: authorDetail,
-    fixHint: 'Set Author to "ILWIR Editorial" or create /authors/{slug} with bio + expertise',
+    fixHint: "Link the actual responsible author to a verified profile; do not replace a historical or independent byline.",
   });
 
   // ── Internal links

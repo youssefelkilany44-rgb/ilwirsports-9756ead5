@@ -1,5 +1,6 @@
 import {ArticleArtworkPolicy} from "@/components/admin/ArticleArtworkPolicy";
-import {newArticleAuthor,linkedArticleAuthor} from "@/lib/article-author-identity";
+import {newArticleAuthor} from "@/lib/article-author-identity";
+import {ArticleAuthorPicker} from "@/components/admin/ArticleAuthorPicker";
 import {FOUNDER_NAME} from "@/lib/seo-jsonld";
 import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -626,10 +627,7 @@ function ArticleEditor() {
             <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setForm(f=>({...f,author_name:FOUNDER_NAME}))}>Use Yusuf Hatem</button>
             <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setForm(f=>({...f,author_name:"ILWIR Editorial"}))}>Use ILWIR Editorial</button>
           </div>
-          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            {linkedArticleAuthor(form.author_name).avatar&&<img src={linkedArticleAuthor(form.author_name).avatar!} alt="" className="h-8 w-8 rounded-full object-cover"/>}
-            {linkedArticleAuthor(form.author_name).href?<a className="underline" href={linkedArticleAuthor(form.author_name).href!} target="_blank" rel="noopener noreferrer">Preview {linkedArticleAuthor(form.author_name).name}'s profile</a>:<span>Independent contributor — no verified profile linked.</span>}
-          </div>
+          <ArticleAuthorPicker value={form.author_name ?? ""} onChange={byline=>setForm(f=>({...f,author_name:byline}))} />
           <p className="mb-2 text-xs text-muted-foreground">Choose the actual responsible author. Use editorial attribution for unconfirmed AI-only work; existing contributors are never silently reassigned.</p>
           <input
             className="input w-full"

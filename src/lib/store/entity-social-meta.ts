@@ -10,7 +10,7 @@ export function entitySocialImage(value:unknown){
  return url.href;
 }
 export function entityOwnsSocialImage(path:string){
- return /^\/(?:blog|product|pages|collections)\/[a-z0-9-]+\/?$/i.test(path);
+ return /^\/(?:blog|product|pages|collections|authors)\/[a-z0-9-]+\/?$/i.test(path);
 }
 export function entitySocialMeta(input:{title:string;description:string;image:unknown;alt?:string}){
  const image=entitySocialImage(input.image);

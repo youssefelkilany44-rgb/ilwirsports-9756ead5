@@ -7,6 +7,8 @@
  * workflow.
  */
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import type { PublicAuthorProfile } from "./article-author-profile";
+import { buildPublicAuthorNode, profileMatchesByline } from "./article-author-public";
 
 export const ORG_NAME = "ILWIR SPORTS";
 export const ORG_LEGAL_NAME = "KILANY (M) SDN BHD";
@@ -30,6 +32,8 @@ export interface ArticleJsonLdInput {
   datePublished: string; // ISO
   dateModified?: string;
   authorName?: string;
+  /** undefined preserves verified legacy fallback; null is a known absent profile. */
+  authorProfile?: PublicAuthorProfile | null;
 }
 
 export function buildArticleJsonLd(i: ArticleJsonLdInput) {
@@ -44,7 +48,11 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
     datePublished: i.datePublished,
     dateModified: i.dateModified ?? i.datePublished,
     mainEntityOfPage: { "@type": "WebPage", "@id": i.url },
-    author: {
+    author: i.authorProfile !== undefined ? (
+      i.authorProfile && profileMatchesByline(i.authorProfile, i.authorName)
+        ? buildPublicAuthorNode(i.authorProfile)
+        : { "@type": i.authorName && i.authorName !== "ILWIR Editorial" ? "Person" : "Organization", name: i.authorName ?? APP_BRAND }
+    ) : {
       "@type": i.authorName && i.authorName !== "ILWIR Editorial" ? "Person" : "Organization",
       name: i.authorName ?? APP_BRAND,
       url:
@@ -188,16 +196,20 @@ export function buildArticleGraph(input: {
   breadcrumb["@id"] = `${input.article.url}#breadcrumb`;
 
   const graph: unknown[] = [article, buildOrganizationNode(), breadcrumb];
-  if (isEditorial) graph.push(buildEditorialOrganizationNode());
-  // Do not misattribute articles by an independent writer to the founder.
-  // Founder credentials belong only to an actual founder byline.
-  if (!isEditorial && isVerifiedFounderByline(input.article.authorName)) {
-    article.author = { "@id": `${APP_ORIGIN}/#founder` };
+  const profile = input.article.authorProfile;
+  if (profile && profileMatchesByline(profile, input.article.authorName)) {
+    const node = buildPublicAuthorNode(profile);
+    article.author = { "@id": node["@id"] };
+    graph.push(node);
+  } else if (profile === undefined && isEditorial) {
+    graph.push(buildEditorialOrganizationNode());
+  } else if (profile === undefined && isVerifiedFounderByline(input.article.authorName)) {
+    article.author = { "@id": APP_ORIGIN + "/#founder" };
     graph.push(buildFounderPersonNode());
-  } else if (!isEditorial) {
-    const authorName = input.article.authorName?.trim();
-    article.author = authorName
-      ? { "@type": "Person", name: authorName }
+  } else {
+    const name = input.article.authorName?.trim();
+    article.author = name
+      ? { "@type": isEditorial ? "Organization" : "Person", name }
       : { "@id": ORG_ID };
   }
   if (input.faq?.length) graph.push(buildFaqJsonLd(input.faq, input.article.url));
