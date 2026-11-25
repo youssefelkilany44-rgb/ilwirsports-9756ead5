@@ -2,17 +2,24 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
+import { createAppQueryClient } from "@/lib/query-client";
 import { toast } from "sonner";
 import type { McpConnectionStatus } from "@/lib/mcp-connect.functions";
 
 const state = vi.hoisted(() => ({
   fetchStatus: vi.fn(),
   disconnect: vi.fn(),
+  logQueryError: vi.fn(),
+  reportClientError: vi.fn(),
+  queryToast: vi.fn(),
   actorId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
   actorRevision: 1,
   components: {} as Record<string, React.ComponentType | undefined>,
 }));
+vi.mock("@/lib/query-logger", () => ({ logQueryError: state.logQueryError }));
+vi.mock("@/lib/error-reporter", () => ({ reportClientError: state.reportClientError }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => (fn === "status" ? state.fetchStatus : state.disconnect),
 }));
@@ -95,15 +102,18 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+function queryView(children: React.ReactNode) {
+  return (
+    <QueryClientProvider client={client}>
+      <QueryErrorBoundary>{children}</QueryErrorBoundary>
+    </QueryClientProvider>
+  );
+}
 function page(kind: "ask" | "connect") {
   if (kind === "connect") return <ConnectPage />;
   const Page = state.components["/ask-ilwir"];
   if (!Page) throw new Error("Actual Ask ILWIR route component was not registered");
-  return (
-    <QueryClientProvider client={client}>
-      <Page />
-    </QueryClientProvider>
-  );
+  return queryView(<Page />);
 }
 function cache(data: McpConnectionStatus, error = false, actorId = ACTOR_A, actorRevision = 1) {
   window.localStorage.setItem(
@@ -123,11 +133,18 @@ beforeEach(() => {
   state.actorRevision = 1;
   state.fetchStatus.mockReset().mockResolvedValue(CONNECTED);
   state.disconnect.mockReset();
+  state.logQueryError.mockReset();
+  state.reportClientError.mockReset();
+  state.queryToast.mockReset();
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.message).mockClear();
-  client = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: 0 } },
+  client = createAppQueryClient({ onToast: state.queryToast });
+  const appDefaults = client.getDefaultOptions();
+  // Keep the app's error/placeholder policies; only remove test scheduling delays.
+  client.setDefaultOptions({
+    ...appDefaults,
+    queries: { ...appDefaults.queries, retryDelay: 0, gcTime: 0 },
   });
   window.localStorage.clear();
   vi.stubGlobal(
@@ -146,6 +163,56 @@ afterEach(() => {
 });
 
 describe("actual connection displays and actor-bound reads", () => {
+  it("retains the real app boundary for unrelated unhandled query errors", async () => {
+    function UnhandledQuery() {
+      useQuery({
+        queryKey: ["unhandled-boundary-control"],
+        queryFn: async () => {
+          throw new Error("Unrelated boundary control");
+        },
+        retry: false,
+      });
+      return <p>Unrelated pending query</p>;
+    }
+    render(queryView(<UnhandledQuery />));
+    expect(await screen.findByText("Something went wrong loading this view.")).toBeInTheDocument();
+    expect(state.reportClientError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "react-query-boundary",
+        message: "Unrelated boundary control",
+      }),
+    );
+  });
+
+  it("keeps an initial status failure local and recovers through the visible retry", async () => {
+    state.fetchStatus.mockRejectedValue(new Error(UNAVAILABLE));
+    render(page("ask"));
+    expect(await screen.findByText("Connection status unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong loading this view.")).toBeNull();
+    expectNoConnectedClaim();
+    expect(screen.queryByText("Disconnected")).toBeNull();
+    expect(state.reportClientError).not.toHaveBeenCalled();
+
+    const retry = screen.getByRole("button", { name: "Retry connection status" });
+    expect(retry).toBeEnabled();
+    const attemptsBeforeRetry = state.fetchStatus.mock.calls.length;
+    state.fetchStatus.mockResolvedValue(CONNECTED);
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("Connected · 1 assistant")).toBeInTheDocument();
+    expect(state.fetchStatus).toHaveBeenCalledTimes(attemptsBeforeRetry + 1);
+    expect(screen.queryByText("Connection status unavailable")).toBeNull();
+    expect(screen.queryByText("Something went wrong loading this view.")).toBeNull();
+    expect(state.reportClientError).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Assistant connection is active");
+    expect(JSON.parse(window.localStorage.getItem(CACHE) ?? "{}")).toMatchObject({
+      actorId: ACTOR_A,
+      actorRevision: 1,
+      error: false,
+      data: CONNECTED,
+    });
+  });
+
   it("shows unavailable when the consent status reader rejects", async () => {
     state.fetchStatus.mockRejectedValue(new Error(UNAVAILABLE));
     render(page("connect"));
@@ -294,24 +361,30 @@ describe("actual connection displays and actor-bound reads", () => {
     expectNoConnectedClaim();
   });
 
-  it("does not emit A's stale retry toast after B becomes active", async () => {
-    const view = render(page("ask"));
-    expect(await screen.findByText("Connected · 1 assistant")).toBeInTheDocument();
-    const pendingA = deferred<McpConnectionStatus>();
-    state.fetchStatus.mockReturnValueOnce(pendingA.promise).mockResolvedValue(DISCONNECTED);
-    fireEvent.click(screen.getByRole("button", { name: "Retry connection status" }));
-    await waitFor(() => expect(state.fetchStatus).toHaveBeenCalledTimes(2));
-    switchToB();
-    view.rerender(page("ask"));
-    expect(await screen.findByText("Disconnected")).toBeInTheDocument();
-    await act(async () => {
-      pendingA.resolve(CONNECTED);
-    });
-    expectNoConnectedClaim();
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.message).not.toHaveBeenCalled();
-  });
+  it.each(["success", "failure"] as const)(
+    "does not emit A's stale %s retry toast after B becomes active",
+    async (outcome) => {
+      const view = render(page("ask"));
+      expect(await screen.findByText("Connected · 1 assistant")).toBeInTheDocument();
+      const pendingA = deferred<McpConnectionStatus>();
+      state.fetchStatus.mockReturnValueOnce(pendingA.promise).mockResolvedValue(DISCONNECTED);
+      fireEvent.click(screen.getByRole("button", { name: "Retry connection status" }));
+      await waitFor(() => expect(state.fetchStatus).toHaveBeenCalledTimes(2));
+      switchToB();
+      view.rerender(page("ask"));
+      expect(await screen.findByText("Disconnected")).toBeInTheDocument();
+      await act(async () => {
+        if (outcome === "success") pendingA.resolve(CONNECTED);
+        else pendingA.reject(new Error(UNAVAILABLE));
+      });
+      expectNoConnectedClaim();
+      expect(screen.getByText("Disconnected")).toBeInTheDocument();
+      expect(screen.queryByText("Something went wrong loading this view.")).toBeNull();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.message).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not emit a retry toast after the status view unmounts", async () => {
     const view = render(page("ask"));
