@@ -13,6 +13,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
+import { CustomerOrderNotes } from "@/components/orders/CustomerOrderNotes";
 import { OrderStatusTrack, isTerminalOrderStatus } from "@/components/orders/OrderStatusTrack";
 import { OrderActions, ORDER_ACTIONS_GRID_CLASS } from "@/components/orders/OrderActions";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
@@ -551,6 +552,7 @@ function OrdersVirtualList({
                 </summary>
                 <OrderTimeline orderId={o.id} parcel={parcelPossible} />
               </details>
+              <CustomerOrderNotes orderId={o.id} />
               <StaffOrderChip orderId={o.id} />
             </div>
           </div>

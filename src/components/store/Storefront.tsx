@@ -3,8 +3,8 @@
 //
 // ST-1 luxury redesign: obsidian black, gold accents, emerald energy, hex texture,
 // Space Grotesk display + DM Sans body. Hero is admin-configurable via
-// store_homepage_sections (preview only); live falls back to the newest product
-// drop so both surfaces always render a hero.
+// store_homepage_sections (draft preview or explicitly released theme version);
+// without a configured hero, both surfaces fall back to the newest public drop.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -100,6 +100,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const { user } = useAuth();
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
+  const contentError = data?.contentError;
 
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
   // Shared count hook — reads the SAME ["cart"]/["preview-cart"] cache the Cart
@@ -267,11 +268,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
   useEffect(() => {
     if (isLoading || isFetching) return;
-    if (isError) {
+    if (isError || contentError) {
       track("storefront_load_error", {
         source,
         mode,
-        message: (error as Error)?.message ?? "unknown",
+        ...(contentError
+          ? { code: contentError.code, stage: contentError.stage }
+          : { message: (error as Error)?.message ?? "unknown" }),
       });
     } else {
       track("storefront_loaded", { source, mode, count: products.length });
@@ -288,24 +291,42 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, isFetching, isError, products.length]);
+  }, [isLoading, isFetching, isError, contentError, products.length]);
 
-  const heroSection = useMemo<StorefrontSection | null>(() => {
-    return sections.find((s) => ["hero", "hero_banner"].includes((s.kind ?? "").toLowerCase())) ?? null;
-  }, [sections]);
+  const themeSections = useMemo(
+    () =>
+      sections
+        .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
+        .slice()
+        .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)),
+    [sections],
+  );
+  const sectionProducts = useMemo(
+    () => [...(data?.sectionProducts ?? []), ...products],
+    [data?.sectionProducts, products],
+  );
+  const releasedHeroProduct = (s: StorefrontSection) => {
+    const featuredId = s.featured_product_id?.toLowerCase();
+    return featuredId
+      ? sectionProducts.find((p) => p.id.toLowerCase() === featuredId && !isPowerUp(p))
+      : undefined;
+  };
+  const canRenderReleasedHero = (section: StorefrontSection) =>
+    (!contentError ||
+      (!section.featured_product_id && !section.cta_href?.startsWith("/product/"))) &&
+    (!section.featured_product_id || !!releasedHeroProduct(section));
+  const hasAuthoredHero = themeSections.some(
+    (s) => (s.kind === "hero" || s.kind === "hero_banner") && canRenderReleasedHero(s),
+  );
 
-  // CH2: real countdown section (kind === "countdown"). The section already
-  // exists in store_homepage_sections but the storefront never rendered it.
-  // We surface it ONLY when an admin has authored a real ends_at in the future.
-  const countdownSection = useMemo<StorefrontSection | null>(() => {
-    return sections.find((s) => (s.kind ?? "").toLowerCase() === "countdown") ?? null;
-  }, [sections]);
-
-  const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
-  const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
+  const eligibleHeroProducts = physical.filter(
+    (p) => p.product_kind === "physical" || p.product_kind == null,
+  );
+  const jerseys = eligibleHeroProducts.filter((p) => categoryOf(p) === "jersey");
   const heroCandidates = jerseys.length > 0 ? jerseys : eligibleHeroProducts;
-  const explicitlyFeatured = physical.find(p => p.id === heroSection?.featured_product_id);
-  const heroProduct = explicitlyFeatured ?? heroCandidates.find(p => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
+  const heroProduct =
+    heroCandidates.find((p) => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
+
   const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
@@ -433,21 +454,67 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       <CartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
 
-      {/* Search/filter results start at the top rather than below a full hero. */}
-      {!filtering && <Reveal reduced={reduced}>
-        <HeroBanner
-          section={heroProduct && heroSection?.featured_product_id === heroProduct.id ? null : heroProduct && heroSection?.cta_href === ("/product/" + heroProduct.slug) ? heroSection : null}
-          fallback={heroProduct}
-          source={source}
-        />
-      </Reveal>}
+      {!isLoading && !isError && contentError && (
+        <section
+          role="alert"
+          aria-busy={isFetching}
+          data-testid="store-homepage-error"
+          className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
+          <h2 className="font-semibold text-pearl">
+            Some store content is temporarily unavailable
+          </h2>
+          <p className="mt-1 text-xs">
+            You can still browse the catalog. Try again to load the featured content.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-3 min-h-11 rounded-full bg-gradient-gold px-4 py-2 text-xs font-bold text-onyx disabled:opacity-60"
+          >
+            {isFetching ? "Retrying featured content" : "Retry featured content"}
+          </button>
+        </section>
+      )}
 
-      {/* CH2: real countdown for genuine limited drops (renders only when authored) */}
-      {!filtering && countdownSection && (
+      {/* Search/filter results start at the top rather than below a full hero. */}
+      {!filtering && !isLoading && !isError && !contentError && !hasAuthoredHero && (
         <Reveal reduced={reduced}>
-          <CountdownSection s={countdownSection} />
+          <HeroBanner section={null} fallback={heroProduct} source={source} reduced={reduced} />
         </Reveal>
       )}
+      {!filtering &&
+        themeSections.map((section) => (
+          <Reveal key={section.id} reduced={reduced}>
+            {section.kind === "hero" || section.kind === "hero_banner" ? (
+              !canRenderReleasedHero(section) ? null : (
+                <HeroBanner
+                  section={section}
+                  fallback={releasedHeroProduct(section)}
+                  source={source}
+                  reduced={reduced}
+                  linkedProduct={sectionProducts.find(
+                    (product) => section.cta_href === "/product/" + product.slug,
+                  )}
+                />
+              )
+            ) : section.kind === "countdown" ? (
+              <CountdownSection s={section} />
+            ) : section.body ? (
+              <section className="mx-5 mt-6 min-w-0 rounded-2xl border border-gold/20 bg-card p-5">
+                {section.headline && (
+                  <h2 className="font-display text-xl font-bold text-pearl break-words">
+                    {section.headline}
+                  </h2>
+                )}
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-mist">
+                  {section.body}
+                </p>
+              </section>
+            ) : null}
+          </Reveal>
+        ))}
 
       {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader
@@ -676,49 +743,61 @@ function HeroBanner({
   section,
   fallback,
   source,
+  linkedProduct,
 }: {
   section: StorefrontSection | null;
   fallback: StorefrontProduct | undefined;
   source: StorefrontSource;
+  reduced: boolean;
+  linkedProduct?: StorefrontProduct;
 }) {
   const { t } = useI18n();
-  const image = section?.image_url || (fallback ? pickImage(fallback) : "");
+  const image =
+    section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
   const heroIsDigital = fallback?.product_kind === "digital_download";
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
-  const sub = section?.sub || (fallback ? "Explore the product details and available options." : "");
+  const sub =
+    section?.sub ?? (fallback ? "Explore the product details and available options." : "");
   const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
-  const ctaSlug = fallback?.slug;
+  // An authored destination takes precedence; an unavailable product link must
+  // never silently become a link to a different featured product.
+  const ctaSlug = section?.cta_href ? linkedProduct?.slug : fallback?.slug;
+  const authoredHref =
+    section?.cta_href && !section.cta_href.startsWith("/product/") ? section.cta_href : null;
 
-  if (!image && !fallback) return null;
+  if (!image && !fallback && !section?.headline) return null;
 
   return (
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-onyx shadow-gold-soft sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
       <div className="relative min-w-0 w-full overflow-hidden bg-onyx">
         {image ? (
-            <div className="relative w-full">
-              <SmartImage
-                src={image}
-                alt={headline}
-                width={1080}
-                height={heroIsDigital ? 1350 : 1080}
-                resizeMode="contain"
-                quality={86}
-                sizes="(min-width: 640px) 50vw, 100vw"
-                loading="eager"
-                fetchPriority="high"
-                surface="store-hero"
-                className="block h-auto max-h-[560px] w-full object-contain"
-                style={{ backgroundColor: "transparent" }}
-                onError={(e) => restoreOriginalArtwork(e.currentTarget, image)}
-              />
-            </div>
+          <picture className="block w-full">
+            {section?.mobile_image_url && (
+              <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />
+            )}
+            <SmartImage
+              src={image}
+              alt={headline}
+              width={1080}
+              height={heroIsDigital ? 1350 : 1080}
+              resizeMode="contain"
+              quality={86}
+              sizes="(min-width: 640px) 50vw, 100vw"
+              loading="eager"
+              fetchPriority="high"
+              surface="store-hero"
+              className="block h-auto max-h-[560px] w-full object-contain"
+              style={{ backgroundColor: "transparent" }}
+              onError={(e) => restoreOriginalArtwork(e.currentTarget, image)}
+            />
+          </picture>
         ) : (
           <div className="aspect-square w-full bg-gradient-to-br from-onyx to-card" />
         )}
-
-
       </div>
-        <div className="min-w-0 p-5 sm:p-6">
+      <div
+        className={`relative min-w-0 p-5 sm:p-6 break-words ${section?.alignment === "center" ? "text-center" : section?.alignment === "right" ? "text-right" : "text-left"}`}
+      >
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
             <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
@@ -728,31 +807,45 @@ function HeroBanner({
           </span>
         </div>
 
-          <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
-            {headline}
-          </h2>
-          <p className="mt-2 max-w-md text-sm text-mist">{sub}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {ctaSlug ? (
-              <ProductLink
-                source={source}
-                slug={ctaSlug}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
-              >
-                {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-              </ProductLink>
-            ) : (
-              <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md">
-                {ctaLabel}
-              </span>
-            )}
-            {fallback && (
-              <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
-                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined} />
-              </div>
-            )}
-          </div>
+        <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
+          {headline}
+        </h2>
+        <p
+          className={`mt-2 max-w-md text-sm text-mist ${section?.alignment === "center" ? "mx-auto" : section?.alignment === "right" ? "ml-auto" : ""}`}
+        >
+          {sub}
+        </p>
+        <div
+          className={`mt-4 flex flex-wrap items-center gap-3 ${section?.alignment === "center" ? "justify-center" : section?.alignment === "right" ? "justify-end" : ""}`}
+        >
+          {ctaSlug ? (
+            <ProductLink
+              source={source}
+              slug={ctaSlug}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
+            >
+              {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+            </ProductLink>
+          ) : authoredHref && section?.cta_label ? (
+            <a
+              href={authoredHref}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold text-onyx"
+            >
+              {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
+          {fallback && (
+            <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
+              <MemberPrice
+                priceCents={fallback.price_cents}
+                currency={fallback.currency ?? "MYR"}
+                compact
+                freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined}
+              />
+            </div>
+          )}
         </div>
+      </div>
     </section>
   );
 }
@@ -799,19 +892,16 @@ function normalizeIsoTz(iso: string): string {
 }
 function CountdownSection({ s }: { s: StorefrontSection }) {
   const { t } = useI18n();
-  const rawSection = s as unknown as {
-    payload?: { ends_at?: string | null };
-    ends_at?: string | null;
-  };
-  const endsAt: string | null = rawSection?.payload?.ends_at ?? rawSection?.ends_at ?? null;
-  const [now, setNow] = useState<number>(() => Date.now());
+  const endsAt = s.ends_at ?? null;
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!endsAt) return;
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(t);
   }, [endsAt]);
   const end = endsAt ? Date.parse(normalizeIsoTz(endsAt)) : NaN;
-  const diff = Number.isFinite(end) ? end - now : 0;
+  const diff = now !== null && Number.isFinite(end) ? end - now : 0;
   // Memoize segments + aria label on `diff` so re-renders (and screen-reader
   // announcements) only fire once per whole-second bucket — never more than
   // one aria-live update per second.

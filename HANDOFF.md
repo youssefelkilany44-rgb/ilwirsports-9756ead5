@@ -8510,3 +8510,11 @@ Isolated branch feat/omnicommerce-04-article-types-r10 from 7e10bc22b66471c138c3
 After a preserved formatting-only lint failure, corrected focused run02 passed 50/50 tests across nine suites, strict helper/test lint, zero-new-findings source comparison and formatting. Single worker, 512 MB, no build/compiler. Desktop 36896/wrapper 30176/focused child 37828 exit 0; child closed06:52:46.332Z, empty tracked-descendant/tinypool census and lease release06:52:47.258Z. Raw attempts and exact source/evidence hashes are in specs/omnicommerce-agent04-growth/evidence/r10-article-types/; detailed scope and applicable live steps are in specs/omnicommerce-agent04-growth/r10-article-types.md. Final candidate and review state are recorded in shared bus R10-AGENT04-ARTICLE-TYPES-STATE.json.
 
 NOT DONE: final pinned independent review, parent combined compiler/full guard and integration, Agent05 compatible migration/release/source import/Lovable identity, signed-in Article Brain acceptance and a full MYT day of ten quality first publications. No push, production migration, schedule activation or deployment by this child. Owner action: none.
+
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
