@@ -1,4 +1,5 @@
 import {z} from "zod";
+import type {GlbReceipt} from "./media-model-receipt";
 import {artworkMime} from "./merchant-artwork";
 export const MEDIA_MAX=20*1024*1024;
 export const mediaMimes=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","application/pdf","model/gltf-binary"] as const;
@@ -27,7 +28,7 @@ export const mediaCreateSchema=z.object({requestId:z.string().uuid(),name:z.stri
 export const mediaJobSchema=z.object({id:z.string().uuid()}).strict();
 export const mediaListSchema=z.object({search:z.string().trim().max(100).regex(/^[a-zA-Z0-9 ._-]*$/).default(""),folder:folderSchema.optional(),mime:z.enum(mediaMimes).optional(),offset:z.number().int().min(0).max(10000).default(0),archived:z.boolean().default(false)}).strict();
 export const mediaEditSchema=z.object({id:z.string().uuid(),expected:z.number().int().positive(),name:z.string().trim().min(1).max(180),folder:folderSchema,alt:z.string().max(300),focalX:z.number().min(0).max(1),focalY:z.number().min(0).max(1),archived:z.boolean()}).strict();
-export type MediaAsset={id:string;sha256:string;path:string;mime:MediaMime;bytes:number;name:string;folder:string;alt:string;focal_x:number;focal_y:number;version:number;archived:boolean;publicUrl:string;inspection?:unknown};
+export type MediaAsset={id:string;sha256:string;path:string;mime:MediaMime;bytes:number;name:string;folder:string;alt:string;focal_x:number;focal_y:number;version:number;archived:boolean;publicUrl:string;inspection?:GlbReceipt|null};
 export type MediaJob={id:string;state:"pending"|"processing"|"ready"|"failed"|"cancelled";attempts:number;failure:string|null;asset_id:string|null;expires_at:string};
 
 export const mediaJobsListSchema=z.object({offset:z.number().int().min(0).max(10000).default(0)}).strict();
