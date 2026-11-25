@@ -1,8 +1,8 @@
 # Author profile aggregate — Agent05 preflight and integration contract
 
-Status: source candidate only. No migration version is reserved, no SQL has been applied, and no native PostgreSQL or runtime test has been run for this candidate yet. Root owns integration; Agent05 owns migration reservation, native verification and production application.
+Status: reviewed source candidate with focused unit and disposable PGlite validation completed. The 52 profile cases and final 19 approved-profile readiness cases have passing receipts, and scoped lint is clean. No migration version is reserved, no native PostgreSQL rehearsal or production SQL apply has been performed by this slice. Root owns integration; Agent05 owns migration reservation, native verification and production application. Exact failures, corrections and limits are recorded below.
 
-Base source: c90120d10eb1542ca266e86df99d6a6b73ee3b9c. Shared actual-emission helper dependency: d0731411a97029e79ef00f9df6e7ce4234ef2f44. Root independently approved that two-file helper source with no P0/P1/P2; its five runtime cases remain queued.
+Base source: c90120d10eb1542ca266e86df99d6a6b73ee3b9c. Shared actual-emission helper dependency: d0731411a97029e79ef00f9df6e7ce4234ef2f44. Root independently approved that two-file helper source with no P0/P1/P2. Foundations reported its five cases passing against byte-identical cherry-pick b2b6a00e9aa142ad1000ae7e70e5beac95bacb3c; those five are separate from this package's counts.
 
 Candidate: specs/omnicommerce-agent03-authors/author-profiles.sql
 
@@ -36,7 +36,7 @@ The services expose:
 - getAuthorProfileOperation(actor, exactRequest) → that actor's payload-bound receipt or NULL.
 - readPublicAuthorProfile({slug} | {byline}) → one approved public revision or NULL; storage failure throws a sanitized error.
 
-Matching *Fn adapters retain these request/response shapes. Root owns public route, article picker, existing identity resolver and canonical JSON-LD integration after source review. Picker integration must read the approved projection and require its revision to equal the chosen publishedRevision, rather than applying list.name.
+Matching *Fn adapters retain these request/response shapes. Receipt recovery and public byline lookup use POST while remaining read-only, so unpublished draft payloads, approval notes and manually entered bylines do not enter GET query URLs. Root owns public route, article picker, existing identity resolver and canonical JSON-LD integration after source review. Picker integration must read the approved projection and require its revision to equal the chosen publishedRevision, rather than applying list.name.
 
 The public DTO contains only slug, kind, revision, name, exact aliases, bio, role, expertise, sports, education, languages, projects and portraitUrl. It has no draft, approval note, actor, media asset ID or credential-verification badge. The public reader uses one SQL snapshot to join the approved pointer with the immutable revision; no arbitrary revision input exists on that reader.
 
@@ -80,12 +80,49 @@ Agent05 must reserve a non-conflicting timestamp after reviewing the exact check
 
 Apply the reviewed schema before enabling the new panel or changing public consumers. With missing schema, staff reads/mutations fail closed with author_profile_storage_unavailable, the initial panel never becomes ready, and no empty-success result is invented. The public reader also reports storage failure; root may use a bounded fallback only for the pre-existing verified seeded identities. An actual known absent/unpublished/archived profile is NULL and must not acquire a fabricated fallback.
 
-Existing public author pages and article bylines are untouched by this isolated package. Root's integration must render page and JSON-LD from the same approved revision, preserve visible legacy bylines, and keep all Agent04 manual-content/artwork/source-event protections.
+The dynamic author-readiness followup at f753a225e3c476f192d8a6a9367c56441dbe8218 must ship only together with the applied, native-verified author SQL and public RPC. It checks the exact stored byline against one approved public revision within a 750 ms deadline, including module import. Missing schema or an unavailable reader fails closed, including for the canonical seeded identities; it does not fall back to the interim canonical-only readiness rule. Known absent, unpublished or archived profiles cannot regain readiness through historical aliases. The weight, historical byline label, article body and Agent04 pipeline are unchanged.
 
-Focused source tests are prepared in:
+Existing public author pages and article bylines are untouched by this isolated profile package. Root's integration must render page and JSON-LD from the same approved revision, preserve visible legacy bylines, and keep all Agent04 manual-content/artwork/source-event protections.
+
+Focused test files:
+
 - src/test/omnicommerce-03-author-profile-input.test.ts
 - src/test/omnicommerce-03-author-profile-server.test.ts
 - src/test/omnicommerce-03-author-profile-panel.test.tsx
+- src/test/omnicommerce-03-author-profile-transport.test.ts
+- src/test/omnicommerce-03-author-profile-db.test.ts
+- src/test/omnicommerce-03-author-readiness.test.ts (separate readiness worktree)
 - src/test/actor-scoped-fetch.test.ts (separate dependency commit)
 
-Runtime test, formatting/lint, full typecheck, native DB, independent aggregate review, integration, deployment and authenticated live acceptance remain separate receipts. None is claimed from this preflight or from writing the candidate. No push, production SQL, release, campaign, browser or heap run was performed by this slice.
+## Actual focused validation, 25 November 2026 UTC
+
+Raw per-run reports and logs remain untracked in D:/app/ilwir-omni-agent03-r10-author-profiles/.qa. Sanitized results are recorded here without treating reruns as additional coverage.
+
+| Run | Actual result | Evidence and limit |
+| --- | --- | --- |
+| run01 | Preflight refused; no tests | Fresh scan observed a heavy process. No lease was acquired. The refusal did not identify its owner. |
+| run02 | 51/52 passed; exit 1 | The 38 input/server/panel/transport cases passed; DB13/14 passed. Only the portrait-delete SQLSTATE expectation failed. No readiness, formatter or linter ran in this run. |
+| run03 | Diagnostic probe passed; exit 0 | A fresh disposable PGlite fixture returned SQLSTATE 23001, constraint article_author_profile_revisions_portrait_asset_id_fkey, table article_author_profile_revisions; the portrait asset row remained present. This was a diagnostic, not a passing suite. |
+| run04 | Preflight refused; no tests | Another lease existed at the check and was absent by the follow-up read. Its owner is unknown; no foreign state was changed. |
+| run05 | DB14/14, interim readiness11/11 and approved readiness19/19 passed; overall exit 1 at lint | No unhandled errors. Formatting completed. Profile lint found one intentional control-regex rule and two panel effect warnings. The FAILED-at-lint receipt is retained. Own lease released at 02:12:03.732Z. |
+| run06 | Affected panel11/11 passed; exit 0 | No unhandled errors. Nine profile TypeScript files and the two new readiness files each linted with zero errors and zero warnings; scoped formatting completed. Own lease released at 02:18:18.674Z, then the slot was explicitly handed to templates. |
+
+The final profile aggregate has 52 covered passing cases: 38 non-DB cases from run02 and the corrected 14-case DB suite from run05; run06 rechecks the same 11 panel cases after the narrow effect cleanup correction. The final approved-profile readiness has 19 passing cases at f753a225e3c476f192d8a6a9367c56441dbe8218. The interim canonical-only 11-case result is separate historical evidence, not the final readiness behavior. Full-file lint or reformatting of shared admin-articles.functions.ts was deliberately not performed; only the owned new readiness helper and test were scoped for lint.
+
+Source and correction pins:
+
+- 1018d616d8977ad456acc66837a35171e7246bb0: original profile aggregate.
+- 432a89fcff09b7ec6d06ce9350a03e6abdaa0035: GIF rejection and circular person portraits.
+- f1824c419483303aa5f0886c41ac1ea637eed7d7: POST transport privacy correction.
+- 11278f89cc1b68d67fa824fd64deeae515ee2235: actual disposable 14-case DB contract suite.
+- 5f1f88e55d5f9d14149ec2dc560b9a3a563c5151: assert the observed named RESTRICT constraint/table and retained row, with no SQL change.
+- e82691633c89416944378e013739db423d9df0e4: nine-file Prettier-only formatting.
+- 8de63c8ce484535b5de20ad6239f42b18e530936: stable actor callback and captured layout-cleanup scope; documented intentional control-regex annotation.
+- aa55dc07208907da36e7b11091486549b2356321: interim canonical readiness.
+- f753a225e3c476f192d8a6a9367c56441dbe8218: final approved-revision readiness and 19 cases.
+
+Root independently approved the profile/panel corrections, DB suite, exact FK assertion and effect cleanup deltas. Templates independently approved the SQL/backend after the POST recovery correction. These are source reviews; they do not substitute for the runtime receipts or native rehearsal.
+
+The PGlite suite uses the actual media prerequisite, an accurate service_role BYPASSRLS fixture, and the exact candidate in one transaction. It covers seeded projection/grants, draft-versus-approved pointers, explicit historical publication, CAS failures, exact payload/nonce replay, permanent aliases after archive, immutable rows, portrait provenance/FK protection, role denial and malformed requests. One connection does not establish real multi-session races, lock ordering, native PostgreSQL behavior or production migration acceptance. The SQL SHA256 above remains unchanged.
+
+Full coherent typecheck/guard, native PostgreSQL concurrency, migration reservation/application, root consumer integration, deployment and authenticated live acceptance remain separate requirements. No push, production SQL, release, campaign, browser or heap run was performed by this profile slice.
