@@ -152,7 +152,14 @@ const product = (extra: Record<string, unknown> = {}) => ({
   product_kind: "physical",
   ...extra,
 });
-const read = () => getLiveStorefrontContent();
+const read = async () => {
+  const result = await getLiveStorefrontContent();
+  return {
+    ...result,
+    section_products: "section_products" in result ? result.section_products : undefined,
+    content_error: "content_error" in result ? result.content_error : undefined,
+  };
+};
 beforeEach(() => {
   state.snapshot = {
     sections: [section()],
