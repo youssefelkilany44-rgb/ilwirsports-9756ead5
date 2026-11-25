@@ -8415,3 +8415,11 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 - CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
 - Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
 - Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+
+## 2026-11-25 MYT - Agent05 R11 reduced-motion storefront hydration
+
+- Isolated from deployed Release E 8a8fa85455ddde34de979613b6e9658dd9765f4d; production change is local Reveal only. Fresh guest no-preference passed; reduce reproduced React418 with absent initial feature cache.
+- Stable motion.div and initial styles preserve SSR/child nodes. Reduced visibility uses zero duration/delay without observer; normal viewport behavior unchanged.
+- Actual Storefront + real Framer renderToString/hydrateRoot RED3/5 with2 passing controls; corrected5/5 and preserved19/19 passed. Formatting-only follow-up has equal semantic TypeScript AST; source outside Reveal byte-identical to E. Final post-format5 and scoped lint await the validation slot at this commit. First wrapper failed formatting lint only; no whole-file lint pass claimed.
+- Read specs/038-omnicommerce/r11-store-hydration-evidence.md and unique R11-store-hydration-* bus receipts. Independent pinned review, final gates and deployed reduced-motion acceptance remain root-owned and pending. No fullTS/productionSQL/build/push/deploy by helper.
