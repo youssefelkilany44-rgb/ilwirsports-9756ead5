@@ -8752,3 +8752,11 @@ Validated SHA256:
 These are source and synthetic component/middleware-boundary tests using the actual canonical scope/fetch helpers. Server functions, middleware delay, network and MediaLibrary are fixtures; this is not an actual framework/backend/authenticated-browser or deployed proof. Already-emitted requests may have committed; client invalidation does not imply rollback. Root integration, full TypeScript/protected guard and real account/product navigation acceptance remain separate gates. No backend, SQL, commerce editor, MCP, manifest, dependency installation, browser, production build, push or deployment change occurred. The helper's dependency junction points to the verified existing root directory and introduced no installed dependency changes.
 
 Skills applied: WorkBuddy Frontend Developer and Code Review Expert, using the actual instructions already read in this continuing task. The implementation reuses established authority boundaries, meaningful RED controls, immutable recovery and exact source/receipt review. Source readiness is 8/10; integration and real browser/backend acceptance remain open.
+
+
+## 2026-11-25 MYT - Agent05 R11 reduced-motion storefront hydration
+
+- Isolated from deployed Release E 8a8fa85455ddde34de979613b6e9658dd9765f4d; production change is local Reveal only. Fresh guest no-preference passed; reduce reproduced React418 with absent initial feature cache.
+- Stable motion.div and initial styles preserve SSR/child nodes. Reduced visibility uses zero duration/delay without observer; normal viewport behavior unchanged.
+- Actual Storefront + real Framer renderToString/hydrateRoot RED3/5 with2 passing controls; corrected5/5 and preserved19/19 passed. Formatting-only follow-up has equal semantic TypeScript AST; source outside Reveal byte-identical to E. Final post-format5 and scoped lint await the validation slot at this commit. First wrapper failed formatting lint only; no whole-file lint pass claimed.
+- Read specs/038-omnicommerce/r11-store-hydration-evidence.md and unique R11-store-hydration-* bus receipts. Independent pinned review, final gates and deployed reduced-motion acceptance remain root-owned and pending. No fullTS/productionSQL/build/push/deploy by helper.
