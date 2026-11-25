@@ -252,9 +252,7 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
             : [],
         ]);
         const rows = [
-          ...new Map(
-            [...byId, ...bySlug].map((product) => [product.id, product]),
-          ).values(),
+          ...new Map([...byId, ...bySlug].map((product) => [product.id, product])).values(),
         ];
         const sectionProducts = await hydratePublicProductChildren(publicClient, rows);
         return { sections, collections: [], section_products: sectionProducts };

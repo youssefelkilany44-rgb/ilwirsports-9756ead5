@@ -294,9 +294,14 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, contentError, products.length]);
 
-  const themeSections = useMemo(() => sections
-    .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
-    .slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)), [sections]);
+  const themeSections = useMemo(
+    () =>
+      sections
+        .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
+        .slice()
+        .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)),
+    [sections],
+  );
   const sectionProducts = useMemo(
     () => [...(data?.sectionProducts ?? []), ...products],
     [data?.sectionProducts, products],
@@ -311,10 +316,14 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     (s) => (s.kind === "hero" || s.kind === "hero_banner") && canRenderReleasedHero(s),
   );
 
-  const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
-  const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
+  const eligibleHeroProducts = physical.filter(
+    (p) => p.product_kind === "physical" || p.product_kind == null,
+  );
+  const jerseys = eligibleHeroProducts.filter((p) => categoryOf(p) === "jersey");
   const heroCandidates = jerseys.length > 0 ? jerseys : eligibleHeroProducts;
-  const heroProduct = heroCandidates.find(p => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
+  const heroProduct =
+    heroCandidates.find((p) => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
+
   const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
@@ -740,7 +749,8 @@ function HeroBanner({
   linkedProduct?: StorefrontProduct;
 }) {
   const { t } = useI18n();
-  const image = section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
+  const image =
+    section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
   const heroIsDigital = fallback?.product_kind === "digital_download";
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
   const sub =
@@ -749,8 +759,8 @@ function HeroBanner({
   // An authored destination takes precedence; an unavailable product link must
   // never silently become a link to a different featured product.
   const ctaSlug = section?.cta_href ? linkedProduct?.slug : fallback?.slug;
-  const authoredHref = section?.cta_href && !section.cta_href.startsWith("/product/")
-    ? section.cta_href : null;
+  const authoredHref =
+    section?.cta_href && !section.cta_href.startsWith("/product/") ? section.cta_href : null;
 
   if (!image && !fallback && !section?.headline) return null;
 
@@ -759,16 +769,32 @@ function HeroBanner({
       <div className="relative min-w-0 w-full overflow-hidden bg-onyx">
         {image ? (
           <picture className="block w-full">
-            {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
-            <SmartImage src={image} alt={headline} width={1080}
-              height={heroIsDigital ? 1350 : 1080} resizeMode="contain" quality={86}
-              sizes="(min-width: 640px) 50vw, 100vw" loading="eager" fetchPriority="high" surface="store-hero"
+            {section?.mobile_image_url && (
+              <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />
+            )}
+            <SmartImage
+              src={image}
+              alt={headline}
+              width={1080}
+              height={heroIsDigital ? 1350 : 1080}
+              resizeMode="contain"
+              quality={86}
+              sizes="(min-width: 640px) 50vw, 100vw"
+              loading="eager"
+              fetchPriority="high"
+              surface="store-hero"
               className="block h-auto max-h-[560px] w-full object-contain"
-              style={{backgroundColor:"transparent"}} onError={e=>restoreOriginalArtwork(e.currentTarget,image)} />
+              style={{ backgroundColor: "transparent" }}
+              onError={(e) => restoreOriginalArtwork(e.currentTarget, image)}
+            />
           </picture>
-        ) : <div className="aspect-square w-full bg-gradient-to-br from-onyx to-card" />}
+        ) : (
+          <div className="aspect-square w-full bg-gradient-to-br from-onyx to-card" />
+        )}
       </div>
-      <div className={`relative min-w-0 p-5 sm:p-6 break-words ${section?.alignment === "center" ? "text-center" : section?.alignment === "right" ? "text-right" : "text-left"}`}>
+      <div
+        className={`relative min-w-0 p-5 sm:p-6 break-words ${section?.alignment === "center" ? "text-center" : section?.alignment === "right" ? "text-right" : "text-left"}`}
+      >
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
             <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
@@ -778,31 +804,45 @@ function HeroBanner({
           </span>
         </div>
 
-          <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
-            {headline}
-          </h2>
-          <p className={`mt-2 max-w-md text-sm text-mist ${section?.alignment === "center" ? "mx-auto" : section?.alignment === "right" ? "ml-auto" : ""}`}>{sub}</p>
-          <div className={`mt-4 flex flex-wrap items-center gap-3 ${section?.alignment === "center" ? "justify-center" : section?.alignment === "right" ? "justify-end" : ""}`}>
-            {ctaSlug ? (
-              <ProductLink
-                source={source}
-                slug={ctaSlug}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
-              >
-                {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-              </ProductLink>
-            ) : authoredHref && section?.cta_label ? (
-              <a href={authoredHref} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold text-onyx">
-                {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-              </a>
-            ) : null}
-            {fallback && (
-              <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
-                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined} />
-              </div>
-            )}
-          </div>
+        <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
+          {headline}
+        </h2>
+        <p
+          className={`mt-2 max-w-md text-sm text-mist ${section?.alignment === "center" ? "mx-auto" : section?.alignment === "right" ? "ml-auto" : ""}`}
+        >
+          {sub}
+        </p>
+        <div
+          className={`mt-4 flex flex-wrap items-center gap-3 ${section?.alignment === "center" ? "justify-center" : section?.alignment === "right" ? "justify-end" : ""}`}
+        >
+          {ctaSlug ? (
+            <ProductLink
+              source={source}
+              slug={ctaSlug}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
+            >
+              {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+            </ProductLink>
+          ) : authoredHref && section?.cta_label ? (
+            <a
+              href={authoredHref}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold text-onyx"
+            >
+              {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
+          {fallback && (
+            <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
+              <MemberPrice
+                priceCents={fallback.price_cents}
+                currency={fallback.currency ?? "MYR"}
+                compact
+                freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined}
+              />
+            </div>
+          )}
         </div>
+      </div>
     </section>
   );
 }

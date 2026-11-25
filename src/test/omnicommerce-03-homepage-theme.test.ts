@@ -86,3 +86,24 @@ describe("Agent 03 shared homepage theme contract", () => {
     expect(rows[0]).not.toHaveProperty("created_by");
   });
 });
+
+it("Release E retains rejection of every raw and encoded control character in public media", () => {
+  for (const code of [...Array.from({ length: 32 }, (_, index) => index), 127]) {
+    expect(safeThemeMedia("/store/a" + String.fromCharCode(code) + "b.webp")).toBeNull();
+    const encoded = code.toString(16).padStart(2, "0");
+    expect(safeThemeMedia("/store/a%" + encoded + "b.webp")).toBeNull();
+  }
+  expect(safeThemeMedia("/store/public-artwork.webp")).toBe("/store/public-artwork.webp");
+});
+
+it("Release E handles unknown section fields without rendering objects as authored text", () => {
+  expect(normalizeSection(null)).toMatchObject({ id: "", kind: null, headline: null });
+  const section = normalizeSection({
+    id,
+    kind: "hero_banner",
+    sort: "ascending",
+    payload: { headline: { unexpected: true }, alignment: "absolute" },
+  });
+  expect(section).toMatchObject({ id, kind: "hero_banner", headline: null, sort: null });
+  expect(section).not.toHaveProperty("alignment");
+});
