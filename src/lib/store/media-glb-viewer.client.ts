@@ -199,7 +199,10 @@ export async function mountStaticGlb(
           bitmap.close();
           throw abortError();
         }
-        if (bitmap.width !== input.width || bitmap.height !== input.height) {
+        // ImageBitmap applies EXIF orientation; a quarter-turn preserves the verified pixel charge.
+        const encodedDimensions = bitmap.width === input.width && bitmap.height === input.height;
+        const transposedDimensions = bitmap.width === input.height && bitmap.height === input.width;
+        if (!encodedDimensions && !transposedDimensions) {
           bitmap.close();
           throw new Error("Model texture dimensions changed.");
         }
