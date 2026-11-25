@@ -240,16 +240,30 @@ export async function callShopperTool(name:string,raw:unknown,viewerId:string|nu
   }
   fail("tool_not_found","This shopper service does not expose that tool.");
 }
+// A notification has no request ID. Keep this exact, side-effect-free message
+// separate from requests so an ID-less tools/call can never execute a shopper tool.
+const InitializedNotification = z
+  .object({
+    jsonrpc: z.literal("2.0"),
+    method: z.literal("notifications/initialized"),
+    params: z
+      .object({ _meta: z.record(z.string(), z.unknown()).optional() })
+      .passthrough()
+      .optional(),
+  })
+  .strict();
 const Rpc=z.object({jsonrpc:z.literal("2.0"),id:z.union([z.string(),z.number()]).nullable(),
   method:z.string().min(1).max(80),params:z.record(z.string(),z.unknown()).optional()}).passthrough();
 function rpcError(id:unknown,code:number,message:string){return {jsonrpc:"2.0",
   id:typeof id==="string"||typeof id==="number"?id:null,error:{code,message}}}
 export async function handleShopperRpc(raw:unknown,viewerId:string|null=null){
+  if (InitializedNotification.safeParse(raw).success) return null;
   const parsed=Rpc.safeParse(raw);if(!parsed.success)return rpcError(null,-32600,"Invalid JSON-RPC request.");
   const {id,method,params}=parsed.data;
   if(method==="initialize")return {jsonrpc:"2.0",id,result:{
     protocolVersion:"2025-06-18",capabilities:{tools:{}},serverInfo:{name:"ILWIR Shopper",version:"0.1.0"}}};
-  if(method==="notifications/initialized")return null;
+  if (method === "notifications/initialized")
+    return rpcError(id, -32600, "Initialized messages must be ID-less notifications.");
   if(method==="ping")return {jsonrpc:"2.0",id,result:{}};
   if(method==="tools/list"){
     const {UCP_PUBLIC_TOOLS}=await import("./standardize");
