@@ -1,0 +1,73 @@
+[1m[43m DEPRECATED [49m[22m [33mThe workspace file is deprecated and will be removed in the next major. Please, use the `test.projects` field in D:/app/ilwir-omnicommerce-agent04-observation-truth-r10/vitest.config.ts instead.[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern: [34msrc\**\*.mdx[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern:
+[90m│[39m  [34msrc\**\*.stories.@(js|jsx|mjs|ts|tsx)[39m
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/app/ilwir-omnicommerce-agent04-observation-truth-r10[39m
+
+ [31m❯[39m [30m[42m unit [49m[39m src/test/omnicommerce-webhook-observation-truth.test.ts [2m([22m[2m36 tests[22m[2m | [22m[31m1 failed[39m[2m | [22m[33m35 skipped[39m[2m)[22m[32m 8[2mms[22m[39m
+[31m   [31m×[31m mixed webhook observation evidence[2m > [22mkeeps the valid secondary-salt observation informational[39m[32m 7[2mms[22m[39m
+[31m     → expected 'failed' to be 'observed' // Object.is equality[39m
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mnever turns signature=true plus 2xx into a delivery or background-job receipt
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mpreserves 'signature failure' even with an informational marker
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mpreserves 'HTTP rejection' even with an informational marker
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mpreserves 'HTTP rate limit' even with an informational marker
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mpreserves 'HTTP server failure' even with an informational marker
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mrecords the existing internal-step failure without declaring the whole job failed
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not infer failure from 'arbitrary diagnostic'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not infer failure from 'known ignored event'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not infer failure from 'duplicate note'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not infer failure from 'longer informational-prefix diagnostic'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not infer failure from 'malformed informational marker'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not accept the informational marker with 'missing signature'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not accept the informational marker with 'missing response'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mdoes not accept the informational marker with 'another provider'
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 100 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 199 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 301 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 399 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 600 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 0 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP -1 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mkeeps HTTP 200.5 without a final supported outcome unknown
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mredacts unclassified provider and event text
+   [2m[90m↓[39m[22m mixed webhook observation evidence[2m > [22mcounts observation rows independently without pretending to dedupe deliveries
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22maccepts explicit empty data and strips unselected raw content
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'null' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'object' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'missing fields' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'invalid timestamp' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'non-boolean signature' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects 'duplicate row' instead of returning a quiet ledger
+   [2m[90m↓[39m[22m bounded observation read validation[2m > [22mrejects results larger than the requested bound
+   [2m[90m↓[39m[22m same-source health projection[2m > [22mleaves an all-verified 2xx sample unknown without external provenance
+   [2m[90m↓[39m[22m same-source health projection[2m > [22mretains a recorded negative signal and bounded sample coverage
+   [2m[90m↓[39m[22m same-source health projection[2m > [22mdoes not turn absence into no traffic or no background jobs
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-webhook-observation-truth.test.ts[2m > [22mmixed webhook observation evidence[2m > [22mkeeps the valid secondary-salt observation informational
+[31m[1mAssertionError[22m: expected 'failed' to be 'observed' // Object.is equality[39m
+
+Expected: [32m"[7mobserv[27med"[39m
+Received: [31m"[7mfail[27med"[39m
+
+[36m [2m❯[22m src/test/omnicommerce-webhook-observation-truth.test.ts:[2m28:26[22m[39m
+    [90m 26| [39m  it("keeps the valid secondary-salt observation informational", () =>…
+    [90m 27| [39m    [35mconst[39m result [33m=[39m [34mwebhookRowToJob[39m([34mrow[39m({ error[33m:[39m secondary })[33m,[39m [33mNOW[39m)[33m;[39m
+    [90m 28| [39m    [34mexpect[39m(result[33m.[39mstate)[33m.[39m[34mtoBe[39m([32m"observed"[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m 29| [39m    [34mexpect[39m(result)[33m.[39m[34mtoMatchObject[39m({
+    [90m 30| [39m      origin[33m:[39m [32m"unverified"[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m35 skipped[39m[90m (36)[39m
+[2m   Start at [22m 10:27:35
+[2m   Duration [22m 1.41s[2m (transform 119ms, setup 256ms, collect 61ms, tests 8ms, environment 475ms, prepare 368ms)[22m
+
+JSON report written to D:/app/ilwir-omnicommerce-agent04-observation-truth-r10/specs/omnicommerce-agent04-growth/evidence/r10-observation-truth/red-01-tests.json

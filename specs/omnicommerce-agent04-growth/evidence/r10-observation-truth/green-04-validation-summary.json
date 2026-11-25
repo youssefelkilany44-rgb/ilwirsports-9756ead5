@@ -1,0 +1,177 @@
+{
+  "generated": "2026-11-25T06:49:15.048Z",
+  "base": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "label": "green-04",
+  "receipt": "green-04-receipt.json",
+  "lease_id": "3e4082da-2029-44e0-bad8-16c8323ebf9d",
+  "started": "2026-11-25T06:48:19.201Z",
+  "finished": "2026-11-25T06:48:47.616Z",
+  "released": "2026-11-25T06:48:48.323Z",
+  "child_completion": {
+    "verified": true,
+    "processes": [],
+    "checked": "2026-11-25T06:48:48.323Z"
+  },
+  "tests": {
+    "total": 77,
+    "passed": 77,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0,
+    "file_count": 5,
+    "files": [
+      {
+        "file": "src/test/automation-jobs-age.test.ts",
+        "status": "passed",
+        "assertions": 7,
+        "duration_ms": 3.215087890625
+      },
+      {
+        "file": "src/test/automation-jobs.test.ts",
+        "status": "passed",
+        "assertions": 12,
+        "duration_ms": 9.448486328125
+      },
+      {
+        "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+        "status": "passed",
+        "assertions": 14,
+        "duration_ms": 211.36865234375
+      },
+      {
+        "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+        "status": "passed",
+        "assertions": 36,
+        "duration_ms": 13.2197265625
+      },
+      {
+        "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+        "status": "passed",
+        "assertions": 8,
+        "duration_ms": 112.014404296875
+      }
+    ]
+  },
+  "lint": [
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "baseline_count": 128,
+      "candidate_count": 124,
+      "added": 0,
+      "preserved_region_findings": 0,
+      "outside_preserved": true
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "baseline_count": 4,
+      "candidate_count": 3,
+      "added": 0,
+      "preserved_region_findings": 0,
+      "outside_preserved": null
+    }
+  ],
+  "source_hashes": {
+    "src/lib/automation-jobs.ts": "ee1fc4109a2a10cd0f61976f49d6473ed478be75982c0b18dc8c5b2cdc9b480e",
+    "src/lib/store-admin.functions.ts": "0daeb813c503499561b959a8d3a6236782a2eb4a62c39c818eb59a1c0fddee39",
+    "src/routes/admin.store.automation.tsx": "d016dac0b5bf967137fb51b9ef4d2f6f0471178fe38afc24e78a0d95cf240856",
+    "src/test/automation-jobs.test.ts": "401b434820208b28e0d699faa39373d879544a9fc279dd9ec8379534f5bf4fe2",
+    "src/test/automation-jobs-age.test.ts": "fa836bbc8dd160e972117bc7560b06a6b978df61a469294c44332fd4fbf5543f",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "288f9effec5db768133b23255c09a15356451b133ccae8a6e2eac1c1dbef1c14",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": "68834ccd5f897818ad8e56bb22f94751f2083b239ae10cb179a06e1a973e098c",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "4546d2cd9d97ae4bdbcc011b2c115d401b25bfe8f532bdd5dff389783e8676e5"
+  },
+  "logs": [
+    {
+      "receipt": "green-01-receipt.json",
+      "step": "format",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-format.log",
+      "retained": "logs/green-01-format.log",
+      "sha256": "b63217205e2abe7f37f5f134ef1579bfc3313c2dac72f82bb82c8fce003ac4a4"
+    },
+    {
+      "receipt": "green-01-receipt.json",
+      "step": "lint",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-lint.log",
+      "retained": "logs/green-01-lint.log",
+      "sha256": "4f1dfc1b9f0bb714e4b10c253a70df303e396ad2c8dc842551baf93aff1662a1"
+    },
+    {
+      "receipt": "green-01-receipt.json",
+      "step": "baseline-lint",
+      "exit": 1,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-baseline-lint.log",
+      "retained": "logs/green-01-baseline-lint.log",
+      "sha256": "dcad0f520c7ce8fce002443f72c262efe04e9fd7a2a5adf647f228429d72bd37"
+    },
+    {
+      "receipt": "green-04-receipt.json",
+      "step": "format",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-format.log",
+      "retained": "logs/green-04-format.log",
+      "sha256": "b63217205e2abe7f37f5f134ef1579bfc3313c2dac72f82bb82c8fce003ac4a4"
+    },
+    {
+      "receipt": "green-04-receipt.json",
+      "step": "lint",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-lint.log",
+      "retained": "logs/green-04-lint.log",
+      "sha256": "4f1dfc1b9f0bb714e4b10c253a70df303e396ad2c8dc842551baf93aff1662a1"
+    },
+    {
+      "receipt": "green-04-receipt.json",
+      "step": "baseline-lint",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-baseline-lint.log",
+      "retained": "logs/green-04-baseline-lint.log",
+      "sha256": "a1b8d6b2ba28d6ce2f54493110342a3670ceecfab37ff2538fe6e650addbd7ee"
+    },
+    {
+      "receipt": "green-04-receipt.json",
+      "step": "format-check",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-format-check.log",
+      "retained": "logs/green-04-format-check.log",
+      "sha256": "a1abd095c41f41671531d1b711358b276f8a4febff3d9c8dd05039b188e68f60"
+    },
+    {
+      "receipt": "green-04-receipt.json",
+      "step": "focused",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-focused.log",
+      "retained": "logs/green-04-focused.log",
+      "sha256": "f44d1b403b919ada12bbff0691c302369c55aaa8355ad4c5f1095bfd3b60122f"
+    },
+    {
+      "receipt": "red-01-receipt.json",
+      "step": "focused",
+      "exit": 1,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-red-01-1795573652668-focused.log",
+      "retained": "logs/red-01-focused.log",
+      "sha256": "e9a6843a03a72d0db241878fe9827f21fc590ed0f5fc30f7259247d67f6efb85"
+    }
+  ],
+  "runners": [
+    {
+      "file": "runners/R10-observation-truth-check-resume.cjs",
+      "sha256": "f9f31839960fb78a468840dd0623d5a2d53528ae7967191a34de529c370326af"
+    },
+    {
+      "file": "runners/R10-observation-truth-source-check.cjs",
+      "sha256": "9205d96c200a04cd2e2f444377d22112599547063f8d8e3b8afa4d65921b70fa"
+    },
+    {
+      "file": "runners/R10-observation-truth-consumer-audit.cjs",
+      "sha256": "0fc580bbb83fdca4249b5e25d76b0cecb74875dc019f498c3556638e4d7d6f28"
+    }
+  ],
+  "not_done": [
+    "independent final pinned review",
+    "root integrated TypeScript/full guard",
+    "Agent05 release and signed-in deployed acceptance"
+  ],
+  "production_mutations": false
+}

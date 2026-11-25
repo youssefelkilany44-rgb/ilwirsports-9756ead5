@@ -1,0 +1,82 @@
+{
+  "lease_id": "4d50d271-01e8-4be3-a53d-e85844ed6b37",
+  "owner": "Agent04/campaign_journeys",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-observation-truth-r10",
+  "sha": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "wrapper_pid": 1924,
+  "state": "FOCUSED_FAILED",
+  "mode": "green",
+  "label": "green-01",
+  "started": "2026-11-25T02:29:45.763Z",
+  "expires": "2026-11-25T02:39:45.763Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-source-check.cjs",
+        "format"
+      ],
+      "pid": 18084,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-format.log",
+      "finished": "2026-11-25T02:29:46.154Z"
+    },
+    {
+      "label": "lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/eslint/bin/eslint.js",
+        "src/lib/automation-jobs.ts",
+        "src/test/automation-jobs.test.ts",
+        "src/test/automation-jobs-age.test.ts",
+        "src/test/omnicommerce-webhook-observation-truth.test.ts",
+        "src/test/omnicommerce-webhook-observation-reader.test.ts",
+        "src/test/omnicommerce-webhook-observation-ui.test.tsx"
+      ],
+      "pid": 27644,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-lint.log",
+      "finished": "2026-11-25T02:29:48.122Z"
+    },
+    {
+      "label": "baseline-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-source-check.cjs",
+        "lint"
+      ],
+      "pid": 45072,
+      "exit": 1,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-baseline-lint.log",
+      "finished": "2026-11-25T02:29:50.738Z"
+    }
+  ],
+  "command": "512MB sequential focused source checks and single-worker Vitest; no full TypeScript/build",
+  "source_hashes_before": {
+    "src/lib/automation-jobs.ts": "e7622dc5ea1a6101518e18810b01d41c504c3e459c72b649653dea415efd9903",
+    "src/lib/store-admin.functions.ts": "8122147260d78e59ba3d26cff227cbfe61d1e1069f7f41b333fb481e1d88655d",
+    "src/routes/admin.store.automation.tsx": "16a81e669d65b0d2deb70a9b628c4c6d9f2d0cefafba8f79a4b3d6dd1c8c24fd",
+    "src/test/automation-jobs.test.ts": "401b434820208b28e0d699faa39373d879544a9fc279dd9ec8379534f5bf4fe2",
+    "src/test/automation-jobs-age.test.ts": "aaf31a228322b4a427dfad1f3f318329173a3fc39e68c41336b7887f37b5160d",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "2ea2583358ca17a9b8989bdcf2b7a0369ab21cd8fb31d7e04bfae1aa3d9067ad",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": "d677cdf306c10a4c73f242e33a9065511e172e3cff90ea0659365d4b8d5319f9",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "eb78ca61203d0f86bdc8386872bd0b2ee9d729602f573a149788eacd270b6e9a"
+  },
+  "pid": 45072,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-baseline-lint.log",
+  "active_step": "baseline-lint",
+  "exit_code": 1,
+  "finished": "2026-11-25T02:29:50.739Z",
+  "source_hashes": {
+    "src/lib/automation-jobs.ts": "eed0eae72f7b280f1f2de27e5977af79bd0d41aa3eba6f153568e8445701c023",
+    "src/lib/store-admin.functions.ts": "73790750ddcd3881fd6193411f8881fa5c8dbbbe911a605d785113c04b4111ea",
+    "src/routes/admin.store.automation.tsx": "791491a531e458aa79403018903789509b6f6ef004f314629e3c05a2926fc776",
+    "src/test/automation-jobs.test.ts": "401b434820208b28e0d699faa39373d879544a9fc279dd9ec8379534f5bf4fe2",
+    "src/test/automation-jobs-age.test.ts": "fa836bbc8dd160e972117bc7560b06a6b978df61a469294c44332fd4fbf5543f",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "74a91a3bd74f522733f40168ad32dd99b1028990025fd2c6ed9c81c910fca89e",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": "68834ccd5f897818ad8e56bb22f94751f2083b239ae10cb179a06e1a973e098c",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "99d86702f328d44db6b4e33098307ed2239daf400b53122f06217ede1e59d63d"
+  },
+  "released": "2026-11-25T02:29:50.751Z"
+}

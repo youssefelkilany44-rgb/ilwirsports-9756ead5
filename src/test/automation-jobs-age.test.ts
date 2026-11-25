@@ -1,29 +1,25 @@
 import { describe, it, expect } from "vitest";
-import { webhookRowToJob, RUNNING_WINDOW_MINUTES } from "@/lib/automation-jobs";
+import { webhookRowToJob, RUNNING_WINDOW_MINUTES, type WebhookJobRow } from "@/lib/automation-jobs";
 
 /**
- * `webhookRowToJob` shipped on the branch tip referencing an `ageMinutes` that
- * was never defined. TypeScript was red at HEAD and no test covered the branch,
- * so an AUTOMATE panel telling an operator whether a delivery is still in
- * flight could not compile.
- *
- * The distinction it draws is the whole point of the panel: "received a moment
- * ago, give it time" and "nobody ever recorded what happened to this" look
- * identical in the database and mean opposite things to the person on call.
+ * Recency can describe a saved observation, but cannot establish a live job,
+ * an external delivery or a future retry. Invalid/future timestamps do not
+ * justify describing an observation as recently received.
  */
 
 const NOW = new Date("2026-09-08T06:00:00Z");
-const row = (over: Record<string, unknown> = {}) => ({
-  id: "w1",
-  provider: "hitpay",
-  event_type: "payment.succeeded",
-  order_id: "o1",
-  http_status: null,
-  signature_valid: null,
-  error: null,
-  created_at: NOW.toISOString(),
-  ...over,
-}) as any;
+const row = (over: Record<string, unknown> = {}) =>
+  ({
+    id: "w1",
+    provider: "hitpay",
+    event_type: "payment.succeeded",
+    order_id: "o1",
+    http_status: null,
+    signature_valid: null,
+    error: null,
+    created_at: NOW.toISOString(),
+    ...over,
+  }) as WebhookJobRow;
 
 describe("a delivery with no recorded outcome", () => {
   it("is 'not yet recorded' inside the window", () => {
@@ -49,17 +45,19 @@ describe("a delivery with no recorded outcome", () => {
     }
   });
 
-  it("a future-dated row is still inside the window, not negative-aged nonsense", () => {
+  it("a future-dated row cannot claim recency or work in progress", () => {
     const ahead = new Date(NOW.getTime() + 60_000);
-    expect(webhookRowToJob(row({ created_at: ahead.toISOString() }), NOW).detail)
-      .toContain("not yet recorded");
+    expect(webhookRowToJob(row({ created_at: ahead.toISOString() }), NOW).detail).toContain(
+      "was not recorded",
+    );
   });
 });
 
 describe("recorded outcomes are unaffected by age", () => {
-  it("a verified 2xx is succeeded", () => {
+  it("a recorded verified 2xx is observed with unverified origin", () => {
     const job = webhookRowToJob(row({ http_status: 200, signature_valid: true }), NOW);
-    expect(job.state).toBe("succeeded");
+    expect(job.state).toBe("observed");
+    expect(job.origin).toBe("unverified");
   });
 
   it("a 2xx WITHOUT a recorded signature is unknown, not succeeded", () => {
@@ -69,9 +67,10 @@ describe("recorded outcomes are unaffected by age", () => {
     expect(job.state).toBe("unknown");
   });
 
-  it("an invalid signature is failed and says the order did not move", () => {
+  it("an invalid signature records failure without claiming order state", () => {
     const job = webhookRowToJob(row({ signature_valid: false }), NOW);
     expect(job.state).toBe("failed");
-    expect(job.detail).toContain("NOT moved");
+    expect(job.detail).toContain("invalid signature");
+    expect(job.detail).not.toContain("NOT moved");
   });
 });

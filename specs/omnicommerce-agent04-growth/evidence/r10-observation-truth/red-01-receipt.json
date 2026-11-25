@@ -1,0 +1,62 @@
+{
+  "lease_id": "fd07c057-b397-4d03-b686-1ffc7c9c1c2a",
+  "owner": "Agent04/campaign_journeys",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-observation-truth-r10",
+  "sha": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "wrapper_pid": 12620,
+  "state": "FOCUSED_FAILED",
+  "mode": "red",
+  "label": "red-01",
+  "started": "2026-11-25T02:27:32.668Z",
+  "expires": "2026-11-25T02:37:32.668Z",
+  "steps": [
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "src/test/omnicommerce-webhook-observation-truth.test.ts",
+        "--testNamePattern",
+        "keeps the valid secondary-salt observation informational",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-observation-truth-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-observation-truth\\red-01-tests.json"
+      ],
+      "pid": 6212,
+      "exit": 1,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-red-01-1795573652668-focused.log",
+      "finished": "2026-11-25T02:27:36.726Z"
+    }
+  ],
+  "command": "512MB sequential focused source checks and single-worker Vitest; no full TypeScript/build",
+  "source_hashes_before": {
+    "src/lib/automation-jobs.ts": "5b93fd754f45c3160ca6a5e4e2c9a5b64d0da311b5cdb8f2988d0ecfbcd70915",
+    "src/lib/store-admin.functions.ts": "a714c08cd2cd94fc03d14d21b7b4c871748c757de8348ce497ac86f6c19b79c0",
+    "src/routes/admin.store.automation.tsx": "e8036f3589bca493b04caafd41136aa235768cafddbb099e6a37984d9a86f39b",
+    "src/test/automation-jobs.test.ts": "a808c37165a75a2ad7922c1fa8cbc7a640ff9553cb33eb80920466acfc148aa8",
+    "src/test/automation-jobs-age.test.ts": "9e0c07425415f16651194ac137922b20ba74253fe143f7b881e536b11d89dc34",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "df726411fbb1a87db833298d0e144be036ba958a87b4b497e5694cb60848cfab",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": null,
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": null
+  },
+  "pid": 6212,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-red-01-1795573652668-focused.log",
+  "active_step": "focused",
+  "exit_code": 1,
+  "finished": "2026-11-25T02:27:36.727Z",
+  "source_hashes": {
+    "src/lib/automation-jobs.ts": "5b93fd754f45c3160ca6a5e4e2c9a5b64d0da311b5cdb8f2988d0ecfbcd70915",
+    "src/lib/store-admin.functions.ts": "a714c08cd2cd94fc03d14d21b7b4c871748c757de8348ce497ac86f6c19b79c0",
+    "src/routes/admin.store.automation.tsx": "e8036f3589bca493b04caafd41136aa235768cafddbb099e6a37984d9a86f39b",
+    "src/test/automation-jobs.test.ts": "a808c37165a75a2ad7922c1fa8cbc7a640ff9553cb33eb80920466acfc148aa8",
+    "src/test/automation-jobs-age.test.ts": "9e0c07425415f16651194ac137922b20ba74253fe143f7b881e536b11d89dc34",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "df726411fbb1a87db833298d0e144be036ba958a87b4b497e5694cb60848cfab",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": null,
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": null
+  },
+  "released": "2026-11-25T02:27:36.739Z"
+}

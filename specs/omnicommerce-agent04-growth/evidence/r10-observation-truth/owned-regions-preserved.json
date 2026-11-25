@@ -1,0 +1,18 @@
+{
+  "base": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "file": "src/lib/store-admin.functions.ts",
+  "regions": [
+    {
+      "start": "    // 3 + 8.",
+      "end": "    // 4. Payment ledger"
+    },
+    {
+      "start": "export const getAutomationJobs =",
+      "end": "// ============ ORDER TRANSITIONS"
+    }
+  ],
+  "outside_sha256": "9f35854c218b9d2e568873cf8933683b5d588c43a0203f67b947ec0a0812b612",
+  "unchanged_outside_regions": true,
+  "before_sha256": "a714c08cd2cd94fc03d14d21b7b4c871748c757de8348ce497ac86f6c19b79c0",
+  "after_sha256": "8122147260d78e59ba3d26cff227cbfe61d1e1069f7f41b333fb481e1d88655d"
+}

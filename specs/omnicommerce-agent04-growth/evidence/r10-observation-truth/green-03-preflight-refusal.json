@@ -1,0 +1,21 @@
+{
+  "label": "green-03",
+  "desktop_pid": 29624,
+  "state": "PREFLIGHT_REFUSED",
+  "reason": "Foreign validation process became active after earlier clear census; runner detected it before atomic lease acquisition and before any validation child",
+  "foreign": {
+    "pid": 8424,
+    "parent_pid": 35416,
+    "started_epoch_ms": 1795589238508,
+    "command": "D:\\node\\node.exe node_modules/vitest/vitest.mjs run src/test/omni-mcp-connection-status-ui.test.tsx --project=unit --minWorkers=1 --maxWorkers=1 --reporter=default --reporter=json --outputFile=D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-connection-red.json"
+  },
+  "lease_acquired": false,
+  "source_mutated": false,
+  "tests_run": false,
+  "previous_preflight": {
+    "desktop_pid": 24840,
+    "lease": "ABSENT",
+    "matching_processes": []
+  },
+  "next_label": "green-04"
+}

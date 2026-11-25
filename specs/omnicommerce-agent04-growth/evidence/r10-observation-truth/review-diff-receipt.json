@@ -1,0 +1,25 @@
+{
+  "checked": "2026-11-25T06:52:07.578Z",
+  "base": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "command": [
+    "D:\\node\\node.exe",
+    "scripts/review-diff.cjs",
+    "--base",
+    "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90"
+  ],
+  "exit": 0,
+  "error": null,
+  "source_hashes": {
+    "src/lib/automation-jobs.ts": "ee1fc4109a2a10cd0f61976f49d6473ed478be75982c0b18dc8c5b2cdc9b480e",
+    "src/lib/store-admin.functions.ts": "0daeb813c503499561b959a8d3a6236782a2eb4a62c39c818eb59a1c0fddee39",
+    "src/routes/admin.store.automation.tsx": "d016dac0b5bf967137fb51b9ef4d2f6f0471178fe38afc24e78a0d95cf240856",
+    "src/test/automation-jobs.test.ts": "401b434820208b28e0d699faa39373d879544a9fc279dd9ec8379534f5bf4fe2",
+    "src/test/automation-jobs-age.test.ts": "fa836bbc8dd160e972117bc7560b06a6b978df61a469294c44332fd4fbf5543f",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "288f9effec5db768133b23255c09a15356451b133ccae8a6e2eac1c1dbef1c14",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": "68834ccd5f897818ad8e56bb22f94751f2083b239ae10cb179a06e1a973e098c",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "4546d2cd9d97ae4bdbcc011b2c115d401b25bfe8f532bdd5dff389783e8676e5"
+  },
+  "output": "review-diff-scoped.txt",
+  "sha256": "23354e98885b3ccb35ea15080787359a720b5b2fece9ade312f6cfc525e2ea13",
+  "independent_review": false
+}

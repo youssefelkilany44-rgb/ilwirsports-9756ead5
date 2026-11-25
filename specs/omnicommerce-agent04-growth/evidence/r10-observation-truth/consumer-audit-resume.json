@@ -1,0 +1,913 @@
+{
+  "generated": "2026-11-25T06:42:24.471Z",
+  "base": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "head": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-observation-truth-r10",
+  "scope": "All src TypeScript/TSX file names; named references, module imports/reexports/dynamic literal imports and imported-alias references. AST parsing only; no compiler, build or validator.",
+  "inspectedFiles": 4541,
+  "candidateFiles": 44,
+  "named": {
+    "args": [
+      "rg",
+      "-n",
+      "getAutomationJobs|AutomationJob(State|Summary)?|webhookRowToJob|summariseAutomationJobs|webhookObservationHealth|parseWebhookObservationRows",
+      "src",
+      "-g",
+      "*.ts",
+      "-g",
+      "*.tsx"
+    ],
+    "exit": 0,
+    "output": "src\\routes\\admin.store.automation.tsx:9:import { getAutomationJobs } from \"@/lib/store-admin.functions\";\nsrc\\routes\\admin.store.automation.tsx:10:import type { AutomationJob, AutomationJobState } from \"@/lib/automation-jobs\";\nsrc\\routes\\admin.store.automation.tsx:18:const STATE_TONE: Record<AutomationJobState, string> = {\nsrc\\routes\\admin.store.automation.tsx:24:const STATE_LABEL: Record<AutomationJobState, string> = {\nsrc\\routes\\admin.store.automation.tsx:30:const STATE_BLURB: Record<AutomationJobState, string> = {\nsrc\\routes\\admin.store.automation.tsx:38:  const fetchJobs = useServerFn(getAutomationJobs);\nsrc\\routes\\admin.store.automation.tsx:44:  const jobs = (error ? [] : (data?.jobs ?? [])) as AutomationJob[];\nsrc\\routes\\admin.store.automation.tsx:82:          {(Object.keys(STATE_TONE) as AutomationJobState[]).map((state) => (\nsrc\\lib\\automation-jobs.ts:4:export type AutomationJobState = \"observed\" | \"failed\" | \"unknown\";\nsrc\\lib\\automation-jobs.ts:26:export type AutomationJob = {\nsrc\\lib\\automation-jobs.ts:30:  state: AutomationJobState;\nsrc\\lib\\automation-jobs.ts:74:export function webhookRowToJob(row: WebhookJobRow, now: Date = new Date()): AutomationJob {\nsrc\\lib\\automation-jobs.ts:105:    state: AutomationJobState,\nsrc\\lib\\automation-jobs.ts:106:    evidence: AutomationJob[\"evidence\"],\nsrc\\lib\\automation-jobs.ts:108:  ): AutomationJob => ({ ...base, state, evidence, detail });\nsrc\\lib\\automation-jobs.ts:182:export function summariseAutomationJobs(jobs: AutomationJob[]): AutomationSummary {\nsrc\\lib\\automation-jobs.ts:205:export function parseWebhookObservationRows(value: unknown, maximum: number): WebhookJobRow[] {\nsrc\\lib\\automation-jobs.ts:212:export function webhookObservationHealth(rows: WebhookJobRow[], hasMore: boolean) {\nsrc\\lib\\automation-jobs.ts:213:  const jobs = rows.map((row) => webhookRowToJob(row));\nsrc\\lib\\automation-jobs.ts:214:  const summary = summariseAutomationJobs(jobs);\nsrc\\lib\\store-admin.functions.ts:1299:      const { parseWebhookObservationRows, webhookObservationHealth } =\nsrc\\lib\\store-admin.functions.ts:1301:      const observed = parseWebhookObservationRows(data, 201);\nsrc\\lib\\store-admin.functions.ts:1302:      const health = webhookObservationHealth(observed.slice(0, 200), observed.length > 200);\nsrc\\lib\\store-admin.functions.ts:1559:export const getAutomationJobs = createServerFn({ method: \"GET\" })\nsrc\\lib\\store-admin.functions.ts:1576:        webhookRowToJob,\nsrc\\lib\\store-admin.functions.ts:1577:        summariseAutomationJobs,\nsrc\\lib\\store-admin.functions.ts:1578:        parseWebhookObservationRows,\nsrc\\lib\\store-admin.functions.ts:1583:      const rows = parseWebhookObservationRows(data, 101);\nsrc\\lib\\store-admin.functions.ts:1585:      const jobs = rows.slice(0, 100).map((row) => webhookRowToJob(row, checkedAt));\nsrc\\lib\\store-admin.functions.ts:1588:        summary: summariseAutomationJobs(jobs),\nsrc\\test\\automation-jobs-age.test.ts:2:import { webhookRowToJob, RUNNING_WINDOW_MINUTES, type WebhookJobRow } from \"@/lib/automation-jobs\";\nsrc\\test\\automation-jobs-age.test.ts:26:    const job = webhookRowToJob(row(), NOW);\nsrc\\test\\automation-jobs-age.test.ts:33:    const job = webhookRowToJob(row({ created_at: stale.toISOString() }), NOW);\nsrc\\test\\automation-jobs-age.test.ts:43:      const job = webhookRowToJob(row({ created_at }), NOW);\nsrc\\test\\automation-jobs-age.test.ts:50:    expect(webhookRowToJob(row({ created_at: ahead.toISOString() }), NOW).detail).toContain(\nsrc\\test\\automation-jobs-age.test.ts:58:    const job = webhookRowToJob(row({ http_status: 200, signature_valid: true }), NOW);\nsrc\\test\\automation-jobs-age.test.ts:66:    const job = webhookRowToJob(row({ http_status: 200, signature_valid: null }), NOW);\nsrc\\test\\automation-jobs-age.test.ts:71:    const job = webhookRowToJob(row({ signature_valid: false }), NOW);\nsrc\\test\\automation-jobs.test.ts:7:  webhookRowToJob,\nsrc\\test\\automation-jobs.test.ts:8:  summariseAutomationJobs,\nsrc\\test\\automation-jobs.test.ts:28:describe(\"webhookRowToJob\", () => {\nsrc\\test\\automation-jobs.test.ts:30:    const job = webhookRowToJob(row(), NOW);\nsrc\\test\\automation-jobs.test.ts:37:    const job = webhookRowToJob(row({ signature_valid: false, http_status: 401 }), NOW);\nsrc\\test\\automation-jobs.test.ts:44:    expect(webhookRowToJob(row({ http_status: 429 }), NOW).state).toBe(\"failed\");\nsrc\\test\\automation-jobs.test.ts:45:    expect(webhookRowToJob(row({ http_status: 500 }), NOW).state).toBe(\"failed\");\nsrc\\test\\automation-jobs.test.ts:49:    const job = webhookRowToJob(row({ http_status: 422, error: \"bad payload\" }), NOW);\nsrc\\test\\automation-jobs.test.ts:56:    const fresh = webhookRowToJob(\nsrc\\test\\automation-jobs.test.ts:61:    const stale = webhookRowToJob(row({ http_status: null }), NOW);\nsrc\\test\\automation-jobs.test.ts:65:    expect(webhookRowToJob(row({ signature_valid: null }), NOW).state).toBe(\"unknown\");\nsrc\\test\\automation-jobs.test.ts:66:    expect(webhookRowToJob(row({ error: \"order update failed\" }), NOW).state).toBe(\"unknown\");\nsrc\\test\\automation-jobs.test.ts:70:    expect(webhookRowToJob(row(), NOW).name).toBe(\"hitpay · payment.success\");\nsrc\\test\\automation-jobs.test.ts:74:describe(\"summariseAutomationJobs\", () => {\nsrc\\test\\automation-jobs.test.ts:77:      webhookRowToJob(row({ id: \"a\" }), NOW),\nsrc\\test\\automation-jobs.test.ts:78:      webhookRowToJob(row({ id: \"b\", signature_valid: false, http_status: 401 }), NOW),\nsrc\\test\\automation-jobs.test.ts:79:      webhookRowToJob(row({ id: \"c\", http_status: 500 }), NOW),\nsrc\\test\\automation-jobs.test.ts:80:      webhookRowToJob(row({ id: \"d\", http_status: null }), NOW),\nsrc\\test\\automation-jobs.test.ts:82:    const s = summariseAutomationJobs(jobs);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:107:import { getAutomationJobs, getStoreHealth } from \"@/lib/store-admin.functions\";\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:140:    const result = await getAutomationJobs();\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:167:    const result = await getAutomationJobs();\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:176:    expect(await getAutomationJobs()).toMatchObject({\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:182:    await expect(getAutomationJobs()).rejects.toThrow(/^AUTOMATION_JOBS_UNAVAILABLE$/);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:187:    await expect(getAutomationJobs()).rejects.toThrow(/^AUTOMATION_JOBS_UNAVAILABLE$/);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:197:    await expect(getAutomationJobs()).rejects.toThrow(\"AUTOMATION_OBSERVATIONS_INVALID\");\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:204:      await expect(getAutomationJobs()).rejects.toThrow(\"Not authorized\");\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:211:    expect((await getAutomationJobs()).jobs).toHaveLength(1);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:214:    await expect(getAutomationJobs()).rejects.toThrow(\"role lookup unavailable\");\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:3:  webhookRowToJob,\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:4:  summariseAutomationJobs,\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:5:  parseWebhookObservationRows,\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:6:  webhookObservationHealth,\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:27:    const result = webhookRowToJob(row({ error: secondary }), NOW);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:41:    const result = webhookRowToJob(row(), NOW);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:58:    const result = webhookRowToJob(row({ ...patch, error: secondary }), NOW);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:66:    const result = webhookRowToJob(\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:92:    const result = webhookRowToJob(row({ error }), NOW);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:103:    expect(webhookRowToJob(row({ ...patch, error: secondary }), NOW).state).toBe(\"unknown\");\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:109:      const result = webhookRowToJob(row({ http_status }), NOW);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:117:    const result = webhookRowToJob(\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:130:      webhookRowToJob(row({ id: \"one\", error: secondary }), NOW),\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:131:      webhookRowToJob(row({ id: \"two\" }), NOW),\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:132:      webhookRowToJob(row({ id: \"three\", http_status: 500 }), NOW),\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:133:      webhookRowToJob(row({ id: \"four\", signature_valid: null }), NOW),\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:135:    expect(summariseAutomationJobs(jobs)).toEqual({ total: 4, observed: 2, failed: 1, unknown: 1 });\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:141:    expect(parseWebhookObservationRows([], 101)).toEqual([]);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:143:      parseWebhookObservationRows([{ ...row(), payload: { secret: \"private\" } }], 101),\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:155:    expect(() => parseWebhookObservationRows(value, 101)).toThrow(\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:161:    expect(() => parseWebhookObservationRows([row()], 0)).toThrow(\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:169:    const health = webhookObservationHealth([row(), row({ error: secondary })], false);\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:178:    const health = webhookObservationHealth(\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:189:    const health = webhookObservationHealth([], false);\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:6:  webhookRowToJob,\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:7:  summariseAutomationJobs,\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:24:vi.mock(\"@/lib/store-admin.functions\", () => ({ getAutomationJobs: vi.fn() }));\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:47:  const jobs = rows.map((r) => webhookRowToJob(r, new Date(\"2026-11-25T02:30:01Z\")));\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:48:  return { jobs, summary: summariseAutomationJobs(jobs), limit: 100, has_more: hasMore };\n"
+  },
+  "moduleAndProperties": {
+    "args": [
+      "rg",
+      "-n",
+      "automation-jobs|getAutomationJobs|summary\\.(queued|running|retrying|succeeded)",
+      "src",
+      "-g",
+      "*.ts",
+      "-g",
+      "*.tsx"
+    ],
+    "exit": 0,
+    "output": "src\\routes\\admin.store.automation.tsx:9:import { getAutomationJobs } from \"@/lib/store-admin.functions\";\nsrc\\routes\\admin.store.automation.tsx:10:import type { AutomationJob, AutomationJobState } from \"@/lib/automation-jobs\";\nsrc\\routes\\admin.store.automation.tsx:38:  const fetchJobs = useServerFn(getAutomationJobs);\nsrc\\routes\\admin.store.automation.tsx:93:      <div className=\"mt-4\" data-testid=\"automation-jobs\">\nsrc\\lib\\store-admin.functions.ts:1300:        await import(\"@/lib/automation-jobs\");\nsrc\\lib\\store-admin.functions.ts:1559:export const getAutomationJobs = createServerFn({ method: \"GET\" })\nsrc\\lib\\store-admin.functions.ts:1582:      } = await import(\"@/lib/automation-jobs\");\nsrc\\test\\automation-jobs-age.test.ts:2:import { webhookRowToJob, RUNNING_WINDOW_MINUTES, type WebhookJobRow } from \"@/lib/automation-jobs\";\nsrc\\test\\automation-jobs.test.ts:12:} from \"@/lib/automation-jobs\";\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:107:import { getAutomationJobs, getStoreHealth } from \"@/lib/store-admin.functions\";\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:140:    const result = await getAutomationJobs();\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:167:    const result = await getAutomationJobs();\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:176:    expect(await getAutomationJobs()).toMatchObject({\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:182:    await expect(getAutomationJobs()).rejects.toThrow(/^AUTOMATION_JOBS_UNAVAILABLE$/);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:187:    await expect(getAutomationJobs()).rejects.toThrow(/^AUTOMATION_JOBS_UNAVAILABLE$/);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:197:    await expect(getAutomationJobs()).rejects.toThrow(\"AUTOMATION_OBSERVATIONS_INVALID\");\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:204:      await expect(getAutomationJobs()).rejects.toThrow(\"Not authorized\");\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:211:    expect((await getAutomationJobs()).jobs).toHaveLength(1);\nsrc\\test\\omnicommerce-webhook-observation-reader.test.ts:214:    await expect(getAutomationJobs()).rejects.toThrow(\"role lookup unavailable\");\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:9:} from \"@/lib/automation-jobs\";\nsrc\\test\\omnicommerce-webhook-observation-ui.test.tsx:24:vi.mock(\"@/lib/store-admin.functions\", () => ({ getAutomationJobs: vi.fn() }));\nsrc\\test\\omnicommerce-webhook-observation-truth.test.ts:8:} from \"@/lib/automation-jobs\";\n"
+  },
+  "oldProperties": {
+    "args": [
+      "rg",
+      "-n",
+      "summary\\.(queued|running|retrying|succeeded)",
+      "src",
+      "-g",
+      "*.ts",
+      "-g",
+      "*.tsx"
+    ],
+    "exit": 1,
+    "output": ""
+  },
+  "imports": [
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 9,
+      "text": "import { getAutomationJobs } from \"@/lib/store-admin.functions\";",
+      "module": "@/lib/store-admin.functions",
+      "names": [
+        {
+          "imported": "getAutomationJobs",
+          "local": "getAutomationJobs"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 10,
+      "text": "import type { AutomationJob, AutomationJobState } from \"@/lib/automation-jobs\";",
+      "module": "@/lib/automation-jobs",
+      "names": [
+        {
+          "imported": "AutomationJob",
+          "local": "AutomationJob"
+        },
+        {
+          "imported": "AutomationJobState",
+          "local": "AutomationJobState"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 6,
+      "text": "import {\n  webhookRowToJob,\n  summariseAutomationJobs,\n  nextRetryAt,\n  runSideEffect,\n  type WebhookJobRow,\n} from \"@/lib/automation-jobs\";",
+      "module": "@/lib/automation-jobs",
+      "names": [
+        {
+          "imported": "webhookRowToJob",
+          "local": "webhookRowToJob"
+        },
+        {
+          "imported": "summariseAutomationJobs",
+          "local": "summariseAutomationJobs"
+        },
+        {
+          "imported": "nextRetryAt",
+          "local": "nextRetryAt"
+        },
+        {
+          "imported": "runSideEffect",
+          "local": "runSideEffect"
+        },
+        {
+          "imported": "WebhookJobRow",
+          "local": "WebhookJobRow"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 2,
+      "text": "import { webhookRowToJob, RUNNING_WINDOW_MINUTES, type WebhookJobRow } from \"@/lib/automation-jobs\";",
+      "module": "@/lib/automation-jobs",
+      "names": [
+        {
+          "imported": "webhookRowToJob",
+          "local": "webhookRowToJob"
+        },
+        {
+          "imported": "RUNNING_WINDOW_MINUTES",
+          "local": "RUNNING_WINDOW_MINUTES"
+        },
+        {
+          "imported": "WebhookJobRow",
+          "local": "WebhookJobRow"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 5,
+      "text": "import {\n  webhookRowToJob,\n  summariseAutomationJobs,\n  type WebhookJobRow,\n} from \"@/lib/automation-jobs\";",
+      "module": "@/lib/automation-jobs",
+      "names": [
+        {
+          "imported": "webhookRowToJob",
+          "local": "webhookRowToJob"
+        },
+        {
+          "imported": "summariseAutomationJobs",
+          "local": "summariseAutomationJobs"
+        },
+        {
+          "imported": "WebhookJobRow",
+          "local": "WebhookJobRow"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 2,
+      "text": "import {\n  webhookRowToJob,\n  summariseAutomationJobs,\n  parseWebhookObservationRows,\n  webhookObservationHealth,\n  type WebhookJobRow,\n} from \"@/lib/automation-jobs\";",
+      "module": "@/lib/automation-jobs",
+      "names": [
+        {
+          "imported": "webhookRowToJob",
+          "local": "webhookRowToJob"
+        },
+        {
+          "imported": "summariseAutomationJobs",
+          "local": "summariseAutomationJobs"
+        },
+        {
+          "imported": "parseWebhookObservationRows",
+          "local": "parseWebhookObservationRows"
+        },
+        {
+          "imported": "webhookObservationHealth",
+          "local": "webhookObservationHealth"
+        },
+        {
+          "imported": "WebhookJobRow",
+          "local": "WebhookJobRow"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 107,
+      "text": "import { getAutomationJobs, getStoreHealth } from \"@/lib/store-admin.functions\";",
+      "module": "@/lib/store-admin.functions",
+      "names": [
+        {
+          "imported": "getAutomationJobs",
+          "local": "getAutomationJobs"
+        }
+      ],
+      "namespace": null,
+      "default": null
+    }
+  ],
+  "reexports": [],
+  "dynamic": [
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1300,
+      "text": "import(\"@/lib/automation-jobs\")"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1582,
+      "text": "import(\"@/lib/automation-jobs\")"
+    },
+    {
+      "file": "src/lib/mcp/tools/store-collection-drafts.ts",
+      "line": 65,
+      "text": "import(\"@/lib/store-admin.functions\")"
+    },
+    {
+      "file": "src/test/037-mcp-collection-drafts.test.ts",
+      "line": 37,
+      "text": "vi.mock(\"@/lib/store-admin.functions\", () => ({\n  listCollections: async () => state.collections,\n  upsertCollection: async ({ data }: { data: Record<string, any> }) => {\n    state.writeCalls.push(data);\n    return { ...data, id: \"c0fe4ca1-0bed-46a3-a501-b31d2ef93710\", updated_at: \"2026-11-23T13:00:00Z\" };\n  },\n}))"
+    },
+    {
+      "file": "src/test/omnicommerce-analytics-report-ui.test.tsx",
+      "line": 32,
+      "text": "vi.mock(\"@/lib/store-admin.functions\", () => ({ getStoreAnalytics: vi.fn() }))"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 24,
+      "text": "vi.mock(\"@/lib/store-admin.functions\", () => ({ getAutomationJobs: vi.fn() }))"
+    }
+  ],
+  "aliases": [
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 9,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 10,
+      "text": "AutomationJob",
+      "local": "AutomationJob",
+      "context": "AutomationJob"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 10,
+      "text": "AutomationJobState",
+      "local": "AutomationJobState",
+      "context": "AutomationJobState"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 18,
+      "text": "AutomationJobState",
+      "local": "AutomationJobState",
+      "context": "AutomationJobState"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 24,
+      "text": "AutomationJobState",
+      "local": "AutomationJobState",
+      "context": "AutomationJobState"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 30,
+      "text": "AutomationJobState",
+      "local": "AutomationJobState",
+      "context": "AutomationJobState"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 38,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "useServerFn(getAutomationJobs)"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 44,
+      "text": "AutomationJob",
+      "local": "AutomationJob",
+      "context": "AutomationJob"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 82,
+      "text": "AutomationJobState",
+      "local": "AutomationJobState",
+      "context": "AutomationJobState"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 7,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 8,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 9,
+      "text": "nextRetryAt",
+      "local": "nextRetryAt",
+      "context": "nextRetryAt"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 10,
+      "text": "runSideEffect",
+      "local": "runSideEffect",
+      "context": "runSideEffect"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 11,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "type WebhookJobRow"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 14,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 14,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 30,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row(), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 37,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ signature_valid: false, http_status: 401 }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 44,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: 429 }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 45,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: 500 }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 49,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: 422, error: \"bad payload\" }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 56,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(\n      row({ http_status: null, created_at: \"2026-09-07T05:59:00Z\" }),\n      NOW,\n    )"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 61,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: null }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 65,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ signature_valid: null }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 66,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ error: \"order update failed\" }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 70,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row(), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 77,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"a\" }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 78,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"b\", signature_valid: false, http_status: 401 }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 79,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"c\", http_status: 500 }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 80,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"d\", http_status: null }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 82,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs(jobs)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 95,
+      "text": "nextRetryAt",
+      "local": "nextRetryAt",
+      "context": "nextRetryAt(t0, 0)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 96,
+      "text": "nextRetryAt",
+      "local": "nextRetryAt",
+      "context": "nextRetryAt(t0, 1)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 97,
+      "text": "nextRetryAt",
+      "local": "nextRetryAt",
+      "context": "nextRetryAt(t0, 2)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 98,
+      "text": "nextRetryAt",
+      "local": "nextRetryAt",
+      "context": "nextRetryAt(t0, 99)"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 104,
+      "text": "runSideEffect",
+      "local": "runSideEffect",
+      "context": "runSideEffect(async () => 42, \"t\")"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 113,
+      "text": "runSideEffect",
+      "local": "runSideEffect",
+      "context": "runSideEffect(async () => {\n        throw new Error(\"smtp down\");\n      }, \"email-receipt\")"
+    },
+    {
+      "file": "src/test/automation-jobs.test.ts",
+      "line": 125,
+      "text": "runSideEffect",
+      "local": "runSideEffect",
+      "context": "runSideEffect(async () => {\n        // eslint-disable-next-line @typescript-eslint/only-throw-error\n        throw \"plain string failure\";\n      }, \"t\")"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 2,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 2,
+      "text": "RUNNING_WINDOW_MINUTES",
+      "local": "RUNNING_WINDOW_MINUTES",
+      "context": "RUNNING_WINDOW_MINUTES"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 2,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "type WebhookJobRow"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 22,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 26,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row(), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 32,
+      "text": "RUNNING_WINDOW_MINUTES",
+      "local": "RUNNING_WINDOW_MINUTES",
+      "context": "RUNNING_WINDOW_MINUTES + 1"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 33,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ created_at: stale.toISOString() }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 43,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ created_at }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 50,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ created_at: ahead.toISOString() }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 58,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: 200, signature_valid: true }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 66,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status: 200, signature_valid: null }), NOW)"
+    },
+    {
+      "file": "src/test/automation-jobs-age.test.ts",
+      "line": 71,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ signature_valid: false }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 6,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 7,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 8,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "type WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 35,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 35,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 46,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 47,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(r, new Date(\"2026-11-25T02:30:01Z\"))"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "line": 48,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs(jobs)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 3,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 4,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 5,
+      "text": "parseWebhookObservationRows",
+      "local": "parseWebhookObservationRows",
+      "context": "parseWebhookObservationRows"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 6,
+      "text": "webhookObservationHealth",
+      "local": "webhookObservationHealth",
+      "context": "webhookObservationHealth"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 7,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "type WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 11,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 11,
+      "text": "WebhookJobRow",
+      "local": "WebhookJobRow",
+      "context": "WebhookJobRow"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 27,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ error: secondary }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 41,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row(), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 58,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ ...patch, error: secondary }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 66,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(\n      row({\n        error: \"step_failed:email_receipt: order private-order: mail to person@example.test failed\",\n      }),\n      NOW,\n    )"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 92,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ error }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 103,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ ...patch, error: secondary }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 109,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ http_status }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 117,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(\n      row({\n        provider: \"private-provider@example.test\",\n        event_type: \"private-event@example.test\",\n      }),\n      NOW,\n    )"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 130,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"one\", error: secondary }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 131,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"two\" }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 132,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"three\", http_status: 500 }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 133,
+      "text": "webhookRowToJob",
+      "local": "webhookRowToJob",
+      "context": "webhookRowToJob(row({ id: \"four\", signature_valid: null }), NOW)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 135,
+      "text": "summariseAutomationJobs",
+      "local": "summariseAutomationJobs",
+      "context": "summariseAutomationJobs(jobs)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 141,
+      "text": "parseWebhookObservationRows",
+      "local": "parseWebhookObservationRows",
+      "context": "parseWebhookObservationRows([], 101)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 143,
+      "text": "parseWebhookObservationRows",
+      "local": "parseWebhookObservationRows",
+      "context": "parseWebhookObservationRows([{ ...row(), payload: { secret: \"private\" } }], 101)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 155,
+      "text": "parseWebhookObservationRows",
+      "local": "parseWebhookObservationRows",
+      "context": "parseWebhookObservationRows(value, 101)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 161,
+      "text": "parseWebhookObservationRows",
+      "local": "parseWebhookObservationRows",
+      "context": "parseWebhookObservationRows([row()], 0)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 169,
+      "text": "webhookObservationHealth",
+      "local": "webhookObservationHealth",
+      "context": "webhookObservationHealth([row(), row({ error: secondary })], false)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 178,
+      "text": "webhookObservationHealth",
+      "local": "webhookObservationHealth",
+      "context": "webhookObservationHealth(\n      [row({ signature_valid: false, http_status: 401 })],\n      true,\n    )"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-truth.test.ts",
+      "line": 189,
+      "text": "webhookObservationHealth",
+      "local": "webhookObservationHealth",
+      "context": "webhookObservationHealth([], false)"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 107,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 140,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 167,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 176,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 182,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 187,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 197,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 204,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 211,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-reader.test.ts",
+      "line": 214,
+      "text": "getAutomationJobs",
+      "local": "getAutomationJobs",
+      "context": "getAutomationJobs()"
+    }
+  ],
+  "sourceHashes": {
+    "src/lib/automation-jobs.ts": "ee1fc4109a2a10cd0f61976f49d6473ed478be75982c0b18dc8c5b2cdc9b480e",
+    "src/lib/store-admin.functions.ts": "73790750ddcd3881fd6193411f8881fa5c8dbbbe911a605d785113c04b4111ea",
+    "src/routes/admin.store.automation.tsx": "8fb101ca3560be6e03ed587c4c7b7adab6dc3f59e150ab86a1e23909d7cb70e9",
+    "src/test/automation-jobs.test.ts": "401b434820208b28e0d699faa39373d879544a9fc279dd9ec8379534f5bf4fe2",
+    "src/test/automation-jobs-age.test.ts": "fa836bbc8dd160e972117bc7560b06a6b978df61a469294c44332fd4fbf5543f",
+    "src/test/omnicommerce-webhook-observation-truth.test.ts": "288f9effec5db768133b23255c09a15356451b133ccae8a6e2eac1c1dbef1c14",
+    "src/test/omnicommerce-webhook-observation-reader.test.ts": "68834ccd5f897818ad8e56bb22f94751f2083b239ae10cb179a06e1a973e098c",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "4546d2cd9d97ae4bdbcc011b2c115d401b25bfe8f532bdd5dff389783e8676e5"
+  }
+}

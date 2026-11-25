@@ -1,0 +1,60 @@
+[
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-format.log",
+    "target": "run-output/green-01-format.txt",
+    "sha256": "b63217205e2abe7f37f5f134ef1579bfc3313c2dac72f82bb82c8fce003ac4a4",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-lint.log",
+    "target": "run-output/green-01-lint.txt.gz",
+    "sha256": "4f1dfc1b9f0bb714e4b10c253a70df303e396ad2c8dc842551baf93aff1662a1",
+    "note": "Decompressed bytes equal the original raw output SHA-256. Compression preserves trailing blank lines without weakening git diff --check.",
+    "encoding": "gzip",
+    "stored_sha256": "2e6086c1b5b6db2085d5657f1431f2559b1ec07d431006d6d1d71f3148afd2ff"
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-01-1795573785763-baseline-lint.log",
+    "target": "run-output/green-01-baseline-lint.txt",
+    "sha256": "dcad0f520c7ce8fce002443f72c262efe04e9fd7a2a5adf647f228429d72bd37",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-format.log",
+    "target": "run-output/green-04-format.txt",
+    "sha256": "b63217205e2abe7f37f5f134ef1579bfc3313c2dac72f82bb82c8fce003ac4a4",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-lint.log",
+    "target": "run-output/green-04-lint.txt.gz",
+    "sha256": "4f1dfc1b9f0bb714e4b10c253a70df303e396ad2c8dc842551baf93aff1662a1",
+    "note": "Decompressed bytes equal the original raw output SHA-256. Compression preserves trailing blank lines without weakening git diff --check.",
+    "encoding": "gzip",
+    "stored_sha256": "2e6086c1b5b6db2085d5657f1431f2559b1ec07d431006d6d1d71f3148afd2ff"
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-baseline-lint.log",
+    "target": "run-output/green-04-baseline-lint.txt",
+    "sha256": "a1b8d6b2ba28d6ce2f54493110342a3670ceecfab37ff2538fe6e650addbd7ee",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-format-check.log",
+    "target": "run-output/green-04-format-check.txt",
+    "sha256": "a1abd095c41f41671531d1b711358b276f8a4febff3d9c8dd05039b188e68f60",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-green-04-1795589299201-focused.log",
+    "target": "run-output/green-04-focused.txt",
+    "sha256": "f44d1b403b919ada12bbff0691c302369c55aaa8355ad4c5f1095bfd3b60122f",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  },
+  {
+    "original": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-observation-truth-red-01-1795573652668-focused.log",
+    "target": "run-output/red-01-focused.txt",
+    "sha256": "e9a6843a03a72d0db241878fe9827f21fc590ed0f5fc30f7259247d67f6efb85",
+    "note": "Byte-identical raw output retained as text; existing logs/*.log ignores preserved."
+  }
+]

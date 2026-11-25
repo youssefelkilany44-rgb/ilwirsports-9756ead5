@@ -1,10 +1,6 @@
 /**
- * Lane A — automation ledger contract.
- *
- * Paid orders and published products are authoritative the moment their rows
- * commit. Everything after (webhook confirmation, notify, email, feeds) is a
- * job with a visible state. A side effect may fail loudly; it may never roll
- * back the write.
+ * The webhook ledger contains observations with unverified provenance.
+ * Separate side-effect helpers still return their own explicit result.
  */
 import { describe, it, expect, vi } from "vitest";
 import {
@@ -30,16 +26,18 @@ const row = (over: Partial<WebhookJobRow> = {}): WebhookJobRow => ({
 const NOW = new Date("2026-09-07T06:00:00Z");
 
 describe("webhookRowToJob", () => {
-  it("maps a confirmed delivery to succeeded", () => {
+  it("maps recorded response facts to observed without claiming delivery success", () => {
     const job = webhookRowToJob(row(), NOW);
-    expect(job.state).toBe("succeeded");
+    expect(job.state).toBe("observed");
+    expect(job.origin).toBe("unverified");
     expect(job.orderId).toBe("order-1");
   });
 
-  it("maps an invalid signature to failed — the order was NOT moved", () => {
+  it("maps an invalid signature to a recorded failure without asserting order state", () => {
     const job = webhookRowToJob(row({ signature_valid: false, http_status: 401 }), NOW);
     expect(job.state).toBe("failed");
-    expect(job.detail).toMatch(/NOT moved/);
+    expect(job.detail).toMatch(/invalid signature/);
+    expect(job.detail).not.toMatch(/NOT moved/);
   });
 
   it("does not invent scheduled retries from rate-limits or 5xx", () => {
@@ -50,7 +48,8 @@ describe("webhookRowToJob", () => {
   it("maps a 4xx to failed — rejected, not retried", () => {
     const job = webhookRowToJob(row({ http_status: 422, error: "bad payload" }), NOW);
     expect(job.state).toBe("failed");
-    expect(job.detail).toMatch(/bad payload/);
+    expect(job.detail).toMatch(/HTTP 422/);
+    expect(job.evidence).toBe("http_error");
   });
 
   it("does not infer queue or execution state from delivery age", () => {
@@ -64,7 +63,7 @@ describe("webhookRowToJob", () => {
   });
   it("never treats missing signature verification or a recorded error as success", () => {
     expect(webhookRowToJob(row({ signature_valid: null }), NOW).state).toBe("unknown");
-    expect(webhookRowToJob(row({ error: "order update failed" }), NOW).state).toBe("failed");
+    expect(webhookRowToJob(row({ error: "order update failed" }), NOW).state).toBe("unknown");
   });
 
   it("names the job in operator words, never an id", () => {
@@ -83,11 +82,8 @@ describe("summariseAutomationJobs", () => {
     const s = summariseAutomationJobs(jobs);
     expect(s).toEqual({
       total: 4,
-      succeeded: 1,
+      observed: 1,
       failed: 2,
-      retrying: 0,
-      running: 0,
-      queued: 0,
       unknown: 1,
     });
   });

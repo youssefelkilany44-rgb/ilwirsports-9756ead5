@@ -8490,3 +8490,14 @@ NOT DONE: actual independent review of the combined pinned candidate, integratio
 ## Agent04 R11 transport-boundary compiler correction — 2026-11-25 MYT
 
 Root source at base7e10bc22 now has checked unknown RPC envelopes, whole-row FCM registration validation, finite JSON metrics, exact relation labels and discriminated workflow calls. run05 passed195/195 service tests and22/22 happy-dom UI tests, no pending/failures, with scoped lint/format0 and actual child-completion release07:01:46.903Z. Earlier lint failures/raw receipts remain preserved. See specs/omnicommerce-agent04-growth/r11-type-boundaries.md and its validated-source-manifest.json. No SQL/dependency/flag/provider changes; exact committed-pin review, current-main integration/fullguard and Agent05 live acceptance remain separate gates.
+
+
+## Agent04 R11 — D20 webhook observation truth correction
+
+Isolated worktree D:/app/ilwir-omnicommerce-agent04-observation-truth-r10, branch feat/omnicommerce-04-observation-truth-r10, base 0d5aa369ac6d15e5bafba8e19860ccc7e4846f90. The existing mapper and paired automation/health readers now distinguish recorded status, recorded failure and unknown evidence. A valid secondary-salt informational observation is no longer called a failed delivery/job. Every row retains unverified origin; sampled counts and missing/malformed reads cannot claim a global job outcome. Arbitrary diagnostic text remains redacted. Only the two owned store-admin observation regions changed; workflow/journey panels and unrelated authorities are preserved.
+
+Green-04 passed 77/77 tests across five suites, with strict mapper/test lint, zero new findings in the two larger consumers and scoped formatting checks. Wrapper PID 4564 / focused child PID 37736 completed; actual child census was empty before releasing lease 3e4082da-2029-44e0-bad8-16c8323ebf9d at 2026-11-25T06:48:48.323Z. Separate census PID 35308 reconfirmed no lease/validator. Earlier red regression, green-01 lint failure, uncertain green-02 and green-03 race refusal are preserved. Consumer audit covered 4,541 source files and 44 relevant module files, including imported aliases and dynamic imports.
+
+Exact scope, source hashes, test counts and integration/live acceptance steps: specs/omnicommerce-agent04-growth/r10-observation-truth-evidence.md and evidence/r10-observation-truth/. Final candidate/review handoff is recorded in shared-bus R11-AGENT04-D20-CONTINUATION-STATE.json. No production SQL, writer, flag, registry, provider send, dependency change, full compiler/build, push or deployment occurred in this child package.
+
+NOT DONE: independent review of the exact committed pin, root integrated TypeScript/full guard, Agent05 release and signed-in deployed acceptance; separate durable background-job authority/tool completion. Agent05 remains sole production coordinator. Owner action: none.

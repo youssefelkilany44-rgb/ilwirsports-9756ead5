@@ -1285,7 +1285,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       });
     }
 
-    // 3 + 8. Webhook deliveries and the automation ledger (same source).
+    // 3 + 8. Mixed webhook observations; no durable job or delivery provenance.
     try {
       const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
       const { data, error } = await supabaseAdmin
@@ -1295,59 +1295,47 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         )
         .gte("created_at", since)
         .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw new Error(error.message);
-      const rows = (data ?? []) as any[];
-      const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
-      const jobs = rows.map((r) => webhookRowToJob(r, new Date()));
-      const summary = summariseAutomationJobs(jobs);
-      const invalid = rows.filter((r) => r.signature_valid === false).length;
-      const verified = rows.filter((r) => r.signature_valid === true).length;
+        .order("id", { ascending: false })
+        .limit(201);
+      if (error) throw new Error("AUTOMATION_OBSERVATIONS_UNAVAILABLE");
+      const { parseWebhookObservationRows, webhookObservationHealth } =
+        await import("@/lib/automation-jobs");
+      const observed = parseWebhookObservationRows(data, 201);
+      const health = webhookObservationHealth(observed.slice(0, 200), observed.length > 200);
       push({
         key: "webhook",
-        name: "Webhook signature verification",
-        state:
-          invalid > 0 ? "fail" : rows.length === 0 || verified !== rows.length ? "unknown" : "pass",
-        expected: "Every observed delivery has a recorded valid signature",
-        actual:
-          rows.length === 0
-            ? "No webhook deliveries in the last 24h — no traffic to judge."
-            : invalid > 0
-              ? `${invalid} of ${rows.length} deliveries failed signature in 24h — those orders were NOT moved. Check the webhook salt.`
-              : `${verified} of ${rows.length} deliveries have a recorded valid signature.`,
+        name: "Webhook observation signatures",
+        state: health.signature.state,
+        expected:
+          "Trusted origin and signature evidence are required to verify provider deliveries",
+        actual: health.signature.actual,
         link: "/admin/store/automation",
       });
       push({
         key: "automation",
-        name: "Webhook delivery outcomes",
-        state:
-          summary.failed > 0
-            ? "fail"
-            : rows.length === 0 || summary.unknown > 0
-              ? "unknown"
-              : "pass",
-        expected: "Observed deliveries have recorded outcomes",
-        actual:
-          rows.length === 0
-            ? "No automation jobs in the last 24h."
-            : `${summary.succeeded} acknowledged · ${summary.failed} failed · ${summary.unknown} unknown, of ${summary.total}. Order and downstream notification outcomes must be checked separately.`,
+        name: "Webhook observation outcomes",
+        state: health.outcome.state,
+        expected: "Durable job or provider receipts are required to verify execution outcomes",
+        actual: health.outcome.actual,
         link: "/admin/store/automation",
       });
-    } catch (e: any) {
-      const actual = `Could not read webhook deliveries: ${e?.message ?? "unknown error"}.`;
+    } catch {
+      const actual =
+        "Webhook observations could not be verified. Provider delivery and background-job execution are unknown.";
       push({
         key: "webhook",
-        name: "Payment webhooks arrive and verify",
+        name: "Webhook observation signatures",
         state: "unknown",
-        expected: "Deliveries verify and move their orders exactly once",
+        expected:
+          "Trusted origin and signature evidence are required to verify provider deliveries",
         actual,
         link: "/admin/store/automation",
       });
       push({
         key: "automation",
-        name: "Side effects never block the money",
+        name: "Webhook observation outcomes",
         state: "unknown",
-        expected: "Every post-commit job succeeded or is visibly queued",
+        expected: "Durable job or provider receipts are required to verify execution outcomes",
         actual,
         link: "/admin/store/automation",
       });
@@ -1575,18 +1563,47 @@ export const getStoreHealth = createServerFn({ method: "GET" })
 export const getAutomationJobs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
-    const { data, error } = await supabaseAdmin
-      .from("webhook_events")
-      .select("id, provider, event_type, order_id, signature_valid, http_status, error, created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    // No silent empty: an unreadable ledger is a failed read, not a quiet shop.
-    if (error) throw new Error(`AUTOMATION_JOBS_UNAVAILABLE:${error.message}`);
-    const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
-    const jobs = ((data ?? []) as any[]).map((r) => webhookRowToJob(r, new Date()));
-    return { jobs, summary: summariseAutomationJobs(jobs) };
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("webhook_events")
+        .select(
+          "id, provider, event_type, order_id, signature_valid, http_status, error, created_at",
+        )
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(101);
+      // No silent empty: an unreadable ledger is a failed read, not a quiet shop.
+      if (error) throw new Error("AUTOMATION_JOBS_UNAVAILABLE");
+      const {
+        webhookRowToJob,
+        summariseAutomationJobs,
+        parseWebhookObservationRows,
+        WEBHOOK_OBSERVATION_SOURCE,
+        WEBHOOK_OBSERVATION_DIRECTION,
+        WEBHOOK_OBSERVATION_NOTE,
+      } = await import("@/lib/automation-jobs");
+      const rows = parseWebhookObservationRows(data, 101);
+      const checkedAt = new Date();
+      const jobs = rows.slice(0, 100).map((row) => webhookRowToJob(row, checkedAt));
+      return {
+        jobs,
+        summary: summariseAutomationJobs(jobs),
+        source: WEBHOOK_OBSERVATION_SOURCE,
+        direction: WEBHOOK_OBSERVATION_DIRECTION,
+        origin: "unverified" as const,
+        scope: "latest_observations" as const,
+        limit: 100,
+        has_more: rows.length > 100,
+        checked_at: checkedAt.toISOString(),
+        note: WEBHOOK_OBSERVATION_NOTE,
+      };
+    } catch (error) {
+      if (error instanceof Error && error.message === "AUTOMATION_OBSERVATIONS_INVALID")
+        throw error;
+      throw new Error("AUTOMATION_JOBS_UNAVAILABLE");
+    }
   });
 
 // ============ ORDER TRANSITIONS & PRODUCTION LOCK (T041, T045) ============

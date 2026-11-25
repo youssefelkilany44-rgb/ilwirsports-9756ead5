@@ -1,0 +1,11 @@
+{
+  "desktop_pid": 34956,
+  "command": "git diff --cached --check",
+  "exit": 2,
+  "findings": [
+    "run-output/green-01-lint.txt:10: new blank line at EOF",
+    "run-output/green-04-lint.txt:10: new blank line at EOF"
+  ],
+  "source_changed": false,
+  "correction": "Preserve the two exact original log byte streams as gzip artifacts; do not trim raw evidence or weaken the whitespace gate."
+}

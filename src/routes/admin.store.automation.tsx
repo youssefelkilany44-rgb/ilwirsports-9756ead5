@@ -16,21 +16,23 @@ export const Route = createFileRoute("/admin/store/automation")({
 });
 
 const STATE_TONE: Record<AutomationJobState, string> = {
-  succeeded: "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30",
+  observed: "bg-blue-500/15 text-blue-100 ring-blue-400/30",
   failed: "bg-red-500/15 text-red-100 ring-red-400/40",
-  retrying: "bg-amber-500/15 text-amber-100 ring-amber-400/40",
-  running: "bg-blue-500/15 text-blue-100 ring-blue-400/40",
-  queued: "bg-zinc-500/15 text-zinc-200 ring-zinc-400/30",
   unknown: "bg-zinc-500/15 text-zinc-200 ring-zinc-400/30",
 };
 
+const STATE_LABEL: Record<AutomationJobState, string> = {
+  observed: "Status recorded",
+  failed: "Failure recorded",
+  unknown: "Unknown outcome",
+};
+
 const STATE_BLURB: Record<AutomationJobState, string> = {
-  succeeded: "Delivery acknowledged; not a payment-state assertion.",
-  failed: "Needs a human.",
-  retrying: "A retry was explicitly recorded.",
-  running: "Attempted, outcome pending.",
-  queued: "Recorded, not yet attempted.",
-  unknown: "Delivery outcome or signature verification is missing.",
+  observed:
+    "Recorded signature and HTTP fields; delivery, payment and job completion remain unverified.",
+  failed:
+    "A signature, HTTP or internal-step failure was recorded; overall execution is unverified.",
+  unknown: "The observation does not establish an execution outcome.",
 };
 
 function AutomationPage() {
@@ -40,8 +42,8 @@ function AutomationPage() {
     queryFn: () => fetchJobs(),
     staleTime: 30_000,
   });
-  const jobs = (data?.jobs ?? []) as AutomationJob[];
-  const summary = data?.summary;
+  const jobs = (error ? [] : (data?.jobs ?? [])) as AutomationJob[];
+  const summary = error ? undefined : data?.summary;
 
   return (
     <div className="mx-auto w-full max-w-3xl p-6 md:p-10">
@@ -49,10 +51,12 @@ function AutomationPage() {
         <div>
           <div className="flex items-center gap-3">
             <Bot className="h-6 w-6 text-emerald-300" aria-hidden />
-            <h1 className="font-display text-2xl font-bold text-foreground">Webhook deliveries</h1>
+            <h1 className="font-display text-2xl font-bold text-foreground">
+              Webhook observations
+            </h1>
           </div>
           <p className="mt-1 max-w-[62ch] text-[13px] text-muted-foreground">
-            Recent provider delivery outcomes.
+            Recorded inbound requests and internal notes. Provider origin is unverified.
           </p>
         </div>
         <button
@@ -66,14 +70,22 @@ function AutomationPage() {
         </button>
       </div>
 
+      {summary && (
+        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+          {summary.total} observation rows shown, limited to the latest {data?.limit ?? 100}.
+          {data?.has_more ? " More rows exist beyond this sample." : ""} Counts do not represent
+          unique deliveries or background jobs. Delivery, payment, fulfilment and job completion
+          require separate evidence.
+        </p>
+      )}
       {summary && summary.total > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2" role="status" aria-label="Job summary">
+        <div className="mt-3 flex flex-wrap gap-2" role="status" aria-label="Observation summary">
           {(Object.keys(STATE_TONE) as AutomationJobState[]).map((state) => (
             <span
               key={state}
               className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${STATE_TONE[state]}`}
             >
-              {summary[state]} {state}
+              {summary[state]} {STATE_LABEL[state].toLowerCase()}
             </span>
           ))}
         </div>
@@ -82,15 +94,15 @@ function AutomationPage() {
       <div className="mt-4" data-testid="automation-jobs">
         <StoreAdminSurfaceState
           surfaceId="admin-store-automation"
-          surfaceName="Automation jobs"
+          surfaceName="Webhook observations"
           isLoading={isLoading}
           error={error}
           isEmpty={jobs.length === 0}
-          emptyTitle={summary ? "No jobs in the window" : "Jobs unavailable"}
+          emptyTitle={summary ? "No observation rows" : "Observations unavailable"}
           emptyMessage={
             summary
-              ? "No webhook deliveries recently. Jobs appear here the moment the rail speaks."
-              : "The job ledger could not be read. That is not the same as a quiet shop."
+              ? "No rows were returned from the observation ledger. Provider traffic and background-job status remain unverified."
+              : "The observation ledger could not be read. Provider and job outcomes are unknown."
           }
           onRetry={() => refetch()}
         >
@@ -104,14 +116,29 @@ function AutomationPage() {
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ring-1 ${STATE_TONE[job.state]}`}
                       title={STATE_BLURB[job.state]}
                     >
-                      {job.state}
+                      {STATE_LABEL[job.state]}
                     </span>
                   </div>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/75">
                     {job.detail}
                   </p>
                   <p className="mt-1 text-[11.5px] text-muted-foreground">
-                    {new Date(job.updatedAt).toLocaleString()}
+                    Origin unverified · Signature{" "}
+                    {job.signatureValid === true
+                      ? "recorded valid"
+                      : job.signatureValid === false
+                        ? "recorded invalid"
+                        : "unknown"}
+                    {" · "}
+                    {job.httpStatus === null
+                      ? "HTTP outcome unknown"
+                      : `HTTP ${job.httpStatus} recorded`}
+                  </p>
+                  <p className="mt-1 text-[11.5px] text-muted-foreground">
+                    Recorded{" "}
+                    {Number.isFinite(Date.parse(job.updatedAt))
+                      ? `${new Date(job.updatedAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} MYT`
+                      : "at an unknown time"}
                     {job.orderId && (
                       <>
                         {" · "}
@@ -130,7 +157,7 @@ function AutomationPage() {
             </ul>
           </div>
           <p className="mt-3 text-[11.5px] text-muted-foreground">
-            Administrative changes: {" "}
+            Administrative changes:{" "}
             <Link
               to={"/admin/store/audit-trail" as any}
               className="text-emerald-300 underline-offset-2 hover:underline"

@@ -1,0 +1,20 @@
+{
+  "tool_call_id": "1ea1fede-630f-4b06-bb90-133468a8f838",
+  "recovered_tool_status": "terminal transport timeout",
+  "original_result_time": "2026-11-25T02:38:19.475Z",
+  "resumption_worktree": "D:/app/ilwir-omnicommerce-agent04-observation-truth-r10",
+  "head": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "fresh_inspection": {
+    "desktop_pid": 23216,
+    "exit": 0,
+    "green_02_receipt": "ABSENT",
+    "green_02_tests": "ABSENT",
+    "bus_green_02_logs": "ABSENT",
+    "old_d20_process": "not present in fresh command/start/parent census"
+  },
+  "outcome": "UNVERIFIED; no passing or failing green02 check claimed",
+  "action": "Original uncertain command was not replayed. Preserve earlier red01/green01 receipts and lint report; a uniquely labeled green03 run may start only after actual foreign completion and owner lease release.",
+  "source_changes_on_resumption": [
+    "Inserted missing @vitest-environment happy-dom directive in actual formatted UI test; no wholesale archive overwrite."
+  ]
+}
