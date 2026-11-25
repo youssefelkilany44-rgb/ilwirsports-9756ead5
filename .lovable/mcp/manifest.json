@@ -7791,7 +7791,7 @@
       {
         "name": "get_my_qr_check_in_status",
         "title": "Ask ILWIR: my QR check-in status",
-        "description": "Show my QR check-in status for a session and the next step if I haven't checked in yet.",
+        "description": "Signed-in read-only view of your own caller-visible session and attendance. Distinguishes an occupied seat, waitlist, departed membership, QR-backed attendance and host-attested attendance. Does not issue a QR, unlock payment or establish XP/reward eligibility.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7811,7 +7811,97 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "session_title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "joined": {
+              "type": "boolean"
+            },
+            "checked_in": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "not_joined",
+                "pending",
+                "checked_in"
+              ]
+            },
+            "membership_status": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "joined",
+                    "waitlist",
+                    "left",
+                    "kicked",
+                    "attended"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "session_status": {
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "live",
+                "completed",
+                "cancelled"
+              ]
+            },
+            "attendance_provenance": {
+              "type": "string",
+              "enum": [
+                "verified",
+                "host_attested",
+                "not_attended"
+              ]
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "checked_in_at": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "arrive_by": {
+              "$ref": "#/properties/checked_in_at"
+            },
+            "where": {
+              "type": "string",
+              "maxLength": 800
+            }
+          },
+          "required": [
+            "session_id",
+            "session_title",
+            "joined",
+            "checked_in",
+            "status",
+            "membership_status",
+            "session_status",
+            "attendance_provenance",
+            "next_step"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "mark_notifications_read",

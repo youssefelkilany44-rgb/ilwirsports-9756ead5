@@ -2072,8 +2072,8 @@
     {
       "name": "admin_select",
       "file": "admin-select.ts",
-      "handler_line": 97,
-      "source_sha256": "045be5c9e62ffb660344bed4270db288a215fb8bdfb62059f5a3b574af46ed59",
+      "handler_line": 114,
+      "source_sha256": "16a52a3fda2088c1fa2ec48908b2047fe683c5cfe630529a2c30c091d06f978d",
       "input_schema_sha256": "6565f043982c2ae774615ce3e3be7ba5c88040140185292246a3ee781fc22596",
       "output_schema_sha256": null,
       "policy": {
@@ -2094,7 +2094,7 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 98
+          "line": 115
         }
       ],
       "risk": "read",
@@ -2764,10 +2764,10 @@
     {
       "name": "get_my_qr_check_in_status",
       "file": "get-my-qr-check-in-status.ts",
-      "handler_line": 12,
-      "source_sha256": "3e974eb445af4742dce81f7cb1d6d23a2b9b7c9fb3120c04360edddcba483840",
+      "handler_line": 169,
+      "source_sha256": "b2e35b3c1f97cfc7c43efc25759b26c1f0a4dd10dda568375400d2681a25ce3f",
       "input_schema_sha256": "405f100a29feb4c1ac84ca1b5f41e8835bf763fa0e5e000eb32a5e6cd96f1873",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "d05a1046ea154d42e5f2527a8d054598a492b9307a1ead3b6ee0081d1380f966",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -2784,20 +2784,20 @@
       },
       "guard_evidence": [
         {
-          "expression": "ctx.isAuthenticated",
-          "arguments": "",
-          "line": 13
-        },
-        {
           "expression": "ctx.getUserId",
           "arguments": "",
-          "line": 15
+          "line": 172
+        },
+        {
+          "expression": "ctx.isAuthenticated",
+          "arguments": "",
+          "line": 175
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
