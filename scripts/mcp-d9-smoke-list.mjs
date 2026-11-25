@@ -46,10 +46,12 @@ function endOfString(source, i) {
 }
 
 function schemaKeys(source) {
-  const at = source.indexOf("inputSchema:");
-  if (at === -1) return { required: [], optional: [], literal: false };
-  const open = source.indexOf("{", at);
-  if (open === -1) return { required: [], optional: [], literal: false };
+  const input = /\binputSchema\s*:\s*/.exec(source);
+  if (!input) return { required: [], optional: [], literal: false };
+  // Only a direct object literal is inspectable here. Searching forward can
+  // mistake output fields or a factory argument for the tool input schema.
+  const open = input.index + input[0].length;
+  if (source[open] !== "{") return { required: [], optional: [], literal: false };
 
   let depth = 0;
   let end = -1;
@@ -113,7 +115,10 @@ function schemaKeys(source) {
 function firstSentence(text) {
   // Template placeholders cannot be evaluated here; show them as an ellipsis
   // rather than printing source code into the doc.
-  let clean = text.replace(/\$\{[^}]*\}/g, "…").replace(/\s+/g, " ").trim();
+  let clean = text
+    .replace(/\$\{[^}]*\}/g, "…")
+    .replace(/\s+/g, " ")
+    .trim();
   // Many descriptions open with the role ("Staff/Admin.", "Host (or admin) only.")
   // which is already the Role column; the useful expectation is the next sentence.
   const roleLead = /^(?:signed[- ]in|super[ _]?admin|admin|staff|host|user|member)[^.]{0,40}\.\s+/i;
@@ -153,9 +158,10 @@ for (const identifier of registered) {
   // The description is written by the tool author and names the caller; the
   // guard is a fallback because some tools delegate the check to a server fn.
   const role =
-    name === "omni_get_workflow_guide" ? "Workflow-specific" :
-    roleFromDescription(description) ??
-    (/requireAdmin\(/.test(src) ? "Admin" : /requireStaff\(/.test(src) ? "Staff" : "User");
+    name === "omni_get_workflow_guide"
+      ? "Workflow-specific"
+      : (roleFromDescription(description) ??
+        (/requireAdmin\(/.test(src) ? "Admin" : /requireStaff\(/.test(src) ? "Staff" : "User"));
   const kind = /readOnlyHint:\s*true/.test(src) ? "Read" : "Write";
   const { required, literal } = schemaKeys(src);
   const call = !literal
