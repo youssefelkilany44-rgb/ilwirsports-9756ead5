@@ -2096,6 +2096,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </div>
           )}
 
+          {addFlow.isClaimPending && (
+            <p role="status" className="mt-2 text-xs text-pearl/75">
+              Confirming your free claim…
+            </p>
+          )}
           {addFlow.error && <p className="mt-2 text-xs text-rose-400">{(addFlow.error as Error).message}</p>}
 
           {/* === CH3: photo review preview near the buy box === */}

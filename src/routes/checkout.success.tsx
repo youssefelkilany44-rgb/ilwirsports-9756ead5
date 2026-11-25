@@ -19,6 +19,8 @@ import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
+import { FreeClaimSuccess } from "@/components/store/FreeClaimSuccess";
+import { isVerifiedFreeClaimReceipt } from "@/lib/store/free-claim-success";
 import {
   PostPurchaseSuggestionsRail,
   pickPostPurchaseSuggestions,
@@ -587,7 +589,24 @@ function SuccessPage() {
           catalogue read returns, so anything below it would jump after first
           paint at 375px — the support link included.
         */}
-        <PostPurchaseRail enabled={orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
+        {order_id &&
+        authConfirmed &&
+        user &&
+        !signedInReceipt.isError &&
+        isVerifiedFreeClaimReceipt(purchaseOrder) ? (
+          <FreeClaimSuccess
+            orderId={order_id}
+            items={purchaseOrder?.order_items}
+            showAccountReward
+            onReviewBag={() => nav({ to: "/cart" })}
+            onOrders={() => nav({ to: "/orders" })}
+          />
+        ) : (
+          <PostPurchaseRail
+            enabled={orderHasDownload && isPaid}
+            items={purchaseOrder?.order_items}
+          />
+        )}
       </div>
     </CompletionScene>
   );
@@ -810,10 +829,20 @@ function GuestReceiptView({
           Continue shopping
         </PremiumButton>
         {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
-        <PostPurchaseRail
-          enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
-          items={o?.order_items}
-        />
+        {!guestOrder.isError && isVerifiedFreeClaimReceipt(o) ? (
+          <FreeClaimSuccess
+            orderId={orderId}
+            items={o?.order_items}
+            showAccountReward={false}
+            onReviewBag={() => nav({ to: "/cart" })}
+            onOrders={() => nav({ to: "/orders" })}
+          />
+        ) : (
+          <PostPurchaseRail
+            enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
+            items={o?.order_items}
+          />
+        )}
       </div>
     </CompletionScene>
   );

@@ -184,8 +184,8 @@ vi.mock("@tanstack/react-query", () => ({
     if (key.includes("receipt") || key.includes("guest-order")) {
       return { data: serverOrder, isLoading: false, isError: false, error: null, refetch: vi.fn() };
     }
-    if (key.includes("post-purchase")) {
-      railQueryEnabled.push(opts?.enabled);
+    if (key.includes("post-purchase") || key.includes("free-claim-paid-products")) {
+      railQueryEnabled.push(opts?.enabled !== false);
       return {
         data: opts?.enabled === false ? undefined : suggestionRows,
         isLoading: false,
@@ -214,7 +214,12 @@ vi.mock("@/components/ui/ilwir", () => ({
   PremiumButton: ({ children, ...p }: any) => React.createElement("button", p, children),
 }));
 vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 0 }),
+}));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: { getState: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 0 }) },
+}));
 
 import { Route as SuccessRoute } from "@/routes/checkout.success";
 const SuccessPage = (SuccessRoute as any).component as React.ComponentType;
@@ -299,7 +304,7 @@ describe("the free claim's receipt screen", () => {
   it("sells something next: the rail excludes the claimed item and the free one", () => {
     render(React.createElement(SuccessPage));
     const rail = screen.getByTestId("post-purchase-suggestions");
-    expect(rail.textContent).toMatch(/Explore more from ILWIR/i);
+    expect(rail.textContent).toMatch(/Explore paid products/i);
     // "QA Free Dua Card" is what they just claimed AND it is MYR 0 — both
     // reasons to leave it out.
     expect(rail.textContent).not.toMatch(/QA Free Dua Card/i);
@@ -344,7 +349,7 @@ describe("the GUEST free claim's receipt screen", () => {
   it("offers the same rail, excluding the claimed MYR 0 item", () => {
     render(React.createElement(SuccessPage));
     const rail = screen.getByTestId("post-purchase-suggestions");
-    expect(rail.textContent).toMatch(/Explore more from ILWIR/i);
+    expect(rail.textContent).toMatch(/Explore paid products/i);
     expect(rail.textContent).not.toMatch(/QA Free Dua Card/i);
     expect(screen.getByRole("link", { name: /Match Socks/i })).toBeTruthy();
   });

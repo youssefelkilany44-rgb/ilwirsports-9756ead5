@@ -1,4 +1,6 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { authBoot } from "@/lib/auth-boot";
+import { prepareFreeClaimAttempt, type FreeClaimAttempt } from "@/lib/store/free-claim-attempt";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import type { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -119,6 +121,41 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
   const addPreview = useServerFn(addPreviewCartItem);
   const addLive = useServerFn(addToCart);
   const pendingRef = useRef(false);
+  const claimAttemptRef = useRef<FreeClaimAttempt | null>(null);
+  const claimRunRef = useRef<symbol | null>(null);
+  const claimMountedRef = useRef(false);
+  useEffect(() => {
+    claimMountedRef.current = true;
+    return () => {
+      claimMountedRef.current = false;
+      claimRunRef.current = null;
+      claimAttemptRef.current = null;
+    };
+  }, []);
+  const actorId =
+    user && typeof user === "object" && "id" in user && typeof user.id === "string"
+      ? user.id
+      : null;
+  const actorKey =
+    source + ":" + mode + ":" + (actorId ?? "guest") + ":" + authBoot.getState().actorRevision;
+  const claimActorRef = useRef({ key: actorKey, revision: 0 });
+  const [claimProgress, setClaimProgress] = useState({
+    revision: 0,
+    pending: false,
+  });
+  if (claimActorRef.current.key !== actorKey) {
+    claimActorRef.current = {
+      key: actorKey,
+      revision: claimActorRef.current.revision + 1,
+    };
+    claimAttemptRef.current = null;
+    if (claimRunRef.current) {
+      claimRunRef.current = null;
+      pendingRef.current = false;
+    }
+  }
+  const isClaimPending =
+    claimProgress.revision === claimActorRef.current.revision && claimProgress.pending;
   const mutation = useMutation({
     mutationFn: ({ variantId, quantity, customization }: Pick<AddVariantInput, "variantId" | "quantity" | "customization">) => {
       if (source === "preview" || mode === "sandbox") {
@@ -264,54 +301,110 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
   // `@tanstack/react-start` mock); the claim path is the only caller.
   const claimFree = async (input: ClaimFreeInput): Promise<ClaimFreeResult | null> => {
     if (pendingRef.current) return null;
+    const auth = authBoot.getState();
+    if (!auth.authConfirmed || (auth.user?.id ?? null) !== actorId) return null;
+    const authRevision = auth.actorRevision;
+    // A guest email is request data, not a new lifecycle that can abandon an uncertain claim.
+    const owner = source + ":" + mode + ":" + (actorId ?? "guest") + ":" + authRevision;
+    const prepared = prepareFreeClaimAttempt(claimAttemptRef.current, owner, input);
+    if (prepared.state === "changed") {
+      const message =
+        "The previous claim is still awaiting confirmation. Restore its original details and retry, or check your receipt before changing this request.";
+      toast.error(message);
+      return { status: "failed", message };
+    }
+    claimAttemptRef.current = prepared.attempt;
     pendingRef.current = true;
+    const run = Symbol("free-claim");
+    const actorRevision = claimActorRef.current.revision;
+    claimRunRef.current = run;
+    setClaimProgress({ revision: actorRevision, pending: true });
+    const currentActor = () => {
+      const current = authBoot.getState();
+      return (
+        claimMountedRef.current &&
+        claimActorRef.current.revision === actorRevision &&
+        current.authConfirmed &&
+        (current.user?.id ?? null) === actorId &&
+        current.actorRevision === authRevision
+      );
+    };
+    const currentRun = () => currentActor() && claimRunRef.current === run;
     try {
       const { claimFreeProduct, freeClaimErrorMessage, FREE_CLAIM_GENERIC_ERROR } =
         await import("@/lib/store/free-claim.functions");
-      const idempotencyKey =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `fc_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      if (!currentRun()) return null;
       try {
-        const res = await claimFreeProduct({
-          data: {
-            product_id: input.productId,
-            variant_id: input.variantId,
-            email: input.email ?? null,
-            // D-095: omit shipping entirely when there is none (digital lines).
-            shipping: input.shipping ?? undefined,
-            idempotency_key: idempotencyKey,
-          },
-        });
+        // The same uncertain attempt reuses its immutable original payload/key.
+        // A returned receipt confirms success; no replayed/issued flag is inferred.
+        const res = await claimFreeProduct({ data: prepared.attempt.request });
+        if (!currentRun()) return null;
         const orderId = (res as { order_id?: string } | null)?.order_id;
-        if (!orderId) {
-          toast.error(FREE_CLAIM_GENERIC_ERROR);
-          return { status: "failed", message: FREE_CLAIM_GENERIC_ERROR };
-        }
-        // Phase C (C5): a guest claim opens the signed guest receipt, which is
-        // where a signed-out shopper finds the download for a free PDF.
+        if (!orderId) throw new Error(FREE_CLAIM_GENERIC_ERROR);
+        claimAttemptRef.current = {
+          ...prepared.attempt,
+          confirmationPending: false,
+        };
         const guestToken = (res as { guest_token?: string | null } | null)?.guest_token ?? null;
-        navigate({
+        const receipt = {
           to: "/checkout/success" as never,
           search: (guestToken
             ? { order_id: orderId, token: guestToken }
             : { order_id: orderId }) as never,
-        } as never);
-        return { status: "claimed", orderId };
+        };
+        const openReceipt = async () => {
+          if (!currentActor()) return;
+          try {
+            await navigate(receipt as never);
+          } catch {
+            // Navigation failure cannot turn a confirmed receipt into a failed claim.
+            if (currentActor())
+              toast.success("Your claim is confirmed.", {
+                action: {
+                  label: "Open receipt",
+                  onClick: () => {
+                    void openReceipt();
+                  },
+                },
+              });
+          }
+        };
+        await openReceipt();
+        return currentActor() ? { status: "claimed", orderId } : null;
       } catch (error) {
-        const message = freeClaimErrorMessage(error);
+        if (!currentRun()) return null;
+        const safe = freeClaimErrorMessage(error);
+        const uncertain = safe === FREE_CLAIM_GENERIC_ERROR;
+        claimAttemptRef.current = uncertain
+          ? { ...prepared.attempt, confirmationPending: true }
+          : null;
+        const message = uncertain
+          ? "We have not confirmed this claim yet. Retry to check the same request."
+          : safe;
         toast.error(message);
         return { status: "failed", message };
       }
     } catch {
-      // The rail module itself failed to load — still never touch the cart.
-      const message = "We couldn't complete your free claim. Please try again.";
+      if (!currentRun()) return null;
+      const message = prepared.attempt.confirmationPending
+        ? "We have not confirmed this claim yet. Retry to check the same request."
+        : "We could not open the claim service. Please retry.";
       toast.error(message);
       return { status: "failed", message };
     } finally {
-      pendingRef.current = false;
+      if (claimRunRef.current === run) {
+        claimRunRef.current = null;
+        pendingRef.current = false;
+        setClaimProgress({ revision: actorRevision, pending: false });
+      }
     }
   };
 
-  return { addVariant, claimFree, isPending: mutation.isPending, error: mutation.error };
+  return {
+    addVariant,
+    claimFree,
+    isClaimPending,
+    isPending: mutation.isPending || isClaimPending,
+    error: mutation.error,
+  };
 }

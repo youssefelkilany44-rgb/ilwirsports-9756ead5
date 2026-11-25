@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const mocks = vi.hoisted(() => ({ order: {} as any, navigate: vi.fn(), downloads: vi.fn(), receipt: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  order: {} as any,
+  navigate: vi.fn(),
+  downloads: vi.fn(),
+  receipt: vi.fn(),
+  reward: vi.fn(),
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: any) => ({ ...options, useSearch: () => ({
     order_id: "a099bd6d-0000-4000-8000-000000000001", token: "11111111-2222-4333-8444-555555555555",
@@ -14,6 +20,12 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: any) => fn }));
 vi.mock("@/lib/guest-checkout.functions", () => ({ getOrderByToken: mocks.receipt, resendGuestSignInLink: vi.fn() }));
 vi.mock("@/lib/store/library.functions", () => ({ listGuestOrderDownloads: mocks.downloads }));
 vi.mock("@/lib/payment-debug.functions", () => ({ getOrderReceiptStatus: vi.fn() }));
+vi.mock("@/lib/store/free-reward-customer.functions", () => ({
+  getMyClaimRewardStatus: mocks.reward,
+}));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: { getState: () => ({ user: null, authConfirmed: true, actorRevision: 0 }) },
+}));
 vi.mock("@/lib/commerce-events.functions", () => ({ claimPurchaseEmission: vi.fn() }));
 vi.mock("@/lib/commerce-events", () => ({ trackPurchase: vi.fn() }));
 vi.mock("@/hooks/use-membership", () => ({ useMembership: () => ({ tier: null, isResolved: true }) }));
@@ -46,6 +58,7 @@ beforeEach(() => {
     total_cents: 0, currency: "MYR", accountLinked: false, commerce_quote: null,
     fulfilment_lines: [download], order_items: [] };
   mocks.navigate.mockReset();
+  mocks.reward.mockReset().mockResolvedValue({ status: "none", amount_cents: 0 });
   mocks.receipt.mockReset().mockImplementation(async () => mocks.order);
   mocks.downloads.mockReset().mockResolvedValue({ items: [{ entitlementId: "entitlement", title: "Fixture PDF", downloadsLeft: 2 }] });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -57,12 +70,15 @@ async function mountLoaded() {
 }
 async function mount() {
   await mountLoaded();
-  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed"));
+  const confirmation = mocks.order.payment_mode === "free" ? "No payment required" : "Payment confirmed";
+  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toContain(confirmation));
 }
 
 describe("mounted guest receipt account-linked delivery", () => {
   it("linked paid download says sign in for the library, routes there via login, and never lists guest files", async () => {
-    mocks.order.accountLinked = true; mocks.order.payment_mode = "live";
+    mocks.order.accountLinked = true;
+    mocks.order.payment_mode = "live";
+    mocks.order.total_cents = 2500;
     await mount();
     const text = screen.getByTestId("subtitle").textContent ?? "";
     expect(text).toMatch(/sign in.*library/i);
@@ -84,6 +100,7 @@ describe("mounted guest receipt account-linked delivery", () => {
       .toBe("/api/store/download/entitlement?token=11111111-2222-4333-8444-555555555555");
     expect(screen.queryByRole("button", { name: /sign in.*library/i })).toBeNull();
     expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.reward).not.toHaveBeenCalled();
   });
 
   it("physical guest does not promise files or execute guest download reads", async () => {
@@ -110,7 +127,7 @@ describe("mounted guest receipt account-linked delivery", () => {
       mocks.order.status = status;
       await mount();
 
-      expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed");
+      expect(screen.getByTestId("subtitle").textContent).toContain("No payment required");
       expect(screen.getByTestId("digital-delivery").getAttribute("data-paid")).toBe("true");
       expect(mocks.downloads).toHaveBeenCalled();
     },

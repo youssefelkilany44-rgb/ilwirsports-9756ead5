@@ -90,6 +90,12 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: mocks.user, authConfirmed: true, actorRevision: 0 }),
 }));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: {
+    ready: async () => {},
+    getState: () => ({ user: mocks.user, authConfirmed: true, actorRevision: 0 }),
+  },
+}));
 vi.mock("@/lib/analytics", () => ({ track: mocks.track }));
 vi.mock("@/lib/commerce-events", () => ({ trackViewItem: vi.fn(), trackAddToCart: vi.fn() }));
 vi.mock("@/lib/share-analytics", () => ({ trackShareEvent: vi.fn() }));

@@ -1,0 +1,23 @@
+import {z} from "zod";
+import type {CommerceLineInput} from "@/lib/commerce-quote";
+
+const status = z.enum(["available","reserved","reservation_review","redeemed","expired","not_first_purchase","policy_changed","source_unavailable","ineligible_cart"]);
+const grantSchema = z.object({
+  status, grant_id:z.string().uuid(), source_product_id:z.string().uuid(), source_claim_id:z.string().uuid(),
+  percent:z.union([z.literal(5),z.literal(10)]), code:z.string().regex(/^IFR-[A-F0-9]{32}$/),
+  expires_at:z.string().datetime({offset:true}), policy_revision:z.string().uuid(), effective_policy_revision:z.string().uuid().nullable(),
+  currency:z.string().regex(/^[A-Z]{3}$/), amount_cents:z.number().int().min(0).max(2147483647)
+}).strict();
+const response = z.union([z.object({status:z.literal("none"),amount_cents:z.literal(0)}).strict(),grantSchema]);
+export type FreeRewardStatus = z.infer<typeof response>;
+/** Actor is always derived from verified server auth. Never accept an actor from the request. */
+export async function readFreeRewardQuote(client:{rpc:(...args:any[])=>PromiseLike<{data:unknown;error:unknown}>},actor:string,lines:CommerceLineInput[]|null=null):Promise<FreeRewardStatus>{
+  if(!actor)throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  const {data,error}=await client.rpc("commerce_free_reward_quote_v1",{p_user:actor,p_lines:lines,p_currency:lines?.[0]?.currency??null});
+  if(error)throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  const result=response.safeParse(data);
+  if(!result.success)throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  if(result.data.status!=="available"&&result.data.amount_cents!==0)throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  if(result.data.status==="available"&&!result.data.effective_policy_revision)throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  return result.data;
+}
