@@ -41,9 +41,10 @@ type RequestCtx = { request: Request };
 type InvokeCtx = RequestCtx & { params: { tool: string } };
 const PROBE_NAME = "omni_internal_verified_principal";
 const HINT_BYTES = 64 * 1024;
+const DEFAULT_METADATA_PATH = "/.well-known/oauth-protected-resource";
 const defaultOptions: Options = {
   resourcePath: "/mcp",
-  metadataPath: "/.well-known/oauth-protected-resource",
+  metadataPath: DEFAULT_METADATA_PATH,
   trustForwardedHost: true,
 };
 type Dependencies = {
@@ -56,6 +57,16 @@ const scopedInstructions =
 function isLightweight(name: string | undefined, catalog: readonly OmniRuntimeTool[]) {
   const policy = catalog.find((t) => t.name === name);
   return !!policy?.audience?.some((a) => a === "anonymous" || a === "customer");
+}
+/** Bearer quoted-string encoding for trusted, SDK-validated configuration only. */
+function quoteChallengeParam(value: string): string {
+  const printable = Array.from(value)
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return code > 31 && code !== 127;
+    })
+    .join("");
+  return `"${printable.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 /** Read at most 64 KiB of a cloned request for an optimization hint only.
  * Unknown/large/batch requests always use the full role snapshot; the SDK
@@ -130,6 +141,20 @@ export function createOmniScopedTransport(
   const originalMcp = createTanStackMcpHandler(empty, options);
   const originalList = createTanStackListToolsHandler(empty, options);
   const originalInvoke = createTanStackInvokeToolHandler(empty, options);
+  // The SDK constructors above validate metadata option conflicts. Derive the
+  // challenge from the same trusted configuration, never request/forwarded hosts.
+  const metadataUrl =
+    mcp.auth.protectedResourceMetadataUrl ??
+    new URL(options.metadataPath ?? DEFAULT_METADATA_PATH, mcp.auth.resource).toString();
+  const challengeParts = [
+    `realm=${quoteChallengeParam("mcp")}`,
+    `resource_metadata=${quoteChallengeParam(metadataUrl)}`,
+  ];
+  if (mcp.auth.requiredScopes?.length) {
+    challengeParts.push(`scope=${quoteChallengeParam(mcp.auth.requiredScopes.join(" "))}`);
+  }
+  challengeParts.push('error="invalid_token"');
+  const invalidResourceChallenge = `Bearer ${challengeParts.join(", ")}`;
   async function scope(
     request: Request,
     full: boolean | (() => Promise<boolean>),
@@ -174,7 +199,11 @@ export function createOmniScopedTransport(
       params: { tool: PROBE_NAME },
     });
     if (response.status === 401 || response.status === 403) return { ok: false, response };
-    if (bindingDenied) return { ok: false, response: failure(403, "resource_binding_required") };
+    if (bindingDenied) {
+      const denied = failure(401, "resource_binding_required");
+      denied.headers.set("WWW-Authenticate", invalidResourceChallenge);
+      return { ok: false, response: denied };
+    }
     if (!response.ok || !principal || principal.authenticated !== true || !identity)
       return { ok: false, response: failure(503, "principal_unavailable") };
     const verified = principal as OmniVerifiedPrincipal;

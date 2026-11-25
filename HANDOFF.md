@@ -8671,3 +8671,18 @@ Integrated exact reviewed dd3550882216098b33cae871313d0955d1f7f318 on the F-corr
 ### Agent05 R11 operations transport fixture correction
 
 The pinned 53bb integration run passed the first three groups (114+318+74 tests) and then stopped with six failures in the operations registry fixture; the other140 tests in that group passed. The actual stricter principal lookup now selects id and host_id to bind host evidence. The test-only database transport still asserted the older id-only projection and threw before authenticated discovery. Corrected its one expected projection to id, host_id; all eight original signed discovery/call/role-recheck/resource-denial cases and every other assertion remain. No runtime permission or guard code changed. Original failed receipt/logs remain R11-integration-r2-53bb1f083.*. Affected and previously unexecuted groups will run at the new pinned candidate, with independent fixture-delta review and final full guard still required. Prior passing groups may be reused only after exact unchanged source-pin comparison.
+
+## Agent01 resource binding challenge contracts — 2026-11-25T07:27:26.927Z
+- Actual scoped SDK recipient/client-binding denial now401 with trusted protected-resource metadata challenge; real SDK scope/role403 preserved. Reviewed source and formatter bindings CLEAR; 152/152 in six native suites and scoped lint passed. Report docs/omnicommerce/agent01-resource-challenge-contracts.md; receipt agent01-resource-challenge-corrected-04.json. Prior failed receipts retained. No new SQL/dependency/deployment; combined full guard/push pending.
+
+## Agent01 article share contracts — 2026-11-25T07:36:44.465Z
+- Existing caller-RLS article share adapter now has strict due/published receipt and bounded projected output validation. Independent final source review CLEAR;102/102 in3native suites and scopedlint passed. Report docs/omnicommerce/agent01-article-share-contracts.md; native agent01-share-article-corrected-02.json. Actual original99/102 andlint failure retained. No social publishing/SQL/deployment. Combined guard/push pending.
+
+## Agent01 merchant product detail contracts — 2026-11-25T08:01:10.035Z
+Existing store-staff detail adapter now has strict counted bounded parent/child reads and concrete projected output, retaining canonical readiness and real staff authorization. Original02213failures independently proved on unchangedcode; four fixture lines plus negative availabilitycontrol repair that baseline53/53. Counted-detail and actualSDK fixtures then passed175/175 in3native suites, scopedlint0; exactformattedsource independentlyCLEAR. Report docs/omnicommerce/agent01-merchant-product-detail-contracts.md; receipt agent01-merchant-detail-corrected-02.json. NoSQL/businesspricing/feed/permissionpolicy change. Fullguard andfeaturepush remain pending.
+
+
+## Agent01 Round 14 recovered host session options
+
+- Exact host QA 451621eb5057dc949ab7e54fb412de9f33b07842 cherry-picked as 8d1ad521e8172cd86f1d858f12a9c220a89a8469. Seven committed source files match the 236/236 five-suite receipt and scoped lint. Original legacy 017 assertion failure reproduced 9/10 on unchanged code; reviewed correction preserves seat RPC and adds canonical presence/guidance checks. No new SQL, host approval or production action.
+- Merge integrates remote 257706b6 and main ancestor ded8909. Existing ledger at this remote revision and all own reviewed source blobs retained. Agent05 owns the separate local 795-row ledger and D20 audit registration; do not overwrite or claim their integration from this feature commit. Combined regression and official inventory receipts remain separate from remote checks and live acceptance.

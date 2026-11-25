@@ -277,7 +277,7 @@ async function rpc(access: string, method: string, params: unknown = {}) {
           .trim()
       : raw,
   );
-  return { status: response.status, body: record(data), raw };
+  return { status: response.status, headers: response.headers, body: record(data), raw };
 }
 function toolNames(value: Row): string[] {
   const rows = record(value.result).tools;
@@ -657,7 +657,10 @@ describe("signed SDK discovery and calls use the actual principal and guards", (
       await token({ resource: "https://other.invalid/mcp" }),
       "tools/list",
     );
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe(
+      'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+    );
     expect(h.createClient).not.toHaveBeenCalled();
     expect(h.entered).not.toHaveBeenCalled();
   });

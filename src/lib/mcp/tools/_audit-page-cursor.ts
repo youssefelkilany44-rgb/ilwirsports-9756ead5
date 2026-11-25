@@ -11,7 +11,8 @@ const TOKEN = /^[A-Za-z0-9_-]{12,256}$/;
 // Preserve PostgreSQL's full microsecond precision. Date.toISOString()
 // truncates .123456Z to .123Z and would omit audit rows at page boundaries.
 // Strict RFC3339 grammar also prevents PostgREST OR-filter injection.
-const PG_TIMESTAMP = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/;
+export const PG_TIMESTAMP =
+  /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/;
 export function validTimestamp(value: string): boolean {
   if (!PG_TIMESTAMP.test(value) || !Number.isFinite(Date.parse(value))) return false;
   // Date.parse normalizes some invalid dates (e.g. February 30);
@@ -28,7 +29,9 @@ export function encodeAuditPageCursor(row: { created_at: string; id: string }): 
   if (!UUID.test(row.id)) throw new Error("Invalid audit row identity");
   if (!validTimestamp(row.created_at)) throw new Error("Invalid audit timestamp");
   const at = row.created_at; // exact database precision (up to 6 fractional digits)
-  return Buffer.from(JSON.stringify({ v: 1, at, id: row.id.toLowerCase() }), "utf8").toString("base64url");
+  return Buffer.from(JSON.stringify({ v: 1, at, id: row.id.toLowerCase() }), "utf8").toString(
+    "base64url",
+  );
 }
 
 export function decodeAuditPageCursor(value: string): AuditPageCursor | null {
@@ -39,7 +42,13 @@ export function decodeAuditPageCursor(value: string): AuditPageCursor | null {
     const obj: unknown = JSON.parse(bytes.toString("utf8"));
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
     const row = obj as Record<string, unknown>;
-    if (row.v !== 1 || typeof row.at !== "string" || typeof row.id !== "string" || !UUID.test(row.id)) return null;
+    if (
+      row.v !== 1 ||
+      typeof row.at !== "string" ||
+      typeof row.id !== "string" ||
+      !UUID.test(row.id)
+    )
+      return null;
     if (!validTimestamp(row.at)) return null;
     const at = row.at; // Never normalize away PostgreSQL microseconds or timezone.
     return { at, id: row.id.toLowerCase() };
