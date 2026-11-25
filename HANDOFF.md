@@ -8503,3 +8503,9 @@ Continuation feat/omnicommerce-01-round5 merged current integration f6e3ae3408 a
 - Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
 - NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
 - Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.
+
+## Agent01 payment, roster and connection checkpoint — 25 November 2026
+
+The current source adds validated approval/recovery payment results, safe unverified outcomes through the actual wrapper, complete bounded host rosters/private links, actor-bound connection status and redacted telemetry persistence diagnostics. Three unsafe canonical payment actions remain explicitly unavailable pending Agent02 service repairs. Forward host/admin release SQL is prepared and tested; Agent05 alone applies it. Detailed evidence and acceptance limits: docs/omnicommerce/agent01-payment-roster-connection-contracts.md.
+
+Official SDK extraction and D9/inventory regeneration on this checkpoint report 236 registered operations, 65 concrete output schemas, 171 without declared outputs, 189 direct guard observations and zero orphan/problem findings. These counts precede the separate Agent05 operations registration. Existing requirement rows and Task T035–T039 obligations are retained; source completion does not establish integration, migration, deployment, refresh/revocation or elapsed soak acceptance. Exact protected guard and push remain required. No local production build or real payment/provider action was run.

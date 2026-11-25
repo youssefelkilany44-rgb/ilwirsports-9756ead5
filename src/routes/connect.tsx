@@ -165,11 +165,29 @@ function ConnectPage() {
 
         <section className="mt-6 rounded-2xl border border-border bg-card/60 p-5">
           <h2 className="font-display text-lg font-semibold text-pearl">ChatGPT</h2>
+          <a
+            href="https://chatgpt.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex items-center gap-1.5 text-sm text-emerald-300 hover:underline"
+          >
+            Open ChatGPT
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          </a>
           <ConnectGuideSteps className="mt-3" guide={buildConnectGuide("chatgpt", consentRead)} />
         </section>
 
         <section className="mt-4 rounded-2xl border border-border bg-card/60 p-5">
           <h2 className="font-display text-lg font-semibold text-pearl">Claude</h2>
+          <a
+            href="https://claude.ai/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex items-center gap-1.5 text-sm text-emerald-300 hover:underline"
+          >
+            Open Claude
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          </a>
           <ConnectGuideSteps className="mt-3" guide={buildConnectGuide("claude", consentRead)} />
         </section>
       </div>

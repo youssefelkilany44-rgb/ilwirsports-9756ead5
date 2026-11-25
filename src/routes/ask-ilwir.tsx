@@ -11,12 +11,42 @@ import { MCP_SERVER_URL } from "@/lib/mcp-url";
 import { validateAskSearch } from "@/lib/ask-ilwir/deep-link";
 
 const STATUS_CACHE_KEY = "ilwir.mcpConnectionStatus.v1";
-type CachedStatus = { data: McpConnectionStatus | null; error: boolean; at: number };
-function readCachedStatus(): CachedStatus | null {
+type ActorStatus = { actorId: string; actorRevision: number; data: McpConnectionStatus };
+type CachedStatus = Omit<ActorStatus, "data"> & {
+  data: McpConnectionStatus | null;
+  error: boolean;
+  at: number;
+};
+function readCachedStatus(actorId: string, actorRevision: number): CachedStatus | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STATUS_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as CachedStatus) : null;
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const cached = value as Record<string, unknown>;
+    // Reject old unbound entries and another account/login generation.
+    if (
+      cached.actorId !== actorId ||
+      cached.actorRevision !== actorRevision ||
+      typeof cached.error !== "boolean" ||
+      typeof cached.at !== "number" ||
+      !Number.isFinite(cached.at)
+    )
+      return null;
+    if (cached.data !== null) {
+      if (!cached.data || typeof cached.data !== "object" || Array.isArray(cached.data))
+        return null;
+      const data = cached.data as Record<string, unknown>;
+      if (
+        typeof data.connected !== "boolean" ||
+        typeof data.consents !== "number" ||
+        !Number.isSafeInteger(data.consents) ||
+        data.consents < 0 ||
+        !Array.isArray(data.activeClients)
+      )
+        return null;
+    }
+    return cached as CachedStatus;
   } catch {
     return null;
   }
@@ -395,41 +425,65 @@ function AskIlwirConnectionShell({ children }: { children: ReactNode }) {
 function ConnectionStatusBadge() {
   const [mounted, setMounted] = useState(false);
   const [cached, setCached] = useState<CachedStatus | null>(null);
-  const { loading, isConfirmedAuthenticated } = useAuth();
+  const { loading, isConfirmedAuthenticated, user, actorRevision } = useAuth();
+  const actorId = isConfirmedAuthenticated ? (user?.id ?? null) : null;
+  const liveActor = useRef({ actorId, actorRevision, active: false });
+  liveActor.current.actorId = actorId;
+  liveActor.current.actorRevision = actorRevision;
   const fetchStatus = useServerFn(getMcpConnectionStatus);
 
   useEffect(() => {
+    const binding = liveActor.current;
+    binding.active = true;
     setMounted(true);
-    setCached(readCachedStatus());
-  }, []);
+    setCached(actorId ? readCachedStatus(actorId, actorRevision) : null);
+    return () => {
+      binding.active = false;
+    };
+  }, [actorId, actorRevision]);
 
   const q = useQuery({
-    queryKey: ["mcp-connection-status"],
-    queryFn: () => fetchStatus({}),
+    queryKey: ["mcp-connection-status", actorId, actorRevision],
+    queryFn: async (): Promise<ActorStatus> => {
+      if (!actorId) throw new Error("Connection status requires a signed-in account.");
+      return { actorId, actorRevision, data: await fetchStatus({}) };
+    },
     retry: 1,
-    enabled: mounted && !loading && isConfirmedAuthenticated,
+    enabled: mounted && !loading && !!actorId,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
   });
 
+  const currentResult =
+    q.data?.actorId === actorId && q.data.actorRevision === actorRevision ? q.data : null;
+  const currentCache =
+    cached?.actorId === actorId && cached.actorRevision === actorRevision ? cached : null;
+
   // Persist last successful status / error state across refreshes.
   useEffect(() => {
-    if (!mounted) return;
-    if (q.data) writeCachedStatus({ data: q.data, error: false, at: Date.now() });
-    else if (q.isError)
-      writeCachedStatus({ data: cached?.data ?? null, error: true, at: Date.now() });
-  }, [mounted, q.data, q.isError]);
+    if (!mounted || !actorId) return;
+    if (q.isError)
+      writeCachedStatus({
+        actorId,
+        actorRevision,
+        data: currentResult?.data ?? currentCache?.data ?? null,
+        error: true,
+        at: Date.now(),
+      });
+    else if (currentResult) writeCachedStatus({ ...currentResult, error: false, at: Date.now() });
+  }, [mounted, actorId, actorRevision, currentResult, currentCache, q.isError]);
 
-  const effective = q.data ?? cached?.data ?? null;
-  const connected = mounted && effective?.connected === true;
+  const effective =
+    currentResult?.data ?? (currentCache?.error ? null : currentCache?.data) ?? null;
+  const connected = mounted && !q.isError && effective?.connected === true;
   const isUnavailable = mounted && (q.isError || (!loading && !isConfirmedAuthenticated));
   const label =
-    !mounted || loading || (q.isLoading && !effective)
+    !mounted || loading || (!!actorId && !effective && !q.isError)
       ? "Checking connection…"
       : !isConfirmedAuthenticated
         ? "Sign in to check connection"
-        : q.isError && !effective
+        : q.isError
           ? "Connection status unavailable"
           : connected
             ? `Connected · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
@@ -447,11 +501,22 @@ function ConnectionStatusBadge() {
     e.stopPropagation();
     if (!canRetry) return;
     const result = await q.refetch({ cancelRefetch: false });
+    // The click may belong to an account that has since changed or unmounted.
+    if (
+      !liveActor.current.active ||
+      liveActor.current.actorId !== actorId ||
+      liveActor.current.actorRevision !== actorRevision
+    )
+      return;
     if (result.isError) {
       toast.error("Connection check failed", {
         description: "Please try again, or open Connect to reconnect your assistant.",
       });
-    } else if (result.data?.connected) {
+    } else if (
+      result.data?.actorId === actorId &&
+      result.data.actorRevision === actorRevision &&
+      result.data.data.connected
+    ) {
       toast.success("Assistant connection is active");
     } else {
       toast.message("No assistant connected yet", {

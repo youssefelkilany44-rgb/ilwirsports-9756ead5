@@ -1,375 +1,312 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  approveManualPayment,
-  rejectManualPayment,
-} from "@/lib/admin.functions";
-import {
-  markOrganizerPayoutFailed,
-  markOrganizerPayoutPaid,
-} from "@/lib/payouts.functions";
-import { replayHitpayCompletedWebhook } from "@/lib/hitpay-replay.functions";
-import {
-  errorResult,
-  guardError,
-  jsonResult,
-  requireAdmin,
-  supabaseServiceRole,
-} from "./_admin";
+import { approveManualPayment } from "@/lib/admin.functions";
+import { assertManualPaymentApproval } from "@/lib/admin-payment-status.server";
+import { requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { requestMatchesStaffContext } from "./_admin-pulse";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 import {
-  fingerprintConfirmState,
-  issueConfirmToken,
-  redeemConfirmTokens,
-} from "./_confirm-token";
+  approvalOrderRowSchema,
+  approvalPaymentRowSchema,
+  approvalRecordSchema,
+  explicitActionAcknowledgementSchema,
+  paymentActionFailure,
+  paymentActionInputSchema,
+  paymentActionResult,
+  paymentActionSuccessSchema,
+  recoveryCompletedSchema,
+  recoveryPreviewSchema,
+} from "../payment-action-contracts.server";
 
 const TOOL_NAME = "admin_payments_action";
-
 type Sb = ReturnType<typeof supabaseServiceRole>;
+type ApprovalState = {
+  payment: z.infer<typeof approvalPaymentRowSchema>;
+  order: z.infer<typeof approvalOrderRowSchema>;
+  record: z.infer<typeof approvalRecordSchema>;
+};
 
-/** Payer shown as first letter + bullets; never a full name, email or phone. */
-async function maskedPayer(sb: Sb, userId: string | null): Promise<string | null> {
-  if (!userId) return null;
-  const { data } = await sb.from("profiles").select("display_name").eq("id", userId).maybeSingle();
-  const name = typeof (data as { display_name?: unknown } | null)?.display_name === "string"
-    ? ((data as { display_name: string }).display_name).trim()
-    : "";
-  return name ? `${name.charAt(0)}•••` : "•••";
-}
-
-/** Loads the record the admin is about to act on, so the preview shows what will change. */
-async function loadPreviewRecord(
+async function loadApprovalState(
   sb: Sb,
-  input: { action: string; payment_id?: string; payout_id?: string; order_id?: string },
-): Promise<{ ok: true; record: Record<string, unknown> } | { ok: false; message: string }> {
-  if (input.action === "approve_manual" || input.action === "reject_manual") {
-    const { data, error } = await sb
-      .from("payments")
-      .select("id, order_id, amount_cents, currency, status, user_id")
-      .eq("id", input.payment_id!)
-      .maybeSingle();
-    if (error) return { ok: false, message: "Could not load payment." };
-    if (!data) return { ok: false, message: "Payment not found." };
-    const row = data as Record<string, unknown>;
-    return {
-      ok: true,
-      record: {
-        payment_id: row.id,
-        order_id: row.order_id ?? null,
-        amount_cents: row.amount_cents,
-        currency: row.currency,
-        state: row.status,
-        payer: await maskedPayer(sb, (row.user_id as string | null) ?? null),
-      },
-    };
-  }
-  if (input.action === "mark_payout") {
-    const { data, error } = await sb
-      .from("organizer_payouts")
-      .select("id, status, gross_cents, commission_cents, net_cents, order_count, organizer_user_id")
-      .eq("id", input.payout_id!)
-      .maybeSingle();
-    if (error) return { ok: false, message: "Could not load payout." };
-    if (!data) return { ok: false, message: "Payout not found." };
-    const row = data as Record<string, unknown>;
-    return {
-      ok: true,
-      record: {
-        payout_id: row.id,
-        state: row.status,
-        gross_cents: row.gross_cents,
-        commission_cents: row.commission_cents,
-        net_cents: row.net_cents,
-        order_count: row.order_count,
-        payer: await maskedPayer(sb, (row.organizer_user_id as string | null) ?? null),
-      },
-    };
-  }
-  const { data, error } = await sb
-    .from("orders")
-    .select("id, status, total_cents, currency, user_id")
-    .eq("id", input.order_id!)
+  paymentId: string,
+  includePayer: boolean,
+): Promise<
+  | { ok: true; state: ApprovalState }
+  | { ok: false; code: "read_failed" | "not_found" | "read_incomplete" }
+> {
+  const paymentResult = await sb
+    .from("payments")
+    .select("id,order_id,amount_cents,currency,status,user_id,provider,provider_ref")
+    .eq("id", paymentId)
     .maybeSingle();
-  if (error) return { ok: false, message: "Could not load order." };
-  if (!data) return { ok: false, message: "Order not found." };
-  const row = data as Record<string, unknown>;
-  return {
-    ok: true,
-    record: {
-      order_id: row.id,
-      state: row.status,
-      total_cents: row.total_cents,
-      currency: row.currency,
-      payer: await maskedPayer(sb, (row.user_id as string | null) ?? null),
+  if (paymentResult.error !== null) return { ok: false, code: "read_failed" };
+  if (paymentResult.data === null) return { ok: false, code: "not_found" };
+  const payment = approvalPaymentRowSchema.safeParse(paymentResult.data);
+  if (!payment.success || payment.data.id.toLowerCase() !== paymentId.toLowerCase())
+    return { ok: false, code: "read_incomplete" };
+  const orderResult = await sb
+    .from("orders")
+    .select("id,status,total_cents,currency,user_id")
+    .eq("id", payment.data.order_id)
+    .maybeSingle();
+  if (orderResult.error !== null) return { ok: false, code: "read_failed" };
+  if (orderResult.data === null) return { ok: false, code: "not_found" };
+  const order = approvalOrderRowSchema.safeParse(orderResult.data);
+  if (!order.success || order.data.id.toLowerCase() !== payment.data.order_id.toLowerCase())
+    return { ok: false, code: "read_incomplete" };
+  let payer: string | null = null;
+  if (includePayer && payment.data.user_id) {
+    const profileResult = await sb
+      .from("profiles")
+      .select("id,display_name")
+      .eq("id", payment.data.user_id)
+      .maybeSingle();
+    if (profileResult.error !== null) return { ok: false, code: "read_failed" };
+    if (profileResult.data !== null) {
+      const profile = z
+        .object({ id: z.string().uuid(), display_name: z.string().nullable() })
+        .strict()
+        .safeParse(profileResult.data);
+      if (!profile.success || profile.data.id.toLowerCase() !== payment.data.user_id.toLowerCase())
+        return { ok: false, code: "read_incomplete" };
+      const name = profile.data.display_name?.trim() ?? "";
+      payer = name ? `${Array.from(name)[0]}•••` : "•••";
+    } else payer = "•••";
+  }
+  const record = approvalRecordSchema.parse({
+    payment_id: payment.data.id,
+    order_id: order.data.id,
+    amount_cents: payment.data.amount_cents,
+    currency: payment.data.currency,
+    state: payment.data.status,
+    provider: payment.data.provider,
+    payer,
+    order: {
+      order_id: order.data.id,
+      status: order.data.status,
+      total_cents: order.data.total_cents,
+      currency: order.data.currency,
     },
-  };
+  });
+  return { ok: true, state: { payment: payment.data, order: order.data, record } };
 }
 
-/** Whitelisted result fields only: server payloads may carry provider bodies or bank data. */
-function safePaymentResult(action: string, result: unknown): Record<string, unknown> {
-  const r = (result ?? {}) as Record<string, unknown>;
-  if (action === "retry_webhook") {
-    return { ok: r.ok === true, http_status: typeof r.http_status === "number" ? r.http_status : null };
+/** Display names never bind money approval; verified payment/order facts do. */
+function intentFacts(state: ApprovalState) {
+  return { payment: state.payment, order: state.order };
+}
+function approvalEligible(state: ApprovalState): boolean {
+  if (state.payment.user_id !== state.order.user_id) return false;
+  const fresh =
+    state.payment.status === "pending_review" && state.order.status === "pending_review";
+  const reconciliation =
+    state.payment.status === "succeeded" && ["pending_review", "paid"].includes(state.order.status);
+  if (!fresh && !reconciliation) return false;
+  try {
+    // The shared service uses this same pure predicate for fresh approvals and
+    // its bounded succeeded-payment retry branch. These copies are validation
+    // inputs only; the real service still owns status CAS and every side effect.
+    assertManualPaymentApproval(
+      { ...state.payment, status: "pending_review" },
+      { ...state.order, status: "pending_review" },
+    );
+    return true;
+  } catch {
+    return false;
   }
-  return { ok: r.ok !== false };
+}
+function unchangedFinancialIdentity(before: ApprovalState, after: ApprovalState): boolean {
+  const stripStatuses = (state: ApprovalState) => ({
+    payment: { ...state.payment, status: null },
+    order: { ...state.order, status: null },
+  });
+  return (
+    fingerprintConfirmState(stripStatuses(before)) === fingerprintConfirmState(stripStatuses(after))
+  );
 }
 
 export default defineTool({
   name: TOOL_NAME,
-  title: "ILWIR Admin: payment & payout actions (preview & confirm)",
+  title: "ILWIR Admin: verified payment actions (preview and confirm)",
   description:
-    "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, retry_webhook, and retry_fulfilment. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Actions are audited.",
-  inputSchema: {
-    action: z
-      .enum(["approve_manual", "reject_manual", "mark_payout", "retry_webhook", "retry_fulfilment"])
-      .describe("Payment action to perform."),
-    reason: z
-      .string()
-      .trim()
-      .min(8)
-      .max(500)
-      .describe("Mandatory audit reason (8-500 chars)."),
-    payment_id: z
-      .string()
-      .uuid()
-      .optional()
-      .describe("Target payment UUID for approve_manual or reject_manual."),
-    payout_id: z
-      .string()
-      .uuid()
-      .optional()
-      .describe("Target organizer_payouts UUID for mark_payout."),
-    payout_status: z
-      .enum(["paid", "failed"])
-      .optional()
-      .describe("Target status for mark_payout ('paid' or 'failed', defaults to 'paid')."),
-    payout_reference: z
-      .string()
-      .trim()
-      .min(2)
-      .max(120)
-      .optional()
-      .describe("Bank/transfer reference required when marking a payout as paid."),
-    failure_reason: z
-      .string()
-      .trim()
-      .min(3)
-      .max(500)
-      .optional()
-      .describe("Failure reason when marking a payout as failed."),
-    order_id: z
-      .string()
-      .uuid()
-      .optional()
-      .describe("Target order UUID for retry_webhook or retry_fulfilment."),
-    webhook_status: z
-      .enum(["completed", "failed"])
-      .optional()
-      .describe("Webhook status for retry_webhook (defaults to 'completed')."),
-    notes: z.string().trim().max(500).optional(),
-    confirm_token: z
-      .string()
-      .max(512)
-      .optional()
-      .describe("Confirmation token returned by a prior preview call for the exact same parameters."),
-    trace_id: z.string().max(120).optional(),
-  },
+    "Admin only. Currently supports approve_manual and retry_fulfilment using their shared payment/recovery services. Preview first, then confirm with the returned actor-bound, single-use token within 15 minutes. Approval confirms the bound payment and order records, not a bank transfer. reject_manual, mark_payout and retry_webhook are temporarily unavailable and perform no preview or mutation. An unverified outcome requires reconciliation before any retry.",
+  inputSchema: paymentActionInputSchema.shape,
+  outputSchema: { payment_action: paymentActionSuccessSchema },
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: false,
     openWorldHint: false,
   },
-  handler: async (input, ctx) => {
-    if (!requestMatchesStaffContext(ctx)) {
-      return errorResult(
-        "The authenticated MCP identity does not match the active request.",
-        "auth_context_mismatch",
-      );
-    }
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
+  handler: async (rawInput, ctx) => {
+    let attempted = false;
+    let traceId: string | null = null;
+    try {
+      const parsed = paymentActionInputSchema.safeParse(rawInput);
+      if (!parsed.success) return paymentActionFailure("invalid_input");
+      const input = parsed.data;
+      if (!requestMatchesStaffContext(ctx)) return paymentActionFailure("auth_context_mismatch");
+      const guard = await requireAdmin(ctx);
+      if (guard.ok !== true) return paymentActionFailure(guard.code);
 
-    if (input.action === "retry_fulfilment") {
-      if (!input.order_id) return errorResult("retry_fulfilment requires order_id.", "invalid_input");
-      try {
+      // Their shared services lack guarded terminal transitions / verified
+      // provider recovery. Never spend confirmation or invoke those writes.
+      if (["reject_manual", "mark_payout", "retry_webhook"].includes(input.action)) {
+        return paymentActionFailure("action_unavailable");
+      }
+
+      if (input.action === "retry_fulfilment") {
+        const command = z
+          .object({
+            order_id: z.string().uuid(),
+            reason: z.string().trim().min(8).max(500),
+            confirm_token: z.string().trim().min(16).max(512).optional(),
+          })
+          .strict()
+          .safeParse({
+            order_id: input.order_id,
+            reason: input.reason,
+            confirm_token: input.confirm_token,
+          });
+        if (!command.success) return paymentActionFailure("invalid_input");
+        // The canonical recovery service owns its token namespace, preview
+        // binding, audit and atomic fulfilment. Do not redeem an adapter token.
         const { retryCompetitionFulfilmentForAdmin } = await import("@/lib/order-recovery.server");
-        return jsonResult(await retryCompetitionFulfilmentForAdmin({
-          order_id: input.order_id, reason: input.reason, confirm_token: input.confirm_token,
-        }, guard.userId));
-      } catch (error) {
-        return errorResult((error as Error).message || "Fulfilment recovery failed.", "payment_action_failed");
-      }
-    }
-
-    if (
-      (input.action === "approve_manual" || input.action === "reject_manual") &&
-      !input.payment_id
-    ) {
-      return errorResult(
-        `${input.action} requires payment_id.`,
-        "invalid_input",
-      );
-    }
-
-    const payoutStatus = input.payout_status ?? "paid";
-    if (input.action === "mark_payout") {
-      if (!input.payout_id) {
-        return errorResult("mark_payout requires payout_id.", "invalid_input");
-      }
-      if (payoutStatus === "paid" && !input.payout_reference) {
-        return errorResult(
-          "mark_payout with payout_status='paid' requires payout_reference.",
-          "invalid_input",
+        attempted = command.data.confirm_token !== undefined;
+        traceId = attempted ? input.trace_id?.trim() || randomUUID() : null;
+        const result = await retryCompetitionFulfilmentForAdmin(command.data, guard.userId);
+        const checked = (attempted ? recoveryCompletedSchema : recoveryPreviewSchema).safeParse(
+          result,
+        );
+        if (
+          !checked.success ||
+          checked.data.order_id.toLowerCase() !== command.data.order_id.toLowerCase()
+        ) {
+          return paymentActionFailure(
+            attempted ? "payment_action_unverified" : "recovery_unavailable",
+            attempted ? "unverified" : "not_attempted",
+            traceId,
+          );
+        }
+        return paymentActionResult(
+          { action: "retry_fulfilment", recovery: checked.data },
+          attempted,
+          traceId,
         );
       }
-    }
 
-    if (input.action === "retry_webhook" && !input.order_id) {
-      return errorResult("retry_webhook requires order_id.", "invalid_input");
-    }
-
-    const targetId =
-      input.payment_id ??
-      input.payout_id ??
-      input.order_id ??
-      `payments:${input.action}`;
-
-    const previewPayload: Record<string, unknown> = {
-      action: input.action,
-      payment_id: input.payment_id ?? null,
-      payout_id: input.payout_id ?? null,
-      payout_status: input.action === "mark_payout" ? payoutStatus : null,
-      payout_reference: input.payout_reference ?? null,
-      failure_reason: input.failure_reason ?? null,
-      order_id: input.order_id ?? null,
-      webhook_status: input.webhook_status ?? null,
-      notes: input.notes ?? null,
-      reason: input.reason,
-    };
-
-    const fingerprint = fingerprintConfirmState(previewPayload);
-    const sb = supabaseServiceRole();
-
-    if (!input.confirm_token) {
-      const loaded = await loadPreviewRecord(sb, input);
-      if (!loaded.ok) {
-        return errorResult(loaded.message, /not found/i.test(loaded.message) ? "not_found" : "invalid_input");
+      const command = z
+        .object({ payment_id: z.string().uuid() })
+        .strict()
+        .safeParse({ payment_id: input.payment_id });
+      if (!command.success) return paymentActionFailure("invalid_input");
+      const targetId = command.data.payment_id.toLowerCase();
+      const sb = supabaseServiceRole();
+      const loaded = await loadApprovalState(sb, targetId, true);
+      if (!loaded.ok) return paymentActionFailure(loaded.code);
+      if (!approvalEligible(loaded.state)) return paymentActionFailure("payment_not_eligible");
+      const fingerprint = fingerprintConfirmState({
+        action: "approve_manual",
+        payment_id: targetId,
+        reason: input.reason,
+        notes: input.notes ?? null,
+        state: intentFacts(loaded.state),
+      });
+      if (!input.confirm_token) {
+        const confirmToken = issueConfirmToken({
+          actorId: guard.userId,
+          tool: TOOL_NAME,
+          target: targetId,
+          fingerprint,
+        });
+        return paymentActionResult({
+          mode: "preview",
+          requires_confirmation: true,
+          action: "approve_manual",
+          target_id: targetId,
+          reason: input.reason,
+          preview: {
+            payment_id: targetId,
+            notes: input.notes ?? null,
+            record: loaded.state.record,
+          },
+          confirm_token: confirmToken,
+          next_action:
+            "Re-call admin_payments_action with the same action parameters and confirm_token to execute.",
+        });
       }
-      const confirm_token = issueConfirmToken({
+      const redeemed = await redeemConfirmTokens(sb, {
         actorId: guard.userId,
         tool: TOOL_NAME,
-        target: targetId,
-        fingerprint,
+        entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
       });
-      return jsonResult({
-        mode: "preview",
-        requires_confirmation: true,
-        action: input.action,
-        target_id: targetId,
-        reason: input.reason,
-        preview: { ...previewPayload, record: loaded.record },
-        confirm_token,
-        next_action:
-          "Re-call admin_payments_action with the exact same parameters and confirm_token to execute.",
-      });
-    }
+      if (redeemed.ok !== true) return paymentActionFailure(redeemed.code);
 
-    const redeemed = await redeemConfirmTokens(sb, {
-      actorId: guard.userId,
-      tool: TOOL_NAME,
-      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
-    });
-    if (!redeemed.ok) {
-      return errorResult(
-        `Payment action refused (${redeemed.code}). Request a fresh preview before confirming.`,
-        redeemed.code,
-      );
-    }
-
-    const traceId = input.trace_id ?? randomUUID();
-    try {
-      let result: unknown;
-      let tableName = "payments";
-
-      if (input.action === "approve_manual") {
-        tableName = "payments";
-        result = await approveManualPayment({
-          data: {
-            payment_id: input.payment_id!,
-          },
-        });
-      } else if (input.action === "reject_manual") {
-        tableName = "payments";
-        result = await rejectManualPayment({
-          data: {
-            payment_id: input.payment_id!,
-            reason: input.notes ?? input.reason,
-          },
-        });
-      } else if (input.action === "mark_payout") {
-        tableName = "organizer_payouts";
-        if (payoutStatus === "paid") {
-          result = await markOrganizerPayoutPaid({
-            data: {
-              payoutId: input.payout_id!,
-              payoutReference: input.payout_reference!,
-              notes: input.notes ?? input.reason,
-            },
-          });
-        } else {
-          result = await markOrganizerPayoutFailed({
-            data: {
-              payoutId: input.payout_id!,
-              failureReason: input.failure_reason ?? input.reason,
-            },
-          });
-        }
-      } else if (input.action === "retry_webhook") {
-        tableName = "webhook_events";
-        result = await replayHitpayCompletedWebhook({
-          data: {
-            orderId: input.order_id!,
-            status: input.webhook_status,
-          },
-        });
+      traceId = input.trace_id?.trim() || randomUUID();
+      attempted = true;
+      const receipt = await approveManualPayment({ data: command.data });
+      if (!explicitActionAcknowledgementSchema.safeParse(receipt).success)
+        return paymentActionFailure("payment_action_unverified", "unverified", traceId);
+      const after = await loadApprovalState(sb, targetId, false);
+      if (
+        !after.ok ||
+        !approvalEligible(after.state) ||
+        !unchangedFinancialIdentity(loaded.state, after.state) ||
+        after.state.payment.status !== "succeeded" ||
+        after.state.order.status !== "paid"
+      ) {
+        return paymentActionFailure("payment_action_unverified", "unverified", traceId);
       }
-
-      // The money action has run from here on; an audit failure must not be reported as failure.
       let auditFailed = false;
       try {
-        await logAdminMutation(sb, guard.userId, `payments.${input.action}`, {
+        await logAdminMutation(sb, guard.userId, "payments.approve_manual", {
           tool: TOOL_NAME,
-          table: tableName,
+          table: "payments",
           traceId,
           rowCount: 1,
-          patch: previewPayload,
-          extra: {
+          patch: {
+            action: input.action,
+            payment_id: targetId,
             reason: input.reason,
-            target_id: targetId,
+            notes: input.notes ?? null,
           },
+          extra: { reason: input.reason, target_id: targetId },
         });
       } catch {
         auditFailed = true;
-        console.error(`[${TOOL_NAME}] audit write failed after ${input.action} (trace ${traceId})`);
       }
-
-      return jsonResult({
-        ok: true,
-        mode: "confirmed",
-        action: input.action,
-        target_id: targetId,
-        reason: input.reason,
-        trace_id: traceId,
-        audit_failed: auditFailed,
-        result: safePaymentResult(input.action, result),
-      });
-    } catch (err: any) {
-      return errorResult(
-        err?.message || "Payment action failed.",
-        "payment_action_failed",
+      return paymentActionResult(
+        {
+          ok: true,
+          mode: "confirmed",
+          action: "approve_manual",
+          target_id: targetId,
+          reason: input.reason,
+          trace_id: traceId,
+          audit_failed: auditFailed,
+          result: {
+            ok: true,
+            payment_id: targetId,
+            order_id: after.state.order.id,
+            payment_status: "succeeded",
+            order_status: "paid",
+            amount_cents: after.state.payment.amount_cents,
+            currency: after.state.payment.currency,
+            provider: after.state.payment.provider,
+            receipt_basis: "current_bound_payment_and_order_records",
+            bank_transfer_performed: false,
+          },
+        },
+        true,
+        traceId,
+      );
+    } catch {
+      return paymentActionFailure(
+        attempted ? "payment_action_unverified" : "read_failed",
+        attempted ? "unverified" : "not_attempted",
+        traceId,
       );
     }
   },

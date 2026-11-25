@@ -46,6 +46,32 @@ const UNKNOWN: AssistantStatus = {
   unknown: true,
 };
 
+function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 64 && Number.isFinite(Date.parse(value));
+}
+
+function isLatestCall(
+  value: unknown,
+): value is { created_at: string; ok: boolean; error_code: string | null } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    isTimestamp(row.created_at) &&
+    typeof row.ok === "boolean" &&
+    (row.error_code === null ||
+      (typeof row.error_code === "string" && /^[a-z0-9_]{2,64}$/i.test(row.error_code)))
+  );
+}
+
+function isSuccessfulCall(value: unknown): value is { created_at: string } {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    isTimestamp((value as Record<string, unknown>).created_at)
+  );
+}
+
 export const getMyAssistantStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AssistantStatus> => {
@@ -59,7 +85,7 @@ export const getMyAssistantStatus = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-      const [{ data: latest }, { data: lastOk }, { count }] = await Promise.all([
+      const [latestResult, lastOkResult, countResult] = await Promise.all([
         supabaseAdmin
           .from("mcp_tool_calls")
           .select("created_at, ok, error_code")
@@ -83,12 +109,28 @@ export const getMyAssistantStatus = createServerFn({ method: "GET" })
           .gte("created_at", since),
       ]);
 
+      // PostgREST normally resolves failures as { data, error }; catch alone
+      // cannot distinguish an unavailable read from genuinely absent history.
+      if (latestResult.error !== null || lastOkResult.error !== null || countResult.error !== null)
+        return UNKNOWN;
+      const latest: unknown = latestResult.data;
+      const lastOk: unknown = lastOkResult.data;
+      const count = countResult.count;
+      if (
+        (latest !== null && !isLatestCall(latest)) ||
+        (lastOk !== null && !isSuccessfulCall(lastOk)) ||
+        typeof count !== "number" ||
+        !Number.isSafeInteger(count) ||
+        count < 0
+      )
+        return UNKNOWN;
+
       return {
         connected: Boolean(latest?.created_at),
         lastUsedAt: latest?.created_at ?? null,
         lastOkAt: lastOk?.created_at ?? null,
         lastErrorCode: latest && latest.ok === false ? (latest.error_code ?? "tool_error") : null,
-        calls30d: count ?? 0,
+        calls30d: count,
         unknown: false,
       };
     } catch {

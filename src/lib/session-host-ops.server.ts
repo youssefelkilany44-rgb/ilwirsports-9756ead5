@@ -30,9 +30,20 @@ import { LOCK_REASONS } from "@/lib/session-lock-copy";
 import { getSessionCheckinCodeCore } from "@/lib/attendance/presence";
 import { brandedUrl, shareUrl } from "@/lib/routes";
 import { toMalaysiaIso } from "@/lib/format-datetime";
+import { SESSION_SLUG_REGEX } from "@/lib/slug";
+import { compareOrderReadPosition, isOrderReadTimestamp } from "@/lib/store/order-read-timestamp";
+import {
+  HOST_NOT_ON_ROSTER_NOTE,
+  HOST_ROSTER_LIMIT,
+  HOST_ROSTER_PROFILE_BATCH,
+  HOST_ROSTER_NAME_LIMIT,
+  HOST_ROSTER_TITLE_LIMIT,
+  type HostRoster,
+  type HostRosterPlayer,
+} from "@/lib/session-host-roster";
 
 const HOST_SESSION_SELECT =
-  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, description, joins_locked, status, slug, visibility";
+  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, description, joins_locked, status, slug, visibility, include_host";
 const HOST_RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isHostRecordId = (value: unknown): value is string =>
   typeof value === "string" && HOST_RECORD_ID.test(value);
@@ -74,6 +85,7 @@ type HostSession = {
   status: string;
   slug: string | null;
   visibility: string | null;
+  include_host: boolean;
 };
 
 type HostGuard =
@@ -166,7 +178,7 @@ export async function requireSessionHost(ctx: ToolContext, sessionId: string): P
       .select(HOST_SESSION_SELECT)
       .eq("id", sessionId)
       .maybeSingle();
-    if (error) return fail("read_failed", "Could not read the session.");
+    if (error !== null) return fail("read_failed", "Could not read the session.");
     if (data === null) return fail("not_found", "This session is no longer available.");
     if (
       !isHostRecord(data) ||
@@ -339,61 +351,166 @@ export async function hostListMySessions(
 // ============================================================================
 // 2. Roster — display name / handle / status only. Never phone or email.
 // ============================================================================
-export async function hostGetRoster(ctx: ToolContext, input: { session_id: string }) {
+export async function hostGetRoster(
+  ctx: ToolContext,
+  input: { session_id: string },
+): Promise<HostOpResult<HostRoster>> {
   const g = await requireSessionHost(ctx, input.session_id);
   if (!g.ok) return g;
   const { sb, session } = g;
-  const { data: parts, error } = await sb
-    .from("session_participants")
-    .select("user_id, status, joined_at")
-    .eq("session_id", input.session_id)
-    .in("status", [...NOTIFY_STATUSES])
-    .order("joined_at", { ascending: true });
-  if (error) return fail("read_failed", "Could not read the roster.");
-  const rows = (parts ?? []) as Array<{ user_id: string; status: string }>;
-  const ids = rows.map((r) => r.user_id).filter(Boolean);
-  const names: Record<string, { display_name: string | null; handle: string | null }> = {};
-  if (ids.length) {
-    const { data: profs } = await sb
-      .from("profiles")
-      .select("id, display_name, username")
-      .in("id", ids);
-    for (const p of (profs ?? []) as Array<Record<string, any>>) {
-      names[p.id] = { display_name: p.display_name ?? null, handle: p.username ?? null };
+  const unavailable = () => fail("read_incomplete", "The complete roster could not be verified.");
+  const evidenceRows = (value: unknown, maximum: number): HostOpResult<unknown[]> => {
+    if (!isHostRecord(value)) return unavailable();
+    if (value.error !== null) {
+      return isHostRecord(value.error)
+        ? fail("read_failed", "Could not read the roster.")
+        : unavailable();
     }
+    if (
+      !Array.isArray(value.data) ||
+      typeof value.count !== "number" ||
+      !Number.isSafeInteger(value.count) ||
+      value.count < 0 ||
+      value.count > maximum ||
+      value.count !== value.data.length
+    )
+      return unavailable();
+    return ok(value.data);
+  };
+  try {
+    // Validate roster-only fields here; other host operations keep their
+    // existing guard contract. Missing include_host/visibility is not a default.
+    if (
+      typeof session.include_host !== "boolean" ||
+      typeof session.title !== "string" ||
+      !session.title.trim() ||
+      session.title.length > HOST_ROSTER_TITLE_LIMIT ||
+      !Number.isSafeInteger(session.capacity) ||
+      session.capacity < 1 ||
+      (session.slug !== null && typeof session.slug !== "string") ||
+      !(
+        session.visibility === null ||
+        ["public", "private", "club", "unlisted"].includes(session.visibility)
+      )
+    )
+      return unavailable();
+    const slug = session.slug?.trim() || null;
+    if (slug !== null && !SESSION_SLUG_REGEX.test(slug)) return unavailable();
+
+    const participants = evidenceRows(
+      await sb
+        .from("session_participants")
+        .select("session_id, user_id, status, joined_at", { count: "exact" })
+        .eq("session_id", session.id)
+        .in("status", [...NOTIFY_STATUSES])
+        .order("joined_at", { ascending: true })
+        .order("user_id", { ascending: true })
+        .limit(HOST_ROSTER_LIMIT + 1),
+      HOST_ROSTER_LIMIT,
+    );
+    if (!participants.ok) return participants;
+    const rows: Array<{ user_id: string; status: HostRosterPlayer["status"]; joined_at: string }> =
+      [];
+    const identities = new Set<string>();
+    for (const value of participants.data) {
+      if (
+        !isHostRecord(value) ||
+        Object.keys(value).length !== 4 ||
+        !Object.keys(value).every((key) =>
+          ["session_id", "user_id", "status", "joined_at"].includes(key),
+        ) ||
+        !isHostRecordId(value.session_id) ||
+        value.session_id.toLowerCase() !== session.id ||
+        !isHostRecordId(value.user_id) ||
+        (value.status !== "joined" && value.status !== "attended" && value.status !== "waitlist") ||
+        !isOrderReadTimestamp(value.joined_at)
+      )
+        return unavailable();
+      const userId = value.user_id.toLowerCase();
+      if (identities.has(userId)) return unavailable();
+      identities.add(userId);
+      rows.push({ user_id: userId, status: value.status, joined_at: value.joined_at });
+    }
+    // Same oldest-first order, with exact timestamp precision and an identity
+    // tie-break. No chronology is inferred from a truncated REST response.
+    rows.sort((a, b) =>
+      compareOrderReadPosition(
+        { created_at: a.joined_at, id: a.user_id },
+        { created_at: b.joined_at, id: b.user_id },
+      ),
+    );
+    const ids = rows.map((row) => row.user_id);
+    const names = new Map<string, { display_name: string | null; handle: string | null }>();
+    for (let at = 0; at < ids.length; at += HOST_ROSTER_PROFILE_BATCH) {
+      const batch = ids.slice(at, at + HOST_ROSTER_PROFILE_BATCH);
+      const profiles = evidenceRows(
+        await sb
+          .from("profiles")
+          .select("id, display_name, username", { count: "exact" })
+          .in("id", batch)
+          .order("id", { ascending: true })
+          .limit(batch.length + 1),
+        batch.length,
+      );
+      if (!profiles.ok) return profiles;
+      if (profiles.data.length !== batch.length) return unavailable();
+      const expected = new Set(batch);
+      for (const value of profiles.data) {
+        if (
+          !isHostRecord(value) ||
+          Object.keys(value).length !== 3 ||
+          !Object.keys(value).every((key) => ["id", "display_name", "username"].includes(key)) ||
+          !isHostRecordId(value.id) ||
+          !(
+            value.display_name === null ||
+            (typeof value.display_name === "string" &&
+              value.display_name.length <= HOST_ROSTER_NAME_LIMIT)
+          ) ||
+          !(
+            value.username === null ||
+            (typeof value.username === "string" && value.username.length <= HOST_ROSTER_NAME_LIMIT)
+          )
+        )
+          return unavailable();
+        const id = value.id.toLowerCase();
+        if (!expected.has(id) || names.has(id)) return unavailable();
+        names.set(id, { display_name: value.display_name, handle: value.username });
+      }
+    }
+    if (names.size !== rows.length) return unavailable();
+    const players: HostRosterPlayer[] = [];
+    for (const row of rows) {
+      const profile = names.get(row.user_id);
+      if (!profile) return unavailable();
+      players.push({
+        display_name: profile.display_name,
+        handle: profile.handle,
+        status: row.status,
+        is_host: row.user_id === session.host_id,
+      });
+    }
+    const hostPlays = session.include_host;
+    // Preserve the existing meaning: a waitlisted host is also on the roster.
+    const hostOnRoster = players.some((player) => player.is_host);
+    const isPublic = session.visibility === null || session.visibility === "public";
+    const roster: HostRoster = {
+      session_id: session.id,
+      title: session.title,
+      host_plays: hostPlays,
+      host_on_roster: hostOnRoster,
+      host_note: hostPlays && !hostOnRoster ? HOST_NOT_ON_ROSTER_NOTE : null,
+      share_link: slug && isPublic ? shareUrl.join(slug) : shareUrl.sessionById(session.id),
+      capacity: session.capacity,
+      joined_count: players.filter(
+        (player) => player.status === "joined" || player.status === "attended",
+      ).length,
+      waitlist_count: players.filter((player) => player.status === "waitlist").length,
+      players,
+    };
+    return ok(roster);
+  } catch {
+    return fail("read_failed", "Could not read the roster.");
   }
-  const players = rows.map((r) => ({
-    display_name: names[r.user_id]?.display_name ?? null,
-    handle: names[r.user_id]?.handle ?? null,
-    status: r.status,
-    is_host: r.user_id === session.host_id,
-  }));
-  // Spec 017 FR-017-24: say plainly when the host plays but is not seated.
-  const { data: inc } = await sb.from("sessions").select("include_host, slug").eq("id", session.id).maybeSingle();
-  const hostPlays = (inc as any)?.include_host !== false;
-  const hostSeated = rows.some((r) => r.user_id === session.host_id);
-  return ok({
-    session_id: session.id,
-    title: session.title,
-    host_plays: hostPlays,
-    host_on_roster: hostSeated,
-    host_note:
-      hostPlays && !hostSeated
-        ? "The host is set to play but is not on the roster. Use host_seat_myself to take your spot."
-        : null,
-    // 022 SE T022 (PD D5-F1): a private session has no public join surface — the
-    // /join/<slug> page refuses with "This invite has expired" and the slug view
-    // 404s. Handing the host that link made them share a dead end. Only a public
-    // session gets a /join link; anything else points at the authenticated view.
-    share_link: (inc as any)?.slug && ((inc as any)?.visibility ?? "public") === "public"
-      ? `https://ilwirsports.app/join/${(inc as any).slug}`
-      : `https://ilwirsports.app/sessions/${session.id}`,
-    capacity: session.capacity,
-    joined_count: rows.filter((r) => (ROSTER_STATUSES as readonly string[]).includes(r.status))
-      .length,
-    waitlist_count: rows.filter((r) => r.status === "waitlist").length,
-    players,
-  });
 }
 
 // ============================================================================

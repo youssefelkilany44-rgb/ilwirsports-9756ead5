@@ -3321,10 +3321,10 @@
     {
       "name": "host_get_roster",
       "file": "host-get-roster.ts",
-      "handler_line": 14,
-      "source_sha256": "5e30e68f660270ba1513a28aa54a72c1a349e5f4713264055e2bb36173d817c8",
+      "handler_line": 17,
+      "source_sha256": "4179f6e50af0f0861a4b6b56bc86a6e1f857b1ccee312cc342dad2e5cffb081b",
       "input_schema_sha256": "11eb80dae9e503ff9777e60727afb4001113e34360334d6cf750adb5e293fa5c",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "28b1b252f1d3d9438cedb0f54f70b5d512ecefc3df46df15cd07fffdd0f4b542",
       "policy": {
         "domain": "customer",
         "access": "host",
@@ -3345,7 +3345,7 @@
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -5828,10 +5828,10 @@
     {
       "name": "admin_payments_action",
       "file": "admin-payments-action.ts",
-      "handler_line": 185,
-      "source_sha256": "7e0b4f8bbb9862c4ffce582298cfc5cada39fe7c56c9ad736596f126ea072290",
-      "input_schema_sha256": "6c82b1f3a96475b88a1e0df3a1e637581e2578b74d9125938f4f24e4e9bf88ac",
-      "output_schema_sha256": null,
+      "handler_line": 143,
+      "source_sha256": "cd81fac753f81d3f29fb76216c807732c18e6293d56d4f2276693e13f530395d",
+      "input_schema_sha256": "e052a8ce7d789519c00b249d2ba051df2ab6a20fff93a3fbc7a87f3d9c459912",
+      "output_schema_sha256": "f87b976a858861cf08dc69ffdf223ffe9f4d4267eeea5ad10ec10af6c21f6c98",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -5852,13 +5852,13 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 192
+          "line": 151
         }
       ],
       "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
