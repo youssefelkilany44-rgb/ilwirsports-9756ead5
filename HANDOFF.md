@@ -8542,3 +8542,66 @@ The actual full protected guard on c90120d10 FAILED TypeScript at00:53:46Z; all 
 - Primary references already checked: TanStack call-site fetch precedence (`https://tanstack.com/start/latest/docs/framework/react/guide/middleware`), Query cancellation (`https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation`), React layout cleanup (`https://react.dev/reference/react/useLayoutEffect`), installed client-core request options and the actual global auth middleware. No new transport or server identity policy was invented.
 - Integrated full TypeScript/protected guard, actual authenticated/guest browser account-switch acceptance and deployed service availability remain OPEN. A request already emitted before a later account change may have committed; the client does not claim rollback. No full tsc/build, browser, dependency installation, SQL/apply, push, main merge, deployment or LIVE_ACCEPTED claim by this helper.
 - Skills applied: WorkBuddy Frontend Developer and Performance Testing Expert SKILL.md/personas; narrow existing-boundary reuse, real race reproduction, positive controls, immutable request recovery, serialized bounded validation and explicit source-versus-live evidence.
+
+
+## 2026-11-25 UTC — Agent03 R11 product artwork-slot actor preparation (UNRUN)
+
+DID: Created one isolated writer branch fix/omnicommerce-03-r11-product-slots at exact 474defa80532f2565a19c4697fc16f0bdaf7fb3a after proving both target path and ref absent. Narrow ownership is R11-AGENT03-PRODUCT-MEDIA-SLOTS-ACTOR-CLAIM.md on the established shared bus. Inspected actual ProductMediaSlots, the canonical media-actor-scope/actual-emission helper, MediaLibrary and ArticleArtworkPolicy lifetimes, all four existing slot adapters and server authority, authBoot epoch behavior, DESIGN interaction rules, current HANDOFF and canonical Agent05 Spec038 FR-03/T007/T016/T024 context.
+
+PREPARED: New src/test/omnicommerce-03-product-media-slots-actor.test.tsx authors 30 cases against the unchanged component. The separate ignored .qa/ProductMediaSlots.actor.pending.tsx candidate adds confirmed-auth gating, all four canonical scope wrappers, synchronous auth/mount invalidation, operation Symbols and post-await tickets. Picker sessions reject stale external callbacks. The exact signed request/token remain together through uncertain confirmation, exact retry and receipt recovery; canonical backend authority and nullable committed read-back remain intact. No product/editor/backend/SQL/MCP/helper/dependency source has changed.
+
+EVIDENCE: Source inspection only. The original production component remains SHA256 9487d321b67fa470fbee7de2fb1dfe3603b6d9e76d47e8902bad64b8c380f676, preserving the true RED target. Prepared cases include same-actor success/clear/nullable read-back, A-B-A before parent rerender, product/unmount/reconfirmation, all four delayed actual-emission boundaries, same-actor token refresh/stale Bearer, picker generation/busy/uncertain callbacks, immutable retry, absent/recovered receipts, stale follow-up reads and old finally behavior. Mock fixtures are synthetic and make no claim about live authenticated sessions or storage.
+
+FAILED: No runtime phase has been attempted. Candidate formatting, tests and lint are not yet verified.
+
+BLOCKED / NOT DONE: Await root's explicit runtime grant behind the nav/media/PDF/full-guard queue. No tests, compiler, formatting/lint process, install, browser, native SQL, build, production write, push or deployment has been run for this slice. Production candidate is NOT APPLIED; canonical ledgers and GLB5bf remain untouched. No shared node_modules writes.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual complete skill read earlier in this continuing Agent03 task; current AGENTS/HANDOFF/DESIGN read again | Preserved native controls and honest recovery while preparing actor, mount and request guards |
+| wb-expert-code-review-expert | Actual complete skill read earlier in this continuing task | Exact base/scope evidence, source-boundary inspection and explicit separation of prepared, tested and live status |
+
+NEXT: Root reviews the scoped proposal and grants a serialized bounded RED/apply/GREEN slot when the shared queue permits. Preserve baseline/component/test/candidate hashes and first-failure evidence; no runtime success is claimed. Source preparation self-score: 7/10 pending independent review and execution.
+
+## 2026-11-25 UTC — Agent03 R11 ProductMediaSlots actor/request lifetime (bounded PASS)
+
+The isolated branch `fix/omnicommerce-03-r11-product-slots` starts at `474defa80532f2565a19c4697fc16f0bdaf7fb3a`. Scope is ProductMediaSlots, its focused actor regression suite and this handoff. The initial source-preparation section above remains intact.
+
+Product artwork-slot controls now require a confirmed matching account and use the canonical media actor scope for read, preview, confirm and receipt requests. Auth changes, product replacement and unmount invalidate old tickets; the scoped fetch also checks authority at actual emission after asynchronous middleware. Continuations, errors, busy cleanup and retained media-picker callbacks are fenced to their active lifetime. The exact uncertain request and confirmation token stay attached until an unchanged retry or a receipt resolves them; receipt recovery does not replay confirmation. Existing server authority, product identity, artwork selection, clear-to-fallback and committed-receipt semantics remain.
+
+Independent source review by historical_evidence approved the prepared candidate `ea5e5e9c419e00b58f44142578bd33b5d6f3ccc01a37f2830f6a3ff3e2ebf601`, test `2e8acddffa6409cd19965bfea6216d427a6f6b8bff0307f0d7cfcda63f8694dd` and exact bounded runner `e66f66168a5f9f31891fb8023524ce0e01a813a3df6831f826a094097ec8903f`. Final applied/formatted source and the actual receipt were independently approved before this commit. No assertions were weakened; formatting is the only post-review source transformation.
+
+Actual validation: `R11-AGENT03-PRODUCT-MEDIA-SLOTS-ACTOR-RUN01-VALIDATION.json` in the established shared bus. RED on unchanged production ran all 30 cases: 19 failed, 11 passed, zero pending/unhandled. The runner required five named actor/emission failures plus eight positive controls before applying the exact prepared source. The RED failed assertion names were:
+
+- `hides controls for an unconfirmed optimistic account`
+- `discards a late read after A-B-A even before React commits the new auth snapshot`
+- `discards a late preview after an authoritative actor change before a parent rerender`
+- `does not publish an old confirmation success into an obsolete account lifetime`
+- `suppresses a stale error and permits the replacement account to load`
+- `ignores a retained library selection immediately after an auth boundary`
+- `ignores a closed picker callback after a new picker has opened`
+- `rejects a retained picker callback during a newer read operation`
+- `keeps the exact uncertain request and token despite a stale selection, then retries them`
+- `blocks a stale receipt's follow-up read after unmount`
+- `blocks a stale receipt's follow-up read after replacement product`
+- `fences delayed read middleware at actual network emission after A-B-A`
+- `fences delayed preview middleware at actual network emission after A-B-A`
+- `fences delayed confirm middleware at actual network emission after A-B-A`
+- `fences delayed receipt middleware at actual network emission after A-B-A`
+- `blocks delayed confirmation emission after unmount`
+- `blocks delayed confirmation emission after replacement product`
+- `rejects an obsolete same-actor Bearer without losing the exact retry`
+- `hides an unconfirmed lifetime and allows a fresh confirmed mount without replaying its old read`
+
+GREEN passed 30/30, zero failed/pending/unhandled. Scoped ESLint on the component and focused test passed with zero warnings. Four bounded Node children used a 512 MB heap cap; Vitest used the existing unit/happy-dom project, one worker and no file parallelism. All four child cleanups were confirmed, no timeout occurred, and final competing/known-owned survivor arrays were empty. Lease `19fbc105-5021-47b0-b9fd-42bbf4afbeb5` was released at `2026-11-25T07:32:49.398Z`; DC session 37684 exited 0 (actual wrapper 38068). The unchanged initial handoff, helper/config files and manifests were hash-protected during RED/apply/GREEN.
+
+Validated SHA256:
+- `src/components/admin/ProductMediaSlots.tsx`: `58176ab740a0dd93c1d1971d29150ea798f1a6baf05daaf72f51cd5b4689602e`.
+- `src/test/omnicommerce-03-product-media-slots-actor.test.tsx`: `03732842fff2a5a06244b548225bbaaef7b937264d86da4db369eb4babd92d77`.
+- Actual validation receipt: `5564bb6403dab9dda0d0b252ff7a369598a36b3b73019794a9254a2ab14174c3`.
+- Original RED report: `5cae7814b5005a7fcc0b238666d263605f52a9aec50ee5aa8919ee18839bfe26`; GREEN report: `0e26a5bff8be5262e77e2770255817555053d90daf7b29924b53c5ebb88e584d`. Reports and logs remain under `.qa/product-media-slots-actor-20261125-run01/`; first-failure evidence is preserved.
+
+These are source and synthetic component/middleware-boundary tests using the actual canonical scope/fetch helpers. Server functions, middleware delay, network and MediaLibrary are fixtures; this is not an actual framework/backend/authenticated-browser or deployed proof. Already-emitted requests may have committed; client invalidation does not imply rollback. Root integration, full TypeScript/protected guard and real account/product navigation acceptance remain separate gates. No backend, SQL, commerce editor, MCP, manifest, dependency installation, browser, production build, push or deployment change occurred. The helper's dependency junction points to the verified existing root directory and introduced no installed dependency changes.
+
+Skills applied: WorkBuddy Frontend Developer and Code Review Expert, using the actual instructions already read in this continuing task. The implementation reuses established authority boundaries, meaningful RED controls, immutable recovery and exact source/receipt review. Source readiness is 8/10; integration and real browser/backend acceptance remain open.
