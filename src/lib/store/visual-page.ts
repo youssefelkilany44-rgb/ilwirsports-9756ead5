@@ -167,7 +167,7 @@ export const defaultDocument = (title: string): VisualDocument =>
 export const newNode = (
   kind: VisualNode["kind"],
   parentId: string | null,
-  id = crypto.randomUUID(),
+  id: string = crypto.randomUUID(),
 ): VisualNode => visualNodeSchema.parse({ id, parentId, kind, settings: {} });
 export const childrenOf = (doc: VisualDocument, parentId: string | null) =>
   doc.nodes.filter((n) => n.parentId === parentId);

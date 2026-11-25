@@ -18,7 +18,7 @@ export type FreeClaimAttempt = {
   confirmationPending: boolean;
 };
 
-const newKey = () =>
+const newKey = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   "fc_" + Date.now() + "_" + Math.random().toString(36).slice(2);
 

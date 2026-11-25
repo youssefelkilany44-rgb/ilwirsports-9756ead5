@@ -71,10 +71,11 @@ describe("buildSeoArticleHead", () => {
 
   it("has canonical, og:url, og:image, twitter:card", () => {
     expect(out.links.find((l) => l.rel === "canonical")?.href).toBe(`${APP_ORIGIN}/blog/example`);
-    expect(out.meta.find((m: any) => m.property === "og:image")?.content).toMatch(/og-default/);
-    expect(out.meta.find((m: any) => m.name === "twitter:card")?.content).toBe(
-      "summary_large_image",
-    );
+    expect(out.meta).toContainEqual({
+      property: "og:image",
+      content: expect.stringMatching(/og-default/),
+    });
+    expect(out.meta).toContainEqual({ name: "twitter:card", content: "summary_large_image" });
   });
 
   it("emits Article + BreadcrumbList with dateModified and image", () => {

@@ -120,7 +120,8 @@ vi.mock("@/lib/store-public-client.server", () => ({
       const query = {
         select: () => query,
         eq: () => query,
-        limit: async () => ({ data: state.products, error: null }),
+        limit: () => query,
+        overrideTypes: async () => ({ data: state.products, error: null }),
       };
       return query;
     },

@@ -39,7 +39,8 @@ async function eligibleNavigation(document: unknown) {
               getPublicStoreClient()
                 .from(PUBLIC_PRODUCTS_VIEW)
                 .select(cols)
-                .in("slug", productSlugs),
+                .in("slug", productSlugs)
+                .overrideTypes<Array<{ slug: string }>, { merge: false }>(),
             ),
           )
           .catch(() => [])

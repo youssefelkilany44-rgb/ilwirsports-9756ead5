@@ -17,6 +17,11 @@ import { readVisualArticles } from "./visual-articles.server";
 import { readVisualCollections } from "./collection-release.server";
 
 const db = supabaseAdmin as unknown as SupabaseClient;
+type PublicProductIdentity = {
+  id: string | null;
+  slug: string | null;
+  product_kind: string | null;
+};
 type TemplateState = {
   id: string;
   slug: string;
@@ -52,12 +57,13 @@ async function publicEntityIdentity(
   const entity = templateEntitySchema.parse(input);
   if (entity.kind === "public_page") return { entityId: null }; // Fixed allowlist; excludes store/home/auth/private routes.
   if (entity.kind === "product" || entity.kind === "digital_product") {
-    const rows = await readPublicProductRows<Record<string, unknown>>((cols) =>
+    const rows = await readPublicProductRows<PublicProductIdentity>((cols) =>
       getPublicStoreClient()
         .from(PUBLIC_PRODUCTS_VIEW)
         .select(cols)
         .eq("slug", entity.slug)
-        .limit(1),
+        .limit(1)
+        .overrideTypes<PublicProductIdentity[], { merge: false }>(),
     );
     const row = rows.find((item) => item.slug === entity.slug);
     return row &&
@@ -238,8 +244,13 @@ export async function validateTemplatePins(
 
 export async function readReleasedProductTemplate(slug: string) {
   try {
-    const rows = await readPublicProductRows<{ slug: string; product_kind: string }>((cols) =>
-      getPublicStoreClient().from(PUBLIC_PRODUCTS_VIEW).select(cols).eq("slug", slug).limit(1),
+    const rows = await readPublicProductRows<PublicProductIdentity>((cols) =>
+      getPublicStoreClient()
+        .from(PUBLIC_PRODUCTS_VIEW)
+        .select(cols)
+        .eq("slug", slug)
+        .limit(1)
+        .overrideTypes<PublicProductIdentity[], { merge: false }>(),
     );
     const row = rows.find((item) => item.slug === slug);
     if (!row) return null;

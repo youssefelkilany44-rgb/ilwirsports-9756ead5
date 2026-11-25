@@ -45,11 +45,13 @@ vi.mock("@/lib/store-public-client.server", () => ({
   getPublicStoreClient: () => ({
     from: () => ({
       select: () => ({
-        in: () =>
-          Promise.resolve({
-            data: state.publicProduct ? [{ slug: "published-product" }] : [],
-            error: null,
-          }),
+        in: () => ({
+          overrideTypes: () =>
+            Promise.resolve({
+              data: state.publicProduct ? [{ slug: "published-product" }] : [],
+              error: null,
+            }),
+        }),
       }),
     }),
   }),

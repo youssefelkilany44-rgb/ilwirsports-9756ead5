@@ -92,8 +92,7 @@ describe("seo-article-meta named-author (E-E-A-T)", () => {
     expect(article.author.jobTitle).toBe("Founder, ILWIR Sports");
     expect(article.author.worksFor["@type"]).toBe("Organization");
     // article:author meta should carry the person, not the brand
-    const metaAuthor = out.meta.find((m: any) => m.property === "article:author");
-    expect(metaAuthor?.content).toBe("Yusuf Hatem");
+    expect(out.meta).toContainEqual({ property: "article:author", content: "Yusuf Hatem" });
   });
 
   it("falls back to the Organization author when no author is given", () => {

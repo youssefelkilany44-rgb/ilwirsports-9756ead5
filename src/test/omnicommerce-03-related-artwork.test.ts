@@ -50,6 +50,7 @@ function client(fail = false) {
       calls.push(call);
       const query = {
         select: () => query,
+        overrideTypes: () => query,
         eq: (column: string, value: unknown) => {
           call.filters.push(["eq", column, value]);
           return query;
