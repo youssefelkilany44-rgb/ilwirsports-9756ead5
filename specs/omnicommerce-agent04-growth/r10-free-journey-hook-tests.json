@@ -1,0 +1,26 @@
+{
+  "base": "01f4d1f13a4dae3a8d82c44eef6157776b058df8",
+  "journey_source": "86aff949fd12114fb8bc7e6069baffbc6f4ca52f",
+  "integrated_journey_commit": "01f4d1f13a4dae3a8d82c44eef6157776b058df8",
+  "pid": 53488,
+  "started_myt": "2026-11-25 09:12:01",
+  "duration_seconds": 4.01,
+  "exit_code": 0,
+  "tests": 43,
+  "suites": 3,
+  "command": "node node_modules/vitest/vitest.mjs run --project unit --maxWorkers 1 --minWorkers 1 src/test/omnicommerce-free-journey-hook.test.ts src/test/038-free-product-journey-worker.test.ts src/test/omnicommerce-email-campaign.test.ts",
+  "environment": "existing happy-dom; one worker; 512MB Node heap",
+  "scoped_lint": {
+    "pid": 12424,
+    "exit_code": 0,
+    "paths": [
+      "src/routes/api/public/hooks/broadcast-dispatch.ts",
+      "src/test/omnicommerce-free-journey-hook.test.ts"
+    ]
+  },
+  "independent_review": "pending exact committed integration candidate",
+  "production_sql": false,
+  "schedule_created": false,
+  "flags_enabled": false,
+  "provider_sends": false
+}
