@@ -47,9 +47,17 @@ export async function requireStaff(
 
   const userId = ctx.getUserId();
   if (typeof userId !== "string" || !userId.trim() || !ctx.getToken()) {
-    return { ok: false, code: "unauthenticated", error: "Not authenticated: verified user and token required." };
+    return {
+      ok: false,
+      code: "unauthenticated",
+      error: "Not authenticated: verified user and token required.",
+    };
   }
-  const unavailable = { ok: false, code: "role_check_failed", error: "Could not verify staff role." } as const;
+  const unavailable = {
+    ok: false,
+    code: "role_check_failed",
+    error: "Could not verify staff role.",
+  } as const;
   try {
     const sb = supabaseForUser(ctx);
     for (const r of roles) {

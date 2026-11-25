@@ -41,9 +41,17 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
   }
   const userId = ctx.getUserId();
   if (typeof userId !== "string" || !userId.trim() || !ctx.getToken()) {
-    return { ok: false, code: "unauthenticated", error: "Not authenticated: verified user and token required." };
+    return {
+      ok: false,
+      code: "unauthenticated",
+      error: "Not authenticated: verified user and token required.",
+    };
   }
-  const unavailable = { ok: false, code: "role_check_failed", error: "Could not verify admin role." } as const;
+  const unavailable = {
+    ok: false,
+    code: "role_check_failed",
+    error: "Could not verify admin role.",
+  } as const;
   try {
     const sb = supabaseForUser(ctx);
     for (const role of ["admin", "super_admin"] as const) {
@@ -51,7 +59,11 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
       if (error || typeof data !== "boolean") return unavailable;
       if (data === true) return { ok: true, userId };
     }
-    return { ok: false, code: "forbidden", error: "Admin access required: restricted to store admins." };
+    return {
+      ok: false,
+      code: "forbidden",
+      error: "Admin access required: restricted to store admins.",
+    };
   } catch {
     return unavailable;
   }
