@@ -1,0 +1,21 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:698: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+
+{"state": "recorded", "contact_state": "accepted", "inbox_delivered": null, "provider_accepted": true}
+
+
+{"state": "recorded", "contact_state": "skipped", "inbox_delivered": null, "provider_accepted": false}
+PASS observed lock boundary: email-quiet-advisory
+PASS observed lock boundary: email-quiet-source
+PASS observed lock boundary: push-quiet-journey
+PASS observed lock boundary: push-quiet-source
+PASS observed lock boundary: email-horizon-source
+PASS observed lock boundary: push-horizon-source
+PASS observed lock boundary: email-lease-source
+PASS observed lock boundary: email-fresh_stamp-source
+PASS observed lock boundary: push-fresh_stamp-source
+PASS observed lock boundary: push-attempt_lease-source
+PASS durable digital journey: exact Agent02 grant/access/quote binding, default-off/ACL, three contacts/immutable21d/DST, download dedupe, permanent consent/revocation stops, paid conversion, reward drift, cancellation/unknown no resend, actual linked push approval/start/receipts, cross-channel fresh caps, bounded enrollment without starvation, and observed concurrent starts/source-revocation fencing. No provider/network sends.

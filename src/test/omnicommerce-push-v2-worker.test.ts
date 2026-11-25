@@ -219,6 +219,23 @@ describe("FCM worker authority and no blind retries", () => {
     expect(mocks.send).not.toHaveBeenCalled();
     expect(calls("settle_push_delivery")).toHaveLength(0);
   });
+  it("does not call the provider or fabricate an outcome when a lock wait expires the start lease", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "start_push_delivery") {
+        return {
+          data: null,
+          error: { message: "push_claim_expired_before_provider", code: "P0001" },
+        };
+      }
+      if (!(name in responses)) throw new Error(`Unexpected RPC ${name}`);
+      return { data: responses[name], error: null };
+    });
+    await expect(dispatchPushCampaign(campaignId)).rejects.toThrow();
+    expect(calls("start_push_delivery")).toHaveLength(1);
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(calls("settle_push_delivery")).toHaveLength(0);
+    expect(calls("finish_push_campaign")).toHaveLength(0);
+  });
   it("holds unknown provider outcome without automatic resend or cleanup", async () => {
     mocks.send.mockRejectedValue(new Error("private transport information"));
     responses.finish_push_campaign = {

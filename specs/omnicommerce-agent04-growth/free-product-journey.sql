@@ -227,9 +227,34 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.omni_free_journey_reward(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Called only after the authority fence has acquired its source locks. This
+-- final time-only check performs no further locking; one fresh sample drives
+-- horizon, quiet-hour, lease and recorded provider-start decisions.
+CREATE FUNCTION public.omni_free_journey_time_reason(p_journey uuid,p_now timestamptz) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE j public.omni_free_journeys; pref public.profiles_private; local_time time; tz text;
+BEGIN
+ SELECT * INTO j FROM public.omni_free_journeys WHERE id=p_journey;
+ IF NOT FOUND THEN RETURN 'journey_missing'; END IF;
+ IF p_now IS NULL OR p_now>=j.ends_at OR p_now<j.access_at THEN RETURN 'journey_window_elapsed'; END IF;
+ SELECT * INTO pref FROM public.profiles_private WHERE id=j.user_id;
+ IF NOT FOUND THEN RETURN 'preferences_unknown'; END IF;
+ local_time:=(p_now AT TIME ZONE 'Asia/Kuala_Lumpur')::time;
+ IF local_time>=time '22:00' OR local_time<time '08:00' THEN RETURN 'quiet_hours'; END IF;
+ IF (pref.notif_quiet_start IS NULL)<>(pref.notif_quiet_end IS NULL) THEN RETURN 'preferences_unknown'; END IF;
+ IF pref.notif_quiet_start IS NOT NULL AND pref.notif_quiet_end IS NOT NULL AND pref.notif_quiet_start<>pref.notif_quiet_end THEN
+  tz:=coalesce(nullif(pref.reminder_timezone,''),'Asia/Kuala_Lumpur');
+  BEGIN local_time:=(p_now AT TIME ZONE tz)::time; EXCEPTION WHEN OTHERS THEN RETURN 'preferences_unknown'; END;
+  IF (pref.notif_quiet_start<pref.notif_quiet_end AND local_time>=pref.notif_quiet_start AND local_time<pref.notif_quiet_end)
+  OR (pref.notif_quiet_start>pref.notif_quiet_end AND (local_time>=pref.notif_quiet_start OR local_time<pref.notif_quiet_end)) THEN RETURN 'quiet_hours'; END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.omni_free_journey_time_reason(uuid,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION public.omni_free_journey_reason(p_journey uuid,p_now timestamptz) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE j public.omni_free_journeys; p public.omni_free_journey_policies; pref public.profiles_private; q jsonb; local_time time; tz text;
+DECLARE j public.omni_free_journeys; p public.omni_free_journey_policies; pref public.profiles_private; q jsonb;
 BEGIN
  SELECT * INTO j FROM public.omni_free_journeys WHERE id=p_journey;
  IF NOT FOUND THEN RETURN 'journey_missing'; END IF;
@@ -237,7 +262,6 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.omni_free_journey_stops WHERE journey_id=j.id) THEN
   RETURN (SELECT reason FROM public.omni_free_journey_stops WHERE journey_id=j.id);
  END IF;
- IF p_now>=j.ends_at OR p_now<j.access_at THEN RETURN 'journey_window_elapsed'; END IF;
  SELECT * INTO p FROM public.omni_free_journey_policies WHERE source_product_id=j.source_product_id FOR SHARE;
  IF NOT FOUND OR NOT p.enabled THEN RETURN 'owner_paused'; END IF;
  IF p.revision IS DISTINCT FROM j.policy_revision OR p.channel IS DISTINCT FROM j.policy_snapshot->>'channel'
@@ -278,22 +302,15 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.omni_push_campaign_policy WHERE id AND enabled) THEN RETURN 'channel_disabled'; END IF;
   IF pref.notif_promos IS DISTINCT FROM true OR pref.notif_drops IS DISTINCT FROM true THEN RETURN 'consent_withdrawn'; END IF;
  END IF;
- local_time:=(p_now AT TIME ZONE 'Asia/Kuala_Lumpur')::time;
- IF local_time>=time '22:00' OR local_time<time '08:00' THEN RETURN 'quiet_hours'; END IF;
- IF (pref.notif_quiet_start IS NULL)<>(pref.notif_quiet_end IS NULL) THEN RETURN 'preferences_unknown'; END IF;
- IF pref.notif_quiet_start IS NOT NULL AND pref.notif_quiet_end IS NOT NULL AND pref.notif_quiet_start<>pref.notif_quiet_end THEN
-  tz:=coalesce(nullif(pref.reminder_timezone,''),'Asia/Kuala_Lumpur');
-  BEGIN local_time:=(p_now AT TIME ZONE tz)::time; EXCEPTION WHEN OTHERS THEN RETURN 'preferences_unknown'; END;
-  IF (pref.notif_quiet_start<pref.notif_quiet_end AND local_time>=pref.notif_quiet_start AND local_time<pref.notif_quiet_end)
-  OR (pref.notif_quiet_start>pref.notif_quiet_end AND (local_time>=pref.notif_quiet_start OR local_time<pref.notif_quiet_end)) THEN RETURN 'quiet_hours'; END IF;
- END IF;
  -- A source update may have committed while a FOR SHARE read above waited.
  -- Re-read the permanent stop after ALL source/consent locks are held, even
  -- when that transaction revoked then restored the current visible value.
  IF EXISTS(SELECT 1 FROM public.omni_free_journey_stops WHERE journey_id=j.id) THEN
   RETURN (SELECT reason FROM public.omni_free_journey_stops WHERE journey_id=j.id);
  END IF;
- RETURN NULL;
+ -- Source locks above can wait across a time boundary. Never trust the
+ -- caller's pre-lock timestamp for the final permission decision.
+ RETURN public.omni_free_journey_time_reason(j.id,public.omni_free_journey_now());
 END $$;
 REVOKE ALL ON FUNCTION public.omni_free_journey_reason(uuid,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
 
@@ -375,6 +392,7 @@ BEGIN
  SELECT * INTO j FROM public.omni_free_journeys WHERE id=c.journey_id FOR UPDATE SKIP LOCKED;
  IF NOT FOUND THEN RETURN jsonb_build_object('state','busy'); END IF;
  SELECT * INTO c FROM public.omni_free_journey_contacts WHERE id=p_id FOR UPDATE;
+ now_at:=public.omni_free_journey_now();
  IF c.state NOT IN ('waiting','claimed','awaiting_push','provider_started') THEN RETURN jsonb_build_object('state','done'); END IF;
  IF c.lease_until>now_at THEN RETURN jsonb_build_object('state','busy'); END IF;
  IF c.push_campaign_id IS NOT NULL THEN
@@ -476,6 +494,7 @@ BEGIN
    VALUES(cid,v_payload->>'title',v_payload->>'body',v_payload->>'link',NULL,NULL,jsonb_build_object('type','tokens','user_ids',jsonb_build_array(j.user_id)),
    'store',NULL,false,NULL,'draft',(j.policy_snapshot->>'configured_by')::uuid,p_id);
  END IF;
+ now_at:=public.omni_free_journey_now();
  UPDATE public.omni_free_journey_contacts SET state='claimed',payload=v_payload,reward_receipt=q,lease_token=gen_random_uuid(),lease_until=now_at+interval '2 minutes',
   next_attempt_at=now_at+interval '2 minutes',reason=NULL WHERE id=p_id RETURNING * INTO c;
  IF c.channel='push' THEN
@@ -488,17 +507,16 @@ END $$;
 
 CREATE FUNCTION public.omni_begin_free_journey_email(p_id uuid,p_token uuid,p_user uuid,p_email text,p_runtime_enabled boolean DEFAULT false) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE c public.omni_free_journey_contacts; j public.omni_free_journeys; why text; q jsonb; now_at timestamptz:=public.omni_free_journey_now();
+DECLARE c public.omni_free_journey_contacts; j public.omni_free_journeys; why text; q jsonb; now_at timestamptz;
 BEGIN
  PERFORM public.omni_free_journey_service();
  -- Matches root's per-account promo lock BEFORE journey/contact locks.
  PERFORM pg_advisory_xact_lock(hashtextextended('ilwir.promo_delivery:'||p_user::text,0));
  SELECT jx.* INTO j FROM public.omni_free_journeys jx JOIN public.omni_free_journey_contacts cx ON cx.journey_id=jx.id WHERE cx.id=p_id AND jx.user_id=p_user FOR UPDATE OF jx;
  IF NOT FOUND THEN RETURN false; END IF;
- SELECT * INTO c FROM public.omni_free_journey_contacts WHERE id=p_id AND channel='email' AND state='claimed' AND lease_token=p_token AND lease_until>now_at AND provider_started_at IS NULL FOR UPDATE;
+ SELECT * INTO c FROM public.omni_free_journey_contacts WHERE id=p_id AND channel='email' AND state='claimed' AND lease_token=p_token AND provider_started_at IS NULL FOR UPDATE;
  IF NOT FOUND THEN RETURN false; END IF;
- why:=CASE WHEN p_runtime_enabled IS TRUE THEN public.omni_free_journey_reason(j.id,now_at) ELSE 'channel_disabled' END;
- IF why IS NULL AND NOT public.omni_free_journey_email_cap(p_user,p_id,now_at) THEN why:='frequency_cap'; END IF;
+ why:=CASE WHEN p_runtime_enabled IS TRUE THEN public.omni_free_journey_reason(j.id,public.omni_free_journey_now()) ELSE 'channel_disabled' END;
  IF why IS NULL THEN
   PERFORM 1 FROM auth.users WHERE id=p_user AND email=p_email AND email_confirmed_at IS NOT NULL FOR SHARE;
   IF NOT FOUND THEN why:='email_changed'; END IF;
@@ -508,6 +526,11 @@ BEGIN
   IF c.reward_receipt IS NULL OR q IS DISTINCT FROM c.reward_receipt THEN why:='reward_terms_changed'; END IF;
  END IF;
  IF why IS NULL AND (SELECT count(*) FROM public.omni_free_journey_contacts WHERE journey_id=j.id AND provider_started_at IS NOT NULL)>=3 THEN why:='contact_cap'; END IF;
+ -- All advisory, journey/contact and source/consent locks are held now.
+ now_at:=public.omni_free_journey_now();
+ IF c.lease_until IS NULL OR c.lease_until<=now_at THEN RETURN false; END IF;
+ IF why IS NULL THEN why:=public.omni_free_journey_time_reason(j.id,now_at); END IF;
+ IF why IS NULL AND NOT public.omni_free_journey_email_cap(p_user,p_id,now_at) THEN why:='frequency_cap'; END IF;
  IF why IS NOT NULL THEN
   UPDATE public.omni_free_journey_contacts SET reason=why WHERE id=p_id;
   IF NOT public.omni_free_journey_transient(why) THEN UPDATE public.omni_free_journeys SET state='stopped',reason=why WHERE id=j.id AND state='active'; END IF;
@@ -593,7 +616,7 @@ REVOKE ALL ON FUNCTION public.omni_free_journey_campaign_binding() FROM PUBLIC,a
 
 CREATE FUNCTION public.omni_free_journey_push_guard(p_campaign_id uuid,p_user uuid,p_start boolean DEFAULT false) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE pc public.push_campaigns; c public.omni_free_journey_contacts; j public.omni_free_journeys; why text; q jsonb; now_at timestamptz:=public.omni_free_journey_now();
+DECLARE pc public.push_campaigns; c public.omni_free_journey_contacts; j public.omni_free_journeys; why text; q jsonb; now_at timestamptz;
 BEGIN
  PERFORM public.omni_free_journey_service();
  IF p_start IS NULL THEN RETURN false; END IF;
@@ -610,6 +633,7 @@ BEGIN
  ELSE
   SELECT * INTO j FROM public.omni_free_journeys WHERE id=c.journey_id;
  END IF;
+ now_at:=public.omni_free_journey_now();
  IF j.user_id IS DISTINCT FROM p_user OR j.state<>'active' OR c.state NOT IN ('claimed','awaiting_push','provider_started')
  OR c.due_at>now_at OR c.payload IS NULL OR c.reward_receipt IS NULL
  OR pc.title IS DISTINCT FROM c.payload->>'title' OR pc.body IS DISTINCT FROM c.payload->>'body'
@@ -629,6 +653,9 @@ BEGIN
  END IF;
  IF why IS NULL AND EXISTS(SELECT 1 FROM public.omni_free_journey_contacts x WHERE x.journey_id=j.id AND x.id<>c.id AND x.state IN ('claimed','awaiting_push','provider_started','ambiguous')) THEN why:='prior_delivery_unresolved'; END IF;
  IF why IS NULL AND (SELECT count(*) FROM public.omni_free_journey_contacts x WHERE x.journey_id=j.id AND x.id<>c.id AND x.provider_started_at IS NOT NULL)>=3 THEN why:='contact_cap'; END IF;
+ -- The optional root guard may wait on journey and source locks.
+ now_at:=public.omni_free_journey_now();
+ IF why IS NULL THEN why:=public.omni_free_journey_time_reason(j.id,now_at); END IF;
  IF why IS NOT NULL THEN
   IF p_start AND NOT public.omni_free_journey_transient(why) THEN UPDATE public.omni_free_journeys SET state='stopped',reason=why WHERE id=j.id AND state='active'; END IF;
   RETURN false;

@@ -75,4 +75,52 @@ SELECT test_assert((SELECT count(*)=0 FROM promo_delivery_reservations WHERE use
 SELECT test_assert((SELECT state='stopped' AND reason='access_revoked' FROM omni_free_journeys WHERE id=(SELECT (seed->>'journey')::uuid FROM test_saved WHERE name='concurrent-revoke')),'post-lock permanent stop receipt is visible');
 SELECT omni_settle_free_journey_email((lease->>'campaign_id')::uuid,(lease->>'lease_token')::uuid,(seed->>'user')::uuid,'skipped') FROM test_saved WHERE name='concurrent-revoke';
 SQL
+# Every clock boundary is crossed only AFTER pg_stat_activity proves the
+# provider connection is waiting on the held advisory/row/source lock.
+q -f scripts/fixtures/omnicommerce-free-journey-lock-clock-cases.sql
+for spec in 'email quiet advisory' 'email quiet source' 'push quiet journey' 'push quiet source' 'email horizon source' 'push horizon source' 'email lease source' 'email fresh_stamp source' 'push fresh_stamp source' 'push attempt_lease source'; do
+ read -r channel boundary held <<<"$spec"
+ case_name="$channel-$boundary-$held"
+ q -c "SELECT test_clock_wait_seed('$case_name','$channel','$boundary')" >/dev/null
+ case "$held" in
+  advisory) lock_sql="SELECT pg_advisory_xact_lock(hashtextextended('ilwir.promo_delivery:'||(seed->>'user'),0)) FROM test_saved WHERE name='$case_name'";;
+  journey) lock_sql="SELECT id FROM omni_free_journeys WHERE id=(SELECT (seed->>'journey')::uuid FROM test_saved WHERE name='$case_name') FOR UPDATE";;
+  source) lock_sql="SELECT id FROM product_entitlements WHERE id=(SELECT (seed->>'entitlement')::uuid FROM test_saved WHERE name='$case_name') FOR UPDATE";;
+ esac
+ mkfifo "$tmp/clock-$case_name-input"
+ PGOPTIONS='-c request.jwt.claim.role=service_role -c TimeZone=UTC' PGAPPNAME="clock-owner-$case_name" psql -X -qAt -v ON_ERROR_STOP=1 -d "$db" <"$tmp/clock-$case_name-input" >"$tmp/clock-$case_name-owner.log" 2>&1 & owner_pid=$!
+ exec 3>"$tmp/clock-$case_name-input"
+ printf 'BEGIN; %s;\n' "$lock_sql" >&3
+ ready=0
+ for _ in $(seq 1 100);do
+  if test "$(q -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='clock-owner-$case_name' AND state='idle in transaction'")" = 1;then ready=1;break;fi
+  sleep 0.02
+ done
+ test "$ready" = 1
+ PGOPTIONS='-c request.jwt.claim.role=service_role -c TimeZone=UTC' PGAPPNAME="clock-waiter-$case_name" psql -X -qAt -v ON_ERROR_STOP=1 -d "$db" -c "SELECT test_clock_wait_start('$case_name','$channel','$boundary')" >"$tmp/clock-$case_name-waiter.log" 2>&1 & waiter_pid=$!
+ blocked=0
+ for _ in $(seq 1 100);do
+  if test "$(q -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='clock-waiter-$case_name' AND wait_event_type='Lock' AND cardinality(pg_blocking_pids(pid))>0")" = 1;then blocked=1;break;fi
+  sleep 0.02
+ done
+ test "$blocked" = 1
+ case "$boundary" in
+  quiet|horizon) q -c "UPDATE test_clock SET now_at=now_at+interval '2 seconds'" >/dev/null;;
+  lease) q -c "UPDATE test_clock SET now_at=now_at+interval '3 minutes'" >/dev/null;;
+  fresh_stamp) q -c "UPDATE test_clock SET now_at=now_at+interval '30 seconds'" >/dev/null;;
+  attempt_lease) q -c "SELECT pg_sleep(greatest(0,extract(epoch FROM (lease_until-clock_timestamp()))+0.05)) FROM push_delivery_attempts WHERE campaign_id=(SELECT (lease->>'campaign_id')::uuid FROM test_saved WHERE name='$case_name')" >/dev/null;;
+ esac
+ printf 'COMMIT;\n' >&3
+ exec 3>&-
+ wait "$owner_pid"
+ if ! wait "$waiter_pid";then cat "$tmp/clock-$case_name-waiter.log";exit 1;fi
+ if test "$boundary" = fresh_stamp;then expected=t;else expected=f;fi
+ if ! grep -q "^$expected$" "$tmp/clock-$case_name-waiter.log";then
+  printf 'Unexpected post-lock result: %s (expected %s)\n' "$case_name" "$expected"
+  cat "$tmp/clock-$case_name-waiter.log"
+  exit 1
+ fi
+ q -c "SELECT test_clock_wait_assert('$case_name','$channel','$boundary')" >/dev/null
+ printf 'PASS observed lock boundary: %s\n' "$case_name"
+done
 echo 'PASS durable digital journey: exact Agent02 grant/access/quote binding, default-off/ACL, three contacts/immutable21d/DST, download dedupe, permanent consent/revocation stops, paid conversion, reward drift, cancellation/unknown no resend, actual linked push approval/start/receipts, cross-channel fresh caps, bounded enrollment without starvation, and observed concurrent starts/source-revocation fencing. No provider/network sends.'

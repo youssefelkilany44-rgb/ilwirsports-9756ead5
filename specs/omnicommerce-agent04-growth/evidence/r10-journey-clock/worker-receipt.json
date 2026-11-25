@@ -1,0 +1,16 @@
+{
+  "parent_sha": "734e93ac06ad0a88798a258af7a29b381f0aafdb",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04",
+  "process_id": 14980,
+  "test_started_myt": "2026-11-25T09:28:51+08:00",
+  "exit_code": 0,
+  "tests": 18,
+  "suites": 1,
+  "passed": 18,
+  "scoped_eslint_exit_code": 0,
+  "prettier_check_exit_code": 0,
+  "command": "node node_modules/vitest/vitest.mjs run --project unit --maxWorkers 1 --minWorkers 1 src/test/omnicommerce-push-v2-worker.test.ts",
+  "node_options": "--max-old-space-size=512",
+  "provider_calls": "mocked only; expired-start regression verifies zero",
+  "scope": "actual worker imported; fixture RPC error models root expired-lease exception; native rollback separately verified"
+}

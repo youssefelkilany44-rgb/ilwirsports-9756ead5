@@ -421,6 +421,10 @@ BEGIN
  IF NOT public.push_linked_journey_allowed(c.id,d.recipient_id,true) THEN
   UPDATE public.push_delivery_attempts SET state='skipped',error_code='journey_authority_changed',finished_at=clock_timestamp() WHERE id=d.id; RETURN false;
  END IF;
+ -- Optional source/journey guards may wait after the initial claim check.
+ -- Raise, rather than return, so their start receipts and cap retiming roll
+ -- back atomically when this device claim has expired before provider IO.
+ IF d.lease_until<=clock_timestamp() THEN RAISE EXCEPTION 'push_claim_expired_before_provider'; END IF;
  UPDATE public.push_delivery_attempts SET state='provider_started',provider_started_at=clock_timestamp() WHERE id=d.id;
  UPDATE public.notification_history SET push_state='provider_started' WHERE id=d.notification_id AND push_received_at IS NULL AND push_state IN ('queued','claimed');
  UPDATE public.push_campaigns SET provider_started_count=provider_started_count+1 WHERE id=c.id;

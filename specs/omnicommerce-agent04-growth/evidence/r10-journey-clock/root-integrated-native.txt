@@ -1,0 +1,5 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:698: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+PASS actual combined push approval + canonical audience + delivery receipt chain: activation/role authority, immutable selected registration, frozen users, revocation after start, cancellation with uncertainty/late receipt, terminal lease recovery and replay. No provider sends.

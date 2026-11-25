@@ -1,0 +1,8 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:698: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Observed contention: push-receipt-devices first transaction held; second connection waited on its lock.
+Observed contention: push-receipt-people first transaction held; second connection waited on its lock.
+Observed contention: push-shared-cap first transaction held; second connection waited on its lock.
+PASS: native PG atomic receipts, replay, recipient concurrency, ACL, rollback, registration CAS, stable pages, cancellation, lease uncertainty, truthful aggregates and explicit audience bound.
