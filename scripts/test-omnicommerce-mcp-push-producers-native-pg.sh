@@ -53,9 +53,11 @@ contend(){
   if test "$(q -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='producer-$label-second' AND wait_event_type='Lock' AND cardinality(pg_blocking_pids(pid))>0")" = 1; then blocked=1;break;fi
   sleep 0.02
  done
+ if test "$blocked" = 1; then printf 'OBSERVED independent-session lock wait: %s\n' "$label"; fi
  printf '%s\n' "$release_sql" >&3
  exec 3>&-
- wait "$first_pid";wait "$second_pid"
+ if ! wait "$first_pid"; then cat "$tmp/$label-first.log"; return 1; fi
+ if ! wait "$second_pid"; then cat "$tmp/$label-second.log"; return 1; fi
  test "$blocked" = 1
  printf 'PASS observed independent-session contention: %s\n' "$label"
 }
@@ -100,4 +102,68 @@ contend waited-cap \
  "SELECT test_assert(fixture_save_draft(repeat('C',22),'00000000-0000-4000-8000-000000000010')->>'campaign_status'='draft','fresh cap time after source wait');" \
  "UPDATE push_campaigns SET created_at=(SELECT query_start FROM pg_stat_activity WHERE application_name='producer-waited-cap-second')-interval '24 hours'+interval '50 milliseconds' WHERE id=(SELECT campaign_id FROM fixture_saved WHERE name='expiring-promo'); SELECT pg_sleep(0.1); COMMIT;"
 q -c "SELECT test_assert(EXISTS(SELECT 1 FROM mcp_confirm_token_uses WHERE nonce=repeat('C',22)),'post-wait cap admits exactly the newly eligible draft');"
-printf 'PASS actual old RPC + canonical approval/delivery + atomic draft patch: ACL, audit/nonce rollback, replay, stale source, delayed fresh cap, concurrent admissions, provider-start revocation and late evidence. No provider/network sends.\n'
+
+# Keep the real source row unchanged while the real canonical start RPC waits.
+# The attempt has a shortened fixture lease, with its original claimed token;
+# all production start functions and clocks remain unmodified.
+q -c "SELECT fixture_prepare_start_wait('start-lease',repeat('D',22),repeat('E',22),'lease');"
+contend start-lease \
+ "SELECT id FROM products WHERE id='00000000-0000-4000-8000-000000000010' FOR UPDATE;" \
+ "SELECT test_error(format('SELECT start_push_delivery(%L,%L)',d.id,d.claim_token),'push_claim_expired_before_provider') FROM push_delivery_attempts d JOIN fixture_start_waits w ON w.attempt_id=d.id WHERE w.name='start-lease';" \
+ "SELECT test_assert((SELECT query_start FROM pg_stat_activity WHERE application_name='producer-start-lease-second')<(SELECT boundary_at FROM fixture_start_waits WHERE name='start-lease'),'start began with unexpired fixture claim'); SELECT pg_sleep(greatest(0,extract(epoch FROM ((SELECT boundary_at FROM fixture_start_waits WHERE name='start-lease')-clock_timestamp())))+0.05); COMMIT;"
+q <<'SQL'
+SELECT test_assert(d.state='claimed' AND d.provider_started_at IS NULL AND c.provider_started_count=0
+ AND r.reserved_at=w.reserved_at AND r.initial_reserved_at IS NULL,'expired product waiter has no start or cap-retime evidence')
+FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JOIN push_campaigns c ON c.id=w.campaign_id
+JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-lease';
+SELECT fixture_prepare_start_wait('start-quiet',repeat('F',22),repeat('G',22),'quiet');
+SQL
+
+# Quiet hours are fixed before preview/claim so preferences_at_claim remains
+# exact. The source lock is released after that real UTC boundary has passed.
+contend start-quiet \
+ "SELECT id FROM products WHERE id='00000000-0000-4000-8000-000000000010' FOR UPDATE;" \
+ "SELECT test_assert(NOT start_push_delivery(d.id,d.claim_token),'quiet boundary after unchanged product wait refuses provider start') FROM push_delivery_attempts d JOIN fixture_start_waits w ON w.attempt_id=d.id WHERE w.name='start-quiet';" \
+ "SELECT test_assert((SELECT query_start FROM pg_stat_activity WHERE application_name='producer-start-quiet-second')<(SELECT boundary_at FROM fixture_start_waits WHERE name='start-quiet'),'start began before custom quiet hours'); SELECT pg_sleep(greatest(0,extract(epoch FROM ((SELECT boundary_at FROM fixture_start_waits WHERE name='start-quiet')-clock_timestamp())))+0.05); COMMIT;"
+q <<'SQL'
+SELECT test_assert(d.state='skipped' AND d.error_code='promotional_policy_changed' AND d.provider_started_at IS NULL
+ AND c.provider_started_count=0 AND r.reserved_at=w.reserved_at AND r.initial_reserved_at IS NULL,
+ 'quiet product waiter leaves no provider start or cap retime')
+FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JOIN push_campaigns c ON c.id=w.campaign_id
+JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-quiet';
+SELECT fixture_prepare_start_wait('start-prefs-quiet',repeat('L',22),repeat('M',22),'quiet');
+SQL
+# A separate unchanged preference-row wait proves the promo clock is sampled
+# after reservation/preference locking, not merely after the product hook.
+contend start-prefs-quiet \
+ "SELECT id FROM profiles_private WHERE id=(SELECT user_id FROM fixture_start_waits WHERE name='start-prefs-quiet') FOR UPDATE;" \
+ "SELECT test_assert(NOT start_push_delivery(d.id,d.claim_token),'quiet boundary after unchanged preference wait refuses provider start') FROM push_delivery_attempts d JOIN fixture_start_waits w ON w.attempt_id=d.id WHERE w.name='start-prefs-quiet';" \
+ "SELECT test_assert((SELECT query_start FROM pg_stat_activity WHERE application_name='producer-start-prefs-quiet-second')<(SELECT boundary_at FROM fixture_start_waits WHERE name='start-prefs-quiet'),'preference waiter began before custom quiet hours'); SELECT pg_sleep(greatest(0,extract(epoch FROM ((SELECT boundary_at FROM fixture_start_waits WHERE name='start-prefs-quiet')-clock_timestamp())))+0.05); COMMIT;"
+q <<'SQL'
+SELECT test_assert(d.state='skipped' AND d.error_code='promotional_policy_changed' AND d.provider_started_at IS NULL
+ AND c.provider_started_count=0 AND r.reserved_at=w.reserved_at AND r.initial_reserved_at IS NULL,
+ 'quiet preference waiter leaves no provider start or cap retime')
+FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JOIN push_campaigns c ON c.id=w.campaign_id
+JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-prefs-quiet';
+SELECT fixture_prepare_start_wait('start-current',repeat('H',22),repeat('I',22),'current');
+SQL
+contend start-current \
+ "SELECT id FROM products WHERE id='00000000-0000-4000-8000-000000000010' FOR UPDATE;" \
+ "SELECT test_assert(start_push_delivery(d.id,d.claim_token),'unchanged source inside current lease remains sendable') FROM push_delivery_attempts d JOIN fixture_start_waits w ON w.attempt_id=d.id WHERE w.name='start-current';"
+q <<'SQL'
+SELECT test_assert(d.state='provider_started' AND c.provider_started_count=1
+ AND r.initial_reserved_at=w.reserved_at AND r.reserved_at>=d.claimed_at,'allowed product wait records one start using the same reservation')
+FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JOIN push_campaigns c ON c.id=w.campaign_id
+JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-current';
+SELECT fixture_prepare_start_wait('start-missing-hook',repeat('J',22),repeat('K',22),'current');
+ALTER FUNCTION public.omni_mcp_push_producer_source_allowed(uuid) RENAME TO fixture_missing_producer_hook;
+SELECT test_assert(NOT start_push_delivery(d.id,d.claim_token),'installed producer table with missing exact source hook fails closed')
+FROM push_delivery_attempts d JOIN fixture_start_waits w ON w.attempt_id=d.id WHERE w.name='start-missing-hook';
+SELECT test_assert(d.provider_started_at IS NULL AND c.provider_started_count=0
+ AND r.reserved_at=w.reserved_at AND r.initial_reserved_at IS NULL,'missing hook cannot start or retime a reservation')
+FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JOIN push_campaigns c ON c.id=w.campaign_id
+JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-missing-hook';
+ALTER FUNCTION public.fixture_missing_producer_hook(uuid) RENAME TO omni_mcp_push_producer_source_allowed;
+SELECT 'PASS product/preference-lock lease/quiet fences, current lease positive control and missing-hook refusal';
+SQL
+printf 'PASS actual old RPC + canonical approval/delivery + atomic draft patch: ACL, audit/nonce rollback, replay, stale source, delayed fresh cap, concurrent admissions, product-lock timing, provider-start revocation and late evidence. No provider/network sends.\n'

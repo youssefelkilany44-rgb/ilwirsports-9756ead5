@@ -203,6 +203,20 @@ END $$;
 REVOKE ALL ON FUNCTION public.push_linked_journey_allowed(uuid,uuid,boolean) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.push_linked_journey_allowed(uuid,uuid,boolean) TO service_role;
 
+-- Optional product producers must take their source locks before any final
+-- recipient/time authorization. Once its table exists, a missing or malformed
+-- hook fails closed; no producer migration is required for unrelated installs.
+CREATE OR REPLACE FUNCTION public.push_producer_source_allowed(p_campaign_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE allowed boolean;
+BEGIN
+ IF to_regclass('public.omni_mcp_push_draft_receipts') IS NULL THEN RETURN true; END IF;
+ IF to_regprocedure('public.omni_mcp_push_producer_source_allowed(uuid)') IS NULL THEN RETURN false; END IF;
+ EXECUTE 'SELECT public.omni_mcp_push_producer_source_allowed($1)' INTO allowed USING p_campaign_id;
+ RETURN allowed IS TRUE;
+END $$;
+REVOKE ALL ON FUNCTION public.push_producer_source_allowed(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 -- Reservations can precede a resumed provider send by days. Refresh the SAME
 -- logical event under the existing shared lock at the provider-start boundary,
 -- after rechecking its current window. Keep the first reservation time as audit
@@ -222,13 +236,14 @@ BEGIN
  v_event_key:=CASE WHEN c.deep_link_target->>'type'='store' AND nullif(btrim(c.deep_link_target->>'id'),'') IS NOT NULL
   THEN 'store_launch:'||(c.deep_link_target->>'id') ELSE 'campaign:'||c.id::text END;
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ilwir.promo_delivery:'||p_user::text,0));
- now_at:=clock_timestamp();
  PERFORM 1 FROM public.promo_delivery_reservations r WHERE r.user_id=p_user AND r.event_key=v_event_key
   AND r.source='campaign_dispatch' AND r.campaign_id=c.id FOR UPDATE;
  IF NOT FOUND THEN RETURN false; END IF;
  SELECT * INTO pref FROM public.profiles_private WHERE id=p_user FOR SHARE;
  IF NOT FOUND OR pref.notif_promos IS DISTINCT FROM true OR pref.notif_minimal_mode IS DISTINCT FROM false
   OR (store_promo AND pref.notif_drops IS DISTINCT FROM true) THEN RETURN false; END IF;
+ -- Both reservation and preference row waits have completed.
+ now_at:=clock_timestamp();
  IF (pref.notif_quiet_start IS NULL)<>(pref.notif_quiet_end IS NULL) THEN RETURN false; END IF;
  IF pref.notif_quiet_start IS NOT NULL AND pref.notif_quiet_start<>pref.notif_quiet_end THEN
   BEGIN local_time:=(now_at AT TIME ZONE coalesce(nullif(pref.reminder_timezone,''),'Asia/Kuala_Lumpur'))::time;
@@ -408,6 +423,11 @@ BEGIN
  SELECT * INTO d FROM public.push_delivery_attempts WHERE id=p_id FOR UPDATE;
  IF NOT FOUND OR d.state<>'claimed' OR d.claim_token IS DISTINCT FROM p_claim_token OR d.lease_until<=clock_timestamp()
   OR c.status<>'sending' OR c.cancelled_at IS NOT NULL OR c.uncertain_count>0 THEN RETURN false; END IF;
+ -- Product source triggers must not introduce a wait after final checks.
+ -- Lock source now; the retained trigger rechecks the same already-held row.
+ IF NOT public.push_producer_source_allowed(c.id) THEN
+  UPDATE public.push_delivery_attempts SET state='skipped',error_code='producer_source_authority_unavailable',finished_at=clock_timestamp() WHERE id=d.id; RETURN false;
+ END IF;
  IF NOT EXISTS(SELECT 1 FROM public.fcm_tokens t WHERE t.id=d.registration_id AND t.user_id=d.recipient_id AND t.registration_version=d.registration_version)
   OR public.push_recipient_preferences(d.recipient_id) IS DISTINCT FROM d.preferences_at_claim
   OR NOT EXISTS(SELECT 1 FROM public.push_campaign_audience_users(c.audience) AS u WHERE u=d.recipient_id)

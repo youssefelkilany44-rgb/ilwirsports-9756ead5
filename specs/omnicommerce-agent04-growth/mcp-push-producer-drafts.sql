@@ -250,8 +250,11 @@ $$;
 REVOKE ALL ON FUNCTION public.omni_save_mcp_push_draft(uuid,text,text,text,text,jsonb,uuid,jsonb,text,jsonb,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.omni_save_mcp_push_draft(uuid,text,text,text,text,jsonb,uuid,jsonb,text,jsonb,text,text) TO service_role;
 
--- Lock order: existing root campaign -> delivery attempt -> shared recipient cap
--- -> product SHARE. This helper never locks a campaign, nonce, cap or receipt.
+-- At provider start the root calls the private source hook below before any
+-- final eligibility/time check: campaign -> attempt -> product SHARE -> shared
+-- recipient cap/preferences/reservation -> optional journey. Approval uses
+-- campaign -> launch-cap advisory -> product SHARE. This helper never acquires
+-- a campaign, nonce, cap or receipt lock, so neither path adds a reverse edge.
 CREATE FUNCTION public.omni_mcp_product_launch_assert_source(p_campaign_id uuid, p_payload jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE r public.omni_mcp_push_draft_receipts; p public.products;
@@ -268,6 +271,24 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.omni_mcp_product_launch_assert_source(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Optional root integration contract. Call only after locking the campaign and
+-- delivery attempt, before checking current registration/consent/approval and
+-- before the final promotional clock/cap fence. The retained attempt trigger
+-- then rechecks a product lock already held by this transaction; it cannot
+-- introduce a new source-row wait after the final lease/quiet checks.
+-- No admission, reservation, contact, nonce or attempt is created here.
+CREATE FUNCTION public.omni_mcp_push_producer_source_allowed(p_campaign_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE c public.push_campaigns;
+BEGIN
+  SELECT * INTO c FROM public.push_campaigns WHERE id = p_campaign_id;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM public.omni_mcp_product_launch_assert_source(c.id,public.omni_push_campaign_approval_payload(to_jsonb(c),NULL));
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.omni_mcp_push_producer_source_allowed(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE FUNCTION public.omni_mcp_product_launch_campaign_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -307,6 +328,8 @@ BEGIN
   IF NEW.state = 'provider_started' AND OLD.state IS DISTINCT FROM NEW.state THEN
     SELECT * INTO c FROM public.push_campaigns WHERE id = NEW.campaign_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'mcp_push_draft_receipt_unavailable'; END IF;
+    -- Defense in depth. The canonical start authority has already acquired
+    -- this same product SHARE lock through the private source hook.
     PERFORM public.omni_mcp_product_launch_assert_source(c.id,public.omni_push_campaign_approval_payload(to_jsonb(c),NULL));
   END IF;
   RETURN NEW;

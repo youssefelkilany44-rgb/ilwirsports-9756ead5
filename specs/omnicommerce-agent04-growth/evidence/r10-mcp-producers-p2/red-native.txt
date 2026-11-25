@@ -1,0 +1,68 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:698: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+
+PASS negative control: original product-launch RPC is incompatible with canonical draft guard
+
+
+
+
+
+
+
+
+PASS draft only, canonical policy, exact replay and evidence retention
+
+
+
+
+PASS canonical copy bounds and draft-only payload allowlist
+
+
+
+
+
+PASS atomic mandatory audit rollback and same-token recovery
+PASS verified source, no money defaults, draft cap and revocation before approval
+PASS delayed approval checks current cap and reserves fresh admission time
+PASS per-device source fence, cap rollback and late settlement after revocation
+
+
+PASS strict service/admin authority at the transaction boundary
+
+
+
+
+
+PASS nonce write failure and cross-tool replay leave no orphan draft/audit
+
+
+OBSERVED independent-session lock wait: nonce
+PASS observed independent-session contention: nonce
+
+OBSERVED independent-session lock wait: delayed-approval
+PASS observed independent-session contention: delayed-approval
+
+
+
+OBSERVED independent-session lock wait: draft-cap
+PASS observed independent-session contention: draft-cap
+
+
+OBSERVED independent-session lock wait: source-revoke
+PASS observed independent-session contention: source-revoke
+
+
+
+
+{"replayed": false, "campaign_id": "e1fb9e7e-e85a-4e87-9c45-be61703bb6fb", "confirmed_at": "2026-11-25T01:46:50.987111+00:00", "scheduled_at": null, "campaign_status": "queued", "approved_recipients": 1, "approval_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+OBSERVED independent-session lock wait: waited-cap
+PASS observed independent-session contention: waited-cap
+
+
+OBSERVED independent-session lock wait: start-lease
+ERROR:  Expected error push_claim_expired_before_provider, command succeeded
+CONTEXT:  PL/pgSQL function test_error(text,text) line 5 at RAISE
+FAIL at line 110: return 1

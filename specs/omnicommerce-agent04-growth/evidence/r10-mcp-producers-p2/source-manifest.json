@@ -1,0 +1,21 @@
+{
+  "base_commit": "b593ccef8aac79b4cc961d9b683c26a4fa425c28",
+  "root_original_integration": "a81b5a0752894310ba9eb6ecd92fce067518f23b",
+  "owned_source_sha256": {
+    "specs/omnicommerce-agent04-growth/mcp-push-producer-drafts.sql": "5c516ac474d1fd6575897f6c4472ce77813030f39c06db43126c64be77e48131",
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "c2edb068f153e23e23992d2ae68dcf12a1612d2793036fdc4858c56784719ac7",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "4d743bc92825deecef03748b9d16dfae90a5a516090eadb8ffac644c02c8a1d8"
+  },
+  "root_required_receipt_sql_sha256": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+  "root_sql_is_disposable_fixture_overlay_only": true,
+  "historical_product_launch_migration_sha256": "0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63",
+  "focused_typescript": "unchanged; prior b593ccef 57/57, not rerun for SQL correction",
+  "evidence_sha256": {
+    "green-native.txt": "c2229a3e16956895435601158b82d13fb2f08b434462827b66058a68f2d17de0",
+    "green-receipt.json": "6789ac06b9da895ac190d97a9113cdf9df07408e97ab10da5ad60bb9521aa139",
+    "green-server.txt": "6e52d90b53ceff2a0ff7a9741c75fd07b86de4eee050ff90f12055980d463287",
+    "red-native.txt": "c087321e088a7a0e949a78a08cccdd4dfbabb45935e617b5fba0ecb7d3d43eb2",
+    "red-receipt.json": "606d5632b1245823b67623ad391bed5107895b3ac053b963ef9d255f13e09098",
+    "red-server.txt": "f0f5370b7a38d1c4f5f066895b159bebb7c99faea5e47c1d6e1687d837a0fe9f"
+  }
+}

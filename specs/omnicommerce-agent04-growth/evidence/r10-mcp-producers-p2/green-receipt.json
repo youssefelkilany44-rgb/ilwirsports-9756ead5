@@ -1,0 +1,22 @@
+{
+  "started_at": "2026-11-25T01:48:29.718779+00:00",
+  "server_version": "postgres (PostgreSQL) 17.6",
+  "production_writes": false,
+  "scope": "owned disposable localhost fixture",
+  "source_root": "/workspace/scratch/0100f94bc16e/agent04-producers",
+  "script": "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh",
+  "source_files": {
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "c2edb068f153e23e23992d2ae68dcf12a1612d2793036fdc4858c56784719ac7",
+    "specs/omnicommerce-agent04-growth/mcp-push-producer-drafts.sql": "5c516ac474d1fd6575897f6c4472ce77813030f39c06db43126c64be77e48131",
+    "specs/omnicommerce-agent04-growth/push-campaign-approval.sql": "3e5936a94adee9c3fb15284a18d3c4720ee5d355b384fbf5cc038313c2003554",
+    "specs/omnicommerce-agent04-growth/push-delivery-receipts.sql": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "4d743bc92825deecef03748b9d16dfae90a5a516090eadb8ffac644c02c8a1d8",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-schema.sql": "051fa37b354177ded88c6f2d53e3d2fd62dd2843180f732bc84e99a912958366",
+    "scripts/fixtures/omnicommerce-push-native-schema.sql": "f976b4320b5f058eb8125f870fae74eb077ed5e3b1829ea640539005ffc0c331"
+  },
+  "postgres_binary_sha256": "21a6616e01429167f21739b5a6759c6a0ba96a198178bf01209cb5e144b51a69",
+  "port": 41463,
+  "exit_code": 0,
+  "finished_at": "2026-11-25T01:48:38.449179+00:00",
+  "log_sha256": "c2229a3e16956895435601158b82d13fb2f08b434462827b66058a68f2d17de0"
+}

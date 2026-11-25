@@ -1,0 +1,21 @@
+{
+  "started_at": "2026-11-25T01:47:42.572368+00:00",
+  "server_version": "postgres (PostgreSQL) 17.6",
+  "production_writes": false,
+  "scope": "owned disposable localhost fixture",
+  "source_root": "/workspace/scratch/0100f94bc16e/agent04-fcm",
+  "script": "scripts/test-omnicommerce-push-native-pg.sh",
+  "source_files": {
+    "scripts/test-omnicommerce-push-native-pg.sh": "69d11349a4d6b0a4aee9d3bea233b2b3b934703d19a77d24884a5d7a89bc2d46",
+    "specs/omnicommerce-agent04-growth/marketing-email-campaign.sql": "24ab1dec1a8b1698028334e06d0add0570a5c9dafadd3f06ea20c785eab10d13",
+    "specs/omnicommerce-agent04-growth/push-campaign-approval.sql": "3e5936a94adee9c3fb15284a18d3c4720ee5d355b384fbf5cc038313c2003554",
+    "specs/omnicommerce-agent04-growth/push-delivery-receipts.sql": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+    "specs/omnicommerce-agent04-growth/support-fcm-uncertainty.sql": "d8f92f539186cfdd4c03566112ff10094d651aa1e1c945ee4150473f8cbe3905",
+    "scripts/fixtures/omnicommerce-push-native-schema.sql": "f976b4320b5f058eb8125f870fae74eb077ed5e3b1829ea640539005ffc0c331"
+  },
+  "postgres_binary_sha256": "21a6616e01429167f21739b5a6759c6a0ba96a198178bf01209cb5e144b51a69",
+  "port": 41711,
+  "exit_code": 0,
+  "finished_at": "2026-11-25T01:47:45.134577+00:00",
+  "log_sha256": "bbba6f977a1f7cf5936a4a09a608c68e0c23c6e36de81d93edbc16578b99cd2e"
+}

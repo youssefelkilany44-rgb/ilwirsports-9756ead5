@@ -57,6 +57,10 @@ SELECT test_assert(NOT has_function_privilege('anon','public.omni_save_mcp_push_
 SELECT test_assert(NOT has_function_privilege('authenticated','public.omni_save_mcp_push_draft(uuid,text,text,text,text,jsonb,uuid,jsonb,text,jsonb,text,text)','EXECUTE'),'authenticated SQL draft denied');
 SELECT test_assert(has_function_privilege('service_role','public.omni_save_mcp_push_draft(uuid,text,text,text,text,jsonb,uuid,jsonb,text,jsonb,text,text)','EXECUTE'),'service draft RPC granted');
 SELECT test_assert(NOT has_table_privilege('service_role','public.omni_mcp_push_draft_receipts','INSERT,UPDATE,DELETE'),'receipt direct mutation denied');
+SELECT test_assert(NOT has_function_privilege('anon','public.omni_mcp_push_producer_source_allowed(uuid)','EXECUTE')
+ AND NOT has_function_privilege('authenticated','public.omni_mcp_push_producer_source_allowed(uuid)','EXECUTE')
+ AND NOT has_function_privilege('service_role','public.omni_mcp_push_producer_source_allowed(uuid)','EXECUTE'),'source hook is private to canonical definer');
+SELECT test_assert(NOT public.omni_mcp_push_producer_source_allowed('ffffffff-ffff-4fff-8fff-ffffffffffff'),'missing campaign is not source-authorized');
 
 DO $$
 DECLARE r jsonb; c uuid; n integer; old_payload jsonb;
@@ -196,3 +200,38 @@ INSERT INTO fixture_saved VALUES('delayed-first',(fixture_save_draft(repeat('r',
 SELECT fixture_age_draft(campaign_id) FROM fixture_saved WHERE name='delayed-first';
 INSERT INTO fixture_saved VALUES('delayed-second',(fixture_save_draft(repeat('s',22),'00000000-0000-4000-8000-000000000010')->>'campaign_id')::uuid);
 SELECT fixture_age_draft(campaign_id) FROM fixture_saved WHERE name='delayed-second';
+
+-- These are fixture observations, not a new dispatch path. Each contention
+-- case has a fresh recipient, the real approval/snapshot/claim RPCs and one
+-- selected actual attempt. Only the lease duration or custom quiet boundary is
+-- shortened so an observed row wait can cross it without sleeping two minutes.
+CREATE TABLE fixture_start_waits (
+ name text PRIMARY KEY,campaign_id uuid NOT NULL,attempt_id uuid NOT NULL,
+ user_id uuid NOT NULL,boundary_at timestamptz,reserved_at timestamptz NOT NULL
+);
+CREATE FUNCTION public.fixture_prepare_start_wait(p_name text,p_nonce text,p_approval_nonce text,p_kind text) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE u uuid := gen_random_uuid(); c uuid; a uuid; boundary timestamptz; reserved timestamptz;
+BEGIN
+ PERFORM fixture_cancel_drafts();
+ DELETE FROM promo_delivery_reservations;
+ INSERT INTO profiles(id,display_name,username) VALUES(u,'Fixture wait recipient','fixture-wait-'||u);
+ INSERT INTO profiles_private(id) VALUES(u);
+ IF p_kind='quiet' THEN
+  boundary := clock_timestamp()+interval '3 seconds';
+  UPDATE profiles_private SET notif_quiet_start=(boundary AT TIME ZONE 'UTC')::time,
+   notif_quiet_end=((boundary+interval '1 minute') AT TIME ZONE 'UTC')::time,reminder_timezone='UTC' WHERE id=u;
+ END IF;
+ INSERT INTO fcm_tokens(user_id,token) VALUES(u,'fixture-wait-device-'||u);
+ c := (fixture_save_draft(p_nonce,'00000000-0000-4000-8000-000000000010')->>'campaign_id')::uuid;
+ PERFORM fixture_approve_draft(c,p_approval_nonce);
+ PERFORM fixture_prepare(c);
+ SELECT id INTO STRICT a FROM push_delivery_attempts WHERE campaign_id=c AND recipient_id=u;
+ IF p_kind='lease' THEN
+  boundary := clock_timestamp()+interval '1 second';
+  UPDATE push_delivery_attempts SET lease_until=boundary WHERE id=a;
+ END IF;
+ SELECT reserved_at INTO STRICT reserved FROM promo_delivery_reservations WHERE campaign_id=c AND user_id=u;
+ INSERT INTO fixture_start_waits VALUES(p_name,c,a,u,boundary,reserved);
+END;
+$$;
