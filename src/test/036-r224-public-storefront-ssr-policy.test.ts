@@ -77,7 +77,7 @@ describe("Spec036 R224: same public source for store SSR and browser",()=>{
    expect(storefront).toContain('data-ilwir-store-reveal=""');
    expect(storefront).toContain('initial={{ opacity: 0, y: 14 }}');
    expect(storefront).toContain("whileInView");
-   expect(storefront).toContain("useStorefrontHome(source, initialHome)");
+   expect(storefront).toMatch(/\buseStorefrontHome\(\s*source\s*,\s*initialHome\s*,?\s*\)/);
    expect(hook).toContain("normalizeLiveStorefrontHome(rows, content)");
  });
 });

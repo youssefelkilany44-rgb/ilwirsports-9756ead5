@@ -8764,3 +8764,10 @@ Skills applied: WorkBuddy Frontend Developer and Code Review Expert, using the a
 ## Agent03 R11 integrated source checkpoint — 25 November 2026 MYT
 
 Reviewed source assembly c9ebee59ff472c97dbbea544016fd0f28bc1f663 includes promoted hydration main, localized navigation, static model media, restricted disabled PDF prerequisites and product media actor fencing. Exact package pins, independent reviews, actual scoped results, preserved23+1 inherited lint failure, SQL checksums, owning-lane dependencies and remaining acceptance are in evidence/agent03-round11-source-checkpoint.md and its JSON companion. Final merged-runtime/full protected guard and normal push remain pending for the resulting clean evidence commit; their actual result must be read from the shared bus. Canonical783/Agent03147 preserved; no full-domain or live completion claim.
+
+
+### Agent03 delivery run01 follow-up — 2026-11-25T07:58:54.759Z
+
+Pinned candidate e44affa6ce43e80eae9401849739510dbe7d4421 received independent assembled-source APPROVE with no introduced P0/P1/P2. Actual delivery run01 then FAILED: review-diff exit 0, ten focused suites executed 96 tests, 95 passed and one failed. The only failure was the legacy SSR source-policy assertion requiring the exact one-line useStorefrontHome(source, initialHome) text after equivalent formatting wrapped the same two arguments. The full protected guard DID NOT RUN. Receipt R11-AGENT03-DELIVERY-RUN01-VALIDATION.json remains immutable; both child processes closed, cleanup was confirmed, and the lease was released at 2026-11-25T07:52:47.440Z.
+
+The assertion now accepts whitespace and an optional trailing comma while still requiring the exact hook and two ordered source/initialHome arguments. No production source, other assertion, guard or test selection changed. An independent reviewer approved the exact correction semantics; actual final diff binding and a fresh delivery run02 remain required. This correction does not convert run01 into a pass, erase inherited storefront lint debt, or imply production deployment, SQL application or live acceptance.
