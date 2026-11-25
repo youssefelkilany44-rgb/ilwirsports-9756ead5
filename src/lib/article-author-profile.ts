@@ -12,6 +12,8 @@ const shortText = (max: number, required = false) =>
     .min(required ? 1 : 0)
     .max(max)
     .refine(
+      // Plain-text labels deliberately reject every ASCII control character.
+      // eslint-disable-next-line no-control-regex
       (value) => !/[\u0000-\u001f\u007f]/.test(value),
       "Use plain text without control characters.",
     );

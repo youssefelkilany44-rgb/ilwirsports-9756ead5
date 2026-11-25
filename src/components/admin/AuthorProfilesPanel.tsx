@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
@@ -122,7 +122,7 @@ function ScopedAuthorProfilesPanel({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  function actorMatches() {
+  const actorMatches = useCallback(() => {
     const now = authBoot.getState();
     return (
       now.authConfirmed &&
@@ -130,30 +130,31 @@ function ScopedAuthorProfilesPanel({
       now.user?.id === actorId &&
       now.session?.user.id === actorId
     );
-  }
+  }, [actorId, actorRevision]);
   function current(lifetime = runtime.current.lifetime) {
     return runtime.current.active && runtime.current.lifetime === lifetime && actorMatches();
   }
   useLayoutEffect(() => {
-    runtime.current.active = true;
-    runtime.current.lifetime++;
+    const scope = runtime.current;
+    scope.active = true;
+    scope.lifetime++;
     const unsubscribe = authBoot.subscribe(() => {
       if (!actorMatches()) {
-        runtime.current.active = false;
-        runtime.current.lifetime++;
-        runtime.current.operation = null;
+        scope.active = false;
+        scope.lifetime++;
+        scope.operation = null;
         pendingRef.current = null;
         setInvalidated(true);
       }
     });
     return () => {
-      runtime.current.active = false;
-      runtime.current.lifetime++;
-      runtime.current.operation = null;
+      scope.active = false;
+      scope.lifetime++;
+      scope.operation = null;
       pendingRef.current = null;
       unsubscribe();
     };
-  }, [actorId, actorRevision]);
+  }, [actorMatches]);
 
   const guardedFetch = (guard: () => void) =>
     createActorScopedFetch({
