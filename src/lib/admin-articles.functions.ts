@@ -11,7 +11,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
-import { displayArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
+import { displayArticleAuthor, linkedArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
 import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
 import {
   articleKind,
@@ -640,19 +640,16 @@ export async function buildReadinessReport(p: ReadinessInput) {
     });
   }
 
-  // Article → Author edge (Person + ProfilePage JSON-LD)
+  // Article → Author edge (verified Person or Organization + ProfilePage).
   const authorName = (p.author_name ?? "").trim();
-  const authorSlug = authorName.toLowerCase().replace(/\s+/g, "-");
-  let authorProfileOk = false;
-  let authorDetail = "No author set";
-  if (authorName) {
-    if (authorSlug === "ilwir-editorial" || authorName === "ILWIR Editorial") {
-      authorProfileOk = true;
-      authorDetail = "Linked to /authors/ilwir-editorial (Person + ProfilePage)";
-    } else {
-      authorDetail = `Author "${authorName}" has no /authors/${authorSlug} profile page`;
-    }
-  }
+  // The public display fallback must not turn a missing byline into a verified author.
+  const authorProfile = authorName ? linkedArticleAuthor(authorName) : null;
+  const authorProfileOk = Boolean(authorProfile?.href);
+  const authorDetail = authorProfile?.href
+    ? `Linked to ${authorProfile.href} (${authorProfile.name === "ILWIR Editorial" ? "Organization" : "Person"} + ProfilePage)`
+    : authorName
+      ? `Author "${authorName}" has no verified profile page`
+      : "No author set";
   checks.push({
     key: "author_profile",
     label: "Author profile page (Article → Author)",
@@ -660,7 +657,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
     weight: 8,
     ok: authorProfileOk,
     detail: authorDetail,
-    fixHint: 'Set Author to "ILWIR Editorial" or create /authors/{slug} with bio + expertise',
+    fixHint: "Link the actual responsible author to a verified profile; do not replace a historical or independent byline.",
   });
 
   // ── Internal links
