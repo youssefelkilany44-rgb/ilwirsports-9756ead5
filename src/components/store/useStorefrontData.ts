@@ -53,6 +53,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
+      id: typeof i.id === 'string' ? i.id : undefined,
+      alt: typeof i.alt === 'string' ? i.alt : null,
       position: i.position ?? 0,
     })),
     thumb_url: typeof p.thumb_url === "string" && p.thumb_url.length > 0 ? p.thumb_url : null,
@@ -83,6 +85,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     video_aspect: typeof p.video_aspect === "number" && p.video_aspect > 0 ? p.video_aspect : null,
     primary_media: p.primary_media === "video" ? "video" : "image",
     metadata: p.metadata && typeof p.metadata === "object" ? p.metadata : null,
+    pillars: p.pillars ?? null,
+    faq: p.faq ?? null,
     customer_input_schema: p.customer_input_schema == null
       ? null : parsePublishedProductInput(p.customer_input_schema),
     // Honest badges + the real stock count are computed server-side; carry them
@@ -124,6 +128,7 @@ export type StorefrontSection = {
   image_url?: string | null;
   cta_label?: string | null;
   cta_href?: string | null;
+  featured_product_id?: string | null;
   sort?: number | null;
 };
 
@@ -144,7 +149,8 @@ function normalizeSection(s: any): StorefrontSection {
     sub: p.sub ?? p.subtitle ?? s.sub ?? null,
     image_url: p.image_url ?? p.hero_url ?? s.image_url ?? null,
     cta_label: p.cta_label ?? s.cta_label ?? null,
-    cta_href: p.cta_href ?? s.cta_href ?? null,
+    cta_href: p.cta_href ?? p.cta_url ?? s.cta_href ?? null,
+    featured_product_id: typeof p.featured_product_id === 'string' ? p.featured_product_id : null,
     sort: s.sort ?? null,
   };
 }

@@ -116,6 +116,13 @@ export function ProductGallery({
     ),
   );
   const [index, setIndex] = useState(0);
+  // Keep a stable frame across swipes. Use the primary artwork's actual aspect,
+  // rather than forcing square/landscape product photos into a portrait box.
+  const primaryUrl = images[0]?.url;
+  const [measuredPrimary, setMeasuredPrimary] = useState<{ url: string; ratio: number } | null>(null);
+  const frameRatio = measuredPrimary?.url === primaryUrl && measuredPrimary
+    ? measuredPrimary.ratio
+    : isBundledStoreLadderImage(primaryUrl) ? 1 : 0.8;
   const [viewerOpen, setViewerOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -356,7 +363,8 @@ export function ProductGallery({
           hero never changes with the selection — only the active frame does. */}
       <div
         ref={heroWrapRef}
-        className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
+        className="w-full overflow-hidden rounded-3xl bg-onyx ring-1 ring-border"
+        style={{ aspectRatio: frameRatio }}
         data-testid={heroOverride ? "pdp-gallery-hero-video" : "pdp-gallery-hero-stills"}
       >
         {heroOverride ? (
@@ -408,7 +416,15 @@ export function ProductGallery({
                         fetchPriority={heroEager && i === 0 ? "high" : "auto"}
                         decoding="async"
                         draggable={false}
-                        className="h-full w-full object-cover"
+                        onLoad={e => {
+                          if (i !== 0 || !primaryUrl) return;
+                          const img = e.currentTarget;
+                          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                            const ratio = clamp(img.naturalWidth / img.naturalHeight, 0.8, 1.5);
+                            setMeasuredPrimary(previous => previous?.url === primaryUrl && previous.ratio === ratio ? previous : { url: primaryUrl, ratio });
+                          }
+                        }}
+                        className="h-full w-full object-contain"
                       />
                     </picture>
                   </button>
@@ -504,7 +520,7 @@ export function ProductGallery({
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               ) : (
                 <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
@@ -547,7 +563,7 @@ export function ProductGallery({
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 </picture>
               </button>

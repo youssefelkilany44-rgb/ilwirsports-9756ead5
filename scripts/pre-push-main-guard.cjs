@@ -103,6 +103,15 @@ for (const g of GUARDS) {
 
 // 3. No TRUNCATE in new migration function bodies (lock pile-up hazard).
 const migDir = path.join(root, "supabase/migrations");
+// 3.0. Supabase tracks numeric versions, not full filenames. Fail closed before
+// any release (including quick checks) if two source migrations share a version.
+try {
+  ok(sh(`"${process.execPath}" scripts/verify-unique-migration-versions.cjs`, { timeout: 60_000 }));
+  sh(`"${process.execPath}" --test scripts/test-unique-migration-versions.cjs`, { timeout: 60_000 });
+  ok("migration-version guard negative controls");
+} catch (e) {
+  bad(`migration-version preflight failed:\n${String(e.stderr || e.stdout || e.message).slice(-2500)}`);
+}
 // Already-applied files whose TRUNCATE was superseded by a later forward
 // migration (never edit an applied file — its sha256 is pinned in the runbook).
 const SUPERSEDED = new Set([

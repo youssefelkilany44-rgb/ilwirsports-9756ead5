@@ -8437,3 +8437,20 @@ BLOCKED: Independent Agent 1 financial/RLS/refund review, target migration prefl
 ## Round 5 slice H - FCM transport receipt and credential isolation
 - Actual HTTP-v1 send requires project-scoped provider message name for acceptance; no device delivery or target attestation implied. Structured exact UNREGISTERED 404 token error alone enables cleanup; generic INVALID_ARGUMENT and topic errors cannot invalidate registrations. Unknown response/network/408/429/5xx fail closed without automatic send retry. Sanitized errors, strict runtime target, approved Google token endpoints and valid Google project ID; credential-identity cache and per-identity singleflight, 401 clears matching cached token for next request. No credentials used in tests or customer sends.
 - Independent Codex review target shape, concurrent identity exchange, project format and transient status classification corrected. Final 33/33 five suites exit0 with isolated actual transport fetch fixtures. No full integrated build or external provider/device acceptance. Remaining: atomic push tracking counters vs accepted count, ownership/rotation-safe invalid-token deletion, durable receipt history, complete bounded token/preferences reads and verified launch approval. T009/T017/T025 OPEN.
+
+### 2026-11-25 Spec037 A64-A70
+Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted storage renditions, adaptive featured/gallery frames, free-price display, QR policy, MCP media guidance. Fixed stale receipt mock and narrow skeleton. No migrations or payment changes. Release gate and deployment receipts remain separate.
+
+2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
+
+## 2026-11-25 MYT — Agent05 Release C: deployed MCP role guards
+
+- Adapted Agent01 `4fd652c3` admin/staff authorization correction onto current main `33922fc010cede2afc16c47b83fe684357e04dbe`; new modular principal is not in this release because its transport dependencies are not on main.
+- Explicit boolean role evidence, verified actor/token requirement and sanitized backend failures. Existing role sets and preview-auth guards retained; no SQL or registry change.
+- Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
+- NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
+- Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.
+
+## Agent04 R10 current-main reconciliation
+
+Merged current protected main 6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f into the maintained growth lane. Preserved both handoff histories. Auth conflict uses the exact current-main previewAuthStorage.ts implementation, including trusted editor origins, A-B-A revision checks and the retry-delay guard; the older lane restore does not replace the newer reviewed broker. Focused auth/main-role checks and final lane guard remain separately recorded. No production mutation or release is implied.

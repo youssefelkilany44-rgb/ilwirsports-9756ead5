@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
 import { buildIlwirStoreMediaPlan } from "@/lib/ilwir-store-brand";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 
@@ -7,7 +8,7 @@ export default defineTool({
   name: "ilwir_generate_product_media_plan",
   title: "ILWIR: generate product media plan",
   description:
-    "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Draft only; it never edits images or publishes products.",
+    "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Uses 1600x2000 4:5, whole product contained, truthful posters, readable text, no upscaling. Draft only; it never edits images or publishes products.",
   inputSchema: {
     product_id: z.string().uuid(),
     rights: z.enum(["owned", "licensed", "unknown"]).default("unknown"),
@@ -49,6 +50,7 @@ export default defineTool({
       return jsonResult(
         {
           ...plan,
+          media_guidance: PRODUCT_MEDIA_GUIDANCE,
           source: { product_id, updated_at: product.updated_at ?? null },
           next_action:
             "Use one shot prompt with an image-capable model, compare against the source, then attach only an approved public image URL to the product draft.",

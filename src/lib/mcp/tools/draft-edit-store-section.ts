@@ -20,7 +20,7 @@ export default defineTool({
   name: "draft_edit_store_section",
   title: "Draft: edit store homepage section",
   description:
-    "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run.",
+    "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run. To feature a published product use kind=hero_banner and payload.featured_product_id with the real active product UUID; preserve other payload fields. The public storefront resolves the current product image, title, price and link. Apply through the existing audited publication workflow.",
   inputSchema: {
     section_id: z.string().uuid(),
     patch: z

@@ -28,7 +28,7 @@ export default defineTool({
   name: "store_create_product_draft",
   title: "Create a product draft (inactive)",
   description:
-    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. " +
+    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. Select the correct product kind and fulfillment capabilities. After creation, use store_update_product_draft for factual benefits, pillars and FAQ; use save_product_draft.page_sections then publish_product_page for ordered content. Media: 1600x2000 (4:5), WebP/AVIF, whole product visible, no clipped text, specific alt text. " +
     describeProductContract(),
   inputSchema: {
     title: z.string().min(1).max(150),
