@@ -3,6 +3,8 @@ import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { createMediaActorScope, MediaActorScopeEnded } from "@/lib/store/media-actor-scope";
 import { isRasterMime } from "@/lib/store/media-raster";
+import { GLB_STATIC_PROFILE } from "@/lib/store/media-glb";
+import { StaticGlbViewer } from "@/components/media/StaticGlbViewer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -18,10 +20,11 @@ import {
   importMediaArtworkFn,
   getMediaLineageFn,
   backfillMediaReferenceSourceFn,
+  getMediaUploadCapabilitiesFn,
 } from "@/lib/store/media-library.functions";
 import {
   mediaMimes,
-  publicUploadMimes,
+  supportedPublicUploadMimes,
   MEDIA_MAX,
   type MediaAsset,
   type MediaMime,
@@ -72,7 +75,13 @@ function ScopedMediaLibrary({
     derive = scope.wrap(useServerFn(createMediaDerivativeFn)),
     importArtwork = scope.wrap(useServerFn(importMediaArtworkFn)),
     getLineage = scope.wrap(useServerFn(getMediaLineageFn)),
-    backfill = scope.wrap(useServerFn(backfillMediaReferenceSourceFn));
+    backfill = scope.wrap(useServerFn(backfillMediaReferenceSourceFn)),
+    readCapabilities = scope.wrap(useServerFn(getMediaUploadCapabilitiesFn));
+  const [modelState, setModelState] = useState<"unchecked" | "checking" | "available" | "unavailable">("unchecked");
+  const [listState, setListState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const modelsAvailable = !imagesOnly && modelState === "available";
+  const allowedMimes = supportedPublicUploadMimes(modelsAvailable).filter((value) => !imagesOnly || value.startsWith("image/"));
+  const capabilityCancel = useRef<(() => void) | null>(null);
   const [sourceUrl, setSourceUrl] = useState("");
   const [jobs, setJobs] = useState<Awaited<ReturnType<typeof listMediaJobsFn>>["items"]>([]),
     [jobNext, setJobNext] = useState<number | null>(0),
@@ -127,11 +136,49 @@ function ScopedMediaLibrary({
     }
   }
   async function load(offset = 0, archived = showArchived) {
-    const result = await list({
-      data: { search, offset, archived, ...(folder ? { folder } : {}), ...(mime ? { mime } : {}) },
-    });
-    setRows((prev) => (offset ? [...prev, ...result.items] : result.items));
-    setNext(result.nextOffset);
+    if (!offset) setListState("loading");
+    try {
+      const result = await list({
+        data: { search, offset, archived, ...(folder ? { folder } : {}), ...(mime ? { mime } : {}) },
+      });
+      setRows((prev) => (offset ? [...prev, ...result.items] : result.items));
+      setNext(result.nextOffset);
+      setListState("ready");
+    } catch (failure) {
+      if (!offset && scope.isCurrent()) {
+        setRows([]);
+        setNext(null);
+        setListState("unavailable");
+      }
+      throw failure;
+    }
+  }
+  async function checkModelSupport() {
+    if (imagesOnly || capabilityCancel.current || !scope.isCurrent()) return;
+    const ticket = scope.capture();
+    const controller = new AbortController();
+    let rejectStopped!: (reason: Error) => void;
+    const stopped = new Promise<never>((_, reject) => { rejectStopped = reject; });
+    const stop = () => {
+      controller.abort();
+      rejectStopped(new Error("Model support check ended."));
+    };
+    capabilityCancel.current = stop;
+    const timeout = setTimeout(stop, 4000);
+    setModelState("checking");
+    try {
+      const result = await scope.call(() => Promise.race([
+        readCapabilities({ signal: controller.signal }),
+        stopped,
+      ]));
+      setModelState(result.modelsAvailable === true && result.modelProfile === GLB_STATIC_PROFILE ? "available" : "unavailable");
+    } catch (failure) {
+      if (scope.isCurrent(ticket) && !(failure instanceof MediaActorScopeEnded))
+        setModelState("unavailable");
+    } finally {
+      clearTimeout(timeout);
+      if (capabilityCancel.current === stop) capabilityCancel.current = null;
+    }
   }
   async function loadJobs(offset = 0) {
     const result = await listJobs({ data: { offset } });
@@ -144,12 +191,15 @@ function ScopedMediaLibrary({
       await loadJobs();
     }),
   );
+  const initialCapabilities = useRef(checkModelSupport);
   useLayoutEffect(() => {
     scope.activate();
     const abortOwnTransfer = () => {
       const current = transfer.current;
       transfer.current = null;
       current?.abort();
+      capabilityCancel.current?.();
+      capabilityCancel.current = null;
     };
     const unsubscribe = authBoot.subscribe(() => {
       if (scope.isCurrent()) return;
@@ -168,6 +218,7 @@ function ScopedMediaLibrary({
   }, [scope]);
   useEffect(() => {
     void initialLoad.current();
+    void initialCapabilities.current();
   }, [scope]);
   async function finish(id: string) {
     setPhase("Verifying bytes and checksum");
@@ -181,15 +232,28 @@ function ScopedMediaLibrary({
   async function upload(file: File) {
     const ticket = scope.capture();
     if (!licensed) throw new Error("Confirm public rights first.");
-    if (!publicUploadMimes.some((m) => m === file.type) || file.size > MEDIA_MAX)
+    const reportedType = file.type.toLowerCase();
+    const modelFile = reportedType === "model/gltf-binary" ||
+      ((!reportedType || reportedType === "application/octet-stream") && /\.glb$/i.test(file.name));
+    const uploadMime = modelFile ? "model/gltf-binary" : reportedType;
+    if (!allowedMimes.some((value) => value === uploadMime) || file.size < 12 || file.size > MEDIA_MAX)
       throw new Error("Unsupported format or file exceeds 20 MB.");
+    let uploadFile = file;
+    if (modelFile) {
+      setPhase("Checking static model geometry");
+      const { inspectStaticGlb } = await scope.call(() => import("@/lib/store/media-glb"));
+      const bytes = await scope.call(() => file.arrayBuffer());
+      inspectStaticGlb(new Uint8Array(bytes));
+      scope.assertCurrent(ticket);
+      uploadFile = new File([file], file.name, { type: "model/gltf-binary", lastModified: file.lastModified });
+    }
     setPhase("Preparing private staging");
     const result = await create({
       data: {
         requestId: crypto.randomUUID(),
         name: file.name,
         folder: uploadFolder,
-        mime: file.type as MediaMime,
+        mime: uploadMime as MediaMime,
         bytes: file.size,
         publicLicensed: true,
       },
@@ -205,7 +269,7 @@ function ScopedMediaLibrary({
     await scope.call(() =>
       mediaSignedPut({
         url,
-        file,
+        file: uploadFile,
         apiKey,
         accessToken,
         onProgress: (p) => {
@@ -233,7 +297,12 @@ function ScopedMediaLibrary({
   <div className="space-y-2 rounded-lg border p-3">
    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={licensed} onChange={e=>setLicensed(e.target.checked)}/> I own or have permission to publish this file, and it contains no private or paid originals.</label>
    <label className="text-sm">Upload folder<input className={field} value={uploadFolder} onChange={e=>setUploadFolder(e.target.value)}/></label>
-   <label className="block text-sm">Choose file (images up to 8 MB / 4 MP; GIF up to 4 MB; video up to 20 MB, 180 seconds, 1080p-equivalent)<input type="file" className="block w-full" accept={publicUploadMimes.filter(m=>!imagesOnly||m.startsWith("image/")).join(",")} disabled={busy||!licensed} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(()=>upload(file))}}/></label>
+   <label className="block text-sm">Choose file (images up to 8 MB / 4 MP; GIF up to 4 MB; video up to 20 MB, 180 seconds, 1080p-equivalent)<input type="file" className="block w-full" accept={[...allowedMimes,...(modelsAvailable?[".glb"]:[])].join(",")} disabled={busy||!licensed} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(()=>upload(file))}}/></label>
+   {!imagesOnly&&<div className="space-y-2 rounded-lg border border-border p-3">
+    <p role="status" className="text-sm">{modelState==="available"?"Static GLB uploads are available.":modelState==="checking"?"Checking 3D upload support…":modelState==="unavailable"?"3D uploads are unavailable.":"3D upload support has not been checked."}</p>
+    <p className="text-xs text-muted-foreground">Static GLB models up to 20 MB, with embedded PNG or JPEG textures. Animation, external resources and compressed geometry are unsupported. Files are verified before publication.</p>
+    <button type="button" className={button} disabled={busy||modelState==="checking"} onClick={()=>void checkModelSupport()}>Check 3D upload support</button>
+   </div>}
    <label className="block text-sm">Import existing ILWIR artwork URL<input className={field} type="url" value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} placeholder="https://ilwirsports.app/store/..." /></label>
    <p className="text-xs text-muted-foreground">Direct public JPEG, PNG or WebP only, from ILWIR store or configured public artwork storage. No signed or arbitrary external URLs.</p>
    <button className={button} type="button" disabled={busy||!licensed||!sourceUrl.trim()} onClick={()=>void run(async()=>{setPhase("Importing and verifying artwork");const result=await importArtwork({data:{url:sourceUrl,folder:uploadFolder||"imports",publicLicensed:true}});setSelected(result.asset);setPhase("Verified import");setSourceUrl("");await load();await loadJobs()})}>Import artwork</button>
@@ -248,14 +317,16 @@ function ScopedMediaLibrary({
    {jobNext!==null&&<button type="button" className={button} disabled={busy} onClick={()=>void run(()=>loadJobs(jobNext))}>More jobs</button>}
   </details>
   {error&&<p role="alert" className="break-words text-sm text-rose-300">{error}</p>}
-  {!visible.length&&<p className="text-sm text-muted-foreground">No matching media.</p>}
-  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{visible.map(a=><button type="button" className="min-w-0 rounded-lg border p-2 text-left" key={a.id} onClick={()=>setSelected(a)}>{a.mime.startsWith("image/")?<img src={a.publicUrl} alt={a.alt||a.name} loading="lazy" className="h-24 w-full rounded object-contain"/>:<span className="flex h-24 items-center justify-center text-xs">{a.mime}</span>}<span className="block break-all text-xs">{a.name}</span></button>)}</div>
-  {next!==null&&<button className={button} type="button" disabled={busy} onClick={()=>void run(()=>load(next))}>Load more</button>}
+  {listState==="loading"&&<p role="status" className="text-sm text-muted-foreground">Loading media…</p>}
+  {listState==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">The media list could not be loaded. Apply the filters to retry.</p>}
+  {listState==="ready"&&!visible.length&&<p className="text-sm text-muted-foreground">No matching media.</p>}
+  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{visible.map(a=><button type="button" className="min-w-0 rounded-lg border p-2 text-left" key={a.id} disabled={busy} onClick={()=>{if(scope.isCurrent())setSelected(a)}}>{a.mime.startsWith("image/")?<img src={a.publicUrl} alt={a.alt||a.name} loading="lazy" className="h-24 w-full rounded object-contain"/>:<span className="flex h-24 items-center justify-center text-xs">{a.mime}</span>}<span className="block break-all text-xs">{a.name}</span></button>)}</div>
+  {listState==="ready"&&next!==null&&<button className={button} type="button" disabled={busy} onClick={()=>void run(()=>load(next))}>Load more</button>}
   {selected&&<fieldset className="space-y-2 rounded-xl border p-3"><legend>File details</legend>
-   {selected.mime.startsWith("image/")?<img className="max-h-56 max-w-full rounded" src={selected.publicUrl} alt={selected.alt||selected.name}/>:selected.mime.startsWith("video/")?<video controls playsInline preload="metadata" src={selected.publicUrl} className="max-h-56 w-full" aria-label={selected.name}/>:<a href={selected.publicUrl} target="_blank" rel="noopener noreferrer">Open public document</a>}
+   {selected.mime.startsWith("image/")?<img className="max-h-56 max-w-full rounded" src={selected.publicUrl} alt={selected.alt||selected.name}/>:selected.mime.startsWith("video/")?<video controls playsInline preload="metadata" src={selected.publicUrl} className="max-h-56 w-full" aria-label={selected.name}/>:selected.mime==="model/gltf-binary"?<StaticGlbViewer asset={{publicUrl:selected.publicUrl,sha256:selected.sha256,bytes:selected.bytes,inspection:selected.inspection??null,name:selected.name,alt:selected.alt}} scopeKey={actor+":"+actorRevision+":"+selected.id}/>:<a href={selected.publicUrl} target="_blank" rel="noopener noreferrer">Open public document</a>}
    <p className="break-all text-xs">{selected.mime} · {selected.bytes.toLocaleString()} bytes · SHA-256 {selected.sha256}</p>
    <label className="block text-sm">Name<input className={field} value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})}/></label><label className="block text-sm">Folder<input className={field} value={selected.folder} onChange={e=>setSelected({...selected,folder:e.target.value})}/></label><label className="block text-sm">Alternative text<input className={field} value={selected.alt} onChange={e=>setSelected({...selected,alt:e.target.value})}/></label>
-   <div className="grid grid-cols-2 gap-2">{(["focal_x","focal_y"] as const).map(key=><label key={key} className="text-sm">{key==="focal_x"?"Horizontal focal point":"Vertical focal point"}<input className="w-full" type="range" min="0" max="1" step=".01" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})}/></label>)}</div>
+   {selected.mime!=="model/gltf-binary"&&<div className="grid grid-cols-2 gap-2">{(["focal_x","focal_y"] as const).map(key=><label key={key} className="text-sm">{key==="focal_x"?"Horizontal focal point":"Vertical focal point"}<input className="w-full" type="range" min="0" max="1" step=".01" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})}/></label>)}</div>}
    <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const a=await edit({data:{id:selected.id,expected:selected.version,name:selected.name,folder:selected.folder,alt:selected.alt,focalX:selected.focal_x,focalY:selected.focal_y,archived:selected.archived}});setSelected(a);await load()})}>Save details</button>
             {onSelect &&
               !selected.archived &&
