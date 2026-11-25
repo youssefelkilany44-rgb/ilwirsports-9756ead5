@@ -39,13 +39,15 @@ export const confirmAuthorProfileMutationFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     (await import("./article-author-profile.server")).confirmAuthorProfileMutation(context.userId, data.request, data.token));
 
-export const getAuthorProfileOperationFn = createServerFn({ method: "GET" })
+// Recovery carries the exact private draft/approval payload; keep it out of URL logs.
+export const getAuthorProfileOperationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => authorProfileMutationSchema.parse(input))
   .handler(async ({ context, data }) =>
     (await import("./article-author-profile.server")).getAuthorProfileOperation(context.userId, data));
 
-export const readPublicAuthorProfileFn = createServerFn({ method: "GET" })
+// Staff may look up an unpublished manual byline. The projection stays public and read-only.
+export const readPublicAuthorProfileFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => publicAuthorLookupSchema.parse(input))
   .handler(async ({ data }) =>
     (await import("./article-author-profile.server")).readPublicAuthorProfile(data));
