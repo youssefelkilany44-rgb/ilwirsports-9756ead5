@@ -8511,3 +8511,15 @@ Earlier pending-stage statements above are historical source checkpoints. Exact6
 ## Agent05 R10 release/SQL receipt reconciliation
 
 Release C6ccf312 is verified published on both domains with exact runtime fingerprint,29/29 guest smoke, one authenticated admin store_remote_health call and4/4 HTTP401 denial probes. Four exact media phases are applied and target-catalog matched;14 sources have zero backfill scanned. Root appended scoped evidence to28 original requirement IDs without any whole-row LIVE_VERIFIED promotion. Original783 obligations/owners/provenance and earlier evidence are retained. The inventory now preserves IN_PROGRESS status; regeneration must preserve this checkpoint. Canonical ops registration, D/E release, authenticated media acceptance and actual elapsed soak remain separate open gates. See the new production receipts and updated T036/T038/T039/T044.
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+
+## Agent05 Release D integration checkpoint
+
+Customer-note source correction d7738d4 is merged into the integration candidate with both handoff append histories retained. Exact independent corrected-source approval and9/9focused evidence exist. The coordinator bridge still must finish the exact full D guard and normal feature push before root main promotion/deployment. This merge is not a live acceptance receipt.
