@@ -5,14 +5,28 @@ unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEF
 cd "$(dirname "$0")/.."
 db="omni_media_refs_qa_${BASHPID}_$(date +%s)"
 tmp="$(mktemp -d)"
-# Separate Unix-socket-only server: never change cluster-wide roles used by
-# other agents. Production service_role is BYPASSRLS; reproduce it faithfully.
+# Isolated server: Unix socket by default, or explicitly selected loopback TCP.
+# Never change cluster-wide roles used by other agents. Production service_role
+# is BYPASSRLS; reproduce it faithfully.
 bin="${ILWIR_MEDIA_PG_BINDIR:-$(pg_config --bindir)}"
 expected_version="${ILWIR_MEDIA_EXPECTED_PG_VERSION:-17.6}"
 trap 'rc=$?; if [[ $rc != 0 ]]; then cat "$tmp/one" "$tmp/two" "$tmp/denied" "$tmp/server.log" 2>/dev/null || true; fi; "$bin/pg_ctl" -D "$tmp/pg" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+transport="${ILWIR_MEDIA_PG_TRANSPORT:-unix}"
+if [[ "$transport" == tcp ]]; then
+ port="${ILWIR_MEDIA_PG_PORT:?Set an unused loopback port for the isolated server}"
+ if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || (( port<1024 || port>65535 )); then
+  echo 'Invalid isolated PostgreSQL port' >&2; exit 1
+ fi
+ server_options="-h 127.0.0.1 -p $port -c unix_socket_directories='' -c shared_buffers=16MB -c max_connections=10"
+ export PGHOST=127.0.0.1 PGPORT="$port"
+elif [[ "$transport" == unix ]]; then
+ server_options="-k $tmp -h '' -c shared_buffers=16MB -c max_connections=10"
+ export PGHOST="$tmp"
+else
+ echo 'Invalid isolated PostgreSQL transport' >&2; exit 1
+fi
 "$bin/initdb" -D "$tmp/pg" -A trust --no-locale >/dev/null
-"$bin/pg_ctl" -D "$tmp/pg" -l "$tmp/server.log" -o "-k $tmp -h '' -c shared_buffers=16MB -c max_connections=10" -w start >/dev/null
-export PGHOST="$tmp"
+"$bin/pg_ctl" -D "$tmp/pg" -l "$tmp/server.log" -o "$server_options" -w start >/dev/null
 "$bin/createdb" "$db"
 q(){ "$bin/psql" -X -v ON_ERROR_STOP=1 -At -d "$db" "$@"; }
 q -c 'SELECT version();'
