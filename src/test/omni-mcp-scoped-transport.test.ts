@@ -15,6 +15,7 @@ const CUSTOMER="11111111-1111-4111-8111-111111111111";
 const MANAGER="22222222-2222-4222-8222-222222222222";
 const HOST="33333333-3333-4333-8333-333333333333";
 const ADMIN="44444444-4444-4444-8444-444444444444";
+const SUPER_ADMIN = "88888888-8888-4888-8888-888888888888";
 const OUTAGE="55555555-5555-4555-8555-555555555555";
 const DUAL="66666666-6666-4666-8666-666666666666";
 const MALFORMED="77777777-7777-4777-8777-777777777777";
@@ -50,7 +51,16 @@ const resolver=vi.fn(async(ctx:any,full:boolean):Promise<OmniVerifiedPrincipal>=
   const sub=ctx.getUserId();
   if(sub===OUTAGE&&full)throw new Error("role outage");
   if(sub===MALFORMED&&full)return {authenticated:true,staffRole:null,staffRoles:null,isHost:false} as unknown as OmniVerifiedPrincipal;
-  const roles=full&&sub===ADMIN?["admin"]:full&&sub===MANAGER?["store_manager"]:full&&sub===DUAL?["store_manager","tournament_manager"]:[];
+  const roles =
+    full && sub === ADMIN
+      ? ["admin"]
+      : full && sub === SUPER_ADMIN
+        ? ["super_admin"]
+        : full && sub === MANAGER
+          ? ["store_manager"]
+          : full && sub === DUAL
+            ? ["store_manager", "tournament_manager"]
+            : [];
   return {authenticated:true,staffRole:roles[0]??null,staffRoles:roles,isHost:full&&sub===HOST};
 });
 const route=createOmniScopedTransport(server,buildOmniRegistry(tools),{
@@ -137,6 +147,116 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
       expect(JSON.stringify(r)).not.toContain("PRIVATE_URL");
       expect(query.eq).toHaveBeenCalledWith("id",id);
     }finally{db.mockRestore();guard.mockRestore();}
+  });
+  it("lists and calls the actual reward-scope resolver only for admin and super_admin through signed SDK transport", async () => {
+    const tool = (await import("@/lib/mcp/tools/admin-resolve-free-product-reward-scope")).default;
+    const echo = (await import("@/lib/mcp/tools/echo")).default;
+    const backend = await import("@/lib/mcp/tools/_admin");
+    const service = await import("@/lib/store/free-reward-policy.server");
+    const fixture = await import("./fixtures/free-reward-scope");
+    const input = {
+      source_product_id: fixture.SOURCE,
+      currency: "MYR",
+      scope: { version: 1, product_ids: [fixture.PRODUCT], collection_ids: [fixture.COLLECTION] },
+    };
+    const resolved = fixture.resolution();
+    // Preserve the actual requireStaff guard. Only its database role evidence
+    // and the already separately tested shared resolver boundary are stubbed.
+    const roleRpc = vi.fn(async (name: string, args: { _user_id: string; _role: string }) => {
+      expect(name).toBe("has_role");
+      return {
+        data:
+          (args._user_id === ADMIN && args._role === "admin") ||
+          (args._user_id === SUPER_ADMIN && args._role === "super_admin"),
+        error: null,
+      };
+    });
+    const roleDb = vi
+      .spyOn(backend, "supabaseForUser")
+      .mockReturnValue({ rpc: roleRpc } as unknown as ReturnType<typeof backend.supabaseForUser>);
+    const resolve = vi.spyOn(service, "resolveFreeRewardScope").mockResolvedValue(resolved);
+    try {
+      const actualServer = defineMcp({
+        name: "reward-scope-contract",
+        title: "Reward scope",
+        version: "1.0.0",
+        instructions: "Reward scope",
+        metrics: false,
+        auth: server.auth,
+        // Keep the real public tool present, as in production. A zero-tool SDK
+        // definition has no tools/list handler and returns Method not found.
+        tools: [echo, tool],
+      });
+      const actualRoute = createOmniScopedTransport(actualServer, buildOmniRegistry([echo, tool]), {
+        resolve: resolver,
+        binding: { resource: RESOURCE, exclusiveClients: ["exclusive-ilwir-test"] },
+        options: { resourcePath: "/mcp", metadataPath: "/.well-known/oauth-protected-resource" },
+      });
+      // Expected eligibility is explicit here, independent of LEGACY_POLICIES.
+      for (const [role, sub, allowed] of [
+        ["customer", CUSTOMER, false],
+        ["host", HOST, false],
+        ["store_manager", MANAGER, false],
+        ["admin", ADMIN, true],
+        ["super_admin", SUPER_ADMIN, true],
+      ] as const) {
+        roleDb.mockClear();
+        roleRpc.mockClear();
+        resolve.mockClear();
+        const access = await token(sub);
+        const listing = await json(
+          await actualRoute.mcp({ request: req("POST", RESOURCE, access, rpc("tools/list")) }),
+        );
+        expect(listing, `${role}: ${JSON.stringify(listing)}`).toHaveProperty("result.tools");
+        expect(
+          listing.result.tools.map((item: { name: string }) => item.name),
+          role,
+        ).toEqual(allowed ? [echo.name, tool.name] : [echo.name]);
+        if (allowed) {
+          const listed = listing.result.tools.find(
+            (item: { name: string }) => item.name === tool.name,
+          );
+          expect(listed).toMatchObject({
+            name: tool.name,
+            annotations: { readOnlyHint: true, destructiveHint: false },
+          });
+          expect(listed.outputSchema.properties.result).toBeDefined();
+        }
+        const reply = await json(
+          await actualRoute.mcp({
+            request: req(
+              "POST",
+              RESOURCE,
+              access,
+              rpc("tools/call", { name: tool.name, arguments: input }),
+            ),
+          }),
+        );
+        if (!allowed) {
+          expect(reply.result?.isError ?? Boolean(reply.error), role).toBe(true);
+          expect(reply.result?.structuredContent?.result).toBeUndefined();
+          expect(roleDb, role).not.toHaveBeenCalled();
+          expect(roleRpc, role).not.toHaveBeenCalled();
+          expect(resolve, role).not.toHaveBeenCalled();
+        } else {
+          expect(reply.result.isError, role).not.toBe(true);
+          expect(reply.result.structuredContent.result, role).toEqual(resolved);
+          expect(resolve, role).toHaveBeenCalledTimes(1);
+          expect(resolve, role).toHaveBeenCalledWith(sub, input);
+          expect(roleRpc.mock.calls, role).toEqual(
+            sub === ADMIN
+              ? [["has_role", { _user_id: ADMIN, _role: "admin" }]]
+              : [
+                  ["has_role", { _user_id: SUPER_ADMIN, _role: "admin" }],
+                  ["has_role", { _user_id: SUPER_ADMIN, _role: "super_admin" }],
+                ],
+          );
+        }
+      }
+    } finally {
+      resolve.mockRestore();
+      roleDb.mockRestore();
+    }
   });
   it("filters raw tools/list for each verified principal and never advertises probe",async()=>{
     const names=async(sub:string)=>{

@@ -18,7 +18,9 @@ for required in \
   docs/agentic/omnicommerce/welcome-eligibility-candidate.sql \
   docs/agentic/omnicommerce/welcome-money-integrity-candidate.sql \
   docs/agentic/omnicommerce/free-reward-core-candidate.sql \
-  docs/agentic/omnicommerce/free-reward-issued-terms-candidate.sql
+  docs/agentic/omnicommerce/free-reward-issued-terms-candidate.sql \
+  docs/agentic/omnicommerce/free-reward-scope-candidate.sql \
+  scripts/test-omnicommerce-free-reward-scope-native.additions.sh
 do
   [[ -f "$required" ]] || { echo "Missing integration dependency: $required" >&2; exit 1; }
 done
@@ -645,4 +647,5 @@ pass 'observed normal/personalized advisory contention retains one shared welcom
 
 assert_eq "$(grant_row "$u")" "$issued_original" 'original grant changed during the suite'
 assert_eq "$(grant_row "$fresh")" "$issued_fresh" 'later grant changed during the suite'
+source scripts/test-omnicommerce-free-reward-scope-native.additions.sh
 echo "PASS: $checks native free-reward groups completed in disposable database $db"

@@ -96,6 +96,13 @@ add(["store_add_order_note"], {
   resource_scope:
     "append-only authorized order note; actor-bound signed confirmation and durable operation receipt",
 });
+add(["admin_resolve_free_product_reward_scope"], {
+  domain: "merchant",
+  access: "admin",
+  audience: ADMIN,
+  authority: "requireStaff(ctx, admin/super_admin) and reward scope assertAdmin authority",
+  resource_scope: "read-only complete paid product and collection reward scope; no costs approved",
+});
 add(["admin_get_free_product_reward", "admin_set_free_product_reward"], {
   domain: "merchant",
   access: "admin",

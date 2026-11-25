@@ -4578,10 +4578,10 @@
     {
       "name": "admin_get_free_product_reward",
       "file": "admin-get-free-product-reward.ts",
-      "handler_line": 5,
-      "source_sha256": "15642306129ee6f14b51e327834ed736e9a3740fce2776c2ae456ee5acb43c16",
+      "handler_line": 19,
+      "source_sha256": "6eee8e2f8f2388a316344e9f5a721f903f5f02b83d4df9be468dff5853db0086",
       "input_schema_sha256": "406036d36170d81f14fbce3a85a8ce0665151021027ccbd26473d4a27607426a",
-      "output_schema_sha256": "020f760b6b237b94033c0d91657a899992fa6e6937cb317c7ba58215910b3050",
+      "output_schema_sha256": "b32883f69697385f463e924fe93aeb52a735c1faba9a5534ea542d314e80597e",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -4594,14 +4594,15 @@
       },
       "annotations": {
         "readOnlyHint": true,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       },
       "guard_evidence": [
         {
           "expression": "requireStaff",
-          "arguments": "ctx, [\"admin\",\"super_admin\"]",
-          "line": 5
+          "arguments": "ctx, [\"admin\", \"super_admin\"]",
+          "line": 20
         }
       ],
       "risk": "read",
@@ -4614,10 +4615,10 @@
     {
       "name": "admin_set_free_product_reward",
       "file": "admin-set-free-product-reward.ts",
-      "handler_line": 21,
-      "source_sha256": "e31f3322f98b2ad27f5835edf170da359b66b4a5a948cf8f3f35bf90ee9fe42e",
-      "input_schema_sha256": "216ce7c4cdceabff69a3d38a6f81fb1b54a0423177756d4b387c6278cf9f3788",
-      "output_schema_sha256": "b3075e4d6b1916324dba2b549fb7c0435cf197af32a9f5dd58aabf9fe94a2878",
+      "handler_line": 23,
+      "source_sha256": "ca0e08103f2fc1bd03b3538ec67b6f68aec2ca1cac1d58e46d0d20e84a07a359",
+      "input_schema_sha256": "da361c97ea8320604da16687c70714e7aaf68192f886a17bf687c1aee111a1b1",
+      "output_schema_sha256": "3cccdc91aaeeb51f17973248126880fa2ba983d84ec3db9a68d395901a0d6fbd",
       "policy": {
         "domain": "merchant",
         "access": "admin",
@@ -4638,10 +4639,47 @@
         {
           "expression": "requireStaff",
           "arguments": "ctx, [\"admin\", \"super_admin\"]",
-          "line": 22
+          "line": 24
         }
       ],
       "risk": "operation_specific_review_required",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "admin_resolve_free_product_reward_scope",
+      "file": "admin-resolve-free-product-reward-scope.ts",
+      "handler_line": 23,
+      "source_sha256": "ce70e09f123bb6ef381693eb01dc18242d9c9f01c00ae804245e962b6d478185",
+      "input_schema_sha256": "f4640a22b112864331994d17fef1e4232ec2ca9b0097d55bf6c959e1befa35c8",
+      "output_schema_sha256": "3f82a4bdd1406bcff9eff69b43a8fad78a3ce2ff84adfc60c7d286a92b622d23",
+      "policy": {
+        "domain": "merchant",
+        "access": "admin",
+        "authority": "requireStaff(ctx, admin/super_admin) and reward scope assertAdmin authority",
+        "resource_scope": "read-only complete paid product and collection reward scope; no costs approved",
+        "audience": [
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, [\"admin\", \"super_admin\"]",
+          "line": 24
+        }
+      ],
+      "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
       "schema_status": "declared_output",

@@ -12,12 +12,22 @@ import "@testing-library/jest-dom/vitest";
 import { FreeRewardControls } from "@/routes/admin.store.products/-free-reward-controls";
 import type { FreeRewardPolicy, FreeRewardPolicyResult } from "@/lib/store/free-reward-policy";
 
-const transport = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
+const transport = vi.hoisted(() => ({
+  read: vi.fn(),
+  write: vi.fn(),
+  resolve: vi.fn(),
+  products: vi.fn(),
+  collections: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/store/free-reward.functions", () => ({
   getFreeProductRewardPolicy: transport.read,
   manageFreeProductRewardPolicy: transport.write,
+  resolveFreeProductRewardScope: transport.resolve,
 }));
+
+vi.mock("@/lib/admin.functions", () => ({ listProducts: transport.products }));
+vi.mock("@/lib/store-admin.functions", () => ({ listCollections: transport.collections }));
 
 const SOURCE = "11111111-1111-4111-8111-111111111111";
 const OTHER_SOURCE = "22222222-2222-4222-8222-222222222222";
@@ -47,6 +57,7 @@ function policy(overrides: Partial<FreeRewardPolicy> = {}): FreeRewardPolicy {
 function record(source = SOURCE, overrides: Partial<FreeRewardPolicy> = {}) {
   return {
     ...policy(overrides),
+    scope: null,
     source_product_id: source,
     revision: REVISION,
     updated_by: ACTOR,
@@ -112,6 +123,9 @@ async function open(scope: ReturnType<typeof within>) {
 }
 
 beforeEach(() => {
+  transport.resolve.mockReset();
+  transport.products.mockReset().mockResolvedValue([]);
+  transport.collections.mockReset().mockResolvedValue([]);
   transport.read.mockReset().mockImplementation(async ({ data }) => record(data.source_product_id));
   transport.write.mockReset().mockRejectedValue(new Error("Unexpected reward policy command"));
 });

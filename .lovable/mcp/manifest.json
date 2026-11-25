@@ -10503,9 +10503,10 @@
       {
         "name": "admin_get_free_product_reward",
         "title": "Read free-product reward policy",
-        "description": "Admin only. Read saved policy, revision and approved cost evidence; null means no policy. No change or activation.",
+        "description": "Admin/super_admin only. Read the saved revision, approved unit costs and evidence, and frozen product/collection scope. A null scope is the legacy explicit-variant mode; do not invent historical collection membership. A null policy means none is saved. Policy edits affect future grants only; issued terms remain fixed. Reading does not refresh scope, activate a policy, or publish catalog items.",
         "annotations": {
           "readOnlyHint": true,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         },
@@ -10582,6 +10583,76 @@
                       "type": "string",
                       "maxLength": 250
                     },
+                    "scope": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "number",
+                              "const": 1
+                            },
+                            "product_ids": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/properties/policy/anyOf/0/properties/targets/items/properties/variant_id"
+                              },
+                              "maxItems": 50
+                            },
+                            "collection_ids": {
+                              "$ref": "#/properties/policy/anyOf/0/properties/scope/anyOf/0/properties/product_ids"
+                            },
+                            "catalog_revision": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "resolved_targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "variant_id": {
+                                    "$ref": "#/properties/policy/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                  },
+                                  "product_id": {
+                                    "$ref": "#/properties/policy/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                  },
+                                  "collection_id": {
+                                    "anyOf": [
+                                      {
+                                        "$ref": "#/properties/policy/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "variant_id",
+                                  "product_id",
+                                  "collection_id"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "product_ids",
+                            "collection_ids",
+                            "catalog_revision",
+                            "resolved_targets"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
                     "source_product_id": {
                       "$ref": "#/properties/policy/anyOf/0/properties/targets/items/properties/variant_id"
                     },
@@ -10626,7 +10697,7 @@
       {
         "name": "admin_set_free_product_reward",
         "title": "Preview and confirm free-product reward policy",
-        "description": "Admin only. Set 5% or 10% account-bound free-to-paid reward, expiry, explicit target variant costs and positive margin floor. Preview first; confirm exact policy, revision and token with explicit owner cost approval when enabling. Policy changes apply to future grants only. Issued grants retain their original discount, expiry, eligible variants, approved costs and retained margin terms. Disabling stops future grants without changing issued terms. No global code changes or automatic activation.",
+        "description": "Admin/super_admin only. Set a 5% or 10% account-bound free-to-paid reward, expiry, owner-approved whole-cent unit costs and positive margin floor. For product/collection selection, first call admin_resolve_free_product_reward_scope, retain its full scope unchanged, and supply exactly one numeric cost for every resolved variant in resolver order. Null/omitted scope is legacy explicit-variant mode only; an existing scoped policy cannot discard its scope. Preview first; confirm the exact proposed policy, expected revision and signed token, with APPROVE REWARD COSTS when enabling. Refreshing membership creates a new approval; issued grants keep their original discount, expiry, eligible variants, costs and margin floor. Disabling stops future grants only. To disable without re-expanding changed collections, copy all saved terms/scope exactly and change only enabled to false. No global code change or automatic activation. For an unknown result, retain the exact request and reconcile its receipt before another approval.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -10692,6 +10763,75 @@
                 "cost_evidence": {
                   "type": "string",
                   "maxLength": 250
+                },
+                "scope": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "product_ids": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/properties/source_product_id"
+                          },
+                          "maxItems": 50
+                        },
+                        "collection_ids": {
+                          "$ref": "#/properties/policy/properties/scope/anyOf/0/properties/product_ids"
+                        },
+                        "catalog_revision": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "resolved_targets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "variant_id": {
+                                "$ref": "#/properties/policy/properties/scope/anyOf/0/properties/product_ids/items"
+                              },
+                              "product_id": {
+                                "$ref": "#/properties/policy/properties/scope/anyOf/0/properties/product_ids/items"
+                              },
+                              "collection_id": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/properties/policy/properties/scope/anyOf/0/properties/product_ids/items"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "variant_id",
+                              "product_id",
+                              "collection_id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 50
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "product_ids",
+                        "collection_ids",
+                        "catalog_revision",
+                        "resolved_targets"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -10800,6 +10940,76 @@
                               "type": "string",
                               "maxLength": 250
                             },
+                            "scope": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "version": {
+                                      "type": "number",
+                                      "const": 1
+                                    },
+                                    "product_ids": {
+                                      "type": "array",
+                                      "items": {
+                                        "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                                      },
+                                      "maxItems": 50
+                                    },
+                                    "collection_ids": {
+                                      "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/scope/anyOf/0/properties/product_ids"
+                                    },
+                                    "catalog_revision": {
+                                      "type": "string",
+                                      "pattern": "^[a-f0-9]{64}$"
+                                    },
+                                    "resolved_targets": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "variant_id": {
+                                            "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                          },
+                                          "product_id": {
+                                            "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                          },
+                                          "collection_id": {
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/scope/anyOf/0/properties/product_ids/items"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "variant_id",
+                                          "product_id",
+                                          "collection_id"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 50
+                                    }
+                                  },
+                                  "required": [
+                                    "version",
+                                    "product_ids",
+                                    "collection_ids",
+                                    "catalog_revision",
+                                    "resolved_targets"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
                             "source_product_id": {
                               "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
                             },
@@ -10856,6 +11066,16 @@
                         },
                         "cost_evidence": {
                           "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/cost_evidence"
+                        },
+                        "scope": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/scope/anyOf/0"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -10931,6 +11151,270 @@
                   "additionalProperties": false
                 }
               ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "admin_resolve_free_product_reward_scope",
+        "title": "Resolve eligible reward products and collections",
+        "description": "Admin/super_admin only. Read the complete eligible variant union for exact existing product and collection IDs in a free-product reward policy. Returns a bounded scope snapshot, SQL catalog revision, original product/collection identities, current labels/prices and unknown unit costs (null). More than 50 eligible variants is refused, never truncated. Do not infer costs from selling prices. Resolution does not approve a policy or publish any product/collection. Review every cost, then preview and explicitly confirm admin_set_free_product_reward with this full scope. Existing issued rewards keep their approved scope; membership is not re-expanded at redemption.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source_product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "scope": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "number",
+                  "const": 1
+                },
+                "product_ids": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/source_product_id"
+                  },
+                  "maxItems": 50
+                },
+                "collection_ids": {
+                  "$ref": "#/properties/scope/properties/product_ids"
+                }
+              },
+              "required": [
+                "version",
+                "product_ids",
+                "collection_ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source_product_id",
+            "currency",
+            "scope"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "product_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "maxItems": 50
+                    },
+                    "collection_ids": {
+                      "$ref": "#/properties/result/properties/scope/properties/product_ids"
+                    },
+                    "catalog_revision": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "resolved_targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "variant_id": {
+                            "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                          },
+                          "product_id": {
+                            "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                          },
+                          "collection_id": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "variant_id",
+                          "product_id",
+                          "collection_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "product_ids",
+                    "collection_ids",
+                    "catalog_revision",
+                    "resolved_targets"
+                  ],
+                  "additionalProperties": false
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                      },
+                      "product_id": {
+                        "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                      },
+                      "collection_id": {
+                        "$ref": "#/properties/result/properties/scope/properties/resolved_targets/items/properties/collection_id"
+                      },
+                      "product_title": {
+                        "type": "string"
+                      },
+                      "product_status": {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "scheduled",
+                          "published",
+                          "archived"
+                        ]
+                      },
+                      "is_active": {
+                        "type": "boolean"
+                      },
+                      "catalog_visible": {
+                        "type": "boolean"
+                      },
+                      "variant_size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "variant_color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit_price_cents": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "unit_cost_cents": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "product_id",
+                      "collection_id",
+                      "product_title",
+                      "product_status",
+                      "is_active",
+                      "catalog_visible",
+                      "variant_size",
+                      "variant_color",
+                      "unit_price_cents",
+                      "currency",
+                      "unit_cost_cents"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "collections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "$ref": "#/properties/result/properties/targets/items/properties/product_status"
+                      },
+                      "draft_of": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/result/properties/scope/properties/product_ids/items"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "slug",
+                      "status",
+                      "draft_of"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "target_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "target_limit": {
+                  "type": "number",
+                  "const": 50
+                }
+              },
+              "required": [
+                "scope",
+                "targets",
+                "collections",
+                "target_count",
+                "target_limit"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

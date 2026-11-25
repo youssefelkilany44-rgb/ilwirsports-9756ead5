@@ -193,6 +193,7 @@ import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminSetProductPaymentRailsTool from "./tools/admin-set-product-payment-rails";
 import adminGetFreeProductRewardTool from "./tools/admin-get-free-product-reward";
 import adminSetFreeProductRewardTool from "./tools/admin-set-free-product-reward";
+import adminResolveFreeProductRewardScopeTool from "./tools/admin-resolve-free-product-reward-scope";
 import storeAddOrderNoteTool from "./tools/store-add-order-note";
 import adminSetStoreDuitnowQrTool from "./tools/admin-set-store-duitnow-qr";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
@@ -439,6 +440,7 @@ export default defineMcp({
     adminSetProductPaymentRailsTool,
     adminGetFreeProductRewardTool,
     adminSetFreeProductRewardTool,
+    adminResolveFreeProductRewardScopeTool,
     storeAddOrderNoteTool,
     adminSetStoreDuitnowQrTool,
     adminRecentSignupsTool,
