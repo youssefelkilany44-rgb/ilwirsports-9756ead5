@@ -16,7 +16,7 @@ import {
 } from "@/lib/analytics-emission-context";
 import { snapshotAnalyticsProps } from "@/lib/analytics-payload";
 import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
-import { isWorshipContext } from "@/lib/worship-privacy";
+import { isAnalyticsWorshipRoute as isWorshipContext } from "@/lib/analytics-route";
 import { emitGa4SessionConversion } from "@/lib/ga4-session-conversions";
 
 /**
@@ -120,7 +120,7 @@ export function track(name: string, props?: Record<string, unknown>) {
     void __dedupe_ms;
     cleanProps = rest;
   }
-  cleanProps = snapshotAnalyticsProps(cleanProps);
+  cleanProps = snapshotAnalyticsProps(cleanProps,context.path);
   const event: AnalyticsEvent = Object.freeze({
     name, props: cleanProps, ts: Date.now(),
     // Window subscribers and debug buffers do not need the private actor id.

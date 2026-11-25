@@ -1,3 +1,4 @@
+import { safeAnalyticsRoute } from "./analytics-route";
 /**
  * Emission-time analytics provenance. This observes the existing auth and ads
  * consent authorities; it does not grant consent or create another auth store.
@@ -56,7 +57,7 @@ export function captureAnalyticsContext(
     userId,
     actorRevision: confirmed ? actor.actorRevision : -1,
     sessionId: actorSession(`${auth}:${userId ?? ""}:${actor.actorRevision}`),
-    path: typeof location === "undefined" ? null : location.pathname,
+    path: typeof location === "undefined" ? null : safeAnalyticsRoute(location.pathname),
     advertisingConsent: readAnalyticsAdsConsent(),
   });
 }

@@ -18,6 +18,7 @@ import {
   __getPendingAnalyticsForTests, __resetAnalyticsBufferForTests,
 } from "@/lib/analytics";
 import { snapshotAnalyticsProps } from "@/lib/analytics-payload";
+import { safeAnalyticsRoute } from "@/lib/analytics-route";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -156,6 +157,47 @@ describe("emission-bound analytics identity", () => {
 });
 
 describe("consent provenance and privacy", () => {
+  it.each([
+    ["/invite/FixtureLongCapability_1234567890", "/invite/:code", "FixtureLongCapability_1234567890"],
+    ["/invite/CODE123-Signature456", "/invite/:code", "CODE123-Signature456"],
+    ["/admin/invite/StaffBearerCapability_123456", "/admin/invite/:token", "StaffBearerCapability_123456"],
+    ["/ar/invite/LocalizedCapability_123456", "/invite/:code", "LocalizedCapability_123456"],
+  ])("redacts actual capability route %s before every analytics observer", async (path, template, secret) => {
+    window.history.replaceState({}, "", path);
+    const observer=vi.fn();window.addEventListener("ilwir:analytics",observer,{once:true});
+    track(path.startsWith("/admin") ? "auth.gate.result" : "invite.opened", {
+      code:secret,signature:"private-signature",source:"invite",
+      nested:{href:`https://user:password@ilwirsports.app${path}?token=query-secret#hash-secret`,path},
+    });
+    expect(getAnalyticsBuffer()[0].context.path).toBe(template);
+    expect(__getPendingAnalyticsForTests()[0].path).toBe(template);
+    expect(getAnalyticsBuffer()[0].props).toMatchObject({code:"[redacted]",nested:{href:template,path:template}});
+    const observed=JSON.stringify([getAnalyticsBuffer(),observer.mock.calls,__getPendingAnalyticsForTests()]);
+    expect(observed).not.toContain(secret);expect(observed).not.toMatch(/private-signature|query-secret|hash-secret|password@/);
+    await flushAnalytics();expect(JSON.stringify(harness.insert.mock.calls)).not.toContain(secret);
+  });
+
+  it("templates private resource identifiers and path-like nested values",()=>{
+    const entitlement="fixture-entitlement-private";
+    const props=snapshotAnalyticsProps({nested:{url:`/api/store/download/${entitlement}?guest_token=guest-secret`,src:"/api/public/og/invite/SIGNED-CAPABILITY",referrer:"https://private.example/product/private-slug#receipt"},target:"/admin/invite/capability-other"});
+    expect(props).toEqual({nested:{url:"/api/store/download/:entitlementId",src:"/api/public/og/invite/:code",referrer:"/product/:slug"},target:"/admin/invite/:token"});
+    expect(JSON.stringify(props)).not.toMatch(/fixture-entitlement|guest-secret|SIGNED-CAPABILITY|private-slug|private.example/);
+  });
+
+  it("keeps registered static routes and drops unknown or malformed paths",()=>{
+    expect(safeAnalyticsRoute("https://username:password@ilwirsports.app/store?token=secret#fragment")).toBe("/store");
+    expect(safeAnalyticsRoute("/unregistered-path/unknown-capability")).toBeNull();
+    expect(safeAnalyticsRoute("javascript:secret")).toBeNull();
+    expect(safeAnalyticsRoute("/invite/%ZZ")).toBeNull();
+    expect(safeAnalyticsRoute("/i%6evite/encoded-capability")).toBe("/invite/:code");
+  });
+
+  it("rejects absolute and percent-encoded worship paths before any event",async()=>{
+    track("page_view",{path:"https://ilwirsports.app/ar/deen/prayer?token=private"});
+    window.history.replaceState({},"","/ar/de%65n/prayer");track("page_view");
+    await flushAnalytics();expect(getAnalyticsBuffer()).toEqual([]);expect(harness.insert).not.toHaveBeenCalled();
+  });
+
   it("does not upgrade previously denied events when consent is later granted", async () => {
     window.localStorage.setItem("ilwir.ads_consent", "denied");
     track("join_success", { flow: "free", outcome: "free" });
