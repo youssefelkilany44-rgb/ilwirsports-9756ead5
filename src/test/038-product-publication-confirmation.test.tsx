@@ -97,7 +97,7 @@ async function ready() {
 }
 
 async function click(name: string) {
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name, exact: true })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
 }
 
 function expectTokenCall(call: number, token = TOKEN) {
