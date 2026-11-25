@@ -1,3 +1,4 @@
+import { VisualTemplatePreviewControls } from "./VisualTemplatePreviewControls";
 import { previewStoreNavigationFn } from "@/lib/store/store-navigation.functions";
 import { STORE_NAVIGATION_SLUG } from "@/lib/store/store-navigation";
 import { StoreNavigationRenderer } from "@/components/store/StoreNavigation";
@@ -36,12 +37,16 @@ export function VisualPageEditor({
   disabled = false,
   slug,
   kind,
+  templateId,
+  templateRevision,
 }: {
   document: VisualDocument;
   onChange: (d: VisualDocument) => void;
   disabled?: boolean;
   slug?: string;
   kind?: string;
+  templateId?: string;
+  templateRevision?: number;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [sectionKind, setSectionKind] = useState<VisualNode["kind"]>("hero_image");
@@ -623,6 +628,14 @@ export function VisualPageEditor({
         )}
       </div>
       <div className="min-w-0 space-y-3">
+        {kind === "template" && templateId && templateRevision && (
+          <VisualTemplatePreviewControls
+            templateId={templateId}
+            revision={templateRevision}
+            document={doc}
+            disabled={disabled}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-semibold">
             <Eye size={16} /> Draft preview

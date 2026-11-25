@@ -1,6 +1,7 @@
 import { VisualTemplateAssignments } from "@/components/admin/VisualTemplateAssignments";
 import {
   defaultEntityTemplate,
+  copyVisualTemplateLayout,
   defaultTemplateAssignments,
   TEMPLATE_ASSIGNMENTS_SLUG,
   isVisualConfigurationSlug,
@@ -580,11 +581,7 @@ function VisualPages() {
                       return;
                     const source = await get({ data: { id: template } });
                     if (source.page.kind !== "template") throw new Error("Invalid template");
-                    setDoc({
-                      ...doc,
-                      nodes: source.document.nodes.filter((node) => node.kind !== "entity_content"),
-                      settings: source.document.settings,
-                    });
+                    setDoc(copyVisualTemplateLayout(doc, source.document, current.page.kind));
                   })
                 }
               >
@@ -613,6 +610,8 @@ function VisualPages() {
               key={current.page.id}
               slug={current.page.slug}
               kind={current.page.kind}
+              templateId={current.page.id}
+              templateRevision={current.page.draft_revision}
               document={doc}
               onChange={setDoc}
               disabled={disabled || current.page.archived}

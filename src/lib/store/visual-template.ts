@@ -2,6 +2,7 @@ import {
   defaultDocument,
   newNode,
   validatePublishablePage,
+  visualDocumentSchema,
   type VisualDocument,
 } from "./visual-page";
 import { TEMPLATE_ASSIGNMENTS_SLUG, type TemplateAssignment } from "./visual-template-input";
@@ -62,4 +63,18 @@ export function assignEntityTemplate(
       assignment,
     ],
   };
+}
+/** Reusing a template must preserve its native entity section on template targets. */
+export function copyVisualTemplateLayout(
+  target: VisualDocument,
+  source: VisualDocument,
+  targetKind: string,
+): VisualDocument {
+  let nodes = source.nodes.filter(
+    (node) => targetKind === "template" || node.kind !== "entity_content",
+  );
+  if (targetKind === "template" && !nodes.some((node) => node.kind === "entity_content"))
+    nodes = [...nodes, newNode("entity_content", null)];
+  const copied = visualDocumentSchema.parse({ ...target, nodes, settings: source.settings });
+  return targetKind === "template" ? validateAssignableTemplate(copied) : copied;
 }

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { defaultDocument, newNode, visualDocumentSchema } from "@/lib/store/visual-page";
 import {
   defaultEntityTemplate,
+  copyVisualTemplateLayout,
   defaultTemplateAssignments,
   validateAssignableTemplate,
   validateTemplateContainer,
@@ -120,5 +121,24 @@ describe("immutable template assignment model", () => {
       expect(html).not.toContain("Private template name");
       expect(html.match(/<h1/g)).toHaveLength(1);
     }
+  });
+});
+describe("template copy native content preservation", () => {
+  it("keeps the mandatory source slot when copying to another template", () => {
+    const source = defaultEntityTemplate("Source"),
+      target = defaultEntityTemplate("Target");
+    const copied = copyVisualTemplateLayout(target, source, "template");
+    expect(copied.title).toBe("Target");
+    expect(copied.nodes.filter((node) => node.kind === "entity_content")).toHaveLength(1);
+    expect(copied.nodes[0].id).toBe(source.nodes[0].id);
+    expect(() => validateAssignableTemplate(copied)).not.toThrow();
+  });
+  it("adds a native slot for a legacy template and strips it only for standalone pages", () => {
+    const source = { ...defaultDocument("Legacy source"), nodes: [newNode("rich_text", null)] };
+    const copied = copyVisualTemplateLayout(defaultEntityTemplate("Target"), source, "template");
+    expect(copied.nodes.filter((node) => node.kind === "entity_content")).toHaveLength(1);
+    const page = copyVisualTemplateLayout(defaultDocument("Standalone"), copied, "landing");
+    expect(page.nodes.some((node) => node.kind === "entity_content")).toBe(false);
+    expect(page.nodes).toHaveLength(1);
   });
 });
