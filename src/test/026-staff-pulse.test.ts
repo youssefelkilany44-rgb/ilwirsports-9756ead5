@@ -24,6 +24,9 @@ const fixture = vi.hoisted(() => ({
   limits: [] as Array<{ table: string; head: boolean; limit: number }>,
   rows: {} as Record<string, Array<Record<string, unknown>>>,
   failing: new Set<string>(),
+  identities: [] as Array<Record<string, unknown>>,
+  apiCap: 1000,
+  missingRpc: false,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -37,11 +40,13 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/staff-auth-health.server", () => ({ readAuthMethodSettings: async () => ({ email: true, google: true, apple: true }) }));
 
 /** The slice of the PostgREST builder the fixture transport has to answer. */
 type FixtureQuery = {
   select: (columns: string, options?: { head?: boolean }) => FixtureQuery;
   eq: (column: string, value: unknown) => FixtureQuery;
+  in: (column: string, values: string[]) => FixtureQuery;
   gte: (column: string, value: unknown) => FixtureQuery;
   order: (column: string, options?: { ascending?: boolean }) => FixtureQuery;
   limit: (count: number) => FixtureQuery;
@@ -53,6 +58,10 @@ type FixtureQuery = {
 
 function adminClient() {
   return {
+    rpc(fn: string) {
+      fixture.calls.push("rpc:" + fn);
+      return Promise.resolve({ data: fixture.missingRpc ? null : fixture.identities, count: null, error: fixture.missingRpc ? {code: "PGRST202"} : null });
+    },
     from(table: string) {
       fixture.calls.push(`from:${table}`);
       const filters: Array<[string, unknown]> = [];
@@ -65,6 +74,10 @@ function adminClient() {
         },
         eq: (column: string, value: unknown) => {
           filters.push([`eq:${column}`, value]);
+          return query;
+        },
+        in: (column: string, values: string[]) => {
+          filters.push(["in:" + column, values]);
           return query;
         },
         gte: (column: string, value: unknown) => {
@@ -90,12 +103,13 @@ function adminClient() {
               const [operator, column] = predicate.split(":") as [string, string];
               const current = row[column];
               if (operator === "eq") return current === value;
+              if (operator === "in") return Array.isArray(value) && value.includes(current);
               if (operator === "gte") return String(current) >= String(value);
               throw new Error(`Unsupported fixture filter: ${predicate}`);
             }),
           );
           return Promise.resolve({
-            data: head ? null : matched.slice(0, maximumRows),
+            data: head ? null : matched.slice(0, Math.min(maximumRows, fixture.apiCap)),
             count: matched.length,
             error: null,
           }).then(resolve, reject);
@@ -133,6 +147,9 @@ beforeEach(() => {
   fixture.calls = [];
   fixture.limits = [];
   fixture.failing = new Set();
+  fixture.identities = [];
+  fixture.apiCap = 1000;
+  fixture.missingRpc = false;
   fixture.rows = {
     profiles: [
       { id: "p1", created_at: "2026-10-28T15:59:00.000Z" }, // 23:59 MYT on the 28th
@@ -183,7 +200,7 @@ describe("026 T040 staff pulse", () => {
 
     await expect(callPulse()).rejects.toThrow(/forbidden/i);
 
-    expect(fixture.calls.filter((c) => c.startsWith("from:"))).toEqual([]);
+    expect(fixture.calls.filter((c) => c.startsWith("from:") || c === "rpc:staff_auth_method_signin_summary")).toEqual([]);
     expect(fixture.calls[0]).toBe("rpc:has_role");
   });
 
@@ -212,6 +229,7 @@ describe("026 T040 staff pulse", () => {
     expect(pulse.errors.value.users7d).toBe(3);
     expect(pulse.errors.value).not.toHaveProperty("userIds");
     expect(pulse.errors.value.truncated).toBe(false);
+    expect(pulse.errors.value).toMatchObject({ total2d: 4, total7d: 5, anonymous7d: 1 });
     // Staff-wide data never exports a raw user id, contact or display name.
     expect(JSON.stringify(pulse.errors)).not.toMatch(/u1|u2|u3|@|phone|email|display_name/);
   });
@@ -333,5 +351,50 @@ describe("026 T040 staff pulse", () => {
     expect(fixture.limits.filter((r) => r.head).every((r) => r.table !== "analytics_events")).toBe(
       true,
     );
+  });
+});
+
+describe("Staff health evidence and sampling", () => {
+  it("reports configuration and real identity observations without promoting a redirect or cancelled OAuth", async () => {
+    fixture.identities = [
+      { provider: "google", recent_identities: 2, last_sign_in_at: "2026-10-29T00:08:00Z", email: "private@example.invalid" },
+      { provider: "apple", recent_identities: 1, last_sign_in_at: "2026-10-29T00:09:00Z" },
+      { provider: "email", recent_identities: 0, last_sign_in_at: null },
+    ];
+    fixture.rows.analytics_events.push(
+      { name: "auth.oauth_error", props: { provider: "google", code: "access_denied" }, created_at: "2026-10-29T01:00:00Z" },
+      { name: "auth.oauth_error", props: { provider: "apple", code: "no_session" }, created_at: "2026-10-29T01:01:00Z" },
+      { name: "perf.tab_switch_tti", props: { ms: 200 }, created_at: "2026-10-29T01:02:00Z" },
+    );
+    const pulse = await callPulse();
+    expect(pulse.authMethods).toMatchObject({ok:true,value:[
+      {method:"email",status:"unknown"},
+      {method:"google",status:"recent",recentIdentities:2,reports:0},
+      {method:"apple",status:"issue",recentIdentities:1,reports:1},
+    ]});
+    expect(pulse.performance).toMatchObject({ok:true,value:{samples:1,p95Ms:200,truncated:false}});
+    expect(JSON.stringify(pulse)).not.toContain("private@example.invalid");
+  });
+
+  it("handles missing aggregate migration without blanking adjacent sections", async () => {
+    fixture.missingRpc = true;
+    const pulse = await callPulse();
+    expect(pulse.authMethods.value.every((row: {status:string;recentIdentities:unknown}) =>
+      row.status === "unknown" && row.recentIdentities === null)).toBe(true);
+    expect(pulse.errors.ok).toBe(true);
+  });
+
+  it("detects a backend cap lower than the requested limit and refuses an optimistic green signal", async () => {
+    fixture.apiCap = 1;
+    fixture.identities = [{provider:"google",recent_identities:1,last_sign_in_at:"2026-10-29T00:09:00Z"}];
+    fixture.rows.analytics_events.push(
+      {name:"auth.gate.result",props:{outcome:"confirmed"},created_at:"2026-10-29T01:00:00Z"},
+      {name:"auth.gate.result",props:{outcome:"unconfirmed"},created_at:"2026-10-29T01:01:00Z"},
+    );
+    const pulse = await callPulse();
+    expect(pulse.visitors.value.truncated).toBe(true);
+    expect(pulse.errors.value.truncated).toBe(true);
+    expect(pulse.authGate.value.truncated).toBe(true);
+    expect(pulse.authMethods.value.find((row: {method:string}) => row.method === "google").status).toBe("unknown");
   });
 });

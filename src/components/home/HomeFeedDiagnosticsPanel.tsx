@@ -16,8 +16,10 @@ import {
   type VisitorPulse,
   type AuthGatePulse,
   type JoinSpeedPulse,
+  type PerformancePulse,
 } from "@/lib/staff-pulse.functions";
 import { Button } from "@/components/ui/button";
+import type { AuthMethodHealth, ErrorCause } from "@/lib/staff-health-summary";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
 import { useI18n } from "@/lib/i18n";
 import { HomeArticleAgentTodayCard } from "@/components/home/HomeArticleAgentTodayCard";
@@ -80,6 +82,8 @@ export function StaffPulsePanel() {
     // six tables every time the staff member scrolls back to the top.
     staleTime: 60_000,
     gcTime: 300_000,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -140,8 +144,10 @@ export function StaffPulsePanel() {
           <ErrorsTile section={q.data.errors} showAdminLink={isAdmin} />
           <VisitorsTile section={q.data.visitors} />
           <NeedsActionTile section={q.data.needsAction} />
-          <AuthGateTile section={q.data.authGate} />
-          <JoinSpeedTile section={q.data.joinSpeed} />
+          <div className="sm:col-span-2"><AuthMethodsTile section={q.data.authMethods} locale={locale} /></div>
+          {q.data.authGate && <AuthGateTile section={q.data.authGate} />}
+          {q.data.joinSpeed && <JoinSpeedTile section={q.data.joinSpeed} />}
+          <PerformanceTile section={q.data.performance} showAdminLink={isAdmin} />
         </div>
       ) : null}
 
@@ -207,7 +213,7 @@ function ErrorsTile({ section, showAdminLink }: {
   section: PulseSection<ErrorPulse>;
   showAdminLink: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <Tile testId="staff-pulse-errors" label={t("staff.pulse.errors")}>
       {section.ok ? (
@@ -231,8 +237,18 @@ function ErrorsTile({ section, showAdminLink }: {
             </div>
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Known signed-in accounts only. Anonymous incidents are not counted here.
+            People counts include known signed-in accounts only.
           </p>
+          {typeof section.value.total7d === "number" && (
+            <div className="space-y-1 border-t border-border/60 pt-2 text-xs">
+              <p><strong><Count value={section.value.total7d} truncated={section.value.truncated} /></strong> incident reports in 7 days · <Count value={section.value.anonymous7d} truncated={section.value.truncated} /> anonymous</p>
+              <p className="text-[10px] text-muted-foreground"><Count value={section.value.total2d} truncated={section.value.truncated} /> reports in 2 days. Repeat reports are not unique people.</p>
+              {section.value.causes.length > 0 ? <ul aria-label="Most reported error categories" className="space-y-1">{section.value.causes.map(({ cause, count }) => <li key={cause} className="flex justify-between gap-2"><span className="text-muted-foreground">{ERROR_LABELS[cause]}</span><strong className="tabular-nums"><Count value={count} truncated={section.value.truncated} /></strong></li>)}</ul> : <p className="text-[10px] text-muted-foreground">{section.value.truncated ? "No reports in this partial sample." : "No incident reports in this window."}</p>}
+              {section.value.truncated && <p className="text-[10px] text-amber-400">Partial sample — categories and counts may be incomplete.</p>}
+              {section.value.latestAt && <p className="text-[10px] text-muted-foreground">Latest report: {new Date(section.value.latestAt).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" })} MYT</p>}
+              <p className="text-[10px] text-muted-foreground">Categories are diagnostic hints, not verified root causes.</p>
+            </div>
+          )}
           {showAdminLink && (
             <a href="/admin/errors"
               className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-300 underline underline-offset-2">
@@ -428,7 +444,9 @@ function AuthGateTile({ section }: { section: PulseSection<AuthGatePulse> }) {
     v.callbackTimeout + v.oauthErrorOccurrences;
   const status = issues > 0
     ? "Attention: auth failures observed"
-    : v.confirmedBoots > 0
+    : v.truncated
+      ? "Partial auth sample — status uncertain"
+      : v.confirmedBoots > 0
       ? "Auth gate responding"
       : "Awaiting auth-boot measurements";
   return (
@@ -480,6 +498,74 @@ function JoinSpeedTile({ section }: { section: PulseSection<JoinSpeedPulse> }) {
           {v.truncated ? " Sample capped; some events may be missing." : ""}
         </p>
       </div>
+    </Tile>
+  );
+}
+
+const ERROR_LABELS: Record<ErrorCause, string> = {
+  auth: "Authentication",
+  network: "Network / timeout",
+  assets: "Asset / chunk loading",
+  storage: "Browser storage",
+  render: "Client rendering",
+  rate_limit: "Rate limiting",
+  other: "Other / unclassified",
+};
+
+const METHOD_LABELS = { email: "Email", google: "Google", apple: "Apple" } as const;
+
+function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMethodHealth[]>; locale: string }) {
+  const rows = section?.ok ? section.value : null;
+  const methods = (["email", "google", "apple"] as const).map(method =>
+    rows?.find(row => row.method === method) ?? {
+      method, status: "unknown" as const, enabled: null, recentIdentities: null, lastSignIn: null, reports: 0,
+    }
+  );
+  return (
+    <Tile testId="staff-pulse-auth-methods" label="Sign-in health · 24h">
+      <div className="grid gap-2 sm:grid-cols-3">
+        {methods.map(row => {
+          const status = row.enabled === false ? "Disabled in backend" :
+            row.status === "issue" ? "Client issue reported" :
+            row.status === "recent" ? "Recent sign-in" : "Not verified";
+          const color = row.status === "issue" ? "bg-red-400" :
+            row.status === "recent" ? "bg-emerald-400" : "bg-muted-foreground";
+          const stamp = row.lastSignIn ? new Date(row.lastSignIn).toLocaleTimeString(locale, {
+            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur",
+          }) + " MYT" : null;
+          return (
+            <div key={row.method} data-testid={"auth-method-" + row.method} className="min-w-0 rounded-lg border border-border/60 px-2.5 py-2">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className={"h-2 w-2 shrink-0 rounded-full " + color} />
+                <span className="text-xs font-semibold">{METHOD_LABELS[row.method]}</span>
+              </div>
+              <p className="mt-1 text-xs">{status}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {row.enabled === true ? "Backend enabled" : row.enabled === false ? "Backend disabled" : "Settings unavailable"}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                {row.recentIdentities === null ? "Sign-in evidence unavailable" :
+                  row.recentIdentities + " identities observed" + (stamp ? " · Last " + stamp : "")}
+              </p>
+              {row.reports > 0 && <p className="text-[10px] text-amber-400">{row.reports} attributed client reports</p>}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+        Recent identity activity is not continuous provider uptime. Client reports may have uncertain provider attribution.
+      </p>
+    </Tile>
+  );
+}
+
+function PerformanceTile({ section, showAdminLink }: { section?: PulseSection<PerformancePulse>; showAdminLink: boolean }) {
+  const value = section?.ok ? section.value : null;
+  return (
+    <Tile testId="staff-pulse-performance" label="App responsiveness · 24h">
+      <p className="text-xs">{value?.p95Ms != null ? "Tab-switch p95: " + value.p95Ms + " ms" : "Awaiting tab-switch timings"}</p>
+      {value && <p className="mt-1 text-[10px] text-muted-foreground">{value.samples} sampled timings{value.truncated ? " · Partial sample" : ""}. Not a full-page load or memory-leak check.</p>}
+      {showAdminLink && <a href="/admin/perf" className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-300 underline underline-offset-2">Review performance measurements</a>}
     </Tile>
   );
 }

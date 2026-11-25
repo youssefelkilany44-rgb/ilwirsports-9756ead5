@@ -243,3 +243,34 @@ describe("026 T041 staff pulse panel", () => {
     expect(fns.run.diagnostics).not.toHaveBeenCalled();
   });
 });
+
+describe("Staff auth and client reliability tiles", () => {
+  it("shows named method states and safe incident and timing summaries", async () => {
+    fns.run.pulse.mockResolvedValue({
+      ...PULSE,
+      authMethods:{ok:true,value:[
+        {method:"email",status:"recent",enabled:true,recentIdentities:1,lastSignIn:"2026-10-29T01:00:00Z",reports:0},
+        {method:"google",status:"issue",enabled:true,recentIdentities:2,lastSignIn:"2026-10-29T01:01:00Z",reports:1},
+        {method:"apple",status:"unknown",enabled:true,recentIdentities:0,lastSignIn:null,reports:0},
+      ]},
+      errors:{ok:true,value:{...PULSE.errors.value,total2d:6,total7d:29,anonymous7d:17,causes:[{cause:"storage",count:3}],latestAt:null}},
+      performance:{ok:true,value:{samples:4,p95Ms:920,truncated:false}},
+    });
+    render(wrap(<StaffPulsePanel />));
+    expect(await screen.findByTestId("auth-method-email")).toHaveTextContent("Recent sign-in");
+    expect(screen.getByTestId("auth-method-google")).toHaveTextContent("Client issue reported");
+    expect(screen.getByTestId("auth-method-apple")).toHaveTextContent("Not verified");
+    expect(screen.getByTestId("staff-pulse-errors")).toHaveTextContent("17 anonymous");
+    expect(screen.getByText("Browser storage")).toBeTruthy();
+    expect(screen.getByTestId("staff-pulse-performance")).toHaveTextContent("920 ms");
+  });
+
+  it("does not show green or invent counts if the provider read fails", async () => {
+    fns.run.pulse.mockResolvedValue({...PULSE,authMethods:{ok:false},performance:{ok:false}});
+    render(wrap(<StaffPulsePanel />));
+    expect(await screen.findByTestId("auth-method-email")).toHaveTextContent("Not verified");
+    expect(screen.getAllByText("Sign-in evidence unavailable")).toHaveLength(3);
+    expect(screen.queryByText("Recent sign-in")).toBeNull();
+    expect(screen.getByText("Awaiting tab-switch timings")).toBeTruthy();
+  });
+});

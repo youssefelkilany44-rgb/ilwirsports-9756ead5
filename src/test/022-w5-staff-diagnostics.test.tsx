@@ -33,17 +33,19 @@ const fns = vi.hoisted(() => ({
   diagnostics: { kind: "diagnostics" },
   pulse: { kind: "pulse" },
   pulseRun: vi.fn(),
+  articleRun: vi.fn(),
 }));
 
 vi.mock("@/hooks/use-staff-lens", () => ({ useStaffLens: () => lens }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: { kind?: string }) => (...args: unknown[]) =>
-    fn?.kind === "pulse" ? fns.pulseRun(...args) : probe.run(...args),
+    fn?.kind === "pulse" ? fns.pulseRun(...args) : fn?.kind === "article-agent" ? fns.articleRun(...args) : probe.run(...args),
 }));
 vi.mock("@/lib/home-feed-diagnostics.functions", () => ({
   getHomeFeedDiagnostics: fns.diagnostics,
 }));
 vi.mock("@/lib/staff-pulse.functions", () => ({ getStaffPulse: fns.pulse }));
+vi.mock("@/lib/article-agent-home-pulse.functions", () => ({ getHomeArticleAgentPulse: { kind: "article-agent" } }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...rest }: any) => <a href="/admin" {...rest}>{children}</a>,
 }));
@@ -83,6 +85,8 @@ beforeEach(() => {
   probe.run.mockResolvedValue(ROWS);
   fns.pulseRun.mockReset();
   fns.pulseRun.mockResolvedValue(PULSE);
+  fns.articleRun.mockReset();
+  fns.articleRun.mockResolvedValue({dayMYT:"2026-10-29",published:{ok:false},runs:{ok:false},gsc:{ok:false},checkedAt:"2026-10-29T02:00:00Z"});
   lens.setEnabled.mockClear();
 });
 afterEach(() => {
