@@ -8533,3 +8533,14 @@ Customer-note source correction d7738d4 is merged into the integration candidate
 - Permanent native regression: original SQL fails; corrected marketing and full wishlist chain pass on exact PostgreSQL 17.6 with real pgcrypto 1.3. A separate exact-body observer confirms false/NULL after expiry and real advisory/SKIP LOCKED overlap.
 - Evidence: specs/038-omnicommerce/r10-marketing-lease-fence-evidence.md and accompanying native receipt/log. Exact-base review retains unsuppressed R11; root confirms this candidate is not applied.
 - NOT DONE: independent corrected-SQL review, root integration/full guard, source publication, old-worker quiescence, target apply/readback, provider/UI acceptance or activation. No production SQL, provider send, push or deployment in this lane.
+
+
+## Agent05 R10 local validation and publication hold checkpoint
+
+Release D d7738d4 is fully validated locally: unchanged full guard, session/commerce checks,38/38focused and33/33offline pass. Earlier D pending-guard statements are historical. Automatic approval review rejected the feature-push wrapper before execution for insufficient trusted authorization/destination verification; no alternate push, PR, main write or deployment was attempted. Exact reason and concrete blocked action are preserved in r10-publication-auto-review-hold.json.
+
+Release E bba278e closed the authored UUID case finding, but actual full guard FAILED TS2345 in the public ServerFn serialization boundary. Its source review and90/90focused result do not make it locally ready; the original author owns the minimal type correction. Root combined D/E99/99 focused at58f46d1 is separate from that failure.
+
+Marketing lease-fence source1c7b45e passed independent review and exact nativePG17.6 regression/observed-lock checks; normal local merge470ed145 preserves its seven blobs. Marketing24300 and wishlist24700 remain unapplied and disabled; R11 is retained unsuppressed. Source-first publication and proven old-worker quiescence precede any later approved SQL. The unchanged actual target notify helper matches native body/definition hashes; no helper or secret getter was invoked.
+
+All783 original/R5/R10 requirements, owners, status and stage values are preserved. Scoped evidence was appended without whole-capability acceptance. Existing Release C and four-phase media production receipts remain the only new proven production outcomes in this continuation. NOT DONE: E corrected full guard, broad integration guard, external publication approval, signed-in journeys, provider acceptance, media backfill and actual elapsed/day/soak requirements.

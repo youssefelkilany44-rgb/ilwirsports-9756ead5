@@ -1,0 +1,24 @@
+{
+  "state": "READ_ONLY_TARGET_DEFINITION_MATCH",
+  "row": {
+    "body_sha256": "c083b42fbc40b737fc1528570ec77d38c8b26afc265a854e3f586610050bcf30",
+    "configuration": [
+      "search_path=public"
+    ],
+    "definition_sha256": "ced9570a92c6846f1fc1fa23f9bf037265a93726d6ec7a196e18fd865aff2875",
+    "expected_hook_url_present": true,
+    "expected_secret_getter_reference_present": true,
+    "observed_at": "2026-11-25 01:26:48.293126+00",
+    "owner": "postgres",
+    "security_definer": true,
+    "signature": "_wishlist_alerts_notify()",
+    "wishlist_function_positive_control_count": 4
+  },
+  "expected_body_sha256": "c083b42fbc40b737fc1528570ec77d38c8b26afc265a854e3f586610050bcf30",
+  "expected_definition_sha256": "ced9570a92c6846f1fc1fa23f9bf037265a93726d6ec7a196e18fd865aff2875",
+  "secret_getter_invoked": false,
+  "function_invoked": false,
+  "provider_called": false,
+  "production_write": false,
+  "scope": "Unchanged legacy notify helper identity only. No quiescence, deployment, new SQL, or activation acceptance."
+}

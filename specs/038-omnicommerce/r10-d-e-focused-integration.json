@@ -1,0 +1,38 @@
+{
+  "at": "2026-11-25T01:21:53.087Z",
+  "sha": "58f46d1361ed4e32d599552f40913dbb61276c63",
+  "base": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+  "exit_code": 0,
+  "preserved_files": [
+    "src/integrations/supabase/previewAuthStorage.ts",
+    "src/lib/mcp/tools/_admin.ts",
+    "src/lib/mcp/tools/_staff.ts",
+    "src/lib/mcp/index.ts",
+    "src/components/orders/CustomerOrderNotes.tsx",
+    "src/lib/store/customer-order-notes.functions.ts",
+    "src/lib/store/customer-order-notes.server.ts",
+    "package.json",
+    "bun.lock",
+    "scripts/bump-version.mjs"
+  ],
+  "preserved_function_bodies": [
+    "StorefrontProductCard",
+    "normalizeProduct",
+    "fetchLiveStorefrontProduct",
+    "getProductSeo"
+  ],
+  "tests": [
+    "src/test/038-r10-featured-hero.test.tsx",
+    "src/test/038-r10-homepage-recovery.test.tsx",
+    "src/test/store-normalize-product.test.ts",
+    "src/test/038-r10-homepage-public-products.test.ts",
+    "src/test/038-r10-homepage-normalization.test.ts",
+    "src/test/omnicommerce-03-homepage-theme.test.ts",
+    "src/test/036-r224-public-storefront-ssr-policy.test.ts",
+    "src/test/038-customer-order-notes-query.test.tsx",
+    "src/test/038-customer-order-notes.test.ts"
+  ],
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-integrated-D-E-focused.log",
+  "full_integrated_guard": "NOT_RUN",
+  "remote_write": false
+}
